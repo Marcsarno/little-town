@@ -93,10 +93,10 @@ def head(H, P, name="head"):
         centre = sp + nor * (-0.004 * ks)
         info["eyes"][sn] = centre
         eye_bone = ("rigid", "eye." + sn)
-        white = geo.ellipsoid("eye_white_" + sn, centre, (ew * 0.62, 0.010 * ks, eh * 0.5), n=8, M=M)
+        white = geo.ellipsoid("eye_white_" + sn, centre, (ew * 0.62, 0.010 * ks, eh * 0.5), n=6, M=M)
         parts.append(Part(white, P["white"], eye_bone, "head", mat="gloss"))
         iris_c = centre + M @ Vector((-sx * ew * 0.06, 0.0045 * ks, -eh * 0.02))
-        iris = geo.ellipsoid("eye_iris_" + sn, iris_c, (ew * 0.5, 0.0105 * ks, eh * 0.5), n=8, M=M)
+        iris = geo.ellipsoid("eye_iris_" + sn, iris_c, (ew * 0.5, 0.0105 * ks, eh * 0.5), n=6, M=M)
         parts.append(Part(iris, P["eye"], eye_bone, "head", mat="gloss"))
         # Highlights: a big one up and to the character's left, a small one opposite.
         hl = iris_c + M @ Vector((ew * 0.2, 0.0105 * ks, eh * 0.2))
@@ -142,7 +142,7 @@ def head(H, P, name="head"):
         nn = (nn + Vector((0, -0.25, 0))).normalized()
         M = geo.frame_from(nn)
         ear_c = loc + nn * es[1] * 0.75
-        ear = geo.ellipsoid("ear_" + sn, ear_c, (es[0], es[1], es[2]), n=8, M=M)
+        ear = geo.ellipsoid("ear_" + sn, ear_c, (es[0], es[1], es[2]), n=6, M=M)
         inner = ear_c + M @ Vector((0, es[1] * 0.55, 0))
 
         def ear_col(co, _n, inner=inner):
@@ -293,7 +293,7 @@ def on_head(f, c, az, el, scale=1.0, lift=0.0):
 
 # ------------------------------------------------------------------ arms
 
-def arm(A, sx, sleeve_col, skin, sleeve_cuff=None, group=None, mitten_col=None, sleeve_n=16,
+def arm(A, sx, sleeve_col, skin, sleeve_cuff=None, group=None, mitten_col=None, sleeve_n=14,
         sleeve_end=None):
     """A sleeve from the shoulder ball to the wrist, a soft cuff and a mitten hand.
 
@@ -317,7 +317,7 @@ def arm(A, sx, sleeve_col, skin, sleeve_cuff=None, group=None, mitten_col=None, 
             r = re_ + (rw - re_) * (t - te) / (1 - te)
         return (r, r)
 
-    sl = geo.tube("sleeve_" + sn, [S, E, W], rad, N=sleeve_n, m=26, up=(0, -1, 0))
+    sl = geo.tube("sleeve_" + sn, [S, E, W], rad, N=sleeve_n, m=20, up=(0, -1, 0))
     if sleeve_end is None:
         parts.append(Part(sl, sleeve_col, rule, g))
     else:
@@ -360,12 +360,12 @@ def arm(A, sx, sleeve_col, skin, sleeve_cuff=None, group=None, mitten_col=None, 
         k = 1.0 - 0.18 * max(0.0, q.z / hl)
         return Vector((q.x * (1.0 - 0.15 * max(0.0, -q.z / hl)), q.y, q.z * k))
 
-    palm = geo.ellipsoid("hand_" + sn, hc, (hw, ht, hl), n=8, M=Mh, deform=cup)
+    palm = geo.ellipsoid("hand_" + sn, hc, (hw, ht, hl), n=7, M=Mh, deform=cup)
     parts.append(Part(palm, mitten, ("rigid", "hand." + sn), g))
     ts = A.get("thumb", hl * 0.45)
     tc = hc + fwd * hw * 0.78 - fdir * hl * 0.12 + side * ht * 0.25
     Mt = Matrix((fwd, side, -(fdir * 0.75 - fwd * 0.65).normalized())).transposed()
-    thumb = geo.ellipsoid("thumb_" + sn, tc, (ts * 0.55, ts * 0.5, ts * 0.95), n=6, M=Mt)
+    thumb = geo.ellipsoid("thumb_" + sn, tc, (ts * 0.55, ts * 0.5, ts * 0.95), n=5, M=Mt)
     parts.append(Part(thumb, mitten, ("rigid", "hand." + sn), g))
     return parts, {"shoulder": S, "elbow": E, "wrist": W, "hand_c": hc, "hand_tip": W + fdir * hl * 1.5}
 
@@ -401,7 +401,7 @@ def sneaker(F, sx, P):
     g = "leg" + sn
     parts = []
     sole_h = h * 0.24
-    sole = geo.ellipsoid("sole_" + sn, (c.x, c.y, sole_h * 0.55), (hw * 1.06, hl * 1.04, sole_h * 0.62), n=10, p=3.2,
+    sole = geo.ellipsoid("sole_" + sn, (c.x, c.y, sole_h * 0.55), (hw * 1.06, hl * 1.04, sole_h * 0.62), n=8, p=3.2,
                          deform=lambda q: Vector((q.x, q.y, max(q.z, -sole_h * 0.55))))
     parts.append(Part(sole, P["sole"], rule, g))
 
@@ -414,12 +414,12 @@ def sneaker(F, sx, P):
         z = max(z, -h * 0.35)
         return Vector((q.x * (1.0 - 0.08 * max(0.0, y)), q.y, z))
 
-    upper = geo.ellipsoid("shoe_" + sn, (c.x, c.y, sole_h + h * 0.33), (hw, hl * 0.97, h * 0.72), n=12, p=2.3,
+    upper = geo.ellipsoid("shoe_" + sn, (c.x, c.y, sole_h + h * 0.33), (hw, hl * 0.97, h * 0.72), n=10, p=2.3,
                           deform=upper_shape)
     parts.append(Part(upper, P["shoe"], rule, g))
     # toe cap: front of the shoe, cream
     tc = Vector((c.x, c.y - hl * 0.55, sole_h + h * 0.16))
-    toe = geo.ellipsoid("toecap_" + sn, tc, (hw * 1.03, hl * 0.5, h * 0.42), n=10, p=2.4,
+    toe = geo.ellipsoid("toecap_" + sn, tc, (hw * 1.03, hl * 0.5, h * 0.42), n=8, p=2.4,
                         deform=lambda q: Vector((q.x, q.y, max(q.z, -h * 0.25))))
     parts.append(Part(toe, P.get("toe", P["sole"]), rule, g))
     # laces: two short cream bars on the instep

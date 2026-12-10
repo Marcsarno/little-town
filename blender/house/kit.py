@@ -78,7 +78,7 @@ def garland(pts, r=0.07, berries=True, seed=0):
 
 
 def bauble(r, col):
-    return [sh.ball(r, sub=2, col=col), sh.cyl(r * 0.28, r * 0.3, bevel=r * 0.08, segs=10, col='gold').at(0, 0, r * 0.85)]
+    return [sh.ball(r, sub=2 if r >= 0.06 else 1, col=col), sh.cyl(r * 0.28, r * 0.3, bevel=r * 0.08, segs=10, col='gold').at(0, 0, r * 0.85)]
 
 
 def present(w, d, h, col, ribbon='gold', rot=0.0):

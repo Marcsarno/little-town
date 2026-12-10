@@ -23,6 +23,8 @@ SHEET = {
     "lilah": {"ppm": 480.0, "front": (432, 962), "side": (772, 962), "back": (1133, 962)},
 }
 W, H, FLOOR = 340, 540, 20
+# head close-up window as fractions of the view picture (x0, y0, x1, y1)
+HEAD_BOX = {"arianna": (0.14, 0.02, 0.86, 0.47), "lilah": (0.08, 0.03, 0.92, 0.60)}
 
 
 def concept_crop(who, view, k=1.0, win=(W, H)):
@@ -30,7 +32,8 @@ def concept_crop(who, view, k=1.0, win=(W, H)):
     im = Image.open(CONCEPT).convert("RGB")
     w, h = win
     box = (int(round(cx - w / 2)), int(round(fy + FLOOR - h)), int(round(cx + w / 2)), int(round(fy + FLOOR)))
-    c = im.crop(box)
+    c = Image.new("RGB", (box[2] - box[0], box[3] - box[1]), BG)
+    c.paste(im.crop((max(0, box[0]), max(0, box[1]), box[2], box[3])), (max(0, -box[0]), max(0, -box[1])))
     if k != 1.0:
         c = c.resize((int(w * k), int(h * k)), Image.LANCZOS)
     return c

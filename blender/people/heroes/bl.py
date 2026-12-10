@@ -101,8 +101,8 @@ def volume(name, f, lo, hi, h=0.003, tris=None, relax_iters=1, normals=True):
     return ob
 
 
-def radial(name, f, centre, n=24, tmax=0.6, normals=True):
-    verts, quads = sdf.radial_mesh(f, centre, n, tmax)
+def radial(name, f, centre, n=24, tmax=0.6, normals=True, focus=(0, 0, 0)):
+    verts, quads = sdf.radial_mesh(f, centre, n, tmax, focus)
     ob = obj_from(name, verts, quads)
     if normals:
         g = sdf.gradient(f, verts)

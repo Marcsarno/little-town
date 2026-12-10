@@ -16,7 +16,7 @@
   squishy by_tub               bathroom  clear 0.69  in bathroom  OK
   squishy bath_corner          bathroom  clear 0.53  in bathroom  OK
   squishy by_shoe_rack         hall      clear 0.44  in hall  OK
-  squishy hall_corner          hall      clear 0.47  in hall  OK
+  squishy hall_corner          hall      clear 0.34  in hall  OK
   squishy by_console           hall      clear 0.32  in hall  OK
   squishy by_teepee            playroom  clear 0.41  in playroom  OK
   squishy beanbag_side         playroom  clear 0.39  in playroom  OK
@@ -39,10 +39,10 @@
   room living    reachable cells  7429 of  7429 free  OK
   room kitchen   reachable cells  6971 of  6971 free  OK
   room bathroom  reachable cells  3733 of  3733 free  OK
-  room hall      reachable cells  6262 of  6262 free  OK
+  room hall      reachable cells  6013 of  6013 free  OK
   room playroom  reachable cells  3189 of  3189 free  OK
   room garage    reachable cells  6686 of  6686 free  OK
-  room yard      reachable cells 13940 of 13943 free  PARTIAL
+  room yard      reachable cells 13951 of 13954 free  PARTIAL
   door front reachable: True
   door garage_door reachable: True
 == elf spots (support within 0.12 m; line of sight to the game camera with cut_* hidden)
@@ -68,5 +68,5 @@
   elf xmas_boxes         garage    pose_wave       support True (0.005)  visible True   OK
   elf dog_house_roof     yard      pose_sit        support True (-0.046)  visible True   OK
   elf swing              yard      pose_sit        support True (0.005)  visible True   OK
-== counts: 22 elf spots, 31 squishy spots, 105 colliders, 8 rooms
+== counts: 22 elf spots, 31 squishy spots, 106 colliders, 8 rooms
 ALL CHECKS PASS

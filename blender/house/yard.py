@@ -47,7 +47,7 @@ def palm(h=2.6, lean=12.0, seed=0, lights=True):
             a = k * 1.1
             r = 0.15 - 0.05 * t
             m = ['glow_red', 'glow_green', 'glow_blue', 'glow_warm'][k % 4]
-            glow.append(sh.ball(0.026, sub=1, col='white', sz=1.3).mat(m).at(p.x + r * math.cos(a), p.y + r * math.sin(a), p.z))
+            glow.append(sh.ball(0.026, sub=1, col={'glow_red': '#FF7070', 'glow_green': '#7CFF9A', 'glow_blue': '#8CC0FF', 'glow_warm': '#FFE2A0'}[m], sz=1.3).mat(m).at(p.x + r * math.cos(a), p.y + r * math.sin(a), p.z))
     return pcs, glow
 
 

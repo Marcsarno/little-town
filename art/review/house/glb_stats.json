@@ -1,7 +1,7 @@
 {
- "objects": 248,
- "meshes": 223,
- "triangles": 322928,
+ "objects": 256,
+ "meshes": 231,
+ "triangles": 300276,
  "materials": [
   "glass",
   "glow_blue",
@@ -12,7 +12,7 @@
   "glow_warm",
   "vc"
  ],
- "file_kb": 12648,
+ "file_kb": 12471,
  "cut": [
   "cut_fence_s",
   "cut_front_door",
@@ -47,11 +47,12 @@
   "wall_play_garage",
   "wall_west"
  ],
- "poke_count": 81,
+ "poke_count": 85,
  "poke": [
   "alarm_clock",
   "ball",
   "bath_plant",
+  "bath_shelf",
   "bauble_1",
   "bauble_2",
   "bauble_3",
@@ -108,9 +109,11 @@
   "present_5",
   "rolling_pin",
   "rubber_duck",
+  "santa_hat",
   "slide",
   "snow_globe",
   "soup_pot",
+  "step_stool",
   "stocking_1",
   "stocking_2",
   "stocking_3",
@@ -122,6 +125,7 @@
   "toothbrush_cup",
   "towel_rail",
   "toy_blocks",
+  "toy_boat",
   "toy_box",
   "toy_piano",
   "toy_train",

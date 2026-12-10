@@ -1,6 +1,6 @@
 {
  "lede": "A 3D life-sim for Arianna: her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-10T17:24:53Z",
+ "updated": "2026-12-10T17:37:02Z",
  "streams": [
   {
    "id": "plan",
@@ -39,8 +39,8 @@
    "id": "engine",
    "name": "The game itself",
    "color": "ink",
-   "state": "building",
-   "note": "Walking around the house, the Gumdrop hunt, squishies, Baxter following, bedtime."
+   "state": "review",
+   "note": "First playable accepted as the base: walking, the Gumdrop hunt, squishies, Baxter, bedtime. Now tuning camera and colour and making the phone link."
   }
  ],
  "asks": [
@@ -280,6 +280,58 @@
      "h": 500,
      "caption": "Gumdrop front, side and back",
      "lapse": "gumdrop"
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "at": "2026-12-10T17:37:02Z",
+   "stream": "engine",
+   "kind": "screenshot",
+   "title": "First playable: walking around the real house",
+   "text": [
+    "The game runs. These are real screenshots at phone size: Arianna wakes up in her room, walks through the house with the joystick, finds Gumdrop, collects squishies, and goes to bed to start the next day. Baxter follows her and sits when she stops.",
+    "Arianna herself is still a stand-in figure here; her real model is being built from your sheet. The house, Baxter and Gumdrop are the real ones. Eight automatic tests pass, including never walking through a wall and finding Gumdrop on 14 different days.",
+    "Next for the engine: a play link for your phone, a longer camera lens so walls lean less, and richer colour to match the Blender renders."
+   ],
+   "images": [
+    {
+     "src": "img/010-first-playable-walking-around-th-1.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "Morning in Arianna's room",
+     "lapse": "game"
+    },
+    {
+     "src": "img/010-first-playable-walking-around-th-2.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "Living room with a stand-in Arianna and a squishy by the tree",
+     "lapse": "game"
+    },
+    {
+     "src": "img/010-first-playable-walking-around-th-3.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "Gumdrop is peeking out of the toy box: the Found him! button appears"
+    },
+    {
+     "src": "img/010-first-playable-walking-around-th-4.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "Found: a star and Gumdrop's note"
+    },
+    {
+     "src": "img/010-first-playable-walking-around-th-5.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "The backyard"
+    },
+    {
+     "src": "img/010-first-playable-walking-around-th-6.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "Title screen"
     }
    ]
   }

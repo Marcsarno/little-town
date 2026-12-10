@@ -354,9 +354,11 @@ def pickup(g, t):
     a = hang(g)
     rest = P(armR=a, armL=a, ftR=(0.04, 0, 0), ftL=(-0.04, 0, 0), frR=(6, 0), frL=(-6, 0))
     reach = g.arm_len
+    # long-armed people (the elf doll) reach more forward so the hand stops at the floor
+    extra = 45 * min(1.0, max(0.0, (reach / g.L - 0.8) / 0.7))
     low = P(drop=0.42, hip=(0, -0.10, 0), hips=(0, 30, 0), spine=(0, 22, 0), chest=(0, 12, 0), neck=(0, 4, 0),
             head=(0, -18, 0),
-            armR=(18, 70, 12, 82), armL=(28, 50, 20, 70), handR=(-20, 0),
+            armR=(18, 70 + extra, 12, 82 + extra), armL=(28, 50 + extra, 20, 70 + extra), handR=(-20, 0),
             ftR=(0.07, 0.02, 0), ftL=(-0.07, -0.02, 0), frR=(12, 0), frL=(-12, 0))
     hold = P(drop=0.02, spine=(0, -2, 0), head=(0, 8, 0),
              armR=(14, 30, 6, 95), armL=(14, 30, 6, 95), handR=(-20, 0), handL=(-20, 0),
@@ -407,8 +409,8 @@ def pose_sit(g, t):
 def pose_hang(g, t):
     """Hanging by the right hand: the hand stays where the clip puts it (see the json)."""
     s = math.sin(2 * math.pi * t)
-    return P(hips=(0, 0, -4), spine=(0, 0, -6), chest=(0, 0, -4), head=(10, -10, -8),
-             armR=(175, 0, 178, 0), armL=(70 + 4 * s, 10, 85 + 6 * s, 20),
+    return P(hips=(0, 0, 6), spine=(0, 0, 8), chest=(0, 0, 6), head=(10, -10, -14),
+             armR=(150, 4, 158, 4), handR=(-20, 0), armL=(70 + 4 * s, 10, 85 + 6 * s, 20),
              ftR=(0.02, 0.03, 0.05), ftL=(-0.03, -0.06, 0.12), frR=(0, 40), frL=(0, 45))
 
 
@@ -434,8 +436,8 @@ def pose_handstand(g, t):
     s = math.sin(2 * math.pi * t)
     lift = sh_z + g.arm_len * 0.97
     return P(root_rot=(0, 0, 180), root_abs=(0, 0, lift), drop=0.0,
-             spine=(0, -4, 0), chest=(0, -4, 0), head=(0, 20, 0),
-             armR=(170, 0, 172, 0), armL=(170, 0, 172, 0), handR=(80, 0), handL=(80, 0),
+             spine=(0, -6, 0), chest=(0, -6, 0), neck=(0, 25, 0), head=(0, 45, 0),
+             armR=(152, 12, 158, 14), armL=(152, 12, 158, 14), handR=(70, 0), handL=(70, 0),
              ftR=(0.12, 0.10 + 0.02 * s, 0.05), ftL=(-0.12, -0.10 - 0.02 * s, 0.05), frR=(0, 20), frL=(0, 20))
 
 

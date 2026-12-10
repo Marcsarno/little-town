@@ -20,7 +20,7 @@ P = {
 
 HEAD = {
     "c": (0.0, -0.004, 1.330), "r": (0.158, 0.152, 0.180), "p": 2.1, "cheek": 0.035, "jaw": 0.14,
-    "back": 0.04, "n": 18,
+    "back": 0.04, "n": 14,
     "eye": (0.064, -0.018), "eye_size": (0.036, 0.046),
     "brow": (0.056, 0.048, 0.0045),
     "nose": (-0.064, 0.0125),
@@ -42,7 +42,7 @@ def hair(info):
     edge = [(0.0, 0.56), (0.45, 0.60), (0.90, 0.40), (1.16, 0.10), (1.26, -0.30), (1.40, -0.62),
             (2.0, -0.80), (math.pi, -0.90), (-2.0, -0.80), (-1.40, -0.62), (-1.26, -0.30),
             (-1.16, 0.10), (-0.90, 0.36), (-0.45, 0.50)]
-    cap, _e = PT.hair_cap("hair", f, c, (math.pi, 1.1), edge, thick, rim=0.02, M=80, K=20)
+    cap, _e = PT.hair_cap("hair", f, c, (math.pi, 1.1), edge, thick, rim=0.02, M=64, K=12)
 
     def hair_col(co, n):
         d = (co - c).normalized()
@@ -58,7 +58,7 @@ def hair(info):
     pts = [PT.on_head(f, c, az, el, lift=0.018) for az, el in path]
     fr = geo.tube("fringe", pts, lambda t: ((0.030 + 0.036 * math.sin(math.pi * min(1, t * 1.2)) ** 0.7) * (1 - 0.5 * smooth(0.7, 1, t)),
                                             0.010 + 0.012 * math.sin(math.pi * t)),
-                  N=20, m=28, up=tuple((pts[0] - c).normalized()), twist=lambda t: -10 * t)
+                  N=16, m=22, up=tuple((pts[0] - c).normalized()), twist=lambda t: -10 * t)
     parts.append(Part(fr, hair_col, ("rigid", "head"), "head"))
 
     def hang_rule(z_head, z_chest):
@@ -85,7 +85,7 @@ def hair(info):
         w = 0.125 + 0.03 * math.sin(math.pi * min(1, t * 1.6)) - 0.03 * smooth(0.7, 1.0, t)
         return (w, 0.040 * (1 - 0.45 * smooth(0.6, 1, t)))
 
-    curtain = geo.tube("hair_back", [top, p1, p2, p3], back_r, N=24, m=26, up=(0, 1, 0), p=2.6)
+    curtain = geo.tube("hair_back", [top, p1, p2, p3], back_r, N=20, m=20, up=(0, 1, 0), p=2.6)
     parts.append(Part(curtain, hair_col, ("chain", [("head", top), ("hair.1", p1), ("hair.2", p2)], 0.05), "head"))
     return parts, {"h1": p1, "h2": p2}
 
@@ -132,7 +132,7 @@ def torso():
         z = 0.78 + (1.10 - 0.78) * k / 8
         rays.append((((open_w(z) + 0.004), -0.5, z), (0, 1, 0)))
     pts = geo.surface_path(tree, rays, 0.002)
-    band = geo.tube("band", pts, lambda t: (0.010, 0.005), N=10, m=70, up=(0, 0, 1))
+    band = geo.tube("band", pts, lambda t: (0.010, 0.005), N=8, m=50, up=(0, 0, 1))
     parts.append(Part(band, P["cardi_band"], rule, "torso"))
     for sx in (-1, 1):
         for k in range(3):
@@ -174,7 +174,7 @@ def build():
 
         parts.append(PT.leg_tube("jeans_" + sn, [hip, knee, bottom],
                                  [(0, (0.086, 0.092)), (0.45, (0.072, 0.077)), (1.0, (0.066, 0.070))],
-                                 jcol, rule, "leg" + sn, N=28, m=32))
+                                 jcol, rule, "leg" + sn, N=22, m=24))
         hem = geo.ring_tube("hem_" + sn, (0.096 * sx, 0.0, 0.118), 0.064, 0.011, N=28, M=8)
         parts.append(Part(hem, P["jeans"], ("rigid", "shin." + sn), "leg" + sn))
         F = {"c": (0.098, -0.032, 0.0), "size": (0.068, 0.125, 0.100)}

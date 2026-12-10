@@ -144,7 +144,7 @@ def fillet(pts, r, n=4):
     return out
 
 
-def lathe(profile, segs=24, col='cream', r=0.0, n=4):
+def lathe(profile, segs=24, col='cream', r=0.0, n=3):
     """Revolve (radius, z) points about Z. Radius 0 at an end makes a pole. `r` fillets the corners."""
     if r > 0:
         profile = fillet(profile, r, n)

@@ -21,7 +21,7 @@ P = {
 
 HEAD = {
     "c": (0.0, -0.004, 1.405), "r": (0.165, 0.158, 0.182), "p": 2.15, "cheek": 0.03, "jaw": 0.08,
-    "back": 0.04, "n": 18,
+    "back": 0.04, "n": 14,
     "eye": (0.066, -0.016), "eye_size": (0.034, 0.042),
     "brow": (0.054, 0.052, 0.0065),
     "nose": (-0.064, 0.014),
@@ -48,7 +48,7 @@ def head_extras(info):
     hedge = [(0.0, 0.40), (0.8, 0.30), (1.25, 0.05), (1.38, -0.10), (1.62, -0.14), (1.84, -0.50),
              (2.40, -0.70), (math.pi, -0.76), (-2.40, -0.70), (-1.84, -0.50), (-1.62, -0.14),
              (-1.38, -0.10), (-1.25, 0.05), (-0.8, 0.30)]
-    hcap, _e = PT.hair_cap("hair", f, c, (math.pi, 0.9), hedge, lambda d: 0.012, rim=0.010, M=72, K=16)
+    hcap, _e = PT.hair_cap("hair", f, c, (math.pi, 0.9), hedge, lambda d: 0.012, rim=0.010, M=44, K=8)
     parts.append(Part(hcap, hair_col, ("rigid", "head"), "head"))
 
     # Beard: a full beard over the jaw and chin, leaving the mouth free.
@@ -61,13 +61,13 @@ def head_extras(info):
         az, el = PT.angles(d)
         return 0.020 + 0.016 * smooth(-0.7, -1.2, el) * smooth(0.6, 0.0, abs(az))
 
-    beard, _e = PT.hair_cap("beard", f, c, (0.0, -1.12), bedge, beard_t, rim=0.012, M=96, K=18)
+    beard, _e = PT.hair_cap("beard", f, c, (0.0, -1.12), bedge, beard_t, rim=0.012, M=56, K=11)
     parts.append(Part(beard, hair_col, ("rigid", "head"), "head"))
     # Moustache
     pts = [PT.on_head(f, c, az, el, lift=0.007) for az, el in
            ((-0.46, -0.62), (-0.30, -0.53), (-0.12, -0.49), (0.0, -0.50), (0.12, -0.49), (0.30, -0.53), (0.46, -0.62))]
     mo = geo.tube("moustache", pts, lambda t: (0.010 + 0.006 * math.sin(math.pi * t), 0.008 + 0.004 * math.sin(math.pi * t)),
-                  N=12, m=24, up=(0, -1, 0))
+                  N=10, m=18, up=(0, -1, 0))
     parts.append(Part(mo, hair_col, ("rigid", "head"), "head"))
 
     # Cap: crown, seams, button, curved brim.
@@ -85,7 +85,7 @@ def head_extras(info):
                 return P["cap_seam"]
         return P["cap"]
 
-    cap, _e = PT.hair_cap("cap", f, c, (0.0, math.pi / 2 - 0.01), cedge, cap_t, rim=0.008, M=96, K=18, tuck=0.012)
+    cap, _e = PT.hair_cap("cap", f, c, (0.0, math.pi / 2 - 0.01), cedge, cap_t, rim=0.008, M=60, K=10, tuck=0.012)
     parts.append(Part(cap, cap_col, ("rigid", "head"), "head"))
     top = PT.on_head(f, c, 0.0, math.pi / 2 - 0.01, lift=0.040)
     parts.append(Part(geo.ellipsoid("cap_button", top, (0.013, 0.013, 0.008), n=6), P["cap_button"], ("rigid", "head"), "head"))
@@ -97,7 +97,7 @@ def head_extras(info):
         # a curved disc, the sides droop a little; its back half is hidden in the cap
         return Vector((q.x, q.y, q.z - 0.012 * (q.x / 0.112) ** 2))
 
-    br = geo.ellipsoid("brim", bc, (0.112, 0.090, 0.0075), n=12, M=M, p=2.2, deform=brim)
+    br = geo.ellipsoid("brim", bc, (0.112, 0.090, 0.0075), n=9, M=M, p=2.2, deform=brim)
     parts.append(Part(br, P["cap"], ("rigid", "head"), "head"))
     return parts
 
@@ -145,7 +145,7 @@ def torso():
         z = 0.81 + (1.14 - 0.81) * k / 8
         rays.append((((open_w(z) + 0.004), -0.5, z), (0, 1, 0)))
     pts = geo.surface_path(tree, rays, 0.002)
-    band = geo.tube("band", pts, lambda t: (0.012, 0.0055), N=10, m=70, up=(0, 0, 1))
+    band = geo.tube("band", pts, lambda t: (0.012, 0.0055), N=8, m=50, up=(0, 0, 1))
     parts.append(Part(band, P["shirt_band"], rule, "torso"))
     # Chest pockets with flaps
     for sx in (-1, 1):
@@ -201,7 +201,7 @@ def build():
 
         parts.append(PT.leg_tube("jeans_" + sn, [hip, knee, bottom],
                                  [(0, (0.094, 0.100)), (0.45, (0.080, 0.084)), (1.0, (0.076, 0.079))],
-                                 jcol, rule, "leg" + sn, N=28, m=32))
+                                 jcol, rule, "leg" + sn, N=22, m=24))
         parts += boot(sx)
     joints = {
         "root": (0, 0, 0), "hips": (0, 0, 0.84), "spine": (0, 0, 0.92), "chest": (0, 0, 1.02),

@@ -333,7 +333,7 @@ def living():
         rad = 0.82 * (1.0 - t * 0.85) + 0.02
         a = t * 2 * PI * 5.0
         m = ['glow_red', 'glow_warm', 'glow_blue', 'glow_green'][k % 4]
-        lights.append(sh.ball(0.028, sub=1, col='white', sz=1.3).mat(m).at(tx + rad * math.cos(a), ty + rad * math.sin(a), z))
+        lights.append(sh.ball(0.03, sub=1, col={'glow_red': '#FF7070', 'glow_green': '#7CFF9A', 'glow_blue': '#8CC0FF', 'glow_warm': '#FFE2A0'}[m], sz=1.3).mat(m).at(tx + rad * math.cos(a), ty + rad * math.sin(a), z))
     tinsel = []
     for k in range(3):
         z0 = 0.62 + k * 0.45

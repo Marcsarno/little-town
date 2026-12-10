@@ -470,10 +470,11 @@ def ray_surface(f, origins, dirs, tmax, steps=96, refine=14):
     return origins + dirs * t[:, None], found
 
 
-def radial_mesh(f, centre, n=24, tmax=0.6, squash=(1, 1, 1)):
-    """Even quad mesh of a star-shaped shape, seen from `centre`."""
+def radial_mesh(f, centre, n=24, tmax=0.6, focus=(0, 0, 0)):
+    """Even quad mesh of a star-shaped shape, seen from `centre`. `focus` (a vector
+    shorter than 1) crowds the quads towards that direction, e.g. the face."""
     dirs, quads = cube_sphere(n)
-    d = dirs * np.asarray(squash, dtype=np.float64)
+    d = dirs + np.asarray(focus, dtype=np.float64)
     d /= np.linalg.norm(d, axis=1)[:, None]
     pts, found = ray_surface(f, np.tile(np.asarray(centre, dtype=np.float64), (len(d), 1)), d, tmax)
     return pts, quads
