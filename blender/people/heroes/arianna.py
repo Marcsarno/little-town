@@ -25,7 +25,7 @@ COL = {
     "skin": bl.lin("#F3B88C"), "hair": bl.lin("#A9642F"), "top": bl.lin("#E9634A"),
     "denim": bl.lin("#4B4B73"), "cuff": bl.lin("#8F8EB6"), "shoe": bl.lin("#D8503D"),
     "cream": bl.lin("#F4E3BF"), "gold": bl.lin("#F2B53B"),
-    "blush": bl.lin("#EE8462"), "brow": bl.lin("#8C4F28"), "mouth": bl.lin("#A2452F"), "ear_in": bl.lin("#E79B74"),
+    "blush": bl.lin("#EE7F5E"), "brow": bl.lin("#9A582C"), "mouth": bl.lin("#A2452F"), "ear_in": bl.lin("#E79B74"),
 }
 
 
@@ -60,14 +60,14 @@ def hairline(table):
 
 def skull():
     cranium = ellipsoid((0, 0.015, 0.990), (0.156, 0.186, 0.176))
-    jaw = ellipsoid((0, -0.022, 0.885), (0.152, 0.160, 0.114), power=2.35)
-    cheeks = mirror_x(ellipsoid((0.086, -0.078, 0.860), (0.078, 0.090, 0.078)))
+    jaw = ellipsoid((0, -0.022, 0.885), (0.135, 0.160, 0.114))
+    cheeks = mirror_x(ellipsoid((0.075, -0.074, 0.890), (0.074, 0.092, 0.070)))
     return union(cranium, jaw, cheeks, k=0.05)
 
 
 def head_skin():
-    nose = ellipsoid((0, -0.192, 0.893), (0.021, 0.021, 0.015))
-    return union(skull(), nose, k=0.018)
+    nose = ellipsoid((0, -0.196, 0.894), (0.0175, 0.018, 0.0125))
+    return union(skull(), nose, k=0.012)
 
 
 def ear():
@@ -83,8 +83,8 @@ def neck():
 
 
 def dome():
-    back = ellipsoid((0.0, 0.072, 0.982), (0.207, 0.190, 0.213))
-    front = ellipsoid((-0.004, 0.000, 0.982), (0.190, 0.183, 0.202))
+    back = ellipsoid((-0.006, 0.072, 0.988), (0.205, 0.190, 0.212))
+    front = ellipsoid((-0.012, 0.000, 0.990), (0.186, 0.183, 0.203))
     return union(back, front, k=0.03)
 
 
@@ -135,10 +135,10 @@ def groove(f, pts, r=0.006, lift=0.003, k=0.006, fade=2):
 
 BAND = [(80, 54, 0.045, 0.034, 0.004),
         (48, 50, 0.050, 0.036, 0.010),
-        (0, 41, 0.052, 0.038, 0.014),
-        (-44, 24, 0.056, 0.040, 0.016),
-        (-76, 19, 0.052, 0.038, 0.018),
-        (-102, 3, 0.040, 0.034, 0.016),
+        (0, 45, 0.052, 0.038, 0.014),
+        (-44, 21, 0.058, 0.042, 0.020),
+        (-76, 11, 0.058, 0.044, 0.028),
+        (-102, 1, 0.044, 0.038, 0.022),
         (-124, -8, 0.030, 0.030, 0.012),
         (-143, -19, 0.020, 0.024, 0.006)]
 LEFT = [(78, 68, 0.050, 0.034, 0.004),
@@ -186,9 +186,9 @@ def ponytail():
     return union(low, high, root, k=0.045)
 
 
-EYE = {"c": (0.075, 0.941), "white_r": (0.0355, 0.0345), "iris_off": (-0.0115, -0.004), "iris_r": (0.0235, 0.0265),
-       "pupil_r": (0.0125, 0.0145), "shine_off": (-0.0125, 0.0095), "shine_r": 0.0045,
-       "lash_grow": 0.0040, "lash_drop": 0.0068}
+EYE = {"c": (0.075, 0.936), "white_r": (0.0360, 0.0305), "iris_off": (-0.0110, 0.0), "iris_r": (0.0240, 0.0270),
+       "pupil_r": (0.0165, 0.0190), "shine_off": (-0.0125, 0.0105), "shine_r": 0.0046,
+       "lash_grow": 0.0046, "lash_drop": 0.0046, "iris": bl.lin("#55301B")}
 
 
 def face_parts(skin, h=0.0009):
@@ -199,9 +199,9 @@ def face_parts(skin, h=0.0009):
         sx = side
         tag = "L" if side > 0 else "R"
         b = common.brow("brow." + tag, skin, [(0.050 * sx, 1.022), (0.066 * sx, 1.031), (0.088 * sx, 1.029), (0.111 * sx, 1.008)],
-                        [0.0058, 0.0068, 0.0056, 0.0028])
+                        [0.0075, 0.0085, 0.0072, 0.0035])
         out.append(("brow." + tag, b, COL["brow"], False))
-    m = common.mouth("mouth", skin, 0.002, 0.859, 0.044, 0.0175)
+    m = common.mouth("mouth", skin, 0.002, 0.860, 0.045, 0.018, r=0.0034)
     out.append(("mouth", m, COL["mouth"], False))
     return out
 
@@ -292,7 +292,7 @@ def build(h=0.004):
     hair_f = H(hair_main())
     head = bl.radial("head", skin, (0, -0.015, 0.95), n=34, focus=(0, -0.35, -0.12))
     common.drop_hidden(head, hair_f, 0.008)
-    add("head", head, common.blush_color(COL["skin"], COL["blush"], [(-0.095, 0.872), (0.095, 0.872)], (0.046, 0.036), 0.85), "head")
+    add("head", head, common.blush_color(COL["skin"], COL["blush"], [(-0.104, 0.878), (0.108, 0.878)], (0.050, 0.040), 1.0), "head")
     add("ears", bl.volume("ears", H(mirror_x(ear())), (-0.24, -0.05, 0.80), (0.24, 0.12, 0.96), h * 0.6), COL["skin"], "head")
     add("neck", bl.volume("neck", neck(), (-0.07, -0.12, 0.66), (0.07, 0.04, 0.86), h), COL["skin"], "neck")
     add("hair", bl.volume("hair", hair_f, (-0.27, -0.27, 0.72), (0.25, 0.30, 1.23), h), COL["hair"], "head")

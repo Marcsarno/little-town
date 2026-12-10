@@ -38,3 +38,19 @@ chat as each piece completes.
 - Update the status cards and "Questions for you" by editing `diary.json`, then
   `python3 diary/diary.py build`.
 - The user can comment on the page and send the comment to Claude; read with `read_comments`.
+
+## Play link and deploy (Dec 10, 2026)
+**https://arianna-cozy-days.vercel.app** (the user chose GitHub + Vercel; anyone with the link
+can open it, as with the tennis game). Working title of the game: **Arianna's Cozy Days**
+(the user asked for "Arianna's cozy life... but something better, with that vibe"); the
+folder stays `little-town/`.
+- Vercel project `arianna-cozy-days` (team `marcsarno`, id `prj_fu9N9LENdAx7thIMJh2hY29vd4ib`),
+  linked to this repo, root directory `little-town`, framework Vite, `npm run build`, output
+  `dist`. A push is skipped unless its last commit touches `little-town/`
+  (`git diff --quiet HEAD^ HEAD -- .`). Production follows `main`.
+- To publish from the work branch: Vercel MCP `create_deployment` with
+  `{name, project: "arianna-cozy-days", target: "production", gitSource: {type: "github",
+  org: "Marcsarno", repo: "Indie-Games", ref: "<branch>"}}`, then `get_deployment` until READY.
+  It deploys the pushed commit, so commit and push first.
+- Check the live site: `node <scratch>/live-shot.js <url> <png>` style Playwright run using
+  `window.__lt` (ready, press('play'), state()).

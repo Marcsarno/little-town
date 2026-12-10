@@ -60,7 +60,7 @@ const ready = manager.go(new HomeScene(ctx)).then(() => {
 });
 ready.catch((e) => {
   console.error(e);
-  document.body.insertAdjacentHTML('beforeend', `<pre style="position:fixed;inset:0;margin:0;padding:16px;background:#fff4e0;color:#4a2f3c;z-index:99;white-space:pre-wrap">Little Town could not start: ${String(e?.message ?? e)}</pre>`);
+  document.body.insertAdjacentHTML('beforeend', `<pre style="position:fixed;inset:0;margin:0;padding:16px;background:#fff4e0;color:#4a2f3c;z-index:99;white-space:pre-wrap">Arianna's Cozy Days could not start: ${String(e?.message ?? e)}</pre>`);
 });
 requestAnimationFrame(frame);
 

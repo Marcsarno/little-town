@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 
 export class Daylight {
-  readonly hemi = new THREE.HemisphereLight(0xfff4e6, 0xb89a8a, 1.6);
-  readonly sun = new THREE.DirectionalLight(0xfff0d8, 2.2);
+  readonly hemi = new THREE.HemisphereLight(0xfff6ee, 0xb0968a, 1.6);
+  readonly sun = new THREE.DirectionalLight(0xfff2e2, 2.2);
   private dir = new THREE.Vector3(-0.45, 1, 0.55).normalize();
 
   constructor(scene: THREE.Scene, reach = 8) {

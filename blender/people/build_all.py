@@ -58,7 +58,7 @@ def lineup(out_dir, review_dir):
                 vc.layer_name = m.data.color_attributes[0].name
                 nt.links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
         h = json.load(open(os.path.join(out_dir, name + ".json")))["height"]
-        w = 0.42 * h + 0.18
+        w = 0.55 * h + 0.16
         x += w / 2
         for o in tops:
             o.location.x += x
@@ -94,15 +94,15 @@ def lineup(out_dir, review_dir):
         t.data.size = 0.055
         t.data.materials.append(line_mat)
     for name, px, h in placed:
-        bpy.ops.object.text_add(location=(px - cx - 0.12, -0.3, 0.005))
+        bpy.ops.object.text_add(location=(px - cx, 0.5, h + 0.05), rotation=(math.pi / 2, 0, 0))
         t = bpy.context.object
+        t.data.align_x = "CENTER"
         t.data.body = name
         t.data.size = 0.07
         t.data.materials.append(line_mat)
     path = os.path.join(pipeline.SCRATCH, "lineup_raw.png")
     os.makedirs(pipeline.SCRATCH, exist_ok=True)
     scene = bpy.context.scene
-    scene.render.film_transparent = False
     review.shot(cam, "front", path, 1.85, (1400, 760), tilt=2.0)
     out = os.path.join(review_dir, "lineup.png")
     review.compose("single", out, "Family line-up (front, true heights, lines every 0.2 m): " +

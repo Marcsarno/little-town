@@ -1,6 +1,6 @@
 {
- "lede": "A 3D life-sim for Arianna: her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-10T17:37:02Z",
+ "lede": "Arianna's Cozy Days (working title) is a 3D life-sim for Arianna: her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
+ "updated": "2026-12-10T17:42:54Z",
  "streams": [
   {
    "id": "plan",
@@ -32,8 +32,8 @@
    "id": "house",
    "name": "The house",
    "color": "navy",
-   "state": "building",
-   "note": "Seven rooms and a backyard, decorated for Christmas, with hiding spots for Gumdrop and squishies."
+   "state": "review",
+   "note": "Version 1 accepted and in the game. Second round under way: a livelier garage, hallway and bathroom, a better fire and TV, a backyard centre-piece."
   },
   {
    "id": "engine",
@@ -46,8 +46,9 @@
  "asks": [
   "The three kid cars: current idea is a pink mini Jeep, a sparkly convertible and a silly dumpling bubble car. Any must-haves?",
   "Pictures of Mom and Dad when you have them. Until then: Mom has light brown hair, Dad has a dark brown beard and a baseball cap.",
-  "Is anything missing from the house? So far: Arianna's room, living room, kitchen, bathroom, hallway, playroom, garage, backyard.",
-  "A photo of Baxter, if you like, so his patches and face match the real dog."
+  "A photo of Baxter, if you like, so his patches and face match the real dog.",
+  "The house has a playroom now. For the backyard centre-piece, would Arianna rather have a kiddie pool or a trampoline?",
+  "The game's working title is Arianna's Cozy Days. Keep it, or pick another?"
  ],
  "lapseNames": {
   "arianna": "Arianna",
@@ -58,7 +59,9 @@
   "mom": "Mom",
   "dad": "Dad",
   "gumdrop": "Gumdrop",
-  "game": "The game"
+  "game": "The game",
+  "bedroom": "Arianna's room",
+  "garage": "Garage"
  },
  "models": [
   {
@@ -334,6 +337,90 @@
      "caption": "Title screen"
     }
    ]
+  },
+  {
+   "n": 11,
+   "at": "2026-12-10T17:41:50Z",
+   "stream": "house",
+   "kind": "check",
+   "title": "The house is in: checked and accepted as version 1",
+   "text": [
+    "The whole house is built: Arianna's room, living room, kitchen, bathroom, hallway, a playroom, the garage and the backyard. It has 22 hiding spots for Gumdrop, 31 places a squishy can turn up, 85 things that wobble when poked, and a shelf in her room with 24 slots for her squishy collection.",
+    "The boss checked the map below, where red marks everything she cannot walk through, stars are Gumdrop's hiding spots and pink dots are squishy spots. They line up with the furniture, every room can be reached, and the game's own wall test passes.",
+    "Sent back for a second round: the garage, hallway and bathroom look bare next to the other rooms, the fire and TV are too plain, and the backyard needs a centre-piece (a kiddie pool or a trampoline)."
+   ],
+   "images": [
+    {
+     "src": "img/011-the-house-is-in-checked-and-acce-1.jpg",
+     "w": 1344,
+     "h": 804,
+     "caption": "The checking map: walls and furniture in red, Gumdrop spots as stars, squishy spots in pink"
+    },
+    {
+     "src": "img/011-the-house-is-in-checked-and-acce-2.jpg",
+     "w": 960,
+     "h": 540,
+     "caption": "Her bed and the squishy shelf",
+     "lapse": "bedroom"
+    },
+    {
+     "src": "img/011-the-house-is-in-checked-and-acce-3.jpg",
+     "w": 960,
+     "h": 540,
+     "caption": "Fireplace with four stockings and the tree",
+     "lapse": "living"
+    },
+    {
+     "src": "img/011-the-house-is-in-checked-and-acce-4.jpg",
+     "w": 960,
+     "h": 540,
+     "caption": "Kitchen counter with the cookie jar and cereal shelf"
+    },
+    {
+     "src": "img/011-the-house-is-in-checked-and-acce-5.jpg",
+     "w": 960,
+     "h": 540,
+     "caption": "Baxter's dog house"
+    },
+    {
+     "src": "img/011-the-house-is-in-checked-and-acce-6.jpg",
+     "w": 960,
+     "h": 540,
+     "caption": "The garage, before its second round",
+     "lapse": "garage"
+    },
+    {
+     "src": "img/011-the-house-is-in-checked-and-acce-7.jpg",
+     "w": 1280,
+     "h": 720,
+     "caption": "Whole house, version 1",
+     "lapse": "house"
+    }
+   ]
+  },
+  {
+   "n": 12,
+   "at": "2026-12-10T17:42:54Z",
+   "stream": "engine",
+   "kind": "milestone",
+   "title": "The play link is live",
+   "text": [
+    "The game is on the web at arianna-cozy-days.vercel.app, deployed from GitHub through Vercel like the tennis game. The boss loaded the live page, pressed Play and confirmed the real house, Baxter and Gumdrop load.",
+    "Working title: Arianna's Cozy Days. Each accepted round will be redeployed to the same address."
+   ],
+   "images": [
+    {
+     "src": "img/012-the-play-link-is-live-1.jpg",
+     "w": 844,
+     "h": 390,
+     "caption": "The live site right after pressing Play",
+     "lapse": "game"
+    }
+   ]
   }
- ]
+ ],
+ "play": {
+  "url": "https://arianna-cozy-days.vercel.app/",
+  "note": "Opens the game. Turn the phone sideways. Arianna is a stand-in figure until her real model lands."
+ }
 }

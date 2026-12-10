@@ -520,6 +520,9 @@ def pose_frames(g, clips, name):
             lag1 = head_at(i - 3)
             lag2 = head_at(i - 6)
             grav = Vector((0, 0.15, -1)).normalized() if d0n.z < 0 else d0n
+            # gravity only pulls while the head is upright (not when lying down)
+            upright = max(0.0, (Rh @ Vector((0, 0, 1))).z)
+            grav = (Rh @ d0n).lerp(grav, upright)
             want1 = (Rh @ d0n) * 0.55 + (lag1 @ d0n) * 0.30 + grav * 0.15
             want2 = (Rh @ d0n) * 0.35 + (lag2 @ d0n) * 0.40 + grav * 0.25
             l1 = _arc(d0n, Rh.inverted() @ want1)

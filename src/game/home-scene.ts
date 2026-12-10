@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { audio } from '../core/audio';
 import type { Input } from '../core/input';
 import { Daylight } from '../core/lights';
+import { buildDebugOverlay } from './debug-overlay';
 import { cloneModel, findProp, loadJson, loadModel, modelStatus } from '../core/models';
 import { params } from '../core/params';
 import { seeded } from '../core/rng';
@@ -41,7 +42,9 @@ export interface SceneContext {
 export class HomeScene implements GameScene {
   readonly id = 'home';
   readonly scene = new THREE.Scene();
-  camera!: THREE.PerspectiveCamera;
+  /** Straight-down view of a rectangle [x0, z0, x1, z1] (?top=1 and the topView hook), or null. */
+  topRect: [number, number, number, number] | null = null;
+  private topCam = new THREE.PerspectiveCamera(20, 2, 1, 400);
   data!: HouseData;
   usingGreybox = false;
   private house!: THREE.Object3D;
@@ -90,7 +93,6 @@ export class HomeScene implements GameScene {
     const bounds = houseBounds(this.data);
     this.world = new World(this.data.colliders, bounds);
     this.follow = new FollowCamera(bounds);
-    this.camera = this.follow.camera;
     this.light = new Daylight(this.scene);
     this.fx = new Fx(this.scene);
 
@@ -99,7 +101,27 @@ export class HomeScene implements GameScene {
     this.elf = elf;
     this.scene.add(girl.object, dog.object, elf.object);
 
+    if (params.debug) this.scene.add(buildDebugOverlay(this.data));
+    if (params.top) this.topRect = bounds;
     this.setUpDay();
+  }
+
+  get camera() {
+    return this.topRect ? this.topCam : this.follow.camera;
+  }
+
+  /** Fit the straight-down camera to topRect (north up). */
+  placeTopCamera() {
+    const [x0, z0, x1, z1] = this.topRect!;
+    const cam = this.topCam;
+    cam.aspect = this.ctx.stage.width / this.ctx.stage.height;
+    const half = Math.max((z1 - z0) / 2, (x1 - x0) / 2 / cam.aspect) * 1.04;
+    const dist = half / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+    cam.position.set((x0 + x1) / 2, dist, (z0 + z1) / 2);
+    cam.up.set(0, 0, -1);
+    cam.lookAt((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
   }
 
   private setUpDay() {
@@ -280,6 +302,7 @@ export class HomeScene implements GameScene {
 
     this.follow.update(dt, this.player.pos);
     this.light.follow(this.follow.target);
+    if (this.topRect) this.placeTopCamera();
   }
 
   exit() {
@@ -312,7 +335,30 @@ export class HomeScene implements GameScene {
   /** Put Arianna at (x, z) (moved to the nearest free spot); returns where she ended up. */
   teleport(x: number, z: number) {
     this.player.place(x, z);
+    this.follow.snap(this.player.pos);
     return { x: this.player.pos.x, z: this.player.pos.z };
+  }
+
+  /** Share (0..1) of sample points on Arianna the camera can see past the house's shown parts. */
+  visibleShare() {
+    const p = this.player.pos, cam = this.camera.position;
+    const shown = (o: THREE.Object3D) => {
+      for (let q: THREE.Object3D | null = o; q; q = q.parent) if (!q.visible) return false;
+      return true;
+    };
+    let seen = 0, n = 0;
+    for (const y of [0.25, 0.6, 0.95, 1.1]) for (const dx of [-0.12, 0, 0.12]) {
+      const target = new THREE.Vector3(p.x + dx, y, p.z);
+      const dir = target.clone().sub(cam);
+      const len = dir.length();
+      this.ray.set(cam, dir.normalize());
+      this.ray.far = len - 0.05;
+      const blocked = this.ray.intersectObject(this.house, true).some((h) => shown(h.object));
+      n++;
+      if (!blocked) seen++;
+    }
+    this.ray.far = Infinity;
+    return seen / n;
   }
 
   snapshot() {

@@ -2,6 +2,7 @@
 // the contract's clip names, facing, and simple scripted moves. Position lives on `object`
 // (feet on the floor), yaw 0 = facing +Z.
 import * as THREE from 'three';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { cloneModel, loadModel, type ClipInfo, type Sidecar } from '../core/models';
 import { angleDelta, damp } from '../core/tween';
 import { clipLoops, MixerAnimator, ProcAnimator, type Animator } from './animator';
@@ -9,6 +10,8 @@ import type { PlaceholderRig } from './placeholder';
 import type { P2, World } from './collision';
 
 const FADE = 0.2;
+/** Highest playback rate for walk/run: past it the feet slide a little instead of buzzing. */
+const MAX_RATE = 1.6;
 
 interface Move {
   to: P2;
@@ -95,9 +98,20 @@ export class Actor {
     if (this.oneShot) { this.oneShot.resolve(); this.oneShot = null; }
     const walk = this.clip('walk').speed ?? 1;
     const run = this.clip('run').speed ?? walk * 2.2;
-    if (speed < 0.05) this.play(this.rest);
-    else if (speed < (walk + run) / 2) this.play('walk', Math.max(0.5, speed / walk));
-    else this.play('run', Math.max(0.7, speed / run));
+    if (speed < 0.05) this.play(this.restClip());
+    else if (speed < (walk + run) / 2) this.play('walk', Math.min(MAX_RATE, Math.max(0.5, speed / walk)));
+    else this.play('run', Math.min(MAX_RATE, Math.max(0.7, speed / run)));
+  }
+
+  /**
+   * The clip for standing still. A one-shot rest clip (Baxter's `sit`) is followed by its
+   * `<name>_idle` loop when the model has one.
+   */
+  private restClip() {
+    const loopName = this.rest + '_idle';
+    if (!this.anim.has(loopName)) return this.rest;
+    if (this.anim.current === loopName || (this.anim.current === this.rest && this.anim.done())) return loopName;
+    return this.rest;
   }
 
   /** Turn toward a yaw at `rate` (1/s); returns the remaining angle. */
@@ -156,14 +170,26 @@ export class Actor {
       const s = this.oneShot;
       this.oneShot = null;
       s.resolve();
-      if (this.speed < 0.05) this.play(this.rest);
+      if (this.speed < 0.05) this.play(this.restClip());
     }
     this.anim.update(dt);
     this.object.rotation.y = this.yaw;
   }
 
-  /** Measured model height (bounding box at the current pose), for reports. */
+  /**
+   * Measured height for reports: the skinned bounding box at frame 0 of `idle` (on a copy, so the
+   * live character is not disturbed). Placeholders are measured as they stand.
+   */
   measureHeight() {
-    return new THREE.Box3().setFromObject(this.model, true).getSize(new THREE.Vector3()).y;
+    const idle = this.anim.sourceClip?.('idle');
+    let target = this.model;
+    if (idle) {
+      target = SkeletonUtils.clone(this.model);
+      const mixer = new THREE.AnimationMixer(target);
+      mixer.clipAction(idle).play();
+      mixer.update(0);
+    }
+    target.updateMatrixWorld(true);
+    return new THREE.Box3().setFromObject(target, true).getSize(new THREE.Vector3()).y;
   }
 }

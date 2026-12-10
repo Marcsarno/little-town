@@ -80,8 +80,8 @@ def eye_parts(skin, side, c, cfg, h=0.0009):
         out.append(("eye_shine2." + tag, decal("eye_shine2." + tag, skin, s2, 0.0030, lo, hi, h * 0.7, k=0.0006, tris=50), FACE["shine"], True))
     # lash line: a crescent over the top of the white, a little longer at the outer corner
     lg, drop = cfg["lash_grow"], cfg["lash_drop"]
-    outer = front_ellipse(ex + 0.0015 * sx, ez, wr[0] + lg, wr[1] + lg, power=2.3)
-    inner = front_ellipse(ex - 0.001 * sx, ez - drop, wr[0] + lg * 0.6, wr[1] + lg * 0.2, power=2.3)
+    outer = front_ellipse(ex + 0.002 * sx, ez, wr[0] + lg * 0.8, wr[1] + lg, power=2.3)
+    inner = front_ellipse(ex - 0.001 * sx, ez - drop, wr[0] + lg * 0.5, wr[1], power=2.3)
     lash = lambda P: smax(smax(outer(P), -inner(P), 0.0015), (ez - 0.004 - P[:, 2]).astype(np.float32), 0.004)
     out.append(("eye_lash." + tag, decal("eye_lash." + tag, skin, lash, 0.0028, lo, hi, h, tris=300), FACE["lash"], False))
     return out

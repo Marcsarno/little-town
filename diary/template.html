@@ -40,6 +40,9 @@ img{max-width:100%;display:block}
 button{font:600 15px var(--body);color:inherit;cursor:pointer}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--star);outline-offset:2px}
 .lede{color:var(--muted);max-width:62ch;margin-top:10px}
+#playwrap{margin-top:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#playwrap small{color:var(--muted)}
+.playlink{display:inline-block;background:var(--accent);color:#fff;font:600 17px var(--display);text-decoration:none;padding:10px 20px;border-radius:99px}
 .how{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--star);border-radius:12px;padding:12px 14px;max-width:66ch}
 .sec{display:flex;flex-direction:column;gap:14px}
 .sechead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -111,6 +114,7 @@ footer{color:var(--muted);font-size:14px}
   <header>
     <h1><span>Little Town</span> build diary</h1>
     <p class="lede" id="lede"></p>
+    <p id="playwrap" hidden><a class="playlink" id="playlink" target="_blank" rel="noopener">Play the latest build</a> <small id="playnote"></small></p>
   </header>
   <p class="how"><b>To ask for a change,</b> tell me the entry number in our chat, like "#6: make the sofa pink". You can also leave a comment on this page and send it to Claude.</p>
 
@@ -162,6 +166,7 @@ const fmt = (iso) => new Date(iso).toLocaleString([], { month: 'short', day: 'nu
 const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 
 $('lede').textContent = D.lede;
+if (D.play) { $('playwrap').hidden = false; $('playlink').href = D.play.url; $('playnote').textContent = D.play.note || ''; }
 $('updated').textContent = 'Updated ' + fmt(D.updated);
 $('foot').textContent = D.entries.length + ' entries so far. Pictures are snapshots taken when each entry was written, so older ones show how things looked then.';
 

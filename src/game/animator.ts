@@ -12,6 +12,8 @@ export interface Animator {
   /** True once a non-looping clip has reached its end. */
   done(): boolean;
   update(dt: number): void;
+  /** The glTF clip behind a name (real models only). */
+  sourceClip?(name: string): THREE.AnimationClip | null;
 }
 
 export class MixerAnimator implements Animator {
@@ -36,6 +38,10 @@ export class MixerAnimator implements Animator {
 
   has(name: string) {
     return this.clips.has(name);
+  }
+
+  sourceClip(name: string) {
+    return this.clips.get(name) ?? null;
   }
 
   play(name: string, fade: number, loop: boolean, timeScale = 1) {

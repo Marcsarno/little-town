@@ -61,6 +61,15 @@ export function installHooks(d: Deps) {
     },
     /** The house sidecar in use (house.json or the grey-box one). */
     house: () => home().data,
+    /** Look straight down on [x0, z0, x1, z1] (null: back to the game camera). */
+    topView(rect: [number, number, number, number] | null) {
+      const h = home();
+      h.topRect = rect;
+      if (rect) h.placeTopCamera();
+      d.draw();
+    },
+    /** Share of Arianna the camera can see (0..1; walls and furniture in the way lower it). */
+    visibility: () => home().visibleShare(),
     /** Measured heights of the characters (bounding box, current pose). */
     heights() {
       const h = home();

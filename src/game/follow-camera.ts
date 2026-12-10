@@ -2,17 +2,18 @@
 // Arianna smoothly and kept inside the house. Sized for a 19.5:9 landscape phone so she is about
 // a fifth of the screen tall with the room around her in view.
 import * as THREE from 'three';
+import { params } from '../core/params';
 import { damp } from '../core/tween';
 
 const PITCH = THREE.MathUtils.degToRad(50);
-const FOV = 40;                 // vertical, degrees
+const FOV = params.fov ?? 24;   // vertical, degrees (a long lens: tall walls lean out less)
 const VIEW_H = 3.9;             // metres of floor-ish height in view at her distance (1.2 m girl ≈ 1/5 screen)
 const LOOK_Y = 0.55;            // aim at her middle
 const FOLLOW = 5;               // 1/s
 const AHEAD = 0.35;             // s of velocity lead
 
 export class FollowCamera {
-  readonly camera = new THREE.PerspectiveCamera(FOV, 19.5 / 9, 0.3, 80);
+  readonly camera = new THREE.PerspectiveCamera(FOV, 19.5 / 9, 1, 120);
   readonly target = new THREE.Vector3();
   private dir = new THREE.Vector3(0, Math.sin(PITCH), Math.cos(PITCH));
   private last = new THREE.Vector3();
