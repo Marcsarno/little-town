@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-10T17:49:50Z",
+ "updated": "2026-12-10T17:51:09Z",
  "streams": [
   {
    "id": "plan",
@@ -16,10 +16,10 @@
   },
   {
    "id": "family",
-   "name": "Mom, Dad and Gumdrop",
+   "name": "Gumdrop (Mom and Dad on hold)",
    "color": "lilac",
-   "state": "review",
-   "note": "Gumdrop accepted as version 1. Mom and Dad work but are too slim next to the girls; they will be rebuilt in the sheet style by Fable."
+   "state": "waiting",
+   "note": "Gumdrop is accepted as version 1. Mom and Dad are stopped: the first versions were rejected, and new ones wait for your concept art."
   },
   {
    "id": "baxter",
@@ -45,8 +45,8 @@
  ],
  "asks": [
   "The three kid cars: current idea is a pink mini Jeep, a sparkly convertible and a silly dumpling bubble car. Any must-haves?",
-  "Pictures of Mom and Dad when you have them. Until then: Mom has light brown hair, Dad has a dark brown beard and a baseball cap.",
-  "A photo of Baxter, if you like, so his patches and face match the real dog."
+  "A photo of Baxter, if you like, so his patches and face match the real dog.",
+  "Concept art for Mom and Dad, like the sheet for Arianna and Lilah. Nothing more is built for them until it arrives."
  ],
  "lapseNames": {
   "arianna": "Arianna",
@@ -501,6 +501,16 @@
      "h": 1800,
      "caption": "Gumdrop's animations and hiding poses"
     }
+   ]
+  },
+  {
+   "n": 16,
+   "at": "2026-12-10T17:51:09Z",
+   "stream": "family",
+   "kind": "decision",
+   "title": "Mom and Dad stopped until your concept art arrives",
+   "text": [
+    "You rejected the first Mom and Dad, so that work is stopped and their models are out of the game's files. They will be built from your concept art, the same way as Arianna and Lilah."
    ]
   }
  ],

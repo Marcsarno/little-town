@@ -169,8 +169,8 @@ Wake up (bedroom) -> Find the elf -> Breakfast -> Pick the day's plans
   block, bow, tennis swings, search, squeeze, sleep). Start from the kitchen game's
   "Arianna" likeness (ponytail, white tee with blue print) and the tennis game's rig.
   Modelled from the user's concept sheet (above), not from the kitchen game's model.
-- **Mom** (light brown hair) and **Dad** (dark brown beard, baseball cap): in the same toy
-  style as the sheet; refined when the user sends pictures.
+- **Mom** and **Dad**: on hold. The first models (from a text description) were rejected by
+  the user on Dec 10, 2026; they will be modelled from concept art the user is sending.
 - **Lilah**: from the concept sheet; tags along at home and at some places.
 - **Baxter**, the **elf**, the **jiu-jitsu coach**, the **tennis coach**, a **teacher**, a few
   classmates and friends. **(Q3: the elf)**
