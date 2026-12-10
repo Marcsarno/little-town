@@ -48,12 +48,12 @@ def bed(L=1.75, W=1.05):
             x = -W / 2 + 0.15 + i * (W - 0.3) / 4 + (0.06 if j % 2 else 0)
             y = dy - dl / 2 + 0.18 + j * 0.25
             if abs(x) < W / 2 - 0.05:
-                neat.append(sh.ball(0.035, sub=2, col='pink_light', sz=0.25).at(x, y, 0.432))
+                neat.append(sh.ball(0.035, sub=1, col='pink_light', sz=0.25).at(x, y, 0.432))
     # rumpled: shorter, pushed down to the foot and sideways, lumpy, one corner flipped back
-    mess = [sh.box(W + 0.02, dl * 0.82, 0.24, r=0.08, seg=4, cell=0.1, col='pink').noise(0.035, 3.2, 5.0).rot(0, 0, 7).at(0.07, dy - 0.12, 0.33)]
+    mess = [sh.box(W + 0.02, dl * 0.82, 0.24, r=0.08, seg=3, cell=0.12, col='pink').noise(0.035, 3.2, 5.0).rot(0, 0, 7).at(0.07, dy - 0.12, 0.33)]
     mess.append(sh.box(0.5, 0.45, 0.06, r=0.03, seg=3, cell=0.1, col='white').noise(0.015, 4.0, 1.0).rot(-8, 25, 30).at(-0.26, dy + dl * 0.3, 0.47))
     for k, (x, y) in enumerate(((-0.3, -0.35), (0.05, -0.1), (0.32, -0.42), (0.2, 0.1), (-0.15, -0.55))):
-        mess.append(sh.ball(0.035, sub=2, col='pink_light', sz=0.25).at(x + 0.07, dy + y, 0.455 + 0.012 * (k % 2)))
+        mess.append(sh.ball(0.035, sub=1, col='pink_light', sz=0.25).at(x + 0.07, dy + y, 0.455 + 0.012 * (k % 2)))
     mess.append(sh.box(W * 0.45, 0.3, 0.05, r=0.025, col='pink').rot(0, -20, 0).at(W / 2 + 0.06, dy - 0.25, 0.31))
     pillows = []
     for sx, col, rz in ((-0.24, 'white', 14), (0.24, 'pink_light', -4)):
@@ -668,6 +668,7 @@ def kitchen():
         fb.append(sh.ball(r, sub=2, col=col).at(ax, ay, 0.1))
     fb.append(sh.tube([(-0.1, 0.0, 0.14), (-0.03, -0.02, 0.17), (0.06, 0.0, 0.18), (0.12, 0.03, 0.15)], r=0.022, segs=8, col='banana'))
     mk('fruit_bowl', fb, tx, ty, z=0.62, poke=True)
+    C.empty('station_cook_table', (tx - 0.22, ty - 0.26, 0.62), {'helper': 'cook_table'})
     mk('cocoa_mug_kitchen', [sh.lathe([(0, 0), (0.04, 0), (0.045, 0.09), (0.0, 0.09)], segs=16, col='white', r=0.01),
                              sh.cyl(0.038, 0.005, bevel=0.0, segs=14, col='brown').at(0, 0, 0.085)], tx + 0.3, ty - 0.2, z=0.62)
     C.make('rug_kitchen', place(rug_round(1.25, [(1.0, 'red'), (0.93, 'cream'), (0.6, 'butter'), (0.52, 'cream')]), tx, ty))

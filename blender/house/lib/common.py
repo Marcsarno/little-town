@@ -236,7 +236,9 @@ def bake_ao(objs, dist=0.5, strength=1.0, samples=20):
     bpy.context.view_layer.update()
     verts, polys = [], []
     for o in objs:
-        if o.type != 'MESH' or o.get('hidden'):
+        # hidden parts and station parts that move or vanish (st_*) cast no baked shadow, so nothing
+        # dark is left behind on the floor or counter when the game moves them; the tree stays put
+        if o.type != 'MESH' or o.get('hidden') or (o.name.startswith('st_') and o.name != 'st_swing_tree'):
             continue
         me, mw, off = o.data, o.matrix_world, len(verts)
         verts += [mw @ v.co for v in me.vertices]

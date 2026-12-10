@@ -68,6 +68,11 @@ export class Actor {
     return this.anim.current;
   }
 
+  /** Does the model have this clip? */
+  has(name: string) {
+    return this.anim.has(name);
+  }
+
   /** Play a clip (falls back to idle if this model does not have it). */
   play(name: string, timeScale = 1, fade = FADE) {
     const n = this.anim.has(name) ? name : 'idle';

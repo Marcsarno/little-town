@@ -22,9 +22,18 @@ interface StickPointer {
   moved: boolean;
 }
 
+/** Raw pointer handlers (game px) that take over from the joystick, e.g. during an activity. */
+export interface Capture {
+  down(id: number, x: number, y: number): void;
+  move(id: number, x: number, y: number): void;
+  up(id: number, x: number, y: number): void;
+}
+
 export class Input {
   /** Called for a tap at game px. */
   onTap: (x: number, y: number) => void = () => {};
+  /** While set, every finger goes here (no joystick, no taps). */
+  capture: Capture | null = null;
   private sp: StickPointer | null = null;
   private live: Stick = { x: 0, y: 0 };
   /** Set by the test hooks; wins over the finger while not null. */
@@ -67,6 +76,10 @@ export class Input {
   private down = (e: PointerEvent) => {
     e.preventDefault();
     const g = this.stage.toGame(e.clientX, e.clientY);
+    if (this.capture) {
+      this.capture.down(e.pointerId, g.x, g.y);
+      return;
+    }
     if (g.x < this.stage.width * ZONE && !this.sp) {
       this.sp = { id: e.pointerId, baseX: g.x, baseY: g.y, startX: g.x, startY: g.y, t0: performance.now(), moved: false };
       this.live = { x: 0, y: 0 };
@@ -78,6 +91,11 @@ export class Input {
   };
 
   private move = (e: PointerEvent) => {
+    if (this.capture) {
+      const g = this.stage.toGame(e.clientX, e.clientY);
+      this.capture.move(e.pointerId, g.x, g.y);
+      return;
+    }
     const sp = this.sp;
     if (!sp || e.pointerId !== sp.id) return;
     e.preventDefault();
@@ -98,6 +116,11 @@ export class Input {
   };
 
   private up = (e: PointerEvent) => {
+    if (this.capture) {
+      const g = this.stage.toGame(e.clientX, e.clientY);
+      this.capture.up(e.pointerId, g.x, g.y);
+      return;
+    }
     const sp = this.sp;
     if (!sp || e.pointerId !== sp.id) return;
     const wasTap = !sp.moved && performance.now() - sp.t0 < TAP_TIME;

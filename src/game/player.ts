@@ -15,6 +15,8 @@ const STRIDE_RUN = 0.62;
 export class Player {
   /** While locked (cheering, fading out) the stick is ignored. */
   locked = false;
+  /** While scripted (an activity) the actor is driven from outside: only its animation runs here. */
+  scripted = false;
   private vx = 0;
   private vz = 0;
   private stride = 0;
@@ -47,6 +49,11 @@ export class Player {
   }
 
   update(dt: number, stick: Stick) {
+    if (this.scripted) {
+      this.vx = this.vz = 0;
+      this.actor.update(dt);
+      return;
+    }
     const push = this.locked ? 0 : clamp(Math.hypot(stick.x, stick.y));
     const speed = this.speedFor(push);
     const dx = push > 0 ? stick.x / Math.hypot(stick.x, stick.y) : 0;

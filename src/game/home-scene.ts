@@ -21,7 +21,9 @@ import { FollowCamera } from './follow-camera';
 import { Fx } from './fx';
 import { buildGreyboxHouse } from './greybox-house';
 import { contractNotes, houseBounds, roomAt, validateHouse, type ElfSpot, type HouseData } from './house-data';
+import { Occluders } from './occluders';
 import { Player } from './player';
+import { StationSystem } from './stations/system';
 import type { GameScene } from './scene-manager';
 import { Squishy } from './squishy';
 import { Wobbler } from './wobble';
@@ -63,6 +65,8 @@ export class HomeScene implements GameScene {
   private squishies: Squishy[] = [];
   private ray = new THREE.Raycaster();
   private leaving = false;
+  stations!: StationSystem;
+  occluders!: Occluders;
 
   constructor(private ctx: SceneContext) {}
 
@@ -100,6 +104,12 @@ export class HomeScene implements GameScene {
     this.baxter = new Baxter(dog, this.world);
     this.elf = elf;
     this.scene.add(girl.object, dog.object, elf.object);
+
+    this.occluders = new Occluders(this.house);
+    this.stations = new StationSystem({
+      scene: this.scene, house: this.house, data: this.data, world: this.world, fx: this.fx, player: this.player, baxter: this.baxter,
+      follow: this.follow, hud: this.ctx.hud, input: this.ctx.input, stage: this.ctx.stage, poke: (o) => this.wobbler.poke(o, 0.6),
+    });
 
     if (params.debug) this.scene.add(buildDebugOverlay(this.data));
     if (params.top) this.topRect = bounds;
@@ -154,6 +164,11 @@ export class HomeScene implements GameScene {
     this.ctx.input.onTap = (x, y) => this.tap(x, y);
     this.ctx.hud.on('found', () => this.findElf());
     this.ctx.hud.on('goodnight', () => void this.goodNight());
+    this.ctx.hud.on('station', () => {
+      const st = this.stations.nearStation(this.player.pos);
+      if (st && !this.leaving) void this.stations.start(st.id);
+    });
+    this.ctx.hud.on('back', () => this.stations.back());
     this.follow.snap(this.player.pos);
     this.light.follow(this.follow.target);
     this.refreshHud();
@@ -192,6 +207,11 @@ export class HomeScene implements GameScene {
 
   private updateHint(dt: number) {
     if (this.found || this.ctx.hud.titleOpen) return;
+    if (this.stations.busy) {
+      if (this.fx.trailOn) this.fx.trail([], 0);   // no hint trail over an activity
+      this.trailTimer = 0;
+      return;
+    }
     this.huntTime += dt;
     const level = this.huntTime >= HINT_STRONG ? 2 : this.huntTime >= HINT_SOFT ? 1 : 0;
     if (!level) return;
@@ -294,13 +314,25 @@ export class HomeScene implements GameScene {
     this.wobbler.update(dt);
     this.fx.update(dt);
 
+    this.stations.update(dt);
+
     const hud = this.ctx.hud;
-    if (this.leaving) hud.setAction(null);
+    const station = this.stations.nearStation(this.player.pos);
+    if (this.leaving || this.stations.busy) hud.setAction(null);
     else if (!this.found && this.elfDistance() < FIND_RADIUS) hud.setAction('found');
     else if (this.found && this.nearBed()) hud.setAction('goodnight');
-    else hud.setAction(null);
+    else if (station) {
+      hud.setAction('station', this.stations.look(station));
+    } else hud.setAction(null);
 
     this.follow.update(dt, this.player.pos);
+    if (!this.topRect) {
+      const p = this.player.pos;
+      const targets = [new THREE.Vector3(p.x, 0.6, p.z), new THREE.Vector3(p.x, 1.05, p.z)];
+      const run = this.stations.run;
+      if (run && this.follow.shotBlend > 0.5) targets.push(run.st.focus.clone());
+      this.occluders.update(dt, this.follow.camera.position, targets);
+    }
     this.light.follow(this.follow.target);
     if (this.topRect) this.placeTopCamera();
   }
@@ -314,6 +346,7 @@ export class HomeScene implements GameScene {
   dispose() {
     this.fx.dispose();
     for (const s of this.squishies) s.dispose();
+    for (const st of this.stations.list) st.root.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
@@ -344,7 +377,8 @@ export class HomeScene implements GameScene {
     const p = this.player.pos, cam = this.camera.position;
     const shown = (o: THREE.Object3D) => {
       for (let q: THREE.Object3D | null = o; q; q = q.parent) if (!q.visible) return false;
-      return true;
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+      return !(m && !Array.isArray(m) && m.opacity < 0.5);   // faded out of the way
     };
     let seen = 0, n = 0;
     for (const y of [0.25, 0.6, 0.95, 1.1]) for (const dx of [-0.12, 0, 0.12]) {
@@ -378,6 +412,8 @@ export class HomeScene implements GameScene {
       baxter: { x: r3(b.x), z: r3(b.z), clip: this.baxter.actor.current },
       camera: { x: r3(c.x), y: r3(c.y), z: r3(c.z) },
       action: this.ctx.hud.currentAction,
+      stations: this.stations.snapshot(),
+      faded: this.occluders.faded,
       note: this.ctx.hud.noteText,
     };
   }

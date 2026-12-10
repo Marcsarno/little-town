@@ -702,6 +702,12 @@
   },
   {
    "t": "circle",
+   "x": -1.12,
+   "z": 3.98,
+   "r": 0.17
+  },
+  {
+   "t": "circle",
    "x": 2.45,
    "z": 1.3,
    "r": 0.64
@@ -716,7 +722,15 @@
    "t": "circle",
    "x": 1.2,
    "z": 3.35,
-   "r": 0.66
+   "r": 0.3
+  },
+  {
+   "t": "box",
+   "x": 1.45,
+   "z": 3.55,
+   "w": 0.18,
+   "d": 0.18,
+   "rot": 0.262
   },
   {
    "t": "circle",
@@ -843,12 +857,6 @@
    "r": 0.2
   },
   {
-   "t": "circle",
-   "x": 12.35,
-   "z": 2.2,
-   "r": 0.2
-  },
-  {
    "t": "box",
    "x": 11.55,
    "z": -2.55,
@@ -858,24 +866,24 @@
   },
   {
    "t": "circle",
-   "x": 10.95,
-   "z": -0.35,
-   "r": 0.84
+   "x": 12.25,
+   "z": 3.2,
+   "r": 0.32
   },
   {
    "t": "box",
-   "x": 11.75,
-   "z": 1.55,
-   "w": 1.1,
-   "d": 0.55,
+   "x": 11.0,
+   "z": 3.2,
+   "w": 0.7,
+   "d": 0.45,
    "rot": 0.0
   },
   {
    "t": "box",
-   "x": 10.55,
-   "z": 3.9,
-   "w": 2.3,
-   "d": 1.2,
+   "x": 9.7,
+   "z": 5.4,
+   "w": 1.8,
+   "d": 0.6,
    "rot": 0.0
   },
   {
@@ -1105,7 +1113,7 @@
    "room": "bathroom",
    "pos": [
     -7.185,
-    0.52,
+    0.56,
     1.1
    ],
    "yaw": 0.698,
@@ -1269,28 +1277,28 @@
    "hint": "Somebody is sitting on Baxter's roof!"
   },
   {
-   "id": "pool_rim",
-   "room": "yard",
-   "pos": [
-    11.0,
-    0.6,
-    0.37
-   ],
-   "yaw": 0.0,
-   "pose": "pose_sit",
-   "hint": "Splash! Somebody is cooling off in the pool!"
-  },
-  {
    "id": "swing",
    "room": "yard",
    "pos": [
-    10.1,
-    0.45,
-    3.9
+    10.65,
+    2.13,
+    3.2
    ],
    "yaw": 0.0,
    "pose": "pose_sit",
-   "hint": "Wheee! Somebody is on the swing."
+   "hint": "Look up! Somebody is sitting on the swing branch."
+  },
+  {
+   "id": "garden_bed",
+   "room": "yard",
+   "pos": [
+    10.52,
+    0.16,
+    5.22
+   ],
+   "yaw": -0.524,
+   "pose": "pose_sit",
+   "hint": "Somebody is helping in the garden!"
   }
  ],
  "squishySpots": [
@@ -1325,9 +1333,9 @@
    "id": "by_toybox",
    "room": "bedroom",
    "pos": [
-    -3.75,
+    -4.0,
     0.0,
-    -3.4
+    -3.85
    ]
   },
   {
@@ -1352,9 +1360,9 @@
    "id": "under_tree_side",
    "room": "living",
    "pos": [
-    0.85,
+    0.75,
     0.0,
-    -4.2
+    -4.55
    ]
   },
   {
@@ -1460,9 +1468,9 @@
    "id": "by_console",
    "room": "hall",
    "pos": [
-    -1.35,
+    -1.3,
     0.0,
-    3.95
+    2.0
    ]
   },
   {
@@ -1538,12 +1546,12 @@
    ]
   },
   {
-   "id": "by_pool",
+   "id": "by_tree",
    "room": "yard",
    "pos": [
-    9.75,
+    12.6,
     0.0,
-    0.25
+    4.05
    ]
   },
   {
@@ -1577,9 +1585,9 @@
    "id": "yard_corner",
    "room": "yard",
    "pos": [
-    9.1,
+    8.45,
     0.0,
-    5.35
+    5.6
    ]
   },
   {
@@ -1608,6 +1616,203 @@
     5.5
    ],
    "to": "town"
+  }
+ ],
+ "stations": [
+  {
+   "id": "bed",
+   "room": "bedroom",
+   "pos": [
+    -5.3,
+    -3.75
+   ],
+   "yaw": 3.142,
+   "focus": [
+    -5.3,
+    0.45,
+    -4.925
+   ],
+   "radius": 0.9
+  },
+  {
+   "id": "tidy",
+   "room": "bedroom",
+   "pos": [
+    -3.95,
+    -2.45
+   ],
+   "yaw": 1.571,
+   "focus": [
+    -3.3,
+    0.35,
+    -2.45
+   ],
+   "radius": 0.9
+  },
+  {
+   "id": "tree",
+   "room": "living",
+   "pos": [
+    2.0,
+    -3.25
+   ],
+   "yaw": 3.142,
+   "focus": [
+    2.05,
+    1.1,
+    -4.3
+   ],
+   "radius": 0.9
+  },
+  {
+   "id": "dishes",
+   "room": "kitchen",
+   "pos": [
+    5.15,
+    -4.75
+   ],
+   "yaw": 3.142,
+   "focus": [
+    5.15,
+    0.85,
+    -5.575
+   ],
+   "radius": 0.9
+  },
+  {
+   "id": "cook",
+   "room": "kitchen",
+   "pos": [
+    6.7,
+    -4.75
+   ],
+   "yaw": 3.142,
+   "focus": [
+    6.8,
+    0.85,
+    -5.575
+   ],
+   "radius": 0.9
+  },
+  {
+   "id": "feed",
+   "room": "kitchen",
+   "pos": [
+    6.85,
+    -1.1
+   ],
+   "yaw": 1.571,
+   "focus": [
+    7.45,
+    0.12,
+    -1.1
+   ],
+   "radius": 0.9
+  },
+  {
+   "id": "bath",
+   "room": "bathroom",
+   "pos": [
+    -6.75,
+    1.45
+   ],
+   "yaw": -1.571,
+   "focus": [
+    -7.525,
+    0.5,
+    1.45
+   ],
+   "radius": 0.9
+  },
+  {
+   "id": "teeth",
+   "room": "bathroom",
+   "pos": [
+    -7.05,
+    3.25
+   ],
+   "yaw": -1.571,
+   "focus": [
+    -7.655,
+    0.85,
+    3.25
+   ],
+   "radius": 0.9
+  },
+  {
+   "id": "mop",
+   "room": "hall",
+   "pos": [
+    -2.75,
+    3.75
+   ],
+   "yaw": 1.571,
+   "focus": [
+    -2.1,
+    0.1,
+    3.85
+   ],
+   "radius": 0.9
+  },
+  {
+   "id": "piano",
+   "room": "playroom",
+   "pos": [
+    2.35,
+    3.1
+   ],
+   "yaw": 1.571,
+   "focus": [
+    2.825,
+    0.55,
+    3.1
+   ],
+   "radius": 0.9
+  },
+  {
+   "id": "fetch",
+   "room": "yard",
+   "pos": [
+    9.6,
+    -0.45
+   ],
+   "yaw": 1.571,
+   "focus": [
+    10.3,
+    0.2,
+    -0.45
+   ],
+   "radius": 0.9
+  },
+  {
+   "id": "swing",
+   "room": "yard",
+   "pos": [
+    11.0,
+    4.3
+   ],
+   "yaw": 3.142,
+   "focus": [
+    11.0,
+    0.9,
+    3.2
+   ],
+   "radius": 0.9
+  },
+  {
+   "id": "water",
+   "room": "yard",
+   "pos": [
+    9.7,
+    4.55
+   ],
+   "yaw": 0.0,
+   "focus": [
+    9.7,
+    0.3,
+    5.4
+   ],
+   "radius": 0.9
   }
  ]
 }

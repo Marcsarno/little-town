@@ -2,10 +2,10 @@
   squishy bed_corner           bedroom   clear 0.38  in bedroom  OK
   squishy under_desk_side      bedroom   clear 0.60  in bedroom  OK
   squishy rug_edge             bedroom   clear 1.28  in bedroom  OK
-  squishy by_toybox            bedroom   clear 0.43  in bedroom  OK
+  squishy by_toybox            bedroom   clear 0.60  in bedroom  OK
   squishy door_corner          bedroom   clear 0.43  in bedroom  OK
   squishy behind_couch         living    clear 0.47  in living  OK
-  squishy under_tree_side      living    clear 0.37  in living  OK
+  squishy under_tree_side      living    clear 0.49  in living  OK
   squishy by_bookshelf         living    clear 0.38  in living  OK
   squishy by_armchair          living    clear 0.43  in living  OK
   squishy under_table          kitchen   clear 0.50  in kitchen  OK
@@ -17,7 +17,7 @@
   squishy bath_corner          bathroom  clear 0.64  in bathroom  OK
   squishy by_shoe_rack         hall      clear 0.44  in hall  OK
   squishy hall_corner          hall      clear 0.34  in hall  OK
-  squishy by_console           hall      clear 0.32  in hall  OK
+  squishy by_console           hall      clear 0.43  in hall  OK
   squishy by_teepee            playroom  clear 0.41  in playroom  OK
   squishy beanbag_side         playroom  clear 0.39  in playroom  OK
   squishy playroom_corner      playroom  clear 0.34  in playroom  OK
@@ -26,11 +26,11 @@
   squishy by_bins              garage    clear 0.38  in garage  OK
   squishy behind_pump          garage    clear 0.43  in garage  OK
   squishy by_tyres             garage    clear 0.38  in garage  OK
-  squishy by_pool              yard      clear 0.50  in yard  OK
+  squishy by_tree              yard      clear 0.32  in yard  OK
   squishy behind_dog_house     yard      clear 0.52  in yard  OK
   squishy under_palm           yard      clear 0.65  in yard  OK
   squishy by_bush              yard      clear 0.49  in yard  OK
-  squishy yard_corner          yard      clear 0.57  in yard  OK
+  squishy yard_corner          yard      clear 0.32  in yard  OK
   squishy by_deck              yard      clear 0.62  in yard  OK
   spawn   bed                  clear 0.47  OK
   spawn   dog_bed              clear 0.72  OK
@@ -41,14 +41,14 @@
   room living    reachable cells  7429 of  7429 free  OK
   room kitchen   reachable cells  6971 of  6971 free  OK
   room bathroom  reachable cells  3604 of  3604 free  OK
-  room hall      reachable cells  5763 of  5763 free  OK
-  room playroom  reachable cells  3189 of  3189 free  OK
+  room hall      reachable cells  5699 of  5699 free  OK
+  room playroom  reachable cells  3826 of  3826 free  OK
   room garage    reachable cells  5531 of  5531 free  OK
-  room yard      reachable cells 11880 of 11883 free  PARTIAL
+  room yard      reachable cells 14468 of 14473 free  PARTIAL
   door front reachable: True
   door garage_door reachable: True
 == elf spots (support within 0.12 m; line of sight to the game camera with cut_* hidden)
-  elf bed_pillow         bedroom   pose_lie        support True (0.02)  visible True   OK
+  elf bed_pillow         bedroom   pose_lie        support True (0.03)  visible True   OK
   elf squishy_shelf_top  bedroom   pose_wave       support True (-0.0)  visible True   OK
   elf bookshelf_top      bedroom   pose_sit        support True (0.0)  visible True   OK
   elf toy_box            bedroom   pose_peek       support True (-0.005)  visible True   OK
@@ -74,7 +74,21 @@
   elf tool_shelf         garage    pose_sit        support True (-0.0)  visible True   OK
   elf xmas_boxes         garage    pose_wave       support True (0.005)  visible True   OK
   elf dog_house_roof     yard      pose_sit        support True (-0.046)  visible True   OK
-  elf pool_rim           yard      pose_sit        support True (0.004)  visible True   OK
-  elf swing              yard      pose_sit        support True (0.005)  visible True   OK
-== counts: 28 elf spots, 33 squishy spots, 116 colliders, 8 rooms
+  elf swing              yard      pose_sit        support True (0.002)  visible True   OK
+  elf garden_bed         yard      pose_sit        support True (-0.021)  visible True   OK
+== stations (stand point >= 0.30 m from colliders, reachable, in its room; elf / squishy spots >= 0.45 m away)
+  station bed     bedroom   clear 0.36  reachable True  in bedroom  near-spots -  parts 5  OK
+  station tidy    bedroom   clear 0.38  reachable True  in bedroom  near-spots -  parts 6  OK
+  station tree    living    clear 0.38  reachable True  in living  near-spots -  parts 14  OK
+  station dishes  kitchen   clear 0.56  reachable True  in kitchen  near-spots -  parts 9  OK
+  station cook    kitchen   clear 0.66  reachable True  in kitchen  near-spots -  parts 8  OK
+  station feed    kitchen   clear 0.53  reachable True  in kitchen  near-spots -  parts 6  OK
+  station bath    bathroom  clear 0.40  reachable True  in bathroom  near-spots -  parts 10  OK
+  station teeth   bathroom  clear 0.33  reachable True  in bathroom  near-spots -  parts 4  OK
+  station mop     hall      clear 1.48  reachable True  in hall  near-spots -  parts 6  OK
+  station piano   playroom  clear 0.38  reachable True  in playroom  near-spots -  parts 8  OK
+  station fetch   yard      clear 0.95  reachable True  in yard  near-spots -  parts 1  OK
+  station swing   yard      clear 0.65  reachable True  in yard  near-spots -  parts 3  OK
+  station water   yard      clear 0.55  reachable True  in yard  near-spots -  parts 18  OK
+== counts: 28 elf spots, 33 squishy spots, 13 stations, 117 colliders, 8 rooms
 ALL CHECKS PASS

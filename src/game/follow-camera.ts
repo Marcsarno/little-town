@@ -17,6 +17,13 @@ export class FollowCamera {
   readonly target = new THREE.Vector3();
   private dir = new THREE.Vector3(0, Math.sin(PITCH), Math.cos(PITCH));
   private last = new THREE.Vector3();
+  /** Close-up shot (stations): where the camera sits and looks, blended in by `shotBlend` 0..1. */
+  readonly shotPos = new THREE.Vector3();
+  readonly shotLook = new THREE.Vector3();
+  shotFov = 40;
+  shotBlend = 0;
+  private tmpPos = new THREE.Vector3();
+  private tmpLook = new THREE.Vector3();
 
   /** bounds: [minX, minZ, maxX, maxZ] the look-at point may move in. */
   constructor(private bounds: [number, number, number, number]) {}
@@ -56,8 +63,26 @@ export class FollowCamera {
   }
 
   private place() {
-    this.camera.position.copy(this.target).addScaledVector(this.dir, this.distance);
-    this.camera.lookAt(this.target);
+    const pos = this.tmpPos.copy(this.target).addScaledVector(this.dir, this.distance);
+    const look = this.tmpLook.copy(this.target);
+    let fov = FOV;
+    const k = this.shotBlend;
+    if (k > 0) {
+      pos.lerp(this.shotPos, k);
+      look.lerp(this.shotLook, k);
+      fov = FOV + (this.shotFov - FOV) * k;
+    }
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
+    this.camera.position.copy(pos);
+    this.camera.lookAt(look);
     this.camera.updateMatrixWorld();
+  }
+
+  /** Re-place the camera now (after the shot changed). */
+  refresh() {
+    this.place();
   }
 }

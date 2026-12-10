@@ -70,6 +70,27 @@ export function installHooks(d: Deps) {
     },
     /** Share of Arianna the camera can see (0..1; walls and furniture in the way lower it). */
     visibility: () => home().visibleShare(),
+    /** Every station: spot, room, today's state, whether it is one of today's jobs, provisional / missing parts. */
+    stations: () => home().stations.describe(),
+    /** Put Arianna next to a station and start it (she walks the last bit); false if it cannot start. */
+    startStation(id: string) {
+      const h = home();
+      const st = h.stations.get(id);
+      if (!st || h.stations.busy) return false;
+      h.teleport(st.entry.pos[0] - st.forward.x * 0.3, st.entry.pos[1] - st.forward.z * 0.3);
+      void h.stations.start(id);
+      return true;
+    },
+    /** Complete the current step as if the right gesture was made; returns the step state or null. */
+    stationStep() {
+      const h = home();
+      const ok = h.stations.complete();
+      return ok ? h.stations.snapshot().active : null;
+    },
+    /** Where the current step wants a touch (game px), the gesture and the swipe direction. */
+    stationTarget: () => home().stations.targetOnScreen(),
+    /** Today's little jobs. */
+    jobs: () => home().stations.snapshot(),
     /** Measured heights of the characters (bounding box, current pose). */
     heights() {
       const h = home();

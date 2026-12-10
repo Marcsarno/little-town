@@ -11,7 +11,7 @@ from sdf import V, both, cut, ellipsoid, grow, smax, smin, sweep, union
 
 FACE = {
     "white": bl.lin("#FBF2E8"), "iris": bl.lin("#40220F"), "pupil": bl.lin("#1D0D07"),
-    "lash": bl.lin("#3B1F14"), "shine": (1.0, 1.0, 1.0),
+    "lash": bl.lin("#2E1208"), "shine": (1.0, 1.0, 1.0),
 }
 
 
@@ -82,7 +82,10 @@ def eye_parts(skin, side, c, cfg, h=0.0009):
     lg, drop = cfg["lash_grow"], cfg["lash_drop"]
     outer = front_ellipse(ex + 0.0012 * sx, ez, wr[0] + 0.0022, wr[1] + lg, power=2.3)
     inner = front_ellipse(ex - 0.0008 * sx, ez - drop, wr[0] * 1.10, wr[1], power=2.3)
-    lash = lambda P: smax(smax(outer(P), -inner(P), 0.0012), (ez + 0.002 - P[:, 2]).astype(np.float32), 0.003)
+    # it runs over the top and a little way down the outer side
+    low = ez + 0.002 - cfg.get("lash_side", 0.0)
+    lash = lambda P: smax(smax(smax(outer(P), -inner(P), 0.0012), (low - P[:, 2]).astype(np.float32), 0.003),
+                          (ex * sx - 0.35 * wr[0] - 2.2 * (P[:, 2] - ez) - P[:, 0] * sx).astype(np.float32), 0.003)
     out.append(("eye_lash." + tag, decal("eye_lash." + tag, skin, lash, 0.0028, lo, hi, h, tris=300), FACE["lash"], False))
     return out
 

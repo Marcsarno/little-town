@@ -9,7 +9,7 @@ const COLORS = [0xff6f91, 0xffc75f, 0x6fd3ff, 0x9bde7e, 0xc59bff, 0xffffff].map(
 interface Bit { p: THREE.Vector3; v: THREE.Vector3; spin: THREE.Vector3; rot: THREE.Euler; life: number }
 interface Spark { p: THREE.Vector3; v: THREE.Vector3; c: THREE.Color; life: number; max: number; s: number; trail: boolean }
 
-function starTexture() {
+export function starTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d')!;

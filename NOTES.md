@@ -65,3 +65,22 @@ helper builds them in `blender/people/parents/` in passes compared with the shee
 The old builders in `blender/people/chars/{mom,dad}.py` are reference only. Lesson: people
 are modelled from concept art, never from a description.
 
+
+## The big parallel round (started Dec 10, 2026, about 21:45 UTC)
+The user asked for as many helpers as possible and sent five more character sheets (Djadju,
+Babcia, Kayla, Harper, Chris). Running at once, each in its own folder with a written brief:
+- People (Fable, one each, brief `docs/CHARACTER_BRIEF.md`): `blender/people/heroes` (Arianna),
+  `lilah`, `parents` (Marc = `dad`), `yola` (= `mom`), `djadju`, `babcia`, `kayla`, `harper`,
+  `chris`. Output `public/models/<id>.glb/.json`, pictures `art/review/people/<id>_*`, log
+  `blender/people/<folder>/PASSES.md`.
+- Props (Fable): `blender/cars` (three kid cars), `blender/squishies` (24 collectables).
+- World (Opus): `blender/town` (the open town map), `blender/house` (round 2).
+- Code (Opus): the engine (stations, then the day loop), and one place each in
+  `src/places/<id>/`: `town` (driving), `school`, `dojo`, `tennis`, `squishy_shop`.
+The contract for all of it is `docs/PLACES.md`. Places plug in through
+`src/places/registry.ts` (found by folder; play one alone with `?place=<id>`); each place
+keeps its own save slice (`placeSave`), its own tests in `tools/tests/<id>.mjs`, its notes and
+the spec of the interior model it wants in `docs/places/<id>.md`. Interior models (school,
+dojo, tennis court, squishy shop) are the next round, built from those specs.
+Helpers build to their own folders (`vite build --outDir <scratch>/dist-<id>`), never `dist/`.
+If helpers stop on a usage limit, resume each with SendMessage; they carry on from their logs.

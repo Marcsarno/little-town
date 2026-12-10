@@ -1,0 +1,678 @@
+// The stations of the house: finds each station's spot and parts in the house (or uses the
+// provisional spot and placeholder parts, with one [art] warning per station), shows the context
+// button and the little sparkle markers, runs an activity (walk to the spot, close-up camera,
+// gestures, celebration, back) and keeps the day's stars, jobs and saved state.
+import * as THREE from 'three';
+import { audio } from '../../core/audio';
+import type { Capture, Input } from '../../core/input';
+import { save, writeSave } from '../../core/save';
+import type { Stage } from '../../core/stage';
+import { clock, damp } from '../../core/tween';
+import type { HandKind, Hud } from '../../ui/hud';
+import type { Baxter } from '../baxter';
+import type { World } from '../collision';
+import type { FollowCamera } from '../follow-camera';
+import { starTexture, type Fx } from '../fx';
+import type { HouseData } from '../house-data';
+import type { Player } from '../player';
+import { FALLBACK } from './fallback';
+import { fetch, piano, swing, tree, water } from './fun';
+import { jobsForDay } from './jobs';
+import { cook, dishes, feed } from './kitchen';
+import { setOpacity, worldPos } from './kit';
+import { bath, bed, mop, teeth, tidy } from './rooms';
+import { STATION_IDS, type Activity, type ActivityCtx, type StationEntry, type StationId, type Step, type TouchApi } from './types';
+
+export const ACTIVITIES: Record<StationId, Activity> = { cook, dishes, feed, bed, tidy, teeth, bath, mop, tree, piano, water, swing, fetch };
+
+const CLOSE_FOV = 40;
+const CLOSE_PITCH = THREE.MathUtils.degToRad(52);
+const CLOSE_SIDE = THREE.MathUtils.degToRad(40);   // from behind her shoulder, so she does not hide the work
+const EASE = 0.6;          // s, camera in and out
+const HINT_AFTER = 4;      // s without a touch before the hand shows the gesture
+const PAD = 44;            // game px added around every target (small fingers, big targets)
+const SWIPE_MIN = 26;      // game px
+const BONUS = 2;           // extra stars for finishing today's three jobs
+
+interface Home { parent: THREE.Object3D | null; pos: THREE.Vector3; quat: THREE.Quaternion; scale: THREE.Vector3; visible: boolean }
+
+export interface Deps {
+  scene: THREE.Scene;
+  house: THREE.Object3D;
+  data: HouseData & { stations?: StationEntry[] };
+  world: World;
+  fx: Fx;
+  player: Player;
+  baxter: Baxter;
+  follow: FollowCamera;
+  hud: Hud;
+  input: Input;
+  stage: Stage;
+  poke(o: THREE.Object3D): void;
+}
+
+/** One station as found in this house. */
+export class Station {
+  readonly entry: StationEntry;
+  readonly provisional: boolean;
+  readonly missing: string[] = [];
+  readonly forward: THREE.Vector3;
+  readonly right: THREE.Vector3;
+  readonly focus: THREE.Vector3;
+  readonly root = new THREE.Group();
+  readonly parts = new Map<string, THREE.Object3D>();
+  readonly real = new Set<string>();
+  private homes = new Map<THREE.Object3D, Home>();
+  marker!: THREE.Sprite;
+
+  constructor(readonly activity: Activity, d: Deps) {
+    const id = activity.id;
+    const fromJson = d.data.stations?.find((s) => s.id === id);
+    const mark = d.house.getObjectByName(`station_${id}`);
+    let e: StationEntry;
+    if (fromJson) e = { ...fromJson, room: fromJson.room ?? activity.room, radius: fromJson.radius ?? 0.9 };
+    else if (mark) {
+      // the empty is there but the json entry is not: stand on it, focus as the provisional table says
+      const p = worldPos(mark);
+      const f = new THREE.Vector3(0, 0, 1).applyQuaternion(mark.getWorldQuaternion(new THREE.Quaternion()));
+      const yaw = Math.atan2(f.x, f.z);
+      const fb = FALLBACK[id];
+      const ahead = Math.hypot(fb.focus[0] - fb.pos[0], fb.focus[2] - fb.pos[1]);
+      e = { id, room: fb.room, pos: [p.x, p.z], yaw, focus: [p.x + Math.sin(yaw) * ahead, fb.focus[1], p.z + Math.cos(yaw) * ahead], radius: 0.9 };
+    } else e = { ...FALLBACK[id] };
+    this.provisional = !fromJson;
+    const free = d.world.nearestFree(e.pos[0], e.pos[1]);
+    e.pos = [free.x, free.z];
+    this.entry = e;
+    this.forward = new THREE.Vector3(Math.sin(e.yaw), 0, Math.cos(e.yaw));
+    this.right = new THREE.Vector3(-Math.cos(e.yaw), 0, Math.sin(e.yaw));
+    this.focus = new THREE.Vector3(...e.focus);
+
+    this.root.name = `ph_${id}`;
+    d.scene.add(this.root);
+    for (const spec of activity.parts()) {
+      const real = d.house.getObjectByName(`st_${id}_${spec.name}`);
+      if (real) {
+        if (real.userData.hidden === 1 || real.userData.hidden === true) real.visible = false;
+        this.parts.set(spec.name, real);
+        this.real.add(spec.name);
+        continue;
+      }
+      this.missing.push(spec.name);
+      const o = spec.make();
+      o.name = `ph_${id}_${spec.name}`;
+      o.visible = !spec.hidden;
+      const parent = spec.parent ? this.parts.get(spec.parent) : null;
+      if (parent) {
+        o.position.set(...spec.at);
+        parent.add(o);
+      } else {
+        o.position.copy(this.local(...spec.at));
+        o.rotation.y = e.yaw + (spec.rotY ?? 0);
+        this.root.add(o);
+      }
+      this.parts.set(spec.name, o);
+    }
+    for (const o of this.parts.values())
+      this.homes.set(o, { parent: o.parent, pos: o.position.clone(), quat: o.quaternion.clone(), scale: o.scale.clone(), visible: o.visible });
+
+    const notes: string[] = [];
+    if (this.provisional) notes.push(mark ? 'no house.json entry (standing on its empty)' : 'no house.json entry or empty (provisional spot)');
+    if (this.missing.length) notes.push(`no ${this.missing.map((m) => `st_${id}_${m}`).join(', ')} (placeholders)`);
+    if (notes.length) console.warn(`[art] station "${id}": ${notes.join('; ')}`);
+  }
+
+  get id() {
+    return this.activity.id;
+  }
+
+  /** Station-local point: x to her right, y up, z forward from where she stands. */
+  local(x: number, y: number, z: number) {
+    const [px, pz] = this.entry.pos;
+    return new THREE.Vector3(px + this.right.x * x + this.forward.x * z, y, pz + this.right.z * x + this.forward.z * z);
+  }
+
+  part(name: string) {
+    const o = this.parts.get(name);
+    if (!o) throw new Error(`station ${this.id}: unknown part ${name}`);
+    return o;
+  }
+
+  /** Every part back where the house (or the placeholder layout) put it. */
+  restore() {
+    for (const [o, h] of this.homes) {
+      if (h.parent && o.parent !== h.parent) h.parent.add(o);
+      o.position.copy(h.pos);
+      o.quaternion.copy(h.quat);
+      o.scale.copy(h.scale);
+      o.visible = h.visible;
+    }
+  }
+}
+
+type Phase = 'walk' | 'steps' | 'react' | 'celebrate' | 'free' | 'leaving';
+
+interface Run {
+  st: Station;
+  ctx: ActivityCtx;
+  live: { on: boolean };
+  steps: Step[];
+  index: number;
+  phase: Phase;
+  every: ((dt: number) => void)[];
+  resolveStep: (() => void) | null;
+  resolveFree: (() => void) | null;
+  lastInput: number;
+  t: number;
+  // gesture state
+  ptr: { id: number; x: number; y: number; sx: number; sy: number; travel: number; turned: boolean } | null;
+  holding: number | null;
+  held: number;
+  wantLook: THREE.Vector3;
+  shotDir: THREE.Vector3;
+  shotDist: number;
+}
+
+export class StationSystem {
+  readonly list: Station[] = [];
+  jobs: string[] = [];
+  run: Run | null = null;
+  private markerTex = starTexture();
+  private near: Station | null = null;
+  /** Set while the jobs bonus is being shown (tests). */
+  bonusGiven = false;
+
+  constructor(private d: Deps) {
+    for (const id of STATION_IDS) {
+      try {
+        this.list.push(new Station(ACTIVITIES[id], d));
+      } catch (e) {
+        console.warn(`[art] station "${id}" skipped: ${(e as Error).message}`);
+      }
+    }
+    for (const st of this.list) {
+      const ctx = this.makeCtx(st, { on: true });
+      st.activity.prepare?.(ctx, save.stationsToday.includes(st.id));
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.markerTex, color: 0xfff3c4, transparent: true, depthWrite: false, toneMapped: false }));
+      m.renderOrder = 4;
+      st.marker = m;
+      d.scene.add(m);
+    }
+    this.jobs = jobsForDay(this.list.map((s) => ({ id: s.id, room: s.entry.room })), save.day);
+    this.refreshJobs();
+  }
+
+  get(id: string) {
+    return this.list.find((s) => s.id === id) ?? null;
+  }
+
+  get busy() {
+    return this.run !== null;
+  }
+
+  // ------------------------------------------------------------------ context
+  private makeCtx(st: Station, live: { on: boolean }): ActivityCtx {
+    const d = this.d;
+    const sys = this;
+    const ctx: ActivityCtx = {
+      id: st.id, entry: st.entry,
+      part: (n) => st.part(n),
+      isReal: (n) => st.real.has(n),
+      local: (x, y, z) => st.local(x, y, z),
+      forward: st.forward, right: st.right, focus: st.focus,
+      scene: d.scene, house: d.house, data: d.data, world: d.world, fx: d.fx, player: d.player, baxter: d.baxter,
+      tween: (dur, fn) => new Promise((res) => { void clock.tween(dur, (k) => { if (live.on) fn(k); }).then(() => { if (live.on) res(); }); }),
+      wait: (s) => new Promise((res) => { void clock.tween(s, () => {}).then(() => { if (live.on) res(); }); }),
+      every: (fn) => { if (sys.run?.live === live) sys.run.every.push(fn); },
+      get live() { return live.on; },
+      look: (at) => { if (sys.run?.live === live) sys.run.wantLook.copy(at ?? sys.restLook(st)); },
+    };
+    return ctx;
+  }
+
+  // ------------------------------------------------------------------ per frame (outside activities)
+  /** The station she is standing at (within its radius), or null. */
+  nearest(p: THREE.Vector3): Station | null {
+    let best: Station | null = null, bd = Infinity;
+    for (const st of this.list) {
+      const dd = Math.hypot(p.x - st.entry.pos[0], p.z - st.entry.pos[1]);
+      if (dd < st.entry.radius && dd < bd) { bd = dd; best = st; }
+    }
+    return best;
+  }
+
+  /** The button look for a station. */
+  look(st: Station) {
+    const done = save.stationsToday.includes(st.id);
+    return { icon: st.activity.icon, label: st.activity.label, kind: done ? 'replay' : 'station' };
+  }
+
+  nearStation(p: THREE.Vector3) {
+    this.near = this.run ? null : this.nearest(p);
+    return this.near;
+  }
+
+  update(dt: number) {
+    const t = performance.now() / 1000;
+    for (const st of this.list) {
+      const m = st.marker;
+      const job = this.jobs.includes(st.id);
+      m.visible = !this.run && !save.stationsToday.includes(st.id);
+      const s = (job ? 0.34 : 0.22) * (1 + Math.sin(t * 3 + st.entry.pos[0]) * 0.08);
+      m.scale.set(s, s, s);
+      m.position.set(st.focus.x, Math.max(st.focus.y + 0.5, 0.75) + Math.sin(t * 2 + st.entry.pos[1]) * 0.06, st.focus.z);
+      (m.material as THREE.SpriteMaterial).color.setHex(job ? 0xffd75e : 0xfff3e8);
+    }
+    const r = this.run;
+    if (!r) return;
+    r.t += dt;
+    for (const f of r.every.slice()) f(dt);
+    // the close-up follows its look point gently
+    const f = this.d.follow;
+    f.shotLook.lerp(r.wantLook, damp(3, dt));
+    f.shotPos.copy(f.shotLook).addScaledVector(r.shotDir, r.shotDist);
+    f.refresh();
+    this.fadeGirl(dt, f.camera.position, f.shotLook);
+    const step = r.steps[r.index];
+    if (r.phase === 'steps' && step) {
+      if (step.gesture.kind === 'hold' && r.holding !== null) {
+        r.held += dt;
+        r.lastInput = r.t;
+        const k = Math.min(1, r.held / step.gesture.seconds);
+        step.progress?.(k);
+        if (k >= 1) this.complete();
+      }
+      if (r.phase === 'steps' && r.t - r.lastInput > HINT_AFTER && step.target !== null) this.showHand(step);
+      else if (r.t - r.lastInput <= HINT_AFTER) this.d.hud.hand(null);
+    } else this.d.hud.hand(null);
+  }
+
+  /** Where the close-up looks when the activity does not say otherwise. */
+  restLook(st: Station) {
+    const k = st.activity.lookGirl ?? 0;
+    const [x, z] = st.entry.pos;
+    return st.focus.clone().lerp(new THREE.Vector3(x, 0.95, z), k);
+  }
+
+  private girlAlpha = 1;
+  /** In the close-up Arianna turns see-through while she stands between the camera and the work. */
+  private fadeGirl(dt: number, cam: THREE.Vector3, look: THREE.Vector3) {
+    const r = this.run;
+    const p = this.d.player.pos;
+    let block = false;
+    if (r && !r.st.activity.showGirl && this.d.follow.shotBlend > 0.3) {
+      // she is nearer than the work and her body covers the middle of the picture
+      const h = this.d.stage.height;
+      const goal = this.toScreen(look);
+      const near = cam.distanceTo(p) < cam.distanceTo(look);
+      for (const y of [0.5, 0.95]) {
+        const s = this.toScreen(new THREE.Vector3(p.x, y, p.z));
+        if (near && Math.hypot(s.x - goal.x, s.y - goal.y) < h * 0.32) block = true;
+      }
+    }
+    const want = block ? 0.35 : 1;
+    if (Math.abs(this.girlAlpha - want) < 0.005) return;
+    this.girlAlpha += (want - this.girlAlpha) * damp(8, dt);
+    if (Math.abs(this.girlAlpha - want) < 0.02) this.girlAlpha = want;
+    setOpacity(this.d.player.actor.object, this.girlAlpha);
+  }
+
+  // ------------------------------------------------------------------ running an activity
+  async start(id: string): Promise<boolean> {
+    const st = this.get(id);
+    if (!st || this.run) return false;
+    const d = this.d;
+    const live = { on: true };
+    const ctx = this.makeCtx(st, live);
+    const act = st.activity;
+    const side = act.side !== undefined ? THREE.MathUtils.degToRad(act.side) : CLOSE_SIDE;
+    const pitch = act.pitch !== undefined ? THREE.MathUtils.degToRad(act.pitch) : CLOSE_PITCH;
+    const back = st.forward.clone().negate().applyAxisAngle(new THREE.Vector3(0, 1, 0), side);
+    const shotDir = new THREE.Vector3(back.x * Math.cos(pitch), Math.sin(pitch), back.z * Math.cos(pitch));
+    const shotDist = st.activity.view / 2 / Math.tan(THREE.MathUtils.degToRad(CLOSE_FOV / 2));
+    const r: Run = {
+      st, ctx, live, steps: [], index: 0, phase: 'walk', every: [], resolveStep: null, resolveFree: null, lastInput: 0, t: 0,
+      ptr: null, holding: null, held: 0, wantLook: this.restLook(st), shotDir, shotDist,
+    };
+    this.run = r;
+    d.hud.setAction(null);
+    d.hud.setCalm(true);
+    d.player.scripted = true;
+    d.input.release();
+    d.input.capture = this.capture;
+    d.follow.shotFov = CLOSE_FOV;
+    d.follow.shotLook.copy(r.wantLook);
+    d.follow.shotPos.copy(r.wantLook).addScaledVector(shotDir, shotDist);
+
+    // a fresh start every time (a replay puts the house back first)
+    st.restore();
+    st.activity.prepare?.(ctx, false);
+
+    // walk to the spot and turn to face the work; the camera eases in meanwhile
+    const a = d.player.actor;
+    const [sx, sz] = st.entry.pos;
+    void clock.tween(EASE, (k) => (d.follow.shotBlend = k));
+    if (Math.hypot(a.object.position.x - sx, a.object.position.z - sz) > 0.06) {
+      await Promise.race([a.moveTo(sx, sz, d.player.walkSpeed, d.world), new Promise<void>((res) => void clock.tween(2.5, () => {}).then(res))]);
+      a.stop();
+    }
+    if (!live.on) return false;
+    a.object.position.set(sx, 0, sz);
+    const y0 = a.yaw;
+    await ctx.tween(0.25, (k) => a.turnTo(y0 + angleTo(y0, st.entry.yaw) * k, 1, 1e9));
+    a.yaw = st.entry.yaw;
+    if (!live.on) return false;
+    d.hud.showBack(true);
+    d.hud.setTask(st.activity.label, st.activity.icon);
+
+    r.steps = st.activity.steps(ctx);
+    const free = st.activity.freePlay ? r.steps.pop() ?? null : null;
+    for (r.index = 0; r.index < r.steps.length; r.index++) {
+      const step = r.steps[r.index];
+      r.phase = 'steps';
+      r.lastInput = r.t;
+      r.ptr = null;
+      r.holding = null;
+      r.held = 0;
+      step.begin?.();
+      await new Promise<void>((res) => {
+        r.resolveStep = res;
+        if (step.auto !== undefined) void clock.tween(step.auto, () => {}).then(() => { if (r.resolveStep === res) this.complete(); });
+      });
+      if (!live.on) return false;
+      r.phase = 'react';
+      d.hud.hand(null);
+      if (step.react) await step.react();
+      if (!live.on) return false;
+      if (r.index < r.steps.length - 1) audio.ding(1 + r.index * 0.03);
+    }
+
+    // celebration
+    r.phase = 'celebrate';
+    this.celebrate(st);
+    await ctx.wait(1.4);
+    if (!live.on) return false;
+    if (free) {
+      r.steps.push(free);
+      r.index = r.steps.length - 1;
+      r.phase = 'free';
+      d.hud.setTask('Play anything!', st.activity.icon);
+      await new Promise<void>((res) => (r.resolveFree = res));
+    }
+    if (st.activity.finish) await st.activity.finish(ctx);
+    await this.leave(true);
+    return true;
+  }
+
+  /** Complete the current step (the right gesture was made, or the test hook). */
+  complete() {
+    const r = this.run;
+    if (!r || r.phase !== 'steps') return false;
+    const step = r.steps[r.index];
+    if (step.gesture.kind === 'rub' || step.gesture.kind === 'hold') step.progress?.(1);
+    const res = r.resolveStep;
+    r.resolveStep = null;
+    r.ptr = null;
+    r.holding = null;
+    res?.();
+    return true;
+  }
+
+  /** The back button: leave now (mid-way nothing is kept; in free play it is the normal end). */
+  back() {
+    const r = this.run;
+    if (!r) return;
+    if (r.phase === 'free' && r.resolveFree) {
+      r.resolveFree();
+      r.resolveFree = null;
+      return;
+    }
+    if (r.phase === 'leaving') return;
+    r.live.on = false;
+    void this.leave(false);
+  }
+
+  private async leave(finished: boolean) {
+    const r = this.run!;
+    const d = this.d;
+    r.phase = 'leaving';
+    r.live.on = false;
+    r.every = [];
+    d.input.capture = null;
+    d.hud.hand(null);
+    d.hud.showBack(false);
+    d.hud.setTask(null);
+    const st = r.st;
+    const done = save.stationsToday.includes(st.id);
+    // her and Baxter back on the floor, the house as it should look today
+    const a = d.player.actor;
+    a.object.rotation.x = 0;
+    a.object.rotation.order = 'XYZ';
+    const p = d.world.nearestFree(a.object.position.x, a.object.position.z);
+    a.object.position.set(p.x, 0, p.z);
+    a.stop();
+    a.play('idle');
+    if (!finished || !st.activity.after) {
+      const b = d.baxter;
+      b.pos.y = 0;
+      b.actor.rest = 'idle';
+      b.actor.stop();
+      const bp = d.world.nearestFree(b.pos.x, b.pos.z);
+      b.pos.set(bp.x, 0, bp.z);
+      b.follow = true;
+    }
+    st.restore();
+    const ctx = this.makeCtx(st, { on: true });
+    st.activity.prepare?.(ctx, done);
+    if (finished && st.activity.after) st.activity.after(ctx);
+    await clock.tween(EASE, (k) => (d.follow.shotBlend = 1 - k));
+    d.follow.shotBlend = 0;
+    d.hud.setCalm(false);
+    d.player.scripted = false;
+    this.run = null;
+    this.girlAlpha = 1;
+    setOpacity(d.player.actor.object, 1);
+  }
+
+  private celebrate(st: Station) {
+    const d = this.d;
+    const first = !save.stationsToday.includes(st.id);
+    save.stationTotals[st.id] = (save.stationTotals[st.id] ?? 0) + 1;
+    const fpos = st.focus.clone().setY(st.focus.y + 0.3);
+    d.fx.confettiAt(fpos, 90);
+    d.fx.burst(fpos, 0xfff2a8, 24);
+    audio.jingle();
+    if (!d.player.actor.object.rotation.x) void d.player.actor.playOnce('cheer');
+    const scr = this.toScreen(fpos);
+    if (first) {
+      save.stationsToday.push(st.id);
+      save.stars++;
+      d.hud.flyStar(scr.x, scr.y);
+      setTimeout(() => this.refreshCounts(), 900);
+    }
+    if (!save.jobsBonusToday && this.jobs.length && this.jobs.every((j) => save.stationsToday.includes(j))) {
+      save.jobsBonusToday = true;
+      save.stars += BONUS;
+      this.bonusGiven = true;
+      for (let i = 0; i < BONUS; i++) d.hud.flyStar(scr.x + (i - 0.5) * 60, scr.y, 0.5 + i * 0.25);
+      d.fx.confettiAt(d.player.pos.clone().setY(1.2), 160);
+      setTimeout(() => audio.sparkle(0.14), 600);
+      d.hud.showNote("You did all of today's little jobs! Two bonus stars!", 6);
+      setTimeout(() => this.refreshCounts(), 1400);
+    }
+    writeSave();
+    this.refreshJobs();
+  }
+
+  /** Counters in the HUD (stars are added a moment later, when the flying star lands). */
+  refreshCounts = () => this.d.hud.setCounts({ stars: save.stars, squishies: save.squishies, day: save.day });
+
+  refreshJobs() {
+    this.d.hud.setJobs(this.jobs.map((id) => {
+      const st = this.get(id)!;
+      return { id, icon: st.activity.icon, label: st.activity.label, done: save.stationsToday.includes(id) };
+    }));
+  }
+
+  // ------------------------------------------------------------------ gestures
+  private toScreen(v: THREE.Vector3) {
+    const p = v.clone().project(this.d.follow.camera);
+    return { x: ((p.x + 1) / 2) * this.d.stage.width, y: ((1 - p.y) / 2) * this.d.stage.height, behind: p.z > 1 };
+  }
+
+  /** Screen distance from (x, y) to the edge of an object's on-screen size, or null when out of reach. */
+  hit = (o: THREE.Object3D, x: number, y: number, pad = PAD): number | null => {
+    const box = new THREE.Box3().setFromObject(o);
+    let centre: THREE.Vector3, radius = 0;
+    if (box.isEmpty()) centre = worldPos(o);
+    else {
+      centre = box.getCenter(new THREE.Vector3());
+      radius = box.getSize(new THREE.Vector3()).length() / 2;
+    }
+    const c = this.toScreen(centre);
+    const cam = this.d.follow.camera;
+    const side = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+    const e = this.toScreen(centre.clone().addScaledVector(side, radius));
+    const r = Math.max(18, Math.hypot(e.x - c.x, e.y - c.y) * 0.8);
+    const dd = Math.hypot(x - c.x, y - c.y);
+    return dd <= r + pad ? Math.max(0, dd - r) : null;
+  };
+
+  private api: TouchApi = { hit: (o, x, y, pad) => this.hit(o, x, y, pad), done: () => void this.complete() };
+
+  /** Wanted swipe direction on screen (unit, y down), or null for any. */
+  private swipeDir(step: Step): THREE.Vector2 | null {
+    if (step.gesture.kind !== 'swipe') return null;
+    const dir = step.gesture.dir;
+    if (dir === 'any') return null;
+    if (dir === 'up') return new THREE.Vector2(0, -1);
+    if (dir === 'down') return new THREE.Vector2(0, 1);
+    if (dir === 'left') return new THREE.Vector2(-1, 0);
+    if (dir === 'right') return new THREE.Vector2(1, 0);
+    const from = this.run!.st.focus;
+    const a = this.toScreen(from), b = this.toScreen(from.clone().add(dir));
+    return new THREE.Vector2(b.x - a.x, b.y - a.y).normalize();
+  }
+
+  private showHand(step: Step) {
+    const t = step.target;
+    if (!t) return;
+    const box = new THREE.Box3().setFromObject(t);
+    const c = this.toScreen(box.isEmpty() ? worldPos(t) : box.getCenter(new THREE.Vector3()));
+    const kind: HandKind = step.gesture.kind;
+    const dir = this.swipeDir(step) ?? new THREE.Vector2(0, -1);
+    this.d.hud.hand({ x: c.x, y: c.y }, kind, { x: dir.x, y: dir.y });
+  }
+
+  /** A gentle "not quite": the thing to touch wobbles and the hand shows how. */
+  private nudge(step: Step) {
+    if (step.target) this.d.poke(step.target);
+    audio.pop(0.7, 0.12);
+    if (this.run) this.run.lastInput = this.run.t - HINT_AFTER - 0.01;
+  }
+
+  /** Where the current step wants a touch, in game px (test hooks drive real pointer events with it). */
+  targetOnScreen() {
+    const r = this.run;
+    if (!r || (r.phase !== 'steps' && r.phase !== 'free')) return null;
+    const step = r.steps[r.index];
+    const t = step.target;
+    const box = t ? new THREE.Box3().setFromObject(t) : null;
+    const c = t ? this.toScreen(box!.isEmpty() ? worldPos(t) : box!.getCenter(new THREE.Vector3())) : { x: this.d.stage.width / 2, y: this.d.stage.height / 2 };
+    const dir = this.swipeDir(step);
+    return { x: c.x, y: c.y, kind: step.gesture.kind, dir: dir ? { x: dir.x, y: dir.y } : null, index: r.index, of: r.steps.length };
+  }
+
+  private capture: Capture = {
+    down: (id, x, y) => {
+      const r = this.run;
+      if (!r || (r.phase !== 'steps' && r.phase !== 'free')) return;
+      const step = r.steps[r.index];
+      r.lastInput = r.t;
+      this.d.hud.hand(null);
+      if (step.touch) {
+        if (!step.touch(x, y, this.api)) this.nudge(step);
+        return;
+      }
+      if (r.phase === 'free') return;
+      const g = step.gesture;
+      const on = step.target === null || this.hit(step.target, x, y) !== null;
+      if (g.kind === 'tap') {
+        if (on) this.complete();
+        else this.nudge(step);
+      } else if (g.kind === 'hold') {
+        if (on) { r.holding = id; r.held = 0; }
+        else this.nudge(step);
+      } else {
+        r.ptr = { id, x, y, sx: x, sy: y, travel: 0, turned: false };
+      }
+    },
+    move: (id, x, y) => {
+      const r = this.run;
+      if (!r || r.phase !== 'steps' || !r.ptr || r.ptr.id !== id) return;
+      const step = r.steps[r.index];
+      const g = step.gesture;
+      const p = r.ptr;
+      r.lastInput = r.t;
+      if (g.kind === 'rub') {
+        const seg = Math.hypot(x - p.x, y - p.y);
+        if (step.target === null || this.hit(step.target, x, y, PAD + 20) !== null) {
+          p.travel += seg;
+          const k = Math.min(1, p.travel / g.amount);
+          step.progress?.(k);
+          if (k >= 1) this.complete();
+        }
+      } else if (g.kind === 'swipe') {
+        const dx = x - p.sx, dy = y - p.sy, len = Math.hypot(dx, dy);
+        if (len >= SWIPE_MIN) {
+          const want = this.swipeDir(step);
+          if (!want || (dx * want.x + dy * want.y) / len > 0.45) {
+            step.swiped?.(dx / len, dy / len);
+            this.complete();
+          } else if (!p.turned) {
+            p.turned = true;
+            this.nudge(step);
+            p.sx = x;
+            p.sy = y;
+          }
+        }
+      }
+      if (r.ptr) { r.ptr.x = x; r.ptr.y = y; }
+    },
+    up: (id) => {
+      const r = this.run;
+      if (!r) return;
+      if (r.ptr?.id === id) r.ptr = null;
+      if (r.holding === id) {
+        r.holding = null;
+        r.held = Math.max(0, r.held * 0.6);   // let go early: a little is kept, nothing is lost
+      }
+    },
+  };
+
+  // ------------------------------------------------------------------ for the test hooks
+  snapshot() {
+    const r = this.run;
+    return {
+      active: r ? { id: r.st.id, phase: r.phase, step: r.index, steps: r.steps.length, gesture: r.steps[r.index]?.gesture.kind ?? null } : null,
+      near: this.near?.id ?? null,
+      jobs: this.jobs.map((id) => ({ id, done: save.stationsToday.includes(id) })),
+      jobsBonus: save.jobsBonusToday,
+    };
+  }
+
+  describe() {
+    return this.list.map((s) => ({
+      id: s.id, room: s.entry.room, label: s.activity.label, pos: s.entry.pos, yaw: s.entry.yaw, focus: s.entry.focus,
+      provisional: s.provisional, missing: s.missing, doneToday: save.stationsToday.includes(s.id),
+      job: this.jobs.includes(s.id), total: save.stationTotals[s.id] ?? 0,
+    }));
+  }
+}
+
+const angleTo = (a: number, b: number) => {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+};

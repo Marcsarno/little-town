@@ -25,13 +25,23 @@ def arg(name, default=None):
 def main():
     a = sys.argv[sys.argv.index("--") + 1:]
     who = a[0]
-    h = float(arg("--h", "0.004"))
+    h = float(arg("--h", "0.003"))
     tag = arg("--tag", "wip")
     views = arg("--views", "front,side,back").split(",")
     t0 = time.time()
     bl.reset()
+    import rigkit
     mod = importlib.import_module(who)
-    parts = mod.build(h=h, only=arg("--only"), lod=float(arg("--lod", "1")))
+    only = arg("--only")
+    if os.environ.get("HEROES_CACHE") == "1" and not only and os.path.exists(rigkit.cache_path(who)):
+        parts = rigkit.load_cache(rigkit.cache_path(who))
+    else:
+        parts = mod.build_parts(h=h, only=only, lod=float(arg("--lod", "1")))
+        if not only:
+            rigkit.save_cache(parts, rigkit.cache_path(who))
+    rigkit.finish(mod, parts, ao=arg("--ao", "1") == "1")
+    for p in parts:
+        bl.give_material(p["ob"], 0.22 if p["gloss"] else 0.68)
     tris = sum(bl.tri_count(p["ob"]) for p in parts)
     print("BUILT %s: %d parts, %d tris, %.1fs" % (who, len(parts), tris, time.time() - t0))
     for p in parts:

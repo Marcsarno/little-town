@@ -12,16 +12,27 @@ const ICON = {
 
 export type ActionId = 'found' | 'goodnight';
 
-const ACTIONS: Record<ActionId, { icon: string; label: string }> = {
+/** What the context button shows: an svg or an emoji picture, a short verb, an optional colour class. */
+export interface ActionLook { icon: string; label: string; kind?: string }
+
+const ACTIONS: Record<ActionId, ActionLook> = {
   found: { icon: ICON.elf, label: 'Found him!' },
-  goodnight: { icon: ICON.moon, label: 'Good night' },
+  goodnight: { icon: ICON.moon, label: 'Good night', kind: 'night' },
 };
+
+/** One of today's little jobs on the card. */
+export interface JobView { id: string; icon: string; label: string; done: boolean }
+
+export type HandKind = 'tap' | 'rub' | 'hold' | 'swipe';
+
+const pic = (icon: string) => (icon.startsWith('<') ? icon : `<i class="emo">${icon}</i>`);
 
 export class Hud {
   private root: HTMLDivElement;
   private counts: Record<'stars' | 'squishies' | 'day', HTMLSpanElement>;
   private action: HTMLButtonElement;
-  private actionId: ActionId | null = null;
+  private actionId: string | null = null;
+  private actionKey = '';
   private note: HTMLDivElement;
   private noteTimer = 0;
   private curtain: HTMLDivElement;
@@ -29,6 +40,12 @@ export class Hud {
   private play: HTMLButtonElement;
   private fpsEl: HTMLDivElement | null = null;
   private handlers = new Map<string, () => void>();
+  private back: HTMLButtonElement;
+  private jobsBtn: HTMLButtonElement;
+  private card: HTMLDivElement;
+  private handEl: HTMLDivElement;
+  private task: HTMLDivElement;
+  private jobsList: JobView[] = [];
 
   constructor(container: HTMLElement) {
     const root = (this.root = document.createElement('div'));
@@ -39,7 +56,12 @@ export class Hud {
         <div class="pill" data-c="squishies">${ICON.squishy}<span>0</span></div>
         <div class="pill day" data-c="day">${ICON.sun}<span>1</span></div>
       </div>
+      <button class="jobs-btn" data-id="jobs" hidden><i class="emo">📋</i><span>0/3</span></button>
+      <div class="card" hidden><b>Today's little jobs</b><ul></ul></div>
+      <div class="task" hidden></div>
+      <div class="hand" hidden><i class="emo">👆</i></div>
       <button class="action" data-id="" hidden></button>
+      <button class="back" data-id="back" hidden><i class="emo">↩️</i><span>Back</span></button>
       <div class="note" hidden><div class="note-title">${ICON.elf}<b>Gumdrop's note</b></div><p></p></div>
       <div class="curtain"></div>
       <div class="title">
@@ -58,7 +80,17 @@ export class Hud {
     this.curtain = q('.curtain');
     this.title = q('.title');
     this.play = q('.play');
-    for (const b of [this.action, this.play]) {
+    this.back = q('.back');
+    this.jobsBtn = q('.jobs-btn');
+    this.card = q('.card');
+    this.handEl = q('.hand');
+    this.task = q('.task');
+    this.card.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.card.hidden = true;
+    });
+    for (const b of [this.action, this.play, this.back, this.jobsBtn]) {
       // act the moment the finger lands (fast for small hands); keep the touch away from the joystick
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
@@ -69,13 +101,20 @@ export class Hud {
   }
 
   /** Register what a button id does. */
-  on(id: 'play' | ActionId, f: () => void) {
+  on(id: string, f: () => void) {
     this.handlers.set(id, f);
   }
 
   /** Press a button by id if it is showing (also used by the test hooks). */
   press(id: string) {
-    const visible = id === 'play' ? !this.title.hidden && !this.play.disabled : id === this.actionId;
+    const visible = id === 'play' ? !this.title.hidden && !this.play.disabled
+      : id === 'back' ? !this.back.hidden
+      : id === 'jobs' ? !this.jobsBtn.hidden
+      : id === this.actionId;
+    if (id === 'jobs' && visible) {
+      this.card.hidden = !this.card.hidden;
+      return true;
+    }
     const f = this.handlers.get(id);
     if (!visible || !f) return false;
     f();
@@ -112,20 +151,105 @@ export class Hud {
     el.classList.add('bump');
   }
 
-  /** Show the context button (or hide it with null). */
-  setAction(id: ActionId | null) {
-    if (id === this.actionId) return;
+  /** Show the context button (or hide it with null). Station buttons pass their own look. */
+  setAction(id: string | null, look?: ActionLook) {
+    const key = id === null ? '' : `${id}|${look?.label ?? ''}|${look?.kind ?? ''}`;
+    if (key === this.actionKey) return;
+    this.actionKey = key;
     this.actionId = id;
     this.action.hidden = id === null;
     if (id) {
+      const l = look ?? ACTIONS[id as ActionId];
       this.action.dataset.id = id;
-      this.action.innerHTML = `${ACTIONS[id].icon}<span>${ACTIONS[id].label}</span>`;
+      this.action.dataset.kind = l.kind ?? '';
+      this.action.innerHTML = `${pic(l.icon)}<span>${l.label}</span>`;
       this.bump(this.action);
     }
   }
 
+  /** The big friendly "back" button of an activity. */
+  showBack(on: boolean) {
+    this.back.hidden = !on;
+  }
+
+  /** The activity's name at the top while it runs (null hides it). */
+  setTask(text: string | null, icon = '') {
+    this.task.hidden = text === null;
+    if (text !== null) this.task.innerHTML = `${icon ? pic(icon) : ''}<span>${text}</span>`;
+  }
+
+  /** Today's little jobs: the small card button (top) and the card it opens. */
+  setJobs(list: JobView[]) {
+    const changed = JSON.stringify(list) !== JSON.stringify(this.jobsList);
+    if (!changed) return;
+    const more = list.filter((j) => j.done).length > this.jobsList.filter((j) => j.done).length;
+    this.jobsList = list;
+    this.jobsBtn.hidden = list.length === 0;
+    const done = list.filter((j) => j.done).length;
+    this.jobsBtn.querySelector('span')!.textContent = `${done}/${list.length}`;
+    this.jobsBtn.classList.toggle('all', done === list.length && list.length > 0);
+    this.card.querySelector('ul')!.innerHTML = list
+      .map((j) => `<li class="${j.done ? 'done' : ''}" data-job="${j.id}">${pic(j.icon)}<span>${j.label}</span><em>${j.done ? '✔' : ''}</em></li>`)
+      .join('');
+    if (more) this.bump(this.jobsBtn);
+  }
+
+  get jobsCardOpen() {
+    return !this.card.hidden;
+  }
+
+  showJobsCard(on: boolean) {
+    this.card.hidden = !on;
+  }
+
+  /** Hide the counters and the jobs button (close-ups) or show them again. */
+  setCalm(on: boolean) {
+    this.root.classList.toggle('calm', on);
+    if (on) this.card.hidden = true;
+  }
+
+  /** The hand that shows a gesture at game px (null hides it). */
+  hand(at: { x: number; y: number } | null, kind: HandKind = 'tap', dir: { x: number; y: number } = { x: 0, y: -1 }) {
+    const h = this.handEl;
+    h.hidden = !at;
+    if (!at) return;
+    h.dataset.kind = kind;
+    h.style.left = at.x + 'px';
+    h.style.top = at.y + 'px';
+    h.style.setProperty('--dx', dir.x * 70 + 'px');
+    h.style.setProperty('--dy', dir.y * 70 + 'px');
+  }
+
+  get handShown() {
+    return !this.handEl.hidden;
+  }
+
+  /** A star flies from game px (x, y) to the star counter. */
+  flyStar(x: number, y: number, delay = 0) {
+    const s = document.createElement('div');
+    s.className = 'fly-star';
+    s.innerHTML = ICON.star;
+    // the counter's place in game px (offsets ignore the CSS turn of an upright phone)
+    const pill = this.counts.stars.parentElement!;
+    const tx = pill.offsetLeft + pill.parentElement!.offsetLeft + pill.offsetHeight / 2;
+    const ty = pill.offsetTop + pill.parentElement!.offsetTop + pill.offsetHeight / 2;
+    s.style.left = x + 'px';
+    s.style.top = y + 'px';
+    s.style.setProperty('--tx', tx - x + 'px');
+    s.style.setProperty('--ty', ty - y + 'px');
+    s.style.animationDelay = delay + 's';
+    this.root.appendChild(s);
+    setTimeout(() => s.remove(), (1.1 + delay) * 1000);
+  }
+
   get currentAction() {
     return this.actionId;
+  }
+  get currentLabel() {
+    return this.action.querySelector('span')?.textContent ?? '';
+  }
+  get currentKind() {
+    return this.action.dataset.kind ?? '';
   }
 
   showNote(text: string, seconds = 6) {

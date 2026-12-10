@@ -1,5 +1,6 @@
 // Logic tests through window.__lt, in headless Chromium. Exit code 1 on any failure.
-//   npm run build && node tools/test.mjs [--url http://localhost:5190/] [--only a,b,...] [--no-art]
+//   npm run build && node tools/test.mjs [--url http://localhost:5190/] [--dist <dir>] [--only a,b,...] [--no-art]
+// --dist serves another build folder than dist/ (helpers build to their own folder).
 // Without --url it serves dist/ itself (models from public/models, so new art is picked up);
 // --no-art hides every model so the built-in placeholders and the grey-box house are tested.
 import { launch, openGame, realErrors, serveDist } from './lib.mjs';
@@ -27,7 +28,7 @@ function dist(c, x, z) {
 }
 const worstOverlap = (cols, x, z) => cols.reduce((w, c) => Math.max(w, R - dist(c, x, z)), 0);
 
-const srv = opt('--url', null) ? null : await serveDist({ art: !args.includes('--no-art') });
+const srv = opt('--url', null) ? null : await serveDist({ art: !args.includes('--no-art'), dir: opt('--dist', null) });
 const base = opt('--url', null) ?? srv.url;
 const browser = await launch();
 

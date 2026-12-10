@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-10T18:04:02Z",
+ "updated": "2026-12-10T21:42:06Z",
  "streams": [
   {
    "id": "plan",
@@ -12,14 +12,21 @@
    "name": "Arianna and Lilah",
    "color": "accent",
    "state": "building",
-   "note": "Pass 1 (proportions and outline) is in and close to your sheet. Next: face and hair, clothes, colour, movement."
+   "note": "Arianna: body and clothes are close to your sheet, the face is being fixed next (eyes, cheeks, hair swoop). Lilah now has her own helper so both move at once."
   },
   {
    "id": "family",
    "name": "Mom, Dad and Gumdrop",
    "color": "lilac",
    "state": "building",
-   "note": "Your sheet of Marc and Yola arrived. They are being modelled from it in passes, the same way as the girls. Gumdrop is accepted."
+   "note": "Marc and Yola each have their own helper, built from your sheet in passes. Gumdrop is accepted."
+  },
+  {
+   "id": "people",
+   "name": "Grandparents and friends",
+   "color": "accent",
+   "state": "building",
+   "note": "Your five new sheets arrived: Djadju, Babcia, Kayla, Harper and Chris. One helper per person, each built from its sheet in passes."
   },
   {
    "id": "baxter",
@@ -32,18 +39,26 @@
    "id": "house",
    "name": "The house",
    "color": "navy",
-   "state": "review",
-   "note": "Version 1 accepted and in the game. Second round under way: a livelier garage, hallway and bathroom, a better fire and TV, a backyard centre-piece."
+   "state": "building",
+   "note": "Second round under way: the parts for 13 things to do, the tree swing, a garden bed, a livelier garage, hallway and bathroom."
   },
   {
    "id": "engine",
    "name": "The game itself",
    "color": "ink",
    "state": "building",
-   "note": "Camera, colour and the title screen are tuned and on the play link. Now building the things to do in every room: 13 little activities and a \"today's little jobs\" card."
+   "note": "New title, camera and colour are on the play link. Now: the 13 things to do at home, the \"today's little jobs\" card, and the day loop that links home and town."
+  },
+  {
+   "id": "town",
+   "name": "The town and places",
+   "color": "sage",
+   "state": "building",
+   "note": "Started: the open town map, the three kid cars, the squishy set, and the first playable versions of driving, school, jiu-jitsu, tennis and the squishy shop."
   }
  ],
  "asks": [
+  "Who are Kayla, Harper and Chris to Arianna (aunt, cousin, uncle, friends)? I have Djadju and Babcia down as her grandparents. It decides where each one shows up: at home, at the graduation, around town.",
   "A try of the play link on the real iPhone when you have a minute: is it smooth, does the joystick feel right, does the notch cover anything?"
  ],
  "lapseNames": {
@@ -57,7 +72,15 @@
   "gumdrop": "Gumdrop",
   "game": "The game",
   "bedroom": "Arianna's room",
-  "garage": "Garage"
+  "garage": "Garage",
+  "djadju": "Djadju",
+  "babcia": "Babcia",
+  "kayla": "Kayla",
+  "harper": "Harper",
+  "chris": "Chris",
+  "town": "The town",
+  "cars": "Kid cars",
+  "squishies": "Squishies"
  },
  "models": [
   {
@@ -579,6 +602,67 @@
      "h": 295,
      "caption": "Colour: before, after, and the model render it is matched to"
     }
+   ]
+  },
+  {
+   "n": 20,
+   "at": "2026-12-10T21:42:03Z",
+   "stream": "people",
+   "kind": "idea",
+   "title": "Five more people: Djadju, Babcia, Kayla, Harper and Chris",
+   "text": [
+    "Your five new sheets are in. Each person has a helper of their own, building from the sheet in the same passes as the girls: outline and proportions, then face and hair, clothes, colour, movement, and a check from the game camera.",
+    "Heights I am using next to Arianna's 1.20 m: Djadju 1.58, Babcia 1.50, Kayla 1.58, Harper 0.95, Chris 1.68. Tell me if any of them should be taller or shorter."
+   ],
+   "images": [
+    {
+     "src": "img/020-five-more-people-djadju-babcia-k-1.jpg",
+     "w": 1536,
+     "h": 1024,
+     "caption": "Djadju"
+    },
+    {
+     "src": "img/020-five-more-people-djadju-babcia-k-2.jpg",
+     "w": 1536,
+     "h": 1024,
+     "caption": "Babcia"
+    },
+    {
+     "src": "img/020-five-more-people-djadju-babcia-k-3.jpg",
+     "w": 1536,
+     "h": 1024,
+     "caption": "Kayla"
+    },
+    {
+     "src": "img/020-five-more-people-djadju-babcia-k-4.jpg",
+     "w": 1536,
+     "h": 1024,
+     "caption": "Harper"
+    },
+    {
+     "src": "img/020-five-more-people-djadju-babcia-k-5.jpg",
+     "w": 1536,
+     "h": 1024,
+     "caption": "Chris"
+    }
+   ]
+  },
+  {
+   "n": 21,
+   "at": "2026-12-10T21:42:06Z",
+   "stream": "town",
+   "kind": "milestone",
+   "title": "Everything at once: 18 helpers",
+   "text": [
+    "At your word to use as many helpers as possible, the rest of the game has started in parallel. Each helper has its own folder and a written brief, and each place can be played on its own, so nobody waits for anybody."
+   ],
+   "list": [
+    "People, one helper each: Arianna, Lilah, Marc, Yola, Djadju, Babcia, Kayla, Harper, Chris",
+    "The town: one open map to drive around, with her street, the school, the jiu-jitsu gym, the tennis club, the squishy shop and a park",
+    "Three kid cars: the pink mini Jeep, the sparkly convertible, the dumpling bubble car",
+    "24 collectable squishies: dumplings, squeeze balls, mochi animals, tiny foods",
+    "Playable places: driving, school (2nd-grade reading and math plus recess), jiu-jitsu class with stripes and the yellow-belt graduation, the tennis lesson, the squishy shop with its surprise machine and collection book",
+    "At home: the house's second round and the 13 things to do"
    ]
   }
  ],

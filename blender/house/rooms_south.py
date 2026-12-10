@@ -30,40 +30,41 @@ def bathroom():
             tub.append(sh.ball(0.05, sub=2, col='gold', sz=0.8).at(sx * (Wd / 2 - 0.1), sy * (L / 2 - 0.14), 0.04))
     rim = 0.07
     for sx in (-1, 1):
-        tub.append(sh.box(rim, L, 0.08, r=0.035, col='white').at(sx * (Wd / 2 - rim / 2), 0, H - 0.02))
+        tub.append(sh.box(rim, L, 0.12, r=0.035, col='white').at(sx * (Wd / 2 - rim / 2), 0, H))
     for sy in (-1, 1):
-        tub.append(sh.box(Wd, rim, 0.08, r=0.035, col='white').at(0, sy * (L / 2 - rim / 2), H - 0.02))
-    tub.append(sh.box(Wd - 2 * rim + 0.02, L - 2 * rim + 0.02, 0.3, r=0.0, col='#F8E6EE').at(0, 0, H - 0.22))
+        tub.append(sh.box(Wd, rim, 0.12, r=0.035, col='white').at(0, sy * (L / 2 - rim / 2), H))
     tub.append(sh.tube([(0, L / 2 - 0.03, H), (0, L / 2 - 0.03, H + 0.22), (0, L / 2 - 0.15, H + 0.25), (0, L / 2 - 0.2, H + 0.18)], r=0.02, segs=10, col='gold'))
     tub.append(sh.tube([(0.2, L / 2 - 0.03, H + 0.02), (0.22, L / 2 + 0.0, H + 0.2), (0.25, L / 2 - 0.02, H + 0.45), (0.22, L / 2 + 0.02, 0.98)], r=0.012, segs=6, col='steel'))
     tub.append(sh.box(0.08, 0.03, 0.06, r=0.012, col='gold').at(0.22, L / 2 + 0.035, 1.07))
     C.make('bathtub', place(tub, tx, ty))
     C.col_box(tx, ty, Wd, L)
     # ---- station bath (Baxter's bath): water, six hidden foam heaps, the hand shower on its holder, duck, towel
-    C.make('st_bath_water', [sh.box(Wd - 2 * rim + 0.02, L - 2 * rim + 0.02, 0.02, r=0.0, col='#9FD6F0').at(tx, ty, H - 0.06)], props={'poke': 1})
+    C.make('st_bath_water', [sh.box(Wd - 2 * rim + 0.02, L - 2 * rim + 0.02, 0.012, r=0.0, col='#9FD6F0').at(tx, ty, H + 0.0)], props={'poke': 1}, bake=False)
     for k in range(6):
         bx_, by_ = tx + (-0.13 if k % 2 else 0.12), ty - 0.5 + 0.22 * k
         heap = [sh.ball(0.09, sub=2, col='white', sz=0.7).at(0, 0, 0.03)]
         for j in range(4):
             a = j * 1.7 + k
             heap.append(sh.ball(0.05 + 0.02 * (j % 2), sub=2, col='white').at(0.08 * math.cos(a), 0.08 * math.sin(a), 0.03 + 0.03 * (j % 3)))
-        mk('st_bath_bubbles_%d' % k, heap, bx_, by_, z=H - 0.06, origin='local', hidden=True)
+        mk('st_bath_bubbles_%d' % k, heap, bx_, by_, z=H, origin='local', hidden=True)
     sw = [sh.cyl(0.045, 0.03, bevel=0.01, segs=16, col='steel').rot(90, 0, 0).at(0, -0.02, 0.06),
           sh.cyl(0.036, 0.005, bevel=0.0, segs=16, col='sky').rot(90, 0, 0).at(0, -0.037, 0.06),
           sh.cyl(0.018, 0.14, bevel=0.006, segs=10, col='steel').rot(12, 0, 0).at(0, 0.0, -0.04)]
     mk('st_bath_shower', sw, tx + 0.22, ty + L / 2 + 0.02, z=1.0, origin='local', poke=True)
     C.station('bath', 'bathroom', tx + 0.775, ty, -90.0, (tx, ty, 0.5))
+    dog = C.empty('station_bath_dog', (tx, ty - 0.1, H + 0.006), {'helper': 'bath_dog'})
+    dog.rotation_euler.z = math.radians(90.0)      # glTF +Z (Blender -Y) turned to face east, toward her
     duck = [sh.ball(0.07, sub=3, col='butter', sx=1.25, sz=0.85).at(0, 0, 0.05), sh.ball(0.05, sub=3, col='butter').at(-0.05, 0, 0.13),
             sh.ball(0.025, sub=2, col='orange', sx=1.6, sz=0.6).at(-0.105, 0, 0.12), sh.ball(0.009, sub=1, col='ink').at(-0.08, -0.03, 0.15),
             sh.ball(0.009, sub=1, col='ink').at(-0.08, 0.03, 0.15)]
-    mk('st_bath_duck', duck, tx + 0.05, ty - 0.35, rot=-70, z=H - 0.06, poke=True)
-    C.elf('tub_rim', 'bathroom', (tx + Wd / 2 - 0.04, ty + 0.35, H + 0.02), 40.0, 'pose_sit', 'Splish splash! Is somebody taking a bath?')
+    mk('st_bath_duck', duck, tx + 0.05, ty - 0.35, rot=-70, z=H - 0.01, poke=True)
+    C.elf('tub_rim', 'bathroom', (tx + Wd / 2 - 0.04, ty + 0.35, H + 0.06), 40.0, 'pose_sit', 'Splish splash! Is somebody taking a bath?')
     bm_ = sh.box(0.5, 0.85, 0.03, r=0.015, seg=2, cell=0.06, col='red')
     bm_.shade_face(lambda c, n: P.lin('white') if math.floor((c.y * 1.0 + c.x * 1.0 + 5) / 0.1) % 2 == 0 else P.lin('red'))
     mk('bath_mat', [bm_], tx + 0.75, ty)
     boat = [sh.box(0.16, 0.08, 0.05, r=0.025, col='coral').at(0, 0, 0.025), sh.tube([(0, 0, 0.04), (0, 0, 0.17)], r=0.006, segs=6, col='white'),
             sh.prism([(0, 0), (0.07, 0), (0, 0.11)], 0.008, bevel=0.0, col='white').rot(90, 0, 0).at(0.005, 0, 0.055)]
-    mk('toy_boat', boat, tx - 0.1, ty + 0.25, rot=30, z=H - 0.06, poke=True)
+    mk('toy_boat', boat, tx - 0.1, ty + 0.25, rot=30, z=H - 0.01, poke=True)
     # step stool at the sink (no collider: she steps on it)
     ss = [sh.box(0.3, 0.36, 0.06, r=0.025, col='teal').at(0, 0, 0.17)]
     for sx in (-1, 1):
@@ -150,7 +151,7 @@ def bathroom():
         h_ = 0.14 + 0.03 * (k % 2)
         bb.append(sh.lathe([(0, 0), (0.028, 0), (0.03, h_ * 0.75), (0.012, h_), (0.0, h_)], segs=12, col=col, r=0.01).at(0, -0.09 * k, 0))
         bb.append(sh.cyl(0.013, 0.025, bevel=0.0, segs=8, col='white').at(0, -0.09 * k, h_))
-    mk('bubble_bottles', bb, tx - Wd / 2 + 0.035, ty + 0.65, z=H + 0.02, poke=True)
+    mk('bubble_bottles', bb, tx - Wd / 2 + 0.035, ty + 0.65, z=H + 0.06, poke=True)
     fb = []
     for k in range(9):
         fb.append(sh.ball(0.03 + 0.035 * hsh(k, 11), sub=2, col='#E8F6FF').mat('glass').at(tx + (hsh(k, 12) - 0.5) * 0.7, ty + (hsh(k, 13) - 0.5) * 1.3, H + 0.25 + 0.7 * hsh(k, 14)))
@@ -366,7 +367,8 @@ def playroom():
     tpcs += present(0.16, 0.16, 0.12, 'pink_hot', 'white', 15)
     tpcs = [p.at(0, 0, 0) for p in tpcs]
     C.make('playroom_tree', place(tpcs[:-4], cx, cy) + place(tpcs[-4:], cx + 0.25, cy - 0.2), props={'poke': 1})
-    C.col_circle(cx, cy, 0.66)
+    C.col_circle(cx, cy, 0.3)          # the little tree only: she can walk over the flat track
+    C.col_box(cx + 0.25, cy - 0.2, 0.18, 0.18, 15)
     a0 = -PI / 2
     eng = [sh.box(0.22, 0.12, 0.1, r=0.03, col='red').at(0, 0, 0.09), sh.box(0.1, 0.12, 0.14, r=0.03, col='red').at(-0.07, 0, 0.19),
            sh.cyl(0.04, 0.1, bevel=0.012, segs=12, col='navy').rot(0, 90, 0).at(0.02, 0, 0.11), sh.cyl(0.025, 0.06, bevel=0.01, segs=10, col='charcoal').at(0.07, 0, 0.14),

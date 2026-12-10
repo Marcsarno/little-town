@@ -149,6 +149,65 @@ class Audio {
       this.noise({ type: 'highpass', freq: 6000, dur: 0.08, vol: 0.06, when: k * 0.1 + 0.05 });
     });
   }
+  // ---------------------------------------------------------------- station sounds
+  /** A happy little bell for each finished step. */
+  ding(p = 1) {
+    this.tone({ freq: 1568 * p, dur: 0.5, vol: 0.16 });
+    this.tone({ freq: 3136 * p, dur: 0.25, vol: 0.05, type: 'triangle' });
+  }
+
+  /** Batter or butter in a hot pan. */
+  sizzle(dur = 0.8) {
+    this.noise({ type: 'highpass', freq: 4200, dur, vol: 0.09 });
+    this.noise({ type: 'bandpass', freq: 2600, to: 1800, dur: dur * 0.7, vol: 0.05, when: 0.05 });
+  }
+
+  /** Water: a pour or a splash. */
+  splash(vol = 0.2, dur = 0.45) {
+    this.noise({ type: 'bandpass', freq: 900, to: 2400, dur, vol });
+    this.tone({ freq: 380, to: 900, dur: 0.12, vol: vol * 0.4, when: 0.04 });
+  }
+
+  /** A clean plate (or a rubber duck). */
+  squeak(p = 1) {
+    this.tone({ freq: 1500 * p, to: 2300 * p, dur: 0.1, vol: 0.12, type: 'triangle' });
+    this.tone({ freq: 2300 * p, to: 1700 * p, dur: 0.08, vol: 0.08, type: 'triangle', when: 0.09 });
+  }
+
+  /** A few bubbles popping. */
+  bubbles(n = 4) {
+    for (let k = 0; k < n; k++) this.tone({ freq: 700 + Math.random() * 900, to: 1600 + Math.random() * 800, dur: 0.06, vol: 0.12, when: k * 0.07 + Math.random() * 0.03 });
+  }
+
+  /** Scrub, brush, mop: a short soft swish. */
+  scrub() {
+    this.noise({ type: 'bandpass', freq: 1800 + Math.random() * 900, dur: 0.12, vol: 0.06 });
+  }
+
+  /** Kibble rattling into a bowl. */
+  rattle() {
+    for (let k = 0; k < 9; k++) this.noise({ type: 'bandpass', freq: 2500 + Math.random() * 2500, dur: 0.03, vol: 0.09, when: k * 0.05 + Math.random() * 0.02 });
+  }
+
+  /** Toy piano key i (0..7 = C4 D4 E4 F4 G4 A4 B4 C5). */
+  note(i: number) {
+    const semis = [0, 2, 4, 5, 7, 9, 11, 12][Math.max(0, Math.min(7, i))];
+    const f = 261.63 * Math.pow(2, semis / 12);
+    this.tone({ freq: f, dur: 0.7, vol: 0.22, type: 'triangle' });
+    this.tone({ freq: f * 2, dur: 0.3, vol: 0.06 });
+    this.tone({ freq: f * 4.02, dur: 0.12, vol: 0.03 });
+  }
+
+  /** Whoosh (a throw, a flip, the swing going by). */
+  whoosh(p = 1) {
+    this.noise({ type: 'bandpass', freq: 500 * p, to: 2200 * p, dur: 0.25, vol: 0.1 });
+  }
+
+  /** Wheee at the top of the swing. */
+  whee() {
+    this.tone({ freq: 660, to: 1320, dur: 0.35, vol: 0.12, type: 'triangle' });
+    this.sparkle(0.05);
+  }
 }
 
 export const audio = new Audio();

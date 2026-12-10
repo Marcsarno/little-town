@@ -20,8 +20,8 @@ const TYPES = {
  * Serve dist/ (models come from public/models so new art shows up without a rebuild).
  * With art = false every models/ request is a 404: the game runs on its built-in placeholders.
  */
-export function serveDist({ art = true } = {}) {
-  const dist = path.join(ROOT, 'dist');
+export function serveDist({ art = true, dir = null } = {}) {
+  const dist = dir ? path.resolve(dir) : path.join(ROOT, 'dist');
   if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('no dist/ build: run `npm run build` first');
   const server = http.createServer((req, res) => {
     const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html';

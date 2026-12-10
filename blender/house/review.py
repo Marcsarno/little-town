@@ -33,7 +33,16 @@ CLOSEUPS = {
     'close_hall_coats': ((-3.9, -4.9, 1.0), 3.0, 30.0, 35.0),
     'close_bath_tub': ((-7.2, -1.8, 0.7), 2.8, 35.0, 20.0),
     'close_bath_shelf': ((-5.4, -4.4, 0.8), 2.6, 30.0, -30.0),
-    'close_pool': ((11.2, 0.0, 0.4), 3.6, 40.0, 0.0),
+    'close_yard_tree': ((11.0, -3.6, 1.4), 5.0, 30.0, 0.0),
+}
+
+
+# station close-ups: (width, pitch, yaw) around the station's focus; a cyan disc marks the stand point
+STATION_SHOTS = {
+    'cook': (2.2, 38.0, 0.0), 'dishes': (2.2, 38.0, 0.0), 'feed': (2.4, 45.0, -20.0), 'bed': (2.8, 40.0, 0.0),
+    'tidy': (3.0, 50.0, 0.0), 'teeth': (2.2, 35.0, 20.0), 'bath': (2.8, 42.0, 15.0), 'mop': (3.0, 50.0, 0.0),
+    'tree': (3.0, 30.0, 0.0), 'piano': (2.2, 40.0, -15.0), 'water': (3.0, 40.0, 0.0), 'swing': (3.4, 25.0, 0.0),
+    'fetch': (3.0, 45.0, 0.0),
 }
 
 
@@ -144,3 +153,15 @@ def render_all(out_dir, which=None):
             continue
         game_cam(cam, tx, ty, tz, width=width, pitch=pitch, yaw=yaw)
         shot(cam, os.path.join(out_dir, name + '.png'))
+    for sid, room, x, y, syaw, (fx, fy, fz), radius in C.R.stations:
+        name = 'station_' + sid
+        if not want(name) or sid not in STATION_SHOTS:
+            continue
+        width, pitch, yaw = STATION_SHOTS[sid]
+        disc = C.make('_disc_' + sid, [sh.cyl(0.22, 0.012, bevel=0.0, segs=24, col='#00C8DC').at(x, y, 0.004),
+                                        sh.prism([(-0.06, 0.0), (0.06, 0.0), (0.0, 0.2)], 0.014, bevel=0.0, col='#006E82')
+                                        .rot(0, 0, syaw + 180).at(x, y, 0.012)], bake=False)
+        C.R.objs.remove(disc)
+        game_cam(cam, fx, fy, fz, width=width, pitch=pitch, yaw=yaw)
+        shot(cam, os.path.join(out_dir, name + '.png'))
+        bpy.data.objects.remove(disc)

@@ -196,6 +196,10 @@ Wake up (bedroom) -> Find the elf -> Breakfast -> Pick the day's plans
   brown sneakers. (The first models, made from a text description, were rejected.)
 - **Lilah**: from the concept sheet; tags along at home and at some places.
 - **Baxter** and **Gumdrop** the elf: accepted first versions.
+- **More family and friends, from the user's sheets (sent Dec 10, 2026):** Djadju (grandpa),
+  Babcia (grandma), Kayla, Harper (a little girl) and Chris; sheets in `art/concept/`, one
+  Fable helper each, brief in `docs/CHARACTER_BRIEF.md`. Who Kayla, Harper and Chris are to
+  Arianna is still to be asked.
 - **Side characters** (friends and classmates, teachers, the jiu-jitsu coach, the tennis
   coach, shop clerks and so on): the user is making concept art for them (said Dec 10,
   2026). None is modelled until its sheet arrives; until then the places that need them

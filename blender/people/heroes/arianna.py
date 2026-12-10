@@ -8,6 +8,7 @@ import numpy as np
 
 import bl
 import common
+import rigkit
 import sdf
 from sdf import V, both, cut, ellipsoid, grow, halfspace, mirror_x, rbox, smax, smin, sweep, union
 
@@ -21,11 +22,13 @@ def H(f):
     """Moves a head-group shape to where the head really is."""
     return sdf.moved(f, HEAD_SHIFT)
 
+# Base colours. Sampled from flat-lit areas of the concept sheet (colors.py), then corrected
+# so that a render with the game's light and tone mapping lands on the sheet's colours.
 COL = {
-    "skin": bl.lin("#F3B88C"), "hair": bl.lin("#A9642F"), "top": bl.lin("#E9634A"),
-    "denim": bl.lin("#4B4B73"), "cuff": bl.lin("#8F8EB6"), "shoe": bl.lin("#D8503D"),
-    "cream": bl.lin("#F4E3BF"), "gold": bl.lin("#F2B53B"),
-    "stitch": bl.lin("#8583AD"), "blush": bl.lin("#F08862"), "brow": bl.lin("#9A582C"), "mouth": bl.lin("#A2452F"), "ear_in": bl.lin("#E79B74"),
+    "skin": bl.lin("#F7AB72"), "hair": bl.lin("#BE6932"), "top": bl.lin("#F86C4D"),
+    "denim": bl.lin("#4F4A66"), "cuff": bl.lin("#A398A9"), "shoe": bl.lin("#E5573F"),
+    "cream": bl.lin("#FBD7A7"), "gold": bl.lin("#FCBE5A"), "stitch": bl.lin("#7A7796"),
+    "hair_light": bl.lin("#D98646"), "blush": bl.lin("#FD8A55"), "brow": bl.lin("#AD5826"), "mouth": bl.lin("#9B4216"),
 }
 
 
@@ -60,9 +63,9 @@ def hairline(table):
 
 def skull():
     cranium = ellipsoid((0, 0.015, 0.990), (0.156, 0.186, 0.176))
-    jaw = ellipsoid((0, -0.022, 0.885), (0.135, 0.160, 0.114))
-    cheeks = mirror_x(ellipsoid((0.077, -0.074, 0.888), (0.075, 0.092, 0.072)))
-    under = ellipsoid((0, -0.045, 0.852), (0.104, 0.122, 0.080), power=2.4)
+    jaw = ellipsoid((0, -0.022, 0.893), (0.128, 0.160, 0.100))
+    cheeks = mirror_x(ellipsoid((0.078, -0.074, 0.890), (0.066, 0.092, 0.070)))
+    under = ellipsoid((0, -0.045, 0.866), (0.096, 0.122, 0.066), power=2.4)
     return union(cranium, jaw, cheeks, under, k=0.05)
 
 
@@ -84,10 +87,9 @@ def neck():
 
 
 def dome():
-    back = ellipsoid((0.0, 0.074, 0.990), (0.206, 0.192, 0.213))
-    front = ellipsoid((-0.026, 0.000, 0.990), (0.186, 0.183, 0.203))
-    right = ellipsoid((-0.075, -0.035, 1.030), (0.150, 0.135, 0.160))    # more volume where the swoop lands
-    return union(back, front, right, k=0.03)
+    back = ellipsoid((-0.003, 0.074, 0.992), (0.199, 0.192, 0.212))
+    front = ellipsoid((-0.022, 0.000, 0.992), (0.184, 0.183, 0.206))
+    return union(back, front, k=0.03)
 
 
 _DOME = dome()
@@ -102,10 +104,10 @@ def on_dome(az, el, depth=0.0):
     return p[0] - d * depth
 
 
-def pillow(keys, m=8):
+def pillow(keys, m=8, power=2.0):
     """A flattened clump lying on the dome. keys: (az, el, half_width, half_thickness,
     how far it stands proud of the dome at its middle)."""
-    return sweep([(on_dome(az, el, b - proud), a, b) for az, el, a, b, proud in keys], up=radial_up, m=m, cap=1.0)
+    return sweep([(on_dome(az, el, b - proud), a, b) for az, el, a, b, proud in keys], up=radial_up, m=m, cap=1.0, power=power)
 
 
 def edge_path(keys, side=1.0, frac=0.9, m=6):
@@ -135,14 +137,14 @@ def groove(f, pts, r=0.006, lift=0.003, k=0.006, fade=2):
     return cut(f, tube, k=k)
 
 
-BAND = [(80, 56, 0.046, 0.034, 0.004),
-        (48, 52, 0.054, 0.036, 0.010),
-        (0, 47, 0.058, 0.040, 0.015),
-        (-44, 27.5, 0.057, 0.042, 0.020),
-        (-76, 14, 0.058, 0.042, 0.017),
-        (-102, 1, 0.044, 0.036, 0.012),
-        (-124, -8, 0.030, 0.030, 0.012),
-        (-143, -19, 0.020, 0.024, 0.006)]
+BAND = [(80, 58, 0.046, 0.034, 0.004),
+        (44, 52, 0.056, 0.036, 0.010),
+        (0, 39, 0.060, 0.040, 0.016),
+        (-44, 18.5, 0.060, 0.042, 0.021),
+        (-76, 5, 0.058, 0.042, 0.018),
+        (-102, -5, 0.044, 0.036, 0.012),
+        (-124, -12, 0.030, 0.030, 0.012),
+        (-143, -22, 0.020, 0.024, 0.006)]
 LEFT = [(72, 68, 0.050, 0.034, 0.004),
         (82, 44, 0.066, 0.036, 0.008),
         (90, 20, 0.062, 0.036, 0.008),
@@ -151,27 +153,29 @@ LEFT = [(72, 68, 0.050, 0.034, 0.004),
 
 def hair_main():
     d = _DOME
-    line = hairline([(180, -47), (150, -46), (125, -40), (106, -14), (93, -8), (84, 8), (70, 34), (45, 50), (15, 46),
-                     (0, 34), (-30, 27), (-60, 14), (-80, 4), (-93, -8), (-106, -14), (-125, -40), (-150, -46)])
+    line = hairline([(180, -47), (150, -46), (125, -40), (106, -14), (96, -7), (88, -10), (80, -22), (64, -27), (55, -22),
+                     (50, -4), (44, 14), (33, 29), (19, 40), (0, 34), (-30, 22), (-52, 8), (-62, -6), (-80, -6), (-93, -8),
+                     (-106, -14), (-125, -40), (-150, -46)])
     cap = lambda P: smax(d(P), line(P), 0.018)
     # the swoop: from the part on her left, across the forehead, round her right temple,
     # then sloping down behind her right ear to a tapered end
-    band = pillow(BAND)
+    band = pillow(BAND, power=2.7)
     # her left side: a pillow from the part down to the ear, and the lock in front of the ear
     left = pillow(LEFT)
-    lock_l = pillow([(64, 28, 0.026, 0.020, 0.009),
-                     (70, 8, 0.024, 0.019, 0.010),
-                     (73, -12, 0.017, 0.015, 0.009),
-                     (74, -30, 0.006, 0.008, 0.007)])
-    lock_r = sweep([((-0.166, -0.024, 0.985), 0.027, 0.014),
-                    ((-0.170, -0.020, 0.915), 0.021, 0.013),
-                    ((-0.162, -0.022, 0.855), 0.013, 0.010),
-                    ((-0.140, -0.032, 0.803), 0.004, 0.005)], up=radial_up, m=8)
+    lock_l = sweep([((0.150, -0.060, 0.955), 0.016, 0.012),
+                    ((0.153, -0.058, 0.905), 0.013, 0.011),
+                    ((0.149, -0.058, 0.868), 0.009, 0.008),
+                    ((0.142, -0.060, 0.838), 0.003, 0.004)], up=radial_up, m=8)
+    lock_r = sweep([((-0.158, -0.040, 0.990), 0.018, 0.013),
+                    ((-0.158, -0.040, 0.915), 0.013, 0.011),
+                    ((-0.150, -0.044, 0.845), 0.0095, 0.008),
+                    ((-0.129, -0.052, 0.780), 0.003, 0.004)], up=radial_up, m=8)
     # under-layer at the nape, gathered towards the ponytail
     under = ellipsoid((0.0, 0.070, 0.930), (0.178, 0.168, 0.150))
     line2 = hairline([(180, -60), (140, -54), (112, -32), (95, -12), (60, 10), (0, 10), (-60, 10), (-95, -12), (-112, -32), (-140, -54)])
     nape = lambda P: smax(under(P), line2(P), 0.012)
-    gather = sweep([((0.0, 0.150, 0.900), 0.085, 0.045), ((0.006, 0.180, 0.850), 0.040, 0.034)], up=(0, 1, 0), m=4)
+    gather = sweep([((0.0, 0.140, 0.905), 0.095, 0.055), ((0.004, 0.168, 0.862), 0.060, 0.044),
+                    ((0.008, 0.180, 0.828), 0.034, 0.032)], up=(0, 1, 0), m=4)
     hair = union(cap, band, left, k=0.007)
     hair = union(hair, lock_l, lock_r, k=0.005)
     hair = union(hair, union(nape, gather, k=0.02), k=0.004)
@@ -189,7 +193,7 @@ def hair_main():
 
 
 def ponytail():
-    low = ellipsoid((0.030, 0.208, 0.704), (0.087, 0.092, 0.088))
+    low = ellipsoid((0.030, 0.202, 0.704), (0.087, 0.092, 0.088))
     high = ellipsoid((0.018, 0.182, 0.784), (0.052, 0.056, 0.060))
     root = sdf.capsule((0.006, 0.14, 0.850), (0.012, 0.175, 0.81), 0.026, 0.034)
     tail = union(low, high, root, k=0.045)
@@ -205,9 +209,9 @@ def ponytail():
     return tail
 
 
-EYE = {"c": (0.075, 0.936), "white_r": (0.0350, 0.0315), "iris_off": (-0.0090, -0.0005), "iris_r": (0.0258, 0.0288),
-       "pupil_r": (0.0150, 0.0170), "pupil_dz": 0.0, "shine_off": (-0.0130, 0.0110), "shine_r": 0.0048,
-       "lash_grow": 0.0050, "lash_drop": 0.0055, "iris": bl.lin("#3E2012")}
+EYE = {"c": (0.075, 0.9435), "white_r": (0.0350, 0.0315), "iris_off": (-0.0105, 0.0), "iris_r": (0.0245, 0.0295),
+       "pupil_r": (0.0200, 0.0250), "pupil_dz": 0.0, "shine_off": (0.0080, 0.0110), "shine_r": 0.0062,
+       "lash_grow": 0.0060, "lash_drop": 0.0060, "lash_side": 0.012, "iris": bl.lin("#55270F")}
 
 
 def face_parts(skin, h=0.0009):
@@ -217,10 +221,10 @@ def face_parts(skin, h=0.0009):
         out += common.eye_parts(skin, side, EYE["c"], EYE, h)
         sx = side
         tag = "L" if side > 0 else "R"
-        b = common.brow("brow." + tag, skin, [(0.060 * sx, 1.023), (0.073 * sx, 1.031), (0.091 * sx, 1.028), (0.110 * sx, 1.008)],
-                        [0.0082, 0.0092, 0.0078, 0.0036])
+        b = common.brow("brow." + tag, skin, [(0.055 * sx, 1.024), (0.072 * sx, 1.0315), (0.093 * sx, 1.025), (0.111 * sx, 1.005)],
+                        [0.0080, 0.0090, 0.0076, 0.0034])
         out.append(("brow." + tag, b, COL["brow"], False))
-    m = common.mouth("mouth", skin, 0.002, 0.860, 0.045, 0.018, r=0.0034)
+    m = common.mouth("mouth", skin, 0.004, 0.864, 0.046, 0.0195, r=0.0034)
     out.append(("mouth", m, COL["mouth"], False))
     return out
 
@@ -255,30 +259,33 @@ def collar():
     keys = []
     for i in range(9):
         a = 2 * math.pi * i / 8
-        keys.append(((0.061 * math.sin(a), -0.012 - 0.056 * math.cos(a), 0.727 - 0.010 * math.cos(a)), 0.0085, 0.0085))
+        keys.append(((0.060 * math.sin(a), -0.012 - 0.055 * math.cos(a), 0.738 - 0.011 * math.cos(a)), 0.0085, 0.0085))
     return sweep(keys, up=(0, 0, 1), m=4, cap=0.01)
 
 
 def top_f():
     """The coral top: body, sleeves with cuffs, ribbed neck. Cut off below the waist,
     where the overalls cover it."""
-    f = union(torso(), mirror_x(sleeve()), k=0.02)
-    f = union(f, collar(), k=0.006)
+    f = union(top_full(), collar(), k=0.006)
     return both(f, halfspace((0, 0, 0.455), (0, 0, -1)), k=0.004)
 
 
+def yoke():
+    return ellipsoid((0, -0.012, 0.702), (0.088, 0.068, 0.040))
+
+
 def top_full():
-    return union(torso(), mirror_x(sleeve()), k=0.02)
+    return union(union(torso(), yoke(), k=0.03), mirror_x(sleeve()), k=0.02)
 
 
 def hand():
-    c = WRIST + ARM * 0.062
+    c = WRIST + ARM * 0.066
     R = sdf.frame(z=ARM, y=(0, 1, 0))
-    palm = ellipsoid(c, (0.043, 0.050, 0.062), R)
-    td = sdf.norm(ARM + V(-0.55, -0.75, 0.0))
-    tc = c + V(-0.024, -0.036, 0.006)
-    thumb = sweep([(tc, 0.017, 0.017), (tc + td * 0.030, 0.0165, 0.0165)], up=(0, 0, 1), m=2, cap=1.0)
-    return union(palm, thumb, k=0.006)
+    palm = ellipsoid(c, (0.044, 0.052, 0.067), R, power=2.2)
+    td = sdf.norm(ARM + V(-0.55, -0.80, 0.0))
+    tc = c + V(-0.022, -0.036, 0.012)
+    thumb = sweep([(tc, 0.0175, 0.0175), (tc + td * 0.034, 0.0165, 0.0165)], up=(0, 0, 1), m=2, cap=1.0)
+    return union(palm, thumb, k=0.005)
 
 
 def pant_leg():
@@ -365,8 +372,8 @@ def bare_leg():
 
 def shoe_hull():
     heel = ellipsoid((SHOE_X, 0.030, 0.064), (0.070, 0.070, 0.064))
-    mid = ellipsoid((SHOE_X, -0.035, 0.060), (0.079, 0.100, 0.058))
-    toe = ellipsoid((SHOE_X, -0.098, 0.052), (0.086, 0.072, 0.052))
+    mid = ellipsoid((SHOE_X, -0.035, 0.058), (0.079, 0.100, 0.055))
+    toe = ellipsoid((SHOE_X, -0.104, 0.045), (0.086, 0.074, 0.045))
     return union(heel, mid, toe, k=0.03)
 
 
@@ -383,20 +390,22 @@ def shoe_sole():
 
 def toe_cap():
     cap = grow(shoe_hull(), 0.0045)
-    front = halfspace((0, -0.094, 0.0), sdf.norm((0, 1.0, 0.35)))
+    front = halfspace((0, -0.080, 0.030), sdf.norm((0, 1.0, 0.56)))
     floor = halfspace((0, 0, 0.030), (0, 0, -1))
     return lambda P: smax(smax(cap(P), front(P), 0.006), floor(P), 0.003)
 
 
 def shoe_strap():
-    surf = grow(shoe_hull(), 0.002)
-    pts = []
-    for t in np.linspace(-1, 1, 7):
-        pts.append((SHOE_X + 0.066 * t, -0.040 - 0.010 * (1 - t * t), 0.066 + 0.05 * (1 - t * t)))
-    P = sdf.project(surf, np.array(pts, np.float32), iters=8).astype(np.float64)
+    """Two short cream bars across the top of the tongue."""
     hull = shoe_hull()
+    surf = grow(hull, 0.002)
     up = lambda p: sdf.gradient(hull, np.asarray(p, np.float32)[None])[0].astype(np.float64)
-    return sweep([(p, 0.0125, 0.0050) for p in P], up=up, m=4, cap=0.6, power=2.6)
+    bars = []
+    for y0, half in ((-0.030, 0.030), (-0.060, 0.034)):
+        pts = [(SHOE_X + half * t, y0, 0.13) for t in np.linspace(-1, 1, 5)]
+        P = sdf.project(surf, np.array(pts, np.float32), iters=10).astype(np.float64)
+        bars.append(sweep([(p, 0.0085, 0.0048) for p in P], up=up, m=4, cap=0.8, power=2.4))
+    return union(*bars)
 
 
 def shoe_collar():
@@ -407,58 +416,94 @@ def shoe_collar():
     return sweep(keys, up=(0, 0, 1), m=4, cap=0.01)
 
 
-# --------------------------------------------------------------------------------- build
+# ---------------------------------------------------------------------------- the pieces
 
-def build(h=0.004, only=None, lod=1.0):
-    """Returns a list of dicts: {name, ob, bone (a hint for skinning), col}.
-    lod scales every triangle budget (0 = no decimation, for looking at the raw shapes)."""
+NAME = "arianna"
+H_FINAL = 0.003      # marching-cubes cell for the final meshes (metres)
+_F = {}
+
+
+def fields():
+    """Every solid shape of the figure as a distance field (made once)."""
+    if not _F:
+        _F.update(
+            skin=H(head_skin()), hair=H(hair_main()), ears=H(mirror_x(ear())), neck=neck(), ponytail=H(ponytail()),
+            top=top_f(), hands=mirror_x(hand()), overalls=overalls_f(), cuffs=mirror_x(trouser_cuff()),
+            legs=mirror_x(bare_leg()), shoes=union(mirror_x(shoe_upper()), mirror_x(shoe_collar()), k=0.004),
+            soles=mirror_x(shoe_sole()), toe_caps=mirror_x(toe_cap()), shoe_straps=mirror_x(shoe_strap()),
+            torso=union(union(torso(), yoke(), k=0.03), collar(), k=0.006), sleeveL=sleeve(), sleeveR=sdf.flip_x(sleeve()),
+            handL=hand(), handR=sdf.flip_x(hand()))
+    return _F
+
+
+PAINT = {k: COL[k] for k in ("skin", "hair", "top", "denim", "cuff", "shoe", "cream", "gold", "stitch", "brow", "mouth")}
+_SHEEN = sdf.norm((-0.45, -0.55, 1.0))
+
+
+def hair_paint(P, N):
+    """Chestnut with a soft lighter band where the hair faces the light of the sheet."""
+    t = rigkit.smooth(0.50, 0.97, N.astype(np.float64) @ _SHEEN)[:, None]
+    return np.asarray(COL["hair"]) * (1 - t) + np.asarray(COL["hair_light"]) * t
+
+
+PAINT["hair"] = hair_paint
+PAINT.update(white=common.FACE["white"], iris=EYE["iris"], pupil=common.FACE["pupil"], lash=common.FACE["lash"],
+             shine=common.FACE["shine"],
+             face=common.blush_color(COL["skin"], COL["blush"], [(sx * 0.108, -0.150, 0.882) for sx in (-1, 1)],
+                                     (0.056, 0.080, 0.045), 0.85))
+FACE_PAINT = {"eye_white": "white", "eye_iris": "iris", "eye_pupil": "pupil", "eye_shine": "shine", "eye_shine2": "shine",
+              "eye_lash": "lash", "brow": "brow", "mouth": "mouth"}
+# how strongly each occlusion field darkens (1 = the standard amount in rigkit.shade)
+AO_GAIN = {"head": 0.85, "body": 1.0, "arm": 1.0, "hair": 1.0, "ponytail": 1.0}
+
+
+def build_parts(h=H_FINAL, only=None, lod=1.0):
+    """Meshes every piece. lod scales the triangle budgets (0 = no decimation)."""
+    F = fields()
     parts = []
     T = lambda n: int(n * lod) if lod else None
 
-    def add(name, ob, col, bone, rough=0.72):
-        bl.paint(ob, col)
-        bl.give_material(ob, rough)
-        parts.append({"name": name, "ob": ob, "bone": bone})
+    def add(name, ob, paint, kind, gloss=False, ao=None):
+        parts.append({"name": name, "ob": ob, "paint": paint, "kind": kind, "gloss": gloss, "ao": ao})
         return ob
 
-    skin = H(head_skin())
-    hair_f = H(hair_main())
-    head = bl.radial("head", skin, (0, -0.015, 0.95), n=30, focus=(0, -0.38, -0.12))
+    skin = F["skin"]
+    head = bl.radial("head", skin, (0, -0.015, 0.95), n=27, focus=(0, -0.38, -0.12))
     common.refine_near(head, skin, (0, -0.215, 0.894), 0.036, cuts=2)
-    common.drop_hidden(head, hair_f, 0.008)
-    spots = [(sx * 0.110, -0.152, 0.878) for sx in (-1, 1)]
-    add("head", head, common.blush_color(COL["skin"], COL["blush"], spots, (0.050, 0.075, 0.040), 0.9), "head")
-    add("ears", bl.volume("ears", H(mirror_x(ear())), (-0.24, -0.05, 0.80), (0.24, 0.12, 0.96), h * 0.6, tris=T(900)), COL["skin"], "head")
-    add("neck", bl.volume("neck", neck(), (-0.07, -0.12, 0.66), (0.07, 0.06, 0.86), h, tris=T(260)), COL["skin"], "neck")
-    add("hair", bl.volume("hair", hair_f, (-0.28, -0.27, 0.72), (0.25, 0.30, 1.24), h, tris=T(9500)), COL["hair"], "head")
-    add("ponytail", bl.volume("ponytail", H(ponytail()), (-0.11, 0.05, 0.57), (0.15, 0.32, 0.90), h, tris=T(1900)), COL["hair"], "hair")
-    for name, ob, col, gloss in face_parts(skin):
-        add(name, ob, col, "eye" if name.startswith("eye") else "head", rough=0.25 if gloss else 0.72)
+    common.drop_hidden(head, F["hair"], 0.008)
+    add("head", head, "face", "head", ao="head")
+    add("ears", bl.volume("ears", F["ears"], (-0.24, -0.05, 0.80), (0.24, 0.12, 0.96), h * 0.6, tris=T(800)), "skin", "head", ao="head")
+    add("neck", bl.volume("neck", F["neck"], (-0.07, -0.12, 0.66), (0.07, 0.06, 0.86), h, tris=T(220)), "skin", "neck", ao="head")
+    add("hair", bl.volume("hair", F["hair"], (-0.28, -0.27, 0.72), (0.25, 0.30, 1.24), h, tris=T(8600)), "hair", "head", ao="head")
+    add("ponytail", bl.volume("ponytail", F["ponytail"], (-0.11, 0.05, 0.57), (0.15, 0.32, 0.90), h, tris=T(1700)), "hair", "pony", ao="head")
+    for name, ob, _col, gloss in face_parts(skin):
+        add(name, ob, FACE_PAINT[name.split(".")[0]], "eye" if name.startswith("eye") else "head", gloss=gloss)
     if only == "head":
         return parts
-    add("top", bl.volume("top", top_f(), (-0.34, -0.16, 0.42), (0.34, 0.14, 0.78), h, tris=T(4600)), COL["top"], "chest")
-    add("hands", bl.volume("hands", mirror_x(hand()), (-0.37, -0.07, 0.35), (0.37, 0.12, 0.53), h * 0.8, tris=T(1700)), COL["skin"], "hand")
-    ov = overalls_f()
-    add("overalls", bl.volume("overalls", ov, (-0.22, -0.16, 0.17), (0.22, 0.15, 0.775), h, tris=T(8500)), COL["denim"], "hips")
-    add("trouser_cuffs", bl.volume("trouser_cuffs", mirror_x(trouser_cuff()), (-0.23, -0.12, 0.11), (0.23, 0.14, 0.24), h, tris=T(1500)), COL["cuff"], "shin")
-    add("legs", bl.volume("legs", mirror_x(bare_leg()), (-0.20, -0.07, 0.04), (0.20, 0.09, 0.30), h, tris=T(500)), COL["skin"], "shin")
-    shoes = union(mirror_x(shoe_upper()), mirror_x(shoe_collar()), k=0.004)
-    add("shoes", bl.volume("shoes", shoes, (-0.24, -0.19, 0.0), (0.24, 0.12, 0.15), h * 0.8, tris=T(1800)), COL["shoe"], "foot")
-    add("soles", bl.volume("soles", mirror_x(shoe_sole()), (-0.24, -0.20, -0.01), (0.24, 0.13, 0.06), h * 0.8, tris=T(1200)), COL["cream"], "foot")
-    add("toe_caps", bl.volume("toe_caps", mirror_x(toe_cap()), (-0.24, -0.20, 0.01), (0.24, -0.06, 0.13), h * 0.8, tris=T(700)), COL["cream"], "foot")
-    add("shoe_straps", bl.volume("shoe_straps", mirror_x(shoe_strap()), (-0.22, -0.09, 0.04), (0.22, 0.0, 0.14), h * 0.5, tris=T(360)), COL["cream"], "foot")
+    ov = F["overalls"]
+    top = bl.volume("top", F["top"], (-0.34, -0.16, 0.42), (0.34, 0.14, 0.80), h, tris=T(4400))
+    common.drop_hidden(top, ov, 0.0062)
+    add("top", top, "top", "body", ao="body")
+    add("hands", bl.volume("hands", F["hands"], (-0.38, -0.08, 0.34), (0.38, 0.13, 0.53), h * 0.8, tris=T(1700)), "skin", "hand", ao="arm")
+    add("overalls", bl.volume("overalls", ov, (-0.22, -0.16, 0.17), (0.22, 0.15, 0.785), h, tris=T(7600)), "denim", "body", ao="body")
+    add("trouser_cuffs", bl.volume("trouser_cuffs", F["cuffs"], (-0.23, -0.12, 0.11), (0.23, 0.14, 0.24), h, tris=T(1400)), "cuff", "shin", ao="body")
+    add("legs", bl.volume("legs", F["legs"], (-0.20, -0.07, 0.04), (0.20, 0.09, 0.30), h, tris=T(300)), "skin", "shin", ao="body")
+    add("shoes", bl.volume("shoes", F["shoes"], (-0.24, -0.20, 0.0), (0.24, 0.12, 0.15), h * 0.8, tris=T(1700)), "shoe", "foot", ao="body")
+    add("soles", bl.volume("soles", F["soles"], (-0.24, -0.21, -0.01), (0.24, 0.13, 0.06), h * 0.8, tris=T(1100)), "cream", "foot", ao="body")
+    add("toe_caps", bl.volume("toe_caps", F["toe_caps"], (-0.24, -0.21, 0.01), (0.24, -0.05, 0.13), h * 0.8, tris=T(700)), "cream", "foot", ao="body")
+    add("shoe_straps", bl.volume("shoe_straps", F["shoe_straps"], (-0.22, -0.09, 0.04), (0.22, 0.0, 0.14), h * 0.5, tris=T(300)), "cream", "foot")
     # buttons on the strap ends
     for sx, tag in ((1, "L"), (-1, "R")):
         p = common.on_surface(ov, [(0.070 * sx, 0.650)], "front")[0]
         n = sdf.gradient(ov, p[None].astype(np.float32))[0].astype(np.float64)
         R = sdf.frame(z=n, x=(1, 0, 0))
         btn = ellipsoid(p + n * 0.004, (0.0275, 0.0275, 0.0095), R, power=2.6)
-        add("button." + tag, bl.volume("button." + tag, btn, p - 0.04, p + 0.04, 0.0014, tris=T(240)), COL["gold"], "chest")
+        add("button." + tag, bl.volume("button." + tag, btn, p - 0.04, p + 0.04, 0.0014, tris=T(220)), "gold", "chest", gloss=True)
     # the star on the bib pocket
-    star = lambda P: smax(common.star2d(POCKET[0], POCKET[1] - 0.002, 0.037, 0.0165)(P),
-                          common.front_ellipse(POCKET[0], POCKET[1] - 0.002, 0.034, 0.034)(P), 0.004)
-    st = common.decal("star", ov, star, 0.0042, (-0.05, -0.20, 0.52), (0.05, -0.05, 0.63), h=0.0011, k=0.0015, tris=T(320))
-    add("star", st, COL["gold"], "chest")
+    star = lambda P: smax(common.star2d(POCKET[0], POCKET[1] - 0.002, 0.041, 0.0215, round_r=0.005)(P),
+                          common.front_ellipse(POCKET[0], POCKET[1] - 0.002, 0.0375, 0.0375)(P), 0.005)
+    st = common.decal("star", ov, star, 0.0060, (-0.05, -0.20, 0.52), (0.05, -0.05, 0.63), h=0.0011, k=0.0015, tris=T(300))
+    add("star", st, "gold", "body")
     # stitching: raised piping lines in a lighter thread
     stitches = []
     px, pz, pw, ph = POCKET
@@ -473,5 +518,89 @@ def build(h=0.004, only=None, lod=1.0):
         seam = [(0.004, z) for z in np.linspace(0.490, 0.222, 10)]
         stitches.append((common.on_surface(ov, seam, "left" if sx > 0 else "right"), False))
     for i, (pts, closed) in enumerate(stitches):
-        add("stitch.%d" % i, common.ribbon("stitch.%d" % i, ov, pts, closed=closed), COL["stitch"], "hips")
+        add("stitch.%d" % i, common.ribbon("stitch.%d" % i, ov, pts, width=0.0062, lift=0.0022, closed=closed), "stitch", "body")
     return parts
+
+
+# -------------------------------------------------------------------------------- rig
+# Joint positions in model coordinates (rigkit applies the exact-height fix).
+
+ELBOW = SHOULDER + (WRIST - SHOULDER) * 0.5
+HIP, KNEE, ANKLE = V(0.078, 0.0, 0.405), V(0.103, 0.006, 0.245), V(0.118, 0.012, 0.085)
+PONY = [V(0.004, 0.110, 0.865), V(0.010, 0.130, 0.838), V(0.026, 0.172, 0.740)]     # head side, tie, middle
+_mx = lambda p: (-p[0], p[1], p[2])
+JOINTS = {
+    "root": (0, 0, 0), "hips": (0, 0.0, 0.44), "spine": (0, -0.005, 0.50), "chest": (0, -0.012, 0.585),
+    "neck": (0, -0.012, 0.715), "head": (0, -0.016, 0.775),
+    "hair.1": tuple(PONY[1]), "hair.2": tuple(PONY[2]),
+    "eye.L": (EYE["c"][0], -0.205, EYE["c"][1]), "eye.R": (-EYE["c"][0], -0.205, EYE["c"][1]),
+    "upper_arm.L": tuple(SHOULDER), "forearm.L": tuple(ELBOW), "hand.L": tuple(WRIST),
+    "upper_arm.R": _mx(SHOULDER), "forearm.R": _mx(ELBOW), "hand.R": _mx(WRIST),
+    "thigh.L": tuple(HIP), "shin.L": tuple(KNEE), "foot.L": tuple(ANKLE),
+    "thigh.R": _mx(HIP), "shin.R": _mx(KNEE), "foot.R": _mx(ANKLE),
+}
+PALM = WRIST + ARM * 0.066
+SOCKETS = {
+    "socket_hand_L": ("hand.L", tuple(PALM)), "socket_hand_R": ("hand.R", _mx(PALM)),
+    "socket_head": ("head", (0.0, -0.010, 1.200)), "socket_back": ("chest", (0.0, 0.100, 0.600)),
+}
+META = {"back_depth": 0.095}
+
+
+def arm_factor(P):
+    """How much each point belongs to her left / right arm (0..1 each): the sleeve where it
+    stands clear of the trunk. The straps and the armpit stay with the trunk."""
+    F = fields()
+    P32 = P.astype(np.float32)
+    ft = F["torso"](P32).astype(np.float64)
+    out = []
+    for key, sx in (("sleeveL", 1.0), ("sleeveR", -1.0)):
+        fs = F[key](P32).astype(np.float64)
+        a = rigkit.smooth(0.0, 0.036, ft - fs) * (1.0 - rigkit.smooth(0.02, 0.05, fs)) * rigkit.smooth(0.084, 0.106, P[:, 0] * sx)
+        out.append(a)
+    return out
+
+
+def weights(kind, P):
+    rk = rigkit
+    if kind == "head":
+        return rk.rigid(P, "head")
+    if kind == "chest":
+        return rk.rigid(P, "chest")
+    if kind in ("eye", "hand", "shin", "foot"):
+        return rk.by_side(P, kind)
+    if kind == "neck":
+        return rk.vchain_w(P, [("chest", 0.0), ("neck", 0.715), ("head", 0.775)], 0.02)
+    if kind == "pony":
+        return rk.chain_w(P, [("head", PONY[0]), ("hair.1", PONY[1]), ("hair.2", PONY[2])], 0.03)
+    if kind == "body":
+        aL, aR = arm_factor(P)
+        trunk = rk.vchain_w(P, [("hips", 0.0), ("spine", 0.49), ("chest", 0.58)], 0.035)
+        leg = 1.0 - rk.smooth(0.375, 0.445, P[:, 2])
+        left = rk.smooth(-0.012, 0.012, P[:, 0])
+        legs = rk.mixw((left, rk.chain_w(P, [("thigh.L", HIP), ("shin.L", KNEE)], 0.03)),
+                       (1.0 - left, rk.chain_w(P, [("thigh.R", _mx(HIP)), ("shin.R", _mx(KNEE))], 0.03)))
+        armL = rk.chain_w(P, [("upper_arm.L", SHOULDER), ("forearm.L", ELBOW)], 0.03)
+        armR = rk.chain_w(P, [("upper_arm.R", _mx(SHOULDER)), ("forearm.R", _mx(ELBOW))], 0.03)
+        rest = 1.0 - aL - aR
+        return rk.mixw((aL, armL), (aR, armR), (rest * (1.0 - leg), trunk), (rest * leg, legs))
+    raise KeyError(kind)
+
+
+def occluders():
+    """Distance fields that shade each group (see rigkit.occlusion)."""
+    F = fields()
+    mn = lambda *keys: (lambda P: np.minimum.reduce([F[k](P) for k in keys]))
+    ground = lambda P: P[:, 2].astype(np.float32)
+    lower = mn("torso", "overalls", "neck", "skin", "cuffs", "legs", "shoes", "soles", "toe_caps")
+    return {
+        "head": mn("skin", "hair", "ears", "ponytail", "neck", "torso"),
+        "body": lambda P: np.minimum(lower(P), ground(P)),
+        "armL": mn("sleeveL", "handL"), "armR": mn("sleeveR", "handR"),
+    }
+
+
+def build():
+    """Entry point for blender/people/make_person.py: (parts, joints, sockets, meta)."""
+    import types
+    return rigkit.to_lib(types.SimpleNamespace(**globals()))

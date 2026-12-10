@@ -83,7 +83,7 @@ def garland(pts, r=0.07, berries=True, seed=0):
 
 
 def bauble(r, col):
-    return [sh.ball(r, sub=2 if r >= 0.06 else 1, col=col), sh.cyl(r * 0.28, r * 0.3, bevel=r * 0.08, segs=10, col='gold').at(0, 0, r * 0.85)]
+    return [sh.ball(r, sub=2 if r >= 0.06 else 1, col=col), sh.cyl(r * 0.28, r * 0.3, bevel=r * 0.08 if r >= 0.06 else 0.0, segs=10 if r >= 0.06 else 6, col='gold').at(0, 0, r * 0.85)]
 
 
 def present(w, d, h, col, ribbon='gold', rot=0.0):
@@ -338,7 +338,7 @@ def xmas_tree(h, r, tiers=4, col='pine'):
         rr = r * (1.0 - 0.2 * i)
         zz = z + i * (h * 0.86 - z) / tiers * 0.95
         prof = [(0.0, zz), (rr * 0.92, zz), (rr, zz + th * 0.12), (rr * 0.16, zz + th), (0.0, zz + th)]
-        cone = sh.lathe(prof, segs=40 if h > 1.5 else 24, col=col, r=0.06 if h > 1.5 else 0.03, n=4 if h > 1.5 else 2)
+        cone = sh.lathe(prof, segs=32 if h > 1.5 else 20, col=col, r=0.06 if h > 1.5 else 0.03, n=3 if h > 1.5 else 2)
         cone.bend(lambda v, zz=zz, rr=rr: Vector((v.x, v.y, v.z + 0.04 * math.sin(math.atan2(v.y, v.x) * 8) * min(1.0, math.hypot(v.x, v.y) / rr) ** 2)))
         cone.shade(lambda c, n, zz=zz, th=th: P.mix('pine', 'pine_light', max(0.0, min(1.0, (c.z - zz) / th)) * 0.6))
         pcs.append(cone)

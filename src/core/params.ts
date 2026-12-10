@@ -6,6 +6,7 @@
 //   ?scale=2      pin the render pixel ratio (screenshots; turns the automatic guard off)
 //   ?debug=1      draw house.json (colliders, rooms, spawns, elf and squishy spots) over the house
 //   ?top=1        look straight down on the whole house (with ?debug=1 to check the colliders)
+//   ?place=school  open one place on its own instead of the home (see src/places/registry.ts)
 //   ?fov=40       home camera field of view in degrees (the distance follows, she stays the same size)
 
 const q = new URLSearchParams(location.search);
@@ -20,4 +21,7 @@ export const params = {
   fov: num('fov'),
   debug: q.get('debug') === '1',
   top: q.get('top') === '1',
+  place: q.get('place'),
+  /** every URL parameter, for places that have their own switches */
+  raw: q,
 };

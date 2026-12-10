@@ -128,3 +128,11 @@ back sensibly when one is missing, so these are wanted, not blocking:
   for the day.
 - `station_bath_dog`: an empty on the tub floor where Baxter sits for his bath, its +Z the
   way he faces (toward where she stands).
+
+## More of the world (added Dec 10, 2026)
+- The town, kid cars, squishies and the places she visits: `docs/PLACES.md`.
+- Building a person from a concept sheet: `docs/CHARACTER_BRIEF.md`.
+- More people, each from the user's sheet in `art/concept/<id>_turnaround.png`, same skeleton
+  and clip set as the family. Model ids and heights: `djadju` (grandpa, 1.58), `babcia`
+  (grandma, 1.50), `kayla` (1.58), `harper` (a little girl, 0.95), `chris` (1.68). Family:
+  `arianna` 1.20, `lilah` 0.82, `mom` (Yola) 1.55, `dad` (Marc) 1.65.
