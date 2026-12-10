@@ -43,7 +43,7 @@ export class Hud {
       <div class="note" hidden><div class="note-title">${ICON.elf}<b>Gumdrop's note</b></div><p></p></div>
       <div class="curtain"></div>
       <div class="title">
-        <h1><small>Arianna's</small>Cozy Days</h1>
+        <h1>Little Town<small>starring Arianna</small></h1>
         <button class="play" data-id="play" disabled><span>Play</span></button>
       </div>`;
     container.appendChild(root);

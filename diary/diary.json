@@ -1,6 +1,6 @@
 {
- "lede": "Arianna's Cozy Days (working title) is a 3D life-sim for Arianna: her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-10T17:42:54Z",
+ "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
+ "updated": "2026-12-10T17:49:50Z",
  "streams": [
   {
    "id": "plan",
@@ -12,14 +12,14 @@
    "name": "Arianna and Lilah",
    "color": "accent",
    "state": "building",
-   "note": "New models from your sheet, built by Fable 5.2 in passes: outline, face and hair, clothes, colour, movement."
+   "note": "Pass 1 (proportions and outline) is in and close to your sheet. Next: face and hair, clothes, colour, movement."
   },
   {
    "id": "family",
    "name": "Mom, Dad and Gumdrop",
    "color": "lilac",
-   "state": "building",
-   "note": "Same toy style and the same skeleton, so every animation works on everyone."
+   "state": "review",
+   "note": "Gumdrop accepted as version 1. Mom and Dad work but are too slim next to the girls; they will be rebuilt in the sheet style by Fable."
   },
   {
    "id": "baxter",
@@ -46,9 +46,7 @@
  "asks": [
   "The three kid cars: current idea is a pink mini Jeep, a sparkly convertible and a silly dumpling bubble car. Any must-haves?",
   "Pictures of Mom and Dad when you have them. Until then: Mom has light brown hair, Dad has a dark brown beard and a baseball cap.",
-  "A photo of Baxter, if you like, so his patches and face match the real dog.",
-  "The house has a playroom now. For the backyard centre-piece, would Arianna rather have a kiddie pool or a trampoline?",
-  "The game's working title is Arianna's Cozy Days. Keep it, or pick another?"
+  "A photo of Baxter, if you like, so his patches and face match the real dog."
  ],
  "lapseNames": {
   "arianna": "Arianna",
@@ -69,6 +67,12 @@
    "name": "Baxter (version 1)",
    "note": "Tap a button to play his animations",
    "src": "models/baxter.json"
+  },
+  {
+   "id": "gumdrop",
+   "name": "Gumdrop (version 1)",
+   "note": "Try his hiding poses",
+   "src": "models/gumdrop.json"
   }
  ],
  "entries": [
@@ -417,10 +421,91 @@
      "lapse": "game"
     }
    ]
+  },
+  {
+   "n": 13,
+   "at": "2026-12-10T17:49:49Z",
+   "stream": "plan",
+   "kind": "decision",
+   "title": "Your notes: the title, a tree swing, and lots to do at home",
+   "text": [
+    "The game is called Little Town, starring Arianna.",
+    "The backyard gets a swing hanging from a big tree and a garden bed to water. And the house gets things to do in every room. First set of thirteen, each a few touches long, each earning a star:",
+    "A card with today's little jobs will suggest three of them each morning. The house helper is building the moving parts now; the game helper adds the activities next."
+   ],
+   "list": [
+    "Kitchen: cook pancakes, wash the dishes, feed Baxter",
+    "Her room: make the bed, tidy toys into the toy box",
+    "Bathroom: brush teeth, give Baxter a bubble bath",
+    "Hallway: mop muddy paw prints",
+    "Living room: hang baubles on the Christmas tree",
+    "Playroom: play the toy piano",
+    "Backyard: water the plants (they grow day by day), swing on the tree swing, play fetch with Baxter"
+   ]
+  },
+  {
+   "n": 14,
+   "at": "2026-12-10T17:49:49Z",
+   "stream": "heroes",
+   "kind": "render",
+   "title": "Arianna, pass 1: proportions and outline",
+   "text": [
+    "The first pass of Arianna's new model, built from scratch from your sheet by Fable 5.2. Your art is on the left of each pair, the model on the right. This pass is only about the big shapes: head size, body, arms, legs, cuffs, shoes, the hair masses and the ponytail. No face, straps, star or pockets yet; those are passes 2 and 3.",
+    "The boss's read: the proportions and silhouette are already close in all three views. To watch in the next passes: the hair swoop across the forehead needs its crisp edge, and the ponytail should sit a little lower and fatter from the side."
+   ],
+   "images": [
+    {
+     "src": "img/014-arianna-pass-1-proportions-and-o-1.jpg",
+     "w": 1800,
+     "h": 544,
+     "caption": "Pass 1: your sheet (left of each pair) next to the model (right), front, side and back",
+     "lapse": "arianna"
+    }
+   ]
+  },
+  {
+   "n": 15,
+   "at": "2026-12-10T17:49:50Z",
+   "stream": "family",
+   "kind": "check",
+   "title": "Mom, Dad and Gumdrop: first versions",
+   "text": [
+    "Mom, Dad and Gumdrop are built, rigged and animated on one shared skeleton, so every animation works on all of them (walk, run, cheer, wave, sit, look around, pick up, sleep, drive, plus Gumdrop's hiding poses).",
+    "The boss's verdict: Gumdrop is accepted as version 1 and is already in the game. Mom and Dad are not accepted yet. They have the right hair, beard, cap and clothes, but they are too slim and long-legged next to the chunky girls on your sheet. They will be rebuilt in the girls' style by the same Fable helper once Arianna and Lilah are done, and your photos will refine them."
+   ],
+   "images": [
+    {
+     "src": "img/015-mom-dad-and-gumdrop-first-versio-1.jpg",
+     "w": 1030,
+     "h": 500,
+     "caption": "Mom, first version (to be rebuilt chunkier)",
+     "lapse": "mom"
+    },
+    {
+     "src": "img/015-mom-dad-and-gumdrop-first-versio-2.jpg",
+     "w": 1030,
+     "h": 500,
+     "caption": "Dad, first version (to be rebuilt chunkier)",
+     "lapse": "dad"
+    },
+    {
+     "src": "img/015-mom-dad-and-gumdrop-first-versio-3.jpg",
+     "w": 1030,
+     "h": 500,
+     "caption": "Gumdrop, version 1",
+     "lapse": "gumdrop"
+    },
+    {
+     "src": "img/015-mom-dad-and-gumdrop-first-versio-4.jpg",
+     "w": 389,
+     "h": 1800,
+     "caption": "Gumdrop's animations and hiding poses"
+    }
+   ]
   }
  ],
  "play": {
-  "url": "https://arianna-cozy-days.vercel.app/",
+  "url": "https://little-town-arianna.vercel.app/",
   "note": "Opens the game. Turn the phone sideways. Arianna is a stand-in figure until her real model lands."
  }
 }

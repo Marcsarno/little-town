@@ -288,6 +288,22 @@ def picture(w, h, frame='white', art='heart', bg='cream'):
     elif art == 'mountain':
         pcs.append(sh.prism([(-m * 0.35, -m * 0.3), (0.0, m * 0.2), (m * 0.35, -m * 0.3)], 0.02, bevel=0.006, col='teal').rot(90, 0, 0).at(0, -0.05, 0))
         pcs.append(sh.ball(m * 0.08, sub=2, col='butter', sy=0.3).at(m * 0.22, -0.05, m * 0.25))
+    elif art in ('mom', 'dad', 'girls'):
+        people = {'mom': [(0.0, 1.0, 'coral', 'brown')], 'dad': [(0.0, 1.05, 'blue', 'wood_dark')],
+                  'girls': [(-0.17, 1.0, 'coral', 'brown'), (0.17, 0.8, 'green_light', 'butter')]}[art]
+        for px, s_, shirt, hair in people:
+            hs = m * 0.14 * s_
+            pcs.append(sh.ball(hs * 1.3, sub=2, col=shirt, sy=0.3, sz=0.8).at(px * m, -0.05, -m * 0.26 + hs * 0.6))
+            pcs.append(sh.ball(hs, sub=2, col='peach', sy=0.3).at(px * m, -0.06, -m * 0.26 + hs * 2.3))
+            pcs.append(sh.ball(hs * 1.05, sub=2, col=hair, sy=0.3, sz=0.6).at(px * m, -0.055, -m * 0.26 + hs * 2.8))
+            for e in (-1, 1):
+                pcs.append(sh.ball(hs * 0.12, sub=1, col='ink').at(px * m + e * hs * 0.35, -0.1, -m * 0.26 + hs * 2.3))
+            pcs.append(sh.ball(hs * 0.16, sub=1, col='pink').at(px * m + hs * 0.55, -0.095, -m * 0.26 + hs * 2.05))
+    elif art == 'shell':
+        for k in range(7):
+            a = math.pi * (0.15 + 0.7 * k / 6)
+            pcs.append(sh.box(m * 0.07, 0.015, m * 0.42, r=0.01, col='coral' if k % 2 else 'peach').rot(0, 90 - math.degrees(a), 0).at(math.cos(a) * m * 0.18, -0.05, -m * 0.2 + math.sin(a) * m * 0.2))
+        pcs.append(sh.ball(m * 0.08, sub=2, col='peach', sy=0.3).at(0, -0.055, -m * 0.24))
     elif art == 'tennis':
         pcs.append(sh.ball(m * 0.17, sub=2, col='#D7F05A', sy=0.4).at(0, -0.05, 0))
         pcs.append(sh.torus(m * 0.17, 0.006, segs=20, rsegs=4, col='white').rot(0, 0, 0).rot(0, 0, 0).at(0, -0.09, 0).scale(1, 0.2, 1))

@@ -107,7 +107,13 @@ armature and sockets, bakes every clip with the shared solver (feet planted by I
 same clips fit every proportion), measures the walk/run foot speed, exports the GLB
 (glTF binary, +Y up, facing +Z, COLOR_0, one animation per clip with the exact clip
 names) and writes the sidecar:
-`{"height": 1.2, "clips": {"walk": {"loop": true, "speed": 0.9, "length": 1.0}, ...}, "bones": 22, "triangles": 23000}`.
+`{"height": 1.2, "clips": {"walk": {"loop": true, "length": 0.9, "speed": 0.51}, "cheer": {"loop": false, "length": 1.6}, ...}, "sockets": [...], "seat_height": 0.27}`.
+It also loads the GLB back and returns the numbers (bones, triangles, height, facing,
+clip names, sockets, file size) plus each clip's lowest mesh point (feet through the
+floor?) and the measured speed of the planted foot in walk/run.
+
+A complete example builder is `chars/dummy.py` (a rig-test figure built like Arianna):
+`blender42 -b --factory-startup -P blender/people/make_person.py -- --builder blender/people/chars/dummy.py --name dummy --height 1.2 --out /tmp/x --review /tmp/x`.
 
 Rebuild this agent's people: `blender42 -b --factory-startup -P blender/people/build_all.py -- [--only mom,dad,gumdrop] [--no-preview]`.
 
@@ -129,6 +135,12 @@ root
   thigh.L  shin.L  foot.L
   thigh.R  shin.R  foot.R
 ```
+
+**three.js note:** GLTFLoader sanitizes node names, so in the game the dotted bones are
+`eye.L` -> `eyeL`, `upper_arm.L` -> `upper_armL`, `thigh.R` -> `thighR`, `hair.1` -> `hair1`
+(dots are removed; underscores stay).
+Clips still bind (track names are sanitized the same way); look bones up by the
+sanitized name. Sockets (`socket_hand_R` ...) keep their names.
 
 22 bones. Every rest rotation is the identity (bones point up, no roll). Only `root` is
 translated by clips; everything else rotates; `eye.*` also scale (blink).

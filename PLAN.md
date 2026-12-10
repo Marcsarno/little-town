@@ -1,4 +1,4 @@
-# Little Town — Arianna's life sim — plan, draft 2
+# Little Town, starring Arianna — plan, draft 3
 
 Status: **building started** (Dec 10, 2026, round 1: engine, people, Baxter, the house; see `NOTES.md`). This draft holds the concept,
 what we reuse from the other games, the tech plan and the open questions. Questions still
@@ -80,7 +80,13 @@ Wake up (bedroom) -> Find the elf -> Breakfast -> Pick the day's plans
 - **Baxter** (her real Jack Russell Terrier): white with tan/brown patches, bouncy. Lives at
   home, follows her around the house, rides along in the car, sniffs out hidden squishies
   (and sometimes the elf). Feed him, play fetch, give him a bath, dress him in a Santa hat.
-- Small home moments: breakfast (pour cereal, flip a pancake), brush teeth.
+- **Things to do everywhere (the user, Dec 10: "I want a lot of areas of the house have ways
+  to interact. Like cooking. Cleaning."):** stations she walks up to and plays with a few
+  touches: cook pancakes, wash dishes, feed Baxter, make her bed, tidy toys, brush teeth,
+  give Baxter a bath, mop paw prints, decorate the tree, play the toy piano, water the
+  garden (plants grow day by day), swing on the tree swing, play fetch. Each earns a star;
+  a "today's little jobs" card suggests three a day. Spec: `docs/CONTRACTS.md`, Stations.
+- **Backyard (the user's picks):** a swing hanging from a tree, and a garden bed to water.
 
 ### 4.2 Driving around town
 - **Arianna drives her own kid car**, picked from **three**: ideas are a pink mini Jeep, a

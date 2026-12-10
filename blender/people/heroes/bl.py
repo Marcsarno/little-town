@@ -182,6 +182,9 @@ def render_setup(samples=24, world=(1.0, 0.93, 0.87), world_strength=0.55):
     bg.inputs[0].default_value = (*world, 1)
     bg.inputs[1].default_value = world_strength
     sc.world = w
+    # the game has no environment reflections (hemisphere light + one sun): keep the sky
+    # out of glossy rays so shiny parts (eyes, buttons) look as they will in three.js
+    w.cycles_visibility.glossy = False
     rig = bpy.data.objects.new("camrig", None)
     sc.collection.objects.link(rig)
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))

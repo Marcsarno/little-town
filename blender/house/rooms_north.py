@@ -276,10 +276,22 @@ def fireplace():
     for k, (lx, rz) in enumerate(((-0.12, 10), (0.12, -10))):
         pcs.append(sh.cyl(0.055, 0.5, bevel=0.02, segs=12, col='brown').rot(0, 90, rz).at(-0.25, -0.02 + lx * 0.3, 0.12 + 0.02 * k))
     fire = []
-    for k, (fx, fh, fr) in enumerate(((-0.12, 0.3, 0.09), (0.06, 0.38, 0.1), (0.18, 0.24, 0.07))):
-        fl = sh.ball(fr, sub=3, col='flame', sz=fh / fr * 0.5)
-        fl.bend(lambda v, fr=fr: Vector((v.x * (1 - max(0, v.z) / (fr * 4)), v.y * (1 - max(0, v.z) / (fr * 4)), v.z)))
-        fire.append(fl.mat('glow_fire').at(fx, 0.02, 0.18 + fh * 0.45))
+
+    def flame(w, h, mat, col, lean=0.0):
+        # teardrop: round belly, curling point; flattened a little front-to-back
+        prof = [(0.0, 0.0)]
+        for k in range(1, 13):
+            t = k / 12
+            prof.append((w * math.sin(math.pi * min(1.0, t * 1.25)) ** 0.8 * (1 - t) ** 0.6, h * t))
+        prof.append((0.0, h))
+        f = sh.lathe(prof, segs=16, col=col).scale(1.0, 0.7, 1.0)
+        f.bend(lambda v: Vector((v.x + lean * (v.z / h) ** 2, v.y, v.z)))
+        return f.mat(mat)
+    for (fx, w, h, lean) in ((-0.17, 0.1, 0.3, 0.05), (0.0, 0.13, 0.42, -0.03), (0.16, 0.09, 0.28, -0.05), (0.07, 0.08, 0.22, 0.04)):
+        fire.append(flame(w, h, 'glow_fire', '#FF7A2A', lean).at(fx, 0.0, 0.16))
+        fire.append(flame(w * 0.6, h * 0.68, 'glow_warm', '#FFE070', lean * 0.7).at(fx, -0.03, 0.17))
+    for k in range(5):
+        fire.append(sh.ball(0.03, sub=1, col='#FF9A3A').mat('glow_fire').at(-0.2 + 0.1 * k, 0.03, 0.15))
     return pcs, fire
 
 
@@ -293,9 +305,22 @@ def tv():
     pcs.append(sh.box(0.25, 0.18, 0.03, r=0.012, col='charcoal').at(0, 0.02, 0.495))
     pcs.append(sh.box(0.05, 0.05, 0.1, r=0.012, col='charcoal').at(0, 0.04, 0.55))
     pcs.append(sh.box(0.95, 0.07, 0.56, r=0.04, seg=3, col='charcoal').at(0, 0.04, 0.86))
-    scr = sh.box(0.86, 0.02, 0.47, r=0.0, col='screen').mat('glow_tv').at(0, 0.0, 0.86)
-    scr.shade(lambda c, n: P.mix('#9FD4FF', '#FFE6A8', max(0.0, min(1.0, (0.86 - c.z) / 0.47 + 0.5))))
+    scr = sh.box(0.86, 0.02, 0.47, r=0.0, cell=0.05, col='screen').mat('glow_tv').at(0, 0.0, 0.86)
+    scr.shade(lambda c, n: P.mix('#5FA8F0', '#BFE6FF', max(0.0, min(1.0, (1.09 - c.z) / 0.3))))
     pcs.append(scr)
+    # cartoon on the screen: sun over green hills, a cloud, a little red house
+    zb, yf = 0.63, -0.02
+    pcs.append(sh.ball(0.36, sub=3, col='green_light', sy=0.03, sz=0.42).at(-0.22, yf, zb).bend(lambda v: Vector((v.x, v.y, max(v.z, zb)))))
+    pcs.append(sh.ball(0.42, sub=3, col='leaf', sy=0.03, sz=0.38).at(0.2, yf - 0.004, zb).bend(lambda v: Vector((v.x, v.y, max(v.z, zb)))))
+    pcs.append(sh.ball(0.08, sub=2, col='butter', sy=0.12).mat('glow_warm').at(0.25, yf, 0.98))
+    for k in range(8):
+        a = 2 * math.pi * k / 8
+        pcs.append(sh.box(0.05, 0.008, 0.016, r=0.0, col='butter').rot(0, -math.degrees(a), 0).mat('glow_warm').at(0.25 + 0.12 * math.cos(a), yf, 0.98 + 0.12 * math.sin(a)))
+    for cx, cr in ((-0.28, 0.05), (-0.22, 0.065), (-0.15, 0.05)):
+        pcs.append(sh.ball(cr, sub=2, col='white', sy=0.12).at(cx, yf - 0.005, 1.0))
+    pcs.append(sh.box(0.1, 0.01, 0.08, r=0.0, col='red').at(-0.1, yf - 0.012, 0.8))
+    pcs.append(sh.prism([(-0.07, 0.0), (0.07, 0.0), (0.0, 0.06)], 0.01, bevel=0.0, col='red_dark').rot(90, 0, 0).at(-0.1, yf - 0.012, 0.84))
+    pcs.append(sh.box(0.86, 0.02, 0.03, r=0.0, col='charcoal').at(0, yf + 0.0, zb - 0.0))
     return pcs
 
 

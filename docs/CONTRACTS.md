@@ -82,3 +82,40 @@ this file; if a rule is wrong for your job, say so in your report instead of wor
 - Finish with a short report: what was built, the exact commands to rebuild it, what you
   checked yourself (with the picture paths), and what is weak or not done. Do not claim
   something works unless you ran it.
+
+## Stations: things to do around the house (added Dec 10, 2026, the user's request)
+The user wants many places in the house where Arianna can **do** something (cook, clean,
+water plants, swing...). A station is a spot she walks up to; a button appears; the camera
+moves in; she does a short touch activity (taps, rubs, swipes, holds); the house reacts;
+she earns a star. Nothing can be failed.
+
+**House side** (Blender): for every station
+- an empty `station_<id>` on the floor where she stands (clear of colliders by 0.3 m), its
+  +Z (glTF) pointing at what she faces;
+- the moving parts as separate objects named `st_<id>_<part>`, each with its origin at the
+  natural pivot (a lid at its hinge, a swing at the top of its ropes, a plant at its base);
+- parts that start hidden carry the custom property `hidden = 1`;
+- an entry in house.json: `"stations": [{ "id": "cook", "room": "kitchen", "pos": [x, z],
+  "yaw": 0, "focus": [x, y, z], "radius": 0.9 }]` (`focus` = the point the close-up camera
+  looks at; `radius` = how near she must be).
+
+**Game side**: one small framework (`Station` = a list of steps; a step = a gesture + what
+moves), close-up camera, the same context button, stars, and a "today's little jobs" card.
+
+First set (ids are fixed; parts listed are the minimum, more detail is welcome):
+
+| id | where | what she does | parts (`st_<id>_...`) |
+|---|---|---|---|
+| `cook` | kitchen stove | pancakes: tap to pour batter (x3), swipe up to flip each, tap to stack on the plate | `pan`, `bowl`, `ladle`, `pancake_0..2` (hidden), `plate`, `spatula` |
+| `dishes` | kitchen sink | rub three dirty plates clean, they hop to the rack | `plate_0..2`, `dirt_0..2` (a blotch child on each plate), `sponge`, `rack`, `bubbles` (hidden) |
+| `feed` | Baxter's bowls | tap the bag: kibble pours; tap the jug: water | `bag`, `kibble` (hidden mound), `jug`, `water` (hidden disc), `bowl_food`, `bowl_water` |
+| `bed` | her bed | swipe to pull the duvet straight, tap the pillows to fluff | `duvet_messy`, `duvet_neat` (hidden), `pillow_0..1`, `teddy` |
+| `tidy` | bedroom floor / toy box | tap five scattered toys; each flies into the box; lid closes | `toy_0..4` (on the floor), `lid` |
+| `teeth` | bathroom sink | rub left-right to brush; foam; rinse | `brush`, `cup`, `foam` (hidden), `tap_water` (hidden) |
+| `bath` | bathtub | Baxter's bath: tap for bubbles, rub to scrub, tap the shower to rinse | `water`, `bubbles_0..5` (hidden), `shower`, `duck`, `towel` |
+| `mop` | hallway | rub four muddy paw prints away | `mop`, `bucket`, `print_0..3` |
+| `tree` | Christmas tree | take six baubles from the box and hang them on glowing spots; star lights up | `box`, `bauble_0..5` (in the box), `slot_0..5` (empties on the tree), `star` |
+| `piano` | playroom toy piano | tap the keys; follow-the-lights tune | `key_0..7` (separate keys, pivot at the back edge) |
+| `water` | backyard garden bed | hold to pour on four plants; they grow a stage per day watered | `can`, `tap`, `plant_0..3` each with children `_s0`, `_s1` (hidden), `_s2` (hidden) |
+| `swing` | swing hanging from the backyard tree | tap in rhythm to swing higher | `seat` (seat + ropes, pivot at the branch), `tree` |
+| `fetch` | backyard lawn | swipe to throw the ball; Baxter brings it back | `ball` |

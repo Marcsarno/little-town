@@ -10,7 +10,7 @@ import sdf
 from sdf import V, both, cut, ellipsoid, grow, smax, smin, sweep, union
 
 FACE = {
-    "white": bl.lin("#FBF2E8"), "iris": bl.lin("#40220F"), "pupil": bl.lin("#22100A"),
+    "white": bl.lin("#FBF2E8"), "iris": bl.lin("#40220F"), "pupil": bl.lin("#1D0D07"),
     "lash": bl.lin("#3B1F14"), "shine": (1.0, 1.0, 1.0),
 }
 
@@ -80,9 +80,9 @@ def eye_parts(skin, side, c, cfg, h=0.0009):
         out.append(("eye_shine2." + tag, decal("eye_shine2." + tag, skin, s2, 0.0030, lo, hi, h * 0.7, k=0.0006, tris=50), FACE["shine"], True))
     # lash line: a crescent over the top of the white, a little longer at the outer corner
     lg, drop = cfg["lash_grow"], cfg["lash_drop"]
-    outer = front_ellipse(ex + 0.002 * sx, ez, wr[0] + lg * 0.8, wr[1] + lg, power=2.3)
-    inner = front_ellipse(ex - 0.001 * sx, ez - drop, wr[0] + lg * 0.5, wr[1], power=2.3)
-    lash = lambda P: smax(smax(outer(P), -inner(P), 0.0015), (ez - 0.004 - P[:, 2]).astype(np.float32), 0.004)
+    outer = front_ellipse(ex + 0.0012 * sx, ez, wr[0] + 0.0022, wr[1] + lg, power=2.3)
+    inner = front_ellipse(ex - 0.0008 * sx, ez - drop, wr[0] * 1.10, wr[1], power=2.3)
+    lash = lambda P: smax(smax(outer(P), -inner(P), 0.0012), (ez + 0.002 - P[:, 2]).astype(np.float32), 0.003)
     out.append(("eye_lash." + tag, decal("eye_lash." + tag, skin, lash, 0.0028, lo, hi, h, tris=300), FACE["lash"], False))
     return out
 
@@ -113,18 +113,18 @@ def mouth(name, skin, cx, cz, half_w, dip, r=0.0028, curl=0.004, thick=0.0012, h
 
 
 def blush_color(base, blush, spots, radius, strength=0.75, extra=None):
-    """Vertex-colour function for the head: skin with soft blush discs on the cheeks
-    (spots: [(x, z)] seen from the front; only on the front of the face)."""
+    """Vertex-colour function for the head: skin with soft blush patches on the cheeks.
+    spots: [(x, y, z)] points near the cheek surface; radius: (rx, ry, rz) of the patch."""
     base = np.asarray(base, np.float32)
     blush = np.asarray(blush, np.float32)
 
     def fn(P, N):
         c = np.tile(base, (len(P), 1))
         w = np.zeros(len(P), np.float32)
-        for (x, z) in spots:
-            d2 = ((P[:, 0] - x) / radius[0]) ** 2 + ((P[:, 2] - z) / radius[1]) ** 2
-            w = np.maximum(w, np.exp(-d2 * 1.6))
-        w *= np.clip(-N[:, 1] * 2.2, 0, 1) * strength
+        for (x, y, z) in spots:
+            d2 = ((P[:, 0] - x) / radius[0]) ** 2 + ((P[:, 1] - y) / radius[1]) ** 2 + ((P[:, 2] - z) / radius[2]) ** 2
+            w = np.maximum(w, np.exp(-d2 * 1.5))
+        w *= strength
         c = c * (1 - w[:, None]) + blush * w[:, None]
         if extra is not None:
             c = extra(P, N, c)
@@ -148,3 +148,23 @@ def drop_hidden(ob, cover, depth=0.006):
     bm.free()
     me.update()
     return len(dead)
+
+
+def refine_near(ob, f, centre, radius, cuts=2):
+    """Subdivides the faces of a mesh near a point and puts the new vertices on the
+    surface f = 0 (used where a small bump, like the nose, needs more geometry)."""
+    import bmesh
+    from mathutils import Vector
+    me = ob.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    c = Vector(centre)
+    edges = [e for e in bm.edges if all((v.co - c).length < radius for v in e.verts)]
+    bmesh.ops.subdivide_edges(bm, edges=edges, cuts=cuts, use_grid_fill=True)
+    bmesh.ops.triangulate(bm, faces=[fc for fc in bm.faces if len(fc.verts) > 4])
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    for p in me.polygons:
+        p.use_smooth = True
+    bl.snap(ob, f, normals=True, iters=4)

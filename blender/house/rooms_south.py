@@ -64,8 +64,10 @@ def bathroom():
           sh.tube([(-0.2, 0, 0.72), (-0.2, 0, 0.86), (-0.12, 0, 0.88)], r=0.018, segs=10, col='gold')]
     mk('bath_sink', sk, W0 + 0.27, sy_)
     C.col_circle(W0 + 0.27, sy_, 0.27)
-    cup = [sh.cyl(0.035, 0.09, bevel=0.01, segs=14, col='teal'),
-           sh.tube([(0, 0, 0.05), (0.01, 0.0, 0.16)], r=0.007, segs=6, col='pink_hot'), sh.box(0.02, 0.03, 0.03, r=0.005, col='white').at(0.012, 0, 0.17)]
+    cup = [sh.cyl(0.04, 0.1, bevel=0.012, segs=14, col='teal')]
+    for k, (dx_, col) in enumerate(((-0.012, 'pink_hot'), (0.014, 'sky'))):
+        cup.append(sh.tube([(dx_, 0, 0.05), (dx_ * 2.5, 0.0, 0.19)], r=0.008, segs=6, col=col))
+        cup.append(sh.box(0.018, 0.03, 0.035, r=0.006, col='white').at(dx_ * 2.6, 0.01, 0.2))
     mk('toothbrush_cup', cup, W0 + 0.12, sy_ + 0.2, z=0.72, poke=True)
     mir = [sh.torus(0.3, 0.035, segs=40, rsegs=10, col='gold').rot(0, 90, 0).scale(1, 1, 1.25),
            sh.cyl(0.29, 0.02, bevel=0.0, segs=40, col='#DDF0FA').mat('glass').rot(0, 90, 0).scale(1, 1, 1.25).at(-0.01, 0, 0)]
@@ -105,10 +107,34 @@ def bathroom():
     mk('bath_plant', potted_plant(0.55, 'teal', seed=6), -5.25, -5.45, poke=True)
     C.col_circle(-5.25, -5.45, 0.2)
     mk('bath_rug_round', rug_round(0.42, [(1.0, 'sky'), (0.8, 'white'), (0.4, 'sky')]), -6.55, -3.25)
+    # shelf of rolled towels on the east wall, a shell picture above it
+    tsh, _ = bookshelf(0.8, 0.3, 0.92, shelves=3, col='white', back='sky', seed=0, fill=False)
+    for i, z in enumerate([0.06 + k * (0.86 / 3) + 0.0225 for k in range(3)]):
+        for k in range(3):
+            col = ['pink', 'mint', 'butter', 'sky', 'coral', 'lilac'][(i + k) % 6]
+            roll = sh.cyl(0.07, 0.24, bevel=0.03, segs=14, col=col).rot(90, 0, 0).at(-0.24 + 0.24 * k, 0.12, z + 0.07)
+            tsh.append(roll)
+            tsh.append(sh.cyl(0.03, 0.005, bevel=0.0, segs=10, col='white').rot(90, 0, 0).at(-0.24 + 0.24 * k, -0.125, z + 0.07))
+    tsh.append(sh.ball(0.06, sub=2, col='pink_hot', sz=0.5).at(0.2, 0.0, 0.95))
+    mk('towel_shelf', tsh, E0 - 0.16, -4.55, rot=-90, poke=True)
+    C.col_box(E0 - 0.16, -4.55, 0.32, 0.8)
+    C.elf('towel_shelf', 'bathroom', (E0 - 0.16, -4.75, 0.92), -50.0, 'pose_sit', 'Somebody is snuggled up with the towels!')
+    side_pic('shell_picture', E0, -4.55, 1.45, 0.44, 0.4, 'shell', 'w', frame='sky', bg='white')
+    # bubble-bath bottles on the tub rim and bubbles floating above the tub
+    bb = []
+    for k, col in enumerate(('pink_hot', 'teal', 'butter', 'lilac')):
+        h_ = 0.14 + 0.03 * (k % 2)
+        bb.append(sh.lathe([(0, 0), (0.028, 0), (0.03, h_ * 0.75), (0.012, h_), (0.0, h_)], segs=12, col=col, r=0.01).at(0, -0.09 * k, 0))
+        bb.append(sh.cyl(0.013, 0.025, bevel=0.0, segs=8, col='white').at(0, -0.09 * k, h_))
+    mk('bubble_bottles', bb, tx - Wd / 2 + 0.035, ty + 0.65, z=H + 0.02, poke=True)
+    fb = []
+    for k in range(9):
+        fb.append(sh.ball(0.03 + 0.035 * hsh(k, 11), sub=2, col='#E8F6FF').mat('glass').at(tx + (hsh(k, 12) - 0.5) * 0.7, ty + (hsh(k, 13) - 0.5) * 1.3, H + 0.25 + 0.7 * hsh(k, 14)))
+    C.make('floating_bubbles', fb, props={'poke': 1})
     C.make('lights_bathroom', string_lights([(W0 + 0.03, -0.65, 2.2), (W0 + 0.03, -2.5, 2.2), (W0 + 0.03, -4.4, 2.2), (W0 + 0.03, -5.85, 2.2)], sag=0.14, colours=('glow_warm', 'glow_blue')))
     C.squishy('behind_toilet_side', 'bathroom', -7.4, -5.5)
     C.squishy('by_tub', 'bathroom', -6.55, -2.65)
-    C.squishy('bath_corner', 'bathroom', -5.4, -4.2)
+    C.squishy('bath_corner', 'bathroom', -5.6, -3.65)
 
 
 # ================================================================================ hallway
@@ -130,10 +156,16 @@ def hall():
         mk('big_candy_cane_%d' % (i + 1), cc, dx + s * 0.75, -5.72, rot=(0 if s < 0 else 180), poke=True)
         C.col_circle(dx + s * 0.75, -5.72, 0.12)
     # hall runner
-    mk('hall_runner', rug_rect(1.1, 3.1, 'teal', 'cream'), dx, -2.9)
+    rn = sh.box(1.1, 2.0, 0.018, r=0.008, seg=2, cell=0.1, col='cream').at(0, 0, 0.009)
+    rn.shade_face(lambda c, n: P.lin('teal') if (abs(c.x) > 0.43 or abs(c.y) > 0.88) else (P.lin('red') if math.floor((c.y + 10) / 0.2) % 2 == 0 else P.lin('cream')))
+    fr_ = []
+    for k in range(11):
+        for s_ in (-1, 1):
+            fr_.append(sh.box(0.04, 0.06, 0.01, r=0.0, col='cream').at(-0.5 + 0.1 * k, s_ * 1.03, 0.005))
+    mk('hall_runner', [rn] + fr_, dx, -2.55)
     # coat hooks and shoe rack on the west wall
-    hb = [sh.box(0.04, 1.1, 0.12, r=0.02, col='wood').at(W0 + 0.02, -4.9, 1.5)]
-    hooks = [-5.3, -5.0, -4.7, -4.4]
+    hb = [sh.box(0.04, 1.4, 0.12, r=0.02, col='wood').at(W0 + 0.02, -5.0, 1.5)]
+    hooks = [-5.62, -5.3, -5.0, -4.7, -4.4]
     for hy in hooks:
         hb.append(sh.tube([(W0 + 0.04, hy, 1.48), (W0 + 0.12, hy, 1.46), (W0 + 0.14, hy, 1.52)], r=0.014, segs=8, col='gold'))
         hb.append(sh.ball(0.022, sub=1, col='gold').at(W0 + 0.14, hy, 1.53))
@@ -151,13 +183,17 @@ def hall():
     coats.append(sh.lathe([(0.0, 0.0), (0.1, 0.0), (0.0, 0.22)], segs=16, col='red', r=0.02).rot(0, 50, 0).at(W0 + 0.15, -4.4, 1.34))
     coats.append(sh.torus(0.1, 0.03, segs=16, rsegs=8, col='white').at(W0 + 0.15, -4.4, 1.34))
     coats.append(sh.ball(0.035, sub=2, col='white').at(W0 + 0.28, -4.4, 1.36))
+    bp = [sh.box(0.16, 0.3, 0.36, r=0.07, seg=3, col='purple').at(W0 + 0.12, -5.62, 1.2), sh.box(0.07, 0.22, 0.16, r=0.04, col='pink').at(W0 + 0.21, -5.62, 1.12),
+          sh.star(0.04, 0.018, depth=0.01, col='butter').rot(90, 0, 90).at(W0 + 0.25, -5.62, 1.14),
+          sh.tube([(W0 + 0.05, -5.72, 1.38), (W0 + 0.12, -5.62, 1.5), (W0 + 0.05, -5.52, 1.38)], r=0.015, segs=6, col='purple')]
+    coats += bp
     C.make('coats', coats, props={'poke': 1})
     C.elf('coat_hook', 'hall', (W0 + 0.14, -4.4 + 0.0, 1.52), 60.0, 'pose_hang', 'Is that a new coat on the hook?')
     rack = [sh.box(0.32, 1.1, 0.04, r=0.015, col='wood').at(0, 0, 0.3), sh.box(0.32, 1.1, 0.04, r=0.015, col='wood').at(0, 0, 0.12)]
     for sy in (-1, 1):
         rack.append(sh.box(0.32, 0.04, 0.32, r=0.015, col='wood_dark').at(0, sy * 0.53, 0.16))
     for k, col in enumerate(('pink_hot', 'navy', 'red', 'butter')):
-        for j in range(2):
+        for j in range(2):  # shoes
             rack.append(sh.capsule(0.045, 0.2, segs=12, col=col).rot(0, 0, 0).rot(90, 0, 90).at(-0.1, -0.42 + 0.27 * k + 0.1 * j - 0.05, 0.37 if k % 2 == 0 else 0.19))
     mk('shoe_rack', rack, W0 + 0.17, -4.9)
     C.col_box(W0 + 0.17, -4.9, 0.34, 1.1)
@@ -177,7 +213,42 @@ def hall():
     mk('candy_bowl', bowl, E0 - 0.18, -5.0, z=0.755, poke=True)
     mk('hall_lamp', desk_lamp('teal'), E0 - 0.12, -4.4, rot=180, z=0.755, poke=True)
     C.elf('console', 'hall', (E0 - 0.2, -4.7, 0.755), -60.0, 'pose_handstand', 'Somebody is showing off by the front door!')
-    side_pic('hall_mirror_pic', E0, -4.75, 1.45, 0.55, 0.45, 'star', 'w', frame='gold', bg='sky')
+    mir = [sh.torus(0.34, 0.05, segs=40, rsegs=10, col='gold').rot(0, 90, 0), sh.cyl(0.33, 0.02, bevel=0.0, segs=40, col='#DDF0FA').mat('glass').rot(0, 90, 0).at(0.01, 0, 0)]
+    for k in range(10):
+        a = 2 * PI * k / 10
+        mir.append(sh.ball(0.03, sub=1, col='red' if k % 2 else 'pine_light').at(-0.04, 0.38 * math.cos(a), 0.38 * math.sin(a)))
+    mk('hall_mirror', mir, E0 - 0.06, -4.75, z=1.55, poke=True)
+    # Baxter's leash on a hook by the door
+    ls = [sh.box(0.03, 0.12, 0.06, r=0.015, col='wood').at(E0 - 0.015, -5.6, 1.35),
+          sh.tube([(E0 - 0.03, -5.6, 1.34), (E0 - 0.1, -5.6, 1.32), (E0 - 0.11, -5.6, 1.37)], r=0.01, segs=6, col='gold')]
+    loop = [(E0 - 0.1 - 0.02 * math.sin(t * 0.3), -5.6 + 0.09 * math.sin(t * 2 * PI / 16), 1.32 - 0.5 * (1 - math.cos(t * 2 * PI / 16)) / 2) for t in range(17)]
+    ls.append(sh.tube(loop, r=0.014, segs=6, col='red'))
+    ls.append(sh.capsule(0.02, 0.1, segs=8, col='white').rot(90, 0, 0).at(E0 - 0.12, -5.55, 0.85))
+    C.make('dog_leash', ls, props={'poke': 1})
+    # umbrella stand by the door
+    us = [sh.lathe([(0.0, 0.0), (0.13, 0.0), (0.13, 0.45), (0.0, 0.45)], segs=20, col='teal', r=0.03)]
+    us[0].shade(lambda c, n: P.lin('white') if 0.18 < c.z < 0.26 else P.lin('teal'))
+    for k, (ux, uy, col) in enumerate(((-0.04, 0.02, 'red'), (0.05, -0.03, 'butter'))):
+        us.append(sh.lathe([(0.0, 0.0), (0.06, 0.1), (0.035, 0.45), (0.0, 0.5)], segs=12, col=col, r=0.01).rot(0, 8 * (1 if k else -1), 0).at(ux, uy, 0.3))
+        us.append(sh.tube([(ux, uy, 0.8), (ux, uy, 0.88), (ux + 0.05, uy, 0.92), (ux + 0.08, uy, 0.88)], r=0.012, segs=6, col='wood_dark'))
+    mk('umbrella_stand', us, -1.35, -5.6, poke=True)
+    C.col_circle(-1.35, -5.6, 0.15)
+    # shoe tray with tiny shoes by the door
+    stray = [sh.box(0.55, 0.34, 0.03, r=0.012, col='wood_light').at(0, 0, 0.015)]
+    for k, col in enumerate(('pink_hot', 'butter', 'sky')):
+        for j in (-1, 1):
+            stray.append(sh.capsule(0.035, 0.14, segs=10, col=col).rot(90, 0, 0).at(-0.17 + 0.17 * k + 0.04 * j, 0.07, 0.065))
+    mk('shoe_tray', stray, -3.95, -5.25, poke=True)
+    C.col_box(-3.95, -5.25, 0.55, 0.34)
+    # Christmas cards on a string, east wall north part
+    cs = []
+    pts = __import__('kit').catenary((E0 - 0.03, -2.1, 1.75), (E0 - 0.03, -0.75, 1.75), 0.12, 12)
+    cs.append(sh.tube(pts, r=0.006, segs=6, col='red', caps=False))
+    for k in range(1, 12, 2):
+        p = pts[k]
+        cs.append(sh.box(0.02, 0.13, 0.17, r=0.006, col=['red', 'green', 'butter', 'sky', 'white', 'pink'][k // 2 % 6]).at(p.x - 0.01, p.y, p.z - 0.09))
+        cs.append(sh.star(0.03, 0.014, depth=0.008, col='gold').rot(90, 0, 90).at(p.x - 0.025, p.y, p.z - 0.09))
+    C.make('christmas_cards', cs, props={'poke': 1})
     # poinsettia in the north-east corner, wreath-garland on the west wall
     pp = [sh.lathe([(0.0, 0.0), (0.12, 0.0), (0.15, 0.22), (0.0, 0.22)], segs=20, col='gold', r=0.02)]
     for k in range(10):
@@ -197,10 +268,15 @@ def hall():
         bn.append(sh.box(0.38, 0.05, 0.38, r=0.02, col='wood_dark').at(0, sy * 0.42, 0.19))
     bn.append(sh.box(0.34, 0.88, 0.03, r=0.01, col='wood').at(0, 0, 0.1))
     bn += [p.at(0.0, 0.2, 0.115) for p in present(0.22, 0.2, 0.15, 'purple', 'gold', 10)]
+    for k, (cy2, col) in enumerate(((-0.25, 'butter'), (0.22, 'teal'))):
+        bn.append(sh.box(0.14, 0.32, 0.3, r=0.07, seg=3, col=col).rot(0, -12, 0).at(-0.08, cy2, 0.64))
+    bn.append(sh.ball(0.06, sub=2, col='white', sy=0.4).rot(0, 0, 90).at(-0.02, -0.25, 0.66))
     mk('hall_bench', bn, W0 + 0.22, -1.65)
     C.col_box(W0 + 0.22, -1.65, 0.44, 0.95)
-    side_pic('photo_1', W0, -1.95, 1.35, 0.32, 0.38, 'dog', 'e', frame='white', bg='butter')
-    side_pic('photo_2', W0, -1.45, 1.45, 0.36, 0.3, 'heart', 'e', frame='gold', bg='cream')
+    for k, (yy, zz, art, fr, bg) in enumerate(((-2.0, 1.3, 'mom', 'white', 'pink_light'), (-1.62, 1.45, 'dad', 'wood', 'sky'),
+                                              (-1.25, 1.3, 'girls', 'gold', 'butter'), (-1.62, 1.08, 'dog', 'red', 'mint'))):
+        side_pic('family_photo_%d' % (k + 1), W0, yy, zz, 0.3, 0.32 if k != 3 else 0.22, art, 'e', frame=fr, bg=bg)
+    C.elf('hall_bench', 'hall', (W0 + 0.22, -1.6, 0.5), 60.0, 'pose_lie', 'Somebody is having a rest on the bench!')
     C.squishy('hall_corner', 'hall', -4.2, -0.85)
     C.squishy('by_console', 'hall', -1.35, -3.95)
 
@@ -304,53 +380,109 @@ def playroom():
 # ================================================================================ garage
 
 def garage():
+    """A little pit stop for Arianna's kid car: painted bay, charging pump, cones, tyres, a workbench
+    with a pegboard of chunky toy tools on the north side, an open shelf facing the camera."""
     W0, E0 = 3.275, 7.925
-    # parking spot for the kid car (1.6 x 1.0), car drives out through the garage door to the south
-    px, py, pw, pd = 5.7, -3.85, 1.35, 1.95
-    pk = []
+    NS = -0.575
+    # parking bay for the kid car (1.6 x 1.0); the car drives out through the garage door to the south
+    px, py, pw, pd = 5.7, -3.85, 1.45, 2.05
+    pk = [sh.box(pw, pd, 0.006, r=0.0, cell=0.1, col='#9CC8E8').at(0, 0, 0.003)]
+    pk[0].shade_face(lambda c, n: P.lin('#A9D2EE') if (math.floor((c.x + 10) / 0.2) + math.floor((c.y + 10) / 0.2)) % 2 else P.lin('#9CC8E8'))
     for sx in (-1, 1):
-        pk.append(sh.box(0.07, pd, 0.008, r=0.0, col='butter').at(sx * pw / 2, 0, 0.004))
-    pk.append(sh.box(pw + 0.07, 0.07, 0.008, r=0.0, col='butter').at(0, pd / 2, 0.004))
-    pk.append(sh.box(0.9, 0.18, 0.09, r=0.04, col='red').at(0, pd / 2 - 0.2, 0.045))
-    pk.append(sh.star(0.2, 0.09, depth=0.008, col='pink', bevel=0.0).at(0, -0.1, 0.004))
+        pk.append(sh.box(0.08, pd, 0.01, r=0.0, col='butter').at(sx * pw / 2, 0, 0.005))
+    pk.append(sh.box(pw + 0.08, 0.08, 0.01, r=0.0, col='butter').at(0, pd / 2, 0.005))
+    for k in range(8):
+        for j_ in range(2):
+            pk.append(sh.box(pw / 8, 0.09, 0.008, r=0.0, col='white' if (k + j_) % 2 else 'ink').at(-pw / 2 + pw / 16 + k * pw / 8, pd / 2 - 0.09 - 0.09 * j_, 0.006))
+    pk.append(sh.box(0.9, 0.18, 0.09, r=0.04, col='red').at(0, pd / 2 - 0.4, 0.045))
+    pk.append(sh.star(0.22, 0.1, depth=0.008, col='pink', bevel=0.0).at(0, -0.15, 0.006))
+    for k in range(2):   # arrows in the lane toward the garage door
+        pk.append(sh.prism([(-0.18, 0.0), (0.18, 0.0), (0.0, -0.2)], 0.008, bevel=0.0, col='white').at(0, -pd / 2 - 0.35 - 0.3 * k, 0.004))
     mk('parking_spot', pk, px, py, props={'car_spot': 1, 'car_size': '1.6x1.0'})
     C.empty('car_spot', (px, py, 0.0), props={'yaw': 0.0})
     C.spawn('garage', px - 1.05, py + 0.2, 0.0)
-    # tool shelf on the east wall near the door
-    ts, _ = bookshelf(1.3, 0.42, 1.5, shelves=3, col='teal', back='cream', seed=0, fill=False)
-    levels = [0.06 + i * (1.5 - 0.06) / 3 + 0.0225 for i in range(3)]
-    for i, z in enumerate(levels):
-        for k in range(3):
-            col = ['red', 'blue', 'butter', 'green', 'coral', 'teal'][(i * 3 + k) % 6]
-            ts.append(sh.cyl(0.08, 0.15, bevel=0.012, segs=12, col=col).at(-0.4 + 0.3 * k, 0.0, z))
-            ts.append(sh.cyl(0.081, 0.03, bevel=0.0, segs=12, col='steel').at(-0.4 + 0.3 * k, 0.0, z + 0.13))
-    mk('tool_shelf', ts, E0 - 0.22, -4.75, rot=-90)
-    C.col_box(E0 - 0.22, -4.75, 0.44, 1.3)
-    tb = [sh.box(0.42, 0.22, 0.18, r=0.03, col='red').at(0, 0, 0.09), sh.tube([(-0.12, 0, 0.18), (-0.1, 0, 0.26), (0.1, 0, 0.26), (0.12, 0, 0.18)], r=0.015, segs=8, col='charcoal'),
-          sh.box(0.1, 0.01, 0.04, r=0.005, col='steel').at(0, -0.115, 0.14)]
-    mk('toolbox', tb, E0 - 0.25, -4.3, rot=-90, z=1.5, poke=True)
-    C.elf('tool_shelf', 'garage', (E0 - 0.22, -5.0, 1.5), -60.0, 'pose_sit', 'Somebody is fixing things in the garage!')
-    # workbench and pegboard on the west wall
-    wb = [sh.box(0.55, 1.4, 0.07, r=0.025, col='wood').at(0, 0, 0.72)]
+    # charging / fuel pump toy beside the bay, facing west
+    pump = [sh.box(0.34, 0.3, 0.72, r=0.07, seg=3, col='red').at(0, 0, 0.36),
+            sh.box(0.38, 0.34, 0.12, r=0.05, seg=3, col='white').at(0, 0, 0.78),
+            sh.box(0.22, 0.02, 0.14, r=0.02, col='#BFF0FF').mat('glow_tv').at(0, -0.155, 0.56),
+            sh.prism([(-0.04, 0.08), (0.03, 0.01), (0.0, 0.01), (0.04, -0.08), (-0.03, -0.01), (0.0, -0.01)], 0.02, bevel=0.004, col='butter').rot(90, 0, 0).at(0, -0.16, 0.33),
+            sh.box(0.42, 0.36, 0.06, r=0.03, col='charcoal').at(0, 0, 0.03)]
+    pump.append(sh.tube([(0.17, -0.05, 0.5), (0.26, -0.1, 0.35), (0.24, -0.12, 0.12), (0.2, -0.2, 0.06), (0.2, -0.24, 0.3), (0.19, -0.2, 0.45)], r=0.022, segs=8, col='charcoal'))
+    pump.append(sh.box(0.06, 0.12, 0.16, r=0.025, col='butter').at(0.2, -0.2, 0.5))
+    pump.append(sh.ball(0.05, sub=2, col='butter').at(0, 0, 0.88))
+    mk('charging_pump', pump, 6.95, -4.3, rot=-90, poke=True)
+    C.col_box(6.95, -4.3, 0.42, 0.44)
+    C.elf('pump_top', 'garage', (6.95, -4.3, 0.84), -40.0, 'pose_sit', 'Somebody is waiting for a fill-up!')
+    # traffic cones at the top corners of the bay
+    for i, (cx_, cy_) in enumerate(((4.8, -2.55), (6.6, -2.55))):
+        cone = [sh.box(0.3, 0.3, 0.04, r=0.015, col='orange').at(0, 0, 0.02),
+                sh.lathe([(0.0, 0.04), (0.12, 0.04), (0.03, 0.48), (0.0, 0.48)], segs=20, col='orange', r=0.02)]
+        cone[1].shade(lambda c, n: P.lin('white') if 0.2 < c.z < 0.29 else P.lin('orange'))
+        mk('traffic_cone_%d' % (i + 1), cone, cx_, cy_, poke=True)
+        C.col_circle(cx_, cy_, 0.17)
+    # tyre stack in the north-west corner
+    ty_ = []
+    for k in range(3):
+        ty_.append(sh.torus(0.22, 0.1, segs=28, rsegs=10, col='charcoal').at(0.02 * (k % 2), 0, 0.1 + 0.2 * k))
+        ty_.append(sh.cyl(0.13, 0.02, bevel=0.0, segs=20, col=['red', 'butter', 'sky'][k]).at(0.02 * (k % 2), 0, 0.09 + 0.2 * k))
+    mk('tyre_stack', ty_, 3.72, -1.5, poke=True)
+    C.col_circle(3.72, -1.5, 0.35)
+    C.elf('tyre_stack', 'garage', (3.72, -1.72, 0.6), 20.0, 'pose_sit', 'Somebody is having a pit stop on the tyres!')
+    # workbench with a pegboard of chunky toy tools on the north side (free-standing, back to the north wall)
+    bx_, by_ = 5.85, NS - 0.29
+    wb = [sh.box(1.4, 0.55, 0.08, r=0.03, col='wood').at(0, 0, 0.74)]
     for sx in (-1, 1):
         for sy in (-1, 1):
-            wb.append(sh.box(0.06, 0.06, 0.7, r=0.015, col='wood_dark').at(sx * 0.2, sy * 0.62, 0.35))
-    wb.append(sh.box(0.5, 1.3, 0.04, r=0.015, col='wood').at(0, 0, 0.2))
-    pg = sh.box(0.03, 1.3, 0.7, r=0.01, cell=0.1, col='wood_pale').at(-0.25, 0, 1.35)
+            wb.append(sh.box(0.07, 0.07, 0.7, r=0.02, col='red').at(sx * 0.62, sy * 0.21, 0.35))
+    wb.append(sh.box(1.3, 0.48, 0.04, r=0.015, col='wood').at(0, 0, 0.2))
+    pg = sh.box(1.4, 0.05, 0.66, r=0.02, cell=0.11, col='wood_pale').at(0, 0.25, 1.11)
+    pg.shade_face(lambda c, n: P.lin('tan') if (n.y < -0.5 and (math.floor((c.x + 10) / 0.055) % 2 == 0 and math.floor((c.z + 10) / 0.055) % 2 == 0)) else P.lin('butter'))
     wb.append(pg)
-    wb.append(sh.box(0.04, 0.04, 0.3, r=0.01, col='wood_dark').rot(0, 0, 0).at(-0.21, -0.4, 1.4))
-    wb.append(sh.box(0.04, 0.16, 0.07, r=0.015, col='steel').at(-0.21, -0.4, 1.55))
-    wb.append(sh.tube([(-0.21, 0.0, 1.15), (-0.21, 0.0, 1.5)], r=0.015, segs=8, col='steel'))
-    wb.append(sh.torus(0.04, 0.012, segs=12, rsegs=6, col='steel').rot(0, 90, 0).at(-0.21, 0.0, 1.53))
-    wb.append(sh.box(0.03, 0.3, 0.14, r=0.01, col='steel').at(-0.21, 0.4, 1.4))
-    wb.append(sh.box(0.04, 0.08, 0.06, r=0.015, col='red').at(-0.21, 0.58, 1.4))
-    wb.append(sh.cyl(0.07, 0.12, bevel=0.01, segs=16, col='blue').at(0.05, 0.3, 0.755))
-    mk('workbench', wb, W0 + 0.28, -2.1)
-    C.col_box(W0 + 0.28, -2.1, 0.56, 1.4)
-    # bike along the north side
+    for sx in (-1, 1):
+        wb.append(sh.box(0.07, 0.07, 0.74, r=0.02, col='red').at(sx * 0.7, 0.25, 1.08))
+    wb.append(sh.box(1.5, 0.09, 0.08, r=0.035, col='red').at(0, 0.25, 1.47))
+    tz, ty2 = 1.1, 0.205
+    # hammer, wrench, screwdriver, saw, pliers: big, flat-faced, bright
+    wb.append(sh.box(0.05, 0.04, 0.32, r=0.02, col='wood').at(-0.55, ty2, tz - 0.02))
+    wb.append(sh.box(0.17, 0.06, 0.07, r=0.03, col='grey').at(-0.55, ty2, tz + 0.15))
+    wr = [sh.box(0.05, 0.03, 0.3, r=0.02, col='blue').at(0, 0, 0), sh.torus(0.05, 0.022, segs=14, rsegs=6, col='blue').rot(90, 0, 0).at(0, 0, 0.17)]
+    wb += [p.rot(0, 15, 0).at(-0.3, ty2, tz) for p in wr]
+    wb.append(sh.capsule(0.03, 0.15, segs=10, col='butter').at(-0.08, ty2, tz - 0.08))
+    wb.append(sh.cyl(0.01, 0.13, bevel=0.0, segs=6, col='steel').at(-0.08, ty2, tz + 0.06))
+    saw = sh.prism([(-0.16, 0.05), (0.16, 0.05), (0.16, -0.03), (-0.12, -0.07)], 0.015, bevel=0.003, col='steel').rot(90, 0, 0).at(0.2, ty2 + 0.005, tz + 0.05)
+    wb.append(saw)
+    wb.append(sh.box(0.1, 0.04, 0.09, r=0.03, col='red').at(0.03, ty2, tz + 0.06))
+    for s_ in (-1, 1):
+        wb.append(sh.box(0.035, 0.03, 0.22, r=0.015, col='green').rot(0, s_ * 12, 0).at(0.48 + s_ * 0.03, ty2, tz - 0.02))
+    wb.append(sh.ball(0.03, sub=1, col='steel').at(0.48, ty2, tz + 0.1))
+    for k, cx_ in enumerate((-0.55, -0.3, -0.08, 0.2, 0.48)):
+        wb.append(sh.cyl(0.012, 0.05, bevel=0.0, segs=6, col='grey').rot(90, 0, 0).at(cx_, ty2 + 0.04, tz + 0.2))
+    tb = [sh.box(0.42, 0.22, 0.18, r=0.03, col='red').at(0, 0, 0.09), sh.tube([(-0.12, 0, 0.18), (-0.1, 0, 0.26), (0.1, 0, 0.26), (0.12, 0, 0.18)], r=0.015, segs=8, col='charcoal'),
+          sh.box(0.1, 0.01, 0.04, r=0.005, col='steel').at(0, -0.115, 0.14)]
+    mk('workbench', wb, bx_, by_)
+    C.col_box(bx_, by_ + 0.03, 1.5, 0.61)
+    mk('toolbox', tb, bx_ - 0.35, by_ - 0.02, z=0.78, poke=True)
+    mk('spare_wheel', [sh.torus(0.1, 0.045, segs=20, rsegs=8, col='charcoal').at(0, 0, 0.045), sh.cyl(0.06, 0.03, bevel=0.0, segs=14, col='pink_hot').at(0, 0, 0.03)],
+       bx_ + 0.3, by_ - 0.05, z=0.78, poke=True)
+    C.elf('workbench', 'garage', (bx_ + 0.6, by_ - 0.1, 0.78), 0.0, 'pose_sit', 'Somebody is helping fix the car!')
+    # open shelf facing the camera, east side
+    ts, _ = bookshelf(0.75, 0.38, 1.0, shelves=3, col='teal', back='cream', seed=0, fill=False)
+    for i, z in enumerate([0.06 + k * (0.94 / 3) + 0.0225 for k in range(3)]):
+        for k in range(2):
+            col = ['red', 'blue', 'butter', 'green', 'coral', 'purple'][(i * 2 + k) % 6]
+            ts.append(sh.cyl(0.08, 0.15, bevel=0.012, segs=12, col=col).at(-0.16 + 0.32 * k, -0.02, z))
+            ts.append(sh.cyl(0.081, 0.03, bevel=0.0, segs=12, col='steel').at(-0.16 + 0.32 * k, -0.02, z + 0.13))
+            ts.append(sh.box(0.1, 0.01, 0.06, r=0.0, col='white').at(-0.16 + 0.32 * k, -0.105, z + 0.07))
+    ts.append(sh.lathe([(0, 0), (0.08, 0), (0.09, 0.16), (0.0, 0.16)], segs=14, col='green_light', r=0.02).at(-0.15, 0.0, 1.0))
+    ts.append(sh.tube([(-0.07, 0.0, 1.1), (0.05, 0.0, 1.16), (0.12, 0.0, 1.2)], r=0.015, segs=8, col='green_light'))
+    sx_, sy_ = E0 - 0.4, -2.05
+    mk('tool_shelf', ts, sx_, sy_, poke=True)
+    C.col_box(sx_, sy_, 0.75, 0.4)
+    C.elf('tool_shelf', 'garage', (sx_ + 0.18, sy_, 1.0), -20.0, 'pose_sit', 'Somebody is hiding with the paint pots!')
+    # bike against the west wall, scooter + helmet on a hook
     bk = []
     for wx in (-0.42, 0.42):
-        bk.append(sh.torus(0.2, 0.03, segs=28, rsegs=8, col='charcoal').rot(90, 0, 0).at(wx, 0, 0.23))
+        bk.append(sh.torus(0.2, 0.03, segs=24, rsegs=8, col='charcoal').rot(90, 0, 0).at(wx, 0, 0.23))
         bk.append(sh.cyl(0.03, 0.06, bevel=0.0, segs=10, col='steel').rot(90, 0, 0).at(wx, 0.03, 0.23))
     bk.append(sh.tube([(-0.42, 0, 0.23), (-0.05, 0, 0.5), (0.3, 0, 0.5), (0.42, 0, 0.23)], r=0.025, segs=8, col='pink_hot'))
     bk.append(sh.tube([(-0.05, 0, 0.5), (0.0, 0, 0.23), (-0.42, 0, 0.23)], r=0.022, segs=8, col='pink_hot'))
@@ -358,10 +490,34 @@ def garage():
     bk.append(sh.tube([(0.33, -0.2, 0.72), (0.33, 0.2, 0.72)], r=0.018, segs=8, col='steel'))
     bk.append(sh.box(0.2, 0.1, 0.05, r=0.025, col='white').at(-0.08, 0, 0.6))
     bk.append(sh.box(0.22, 0.24, 0.14, r=0.03, col='wood_pale').at(0.48, 0, 0.62))
-    bk.append(sh.cyl(0.04, 0.05, bevel=0.01, segs=10, col='pink_light').rot(90, 0, 0).at(0.33, -0.22, 0.72))
-    bk.append(sh.cyl(0.04, 0.05, bevel=0.01, segs=10, col='pink_light').rot(90, 0, 0).at(0.33, 0.22, 0.72))
-    mk('bike', bk, 6.25, -0.95, poke=True)
-    C.col_box(6.25, -0.95, 1.25, 0.5)
+    for s_ in (-1, 1):
+        bk.append(sh.cyl(0.04, 0.05, bevel=0.01, segs=10, col='pink_light').rot(90, 0, 0).at(0.33, s_ * 0.22, 0.72))
+    mk('bike', bk, W0 + 0.25, -3.7, rot=90, poke=True)
+    C.col_box(W0 + 0.25, -3.7, 0.5, 1.25)
+    sc = [sh.box(0.12, 0.55, 0.04, r=0.02, col='teal').at(0, 0, 0.08)]
+    for s_ in (-1, 1):
+        sc.append(sh.cyl(0.05, 0.03, bevel=0.01, segs=12, col='white').rot(0, 90, 0).at(-0.015, s_ * 0.25, 0.05))
+    sc.append(sh.tube([(0, -0.25, 0.08), (0, -0.3, 0.72)], r=0.018, segs=8, col='steel'))
+    sc.append(sh.tube([(-0.16, -0.3, 0.72), (0.16, -0.3, 0.72)], r=0.02, segs=8, col='pink_hot'))
+    mk('scooter', [p.rot(-8, 0, 0) for p in sc], W0 + 0.12, -2.35, rot=180, poke=True)
+    C.col_box(W0 + 0.14, -2.35, 0.25, 0.7)
+    hk = [sh.box(0.04, 0.22, 0.08, r=0.02, col='wood').at(W0 + 0.02, -2.3, 1.4),
+          sh.tube([(W0 + 0.03, -2.3, 1.38), (W0 + 0.12, -2.3, 1.36), (W0 + 0.13, -2.3, 1.42)], r=0.012, segs=8, col='gold'),
+          sh.lathe([(0.0, 0.17), (0.12, 0.12), (0.16, 0.0), (0.0, 0.0)], segs=24, col='pink', r=0.03).at(W0 + 0.15, -2.3, 1.15),
+          sh.box(0.14, 0.02, 0.06, r=0.01, col='white').rot(0, 0, 90).at(W0 + 0.31, -2.3, 1.2),
+          sh.star(0.05, 0.022, depth=0.01, col='butter').rot(90, 0, 90).at(W0 + 0.31, -2.3, 1.24)]
+    C.make('helmet_hook', hk, props={'poke': 1})
+    # checkered pit-stop sign on the west wall, bunting across the garage
+    sign = sh.box(0.04, 0.7, 0.4, r=0.02, cell=0.1, col='white').at(W0 + 0.02, -1.4, 1.75)
+    sign.shade_face(lambda c, n: P.lin('red') if abs(n.x) < 0.5 else (P.lin('ink') if (math.floor((c.y + 10) / 0.1) + math.floor((c.z + 10) / 0.1)) % 2 else P.lin('white')))
+    C.make('pit_stop_sign', [sign, sh.tube([(W0 + 0.03, -1.7, 1.95), (W0 + 0.03, -1.4, 2.15), (W0 + 0.03, -1.1, 1.95)], r=0.01, segs=6, col='gold')], props={'poke': 1})
+    bunt = []
+    pts = __import__('kit').catenary((W0 + 0.02, -1.8, 2.2), (E0 - 0.02, -1.8, 2.2), 0.3, 24)
+    bunt.append(sh.tube(pts, r=0.008, segs=6, col='white', caps=False))
+    for k in range(1, 24):
+        p = pts[k]
+        bunt.append(sh.prism([(-0.07, 0.0), (0.07, 0.0), (0.0, -0.14)], 0.01, bevel=0.0, col=['red', 'butter', 'sky', 'green_light', 'pink'][k % 5]).rot(90, 0, 0).at(p.x, p.y, p.z))
+    C.make('bunting_garage', bunt)
     # boxes of Christmas decorations in the north-east corner
     xb = [sh.box(0.6, 0.45, 0.4, r=0.04, col='tan').at(0, 0, 0.2), sh.box(0.62, 0.47, 0.06, r=0.03, col='wood_light').at(0, 0, 0.42),
           sh.box(0.5, 0.4, 0.34, r=0.04, col='tan').rot(0, 0, 8).at(0.02, 0.0, 0.62), sh.box(0.52, 0.42, 0.05, r=0.025, col='red').rot(0, 0, 8).at(0.02, 0.0, 0.8),
@@ -376,17 +532,18 @@ def garage():
     C.col_box(E0 - 0.65, -1.0, 1.2, 0.5)
     C.elf('xmas_boxes', 'garage', (E0 - 0.33, -1.0, 0.83), -20.0, 'pose_wave', 'Somebody found the Christmas boxes!')
     # recycling bins by the door
-    for i, (bx_, col) in enumerate(((3.65, 'blue'), (4.0, 'green'))):
+    for i, (bx2, col) in enumerate(((3.65, 'blue'), (4.0, 'green'))):
         bn = [sh.box(0.32, 0.38, 0.55, r=0.04, col=col).at(0, 0, 0.3), sh.box(0.34, 0.4, 0.05, r=0.02, col=col).at(0, 0, 0.6)]
         for sx in (-1, 1):
             bn.append(sh.cyl(0.04, 0.03, bevel=0.01, segs=12, col='charcoal').rot(0, 90, 0).at(sx * 0.12, 0.18, 0.04))
-        mk('bin_%d' % (i + 1), bn, bx_, -5.55, poke=(i == 0))
+        mk('bin_%d' % (i + 1), bn, bx2, -5.55, poke=(i == 0))
     C.col_rect(3.45, -5.8, 4.2, -5.3)
     C.make('lights_garage', string_lights([(W0 + 0.03, -0.65, 2.2), (W0 + 0.03, -3.0, 2.2), (W0 + 0.03, -5.85, 2.2)], sag=0.16, colours=('glow_warm',)))
-    C.make('wreath_garage', [p.rot(0, 0, -90).at(E0 - 0.01, -1.6, 1.65) for p in wreath(0.2, 0.06)], props={'poke': 1})
-    C.squishy('under_workbench', 'garage', 3.85, -3.35)
+    C.make('wreath_garage', [p.rot(0, 0, -90).at(E0 - 0.01, -1.4, 1.65) for p in wreath(0.2, 0.06)], props={'poke': 1})
+    C.squishy('by_cone', 'garage', 4.25, -2.75)
     C.squishy('by_bins', 'garage', 4.55, -5.15)
-    C.squishy('by_side_door', 'garage', 7.45, -2.0)
+    C.squishy('behind_pump', 'garage', 7.5, -4.95)
+    C.squishy('by_tyres', 'garage', 4.2, -0.95)
 
 
 def build():

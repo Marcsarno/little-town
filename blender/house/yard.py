@@ -150,8 +150,44 @@ def build():
     C.make('dog_house_garland', garland([(dx - 0.5, dy - 0.46, 0.66), (dx - 0.25, dy - 0.48, 0.84), (dx, dy - 0.48, 1.0), (dx + 0.25, dy - 0.48, 0.84), (dx + 0.5, dy - 0.46, 0.66)], r=0.04, seed=31))
     # ball and frisbee
     ball = sh.ball(0.12, sub=3, col='red').shade(lambda c, n: P.lin('white') if abs(c.z - 0.0) < 0.03 else (P.lin('red') if c.x > 0 else P.lin('blue')))
-    mk('ball', [ball.at(0, 0, 0.12)], 10.35, 0.35, poke=True)
-    mk('frisbee', [sh.lathe([(0, 0.0), (0.14, 0.0), (0.15, 0.03), (0.0, 0.035)], segs=24, col='pink_hot', r=0.01)], 11.0, -1.75, poke=True)
+    mk('ball', [ball.at(0, 0, 0.12)], 9.75, -0.95, poke=True)
+    mk('frisbee', [sh.lathe([(0, 0.0), (0.14, 0.0), (0.15, 0.03), (0.0, 0.035)], segs=24, col='pink_hot', r=0.01)], 9.9, -2.35, poke=True)
+    # inflatable kiddie pool with a beach ball and a swim ring: the yard's centre-piece
+    qx, qy, R0 = 10.95, 0.35, 0.82
+    pool = [sh.cyl(R0 - 0.05, 0.03, bevel=0.0, segs=40, col='sky').at(0, 0, 0.0)]
+    for k, col in enumerate(('blue', 'white', 'pink_hot')):
+        ring = sh.torus(R0 - 0.11, 0.11, segs=44, rsegs=12, col=col).at(0, 0, 0.11 + 0.19 * k)
+        if col == 'white':
+            ring.shade(lambda c, n: P.lin('butter') if math.floor((math.atan2(c.y, c.x) + PI) / (PI / 8)) % 2 else P.lin('white'))
+        pool.append(ring)
+    water = sh.cyl(R0 - 0.12, 0.02, bevel=0.0, segs=40, col='#7CC8F0').mat('glass').at(0, 0, 0.36)
+    water.shade(lambda c, n: P.mix('#7CC8F0', '#BFE8FF', min(1.0, math.hypot(c.x, c.y) / (R0 - 0.12))))
+    pool.append(water)
+    mk('kiddie_pool', pool, qx, qy)
+    C.col_circle(qx, qy, R0 + 0.02)
+    bball = sh.uvball(0.15, segs=12, rings=10, col='white').at(0, 0, 0.15)
+    bball.shade_face(lambda c, n: P.lin(['red', 'white', 'butter', 'white', 'blue', 'white'][int(math.floor((math.atan2(c.y, c.x) + PI) / (PI / 3))) % 6]))
+    mk('beach_ball', [bball], qx - 0.22, qy + 0.1, z=0.3, poke=True)
+    sring = sh.torus(0.15, 0.06, segs=24, rsegs=10, col='coral').at(0, 0, 0.06)
+    sring.shade(lambda c, n: P.lin('white') if math.floor((math.atan2(c.y, c.x) + PI) / (PI / 4)) % 2 else P.lin('coral'))
+    mk('swim_ring', [sring], qx + 0.28, qy - 0.2, z=0.33, poke=True)
+    C.elf('pool_rim', 'yard', (qx + 0.05, qy - R0 + 0.1, 0.6), 0.0, 'pose_sit', 'Splash! Somebody is cooling off in the pool!')
+    C.squishy('by_pool', 'yard', qx - 1.2, qy - 0.6)
+    # raised flower bed
+    fbx, fby = 11.75, -1.55
+    bed = [sh.box(1.1, 0.55, 0.18, r=0.06, seg=2, col='wood').at(0, 0, 0.09), sh.box(0.98, 0.43, 0.04, r=0.0, col='brown').at(0, 0, 0.17)]
+    for k in range(10):
+        fx_, fy_ = -0.4 + 0.09 * k, (-0.1 if k % 2 else 0.1)
+        h_ = 0.16 + 0.08 * hsh(k, 5)
+        bed.append(sh.tube([(fx_, fy_, 0.18), (fx_, fy_, 0.18 + h_)], r=0.008, segs=5, col='green'))
+        col = ['red', 'butter', 'pink', 'white', 'orange'][k % 5]
+        for j in range(5):
+            a = 2 * PI * j / 5
+            bed.append(sh.ball(0.028, sub=1, col=col, sz=0.5).at(fx_ + 0.03 * math.cos(a), fy_ + 0.03 * math.sin(a), 0.18 + h_))
+        bed.append(sh.ball(0.018, sub=1, col='gold').at(fx_, fy_, 0.19 + h_))
+        bed.append(sh.ball(0.04, sub=1, col='leaf', sz=0.5).at(fx_ + 0.03, fy_ - 0.05, 0.22))
+    mk('flower_bed', bed, fbx, fby, poke=True)
+    C.col_box(fbx, fby, 1.1, 0.55)
     # swing set and slide in the south part
     sp, seats = swing_set()
     sx, sy = 10.55, -3.9
@@ -179,8 +215,8 @@ def build():
         st.append(sh.cyl(0.2, 0.03, bevel=0.012, segs=18, col='stone').at(a, b, 0.0))
     C.make('stepping_stones', st)
     # string lights along the fence tops
-    C.make('lights_fence_n', string_lights([(8.1, y1 - 0.02, 1.08), (9.4, y1 - 0.02, 1.08), (10.7, y1 - 0.02, 1.08), (11.9, y1 - 0.02, 1.08), (12.95, y1 - 0.02, 1.08)], sag=0.12, spacing=0.25, r=0.03))
-    C.make('lights_fence_e', string_lights([(x1 - 0.02, y1 - 0.05, 1.08)] + [(x1 - 0.02, y1 - 1.3 * k, 1.08) for k in range(1, 9)] + [(x1 - 0.02, y0 + 0.05, 1.08)], sag=0.12, spacing=0.25, r=0.03))
+    C.make('lights_fence_n', string_lights([(8.1, y1 - 0.02, 1.08), (9.4, y1 - 0.02, 1.08), (10.7, y1 - 0.02, 1.08), (11.9, y1 - 0.02, 1.08), (12.95, y1 - 0.02, 1.08)], sag=0.12, spacing=0.42, r=0.058))
+    C.make('lights_fence_e', string_lights([(x1 - 0.02, y1 - 0.05, 1.08)] + [(x1 - 0.02, y1 - 1.3 * k, 1.08) for k in range(1, 9)] + [(x1 - 0.02, y0 + 0.05, 1.08)], sag=0.12, spacing=0.42, r=0.058))
     # posts that carry the lights
     posts = []
     for (px, py) in [(8.1, y1), (9.4, y1), (10.7, y1), (11.9, y1), (12.95, y1)] + [(x1, y1 - 1.3 * k) for k in range(1, 9)] + [(x1, y0 + 0.05)]:

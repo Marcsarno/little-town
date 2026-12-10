@@ -34,7 +34,7 @@ function label(text: string, color: string, size = 0.32) {
 export function buildDebugOverlay(data: HouseData): THREE.Group {
   const root = new THREE.Group();
   root.name = 'debug_overlay';
-  const fill = new THREE.MeshBasicMaterial({ color: COLLIDER, transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  const fill = new THREE.MeshBasicMaterial({ color: COLLIDER, transparent: true, opacity: 0.3, depthWrite: false, depthTest: false, toneMapped: false, side: THREE.DoubleSide });
   const line = (color: number) => new THREE.LineBasicMaterial({ color, toneMapped: false, depthTest: false });
 
   for (const c of data.colliders) {

@@ -31,7 +31,7 @@ def main():
     t0 = time.time()
     bl.reset()
     mod = importlib.import_module(who)
-    parts = mod.build(h=h)
+    parts = mod.build(h=h, only=arg("--only"), lod=float(arg("--lod", "1")))
     tris = sum(bl.tri_count(p["ob"]) for p in parts)
     print("BUILT %s: %d parts, %d tris, %.1fs" % (who, len(parts), tris, time.time() - t0))
     for p in parts:

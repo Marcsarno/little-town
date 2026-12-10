@@ -41,9 +41,9 @@ chat as each piece completes.
 
 ## Play link and deploy (Dec 10, 2026)
 **https://arianna-cozy-days.vercel.app** (the user chose GitHub + Vercel; anyone with the link
-can open it, as with the tennis game). Working title of the game: **Arianna's Cozy Days**
-(the user asked for "Arianna's cozy life... but something better, with that vibe"); the
-folder stays `little-town/`.
+can open it, as with the tennis game). The game's title is **Little Town, starring Arianna** (the user's choice, Dec 10, 2026, over
+"Arianna's Cozy Days"); the folder stays `little-town/` and the first web address keeps its
+old name.
 - Vercel project `arianna-cozy-days` (team `marcsarno`, id `prj_fu9N9LENdAx7thIMJh2hY29vd4ib`),
   linked to this repo, root directory `little-town`, framework Vite, `npm run build`, output
   `dist`. A push is skipped unless its last commit touches `little-town/`

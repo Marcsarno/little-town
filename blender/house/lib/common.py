@@ -37,7 +37,7 @@ def reset():
 
 GLOW = {
     'glow_warm': ('#FFD98A', 2.2), 'glow_red': ('#FF5A5A', 2.4), 'glow_green': ('#6CFF8A', 2.2),
-    'glow_blue': ('#7FB6FF', 2.4), 'glow_fire': ('#FF9A3A', 2.6), 'glow_tv': ('#9CD0FF', 1.3),
+    'glow_blue': ('#7FB6FF', 2.4), 'glow_fire': ('#FF9A3A', 2.6), 'glow_tv': ('#7FBFFF', 0.6),
 }
 
 
