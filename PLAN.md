@@ -1,6 +1,6 @@
 # Little Town — Arianna's life sim — plan, draft 2
 
-Status: **planning only** (Dec 10, 2026). No art, no code yet. This draft holds the concept,
+Status: **building started** (Dec 10, 2026, round 1: engine, people, Baxter, the house; see `NOTES.md`). This draft holds the concept,
 what we reuse from the other games, the tech plan and the open questions. Questions still
 open are marked **(Q#)**.
 
@@ -71,7 +71,8 @@ Wake up (bedroom) -> Find the elf -> Breakfast -> Pick the day's plans
   pose (in the cereal box, hanging from the lamp, making flour angels, zip-lining on a
   string of lights). She searches the rooms; a sparkle trail and "warmer / colder" jingle
   help if she is slow (hints after 20 s, 40 s). Found = a little scene + elf note + sticker.
-  We design our own elf (name and outfit from Arianna), not the branded one. **(Q3)**
+  The elf is **Gumdrop**, a boy elf with the classic shelf-elf look (red suit, white
+  collar, red pointed hat), drawn in our own toy style.
 - **Her room:** squishy shelf and bed where the collected squishies sit, outfits wardrobe,
   decorations she can place (the classic life-sim "make it yours" part).
 - **Outfits:** a wardrobe of clothes, shoes and hairstyles unlocked with stars; her dojo
@@ -128,7 +129,7 @@ Wake up (bedroom) -> Find the elf -> Breakfast -> Pick the day's plans
 ### 4.5 Squishy hunting
 - Collectible soft toys, our own designs (not the branded ones). Her favourites lead:
   a **dumpling family** (bao, gyoza, soup dumpling, mochi, each with a face) and
-  **squeezy stretchy balls** in the "Neatos" spirit (squash, stretch and pop back in the
+  **squeezy stretchy balls** in the NeeDoh spirit (confirmed by the user) (squash, stretch and pop back in the
   hand; colours, glitter, gel, galaxy). Then animals and foods: cat, frog, cupcake,
   axolotl, cow, a Baxter look-alike pup. Each has a name, a squeeze sound and a rarity
   (common, sparkly, golden). **Squeezing** is a real touch mechanic: pinch and drag
@@ -162,7 +163,8 @@ Wake up (bedroom) -> Find the elf -> Breakfast -> Pick the day's plans
   block, bow, tennis swings, search, squeeze, sleep). Start from the kitchen game's
   "Arianna" likeness (ponytail, white tee with blue print) and the tennis game's rig.
   Modelled from the user's concept sheet (above), not from the kitchen game's model.
-- **Mom** and **Dad**: placeholders in the same toy style until the user sends pictures.
+- **Mom** (light brown hair) and **Dad** (dark brown beard, baseball cap): in the same toy
+  style as the sheet; refined when the user sends pictures.
 - **Lilah**: from the concept sheet; tags along at home and at some places.
 - **Baxter**, the **elf**, the **jiu-jitsu coach**, the **tennis coach**, a **teacher**, a few
   classmates and friends. **(Q3: the elf)**
@@ -232,7 +234,6 @@ files to read and a definition of done; the boss keeps the plan, the integration
 file up to date, and reports with before/after pictures.
 
 ## 9. Open questions for the user
-1. **The elf:** name and look?
-2. **Mom and Dad:** pictures later (placeholders until then).
-3. **"Neatos":** are these the squeezy stretchy balls (like NeeDoh)? Any favourite kinds?
-4. **The three kid cars:** any must-haves for the three?
+1. **Mom and Dad:** pictures coming later.
+2. **The three kid cars:** any must-haves? (Current idea: pink mini Jeep, sparkly
+   convertible, a silly dumpling bubble car.)
