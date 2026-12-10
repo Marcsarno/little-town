@@ -55,9 +55,13 @@ old name.
 - Check the live site: `node <scratch>/live-shot.js <url> <png>` style Playwright run using
   `window.__lt` (ready, press('play'), state()).
 
-## Mom and Dad: stopped (Dec 10, 2026)
-The user rejected the first Mom and Dad models ("Stop mom and dad passes. They are bad. I'll
-give you concept art"). Their GLBs were removed from `public/models/`; the builders stay in
-`blender/people/chars/` only as reference. Build nothing for Mom or Dad until the user's
-concept art arrives, then model them from it the way Arianna and Lilah are done (Fable,
-passes compared with the sheet).
+## Mom (Yola) and Dad (Marc): being built from the user's sheet (Dec 10, 2026)
+The user rejected the first Mom and Dad models, which were made from a text description
+("Stop mom and dad passes. They are bad. I'll give you concept art"), then sent the sheet
+`art/concept/marc_yola_turnaround.png` (Marc = Dad, Yola = Mom; front, side, back). A Fable
+helper builds them in `blender/people/parents/` in passes compared with the sheet (log in
+`blender/people/parents/PASSES.md`), rigged through `blender/people/lib`, exported to
+`public/models/{mom,dad}.{glb,json}`; review pictures in `art/review/people/{mom,dad}_*`.
+The old builders in `blender/people/chars/{mom,dad}.py` are reference only. Lesson: people
+are modelled from concept art, never from a description.
+

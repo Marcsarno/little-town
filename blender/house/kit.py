@@ -11,11 +11,16 @@ def place(pieces, x, y, rot=0.0, z=0.0):
     return [p.rot(0, 0, rot).at(x, y, z) for p in pieces]
 
 
-def mk(name, pieces, x, y, rot=0.0, z=0.0, poke=False, props=None):
+def mk(name, pieces, x, y, rot=0.0, z=0.0, poke=False, props=None, origin='bottom', hidden=False):
+    """origin: 'bottom', or a world (x, y, z) pivot, or 'local' = the placed local origin (x, y, z)."""
     pr = dict(props or {})
     if poke:
         pr['poke'] = 1
-    return C.make(name, place(pieces, x, y, rot, z), props=pr)
+    if hidden:
+        pr['hidden'] = 1
+    if origin == 'local':
+        origin = (x, y, z)
+    return C.make(name, place(pieces, x, y, rot, z), props=pr, origin=origin)
 
 
 def S(pcs):

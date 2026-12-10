@@ -85,9 +85,21 @@ for dr in data['doors']:
     d.rectangle([x - 7, y - 7, x + 7, y + 7], fill=(255, 210, 0, 255), outline=(120, 90, 0, 255))
     d.text((x + 9, y - 6), 'door:' + dr['id'], fill=(110, 80, 0, 255), font=font)
 
+for st in data.get('stations', []):
+    x, y = px(st['pos'][0], st['pos'][1])
+    r = st['radius'] * ppm
+    d.ellipse([x - r, y - r, x + r, y + r], outline=(0, 190, 210, 150), width=1)
+    d.polygon([(x, y - 9), (x + 9, y), (x, y + 9), (x - 9, y)], fill=(0, 200, 220, 255), outline=(0, 70, 90, 255))
+    yaw = st['yaw']
+    d.line([x, y, x + math.sin(yaw) * 22, y + math.cos(yaw) * 22], fill=(0, 110, 130, 255), width=3)
+    fx, fy = px(st['focus'][0], st['focus'][2])
+    d.line([fx - 4, fy - 4, fx + 4, fy + 4], fill=(0, 110, 130, 255), width=2)
+    d.line([fx - 4, fy + 4, fx + 4, fy - 4], fill=(0, 110, 130, 255), width=2)
+    d.text((x + 10, y - 16), 'ST:' + st['id'], fill=(0, 90, 110, 255), font=big)
+
 # legend
-d.rectangle([6, H - 26, 620, H - 4], fill=(255, 255, 255, 210))
-d.text((12, H - 22), 'red: colliders   blue: rooms   green: spawns   star: elf spot (+height)   pink: squishy (0.3 m ring)   yellow: doors', fill=(0, 0, 0, 255), font=font)
+d.rectangle([6, H - 26, 820, H - 4], fill=(255, 255, 255, 210))
+d.text((12, H - 22), 'red: colliders   blue: rooms   green: spawns   star: elf spot (+height)   pink: squishy (0.3 m ring)   yellow: doors   cyan diamond: station stand point (arrow = facing, x = focus)', fill=(0, 0, 0, 255), font=font)
 out = Image.alpha_composite(img, lay).convert('RGB')
 out.save(os.path.join(REV, 'plan_overlay.png'))
 print('wrote plan_overlay.png')

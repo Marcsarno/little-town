@@ -19,7 +19,7 @@ def to3(x, y, z):
 
 def write_json(path):
     R = C.R
-    out = {'rooms': [], 'colliders': [], 'spawns': {}, 'elfSpots': [], 'squishySpots': [], 'doors': []}
+    out = {'rooms': [], 'colliders': [], 'spawns': {}, 'elfSpots': [], 'squishySpots': [], 'doors': [], 'stations': []}
     for rid, name, x0, y0, x1, y1 in R.rooms:
         out['rooms'].append({'id': rid, 'name': name, 'rect': [R4(x0), R4(-y1), R4(x1), R4(-y0)]})
     for c in R.colliders:
@@ -37,6 +37,9 @@ def write_json(path):
         out['squishySpots'].append({'id': sid, 'room': room, 'pos': to3(x, y, z)})
     for did, (x, y), to in R.doors:
         out['doors'].append({'id': did, 'pos': [R4(x), R4(-y)], 'to': to})
+    for sid, room, x, y, yaw, (fx, fy, fz), radius in R.stations:
+        out['stations'].append({'id': sid, 'room': room, 'pos': [R4(x), R4(-y)], 'yaw': R4(math.radians(yaw)),
+                                'focus': to3(fx, fy, fz), 'radius': R4(radius)})
     with open(path, 'w') as f:
         json.dump(out, f, indent=1)
     print('wrote', path)
@@ -120,7 +123,7 @@ def elf_checks():
     verts, polys = [], []
     vis_v, vis_p = [], []
     for o in C.R.objs:
-        if o.type != 'MESH':
+        if o.type != 'MESH' or o.get('hidden') or (o.parent is not None and o.parent.get('hidden')):
             continue
         mw, off = o.matrix_world, len(verts)
         vv = [mw @ v.co for v in o.data.vertices]
@@ -189,7 +192,19 @@ def run_checks(report_path):
         flag = 'OK' if support and visible else 'FAIL'
         ok &= flag == 'OK'
         lines.append('  elf %-18s %-9s %-15s support %s (%s)  visible %s %s  %s' % (sid, room, pose, support, None if sup_d is None else round(sup_d, 3), visible, '' if hd is None else 'blocked at %.2f' % hd, flag))
-    lines.append('== counts: %d elf spots, %d squishy spots, %d colliders, %d rooms' % (len(C.R.elf), len(C.R.squishy), len(C.R.colliders), len(C.R.rooms)))
+    lines.append('== stations (stand point >= 0.30 m from colliders, reachable, in its room; elf / squishy spots >= 0.45 m away)')
+    names = {o.name for o in C.R.objs}
+    for sid, room, x, y, yaw, focus, radius in C.R.stations:
+        c = clearance(x, y)
+        r = room_of(x, y)
+        rc = reach(x, y)
+        near = [s for s, _r, (sx, sy, sz) in C.R.squishy if math.hypot(sx - x, sy - y) < 0.45]
+        near += [e for e, _r, (ex, ey, ez), *_ in C.R.elf if math.hypot(ex - x, ey - y) < 0.45]
+        parts = sorted(n for n in names if n.startswith('st_%s_' % sid))
+        flag = 'OK' if c >= 0.3 and rc and r == room and not near and parts else 'FAIL'
+        ok &= flag == 'OK'
+        lines.append('  station %-7s %-9s clear %.2f  reachable %s  in %s  near-spots %s  parts %d  %s' % (sid, room, c, rc, r, near or '-', len(parts), flag))
+    lines.append('== counts: %d elf spots, %d squishy spots, %d stations, %d colliders, %d rooms' % (len(C.R.elf), len(C.R.squishy), len(C.R.stations), len(C.R.colliders), len(C.R.rooms)))
     lines.append('ALL CHECKS PASS' if ok else 'SOME CHECKS FAIL')
     txt = '\n'.join(lines)
     print(txt)

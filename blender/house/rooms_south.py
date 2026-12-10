@@ -33,16 +33,30 @@ def bathroom():
         tub.append(sh.box(rim, L, 0.08, r=0.035, col='white').at(sx * (Wd / 2 - rim / 2), 0, H - 0.02))
     for sy in (-1, 1):
         tub.append(sh.box(Wd, rim, 0.08, r=0.035, col='white').at(0, sy * (L / 2 - rim / 2), H - 0.02))
-    tub.append(sh.box(Wd - 2 * rim + 0.02, L - 2 * rim + 0.02, 0.02, r=0.0, col='#9FD6F0').at(0, 0, H - 0.06))
-    for k in range(14):
-        tub.append(sh.ball(0.05 + 0.04 * hsh(k, 1), sub=2, col='white').at((hsh(k, 2) - 0.5) * 0.45, -0.1 + (hsh(k, 3) - 0.5) * 1.1, H - 0.05))
+    tub.append(sh.box(Wd - 2 * rim + 0.02, L - 2 * rim + 0.02, 0.3, r=0.0, col='#F8E6EE').at(0, 0, H - 0.22))
     tub.append(sh.tube([(0, L / 2 - 0.03, H), (0, L / 2 - 0.03, H + 0.22), (0, L / 2 - 0.15, H + 0.25), (0, L / 2 - 0.2, H + 0.18)], r=0.02, segs=10, col='gold'))
+    tub.append(sh.tube([(0.2, L / 2 - 0.03, H + 0.02), (0.22, L / 2 + 0.0, H + 0.2), (0.25, L / 2 - 0.02, H + 0.45), (0.22, L / 2 + 0.02, 0.98)], r=0.012, segs=6, col='steel'))
+    tub.append(sh.box(0.08, 0.03, 0.06, r=0.012, col='gold').at(0.22, L / 2 + 0.035, 1.07))
     C.make('bathtub', place(tub, tx, ty))
     C.col_box(tx, ty, Wd, L)
+    # ---- station bath (Baxter's bath): water, six hidden foam heaps, the hand shower on its holder, duck, towel
+    C.make('st_bath_water', [sh.box(Wd - 2 * rim + 0.02, L - 2 * rim + 0.02, 0.02, r=0.0, col='#9FD6F0').at(tx, ty, H - 0.06)], props={'poke': 1})
+    for k in range(6):
+        bx_, by_ = tx + (-0.13 if k % 2 else 0.12), ty - 0.5 + 0.22 * k
+        heap = [sh.ball(0.09, sub=2, col='white', sz=0.7).at(0, 0, 0.03)]
+        for j in range(4):
+            a = j * 1.7 + k
+            heap.append(sh.ball(0.05 + 0.02 * (j % 2), sub=2, col='white').at(0.08 * math.cos(a), 0.08 * math.sin(a), 0.03 + 0.03 * (j % 3)))
+        mk('st_bath_bubbles_%d' % k, heap, bx_, by_, z=H - 0.06, origin='local', hidden=True)
+    sw = [sh.cyl(0.045, 0.03, bevel=0.01, segs=16, col='steel').rot(90, 0, 0).at(0, -0.02, 0.06),
+          sh.cyl(0.036, 0.005, bevel=0.0, segs=16, col='sky').rot(90, 0, 0).at(0, -0.037, 0.06),
+          sh.cyl(0.018, 0.14, bevel=0.006, segs=10, col='steel').rot(12, 0, 0).at(0, 0.0, -0.04)]
+    mk('st_bath_shower', sw, tx + 0.22, ty + L / 2 + 0.02, z=1.0, origin='local', poke=True)
+    C.station('bath', 'bathroom', tx + 0.775, ty, -90.0, (tx, ty, 0.5))
     duck = [sh.ball(0.07, sub=3, col='butter', sx=1.25, sz=0.85).at(0, 0, 0.05), sh.ball(0.05, sub=3, col='butter').at(-0.05, 0, 0.13),
             sh.ball(0.025, sub=2, col='orange', sx=1.6, sz=0.6).at(-0.105, 0, 0.12), sh.ball(0.009, sub=1, col='ink').at(-0.08, -0.03, 0.15),
             sh.ball(0.009, sub=1, col='ink').at(-0.08, 0.03, 0.15)]
-    mk('rubber_duck', duck, tx + 0.05, ty - 0.35, rot=-70, z=H - 0.06, poke=True)
+    mk('st_bath_duck', duck, tx + 0.05, ty - 0.35, rot=-70, z=H - 0.06, poke=True)
     C.elf('tub_rim', 'bathroom', (tx + Wd / 2 - 0.04, ty + 0.35, H + 0.02), 40.0, 'pose_sit', 'Splish splash! Is somebody taking a bath?')
     bm_ = sh.box(0.5, 0.85, 0.03, r=0.015, seg=2, cell=0.06, col='red')
     bm_.shade_face(lambda c, n: P.lin('white') if math.floor((c.y * 1.0 + c.x * 1.0 + 5) / 0.1) % 2 == 0 else P.lin('red'))
@@ -55,7 +69,7 @@ def bathroom():
     for sx in (-1, 1):
         ss.append(sh.box(0.04, 0.32, 0.15, r=0.015, col='teal').at(sx * 0.12, 0, 0.075))
     ss.append(sh.star(0.06, 0.028, depth=0.01, col='butter').at(0, 0, 0.205))
-    mk('step_stool', ss, -7.25, -3.25, poke=True)
+    mk('step_stool', ss, -7.08, -3.25, poke=True)
     # sink and round mirror
     sy_ = -3.25
     sk = [sh.lathe([(0.0, 0.0), (0.13, 0.0), (0.07, 0.1), (0.07, 0.55), (0.0, 0.55)], segs=24, col='white', r=0.03),
@@ -64,11 +78,21 @@ def bathroom():
           sh.tube([(-0.2, 0, 0.72), (-0.2, 0, 0.86), (-0.12, 0, 0.88)], r=0.018, segs=10, col='gold')]
     mk('bath_sink', sk, W0 + 0.27, sy_)
     C.col_circle(W0 + 0.27, sy_, 0.27)
-    cup = [sh.cyl(0.04, 0.1, bevel=0.012, segs=14, col='teal')]
-    for k, (dx_, col) in enumerate(((-0.012, 'pink_hot'), (0.014, 'sky'))):
-        cup.append(sh.tube([(dx_, 0, 0.05), (dx_ * 2.5, 0.0, 0.19)], r=0.008, segs=6, col=col))
-        cup.append(sh.box(0.018, 0.03, 0.035, r=0.006, col='white').at(dx_ * 2.6, 0.01, 0.2))
-    mk('toothbrush_cup', cup, W0 + 0.12, sy_ + 0.2, z=0.72, poke=True)
+    # ---- station teeth: cup (with the sky brush), her pink brush, hidden foam on its head, hidden tap water
+    cup = [sh.cyl(0.04, 0.1, bevel=0.012, segs=14, col='teal'),
+           sh.tube([(0.014, 0, 0.05), (0.035, 0.0, 0.19)], r=0.008, segs=6, col='sky'),
+           sh.box(0.018, 0.03, 0.035, r=0.006, col='white').at(0.036, 0.01, 0.2)]
+    mk('st_teeth_cup', cup, W0 + 0.12, sy_ + 0.2, z=0.72, origin='local', poke=True)
+    br = [sh.tube([(-0.012, 0, 0.05), (-0.03, 0.0, 0.19)], r=0.008, segs=6, col='pink_hot'),
+          sh.box(0.018, 0.03, 0.035, r=0.006, col='white').at(-0.031, 0.01, 0.2)]
+    bro = mk('st_teeth_brush', br, W0 + 0.12, sy_ + 0.2, z=0.72, origin=(W0 + 0.12 - 0.02, sy_ + 0.2, 0.72 + 0.12), poke=True)
+    foam = [sh.ball(0.022, sub=1, col='white').at(-0.031, 0.03, 0.215), sh.ball(0.016, sub=1, col='#E6F6FF').at(-0.022, 0.032, 0.225),
+            sh.ball(0.014, sub=1, col='white').at(-0.04, 0.03, 0.205)]
+    fo = mk('st_teeth_foam', foam, W0 + 0.12, sy_ + 0.2, z=0.72, hidden=True)
+    C.parent(fo, bro)
+    mk('st_teeth_tap_water', [sh.cyl(0.011, 0.15, bevel=0.0, segs=8, col='#9FD6F0').mat('glass').at(0, 0, -0.15)],
+       W0 + 0.27 - 0.12, sy_, z=0.87, origin='local', hidden=True)
+    C.station('teeth', 'bathroom', -7.05, sy_, -90.0, (W0 + 0.27, sy_, 0.85))
     mir = [sh.torus(0.3, 0.035, segs=40, rsegs=10, col='gold').rot(0, 90, 0).scale(1, 1, 1.25),
            sh.cyl(0.29, 0.02, bevel=0.0, segs=40, col='#DDF0FA').mat('glass').rot(0, 90, 0).scale(1, 1, 1.25).at(-0.01, 0, 0)]
     mk('bath_mirror', mir, W0 + 0.03, sy_, z=1.45)
@@ -93,8 +117,8 @@ def bathroom():
     rail = [sh.tube([(E0, -1.75, 1.08), (E0 - 0.08, -1.75, 1.08), (E0 - 0.08, -0.95, 1.08), (E0, -0.95, 1.08)], r=0.016, segs=10, col='gold')]
     tw = sh.box(0.06, 0.45, 0.7, r=0.03, seg=2, cell=0.07, col='teal').at(E0 - 0.09, -1.46, 0.76)
     tw.shade_face(lambda c, n: P.lin('white') if math.floor((c.z + 5) / 0.1) % 3 == 0 else P.lin('teal'))
-    rail.append(tw)
-    C.make('towel_rail', rail, props={'poke': 1})
+    C.make('towel_rail', rail)
+    C.make('st_bath_towel', [tw], props={'poke': 1}, origin=(E0 - 0.09, -1.46, 1.1))
     C.col_rect(E0 - 0.15, -1.75, E0, -0.95)
     C.elf('towel_rail', 'bathroom', (E0 - 0.1, -1.08, 1.08), -60.0, 'pose_hang', 'Somebody is hanging out with the towels!')
     # laundry basket, plant on the sill side, a jar of bath bombs
@@ -278,7 +302,25 @@ def hall():
         side_pic('family_photo_%d' % (k + 1), W0, yy, zz, 0.3, 0.32 if k != 3 else 0.22, art, 'e', frame=fr, bg=bg)
     C.elf('hall_bench', 'hall', (W0 + 0.22, -1.6, 0.5), 60.0, 'pose_lie', 'Somebody is having a rest on the bench!')
     C.squishy('hall_corner', 'hall', -4.2, -0.85)
-    C.squishy('by_console', 'hall', -1.35, -3.95)
+    C.squishy('by_console', 'hall', -1.3, -2.0)
+    # ---- station mop: four muddy paw prints from the front door, the mop standing in its bucket by the east wall
+    for k, (px_, py_, rz) in enumerate(((-2.35, -4.4, 35), (-2.02, -4.08, 25), (-2.2, -3.68, 30), (-1.88, -3.33, 20))):
+        paw = [sh.ball(0.05, sub=2, col='#7A4A2A', sx=1.1, sy=0.9, sz=0.05).at(0, -0.02, 0.0)]
+        for j, (tx_, ty_) in enumerate(((-0.055, 0.045), (-0.02, 0.075), (0.02, 0.075), (0.055, 0.045))):
+            paw.append(sh.ball(0.022, sub=1, col='#7A4A2A', sz=0.07).at(tx_, ty_, 0.0))
+        paw.append(sh.ball(0.08, sub=1, col='#9C6A44', sx=1.3, sy=1.4, sz=0.03).at(0.0, 0.0, -0.001))
+        mk('st_mop_print_%d' % k, [p.rot(0, 0, -rz) for p in paw], px_, py_, z=0.004)
+    bk = [sh.lathe([(0.0, 0.0), (0.12, 0.0), (0.15, 0.26), (0.13, 0.26), (0.11, 0.04), (0.0, 0.04)], segs=20, col='sky', r=0.015),
+          sh.cyl(0.115, 0.01, bevel=0.0, segs=18, col='#9FD6F0').at(0, 0, 0.17),
+          sh.tube([(-0.145, 0, 0.24), (-0.1, 0, 0.38), (0.1, 0, 0.38), (0.145, 0, 0.24)], r=0.01, segs=6, col='steel')]
+    mk('st_mop_bucket', bk, -1.12, -3.98, poke=True)
+    C.col_circle(-1.12, -3.98, 0.17)
+    mop = [sh.ball(0.09, sub=2, col='white', sz=0.55).noise(0.02, 8.0, 3.0).at(0, 0, 0.05),
+           sh.cyl(0.03, 0.05, bevel=0.01, segs=10, col='red').at(0, 0, 0.08),
+           sh.cyl(0.014, 1.05, bevel=0.0, segs=8, col='wood_light').at(0, 0, 0.12),
+           sh.ball(0.025, sub=1, col='red').at(0, 0, 1.18)]
+    mk('st_mop_mop', [p.rot(0, -12, 0) for p in mop], -1.12, -3.98, z=0.06, origin='local', poke=True)
+    C.station('mop', 'hall', -2.75, -3.75, 90.0, (-2.1, -3.85, 0.1))
 
 
 # ================================================================================ playroom
@@ -347,8 +389,7 @@ def playroom():
         C.col_circle(bx_, by_, 0.42)
     # toy piano on the east wall
     pn = [sh.box(0.72, 0.36, 0.3, r=0.05, seg=3, col='red').at(0, 0, 0.35), sh.box(0.66, 0.12, 0.02, r=0.0, col='white').at(0, -0.12, 0.505)]
-    for k in range(8):
-        pn.append(sh.box(0.07, 0.1, 0.02, r=0.0, col='white').at(-0.28 + 0.08 * k, -0.13, 0.51))
+    pn.append(sh.box(0.68, 0.11, 0.012, r=0.0, col='ink').at(0, -0.13, 0.502))
     for k in (0, 1, 3, 4, 5):
         pn.append(sh.box(0.04, 0.06, 0.03, r=0.005, col='ink').at(-0.24 + 0.08 * k, -0.11, 0.525))
     for sx in (-1, 1):
@@ -356,6 +397,13 @@ def playroom():
     pn.append(sh.box(0.6, 0.04, 0.2, r=0.02, col='red').at(0, 0.16, 0.6))
     pn.append(sh.star(0.05, 0.022, depth=0.02, col='gold').rot(90, 0, 0).at(0.18, 0.13, 0.62))
     mk('toy_piano', pn, E0 - 0.2, -3.1, rot=-90, poke=True)
+    # ---- station piano: eight white keys, each its own object pivoting on its back edge (key_0 at the north end)
+    pxc = E0 - 0.2
+    for k in range(8):
+        lx = -0.28 + 0.08 * k
+        key = [sh.box(0.07, 0.1, 0.02, r=0.004, col='white').at(lx, -0.13, 0.51)]
+        mk('st_piano_key_%d' % k, key, pxc, -3.1, rot=-90, origin=(pxc - 0.08, -3.1 - lx, 0.51))
+    C.station('piano', 'playroom', 2.35, -3.1, 90.0, (pxc - 0.1, -3.1, 0.55))
     C.col_box(E0 - 0.2, -3.1, 0.38, 0.74)
     C.elf('toy_piano', 'playroom', (E0 - 0.27, -3.1, 0.52), -70.0, 'pose_sit', 'Plink plonk! Somebody is sitting on the keys.')
     # block tower

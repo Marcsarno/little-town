@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-10T17:55:29Z",
+ "updated": "2026-12-10T18:04:02Z",
  "streams": [
   {
    "id": "plan",
@@ -16,10 +16,10 @@
   },
   {
    "id": "family",
-   "name": "Gumdrop (Mom and Dad on hold)",
+   "name": "Mom, Dad and Gumdrop",
    "color": "lilac",
-   "state": "waiting",
-   "note": "Gumdrop is accepted and you like him. Mom and Dad are stopped until your concept art arrives."
+   "state": "building",
+   "note": "Your sheet of Marc and Yola arrived. They are being modelled from it in passes, the same way as the girls. Gumdrop is accepted."
   },
   {
    "id": "baxter",
@@ -39,12 +39,12 @@
    "id": "engine",
    "name": "The game itself",
    "color": "ink",
-   "state": "review",
-   "note": "First playable accepted as the base: walking, the Gumdrop hunt, squishies, Baxter, bedtime. Now tuning camera and colour and making the phone link."
+   "state": "building",
+   "note": "Camera, colour and the title screen are tuned and on the play link. Now building the things to do in every room: 13 little activities and a \"today's little jobs\" card."
   }
  ],
  "asks": [
-  "Concept art for Mom and Dad, like the sheet for Arianna and Lilah. Nothing more is built for them until it arrives."
+  "A try of the play link on the real iPhone when you have a minute: is it smooth, does the joystick feel right, does the notch cover anything?"
  ],
  "lapseNames": {
   "arianna": "Arianna",
@@ -528,6 +528,57 @@
     "The school with its playground",
     "The jiu-jitsu gym and the tennis club",
     "A park with a pond, and Grandma's house"
+   ]
+  },
+  {
+   "n": 18,
+   "at": "2026-12-10T18:04:02Z",
+   "stream": "family",
+   "kind": "idea",
+   "title": "Marc and Yola: your sheet for Dad and Mom",
+   "text": [
+    "Your concept sheet for Dad (Marc) and Mom (Yola) arrived, so they are back on. They are being built from it the way the girls are: outline and proportions first, then face, hair and beard, then clothes, colour and movement, with every pass put next to the sheet before going on.",
+    "What I am matching. Marc: stocky build, charcoal cap, full dark-brown beard, olive work jacket with a chest pocket over a grey tee, brown trousers, work boots. Yola: honey-brown hair with a side part and a low ponytail in a coral tie, slate-blue top with pushed-up sleeves, olive cargo trousers, brown sneakers."
+   ],
+   "images": [
+    {
+     "src": "img/018-marc-and-yola-your-sheet-for-dad-1.jpg",
+     "w": 1536,
+     "h": 1024,
+     "caption": "Your sheet: Marc on top, Yola below"
+    }
+   ]
+  },
+  {
+   "n": 19,
+   "at": "2026-12-10T18:04:02Z",
+   "stream": "engine",
+   "kind": "screenshot",
+   "title": "Title screen, a calmer camera and warmer colour",
+   "text": [
+    "The game now opens on 'Little Town, starring Arianna'. The camera uses a longer lens, so walls stand up straight instead of leaning away at the edges, and the colours are tuned to match the model renders (warmer and brighter, nothing washed out).",
+    "Also in: Baxter settles into a proper sit, an icon for the iPhone home screen, and room for the notch. Checked by me: the build, and all 8 automatic play tests (walking into every piece of furniture, the Gumdrop hunt over 14 days, squishies, bedtime and saving, Baxter following, an upright phone)."
+   ],
+   "images": [
+    {
+     "src": "img/019-title-screen-a-calmer-camera-and-1.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "The new title screen",
+     "lapse": "game"
+    },
+    {
+     "src": "img/019-title-screen-a-calmer-camera-and-2.jpg",
+     "w": 1680,
+     "h": 797,
+     "caption": "Camera: old lens on the left, new in the middle"
+    },
+    {
+     "src": "img/019-title-screen-a-calmer-camera-and-3.jpg",
+     "w": 1800,
+     "h": 295,
+     "caption": "Colour: before, after, and the model render it is matched to"
+    }
    ]
   }
  ],

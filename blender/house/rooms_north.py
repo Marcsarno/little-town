@@ -1,6 +1,8 @@
 """North row: Arianna's bedroom (x -8..-3), living room (-3..3), kitchen (3..8); y -0.5..6."""
 import math
+import bpy
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 from lib import shapes as sh, common as C, palette as P
 from structure import hsh, bow, snowflake
 from kit import (mk, place, S, string_lights, garland, bauble, present, candy_cane, stocking, wreath,
@@ -27,7 +29,9 @@ def wall_pic(name, x, z, w, h, art, frame='white', wall='n', y=None, bg='cream',
 # ================================================================================ bedroom
 
 def bed(L=1.75, W=1.05):
-    """Head at +Y. Mattress top 0.36, duvet top ~0.42 (the contract's 0.40 bed height)."""
+    """Head at +Y. Mattress top 0.36, duvet top ~0.42 (the contract's 0.40 bed height).
+    Returns local pieces split into the frame and the station parts: duvet_messy (shown),
+    duvet_neat (hidden), pillow_0, pillow_1."""
     pcs = []
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -36,19 +40,24 @@ def bed(L=1.75, W=1.05):
     pcs.append(sh.box(W - 0.04, L - 0.06, 0.12, r=0.05, seg=3, cell=0.3, col='cream').at(0, 0, 0.32))
     dl = L * 0.7
     dy = -L / 2 + dl / 2 - 0.02
-    duv = sh.box(W + 0.07, dl, 0.2, r=0.07, seg=4, cell=0.12, col='pink').at(0, dy, 0.33)
-    duv.noise(0.008, 4.0, 2.0)
-    pcs.append(duv)
-    pcs.append(sh.box(W + 0.08, 0.2, 0.1, r=0.05, seg=3, cell=0.15, col='white').at(0, dy + dl / 2 - 0.06, 0.4))
+    neat = [sh.box(W + 0.07, dl, 0.2, r=0.07, seg=4, cell=0.12, col='pink').at(0, dy, 0.33)]
+    neat[0].noise(0.008, 4.0, 2.0)
+    neat.append(sh.box(W + 0.08, 0.2, 0.1, r=0.05, seg=3, cell=0.15, col='white').at(0, dy + dl / 2 - 0.06, 0.4))
     for i in range(5):
         for j in range(4):
             x = -W / 2 + 0.15 + i * (W - 0.3) / 4 + (0.06 if j % 2 else 0)
             y = dy - dl / 2 + 0.18 + j * 0.25
             if abs(x) < W / 2 - 0.05:
-                pcs.append(sh.ball(0.035, sub=2, col='pink_light', sz=0.25).at(x, y, 0.432))
-    # pillows
-    for sx, col in ((-0.24, 'white'), (0.24, 'pink_light')):
-        pcs.append(sh.ball(0.2, sub=3, col=col, sx=1.15, sy=0.75, sz=0.42).at(sx, L / 2 - 0.25, 0.43))
+                neat.append(sh.ball(0.035, sub=2, col='pink_light', sz=0.25).at(x, y, 0.432))
+    # rumpled: shorter, pushed down to the foot and sideways, lumpy, one corner flipped back
+    mess = [sh.box(W + 0.02, dl * 0.82, 0.24, r=0.08, seg=4, cell=0.1, col='pink').noise(0.035, 3.2, 5.0).rot(0, 0, 7).at(0.07, dy - 0.12, 0.33)]
+    mess.append(sh.box(0.5, 0.45, 0.06, r=0.03, seg=3, cell=0.1, col='white').noise(0.015, 4.0, 1.0).rot(-8, 25, 30).at(-0.26, dy + dl * 0.3, 0.47))
+    for k, (x, y) in enumerate(((-0.3, -0.35), (0.05, -0.1), (0.32, -0.42), (0.2, 0.1), (-0.15, -0.55))):
+        mess.append(sh.ball(0.035, sub=2, col='pink_light', sz=0.25).at(x + 0.07, dy + y, 0.455 + 0.012 * (k % 2)))
+    mess.append(sh.box(W * 0.45, 0.3, 0.05, r=0.025, col='pink').rot(0, -20, 0).at(W / 2 + 0.06, dy - 0.25, 0.31))
+    pillows = []
+    for sx, col, rz in ((-0.24, 'white', 14), (0.24, 'pink_light', -4)):
+        pillows.append([sh.ball(0.2, sub=3, col=col, sx=1.15, sy=0.75, sz=0.42).rot(0, 0, rz).at(sx, L / 2 - 0.25, 0.43)])
     # heart cushion
     hc = [sh.ball(0.07, sub=2, col='rose', sy=0.5).at(-0.05, 0, 0.0), sh.ball(0.07, sub=2, col='rose', sy=0.5).at(0.05, 0, 0.0),
           sh.prism([(-0.115, 0.0), (0.115, 0.0), (0.0, -0.14)], 0.07, bevel=0.025, col='rose').rot(90, 0, 0)]
@@ -65,7 +74,7 @@ def bed(L=1.75, W=1.05):
     pcs.append(sh.star(0.11, 0.05, depth=0.03, col='gold', bevel=0.01).rot(90, 0, 0).at(0, L / 2 - 0.005, 0.86))
     for sx in (-1, 1):
         pcs.append(sh.star(0.05, 0.022, depth=0.02, col='white', bevel=0.006).rot(90, 0, 0).at(sx * 0.3, L / 2 - 0.0, 0.76))
-    return pcs
+    return {'frame': pcs, 'duvet_messy': mess, 'duvet_neat': neat, 'pillow_0': pillows[0], 'pillow_1': pillows[1]}
 
 
 def squishy_shelf(x, y):
@@ -153,9 +162,11 @@ def toy_box(x, y, rot):
     pcs = [sh.box(W, D, H, r=0.05, seg=3, cell=0.2, col='sky').at(0, 0, H / 2)]
     pcs[0].shade_face(lambda c, n: P.lin('butter') if abs(c.z - 0.2) < 0.05 and abs(n.z) < 0.5 else P.lin('sky'))
     pcs.append(sh.box(W - 0.08, D - 0.08, 0.02, r=0.0, col='navy').at(0, 0, H - 0.005))
-    # open lid leaning back
-    pcs.append(sh.box(W, 0.05, D, r=0.03, col='sky').at(0, D / 2 + 0.01, H + D / 2 - 0.03))
-    pcs.append(sh.star(0.09, 0.04, depth=0.02, col='butter').rot(90, 0, 0).at(0, D / 2 - 0.02, H + D / 2))
+    # open lid leaning back (station tidy part, pivot on the hinge at the back top edge)
+    lid = [sh.box(W, 0.05, D, r=0.03, col='sky').at(0, D / 2 + 0.01, H + D / 2 - 0.03),
+           sh.star(0.09, 0.04, depth=0.02, col='butter').rot(90, 0, 0).at(0, D / 2 - 0.02, H + D / 2)]
+    hx, hy = x + math.cos(math.radians(rot)) * 0 - math.sin(math.radians(rot)) * (D / 2), y + math.sin(math.radians(rot)) * 0 + math.cos(math.radians(rot)) * (D / 2)
+    mk('st_tidy_lid', lid, x, y, rot, origin=(hx, hy, H))
     # toys poking out
     pcs.append(sh.ball(0.09, sub=2, col='coral').at(-0.2, -0.03, H + 0.01))
     pcs += [p.at(0.13, -0.02, H - 0.17) for p in toy_bear('tan', 0.9)]
@@ -169,9 +180,16 @@ def toy_box(x, y, rot):
 def bedroom():
     # bed against the north wall, under the window
     bx, by = -5.3, NI - 0.9
-    C.make('bed', place(bed(), bx, by))
+    bp = bed()
+    C.make('bed', place(bp['frame'], bx, by))
     C.col_box(bx, by, 1.15, 1.82)
-    C.make('teddy_bear', place(toy_bear('tan', 1.1), bx + 0.33, by + 0.55, rot=-15, z=0.4), props={'poke': 1})
+    # ---- station bed: messy duvet shown, neat one hidden, two pillows, teddy
+    mk('st_bed_duvet_messy', bp['duvet_messy'], bx, by, poke=True)
+    mk('st_bed_duvet_neat', bp['duvet_neat'], bx, by, hidden=True)
+    mk('st_bed_pillow_0', bp['pillow_0'], bx, by, poke=True)
+    mk('st_bed_pillow_1', bp['pillow_1'], bx, by, poke=True)
+    mk('st_bed_teddy', toy_bear('tan', 1.1), bx + 0.33, by + 0.55, rot=-15, z=0.4, poke=True)
+    C.station('bed', 'bedroom', bx, 3.75, 180.0, (bx, by - 0.1, 0.45))
     C.spawn('bed', bx - 1.05, by - 0.35, 0.0)
     C.elf('bed_pillow', 'bedroom', (bx - 0.1, by + 0.55, 0.5), -0.0, 'pose_lie', 'Somebody is having a lie-in on your pillow!')
     nightstand(-4.42, NI - 0.21)
@@ -205,6 +223,17 @@ def bedroom():
     C.elf('bookshelf_top', 'bedroom', (-3.24, 4.1, 1.45), -50, 'pose_sit', 'Look up high, near the books!')
     toy_box(-3.075 - 0.26, 2.45, -90)
     C.elf('toy_box', 'bedroom', (-3.36, 2.45, 0.4), -60, 'pose_peek', 'Is that a new toy in the toy box?')
+    # ---- station tidy: five toys on the floor around the toy box (not colliders)
+    toys = [[sh.ball(0.085, sub=2, col='coral').at(0, 0, 0.085), sh.torus(0.085, 0.012, segs=20, rsegs=5, col='butter').rot(90, 0, 30).at(0, 0, 0.085)],
+            [sh.box(0.14, 0.14, 0.14, r=0.025, col='sky').at(0, 0, 0.07), sh.star(0.04, 0.018, depth=0.01, col='white').rot(90, 0, 0).at(0, -0.071, 0.07)],
+            [sh.box(0.22, 0.11, 0.07, r=0.03, col='red').at(0, 0, 0.06), sh.box(0.11, 0.1, 0.06, r=0.025, col='#BFE6FF').at(-0.02, 0, 0.115)] +
+            [sh.cyl(0.03, 0.025, bevel=0.008, segs=10, col='ink').rot(90, 0, 0).at(sx * 0.07, sy * 0.06, 0.03) for sx in (-1, 1) for sy in (-1, 1)],
+            toy_bear('pink_light', 0.75),
+            [sh.star(0.1, 0.05, depth=0.05, col='butter', bevel=0.02).rot(90, 0, 0).rot(0, 0, 0).at(0, 0, 0.1)] +
+            [sh.ball(0.012, sub=1, col='ink').at(sx * 0.025, -0.03, 0.11) for sx in (-1, 1)]]
+    for k, ((tx_, ty_, rz), pcs_) in enumerate(zip(((-3.85, 1.8, -30), (-4.35, 3.2, 20), (-4.6, 2.05, 60), (-3.8, 3.1, -110), (-5.05, 1.55, 15)), toys)):
+        mk('st_tidy_toy_%d' % k, pcs_, tx_, ty_, rot=rz, poke=True)
+    C.station('tidy', 'bedroom', -3.95, 2.45, 90.0, (-3.3, 2.45, 0.35))
     # mini Christmas tree in the north-east corner
     tpcs, surf = xmas_tree(0.95, 0.32, tiers=3)
     for i, (p, a) in enumerate(surf):
@@ -228,7 +257,7 @@ def bedroom():
     C.squishy('bed_corner', 'bedroom', -6.25, 4.15)
     C.squishy('under_desk_side', 'bedroom', -6.85, 2.25)
     C.squishy('rug_edge', 'bedroom', -4.5, 1.2)
-    C.squishy('by_toybox', 'bedroom', -3.75, 3.4)
+    C.squishy('by_toybox', 'bedroom', -4.0, 3.85)
     C.squishy('door_corner', 'bedroom', -6.6, 0.0)
 
 
@@ -374,20 +403,45 @@ def living():
     for i, (p, a) in enumerate(surf):
         col = ['red', 'gold', 'sky', 'pink_hot', 'white', 'purple'][i % 6]
         q = Vector((tx, ty, 0)) + p + Vector((math.cos(a) * 0.05, math.sin(a) * 0.05, -0.06))
-        front = math.sin(a) < -0.3
-        if front and len(pokes) < 6:
+        if math.sin(a) < -0.45:
+            continue        # the camera-facing side stays free for the tree station's six slots
+        if abs(math.sin(a)) < 0.6 and len(pokes) < 4:
             pokes.append((q, col))
-        else:
+        elif i % 3 != 0:
             small += [b.at(*q) for b in bauble(0.05, col)]
     for k in range(10):
         a = 2 * PI * k / 10 + 0.3
         small += [b.at(tx + 0.55 * math.cos(a), ty + 0.55 * math.sin(a), 0.4 + 0.25 * hsh(k, 3)) for b in candy_cane(0.16, 0.012)]
-    C.make('xmas_tree', place(tpcs, tx, ty) + tinsel + small)
+    tree_ob = C.make('xmas_tree', place(tpcs, tx, ty) + tinsel + small)
     C.make('xmas_tree_lights', lights)
     C.col_circle(tx, ty, 0.84)
     for i, (q, col) in enumerate(pokes):
         C.make('bauble_%d' % (i + 1), [b.at(*q) for b in bauble(0.075, col)], props={'poke': 1})
-    C.make('tree_star', [sh.star(0.17, 0.075, depth=0.05, col='butter', bevel=0.015).mat('glow_warm').rot(90, 0, 0).at(tx, ty, 2.2)], props={'poke': 1})
+    # ---- station tree: an open box of six baubles, six slot empties on the front of the tree,
+    # the star on top (plain gold at rest: the game lights it up when the sixth bauble is hung)
+    C.make('st_tree_star', [sh.star(0.17, 0.075, depth=0.05, col='butter', bevel=0.015).rot(90, 0, 0).at(tx, ty, 2.2)], props={'poke': 1}, origin=(tx, ty, 2.2))
+    bpy.context.view_layer.update()
+    mw = tree_ob.matrix_world
+    tb = BVHTree.FromPolygons([mw @ v.co for v in tree_ob.data.vertices], [list(p.vertices) for p in tree_ob.data.polygons])
+    for k, (adeg, z) in enumerate(((-55, 0.72), (-125, 0.74), (-72, 1.05), (-140, 1.15), (-62, 1.5), (-112, 1.56))):
+        a = math.radians(adeg)
+        o = Vector((tx + 2.0 * math.cos(a), ty + 2.0 * math.sin(a), z))
+        hit, _n, _i, _d = tb.ray_cast(o, (Vector((tx, ty, z)) - o).normalized(), 3.0)
+        q = hit + Vector((math.cos(a), math.sin(a), 0)) * 0.04
+        C.empty('st_tree_slot_%d' % k, (q.x, q.y, q.z), {'slot': k})
+    bxb, byb = 0.95, 3.72
+    box = [sh.box(0.44, 0.3, 0.1, r=0.02, col='red').at(0, 0, 0.05), sh.box(0.4, 0.26, 0.02, r=0.0, col='cream').at(0, 0, 0.092),
+           sh.box(0.012, 0.28, 0.03, r=0.0, col='red_dark').at(-0.073, 0, 0.11), sh.box(0.012, 0.28, 0.03, r=0.0, col='red_dark').at(0.073, 0, 0.11),
+           sh.box(0.42, 0.012, 0.03, r=0.0, col='red_dark').at(0, 0, 0.11),
+           sh.box(0.44, 0.03, 0.2, r=0.012, col='red').rot(-25, 0, 0).at(0, 0.2, 0.17), sh.box(0.2, 0.012, 0.05, r=0.006, col='gold').rot(-25, 0, 0).at(0, 0.18, 0.2)]
+    mk('st_tree_box', box, bxb, byb, rot=8, poke=True)
+    for k in range(6):
+        lx, ly = -0.146 + 0.146 * (k % 3), -0.065 + 0.13 * (k // 3)
+        a = math.radians(8)
+        wx, wy = bxb + lx * math.cos(a) - ly * math.sin(a), byb + lx * math.sin(a) + ly * math.cos(a)
+        col = ['red', 'gold', 'sky', 'pink_hot', 'purple', 'white'][k]
+        C.make('st_tree_bauble_%d' % k, [b.at(wx, wy, 0.15) for b in bauble(0.06, col)], props={'poke': 1}, origin=(wx, wy, 0.15))
+    C.station('tree', 'living', 2.0, 3.25, 180.0, (tx, ty - 0.55, 1.1))
     # the elf hangs from the second tier at the front
     # the elf hangs from the rim of the third tier, at the front (same numbers as kit.xmas_tree)
     z0 = 2.15 * 0.16
@@ -451,7 +505,7 @@ def living():
     wall_pic('photo_family', -2.925, 1.5, 0.5, 0.4, 'sun', frame='wood', wall='w', y=3.4, bg='sky')
     wall_pic('photo_mountain', -2.925, 1.45, 0.36, 0.46, 'mountain', frame='white', wall='w', y=4.2, bg='cream')
     C.squishy('behind_couch', 'living', -0.2, 1.05)
-    C.squishy('under_tree_side', 'living', 0.85, 4.2)
+    C.squishy('under_tree_side', 'living', 0.75, 4.55)
     C.squishy('by_bookshelf', 'living', -2.55, 4.85)
     C.squishy('by_armchair', 'living', 2.55, 2.3)
 
@@ -495,6 +549,31 @@ def kitchen():
           sh.tube([(5.15, cy + 0.24, 0.78), (5.15, cy + 0.24, 1.0), (5.15, cy + 0.12, 1.04), (5.15, cy + 0.06, 0.96)], r=0.018, segs=10, col='steel'),
           sh.cyl(0.03, 0.05, bevel=0.01, segs=10, col='red').at(5.0, cy + 0.24, 0.78), sh.cyl(0.03, 0.05, bevel=0.01, segs=10, col='blue').at(5.3, cy + 0.24, 0.78)]
     C.make('sink', sk)
+    # ---- station dishes: three dirty plates stacked in the sink, a rack on the left, a sponge
+    for k in range(3):
+        pl = [sh.lathe([(0, 0), (0.06, 0), (0.115, 0.018), (0.11, 0.022), (0.0, 0.01)], segs=24, col='white', r=0.005),
+              sh.torus(0.095, 0.005, segs=24, rsegs=4, col=['sky', 'pink_hot', 'green_light'][k]).at(0, 0, 0.016)]
+        plo = mk('st_dishes_plate_%d' % k, pl, 5.15 + (k - 1) * 0.015, cy - 0.01 + (k - 1) * 0.01, z=0.79 + 0.022 * k, rot=40 * k, origin='local', poke=True)
+        blot = [sh.ball(0.045, sub=1, col=['#B5652E', '#C0392B', '#8C6A3C'][k], sz=0.08).noise(0.012, 9.0, seed=k * 3.1).at(0.01, 0.0, 0.0),
+                sh.ball(0.022, sub=1, col=['#B5652E', '#C0392B', '#8C6A3C'][k], sz=0.1).at(0.05, 0.035, 0.0),
+                sh.ball(0.016, sub=1, col=['#B5652E', '#C0392B', '#8C6A3C'][k], sz=0.1).at(-0.045, -0.03, 0.0)]
+        dob = mk('st_dishes_dirt_%d' % k, blot, 5.15 + (k - 1) * 0.015, cy - 0.01 + (k - 1) * 0.01, z=0.79 + 0.022 * k + 0.013, origin='local')
+        C.parent(dob, plo)
+    rk = [sh.box(0.36, 0.26, 0.025, r=0.01, col='teal').at(0, 0, 0.012)]
+    for k in range(6):
+        x_ = -0.14 + 0.056 * k
+        rk.append(sh.tube([(x_, -0.1, 0.02), (x_, -0.1, 0.12), (x_, 0.1, 0.12), (x_, 0.1, 0.02)], r=0.006, segs=5, col='white'))
+    rk.append(sh.lathe([(0, 0), (0.06, 0), (0.115, 0.018), (0.11, 0.022), (0.0, 0.01)], segs=24, col='white', r=0.005).rot(90, 0, 0).rot(0, 0, 90).at(0.06, 0, 0.13))
+    mk('st_dishes_rack', rk, 4.66, cy + 0.02, poke=True)
+    sp = [sh.box(0.1, 0.065, 0.03, r=0.012, col='butter').at(0, 0, 0.015), sh.box(0.1, 0.065, 0.014, r=0.006, col='green').at(0, 0, 0.037)]
+    mk('st_dishes_sponge', sp, 5.55, cy - 0.17, rot=12, z=0.78, poke=True)
+    bub = []
+    for k in range(9):
+        a = k * 2.2
+        rr = 0.03 + 0.018 * ((k * 7) % 3)
+        bub.append(sh.ball(rr, sub=2, col='#EAF6FF').mat('glass').at(0.17 * math.cos(a) * (0.4 + 0.15 * (k % 4)), 0.1 * math.sin(a), 0.02 + 0.03 * (k % 3)))
+    mk('st_dishes_bubbles', bub, 5.15, cy - 0.01, z=0.8, origin='local', hidden=True)
+    C.station('dishes', 'kitchen', 5.15, 4.75, 180.0, (5.15, cy - 0.05, 0.85))
     # stove with a pot
     st = [sh.box(0.7, 0.6, 0.76, r=0.04, seg=3, cell=0.25, col='white').at(0, 0, 0.4),
           sh.box(0.56, 0.03, 0.4, r=0.03, col='charcoal').at(0, -0.3, 0.38),
@@ -506,14 +585,34 @@ def kitchen():
     for bx_, by_ in ((-0.16, -0.12), (0.16, -0.12), (-0.16, 0.12), (0.16, 0.12)):
         st.append(sh.torus(0.08, 0.015, segs=20, rsegs=6, col='charcoal').at(bx_, by_, 0.785))
     mk('stove', st, (sx0 + sx1) / 2, cy)
-    pot = [sh.lathe([(0, 0), (0.13, 0), (0.14, 0.16), (0.0, 0.16)], segs=24, col='red', r=0.02),
-           sh.lathe([(0, 0.2), (0.145, 0.16), (0.0, 0.16)], segs=24, col='red_dark', r=0.01),
-           sh.ball(0.025, sub=2, col='gold').at(0, 0, 0.2)]
-    for s in (-1, 1):
-        pot.append(sh.torus(0.03, 0.01, segs=10, rsegs=6, col='red_dark').rot(90, 0, 90).at(s * 0.15, 0, 0.12))
-    mk('soup_pot', pot, (sx0 + sx1) / 2 - 0.16, cy - 0.12, z=0.8, poke=True)
-    # cookie jar, candy-cane jar, gingerbread house on the worktop
+    # ---- station cook: pan on the front-left burner, batter bowl + ladle left, plate + spatula right
+    px_, py_ = (sx0 + sx1) / 2 - 0.16, cy - 0.12
+    pan = [sh.lathe([(0, 0), (0.12, 0), (0.135, 0.045), (0.125, 0.045), (0.11, 0.012), (0.0, 0.012)], segs=28, col='charcoal', r=0.01),
+           sh.tube([(0.13, 0, 0.035), (0.2, 0, 0.05), (0.3, 0, 0.06)], r=0.016, segs=8, col='red')]
+    pan.append(sh.ball(0.022, sub=1, col='red_dark').at(0.3, 0, 0.06))
+    mk('st_cook_pan', [p.rot(0, 0, -150) for p in pan], px_, py_, z=0.8, origin='local')
+    for k in range(3):
+        cake = [sh.ball(0.085, sub=2, col='#F2C46A', sz=0.16).at(0, 0, 0.012),
+                sh.ball(0.06, sub=1, col='#D99A3C', sz=0.08).at(0, 0, 0.022)]
+        mk('st_cook_pancake_%d' % k, cake, px_, py_, z=0.812, origin='local', hidden=True)
     top = 0.78
+    plate = [sh.lathe([(0, 0), (0.07, 0), (0.13, 0.02), (0.125, 0.025), (0.0, 0.012)], segs=28, col='white', r=0.006),
+             sh.torus(0.105, 0.006, segs=28, rsegs=4, col='red').at(0, 0, 0.018)]
+    mk('st_cook_plate', plate, 7.52, cy - 0.02, z=top, origin='local')
+    spat = [sh.box(0.1, 0.09, 0.008, r=0.003, col='steel').at(0.0, 0, 0.004),
+            sh.cyl(0.008, 0.12, bevel=0.0, segs=6, col='steel').rot(0, 90, 0).at(-0.1, 0, 0.012),
+            sh.cyl(0.016, 0.14, bevel=0.005, segs=8, col='teal').rot(0, 90, 0).at(-0.23, 0, 0.018)]
+    mk('st_cook_spatula', spat, 7.3, cy - 0.17, z=top, rot=200, origin='local')
+    bowl = [sh.lathe([(0, 0), (0.08, 0), (0.17, 0.12), (0.15, 0.13), (0.0, 0.04)], segs=28, col='white', r=0.015),
+            sh.cyl(0.13, 0.01, bevel=0.0, segs=24, col='#F7DFA0').at(0, 0, 0.09)]
+    bowl[0].shade(lambda c, n: P.lin('sky') if 0.07 < c.z < 0.1 and math.hypot(c.x, c.y) > 0.13 else P.lin('white'))
+    mk('st_cook_bowl', bowl, 6.08, cy - 0.02, z=top, origin='local', poke=True)
+    ladle = [sh.lathe([(0, 0), (0.035, 0.0), (0.05, 0.03), (0.045, 0.035), (0.0, 0.012)], segs=14, col='steel', r=0.004),
+             sh.tube([(0.045, 0, 0.03), (0.08, 0, 0.1), (0.12, 0, 0.24)], r=0.008, segs=6, col='steel'),
+             sh.cyl(0.013, 0.07, bevel=0.004, segs=8, col='red').rot(0, 18, 0).at(0.125, 0, 0.255)]
+    mk('st_cook_ladle', [p.rot(0, 0, 120) for p in ladle], 6.08, cy - 0.02, z=top + 0.05, origin='local')
+    C.station('cook', 'kitchen', (sx0 + sx1) / 2, 4.75, 180.0, ((sx0 + sx1) / 2 + 0.1, cy - 0.05, 0.85))
+    # cookie jar, candy-cane jar, gingerbread house on the worktop
     cj = [sh.lathe([(0, 0), (0.1, 0), (0.12, 0.12), (0.1, 0.2), (0.0, 0.2)], segs=24, col='cream', r=0.03),
           sh.lathe([(0, 0.27), (0.075, 0.25), (0.1, 0.2), (0.0, 0.2)], segs=24, col='red', r=0.02),
           sh.ball(0.03, sub=2, col='red').at(0, 0, 0.28),
@@ -525,14 +624,14 @@ def kitchen():
     for k in range(5):
         a = 2 * PI * k / 5
         jar += [c.rot(0, 0, math.degrees(a)).at(0.025 * math.cos(a), 0.025 * math.sin(a), 0.03) for c in candy_cane(0.24, 0.011)]
-    mk('candy_cane_jar', jar, 5.75, cy + 0.05, z=top, poke=True)
+    mk('candy_cane_jar', jar, 5.72, cy + 0.12, z=top, poke=True)
     gh = [sh.box(0.26, 0.2, 0.16, r=0.02, col='tan').at(0, 0, 0.08)]
     for s in (-1, 1):
         gh.append(sh.box(0.3, 0.14, 0.03, r=0.012, col='white').rot(s * 40, 0, 0).at(0, s * 0.055, 0.205))
     gh.append(sh.box(0.07, 0.01, 0.09, r=0.01, col='pink_hot').at(0, -0.1, 0.045))
     for k in range(4):
         gh.append(sh.ball(0.015, sub=1, col=['red', 'green_light', 'butter', 'sky'][k]).at(-0.09 + 0.06 * k, -0.105, 0.13))
-    mk('gingerbread_house', gh, 7.55, cy - 0.02, z=top, poke=True)
+    gingerbread = gh
     # open shelf with cereal boxes and jars
     shy = NI - 0.14
     shelf = [sh.box(1.55, 0.26, 0.05, r=0.02, col='wood').at(7.08, shy, 1.45)]
@@ -585,10 +684,7 @@ def kitchen():
     for k in range(3):
         mk('stool_%d' % (k + 1), stool(0.52, ['red', 'teal', 'butter'][k], 'white'), ix - 0.5 + 0.5 * k, iy - 0.6)
         C.col_circle(ix - 0.5 + 0.5 * k, iy - 0.6, 0.19)
-    bowl = [sh.lathe([(0, 0), (0.08, 0), (0.17, 0.12), (0.15, 0.13), (0.0, 0.04)], segs=28, col='white', r=0.015),
-            sh.cyl(0.13, 0.01, bevel=0.0, segs=24, col='cream').at(0, 0, 0.09),
-            sh.tube([(0.0, 0.0, 0.08), (0.06, 0.03, 0.2), (0.1, 0.05, 0.3)], r=0.012, segs=8, col='wood')]
-    mk('mixing_bowl', bowl, ix - 0.35, iy + 0.05, z=0.78, poke=True)
+    mk('gingerbread_house', gingerbread, ix - 0.38, iy + 0.04, z=0.78, rot=-12, poke=True)
     tray = [sh.box(0.42, 0.3, 0.02, r=0.008, col='steel').at(0, 0, 0.01)]
     for k in range(6):
         gx_, gy_ = -0.13 + 0.13 * (k % 3), -0.07 + 0.14 * (k // 3)
@@ -602,14 +698,31 @@ def kitchen():
     bxx, byy = 7.45, 1.1
     mat = [sh.box(0.42, 0.75, 0.015, r=0.006, col='red').at(0, 0, 0.008)]
     mk('dog_bowl_mat', mat, bxx, byy)
-    for name, dy, fill in (('dog_food_bowl', 0.18, 'brown'), ('dog_water_bowl', -0.18, 'sky')):
+    # ---- station feed: empty bowls; the kibble mound and the water disc start hidden
+    for name, dy in (('st_feed_bowl_food', 0.18), ('st_feed_bowl_water', -0.18)):
         bw = [sh.lathe([(0, 0), (0.12, 0), (0.15, 0.08), (0.11, 0.08), (0.0, 0.03)], segs=24, col='white', r=0.015),
-              sh.cyl(0.11, 0.01, bevel=0.0, segs=20, col=fill).at(0, 0, 0.05)]
+              sh.cyl(0.1, 0.005, bevel=0.0, segs=20, col='#EDE4D8').at(0, 0, 0.03)]
         bw[0].shade(lambda c, n: P.lin('red') if c.z < 0.04 and math.hypot(c.x, c.y) > 0.1 else P.lin('white'))
-        if fill == 'brown':
-            for k in range(8):
-                bw.append(sh.ball(0.018, sub=1, col='brown').at(0.06 * math.cos(k), 0.06 * math.sin(k), 0.065))
+        bw.append(sh.ball(0.022, sub=1, col='red', sy=0.3).at(0, -0.14, 0.045))
         mk(name, bw, bxx, byy + dy, z=0.015, poke=True)
+    kib = [sh.ball(0.095, sub=2, col='brown', sz=0.35).at(0, 0, 0.0)]
+    for k in range(9):
+        a = k * 2.4
+        kib.append(sh.ball(0.022, sub=1, col=['brown', 'tan', '#6E4128'][k % 3]).at(0.06 * math.cos(a) * (k % 2 + 0.5), 0.06 * math.sin(a) * (k % 2 + 0.5), 0.025))
+    mk('st_feed_kibble', kib, bxx, byy + 0.18, z=0.045, hidden=True)
+    mk('st_feed_water', [sh.cyl(0.112, 0.012, bevel=0.0, segs=24, col='#7CC8F0').mat('glass')], bxx, byy - 0.18, z=0.06, hidden=True)
+    bag = [sh.box(0.24, 0.14, 0.34, r=0.04, seg=2, col='red').at(0, 0, 0.17),
+           sh.box(0.22, 0.12, 0.06, r=0.02, col='red_dark').rot(8, 0, 0).at(0, 0, 0.36),
+           sh.ball(0.06, sub=2, col='butter', sy=0.2).at(0, -0.072, 0.18)]
+    for k, (dx, dz) in enumerate(((0, 0.14), (-0.035, 0.205), (-0.012, 0.225), (0.012, 0.225), (0.035, 0.205))):
+        bag.append(sh.ball(0.022 if k == 0 else 0.011, sub=1, col='brown', sy=0.3).at(dx, -0.087, dz + 0.0))
+    mk('st_feed_bag', bag, 7.7, 1.68, rot=-75, poke=True)
+    jug = [sh.lathe([(0, 0), (0.07, 0), (0.08, 0.12), (0.06, 0.2), (0.035, 0.22), (0.0, 0.22)], segs=18, col='#CFEFFF', r=0.015).mat('glass'),
+           sh.cyl(0.069, 0.08, bevel=0.0, segs=18, col='#5EB8F0').at(0, 0, 0.01),
+           sh.tube([(0.065, 0, 0.17), (0.12, 0, 0.16), (0.12, 0, 0.06), (0.075, 0, 0.05)], r=0.014, segs=8, col='sky'),
+           sh.cyl(0.04, 0.03, bevel=0.008, segs=14, col='blue').at(0, 0, 0.215)]
+    mk('st_feed_jug', jug, 7.72, 0.55, rot=200, poke=True)
+    C.station('feed', 'kitchen', 6.85, byy, 90.0, (bxx, byy, 0.12))
     C.make('doormat_back', place([sh.box(0.6, 0.9, 0.02, r=0.008, col='teal').at(0, 0, 0.01)], 7.55, 3.0))
     # Christmas
     C.make('garland_kitchen_window', garland([(4.45, NI - 0.06, 2.05), (4.8, NI - 0.08, 1.98), (5.15, NI - 0.09, 2.02), (5.5, NI - 0.08, 1.98), (5.85, NI - 0.06, 2.05)], r=0.055, seed=2))

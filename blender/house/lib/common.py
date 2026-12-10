@@ -6,7 +6,7 @@ import math
 import os
 import bpy
 import bmesh
-from mathutils import Vector
+from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 from . import palette as P
 from .shapes import S, new_bm, COL, MATS
@@ -22,6 +22,7 @@ class Registry:
         self.squishy = []
         self.doors = []
         self.slots = []
+        self.stations = []
 
 
 R = Registry()
@@ -146,6 +147,8 @@ def poke(name, pieces, **kw):
 
 
 def empty(name, loc, props=None):
+    if bpy.data.objects.get(name):
+        raise ValueError('duplicate object name ' + name)
     ob = bpy.data.objects.new(name, None)
     ob.empty_display_size = 0.05
     bpy.context.scene.collection.objects.link(ob)
@@ -153,6 +156,33 @@ def empty(name, loc, props=None):
     for k, v in (props or {}).items():
         ob[k] = v
     R.objs.append(ob)
+    return ob
+
+
+def parent(child, par):
+    """Parent keeping the child's world placement (no parent-inverse matrix, so the glTF node
+    transform is the plain local offset)."""
+    bpy.context.view_layer.update()
+    mw = child.matrix_world.copy()
+    child.parent = par
+    child.matrix_parent_inverse = Matrix.Identity(4)
+    child.matrix_basis = par.matrix_world.inverted() @ mw
+    return child
+
+
+def hide(ob):
+    """Part that starts hidden in the game (custom property hidden = 1)."""
+    ob['hidden'] = 1
+    return ob
+
+
+def station(sid, room_id, x, y, yaw_deg, focus, radius=0.9):
+    """Stand point empty station_<id> on the floor; rotation z = yaw so its local -Y (glTF +Z)
+    points at what she faces. focus is a Blender (x, y, z) point for the close-up camera."""
+    ob = empty('station_' + sid, (x, y, 0.0), {'station': sid})
+    ob.rotation_euler.z = math.radians(yaw_deg)
+    ob.empty_display_type = 'SINGLE_ARROW'
+    R.stations.append((sid, room_id, x, y, yaw_deg, tuple(focus), radius))
     return ob
 
 
@@ -206,7 +236,7 @@ def bake_ao(objs, dist=0.5, strength=1.0, samples=20):
     bpy.context.view_layer.update()
     verts, polys = [], []
     for o in objs:
-        if o.type != 'MESH':
+        if o.type != 'MESH' or o.get('hidden'):
             continue
         me, mw, off = o.data, o.matrix_world, len(verts)
         verts += [mw @ v.co for v in me.vertices]

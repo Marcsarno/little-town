@@ -188,8 +188,12 @@ Wake up (bedroom) -> Find the elf -> Breakfast -> Pick the day's plans
   block, bow, tennis swings, search, squeeze, sleep). Start from the kitchen game's
   "Arianna" likeness (ponytail, white tee with blue print) and the tennis game's rig.
   Modelled from the user's concept sheet (above), not from the kitchen game's model.
-- **Mom** and **Dad**: on hold. The first models (from a text description) were rejected by
-  the user on Dec 10, 2026; they will be modelled from concept art the user is sending.
+- **Dad (Marc)** and **Mom (Yola)**: modelled from the user's second concept sheet
+  (`art/concept/marc_yola_turnaround.png`, sent Dec 10, 2026), by Fable, in passes compared
+  with the sheet. Marc: stocky, charcoal baseball cap, full dark-brown beard, olive chore
+  jacket over a grey tee, brown trousers, work boots. Yola: honey-brown hair in a low
+  ponytail with a coral tie, slate-blue top with pushed-up sleeves, olive cargo trousers,
+  brown sneakers. (The first models, made from a text description, were rejected.)
 - **Lilah**: from the concept sheet; tags along at home and at some places.
 - **Baxter**, the **elf**, the **jiu-jitsu coach**, the **tennis coach**, a **teacher**, a few
   classmates and friends. **(Q3: the elf)**
@@ -259,6 +263,6 @@ files to read and a definition of done; the boss keeps the plan, the integration
 file up to date, and reports with before/after pictures.
 
 ## 9. Open questions for the user
-1. **Mom and Dad:** pictures coming later.
+1. **Mom and Dad:** answered, the Marc and Yola concept sheet arrived on Dec 10, 2026.
 2. **The three kid cars:** any must-haves? (Current idea: pink mini Jeep, sparkly
    convertible, a silly dumpling bubble car.)

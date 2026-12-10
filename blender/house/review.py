@@ -68,7 +68,7 @@ def setup(samples=24):
     scn.collection.objects.link(cam)
     scn.camera = cam
     for o in scn.objects:
-        if o.name.startswith('cut_'):
+        if o.name.startswith('cut_') or o.get('hidden') or (o.parent is not None and o.parent.get('hidden')):
             o.hide_render = True
     return cam
 
