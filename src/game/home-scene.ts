@@ -328,7 +328,7 @@ export class HomeScene implements GameScene {
     this.follow.update(dt, this.player.pos);
     if (!this.topRect) {
       const p = this.player.pos;
-      const targets = [{ p: new THREE.Vector3(p.x, 0.6, p.z), keep: 0.1 }, { p: new THREE.Vector3(p.x, 1.05, p.z), keep: 0.1 }];
+      const targets = [{ p: new THREE.Vector3(p.x, 0.3, p.z), keep: 0.1 }, { p: new THREE.Vector3(p.x, 0.6, p.z), keep: 0.1 }, { p: new THREE.Vector3(p.x, 1.05, p.z), keep: 0.1 }];
       const run = this.stations.run;
       if (run && this.follow.shotBlend > 0.5) targets.push({ p: run.st.focus.clone(), keep: 0.35 });
       this.occluders.update(dt, this.follow.camera.position, targets);

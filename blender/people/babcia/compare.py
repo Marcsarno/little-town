@@ -10,8 +10,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CONCEPT = os.path.join(HERE, "..", "..", "..", "art", "concept", "arianna_lilah_turnaround.png")
-SCRATCH = os.environ.get("HEROES_SCRATCH", "/tmp/claude-0/s/015063221998/scratchpad/heroes")
+CONCEPT = os.path.join(HERE, "..", "..", "..", "art", "concept", "babcia_turnaround.png")
+SCRATCH = os.environ.get("BABCIA_SCRATCH", "/tmp/claude-0/s/015063221998/scratchpad/babcia")
 BG = (252, 238, 228)
 INK = (110, 40, 60)
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -19,12 +19,11 @@ FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 # Where each view stands on the sheet: (centre x, floor y) in sheet pixels, and the
 # sheet's pixels per metre for that girl.
 SHEET = {
-    "arianna": {"ppm": 416.0, "front": (439.5, 512), "side": (768, 512), "back": (1120, 512)},
-    "lilah": {"ppm": 480.0, "front": (432, 962), "side": (772, 962), "back": (1133, 962)},
+    "babcia": {"ppm": 600.0, "front": (382.0, 940), "side": (766.0, 940), "back": (1160.5, 940)},
 }
-W, H, FLOOR = 340, 540, 20
+W, H, FLOOR = 440, 960, 20
 # head close-up window as fractions of the view picture (x0, y0, x1, y1)
-HEAD_BOX = {"arianna": (0.14, 0.02, 0.86, 0.47), "lilah": (0.08, 0.03, 0.92, 0.60)}
+HEAD_BOX = {"babcia": (0.14, 0.02, 0.86, 0.36)}
 
 
 def concept_crop(who, view, k=1.0, win=(W, H)):
@@ -60,7 +59,7 @@ def concept_mask(c):
     """Figure mask of a concept crop (background is the cream paper)."""
     from scipy import ndimage as ndi
     a = np.asarray(c).astype(float)
-    bg0 = np.array([253, 237, 226.])
+    bg0 = np.array([251, 226, 214.])
     d0 = np.sqrt(((a - bg0) ** 2).sum(2))
     bgm = d0 < 22
     num = np.stack([ndi.gaussian_filter(a[..., i] * bgm, 25) for i in range(3)], 2)
@@ -111,7 +110,7 @@ def main():
         print("%-5s IoU %.3f   concept top row %d, model top row %d (at %.2fx)" % (v, iou, ys[0], ym[0], rk))
         ims = [c, rgb, ov]
         if head:
-            hh = int(r.height * 0.47)
+            hh = int(r.height * 0.36)
             ims = [i.crop((0, 0, i.width, hh)) for i in ims]
         s = k / rk
         if s != 1.0:

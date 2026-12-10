@@ -6,7 +6,7 @@ import { damp } from '../core/tween';
 import { setOpacity } from './stations/kit';
 
 const FADED = 0.22;
-const SKIP = /^(station_|ph_|floor|ground|house_base|rug|cut_|front_path|patio$|doormat|hall_runner|bath_mat|bath_rug|stepping|parking|car_spot|front_door_arrow)/;
+const SKIP = /^(station_|ph_|floor_(?!lamp)|ground|house_base|rug|cut_|front_path|patio$|doormat|hall_runner|bath_mat|bath_rug|stepping|parking|car_spot|front_door_arrow)/;
 
 interface Item { o: THREE.Object3D; box: THREE.Box3; alpha: number; want: number }
 

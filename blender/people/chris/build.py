@@ -50,10 +50,10 @@ def main():
     os.makedirs(out, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "%s_%s.blend" % (who, tag)))
     if views != ["none"]:
-        size = tuple(int(x) for x in arg("--size", "340,540").split("x" if "x" in arg("--size", "340,540") else ","))
+        size = tuple(int(x) for x in arg("--size", "500,910").split("x" if "x" in arg("--size", "500,910") else ","))
         k = float(arg("--scale", "1"))
         bl.three_views(os.path.join(out, "%s_%s" % (who, tag)), mod.PPM * k, (int(size[0] * k), int(size[1] * k)),
-                       views=views, samples=int(arg("--samples", "20")), floor_px=int(20 * k))
+                       views=views, samples=int(arg("--samples", "20")), floor_px=int(20 * k), cam_h=0.84)
     print("DONE %.1fs" % (time.time() - t0))
 
 

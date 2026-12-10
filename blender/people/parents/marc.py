@@ -24,12 +24,14 @@ def H(f):
     return sdf.moved(f, HEAD_SHIFT)
 
 
+# Sampled from the sheet (median of the flat-lit part of each material; see PASSES.md, pass 4).
 COL = {
-    "skin": bl.lin("#F0B88A"), "blush": bl.lin("#EE9A78"), "cap": bl.lin("#3F3C4C"), "cap_dark": bl.lin("#34323F"),
-    "hair": bl.lin("#5B3B2A"), "beard": bl.lin("#4B3024"), "brow": bl.lin("#3E271D"),
-    "jacket": bl.lin("#5F5A33"), "tee": bl.lin("#9B948F"), "trousers": bl.lin("#7C5636"),
-    "boot": bl.lin("#5F4133"), "sole": bl.lin("#D8B88B"), "button": bl.lin("#B08A5A"), "mouth": bl.lin("#7A3A2C"),
-    "white": bl.lin("#FBF3EA"), "iris": bl.lin("#4A2A17"), "pupil": bl.lin("#1B0E09"), "lash": bl.lin("#2E1B14"),
+    "skin": bl.lin("#F4A86C"), "blush": bl.lin("#F0875A"), "nose": bl.lin("#F79B62"), "ear_in": bl.lin("#E08C55"),
+    "cap": bl.lin("#5A494E"), "cap_dark": bl.lin("#44363B"),
+    "hair": bl.lin("#4C2B1A"), "beard": bl.lin("#553321"), "brow": bl.lin("#4A2814"),
+    "jacket": bl.lin("#624926"), "tee": bl.lin("#B69E94"), "trousers": bl.lin("#86512E"),
+    "boot": bl.lin("#7A4D33"), "sole": bl.lin("#DFA872"), "button": bl.lin("#B98A55"), "mouth": bl.lin("#8A3A26"),
+    "white": bl.lin("#FBF1E6"), "iris": bl.lin("#5A3118"), "pupil": bl.lin("#1E0F09"), "lash": bl.lin("#2E1810"),
 }
 
 J = {
@@ -384,8 +386,9 @@ def hand(detail=True):
             d = np.full(len(P), 1e3, np.float32)
             for y0 in (-0.036, 0.004, 0.044):
                 d = np.minimum(d, np.abs(q[:, 1] - y0) - 0.0032)
-            return np.maximum(np.maximum(d, q[:, 2] + 0.028), -(palm(P) + 0.011)).astype(np.float32)
-        palm = cut(palm, gaps, k=0.006)
+            return np.maximum(np.maximum(d, q[:, 2] + 0.028), -(palm0(P) + 0.011)).astype(np.float32)
+        palm0 = palm
+        palm = cut(palm0, gaps, k=0.006)
     wrist = sdf.capsule(WRIST + ARM * 0.0, HAND_C, 0.050, 0.046)
     t0 = HAND_C + R @ V(-0.022, -0.068, 0.045)
     t1 = HAND_C + R @ V(-0.040, -0.096, -0.030)
@@ -532,12 +535,25 @@ def build(h=0.004, only=None, lod=1.0, detail=True):
         K.refine_near(head, skin, (0, -0.215, 1.416), 0.05, cuts=1)
         K.drop_hidden(head, cover, 0.010)
         spots = [(sx * 0.082, -0.172, 1.410) for sx in (-1, 1)]
-        fig.add("head", head, K.blush_color(COL["skin"], COL["blush"], spots, (0.036, 0.06, 0.026), 0.6), HEAD, "head", head=True, ao=0.55, f=skin)
-        fig.vol("ears", H(mirror_x(ear())), (-0.20, -0.06, 1.34), (0.20, 0.07, 1.48), COL["skin"], HEAD, "head", tris=1000, hs=0.6, head=True, ao=0.6)
+        def nose_tint(P, N, c):
+            d2 = ((P[:, 0]) / 0.040) ** 2 + ((P[:, 1] + 0.205) / 0.045) ** 2 + ((P[:, 2] - 1.410) / 0.034) ** 2
+            w = (np.exp(-d2 * 1.2) * 0.75)[:, None]
+            return c * (1 - w) + np.asarray(COL["nose"], np.float32) * w
+        fig.add("head", head, K.blush_color(COL["skin"], COL["blush"], spots, (0.036, 0.06, 0.026), 0.6, extra=nose_tint), HEAD, "head", head=True, ao=0.55, f=skin)
+        def ear_col(P, N):
+            # the hollow of the ear is a little deeper in colour
+            d2 = ((np.abs(P[:, 0]) - 0.150) / 0.022) ** 2 + ((P[:, 1] + 0.012) / 0.020) ** 2 + ((P[:, 2] - 1.412) / 0.032) ** 2
+            w = (np.exp(-d2 * 1.5) * 0.8)[:, None]
+            return np.asarray(COL["skin"], np.float32) * (1 - w) + np.asarray(COL["ear_in"], np.float32) * w
+        fig.vol("ears", H(mirror_x(ear())), (-0.20, -0.06, 1.34), (0.20, 0.07, 1.48), ear_col, HEAD, "head", tris=1000, hs=0.6, head=True, ao=0.6)
         fig.vol("hair", H(hair_f), (-0.15, -0.05, 1.28), (0.15, 0.16, 1.50), COL["hair"], HEAD, "head", tris=1800, hs=0.8, head=True)
         fig.vol("beard", H(beard_f), (-0.16, -0.25, 1.22), (0.16, 0.02, 1.53), COL["beard"], HEAD, "head", tris=6500, hs=0.6, head=True)
         fig.vol("cap", H(cap_f), (-0.16, -0.14, 1.37), (0.16, 0.18, 1.67), COL["cap"], HEAD, "head", tris=6000, hs=0.7, head=True)
-        fig.vol("cap_brim", H(cap_brim()), (-0.16, -0.27, 1.47), (0.16, -0.05, 1.64), COL["cap"], HEAD, "head", tris=2200, hs=0.6, head=True)
+        def brim_col(P, N):
+            # the underside of the brim is in its own shade
+            w = K.sstep(0.15, -0.35, N[:, 2])[:, None]
+            return np.asarray(COL["cap"], np.float32) * (1 - w) + np.asarray(COL["cap_dark"], np.float32) * w
+        fig.vol("cap_brim", H(cap_brim()), (-0.16, -0.27, 1.47), (0.16, -0.05, 1.64), brim_col, HEAD, "head", tris=2200, hs=0.6, head=True)
         fig.vol("cap_strap", H(cap_strap()), (-0.09, 0.08, 1.39), (0.09, 0.17, 1.44), COL["cap_dark"], HEAD, "head", tris=300, hs=0.5, head=True)
         if detail:
             for name, ob, col, gloss in face_parts(skin, lod):
@@ -561,6 +577,16 @@ def build(h=0.004, only=None, lod=1.0, detail=True):
             btn = ellipsoid(p + n * 0.0025, (0.0105, 0.0105, 0.0050), sdf.frame(z=n, x=(1, 0, 0)), power=2.4)
             fig.vol("button", btn, p - 0.03, p + 0.03, COL["button"], ("rigid", "chest"), "torso", tris=200, hs=0.3, gloss=True)
     return fig
+
+
+TITLE = "Marc (Dad)"
+META = {"back_depth": 0.165, "front_depth": 0.20, "hand_len": 0.20, "toe_len": 0.21, "heel_len": 0.10}
+
+
+def sockets():
+    hx, hy, hz = HAND_C
+    return {"socket_hand_L": ("hand.L", (hx, hy, hz)), "socket_hand_R": ("hand.R", (-hx, hy, hz)),
+            "socket_head": ("head", (0.0, HEAD_SHIFT[1] + 0.012, HEIGHT)), "socket_back": ("chest", (0.0, 0.165, 1.02))}
 
 
 def joints():

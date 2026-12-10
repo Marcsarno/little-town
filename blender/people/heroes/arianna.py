@@ -25,10 +25,10 @@ def H(f):
 # Base colours. Sampled from flat-lit areas of the concept sheet (colors.py), then corrected
 # so that a render with the game's light and tone mapping lands on the sheet's colours.
 COL = {
-    "skin": bl.lin("#F7AB72"), "hair": bl.lin("#BE6932"), "top": bl.lin("#F86C4D"),
-    "denim": bl.lin("#4F4A66"), "cuff": bl.lin("#A398A9"), "shoe": bl.lin("#E5573F"),
-    "cream": bl.lin("#FBD7A7"), "gold": bl.lin("#FCBE5A"), "stitch": bl.lin("#7A7796"),
-    "hair_light": bl.lin("#D98646"), "blush": bl.lin("#FD8A55"), "brow": bl.lin("#AD5826"), "mouth": bl.lin("#9B4216"),
+    "skin": bl.lin("#FFCB93"), "hair": bl.lin("#A45C36"), "top": bl.lin("#FF8262"),
+    "denim": bl.lin("#6C7098"), "cuff": bl.lin("#ABACC9"), "shoe": bl.lin("#CF5546"),
+    "cream": bl.lin("#FFEDC2"), "gold": bl.lin("#FFCE6B"), "stitch": bl.lin("#96A0BF"),
+    "hair_light": bl.lin("#B46C3C"), "blush": bl.lin("#FF9468"), "brow": bl.lin("#C47440"), "mouth": bl.lin("#B4562A"),
 }
 
 
@@ -140,7 +140,7 @@ def groove(f, pts, r=0.006, lift=0.003, k=0.006, fade=2):
 BAND = [(80, 58, 0.046, 0.034, 0.004),
         (44, 52, 0.056, 0.036, 0.010),
         (0, 39, 0.060, 0.040, 0.016),
-        (-44, 18.5, 0.060, 0.042, 0.021),
+        (-44, 16.5, 0.060, 0.042, 0.021),
         (-76, 1.5, 0.062, 0.043, 0.020),
         (-102, -8, 0.048, 0.037, 0.013),
         (-124, -13, 0.030, 0.030, 0.012),
@@ -259,7 +259,7 @@ def collar():
     keys = []
     for i in range(9):
         a = 2 * math.pi * i / 8
-        keys.append(((0.060 * math.sin(a), -0.012 - 0.055 * math.cos(a), 0.738 - 0.011 * math.cos(a)), 0.0085, 0.0085))
+        keys.append(((0.060 * math.sin(a), -0.012 - 0.055 * math.cos(a), 0.760 - 0.011 * math.cos(a)), 0.0085, 0.0085))
     return sweep(keys, up=(0, 0, 1), m=4, cap=0.01)
 
 
@@ -271,7 +271,7 @@ def top_f():
 
 
 def yoke():
-    return ellipsoid((0, -0.012, 0.702), (0.088, 0.068, 0.040))
+    return ellipsoid((0, -0.012, 0.722), (0.090, 0.070, 0.046))
 
 
 def top_full():
@@ -314,8 +314,8 @@ def overalls_base():
 
 def strap_path(sx=1.0):
     surf = grow(top_full(), 0.0035)
-    pts = [(0.071, -0.125, 0.630), (0.073, -0.118, 0.680), (0.074, -0.080, 0.722), (0.073, -0.012, 0.742),
-           (0.070, 0.048, 0.722), (0.066, 0.086, 0.680), (0.062, 0.100, 0.600)]
+    pts = [(0.071, -0.125, 0.630), (0.073, -0.118, 0.680), (0.074, -0.082, 0.735), (0.073, -0.012, 0.765),
+           (0.070, 0.050, 0.735), (0.066, 0.086, 0.680), (0.062, 0.100, 0.600)]
     P = sdf.project(surf, np.array([(x * sx, y, z) for x, y, z in pts], np.float32), iters=8)
     return P.astype(np.float64)
 
@@ -367,7 +367,7 @@ def trouser_cuff():
 
 
 def bare_leg():
-    return sdf.capsule((0.116, 0.012, 0.26), (0.119, 0.012, 0.07), 0.060)
+    return sdf.capsule((0.118, 0.012, 0.150), (0.119, 0.012, 0.07), 0.058)      # only the ankle shows
 
 
 def shoe_hull():
@@ -454,7 +454,7 @@ PAINT.update(white=common.FACE["white"], iris=EYE["iris"], pupil=common.FACE["pu
 FACE_PAINT = {"eye_white": "white", "eye_iris": "iris", "eye_pupil": "pupil", "eye_shine": "shine", "eye_shine2": "shine",
               "eye_lash": "lash", "brow": "brow", "mouth": "mouth"}
 # how strongly each occlusion field darkens (1 = the standard amount in rigkit.shade)
-AO_GAIN = {"head": 0.85, "body": 1.0, "arm": 1.0, "hair": 1.0, "ponytail": 1.0}
+AO_GAIN = {"face": 0.8, "head": 0.9, "body": 1.0, "arm": 1.0}
 
 
 def build_parts(h=H_FINAL, only=None, lod=1.0):
@@ -471,7 +471,7 @@ def build_parts(h=H_FINAL, only=None, lod=1.0):
     head = bl.radial("head", skin, (0, -0.015, 0.95), n=27, focus=(0, -0.38, -0.12))
     common.refine_near(head, skin, (0, -0.215, 0.894), 0.036, cuts=2)
     common.drop_hidden(head, F["hair"], 0.008)
-    add("head", head, "face", "head", ao="head")
+    add("head", head, "face", "head", ao="face")
     add("ears", bl.volume("ears", F["ears"], (-0.24, -0.05, 0.80), (0.24, 0.12, 0.96), h * 0.6, tris=T(800)), "skin", "head", ao="head")
     add("neck", bl.volume("neck", F["neck"], (-0.07, -0.12, 0.66), (0.07, 0.06, 0.86), h, tris=T(220)), "skin", "neck", ao="head")
     add("hair", bl.volume("hair", F["hair"], (-0.28, -0.27, 0.72), (0.25, 0.30, 1.24), h, tris=T(8600)), "hair", "head", ao="head")
@@ -481,13 +481,13 @@ def build_parts(h=H_FINAL, only=None, lod=1.0):
     if only == "head":
         return parts
     ov = F["overalls"]
-    top = bl.volume("top", F["top"], (-0.34, -0.16, 0.42), (0.34, 0.14, 0.80), h, tris=T(4400))
+    top = bl.volume("top", F["top"], (-0.34, -0.16, 0.42), (0.34, 0.14, 0.81), h, tris=T(4400))
     common.drop_hidden(top, ov, 0.0062)
     add("top", top, "top", "body", ao="body")
     add("hands", bl.volume("hands", F["hands"], (-0.38, -0.08, 0.34), (0.38, 0.13, 0.53), h * 0.8, tris=T(1700)), "skin", "hand", ao="arm")
-    add("overalls", bl.volume("overalls", ov, (-0.22, -0.16, 0.17), (0.22, 0.15, 0.785), h, tris=T(7600)), "denim", "body", ao="body")
+    add("overalls", bl.volume("overalls", ov, (-0.22, -0.16, 0.17), (0.22, 0.15, 0.80), h, tris=T(7600)), "denim", "body", ao="body")
     add("trouser_cuffs", bl.volume("trouser_cuffs", F["cuffs"], (-0.23, -0.12, 0.11), (0.23, 0.14, 0.24), h, tris=T(1400)), "cuff", "shin", ao="body")
-    add("legs", bl.volume("legs", F["legs"], (-0.20, -0.07, 0.04), (0.20, 0.09, 0.30), h, tris=T(300)), "skin", "shin", ao="body")
+    add("legs", bl.volume("legs", F["legs"], (-0.20, -0.07, 0.0), (0.20, 0.09, 0.23), h, tris=T(240)), "skin", "shin", ao="body")
     add("shoes", bl.volume("shoes", F["shoes"], (-0.24, -0.20, 0.0), (0.24, 0.12, 0.15), h * 0.8, tris=T(1700)), "shoe", "foot", ao="body")
     add("soles", bl.volume("soles", F["soles"], (-0.24, -0.21, -0.01), (0.24, 0.13, 0.06), h * 0.8, tris=T(1100)), "cream", "foot", ao="body")
     add("toe_caps", bl.volume("toe_caps", F["toe_caps"], (-0.24, -0.21, 0.01), (0.24, -0.05, 0.13), h * 0.8, tris=T(700)), "cream", "foot", ao="body")
@@ -544,7 +544,12 @@ SOCKETS = {
     "socket_hand_L": ("hand.L", tuple(PALM)), "socket_hand_R": ("hand.R", _mx(PALM)),
     "socket_head": ("head", (0.0, -0.010, 1.200)), "socket_back": ("chest", (0.0, 0.100, 0.600)),
 }
-META = {"back_depth": 0.095}
+META = {"back_depth": 0.095, "toe_len": 0.19, "heel_len": 0.09}
+
+
+# While she lies on her back (sleep) the ponytail folds to her left and rests beside her
+# neck: directions of the tail's two bones in the head's frame (see make_hero.py).
+LYING_HAIR = ((0.80, -0.12, -0.58), (0.90, -0.25, -0.35))
 
 
 def arm_factor(P):
@@ -595,6 +600,7 @@ def occluders():
     lower = mn("torso", "overalls", "neck", "skin", "cuffs", "legs", "shoes", "soles", "toe_caps")
     return {
         "head": mn("skin", "hair", "ears", "ponytail", "neck", "torso"),
+        "face": mn("skin", "hair", "ears"),          # the face stays clean: only the hair and ears shade it
         "body": lambda P: np.minimum(lower(P), ground(P)),
         "armL": mn("sleeveL", "handL"), "armR": mn("sleeveR", "handR"),
     }

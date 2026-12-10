@@ -82,10 +82,10 @@ def cache_path(who):
 
 
 def get_parts(mod, h=None, fresh=None):
-    """The module's meshes: rebuilt, or (HEROES_CACHE=1) loaded from the last build."""
+    """The module's meshes: rebuilt, or (KAYLA_CACHE=1) loaded from the last build."""
     who = mod.NAME
     path = cache_path(who)
-    use = os.environ.get("HEROES_CACHE") == "1" if fresh is None else not fresh
+    use = os.environ.get("KAYLA_CACHE") == "1" if fresh is None else not fresh
     if use and os.path.exists(path):
         print("rigkit: %s meshes from cache %s" % (who, path))
         return load_cache(path)

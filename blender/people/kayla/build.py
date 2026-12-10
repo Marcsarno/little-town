@@ -1,6 +1,6 @@
-"""Builds a hero girl and (for now) renders the three review views.
+"""Builds Kayla (meshes only, no rig) and renders the three sheet views.
 
-    blender42 -b --python blender/people/heroes/build.py -- arianna [--h 0.004] [--tag p1] [--views front,side,back]
+    blender42 -b --factory-startup -t 2 -P blender/people/kayla/build.py -- kayla [--h 0.004] [--tag p1] [--views front,side,back]
 """
 import importlib
 import os
@@ -33,7 +33,7 @@ def main():
     import rigkit
     mod = importlib.import_module(who)
     only = arg("--only")
-    if os.environ.get("HEROES_CACHE") == "1" and not only and os.path.exists(rigkit.cache_path(who)):
+    if os.environ.get("KAYLA_CACHE") == "1" and not only and os.path.exists(rigkit.cache_path(who)):
         parts = rigkit.load_cache(rigkit.cache_path(who))
     else:
         parts = mod.build_parts(h=h, only=only, lod=float(arg("--lod", "1")))
@@ -50,10 +50,10 @@ def main():
     os.makedirs(out, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "%s_%s.blend" % (who, tag)))
     if views != ["none"]:
-        size = tuple(int(x) for x in arg("--size", "340,540").split("x" if "x" in arg("--size", "340,540") else ","))
+        size = tuple(int(x) for x in arg("--size", "440,960").split("x" if "x" in arg("--size", "440,960") else ","))
         k = float(arg("--scale", "1"))
         bl.three_views(os.path.join(out, "%s_%s" % (who, tag)), mod.PPM * k, (int(size[0] * k), int(size[1] * k)),
-                       views=views, samples=int(arg("--samples", "20")), floor_px=int(20 * k))
+                       views=views, samples=int(arg("--samples", "20")), floor_px=int(20 * k), cam_h=0.79)
     print("DONE %.1fs" % (time.time() - t0))
 
 

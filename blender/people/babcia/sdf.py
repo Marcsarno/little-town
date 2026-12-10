@@ -1,4 +1,4 @@
-"""Signed-distance modelling kit for the two hero girls (numpy only, runs inside Blender).
+"""Signed-distance modelling kit for Babcia (copied from the heroes kit) (numpy only, runs inside Blender).
 
 A shape is a function f(P) -> d, where P is an (N, 3) float32 array of points in metres
 (Blender space: the girl faces -Y, +X is HER left, Z is up) and d is the (approximate)

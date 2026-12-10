@@ -1,4 +1,4 @@
-"""Blender-side helpers for the two parents (copied from the heroes kit, then changed): turning sdf.py shapes into mesh objects with
+"""Blender-side helpers for Yola (copied from the heroes kit): turning sdf.py shapes into mesh objects with
 vertex colours, and the review renders (three views framed like the concept sheet)."""
 import math
 import os
@@ -123,7 +123,9 @@ def paint(ob, color):
     """color: linear RGB triple, or fn(P (N,3), Nrm (N,3)) -> (N,3) linear RGB."""
     me = ob.data
     n = len(me.vertices)
-    if callable(color):
+    if isinstance(color, np.ndarray) and color.ndim == 2:
+        c = color.astype(np.float32)
+    elif callable(color):
         co = np.empty(n * 3, np.float32)
         me.vertices.foreach_get("co", co)
         no = np.empty(n * 3, np.float32)
@@ -164,27 +166,55 @@ def give_material(ob, rough=0.72, name=None):
 
 # ------------------------------------------------------------------------------ renders
 
-def render_setup(samples=24, world=(1.0, 0.93, 0.87), world_strength=0.55):
+# The game's light (src/core/lights.ts, stage.ts): HemisphereLight(0xfff6ee, 0xb0968a, 1.6),
+# DirectionalLight(0xfff2e2, 2.2) from (-0.45, 1, 0.55) in three.js axes, Khronos Neutral tone
+# mapping at exposure 1.45, no environment reflections.
+GAME = {"sky": lin("#fff6ee"), "ground": lin("#b0968a"), "hemi": 1.6, "sun": lin("#fff2e2"), "sun_power": 2.2,
+        "sun_dir": (-0.45, -0.55, 1.0), "exposure": 1.45}
+
+
+def render_setup(samples=24, look="game", sun_follows_camera=True):
+    """Cycles set up to look like the game: the same sun, a sky that lights surfaces like
+    the hemisphere light, Khronos PBR Neutral at the game's exposure. The sun is parented to
+    the camera rig for the turnaround views (so every view is lit like the sheet: key from
+    the viewer's upper left); pass sun_follows_camera=False for the true game direction."""
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
     sc.cycles.samples = samples
     sc.cycles.use_denoising = True
-    sc.cycles.max_bounces = 3
+    sc.cycles.max_bounces = 2
     sc.render.film_transparent = True
     sc.render.threads_mode = "FIXED"
-    sc.render.threads = 3
-    sc.view_settings.view_transform = "Standard"
+    sc.render.threads = 2
+    sc.view_settings.view_transform = "Khronos PBR Neutral"
     sc.view_settings.look = "None"
+    sc.view_settings.exposure = math.log2(GAME["exposure"])
     w = bpy.data.worlds.new("w")
     w.use_nodes = True
-    bg = w.node_tree.nodes["Background"]
-    bg.inputs[0].default_value = (*world, 1)
-    bg.inputs[1].default_value = world_strength
+    nt = w.node_tree
+    bg = nt.nodes["Background"]
+    # radiance L(d) = hemi/pi * ((g + s)/2 + 0.75 (s - g) d.z) gives exactly the hemisphere
+    # light's irradiance on every normal
+    s, g = np.array(GAME["sky"]), np.array(GAME["ground"])
+    k = GAME["hemi"] / math.pi
+    lo, hi = k * ((g + s) / 2 - 0.75 * (s - g)), k * ((g + s) / 2 + 0.75 * (s - g))
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(geo.outputs["Incoming"], sep.inputs[0])
+    mp = nt.nodes.new("ShaderNodeMapRange")
+    mp.inputs["From Min"].default_value = 1.0      # Incoming points back at the viewer
+    mp.inputs["From Max"].default_value = -1.0
+    nt.links.new(sep.outputs["Z"], mp.inputs["Value"])
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.inputs["A"].default_value = (*lo, 1)
+    mix.inputs["B"].default_value = (*hi, 1)
+    nt.links.new(mp.outputs["Result"], mix.inputs["Factor"])
+    nt.links.new(mix.outputs["Result"], bg.inputs[0])
+    bg.inputs[1].default_value = 1.0
     sc.world = w
-    # the game has no environment reflections (hemisphere light + one sun): keep the sky
-    # out of glossy rays so shiny parts (eyes, buttons) look as they will in three.js
-    w.cycles_visibility.glossy = False
+    w.cycles_visibility.glossy = False          # the game has no environment reflections
     rig = bpy.data.objects.new("camrig", None)
     sc.collection.objects.link(rig)
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
@@ -192,22 +222,15 @@ def render_setup(samples=24, world=(1.0, 0.93, 0.87), world_strength=0.55):
     cam.parent = rig
     sc.camera = cam
     key = bpy.data.objects.new("key", bpy.data.lights.new("key", "SUN"))
-    key.data.energy = 2.0
-    key.data.angle = math.radians(25)
-    key.data.color = (1.0, 0.95, 0.88)
+    key.data.energy = GAME["sun_power"]
+    key.data.angle = math.radians(14)            # three.js: point-like sun, but its shadow map is soft at this scale
+    key.data.color = GAME["sun"]
     sc.collection.objects.link(key)
-    key.parent = rig
-    # key from the viewer's upper left, a little in front (rig looks along +Y)
-    d = Vector((0.55, 0.75, -0.75)).normalized()
+    if sun_follows_camera:
+        key.parent = rig
+    # light travels opposite to sun_dir (rig looks along +Y, the figure faces -Y)
+    d = -Vector(GAME["sun_dir"]).normalized()
     key.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
-    fill = bpy.data.objects.new("fill", bpy.data.lights.new("fill", "SUN"))
-    fill.data.energy = 0.5
-    fill.data.angle = math.radians(60)
-    fill.data.color = (1.0, 0.9, 0.85)
-    sc.collection.objects.link(fill)
-    fill.parent = rig
-    d = Vector((-0.7, 0.6, -0.15)).normalized()
-    fill.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
     return rig, cam
 
 

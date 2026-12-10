@@ -1,0 +1,570 @@
+"""Kayla (id `kayla`, 1.58 m), built from the concept sheet art/concept/kayla_turnaround.png.
+
+Blender space: she faces -Y, +X is HER left, Z is up, feet on z = 0. All numbers are metres
+measured off the sheet (583.5 px per metre; floor line y = 946; view centres x = 381 front,
+757 side, 1185 back)."""
+import math
+
+import numpy as np
+
+import bl
+import common
+import rigkit
+import sdf
+import shapes as S
+from sdf import V, both, cut, ellipsoid, grow, halfspace, mirror_x, smax, smin, sweep, union
+
+NAME = "kayla"
+HEIGHT = 1.58
+PPM = 583.5
+H_FINAL = 0.0035
+HC = V(0.0, -0.012, 1.36)       # head centre used for hair directions
+
+# Base colours: sampled from flat-lit areas of the sheet (colors.py), then corrected so that
+# a render with the game's light and tone mapping lands on the sheet's colours.
+COL = {
+    "skin": bl.lin("#F4A868"), "blush": bl.lin("#F08A66"), "hair": bl.lin("#DE9C4E"), "hair_light": bl.lin("#EDB468"),
+    "tie": bl.lin("#5A3828"), "top": bl.lin("#8C6A64"), "denim": bl.lin("#4E5879"), "cuff": bl.lin("#9A9BB2"),
+    "stitch": bl.lin("#5E6889"), "boot": bl.lin("#C98C50"), "sole": bl.lin("#6A4532"), "elastic": bl.lin("#6E4A36"),
+    "button": bl.lin("#D9A070"), "earring": bl.lin("#F3A79A"), "brow": bl.lin("#6A3F27"), "mouth": bl.lin("#9A4A30"),
+    "lip": bl.lin("#EE9068"),
+}
+
+
+# ---------------------------------------------------------------------------------- head
+
+def skull():
+    cranium = ellipsoid((0, -0.012, 1.380), (0.114, 0.145, 0.108))
+    brow = ellipsoid((0, -0.072, 1.395), (0.094, 0.090, 0.072))
+    face = ellipsoid((0, -0.036, 1.300), (0.109, 0.138, 0.122), power=2.3)
+    jaw = ellipsoid((0, -0.076, 1.236), (0.078, 0.104, 0.063), power=2.2)
+    cheeks = mirror_x(ellipsoid((0.056, -0.100, 1.262), (0.053, 0.066, 0.055)))
+    return union(cranium, brow, face, jaw, cheeks, k=0.04)
+
+
+def head_skin():
+    nose = ellipsoid((0, -0.190, 1.279), (0.0265, 0.0280, 0.0215))
+    return union(skull(), nose, k=0.012)
+
+
+def ear():
+    R = sdf.rot_matrix((0, 0, 35))
+    c = V(0.124, 0.002, 1.292)
+    outer = ellipsoid(c, (0.040, 0.020, 0.044), R)
+    dish = ellipsoid(c + R @ V(0.008, -0.020, 0.002), (0.024, 0.014, 0.029), R)
+    return cut(outer, dish, k=0.010)
+
+
+def neck():
+    return sdf.capsule((0, -0.036, 1.05), (0, -0.036, 1.235), 0.052)
+
+
+# hair ------------------------------------------------------------------------------------
+
+def radial_up(p):
+    d = np.asarray(p, dtype=np.float64) - HC
+    return d / (np.linalg.norm(d) + 1e-9)
+
+
+def hairline(table):
+    """Cutter that keeps hair above a line on the head: table = [(azimuth deg, elevation
+    deg)], azimuth 0 = face front, +90 = her left ear, 180 = back (mirrored). Negative = keep."""
+    table = sorted(table)
+    az = np.radians([t[0] for t in table])
+    el = np.radians([t[1] for t in table])
+    hc = HC.astype(np.float32)
+
+    def f(P):
+        q = P - hc
+        a = np.abs(np.arctan2(q[:, 0], -q[:, 1]))
+        r = np.sqrt((q * q).sum(1)) + 1e-9
+        e = np.arcsin(np.clip(q[:, 2] / r, -1, 1))
+        line = np.interp(a, az, el)
+        return ((line - e) * r).astype(np.float32)
+    return f
+
+
+def dome():
+    return ellipsoid((0, -0.004, 1.365), (0.131, 0.154, 0.140))
+
+
+_DOME = dome()
+
+
+def on_dome(az, el, depth=0.0):
+    """Point on the hair dome in the direction (azimuth, elevation in degrees) from HC;
+    azimuth 0 = face front, +90 = her left. depth > 0 sinks it under the surface."""
+    a, e = math.radians(az), math.radians(el)
+    d = np.array([math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)])
+    p, _ok = sdf.ray_surface(_DOME, HC[None], d[None], 0.4)
+    return p[0] - d * depth
+
+
+def pillow(keys, m=8, power=2.0):
+    """A flattened roll lying on the dome. keys: (az, el, half_width, half_thickness,
+    how far it stands proud of the dome at its middle)."""
+    return sweep([(on_dome(az, el, b - proud), a, b) for az, el, a, b, proud in keys], up=radial_up, m=m, cap=1.0, power=power)
+
+
+def edge_path(keys, side=1.0, frac=0.9, m=6):
+    """The line along a pillow (frac of its half width to one side), as points."""
+    pts = np.array([on_dome(az, el) for az, el, *_ in keys])
+    wid = np.array([k[2] for k in keys])
+    c = sdf.catmull(list(pts), m)
+    w = sdf.resample(wid, len(c))
+    t = np.gradient(c, axis=0)
+    t /= np.linalg.norm(t, axis=1)[:, None]
+    n = c - HC
+    n /= np.linalg.norm(n, axis=1)[:, None]
+    s = np.cross(n, t)
+    s /= np.linalg.norm(s, axis=1)[:, None]
+    return c + s * (w * frac * side)[:, None]
+
+
+def hgroove(f, pts, r=0.006, lift=0.003, k=0.006, fade=2, up=radial_up):
+    return S.groove(f, pts, r=r, lift=lift, k=k, fade=fade, up=up)
+
+
+TIE_C = V(0.0, 0.016, 1.502)
+TIE_N = sdf.norm((0.0, 0.50, 0.866))        # the way the ponytail leaves the head
+
+# the rolls of the swept-back half: all run from the hairline to the tie at the crown
+POMP = [(10, 27, 0.034, 0.026, 0.010), (11, 46, 0.045, 0.032, 0.017), (13, 66, 0.043, 0.030, 0.011), (40, 83, 0.028, 0.024, 0.002)]
+TEMPLE = [(50, 15, 0.028, 0.026, 0.008), (56, 35, 0.043, 0.034, 0.018), (67, 56, 0.045, 0.032, 0.015), (96, 72, 0.034, 0.026, 0.005),
+          (150, 80, 0.020, 0.020, 0.0)]
+SIDE = [(77, -7, 0.026, 0.024, 0.008), (85, 13, 0.042, 0.034, 0.023), (99, 35, 0.046, 0.034, 0.021), (121, 56, 0.040, 0.030, 0.012),
+        (152, 73, 0.026, 0.022, 0.002)]
+BACK = [(110, -14, 0.030, 0.026, 0.010), (126, 10, 0.042, 0.032, 0.018), (143, 36, 0.044, 0.032, 0.015), (163, 61, 0.034, 0.026, 0.005)]
+
+
+def hair_cap(detail=True):
+    line = hairline([(0, 25), (12, 28.5), (22, 28), (35, 24), (48, 20), (56, 14), (62, -6), (70, -22), (76, -26), (83, -17),
+                     (92, -11), (100, -14), (110, -26), (130, -40), (180, -48)])
+    cap = lambda P: smax(_DOME(P), line(P), 0.014)
+    rolls = []
+    for keys in (POMP, TEMPLE, SIDE, BACK):
+        r = pillow(keys)
+        rolls += [r, sdf.flip_x(r)]
+    hair = union(cap, *rolls, k=0.008)
+    # the hair is pulled into the tie: a dip round it
+    dip = ellipsoid(TIE_C + TIE_N * 0.012, (0.050, 0.050, 0.022), sdf.frame(z=TIE_N, x=(1, 0, 0)))
+    hair = cut(hair, dip, k=0.02)
+    if detail:
+        for sx in (1, -1):
+            fx = lambda pts: [(p[0] * sx, p[1], p[2]) for p in pts]
+            for keys, fracs in ((POMP, (0.15, 0.62)), (TEMPLE, (-0.25, 0.4)), (SIDE, (-0.3, 0.35)), (BACK, (0.0,))):
+                for fr in fracs:
+                    hair = hgroove(hair, fx(edge_path(keys, 1.0, fr)), r=0.0040, lift=0.0028, k=0.005)
+    return hair
+
+
+def tie():
+    R = sdf.frame(z=TIE_N, x=(1, 0, 0))
+    c = TIE_C.astype(np.float32)
+    Rt = R.astype(np.float32)
+
+    def f(P):
+        q = (P - c) @ Rt
+        r = np.sqrt(q[:, 0] ** 2 + q[:, 1] ** 2)
+        return (np.sqrt((r - 0.031) ** 2 + (q[:, 2] / 1.25) ** 2) - 0.0135).astype(np.float32)
+    return f
+
+
+def tail_up(p):
+    c = np.array([0.0, 0.05, min(p[2], 1.46)])
+    d = np.asarray(p, np.float64) - c
+    d[0] = 0.0
+    return d / (np.linalg.norm(d) + 1e-9)
+
+
+TAIL = [(TIE_C - TIE_N * 0.012, 0.030, 0.030),
+        (TIE_C + TIE_N * 0.030, 0.046, 0.036),
+        ((0.0, 0.072, 1.535), 0.076, 0.041),
+        ((0.0, 0.128, 1.485), 0.090, 0.046),
+        ((0.0, 0.150, 1.390), 0.100, 0.045),
+        ((0.0, 0.166, 1.250), 0.096, 0.046),
+        ((0.008, 0.180, 1.120), 0.080, 0.044),
+        ((0.022, 0.186, 1.020), 0.062, 0.040),
+        ((0.040, 0.170, 0.950), 0.042, 0.030),
+        ((0.046, 0.150, 0.905), 0.010, 0.010)]
+TAIL2 = [((-0.030, 0.165, 1.280), 0.050, 0.035), ((-0.062, 0.182, 1.140), 0.050, 0.038), ((-0.078, 0.186, 1.030), 0.045, 0.036),
+         ((-0.066, 0.168, 0.962), 0.030, 0.026), ((-0.058, 0.150, 0.928), 0.008, 0.008)]
+LOBE = [((0.100, 0.070, 1.335), 0.050, 0.030),
+        ((0.126, 0.088, 1.235), 0.060, 0.036),
+        ((0.150, 0.108, 1.140), 0.068, 0.040),
+        ((0.160, 0.128, 1.050), 0.066, 0.042),
+        ((0.146, 0.138, 0.985), 0.045, 0.034),
+        ((0.115, 0.135, 0.955), 0.010, 0.010)]
+MIDDLE = [((0.0, 0.112, 1.320), 0.085, 0.030), ((0.0, 0.125, 1.180), 0.120, 0.040), ((0.0, 0.132, 1.050), 0.115, 0.040),
+          ((0.0, 0.130, 0.975), 0.060, 0.030)]
+
+
+def hair_fall(detail=True):
+    """The ponytail (up from the tie, over, and down the back) and the loose half (a wide
+    cape from behind the ears to the waist, lying behind the shoulders)."""
+    tail = sweep(TAIL, up=tail_up, m=8, cap=1.0)
+    tail2 = sweep(TAIL2, up=(0, 1, 0), m=8, cap=1.0)
+    lobe = sweep(LOBE, up=(0.45, 0.9, 0.0), m=8, cap=1.0)
+    mid = sweep(MIDDLE, up=(0, 1, 0), m=6, cap=0.8)
+    loose = union(lobe, sdf.flip_x(lobe), mid, k=0.014)
+    f = union(loose, union(tail, tail2, k=0.012), k=0.010)
+    return f
+
+
+# face ------------------------------------------------------------------------------------
+
+EYE = {"c": (0.0557, 1.320), "white_r": (0.0290, 0.0310), "iris_off": (-0.0085, -0.0100), "iris_r": (0.0208, 0.0212),
+       "pupil_r": (0.0112, 0.0118), "pupil_dz": 0.0, "shine_off": (0.0040, 0.0150), "shine_r": 0.0052,
+       "lash_grow": 0.0062, "lash_drop": 0.0050, "lash_side": 0.010, "iris": bl.lin("#5E3520")}
+
+
+def face_parts(skin, h=0.0009):
+    """Eyes, brows, mouth as thin layers on the skin."""
+    out = []
+    for side in (1, -1):
+        out += common.eye_parts(skin, side, EYE["c"], EYE, h)
+        sx = side
+        tag = "L" if side > 0 else "R"
+        b = common.brow("brow." + tag, skin, [(0.026 * sx, 1.3835), (0.040 * sx, 1.3875), (0.057 * sx, 1.3875), (0.074 * sx, 1.381), (0.087 * sx, 1.369)],
+                        [0.0084, 0.0092, 0.0088, 0.0066, 0.0030], thick=0.0030)
+        out.append(("brow." + tag, b, COL["brow"], False))
+    m = common.mouth("mouth", skin, 0.0, 1.2465, 0.047, 0.0150, r=0.0026, curl=0.003)
+    out.append(("mouth", m, COL["mouth"], False))
+    return out
+
+
+def earring():
+    """Her left earring: a ball stud and a teardrop ring, turned 45 degrees so it reads from
+    the front and from the side."""
+    stud_c = V(0.128, -0.022, 1.254)
+    stud = sdf.sphere(stud_c, 0.0105)
+    n = sdf.norm((0.62, -0.78, 0.0))                  # the ring's face
+    u = np.cross((0, 0, 1.0), n)
+    c = (stud_c + V(0.002, -0.003, -0.066)).astype(np.float32)
+    n32, u32 = n.astype(np.float32), u.astype(np.float32)
+
+    def ring(P):
+        q = P - c
+        a, b, w = q @ u32, q[:, 2], q @ n32
+        outer = S.uneven_capsule_2d(a, b, 0.0265, 0.0085, 0.046)
+        hole = S.uneven_capsule_2d(a, b - 0.004, 0.0085, 0.0025, 0.024)
+        d2 = np.maximum(outer, -hole)
+        return smax(d2.astype(np.float32), (np.abs(w) - 0.0058).astype(np.float32), 0.004)
+    return union(stud, ring, k=0.002)
+
+
+# ---------------------------------------------------------------------------------- body
+
+SHOULDER = V(0.152, -0.005, 1.062)
+ELBOW = V(0.228, -0.006, 0.892)
+WRIST = V(0.298, -0.027, 0.727)
+ARM = sdf.norm(WRIST - SHOULDER)
+FORE = sdf.norm(WRIST - ELBOW)
+HAND_C = WRIST + FORE * 0.080 + V(0.0, -0.006, 0.0)
+HIP, KNEE, ANKLE = V(0.092, -0.008, 0.600), V(0.106, 0.004, 0.370), V(0.124, 0.024, 0.115)
+BOOT_X, BOOT_Y, TOE_OUT = 0.126, 0.022, 11.0
+
+
+def torso():
+    """The outside of the ribbed top (the skin is this, a little smaller)."""
+    f = S.stack([(0.790, 0.126, 0.106, -0.040),
+                 (0.842, 0.137, 0.118, -0.043),
+                 (0.900, 0.134, 0.119, -0.0435),
+                 (0.980, 0.135, 0.124, -0.047),
+                 (1.050, 0.131, 0.109, -0.0265),
+                 (1.100, 0.122, 0.089, -0.011),
+                 (1.135, 0.082, 0.066, -0.020)], power=2.5, cap=0.4)
+    bust = ellipsoid((0, -0.103, 0.990), (0.112, 0.082, 0.074))
+    return union(f, bust, k=0.05)
+
+
+def arm():
+    """Her left arm, shoulder cap to wrist (bare)."""
+    return S.limb([(SHOULDER - ARM * 0.012, 0.055, 0.064),
+                   (SHOULDER + (ELBOW - SHOULDER) * 0.45, 0.056, 0.067),
+                   (ELBOW, 0.050, 0.055),
+                   (ELBOW + (WRIST - ELBOW) * 0.55, 0.045, 0.048),
+                   (WRIST + FORE * 0.02, 0.036, 0.041)], cap=0.95, power=2.0)
+
+
+def hand():
+    ax = sdf.norm(HAND_C - WRIST)
+    R = sdf.frame(z=ax, y=(0.35, 1.0, 0.0))      # local x = through the palm, y = across it, z = along
+    palm = ellipsoid(HAND_C, (0.037, 0.058, 0.090), R, power=2.3)
+    wrist = sdf.capsule(WRIST - FORE * 0.01, HAND_C, 0.038, 0.036)
+    t0 = HAND_C + R @ V(-0.012, -0.050, 0.040)
+    t1 = HAND_C + R @ V(-0.024, -0.070, -0.030)
+    thumb = sweep([(t0, 0.021, 0.021), (t1, 0.018, 0.018)], up=(1, 0, 0), m=2, cap=1.0)
+    f = union(union(palm, wrist, k=0.025), thumb, k=0.010)
+    # three finger lines on the outside of the mitten, running round the tips
+    for yy in (-0.022, 0.006, 0.033):
+        pts = [HAND_C + R @ V(0.05 * math.cos(a), yy, -0.095 * math.sin(a) - 0.01) for a in np.linspace(-0.15, 1.75, 8)]
+        f = S.groove(f, pts, r=0.0042, lift=0.0018, k=0.004, fade=2, up=(0, 1, 0))
+    return f
+
+
+def skin_body():
+    core = union(grow(torso(), -0.0045), neck(), k=0.03)
+    a = arm()
+    return union(core, a, sdf.flip_x(a), k=0.018)
+
+
+ARMHOLE = [((0.205, -0.004, 0.880), 0.062, 0.098), ((0.186, -0.004, 1.010), 0.062, 0.098), ((0.166, -0.004, 1.140), 0.062, 0.094),
+           ((0.150, -0.004, 1.240), 0.062, 0.094)]
+
+
+def armhole():
+    return sweep(ARMHOLE, up=(0, 1, 0), m=4, cap=1.0)
+
+
+def neckhole():
+    return ellipsoid((0, -0.046, 1.165), (0.060, 0.086, 0.092))
+
+
+HEM_Z = 0.800
+
+
+def top_f(detail=True):
+    """The sleeveless ribbed top: the torso between the neck hole and the arm holes, with a
+    raised band round each opening, tucked into the jeans."""
+    t = torso()
+    nh, ah = neckhole(), mirror_x(armhole())
+    f = lambda P: smax(smax(t(P), -nh(P), 0.004), -ah(P), 0.004)
+    if detail:
+        tg = grow(t, 0.0030)
+        nband = lambda P: smax(tg(P), (np.abs(nh(P) - 0.0115) - 0.0115).astype(np.float32), 0.004)
+        aband = lambda P: smax(tg(P), (np.abs(ah(P) - 0.0085) - 0.0085).astype(np.float32), 0.004)
+        f0 = f
+        f = lambda P: smin(smin(f0(P), np.maximum(nband(P), -(t(P) + 0.006)), 0.003), np.maximum(aband(P), -(t(P) + 0.006)), 0.003)
+    return both(f, S.above(HEM_Z), k=0.004)
+
+
+def top_solid():
+    t = torso()
+    nh, ah = neckhole(), mirror_x(armhole())
+    return lambda P: np.maximum(np.maximum(t(P), -nh(P)), -ah(P))
+
+
+WAIST_Z = 0.829
+BAND_H = 0.052
+
+
+def jeans_base():
+    hips = S.stack([(0.540, 0.150, 0.104, -0.010),
+                    (0.636, 0.190, 0.126, -0.0085),
+                    (0.700, 0.180, 0.131, -0.008),
+                    (0.775, 0.153, 0.125, -0.027),
+                    (0.850, 0.139, 0.116, -0.043)], power=2.5, cap=0.4)
+    leg = S.limb([((0.098, -0.014, 0.620), 0.094, 0.116),
+                  ((0.097, -0.010, 0.500), 0.088, 0.103),
+                  ((0.103, 0.003, 0.420), 0.082, 0.092),
+                  ((0.114, 0.024, 0.330), 0.083, 0.091),
+                  ((0.122, 0.026, 0.250), 0.082, 0.092),
+                  ((0.124, 0.026, 0.170), 0.078, 0.088)], power=2.3, cap=0.12)
+    f = union(hips, mirror_x(leg), k=0.035)
+    return both(both(f, S.above(0.186), k=0.006), S.below(WAIST_Z), k=0.006)
+
+
+def jeans_f(detail=True):
+    return jeans_base()
+
+
+def cuff():
+    core = S.limb([((0.123, 0.026, 0.150), 0.0905, 0.100), ((0.122, 0.026, 0.290), 0.0905, 0.100)], m=2, power=2.3)
+    ring = lambda P: smax(core(P), S.slab_z(0.180, 0.257)(P), 0.012)
+    hole = S.limb([((0.124, 0.026, 0.120), 0.072, 0.081), ((0.124, 0.026, 0.200), 0.072, 0.081)], m=2, cap=0.6, power=2.3)
+    return cut(ring, hole, k=0.008)
+
+
+def _boot(f):
+    return S.rotz(sdf.moved(f, (BOOT_X, BOOT_Y, 0.0)), TOE_OUT, (BOOT_X, BOOT_Y + 0.02))
+
+
+def boot_hull():
+    heel = ellipsoid((0, 0.040, 0.076), (0.055, 0.060, 0.070))
+    mid = ellipsoid((0, -0.045, 0.066), (0.060, 0.096, 0.058))
+    toe = ellipsoid((0, -0.126, 0.060), (0.063, 0.070, 0.052), power=2.3)
+    shaft = S.limb([((0, 0.012, 0.080), 0.058, 0.066), ((0, 0.006, 0.225), 0.058, 0.066)], m=2, cap=0.3, power=2.2)
+    return union(union(heel, mid, toe, k=0.035), shaft, k=0.03)
+
+
+def boot_upper():
+    return _boot(both(boot_hull(), S.above(0.034), k=0.004))
+
+
+def boot_sole():
+    foot = grow(boot_hull(), 0.008)
+    flat = lambda P: foot(np.stack([P[:, 0], P[:, 1], np.full(len(P), 0.060, np.float32)], 1))
+    slab = lambda P: smax(flat(P), S.slab_z(0.0, 0.040)(P), 0.007)
+    notch = sdf.rbox((0, -0.018, 0.0), (0.2, 0.014, 0.013), 0.005)
+    return _boot(cut(slab, notch, k=0.004))
+
+
+def boot_elastic():
+    hull = boot_hull()
+    reg = S.side_rrect(0.012, 0.150, 0.021, 0.066, 0.016)
+    return _boot(S.layer(hull, reg, 0.0022, sink=0.004, k=0.0015))
+
+
+# ---------------------------------------------------------------------------- the pieces
+
+_F = {}
+
+
+def fields(detail=True):
+    """Every solid shape of the figure as a distance field (made once)."""
+    if not _F:
+        a, hd = arm(), hand()
+        _F.update(
+            skin=head_skin(), ears=mirror_x(ear()), hair=hair_cap(detail), tie=tie(), fall=hair_fall(detail),
+            earrings=mirror_x(earring()), body=skin_body(), hands=mirror_x(hd), top=top_f(detail), top_solid=top_solid(),
+            jeans=jeans_f(detail), cuffs=mirror_x(cuff()), boots=mirror_x(boot_upper()), soles=mirror_x(boot_sole()),
+            elastic=mirror_x(boot_elastic()),
+            torso=union(torso(), neck(), k=0.03), armL=union(a, hd, k=0.01), armR=sdf.flip_x(union(a, hd, k=0.01)))
+    return _F
+
+
+_SHEEN = sdf.norm((-0.45, -0.55, 1.0))
+
+
+def hair_paint(P, N):
+    """Golden blonde with a soft lighter band where the hair faces the light of the sheet."""
+    t = rigkit.smooth(0.45, 0.97, N.astype(np.float64) @ _SHEEN)[:, None]
+    return np.asarray(COL["hair"]) * (1 - t) + np.asarray(COL["hair_light"]) * t
+
+
+PAINT = {k: COL[k] for k in COL}
+PAINT["hair"] = hair_paint
+PAINT.update(white=common.FACE["white"], iris=EYE["iris"], pupil=common.FACE["pupil"], lash=common.FACE["lash"],
+             shine=common.FACE["shine"],
+             face=common.blush_color(COL["skin"], COL["blush"], [(sx * 0.078, -0.150, 1.266) for sx in (-1, 1)],
+                                     (0.027, 0.060, 0.024), 0.80))
+FACE_PAINT = {"eye_white": "white", "eye_iris": "iris", "eye_pupil": "pupil", "eye_shine": "shine", "eye_shine2": "shine",
+              "eye_lash": "lash", "brow": "brow", "mouth": "mouth", "lip": "lip"}
+# how strongly each occlusion field darkens (1 = the standard amount in rigkit.shade)
+AO_GAIN = {"head": 0.85, "body": 1.0, "arm": 1.0}
+
+
+def build_parts(h=H_FINAL, only=None, lod=1.0, detail=True):
+    """Meshes every piece. lod scales the triangle budgets (0 = no decimation)."""
+    F = fields(detail)
+    parts = []
+    T = lambda n: int(n * lod) if lod else None
+    want = lambda tag: only is None or tag in only.split(",")
+
+    def add(name, ob, paint, kind, gloss=False, ao=None):
+        parts.append({"name": name, "ob": ob, "paint": paint, "kind": kind, "gloss": gloss, "ao": ao})
+        return ob
+
+    if want("head"):
+        skin = F["skin"]
+        cover = union(F["hair"], F["fall"])
+        head = bl.radial("head", skin, (0, -0.035, 1.325), n=28, tmax=0.5, focus=(0, -0.40, -0.08))
+        common.refine_near(head, skin, (0, -0.212, 1.279), 0.040, cuts=1)
+        common.drop_hidden(head, cover, 0.008)
+        add("head", head, "face", "head", ao="head")
+        add("ears", bl.volume("ears", F["ears"], (-0.19, -0.05, 1.23), (0.19, 0.06, 1.35), h * 0.6, tris=T(800)), "skin", "head", ao="head")
+        add("hair", bl.volume("hair", F["hair"], (-0.18, -0.19, 1.25), (0.18, 0.18, 1.54), h, tris=T(6000)), "hair", "head", ao="head")
+        add("tie", bl.volume("tie", F["tie"], (-0.06, -0.04, 1.45), (0.06, 0.08, 1.55), h * 0.6, tris=T(500)), "tie", "head", ao="head")
+        add("hairfall", bl.volume("hairfall", F["fall"], (-0.25, -0.04, 0.88), (0.25, 0.26, 1.60), h, tris=T(8000)), "hair", "fall", ao="head")
+        add("earrings", bl.volume("earrings", F["earrings"], (-0.18, -0.07, 1.14), (0.18, 0.02, 1.28), h * 0.4, tris=T(900)), "earring", "head", ao="head")
+        if detail:
+            for name, ob, _col, gloss in face_parts(skin):
+                add(name, ob, FACE_PAINT[name.split(".")[0]], "eye" if name.startswith("eye") else "head", gloss=gloss)
+    if want("body"):
+        body = bl.volume("skin", F["body"], (-0.38, -0.16, 0.70), (0.38, 0.11, 1.26), h, tris=T(4200))
+        common.drop_hidden(body, F["top_solid"], 0.0036)
+        add("skin", body, "skin", "body", ao="body")
+        add("hands", bl.volume("hands", F["hands"], (-0.40, -0.13, 0.53), (0.40, 0.06, 0.76), h * 0.7, tris=T(2600)), "skin", "arm", ao="arm")
+        add("top", bl.volume("top", F["top"], (-0.16, -0.21, 0.79), (0.16, 0.11, 1.16), h, tris=T(4000)), "top", "body", ao="body")
+        add("jeans", bl.volume("jeans", F["jeans"], (-0.21, -0.17, 0.17), (0.21, 0.15, 0.85), h, tris=T(6500)), "denim", "body", ao="body")
+        add("cuffs", bl.volume("cuffs", F["cuffs"], (-0.23, -0.09, 0.16), (0.23, 0.14, 0.27), h, tris=T(1300)), "cuff", "shin", ao="body")
+        add("boots", bl.volume("boots", F["boots"], (-0.24, -0.20, 0.02), (0.24, 0.14, 0.24), h * 0.8, tris=T(2400)), "boot", "boot", ao="body")
+        add("soles", bl.volume("soles", F["soles"], (-0.25, -0.21, -0.01), (0.25, 0.15, 0.06), h * 0.8, tris=T(1400)), "sole", "boot", ao="body")
+        if detail:
+            add("elastic", bl.volume("elastic", F["elastic"], (-0.21, -0.04, 0.07), (0.21, 0.09, 0.23), 0.0012, tris=T(500)), "elastic", "boot")
+    return parts
+
+
+# -------------------------------------------------------------------------------- rig
+# Joint positions in model coordinates (rigkit applies the exact-height fix).
+
+FALL = [V(0.0, 0.100, 1.360), V(0.0, 0.150, 1.240), V(0.0, 0.190, 1.060)]     # head side, nape, middle of the back
+_mx = lambda p: (-p[0], p[1], p[2])
+JOINTS = {
+    "root": (0, 0, 0), "hips": (0, -0.010, 0.700), "spine": (0, -0.020, 0.820), "chest": (0, -0.030, 0.950),
+    "neck": (0, -0.036, 1.125), "head": (0, -0.032, 1.200),
+    "hair.1": tuple(FALL[1]), "hair.2": tuple(FALL[2]),
+    "eye.L": (EYE["c"][0], -0.170, EYE["c"][1]), "eye.R": (-EYE["c"][0], -0.170, EYE["c"][1]),
+    "upper_arm.L": tuple(SHOULDER), "forearm.L": tuple(ELBOW), "hand.L": tuple(WRIST),
+    "upper_arm.R": _mx(SHOULDER), "forearm.R": _mx(ELBOW), "hand.R": _mx(WRIST),
+    "thigh.L": tuple(HIP), "shin.L": tuple(KNEE), "foot.L": tuple(ANKLE),
+    "thigh.R": _mx(HIP), "shin.R": _mx(KNEE), "foot.R": _mx(ANKLE),
+}
+SOCKETS = {
+    "socket_hand_L": ("hand.L", tuple(HAND_C)), "socket_hand_R": ("hand.R", _mx(HAND_C)),
+    "socket_head": ("head", (0.0, -0.010, 1.510)), "socket_back": ("chest", (0.0, 0.110, 1.000)),
+}
+META = {"back_depth": 0.125, "toe_len": 0.19, "heel_len": 0.08, "hand_len": 0.17}
+
+
+def arm_factor(P):
+    """How much each point belongs to her left / right arm (0..1 each): the arm where it
+    stands clear of the trunk. The armpit and the straps stay with the trunk."""
+    F = fields()
+    P32 = P.astype(np.float32)
+    ft = F["torso"](P32).astype(np.float64)
+    out = []
+    for key, sx in (("armL", 1.0), ("armR", -1.0)):
+        fs = F[key](P32).astype(np.float64)
+        a = rigkit.smooth(0.0, 0.034, ft - fs) * (1.0 - rigkit.smooth(0.02, 0.05, fs)) * rigkit.smooth(0.100, 0.130, P[:, 0] * sx)
+        out.append(a)
+    return out
+
+
+def weights(kind, P):
+    rk = rigkit
+    if kind == "head":
+        return rk.rigid(P, "head")
+    if kind in ("eye", "shin"):
+        return rk.by_side(P, kind)
+    if kind == "fall":
+        return rk.chain_w(P, [("head", FALL[0]), ("hair.1", FALL[1]), ("hair.2", FALL[2])], 0.05)
+    if kind == "arm":
+        left = (P[:, 0] > 0).astype(np.float64)
+        return rk.mixw((left, rk.chain_w(P, [("upper_arm.L", SHOULDER), ("forearm.L", ELBOW), ("hand.L", WRIST)], 0.035)),
+                       (1.0 - left, rk.chain_w(P, [("upper_arm.R", _mx(SHOULDER)), ("forearm.R", _mx(ELBOW)), ("hand.R", _mx(WRIST))], 0.035)))
+    if kind == "boot":
+        up = rk.smooth(0.110, 0.160, P[:, 2])
+        return rk.mixw((up, rk.by_side(P, "shin")), (1.0 - up, rk.by_side(P, "foot")))
+    if kind == "body":
+        aL, aR = arm_factor(P)
+        trunk = rk.vchain_w(P, [("hips", 0.0), ("spine", 0.800), ("chest", 0.930), ("neck", 1.130), ("head", 1.205)], 0.035)
+        leg = 1.0 - rk.smooth(0.560, 0.660, P[:, 2])
+        left = rk.smooth(-0.012, 0.012, P[:, 0])
+        legs = rk.mixw((left, rk.chain_w(P, [("thigh.L", HIP), ("shin.L", KNEE)], 0.04)),
+                       (1.0 - left, rk.chain_w(P, [("thigh.R", _mx(HIP)), ("shin.R", _mx(KNEE))], 0.04)))
+        armL = rk.chain_w(P, [("upper_arm.L", SHOULDER), ("forearm.L", ELBOW), ("hand.L", WRIST)], 0.035)
+        armR = rk.chain_w(P, [("upper_arm.R", _mx(SHOULDER)), ("forearm.R", _mx(ELBOW)), ("hand.R", _mx(WRIST))], 0.035)
+        rest = 1.0 - aL - aR
+        return rk.mixw((aL, armL), (aR, armR), (rest * (1.0 - leg), trunk), (rest * leg, legs))
+    raise KeyError(kind)
+
+
+def occluders():
+    """Distance fields that shade each group (see rigkit.occlusion)."""
+    F = fields()
+    mn = lambda *keys: (lambda P: np.minimum.reduce([F[k](P) for k in keys]))
+    ground = lambda P: P[:, 2].astype(np.float32)
+    lower = mn("torso", "jeans", "cuffs", "boots", "soles", "skin")
+    return {
+        "head": mn("skin", "hair", "ears", "fall", "tie", "earrings", "torso"),
+        "body": lambda P: np.minimum(lower(P), ground(P)),
+        "armL": mn("armL"), "armR": mn("armR"),
+    }
+
+
+def build():
+    """Entry point for blender/people/make_person.py: (parts, joints, sockets, meta)."""
+    import types
+    return rigkit.to_lib(types.SimpleNamespace(**globals()))

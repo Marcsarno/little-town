@@ -1,0 +1,22 @@
+== required names from the spec
+  36 required, missing: -  OK
+== flood fill (0.25 m radius person, from (5.2, -4.2))
+  room gym          reachable cells 47228 of 47228 free  OK
+== stand points (>= 0.30 m from every collider, reachable)
+  mat_center                   clear 5.00  reachable True  in gym  OK
+  coach_spot                   clear 4.10  reachable True  in gym  OK
+  photo_spot                   clear 3.20  reachable True  in gym  OK
+  spawn                        clear 0.93  reachable True  in gym  OK
+  bench_dog                    clear 0.49  reachable True  in gym  OK
+  line_up_0                    clear 2.40  reachable True  in gym  OK
+  line_up_1                    clear 2.40  reachable True  in gym  OK
+  line_up_2                    clear 2.40  reachable True  in gym  OK
+  line_up_3                    clear 2.40  reachable True  in gym  OK
+  line_up_4                    clear 2.40  reachable True  in gym  OK
+  line_up_5                    clear 2.40  reachable True  in gym  OK
+  spawn:door                   clear 0.93  reachable True  in gym  OK
+  spawn:coach                  clear 4.10  reachable True  in gym  OK
+  spawn:photo                  clear 3.20  reachable True  in gym  OK
+  door:front                   clear 0.47  reachable False  in gym  FAIL
+== counts: 13 colliders, 1 rooms, 15 stand points
+SOME CHECKS FAIL

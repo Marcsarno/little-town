@@ -1,6 +1,6 @@
 """From the hero builders' meshes to what blender/people/lib wants.
 
-A hero module (arianna.py, lilah.py) makes plain parts: dicts
+The character module (babcia.py) makes plain parts: dicts
     {name, ob, paint, kind, gloss, ao}
   paint  key into the module's PAINT table: linear RGB, or fn(P, N) -> (n, 3) linear RGB
   kind   how it is skinned (the module's weights(kind, P) -> {bone: (n,) array})
@@ -82,10 +82,10 @@ def cache_path(who):
 
 
 def get_parts(mod, h=None, fresh=None):
-    """The module's meshes: rebuilt, or (HEROES_CACHE=1) loaded from the last build."""
+    """The module's meshes: rebuilt, or (BABCIA_CACHE=1) loaded from the last build."""
     who = mod.NAME
     path = cache_path(who)
-    use = os.environ.get("HEROES_CACHE") == "1" if fresh is None else not fresh
+    use = os.environ.get("BABCIA_CACHE") == "1" if fresh is None else not fresh
     if use and os.path.exists(path):
         print("rigkit: %s meshes from cache %s" % (who, path))
         return load_cache(path)
@@ -206,7 +206,7 @@ def shade(col, occ, strength=0.62, floor=0.5, warm=(0.86, 1.0, 1.16)):
 
 # ------------------------------------------------------------------------------- finish
 
-def finish(mod, parts, ao=True):
+def finish(mod, parts, ao=True, fit=True):
     """Paints every part (base colour x soft AO) into the point attribute `Col`, moves the
     figure so the feet stand on z = 0 and scales it to the exact height. Returns the
     per-part numpy data used for the skinning: list of (part, P, N) after scaling."""
@@ -214,6 +214,8 @@ def finish(mod, parts, ao=True):
     zmin = min(float(a[0][:, 2].min()) for a in arrs)
     zmax = max(float(a[0][:, 2].max()) for a in arrs)
     s = mod.HEIGHT / (zmax - zmin)
+    if not fit:                       # a partial build (head only): leave it where it is
+        zmin, s = 0.0, 1.0
     occl = mod.occluders() if ao else {}
     armf = getattr(mod, "arm_factor", None)
     out = []

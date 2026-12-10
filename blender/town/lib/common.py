@@ -88,43 +88,47 @@ def merge(pieces):
 
 
 def _custom_normals(me, angle=50.0):
-    """Face-area weighted normals so big flat faces stay flat next to their bevels."""
+    """Face-area weighted normals so big flat faces stay flat next to their bevels (vectorised)."""
     import numpy as np
     n_poly = len(me.polygons)
+    n_loops = len(me.loops)
+    n_vert = len(me.vertices)
     fn = np.empty(n_poly * 3)
     me.polygons.foreach_get('normal', fn)
     fn = fn.reshape(-1, 3)
     fa = np.empty(n_poly)
     me.polygons.foreach_get('area', fa)
-    n_loops = len(me.loops)
     lv = np.empty(n_loops, dtype=np.int64)
     me.loops.foreach_get('vertex_index', lv)
-    lp = np.empty(n_loops, dtype=np.int64)
-    ls = np.empty(n_poly, dtype=np.int64)
     lt = np.empty(n_poly, dtype=np.int64)
-    me.polygons.foreach_get('loop_start', ls)
     me.polygons.foreach_get('loop_total', lt)
     lp = np.repeat(np.arange(n_poly), lt)
+    # faces per vertex, padded
+    order = np.argsort(lv, kind='stable')
+    deg = np.bincount(lv, minlength=n_vert)
+    maxdeg = int(deg.max()) if n_vert else 1
+    start = np.concatenate([[0], np.cumsum(deg)[:-1]])
+    M = -np.ones((n_vert, maxdeg), dtype=np.int64)
+    rank = np.arange(n_loops) - np.repeat(start, deg)
+    M[lv[order], rank] = lp[order]
     cos_lim = math.cos(math.radians(angle))
-    # for every loop, sum area-weighted normals of faces at its vertex whose normal is close
-    vert_faces = [[] for _ in range(len(me.vertices))]
-    for f, (s, t) in enumerate(zip(ls, lt)):
-        for li in range(s, s + t):
-            vert_faces[lv[li]].append(f)
-    out = np.zeros((n_loops, 3))
-    wfn = fn * fa[:, None]
-    for li in range(n_loops):
-        fs = vert_faces[lv[li]]
-        n0 = fn[lp[li]]
-        if len(fs) == 1:
-            out[li] = n0
-            continue
-        fs = np.array(fs)
-        ok = fn[fs] @ n0 >= cos_lim
-        acc = wfn[fs[ok]].sum(axis=0)
-        L = np.linalg.norm(acc)
-        out[li] = acc / L if L > 1e-12 else n0
-    me.normals_split_custom_set([tuple(v) for v in out])
+    fnp = np.vstack([fn, np.zeros((1, 3))])
+    wfn = np.vstack([fn * fa[:, None], np.zeros((1, 3))])
+    out = np.empty((n_loops, 3))
+    step = 100000
+    for s0 in range(0, n_loops, step):
+        sl = slice(s0, min(n_loops, s0 + step))
+        F = M[lv[sl]]                      # (k, maxdeg)
+        n0 = fn[lp[sl]]                    # (k, 3)
+        dots = np.einsum('kmj,kj->km', fnp[F], n0)
+        ok = (dots >= cos_lim) & (F >= 0)
+        acc = (wfn[F] * ok[..., None]).sum(axis=1)
+        L = np.linalg.norm(acc, axis=1)
+        good = L > 1e-12
+        acc[good] /= L[good][:, None]
+        acc[~good] = n0[~good]
+        out[sl] = acc
+    me.normals_split_custom_set(out.tolist())
 
 
 def make(name, pieces, props=None, origin=(0.0, 0.0, 0.0), register=True):

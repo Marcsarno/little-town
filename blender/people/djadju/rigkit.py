@@ -1,6 +1,6 @@
-"""From the hero builders' meshes to what blender/people/lib wants.
+"""From the builder's meshes to what blender/people/lib wants (copied from the heroes kit).
 
-A hero module (arianna.py, lilah.py) makes plain parts: dicts
+The character module (djadju.py) makes plain parts: dicts
     {name, ob, paint, kind, gloss, ao}
   paint  key into the module's PAINT table: linear RGB, or fn(P, N) -> (n, 3) linear RGB
   kind   how it is skinned (the module's weights(kind, P) -> {bone: (n,) array})
@@ -82,10 +82,10 @@ def cache_path(who):
 
 
 def get_parts(mod, h=None, fresh=None):
-    """The module's meshes: rebuilt, or (HEROES_CACHE=1) loaded from the last build."""
+    """The module's meshes: rebuilt, or (DJADJU_CACHE=1) loaded from the last build."""
     who = mod.NAME
     path = cache_path(who)
-    use = os.environ.get("HEROES_CACHE") == "1" if fresh is None else not fresh
+    use = os.environ.get("DJADJU_CACHE") == "1" if fresh is None else not fresh
     if use and os.path.exists(path):
         print("rigkit: %s meshes from cache %s" % (who, path))
         return load_cache(path)
@@ -213,7 +213,10 @@ def finish(mod, parts, ao=True):
     arrs = [mesh_arrays(p["ob"]) for p in parts]
     zmin = min(float(a[0][:, 2].min()) for a in arrs)
     zmax = max(float(a[0][:, 2].max()) for a in arrs)
-    s = mod.HEIGHT / (zmax - zmin)
+    if getattr(mod, "HEIGHT", None) is None:      # a partial build keeps its modelled size
+        s, zmin = 1.0, 0.0
+    else:
+        s = mod.HEIGHT / (zmax - zmin)
     occl = mod.occluders() if ao else {}
     armf = getattr(mod, "arm_factor", None)
     out = []

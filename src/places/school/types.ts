@@ -58,11 +58,26 @@ export type Kind = 'choice' | 'picture' | 'order' | 'coins';
 /** A fact the validator can recompute on its own (so a template can never mark a wrong answer right). */
 export type Check =
   | { t: 'num'; v: number }                // the right choice's text is this number (other choices are other numbers)
+  | { t: 'expr'; a: number; op: '+' | '-'; b: number }   // the answer is a op b
+  | { t: 'seq'; v: number[]; blank: number } // skip counting: v must step evenly; the answer is v[blank]
   | { t: 'cents'; v: number }              // the right choice is v cents (text "45¢" or a coins picture)
   | { t: 'time'; h: number; m: number }    // the right choice shows / says this time
   | { t: 'cmp'; a: number; b: number }     // choices are > < =
-  | { t: 'abc' }                           // order question: the words are in ABC order
-  | { t: 'parity'; n: number };            // choices "even" / "odd"
+  | { t: 'parity'; n: number }             // choices "even" / "odd"
+  | { t: 'whichParity'; even: boolean }    // exactly one number choice is even (odd)
+  | { t: 'blocks' }                        // answer = the number the blocks picture shows
+  | { t: 'digit'; n: number; place: 1 | 10 | 100; value: boolean }  // the digit (or its value) in that place
+  | { t: 'parts'; h: number; tens: number; ones: number }
+  | { t: 'sum'; v: number[] }
+  | { t: 'len'; which: 'longest' | 'shortest' | 'one' | 'diff' }      // from the lengths picture
+  | { t: 'shape'; s: ShapeName }           // exactly one choice picture is this shape
+  | { t: 'sides'; n: number }              // exactly one choice picture has n sides
+  | { t: 'count'; of: 'sides' | 'corners' } // of the shape picture
+  | { t: 'cut'; n: number }                // exactly one choice picture is cut into n equal parts
+  | { t: 'shaded' }                        // the text answer names the shaded share of the picture
+  | { t: 'graph'; q: 'count' | 'most' | 'fewest' | 'more' | 'total'; a?: string; b?: string }
+  | { t: 'array'; q: 'rows' | 'cols' | 'add' | 'total' }
+  | { t: 'abc' };                          // order question: the words are in ABC order
 
 export interface Question {
   /** Stable id (hand-written: skill + number; templates: skill + their numbers), used for "seen this week". */

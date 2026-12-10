@@ -1,0 +1,41 @@
+{
+ "objects": 50,
+ "meshes": 31,
+ "triangles": 80832,
+ "materials": [
+  "glass",
+  "glow_warm",
+  "vc"
+ ],
+ "file_kb": 3237,
+ "cut": [
+  "cut_south_e",
+  "cut_south_w"
+ ],
+ "stub": [
+  "stub_south_e",
+  "stub_south_w"
+ ],
+ "empties": [
+  "belt_rack",
+  "bench_dog",
+  "bench_seat_0",
+  "bench_seat_1",
+  "bench_seat_2",
+  "bench_seat_3",
+  "bench_seat_4",
+  "bench_seat_5",
+  "coach_spot",
+  "door",
+  "line_up_0",
+  "line_up_1",
+  "line_up_2",
+  "line_up_3",
+  "line_up_4",
+  "line_up_5",
+  "mat_center",
+  "photo_spot",
+  "spawn"
+ ],
+ "poke_count": 6
+}

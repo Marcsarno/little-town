@@ -135,6 +135,20 @@ def main():
             if key in cur and box in res:
                 c = lin([int(cur[key][i:i + 2], 16) for i in (1, 3, 5)])
                 print('    "%s": %s -> %s' % (key, cur[key], hexs(srgb(np.clip(c * np.array(res[box]), 0, 1)))))
+    if "--pic" in sys.argv:
+        from PIL import ImageFont
+        out = sys.argv[sys.argv.index("--pic") + 1]
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 14)
+        keys = [k for k in want if k in got]
+        im = Image.new("RGB", (300, 30 + 26 * len(keys)), (252, 238, 229))
+        d = ImageDraw.Draw(im)
+        d.text((8, 6), "material     sheet    game", fill=(110, 40, 60), font=font)
+        for i, k in enumerate(keys):
+            y = 30 + 26 * i
+            d.text((8, y + 3), k, fill=(110, 40, 60), font=font)
+            d.rectangle([110, y, 190, y + 22], fill=tuple(int(v) for v in want[k]))
+            d.rectangle([200, y, 280, y + 22], fill=tuple(int(v) for v in got[k]))
+        im.save(out)
     json.dump({"sheet": {k: hexs(v) for k, v in want.items()}, "ratio": res}, open(os.path.join(C.SCRATCH, "col", who + ".json"), "w"), indent=1)
 
 
