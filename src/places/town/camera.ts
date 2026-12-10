@@ -8,7 +8,7 @@ import { params } from '../../core/params';
 
 const PITCH = THREE.MathUtils.degToRad(Number(params.raw.get('townpitch')) || 52);
 const FOV = 32;
-const DIST_CAR = Number(params.raw.get('towndist')) || 22;   // m from the look-at point while driving
+const DIST_CAR = Number(params.raw.get('towndist')) || 18;   // m from the look-at point while driving
 const DIST_FOOT = 13;
 const LEAD = 0.75;          // s of velocity lead
 const LEAD_MAX = 4.5;       // m

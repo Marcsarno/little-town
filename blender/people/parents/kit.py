@@ -316,7 +316,7 @@ def _hemisphere(n):
     return np.array(out)
 
 
-def bake_ao(parts, dist=0.16, rays=40, strength=1.25, floor=0.50, smooth_iters=3):
+def bake_ao(parts, dist=0.16, rays=40, strength=1.0, floor=0.58, smooth_iters=3):
     """Soft occlusion per vertex for every part -> {part name: array of factors 0..1}.
     Parts in different motion groups (an arm against the body) never darken each other,
     so the baked shading stays right in every pose."""

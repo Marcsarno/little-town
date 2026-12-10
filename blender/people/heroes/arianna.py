@@ -25,10 +25,10 @@ def H(f):
 # Base colours. Sampled from flat-lit areas of the concept sheet (colors.py), then corrected
 # so that a render with the game's light and tone mapping lands on the sheet's colours.
 COL = {
-    "skin": bl.lin("#FFCB93"), "hair": bl.lin("#A45C36"), "top": bl.lin("#FF8262"),
-    "denim": bl.lin("#6C7098"), "cuff": bl.lin("#ABACC9"), "shoe": bl.lin("#CF5546"),
-    "cream": bl.lin("#FFEDC2"), "gold": bl.lin("#FFCE6B"), "stitch": bl.lin("#96A0BF"),
-    "hair_light": bl.lin("#B46C3C"), "blush": bl.lin("#FF9468"), "brow": bl.lin("#C47440"), "mouth": bl.lin("#B4562A"),
+    "skin": bl.lin("#FFC98B"), "hair": bl.lin("#8C5032"), "top": bl.lin("#FF8666"),
+    "denim": bl.lin("#70769C"), "cuff": bl.lin("#ACACC9"), "shoe": bl.lin("#C75345"),
+    "cream": bl.lin("#FFEDC3"), "gold": bl.lin("#FFD16B"), "stitch": bl.lin("#8E98B0"),
+    "hair_light": bl.lin("#A8643C"), "blush": bl.lin("#FF8C78"), "brow": bl.lin("#CC7A4C"), "mouth": bl.lin("#C4623A"),
 }
 
 
@@ -140,8 +140,8 @@ def groove(f, pts, r=0.006, lift=0.003, k=0.006, fade=2):
 BAND = [(80, 58, 0.046, 0.034, 0.004),
         (44, 52, 0.056, 0.036, 0.010),
         (0, 39, 0.060, 0.040, 0.016),
-        (-44, 16.5, 0.060, 0.042, 0.021),
-        (-76, 1.5, 0.062, 0.043, 0.020),
+        (-44, 18.5, 0.058, 0.042, 0.018),
+        (-76, 3.5, 0.060, 0.043, 0.017),
         (-102, -8, 0.048, 0.037, 0.013),
         (-124, -13, 0.030, 0.030, 0.012),
         (-143, -22, 0.020, 0.024, 0.006)]
@@ -180,15 +180,15 @@ def hair_main():
     hair = union(hair, lock_l, lock_r, k=0.005)
     hair = union(hair, union(nape, gather, k=0.02), k=0.004)
     # grooves: the top edge of the swoop, and the part between the swoop and her left side
-    hair = groove(hair, edge_path(BAND[1:], 1.0, 0.92), r=0.007)
-    hair = groove(hair, [on_dome(a, e) for a, e in ((40, 40), (52, 53), (70, 66), (100, 74), (140, 70))], r=0.006)
+    hair = groove(hair, edge_path(BAND[1:], 1.0, 0.92), r=0.009, lift=0.0025)
+    hair = groove(hair, [on_dome(a, e) for a, e in ((34, 36), (44, 47), (58, 60), (80, 70), (115, 74), (150, 70))], r=0.009, lift=0.0025)
+    hair = groove(hair, [on_dome(178, e) for e in (72, 55, 38, 20, 2, -16, -32)], r=0.0075, lift=0.003)
     # strand lines: two along the swoop, three flowing back over the crown, one on her left
-    hair = groove(hair, edge_path(BAND[1:7], 1.0, 0.30), r=0.0045, lift=0.0030, k=0.005)
-    hair = groove(hair, edge_path(BAND[2:7], -1.0, 0.38), r=0.0040, lift=0.0030, k=0.005)
+    hair = groove(hair, edge_path(BAND[1:7], 1.0, 0.28), r=0.0075, lift=0.0055, k=0.008)
     for az0, az1 in ((-20, -150), (20, 178), (-60, -165)):
         pts = [on_dome(az0 + (az1 - az0) * t, 72 - 62 * t ** 1.3) for t in np.linspace(0.05, 1.0, 9)]
-        hair = groove(hair, pts, r=0.0042, lift=0.0030, k=0.005)
-    hair = groove(hair, edge_path(LEFT, 1.0, 0.10), r=0.0040, lift=0.0030, k=0.005)
+        hair = groove(hair, pts, r=0.0070, lift=0.0052, k=0.008)
+    hair = groove(hair, edge_path(LEFT, 1.0, 0.10), r=0.0070, lift=0.0052, k=0.008)
     return hair
 
 
@@ -209,9 +209,9 @@ def ponytail():
     return tail
 
 
-EYE = {"c": (0.075, 0.9435), "white_r": (0.0350, 0.0315), "iris_off": (-0.0105, 0.0), "iris_r": (0.0245, 0.0295),
-       "pupil_r": (0.0200, 0.0250), "pupil_dz": 0.0, "shine_off": (0.0080, 0.0110), "shine_r": 0.0062,
-       "lash_grow": 0.0060, "lash_drop": 0.0060, "lash_side": 0.012, "iris": bl.lin("#55270F")}
+EYE = {"c": (0.0765, 0.9435), "white_r": (0.0365, 0.0330), "iris_off": (-0.0110, 0.0), "iris_r": (0.0255, 0.0305),
+       "pupil_r": (0.0210, 0.0260), "pupil_dz": 0.0, "shine_off": (0.0080, 0.0115), "shine_r": 0.0064,
+       "lash_grow": 0.0078, "lash_drop": 0.0012, "lash_side": 0.012, "iris": bl.lin("#55270F")}
 
 
 def face_parts(skin, h=0.0009):
@@ -259,6 +259,7 @@ def collar():
     keys = []
     for i in range(9):
         a = 2 * math.pi * i / 8
+        a += math.pi
         keys.append(((0.060 * math.sin(a), -0.012 - 0.055 * math.cos(a), 0.760 - 0.011 * math.cos(a)), 0.0085, 0.0085))
     return sweep(keys, up=(0, 0, 1), m=4, cap=0.01)
 
@@ -442,15 +443,20 @@ _SHEEN = sdf.norm((-0.45, -0.55, 1.0))
 
 def hair_paint(P, N):
     """Chestnut with a soft lighter band where the hair faces the light of the sheet."""
-    t = rigkit.smooth(0.50, 0.97, N.astype(np.float64) @ _SHEEN)[:, None]
+    t = rigkit.smooth(0.42, 0.96, N.astype(np.float64) @ _SHEEN)[:, None]
     return np.asarray(COL["hair"]) * (1 - t) + np.asarray(COL["hair_light"]) * t
 
 
+def skin_fill(N):
+    return (1.0 + 0.42 * np.clip(0.30 - N[:, 2], 0.0, 1.0))[:, None]
+
+
 PAINT["hair"] = hair_paint
+PAINT["skin"] = lambda P, N: np.asarray(COL["skin"]) * skin_fill(N)
 PAINT.update(white=common.FACE["white"], iris=EYE["iris"], pupil=common.FACE["pupil"], lash=common.FACE["lash"],
              shine=common.FACE["shine"],
              face=common.blush_color(COL["skin"], COL["blush"], [(sx * 0.108, -0.150, 0.882) for sx in (-1, 1)],
-                                     (0.056, 0.080, 0.045), 0.85))
+                                     (0.056, 0.080, 0.045), 0.80, extra=lambda P, N, c: c * skin_fill(N)))
 FACE_PAINT = {"eye_white": "white", "eye_iris": "iris", "eye_pupil": "pupil", "eye_shine": "shine", "eye_shine2": "shine",
               "eye_lash": "lash", "brow": "brow", "mouth": "mouth"}
 # how strongly each occlusion field darkens (1 = the standard amount in rigkit.shade)

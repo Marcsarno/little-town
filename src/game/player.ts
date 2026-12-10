@@ -11,6 +11,8 @@ const DEAD = 0.12;
 const ACCEL = 10;          // 1/s: how fast speed follows the stick
 const STRIDE_WALK = 0.42;  // m between footsteps
 const STRIDE_RUN = 0.62;
+const MIN_WALK = 1.0;      // m/s
+const MIN_RUN = 2.4;
 
 export class Player {
   /** While locked (cheering, fading out) the stick is ignored. */
@@ -27,11 +29,15 @@ export class Player {
     return this.actor.object.position;
   }
 
+  /**
+   * How fast she moves. The sidecar speeds only set how fast the clips play (no foot sliding);
+   * she never moves slower than a lively 8-year-old (the first real model's clips are slow).
+   */
   get walkSpeed() {
-    return this.actor.clip('walk').speed ?? 1.15;
+    return Math.max(this.actor.clip('walk').speed ?? 0, MIN_WALK);
   }
   get runSpeed() {
-    return this.actor.clip('run').speed ?? 2.6;
+    return Math.max(this.actor.clip('run').speed ?? 0, MIN_RUN);
   }
 
   /** Speed for a stick push: 0..walk across the first half, walk..run across the second. */

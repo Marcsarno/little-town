@@ -391,3 +391,9 @@ html, body {
 /* outside the home (a place is open): only the star / squishy / day pills stay */
 #game[data-place] .action, #game[data-place] .jobs-btn, #game[data-place] .card,
 #game[data-place] .note, #game[data-place] .back, #game[data-place] .task, #game[data-place] .hand { display: none; }
+.action[data-kind='out'] {
+  background: linear-gradient(#7fd6e8, #46b3d0);
+  box-shadow: 0 calc(var(--u) * 0.8) 0 #2c8aa6, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(30, 70, 90, 0.3);
+  text-shadow: 0 2px 0 rgba(20, 90, 120, 0.45);
+}
+.card li.outing { border-top: calc(var(--u) * 0.3) dotted #f5c79a; margin-top: calc(var(--u) * 0.5); padding-top: calc(var(--u) * 0.9); }

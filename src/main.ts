@@ -5,10 +5,8 @@ import { Input } from './core/input';
 import { params } from './core/params';
 import { Stage } from './core/stage';
 import { clock } from './core/tween';
-import { save, writeSave } from './core/save';
-import { HomeScene, type SceneContext } from './game/home-scene';
-import type { GameScene } from './game/scene-manager';
-import { loadPlace, placeIds, type PlaceContext } from './places/registry';
+import type { SceneContext } from './game/home-scene';
+import { Router } from './game/router';
 import { SceneManager } from './game/scene-manager';
 import { installHooks } from './hooks';
 import { Hud } from './ui/hud';
@@ -57,33 +55,10 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 
-/** ?place=<id>: open one place on its own. Leaving it banks its stars and opens it again. */
-async function firstScene(): Promise<GameScene> {
-  if (!params.place) return new HomeScene(ctx);
-  const def = await loadPlace(params.place);
-  if (!def) throw new Error(`no place "${params.place}" (there are: ${placeIds().join(', ') || 'none yet'})`);
-  container.dataset.place = def.id;
-  const open = (): GameScene => {
-    let left = false;
-    const pctx: PlaceContext = {
-      ...ctx,
-      opts: {},
-      leave: (result) => {
-        if (left) return;
-        left = true;
-        save.stars += Math.max(0, Math.floor(result.stars || 0));
-        writeSave();
-        (window as unknown as { __placeLeft?: unknown[] }).__placeLeft = [
-          ...((window as unknown as { __placeLeft?: unknown[] }).__placeLeft ?? []), result];
-        void manager.go(open());
-      },
-    };
-    return def.create(pctx);
-  };
-  return open();
-}
+/** Home and the places: one router for the normal game and for ?place=<id> on its own. */
+const router = new Router(ctx, container);
 
-const ready = firstScene().then((s) => manager.go(s)).then(() => {
+const ready = router.first().then((s) => manager.go(s)).then(() => {
   hud.ready();
   draw();
 });
@@ -102,6 +77,7 @@ document.addEventListener('visibilitychange', () => {
 
 installHooks({
   ready,
+  router,
   stage,
   input,
   hud,

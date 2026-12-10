@@ -49,6 +49,8 @@ def make_builder(mod, h, lod, ao_on=True, stats=None):
         zmax, zmin = -1e9, 1e9
         for p in fig.parts:
             me = p["ob"].data
+            if me.validate():
+                print("VALIDATE repaired", p.get("name"))
             p["ob"].matrix_world = Matrix.Identity(4)
             co = np.empty(len(me.vertices) * 3, np.float32)
             me.vertices.foreach_get("co", co)

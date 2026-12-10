@@ -22,6 +22,17 @@ export class Daylight {
     scene.add(this.hemi, s, s.target);
   }
 
+  /** Late afternoon after an outing: a low warm sun and a golden sky. */
+  evening(scene?: THREE.Scene) {
+    this.hemi.color.setHex(0xffd6a8);
+    this.hemi.groundColor.setHex(0x9a7a8a);
+    this.hemi.intensity = 1.35;
+    this.sun.color.setHex(0xffb070);
+    this.sun.intensity = 2.0;
+    this.dir.set(-0.85, 0.55, 0.45).normalize();
+    if (scene) scene.background = new THREE.Color(0xf2c9a8);
+  }
+
   /** Centre the sun (and its shadow box) on a point. */
   follow(p: THREE.Vector3) {
     this.sun.target.position.copy(p);

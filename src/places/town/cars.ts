@@ -144,7 +144,7 @@ function group(name: string, x = 0, y = 0, z = 0, ...kids: THREE.Object3D[]) {
   const g = new THREE.Group();
   g.name = name;
   g.position.set(x, y, z);
-  g.add(...kids);
+  if (kids.length) g.add(...kids);
   return g;
 }
 

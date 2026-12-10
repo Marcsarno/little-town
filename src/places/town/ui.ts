@@ -13,7 +13,10 @@ export class TownUi {
   private picker: HTMLDivElement;
   private where: HTMLDivElement;
   private horn: HTMLButtonElement;
-  private handlers: { pick?: (id: CarId) => void; where?: (id: string | null) => void; horn?: () => void } = {};
+  private action: HTMLButtonElement;
+  /** id of the big action button ('goin', 'backcar') or null when hidden */
+  actionId: string | null = null;
+  private handlers: { pick?: (id: CarId) => void; where?: (id: string | null) => void; horn?: () => void; action?: (id: string) => void } = {};
   selected: string | null = null;
 
   constructor(container: HTMLElement, places: PlaceSpot[]) {
@@ -24,6 +27,7 @@ export class TownUi {
         const l = lookOf(p.id, p.name);
         return `<button data-where="${p.id}" style="--c:${l.color}" aria-label="${p.name}"><i>${l.icon}</i></button>`;
       }).join('')}</div>
+      <button class="pl-town-action" hidden></button>
       <button class="pl-town-horn" hidden aria-label="Horn">${HORN}</button>
       <div class="pl-town-picker" hidden>
         <h2>Pick your car!</h2>
@@ -35,6 +39,7 @@ export class TownUi {
     this.picker = r.querySelector('.pl-town-picker')!;
     this.where = r.querySelector('.pl-town-where')!;
     this.horn = r.querySelector('.pl-town-horn')!;
+    this.action = r.querySelector('.pl-town-action')!;
     const tap = (el: Element, f: () => void) => el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -43,6 +48,7 @@ export class TownUi {
     for (const b of r.querySelectorAll<HTMLButtonElement>('[data-car]')) tap(b, () => this.handlers.pick?.(b.dataset.car as CarId));
     for (const b of r.querySelectorAll<HTMLButtonElement>('[data-where]')) tap(b, () => this.toggleWhere(b.dataset.where!));
     tap(this.horn, () => this.handlers.horn?.());
+    tap(this.action, () => this.press(this.actionId ?? ''));
   }
 
   on<K extends keyof TownUi['handlers']>(k: K, f: NonNullable<TownUi['handlers'][K]>) {
@@ -78,6 +84,29 @@ export class TownUi {
   }
   get driving() {
     return !this.horn.hidden;
+  }
+
+  /** The big button (the HUD's own one is hidden while a place is open). */
+  setAction(id: string | null, icon = '', label = '') {
+    this.actionId = id;
+    this.action.hidden = id === null;
+    if (id) {
+      this.action.dataset.id = id;
+      this.action.innerHTML = `<i>${icon}</i><span>${label}</span>`;
+    }
+  }
+
+  /** Press the big button if it shows this id (also the test hook). */
+  press(id: string) {
+    if (!id || id !== this.actionId) return false;
+    this.handlers.action?.(id);
+    return true;
+  }
+
+  /** Centre of the big button in game px. */
+  actionAt() {
+    const b = this.action;
+    return { x: b.offsetLeft + b.offsetWidth / 2, y: b.offsetTop + b.offsetHeight / 2 };
   }
 
   honk() {

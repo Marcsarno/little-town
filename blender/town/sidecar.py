@@ -10,7 +10,8 @@ from lib import common as C
 import layout as L
 
 R4 = lambda v: round(v, 3)
-CAR_R = 0.6
+CAR_R = 0.8      # the driving code collides the car as a 0.8 m circle (docs/places/town.md)
+WALK_R = 0.25    # walking from park to door in a straight line
 CELL = 0.2
 
 
@@ -23,6 +24,7 @@ def write_json(path):
            'places': [{'id': p['id'], 'name': p['name'], 'door': [R4(v) for v in p['door']], 'park': [R4(v) for v in p['park']],
                        'yaw': R4(p['yaw'])} for p in R.places],
            'spawns': [{'id': s['id'], 'pos': [R4(v) for v in s['pos']], 'yaw': R4(s['yaw'])} for s in R.spawns],
+           'areas': [{'id': a, 'rect': [R4(v) for v in r]} for a, r in R.notes.get('areas', {}).items()],
            'colliders': [], 'pickups': []}
     for c in R.colliders:
         if c[0] == 'box':
@@ -32,7 +34,7 @@ def write_json(path):
             _, cx, cz, r = c
             out['colliders'].append({'t': 'circle', 'x': R4(cx), 'z': R4(cz), 'r': R4(r)})
     for i, (x, z) in enumerate(R.pickups):
-        out['pickups'].append({'id': 'p%02d' % i, 'pos': [R4(x), R4(z)]})
+        out['pickups'].append({'id': 'p%02d' % i, 'pos': [R4(x), R4(z)], 'kind': 'squishy' if i % 3 == 2 else 'star'})
     with open(path, 'w') as f:
         json.dump(out, f, indent=1)
     print('wrote', path)
@@ -129,6 +131,14 @@ def run_checks(report_path):
             flag = 'OK' if d >= 0.5 else 'FAIL'
             ok &= flag == 'OK'
             lines.append('  %-13s %-4s (%7.2f, %6.2f)  clear %5.2f  %s' % (p['id'], kind, x, z, d, flag))
+    lines.append('== straight walk from park to door (every point >= %.2f m from colliders)' % WALK_R)
+    for p in R.places:
+        (ax, az), (bx, bz) = p['park'], p['door']
+        n = max(2, int(math.hypot(bx - ax, bz - az) / 0.1))
+        worst = min(clearance(ax + (bx - ax) * k / n, az + (bz - az) * k / n) for k in range(n + 1))
+        flag = 'OK' if worst >= WALK_R else 'FAIL'
+        ok &= flag == 'OK'
+        lines.append('  %-13s min clear %5.2f  %s' % (p['id'], worst, flag))
     xs, zs, free = free_grid()
     s = R.spawns[0]
     reach = flood(xs, zs, free, *s['pos'])

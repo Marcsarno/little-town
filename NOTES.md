@@ -84,3 +84,10 @@ the spec of the interior model it wants in `docs/places/<id>.md`. Interior model
 dojo, tennis court, squishy shop) are the next round, built from those specs.
 Helpers build to their own folders (`vite build --outDir <scratch>/dist-<id>`), never `dist/`.
 If helpers stop on a usage limit, resume each with SendMessage; they carry on from their logs.
+
+**Usage lesson (Dec 10, 2026):** 22 helpers at once used up a whole usage window in about 15
+minutes and all stopped part-way, with nothing finished. Since then: about six helpers at a
+time, in priority order (Arianna, Marc, Yola, Lilah, the engine, town driving first), and the
+next one in the queue is resumed when one reports. All stopped helpers keep their work on
+disk and are resumed with SendMessage, never restarted from scratch. The boss's private list
+of helper ids and the queue is in the session scratch file AGENTS.txt.

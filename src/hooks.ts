@@ -5,10 +5,13 @@ import { modelStatus } from './core/models';
 import type { Stage } from './core/stage';
 import { HomeScene } from './game/home-scene';
 import type { SceneManager } from './game/scene-manager';
+import type { HomeDoor, Router } from './game/router';
+import type { PlaceResult } from './places/registry';
 import type { Hud } from './ui/hud';
 
 interface Deps {
   ready: Promise<void>;
+  router: Router;
   stage: Stage;
   input: Input;
   hud: Hud;
@@ -70,6 +73,12 @@ export function installHooks(d: Deps) {
     },
     /** Share of Arianna the camera can see (0..1; walls and furniture in the way lower it). */
     visibility: () => home().visibleShare(),
+    /** Where she is: 'home' or a place id, where she came from, the door she went out by. */
+    where: () => ({ at: d.router.state.at, from: d.router.state.from, door: d.router.state.door, left: d.router.state.left.length }),
+    /** Go out by a house door ('front' or 'garage_door'), as the button does; pickCar opens the car picker. */
+    goOut: (door: HomeDoor, pickCar = false) => home().goOut(door, pickCar),
+    /** End the open place as if it called leave({ stars, next }). */
+    leavePlace: (result: PlaceResult) => d.router.leaveCurrent(result),
     /** Every station: spot, room, today's state, whether it is one of today's jobs, provisional / missing parts. */
     stations: () => home().stations.describe(),
     /** Put Arianna next to a station and start it (she walks the last bit); false if it cannot start. */

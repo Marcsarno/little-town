@@ -17,12 +17,14 @@ export interface SaveData {
   plants: number[];         // growth stage 0..2 of each garden plant (station "water")
   wateredDay: number;       // the day the plants were last watered (0 = never)
   jobsBonusToday: boolean;  // today's three little jobs all done and the bonus given
+  visitedToday: string[];   // places visited today (the day card ticks the outing)
+  outingDoneToday: boolean; // she went out and came home today: evening light, good night offered
   places: Record<string, Record<string, unknown>>; // one free-form slice per place (see placeSave)
 }
 
 const fresh = (): SaveData => ({
   day: 1, stars: 0, squishies: 0, elfFoundToday: false, squishiesToday: [],
-  stationsToday: [], stationTotals: {}, plants: new Array(PLANTS).fill(0), wateredDay: 0, jobsBonusToday: false, places: {},
+  stationsToday: [], stationTotals: {}, plants: new Array(PLANTS).fill(0), wateredDay: 0, jobsBonusToday: false, visitedToday: [], outingDoneToday: false, places: {},
 });
 
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []);
@@ -46,6 +48,8 @@ function read(): SaveData {
       d.plants = d.plants.map((_, i) => Math.min(2, count(raw.plants[i]) ?? 0));
     d.wateredDay = count(raw.wateredDay) ?? 0;
     d.jobsBonusToday = raw.jobsBonusToday === true;
+    d.visitedToday = strings(raw.visitedToday);
+    d.outingDoneToday = raw.outingDoneToday === true;
     if (raw.places && typeof raw.places === 'object' && !Array.isArray(raw.places))
       for (const [k, v] of Object.entries(raw.places)) if (v && typeof v === 'object' && !Array.isArray(v)) d.places[k] = v as Record<string, unknown>;
     return d;
@@ -61,6 +65,8 @@ function clearToday() {
   save.squishiesToday = [];
   save.stationsToday = [];
   save.jobsBonusToday = false;
+  save.visitedToday = [];
+  save.outingDoneToday = false;
 }
 
 if (params.day !== null && params.day >= 1 && params.day !== save.day) {

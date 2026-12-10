@@ -12,6 +12,7 @@ import { seeded } from '../core/rng';
 import { nextDay, save, writeSave } from '../core/save';
 import type { Stage } from '../core/stage';
 import type { Hud } from '../ui/hud';
+import { PLACE_ICON, type HomeDoor, type Router } from './router';
 import { Actor } from './actor';
 import { Baxter } from './baxter';
 import { makeArianna, makeBaxter, makeGumdrop } from './cast';
@@ -31,6 +32,7 @@ import { Wobbler } from './wobble';
 const FIND_RADIUS = 1.3;
 const BED_RADIUS = 1.6;
 const PICKUP_RADIUS = 0.5;
+const DOOR_RADIUS = 1.1;
 const HINT_SOFT = 25;
 const HINT_STRONG = 45;
 
@@ -68,7 +70,17 @@ export class HomeScene implements GameScene {
   stations!: StationSystem;
   occluders!: Occluders;
 
-  constructor(private ctx: SceneContext) {}
+  private router: Router | null;
+  private arriveAt: HomeDoor | null;
+  /** Whether the town exists (the doors offer "Go out"). */
+  private townOk = false;
+  private outing: { id: string; icon: string; label: string } | null = null;
+  private doorNear: HomeDoor | null = null;
+
+  constructor(private ctx: SceneContext, opts: { router?: Router | null; arriveAt?: HomeDoor | null } = {}) {
+    this.router = opts.router ?? null;
+    this.arriveAt = opts.arriveAt ?? null;
+  }
 
   async load() {
     const [houseAsset, houseJson, girl, elf, dog] = await Promise.all([
@@ -114,6 +126,23 @@ export class HomeScene implements GameScene {
     if (params.debug) this.scene.add(buildDebugOverlay(this.data));
     if (params.top) this.topRect = bounds;
     this.setUpDay();
+    await this.planOuting();
+    if (save.outingDoneToday) this.light.evening(this.scene);
+  }
+
+  /** Today's outing on the day card: school on weekdays, else the places in turn (only places that exist). */
+  private async planOuting() {
+    if (!this.router) return;
+    const all = await this.router.available();
+    this.townOk = all.some((d) => d.id === 'town');
+    const visits = all.filter((d) => d.id !== 'town' && d.id !== 'home');
+    const weekday = (save.day - 1) % 7 < 5;
+    const school = visits.find((d) => d.id === 'school');
+    const pick = weekday && school ? school : visits.filter((d) => d.id !== 'school' || !weekday)[(save.day - 1) % Math.max(1, visits.length)] ?? null;
+    if (pick) this.outing = { id: pick.id, icon: PLACE_ICON[pick.id] ?? '⭐', label: `Go to ${pick.title}` };
+    else if (this.townOk) this.outing = { id: 'town', icon: PLACE_ICON.town, label: 'Drive around town' };
+    this.stations.outing = this.outing;
+    this.stations.refreshJobs();
   }
 
   get camera() {
@@ -137,9 +166,16 @@ export class HomeScene implements GameScene {
   private setUpDay() {
     const d = this.data;
     const [bx, , bz, byaw] = d.spawns.bed;
-    this.player.place(bx, bz, byaw);
-    const dogAt = d.spawns.dog_bed ?? [bx + 1, 0, bz, 0];
-    this.baxter.place(dogAt[0], dogAt[2], dogAt[3]);
+    const door = this.arriveAt ? (this.arriveAt === 'garage_door' ? d.spawns.garage : d.spawns.front_door) : null;
+    if (door) {
+      // home from an outing: in at the door she went out by, Baxter right behind her
+      this.player.place(door[0], door[2], door[3]);
+      this.baxter.place(door[0] + 0.7, door[2], door[3]);
+    } else {
+      this.player.place(bx, bz, byaw);
+      const dogAt = d.spawns.dog_bed ?? [bx + 1, 0, bz, 0];
+      this.baxter.place(dogAt[0], dogAt[2], dogAt[3]);
+    }
 
     this.spot = (params.elf && d.elfSpots.find((s) => s.id === params.elf)) || elfSpotForDay(d.elfSpots, save.day);
     this.elf.object.position.set(...this.spot.pos);
@@ -169,6 +205,7 @@ export class HomeScene implements GameScene {
       if (st && !this.leaving) void this.stations.start(st.id);
     });
     this.ctx.hud.on('back', () => this.stations.back());
+    this.ctx.hud.on('out', () => { if (this.doorNear) void this.goOut(this.doorNear); });
     this.follow.snap(this.player.pos);
     this.light.follow(this.follow.target);
     this.refreshHud();
@@ -258,7 +295,7 @@ export class HomeScene implements GameScene {
   }
 
   async goodNight() {
-    if (!this.found || this.leaving) return;
+    if (!(this.found || save.outingDoneToday) || this.leaving) return;
     this.leaving = true;
     this.player.locked = true;
     this.ctx.hud.setAction(null);
@@ -266,7 +303,31 @@ export class HomeScene implements GameScene {
     const dogBed = this.data.spawns.dog_bed;
     if (dogBed) void this.baxter.actor.moveTo(dogBed[0], dogBed[2], 1.2, this.world);
     nextDay();
-    await this.ctx.switchTo(new HomeScene(this.ctx));
+    await this.ctx.switchTo(new HomeScene(this.ctx, { router: this.router }));
+  }
+
+  // ------------------------------------------------------------------ going out
+  /** The house door (to the town) she is standing at, if any. */
+  private nearDoor(): HomeDoor | null {
+    if (!this.townOk || !this.router) return null;
+    const p = this.player.pos;
+    for (const d of this.data.doors ?? []) {
+      if (d.to !== 'town') continue;
+      if (Math.hypot(p.x - d.pos[0], p.z - d.pos[1]) < DOOR_RADIUS) return d.id === 'garage_door' || d.id.startsWith('garage') ? 'garage_door' : 'front';
+    }
+    return null;
+  }
+
+  /** Out by a door (the garage door drives out; pickCar opens the car picker). */
+  async goOut(door: HomeDoor, pickCar = false) {
+    if (!this.router || this.leaving || this.stations.busy || !this.townOk) return false;
+    this.leaving = true;
+    this.player.locked = true;
+    this.ctx.hud.setAction(null);
+    audio.sparkle(0.08);
+    const ok = await this.router.goOut(door, pickCar ? { pickCar: true } : {});
+    if (!ok) { this.leaving = false; this.player.locked = false; }
+    return ok;
   }
 
   // ------------------------------------------------------------------ taps
@@ -296,6 +357,11 @@ export class HomeScene implements GameScene {
       audio.pop(1.6);
       return;
     }
+    if (findProp(hit.object, 'car_spot') && this.townOk) {
+      // the car bay in the garage: choose a car and drive out
+      void this.goOut('garage_door', true);
+      return;
+    }
     const poke = findProp(hit.object, 'poke');
     if (poke) {
       this.wobbler.poke(poke);
@@ -320,8 +386,11 @@ export class HomeScene implements GameScene {
     const station = this.stations.nearStation(this.player.pos);
     if (this.leaving || this.stations.busy) hud.setAction(null);
     else if (!this.found && this.elfDistance() < FIND_RADIUS) hud.setAction('found');
-    else if (this.found && this.nearBed()) hud.setAction('goodnight');
-    else if (station) {
+    else if ((this.found || save.outingDoneToday) && this.nearBed()) hud.setAction('goodnight');
+    else if ((this.doorNear = this.nearDoor())) {
+      const drive = this.doorNear === 'garage_door';
+      hud.setAction('out', { icon: drive ? '🚗' : '🚪', label: drive ? 'Drive out' : 'Go out', kind: 'out' });
+    } else if (station) {
       hud.setAction('station', this.stations.look(station));
     } else hud.setAction(null);
 
@@ -413,6 +482,9 @@ export class HomeScene implements GameScene {
       camera: { x: r3(c.x), y: r3(c.y), z: r3(c.z) },
       action: this.ctx.hud.currentAction,
       stations: this.stations.snapshot(),
+      outing: this.outing ? { ...this.outing, done: save.visitedToday.includes(this.outing.id) } : null,
+      evening: save.outingDoneToday,
+      door: this.doorNear,
       faded: this.occluders.faded,
       note: this.ctx.hud.noteText,
     };

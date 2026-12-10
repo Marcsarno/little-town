@@ -25,12 +25,24 @@ BOXES = {
         "blush": ("front", 0.110, 0.880, 0.010), "stitch": ("back", 0.079, 0.405, 0.003),
         "ear_in": ("front", 0.178, 0.900, 0.005),
     },
-    "lilah": {},
+    "lilah": {
+        "skin": ("front", 0.020, 0.660, 0.008), "skin2": ("front", 0.0, 0.468, 0.006), "hand": ("front", -0.190, 0.272, 0.008),
+        "leg": ("front", 0.062, 0.135, 0.007), "ear": ("front", 0.166, 0.520, 0.004), "blush": ("front", 0.0865, 0.514, 0.008),
+        "hair": ("front", -0.060, 0.700, 0.010), "hair2": ("back", 0.0, 0.600, 0.020), "pony": ("back", 0.170, 0.700, 0.012),
+        "band": ("front", 0.071, 0.737, 0.004),
+        "top": ("front", 0.0, 0.395, 0.005), "top2": ("front", 0.135, 0.330, 0.007), "top3": ("back", 0.0, 0.390, 0.008),
+        "lilac": ("front", 0.0, 0.345, 0.006), "lilac2": ("front", -0.080, 0.215, 0.008), "lilac3": ("back", 0.0, 0.290, 0.015),
+        "cuff": ("front", 0.070, 0.175, 0.006), "button": ("front", 0.058, 0.358, 0.006),
+        "petal": ("front", 0.003, 0.314, 0.003), "centre": ("front", 0.003, 0.2925, 0.003),
+        "sock": ("front", 0.070, 0.100, 0.007), "shoe": ("front", 0.092, 0.030, 0.006), "shoe2": ("side", -0.105, 0.030, 0.006),
+        "sole": ("side", -0.020, 0.008, 0.003),
+    },
 }
 TINY = {  # dark details: the darkest-ish pixels of a box
     "arianna": {"iris": ("front", 0.066, 0.930, 0.010), "brow": ("front", 0.085, 1.030, 0.008),
                 "mouth": ("front", 0.0, 0.846, 0.008), "lash": ("front", 0.075, 0.962, 0.012)},
-    "lilah": {},
+    "lilah": {"iris": ("front", 0.055, 0.566, 0.008), "brow": ("front", 0.070, 0.639, 0.004),
+              "mouth": ("front", 0.0, 0.4906, 0.004), "lash": ("front", 0.065, 0.596, 0.006)},
 }
 
 
@@ -77,12 +89,12 @@ def sample(img, who, ppm, boxes, tiny, mark=None, off=(0, 0), scale=1.0):
 def main():
     who = sys.argv[1]
     tag = sys.argv[2] if len(sys.argv) > 2 else None
-    ppm = C.PPM[who] if hasattr(C, "PPM") else 416.0
+    ppm = C.SHEET[who]["ppm"]
     sheet = Image.open(C.CONCEPT).convert("RGB")
     mark = sheet.copy()
     want = sample(sheet, who, ppm, BOXES[who], TINY[who], mark)
     os.makedirs(os.path.join(C.SCRATCH, "col"), exist_ok=True)
-    row = 0 if who == "arianna" else 512
+    row = 0 if who == "arianna" else 500
     mark.crop((250, row, 1320, row + 512)).resize((2140, 1024), Image.LANCZOS).save(os.path.join(C.SCRATCH, "col", who + "_boxes.png"))
     got = {}
     if tag:

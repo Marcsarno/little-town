@@ -49,12 +49,27 @@ def main():
     t0 = time.time()
     bl.reset()
     mod = importlib.import_module(who)
-    fig = mod.build(h=h, only=arg("--only"), lod=float(arg("--lod", "1")))
+    fig = mod.build(h=h, only=arg("--only"), lod=float(arg("--lod", "1")), detail=int(arg("--detail", "1")))
     print("BUILT %s: %d parts, %d tris, %.1fs" % (who, len(fig.parts), fig.tris(), time.time() - t0))
     for p in fig.parts:
         print("   %-16s %6d tris" % (p["name"], bl.tri_count(p["ob"])))
     out = os.path.join(bl.SCRATCH, "out")
     os.makedirs(out, exist_ok=True)
+    if arg("--ao", "0") == "1":         # the same baked occlusion as the exported model
+        import numpy as np
+        import kit as K
+        ao = K.bake_ao(fig.parts)
+        tint = np.array([0.55, 0.36, 0.30])
+        for p in fig.parts:
+            me = p["ob"].data
+            col = np.empty(len(me.vertices) * 4, np.float32)
+            me.color_attributes["Col"].data.foreach_get("color", col)
+            col = col.reshape(-1, 4)
+            a = ao[p["name"]][:, None]
+            col[:, :3] = col[:, :3] * (a + (1.0 - a) * tint * 0.35)
+            me.color_attributes["Col"].data.foreach_set("color", col.reshape(-1))
+            me.update()
+        print("AO baked %.1fs" % (time.time() - t0))
     if arg("--blend"):
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "%s_%s.blend" % (who, tag)))
     if views != ["none"]:
@@ -72,6 +87,13 @@ def main():
             views = []
         for v in views:
             turn_head(fig, mod, yaw if v == "front" else 0.0)
+            sh = getattr(mod, "FRONT_SHEAR", None)
+            if sh:                      # the sheet's front drawing leans a little: x += x0 + k * z
+                M = Matrix.Identity(4)
+                if v == "front" and arg("--lean", "1") == "1":
+                    M[0][2], M[0][3] = sh[1], sh[0]
+                for p in fig.parts:
+                    p["ob"].matrix_world = M
             bl.shot(rc[0], rc[1], v, os.path.join(out, "%s_%s_%s.png" % (who, tag, v)), mod.PPM * k,
                     (int(W * k), int(H * k)), floor_px=int(20 * k), cam_h=0.5 * mod.HEIGHT)
     print("DONE %.1fs" % (time.time() - t0))

@@ -58,12 +58,11 @@ if '--massing' in argv:
     import massing
     massing.build()
 else:
-    import block_nw, block_ne, block_sw, block_se, edge
-    mods = {'nw': block_nw, 'ne': block_ne, 'sw': block_sw, 'se': block_se, 'edge': edge}
+    import importlib
     for b in ALL:
         if b in BLOCKS:
             t = time.time()
-            mods[b].build()
+            importlib.import_module('edge' if b == 'edge' else 'block_' + b).build()
             print('block %s queued in %.1fs' % (b, time.time() - t))
 roads.build()
 if 'edge' in BLOCKS and '--massing' not in argv:
@@ -90,7 +89,7 @@ sidecar.run_checks(os.path.join(REV, 'checks.txt') if FULL else os.path.join(SCR
 
 if WHICH is None or WHICH:
     t = time.time()
-    review.render_all(REV, WHICH, prefix=PREFIX, samples=SAMPLES, scale=SCALE)
+    review.render_all(REV if (FULL or PREFIX == '_pass1') else SCRATCH, WHICH, prefix=PREFIX, samples=SAMPLES, scale=SCALE)
     print('renders in %.1fs' % (time.time() - t))
     if (WHICH is None or 'plan' in WHICH) and not PREFIX:
         subprocess.run(['python3', os.path.join(HERE, 'overlay.py'), JSN], check=False)

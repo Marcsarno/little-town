@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-10T21:45:16Z",
+ "updated": "2026-12-10T22:20:13Z",
  "streams": [
   {
    "id": "plan",
@@ -11,8 +11,8 @@
    "id": "heroes",
    "name": "Arianna and Lilah",
    "color": "accent",
-   "state": "building",
-   "note": "Arianna: body and clothes are close to your sheet, the face is being fixed next (eyes, cheeks, hair swoop). Lilah now has her own helper so both move at once."
+   "state": "review",
+   "note": "Arianna is in the game: six passes done, colours matched to your sheet. A polish pass is open (cheeks, eye whites). Lilah is being built."
   },
   {
    "id": "family",
@@ -25,8 +25,8 @@
    "id": "people",
    "name": "Grandparents and friends",
    "color": "accent",
-   "state": "building",
-   "note": "Your five new sheets arrived: Djadju, Babcia, Kayla, Harper and Chris. One helper per person, each built from its sheet in passes."
+   "state": "waiting",
+   "note": "Sheets are in and each person has a first block-out. They are queued behind the family so the usage allowance lasts."
   },
   {
    "id": "baxter",
@@ -47,14 +47,14 @@
    "name": "The game itself",
    "color": "ink",
    "state": "building",
-   "note": "New title, camera and colour are on the play link. Now: the 13 things to do at home, the \"today's little jobs\" card, and the day loop that links home and town."
+   "note": "The 13 things to do at home and the jobs card are done and tested. Now: going out of the front door into town and coming home again."
   },
   {
    "id": "town",
    "name": "The town and places",
    "color": "sage",
    "state": "building",
-   "note": "Started: the open town map, the three kid cars, the squishy set, and the first playable versions of driving, school, jiu-jitsu, tennis and the squishy shop."
+   "note": "Driving works on a stand-in town. Being built or queued: the real town model, the three cars, school, jiu-jitsu, tennis, the squishy shop."
   }
  ],
  "asks": [
@@ -94,6 +94,12 @@
    "name": "Gumdrop (version 1)",
    "note": "Try his hiding poses",
    "src": "models/gumdrop.json"
+  },
+  {
+   "id": "arianna",
+   "name": "Arianna",
+   "note": "From your sheet, six passes. Drag to turn; the buttons play her movements.",
+   "src": "models/arianna.json"
   }
  ],
  "entries": [
@@ -707,6 +713,145 @@
      "w": 960,
      "h": 540,
      "caption": "The garden bed"
+    }
+   ]
+  },
+  {
+   "n": 23,
+   "at": "2026-12-10T22:14:58Z",
+   "stream": "heroes",
+   "kind": "render",
+   "title": "Arianna is in the game",
+   "text": [
+    "Arianna went through all six passes: outline, face and hair, clothes, colours sampled from your sheet, movement, and a check from the game camera. Her model is now in the game folder, so the stand-in figure is gone.",
+    "Honest list of what still differs from your sheet: her cheeks could be a little wider, the whites of her eyes show more than in the drawing, and there is a shadow line under her jaw. Those are for a polish pass; tell me what bothers you most."
+   ],
+   "images": [
+    {
+     "src": "img/023-arianna-is-in-the-game-1.jpg",
+     "w": 1800,
+     "h": 531,
+     "caption": "Your sheet (left) and the game model (right), front, side and back",
+     "lapse": "arianna"
+    },
+    {
+     "src": "img/023-arianna-is-in-the-game-2.jpg",
+     "w": 1800,
+     "h": 337,
+     "caption": "Her head up close"
+    },
+    {
+     "src": "img/023-arianna-is-in-the-game-3.jpg",
+     "w": 1800,
+     "h": 519,
+     "caption": "Earlier: pass 3, before the colours were matched"
+    },
+    {
+     "src": "img/023-arianna-is-in-the-game-4.jpg",
+     "w": 1800,
+     "h": 1234,
+     "caption": "Her movements"
+    }
+   ]
+  },
+  {
+   "n": 24,
+   "at": "2026-12-10T22:14:58Z",
+   "stream": "engine",
+   "kind": "screenshot",
+   "title": "13 things to do at home",
+   "text": [
+    "Every room now has something to do: make pancakes, wash up, feed Baxter, make the bed, tidy the toys, brush teeth, give Baxter a bath, mop paw prints, decorate the tree, play the piano, water the plants, ride the tree swing, play fetch. She walks up, a button appears, the camera moves in close, and she taps, rubs, swipes or holds. Nothing can go wrong; each one gives a star once a day.",
+    "A little card suggests three jobs each morning, with a bonus for doing all three. Furniture and walls that would hide her now fade out of the way. Checked by me: a fresh build and all 13 automatic tests, including real touch gestures in landscape and on an upright phone."
+   ],
+   "images": [
+    {
+     "src": "img/024-13-things-to-do-at-home-1.jpg",
+     "w": 1800,
+     "h": 555,
+     "caption": "The activities, close up",
+     "lapse": "game"
+    },
+    {
+     "src": "img/024-13-things-to-do-at-home-2.jpg",
+     "w": 1800,
+     "h": 832,
+     "caption": "More of them"
+    },
+    {
+     "src": "img/024-13-things-to-do-at-home-3.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "Today's little jobs"
+    }
+   ]
+  },
+  {
+   "n": 25,
+   "at": "2026-12-10T22:14:58Z",
+   "stream": "town",
+   "kind": "screenshot",
+   "title": "First drive around town",
+   "text": [
+    "The driving works on a stand-in town made of simple shapes, while the real town model is being built. She pushes the joystick where she wants to go and the car rolls that way; she cannot crash or get stuck. Each place has a glowing ring to park in and a 'Go in' button, the park can be walked on foot with Baxter, and a row of pictures shows the way with arrows on the road.",
+    "Checked by the helper's 24 tests (driving to all six places, pushing the car at every obstacle, an upright phone); I looked at the screenshots. The cars shown are stand-ins until the three real kid cars arrive."
+   ],
+   "images": [
+    {
+     "src": "img/025-first-drive-around-town-1.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "Arianna in the stand-in Jeep on her driveway",
+     "lapse": "town"
+    },
+    {
+     "src": "img/025-first-drive-around-town-2.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "Choosing a car"
+    },
+    {
+     "src": "img/025-first-drive-around-town-3.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "Arrows show the way"
+    },
+    {
+     "src": "img/025-first-drive-around-town-4.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "On foot in the park"
+    },
+    {
+     "src": "img/025-first-drive-around-town-5.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "Arriving at school"
+    }
+   ]
+  },
+  {
+   "n": 26,
+   "at": "2026-12-10T22:20:13Z",
+   "stream": "heroes",
+   "kind": "screenshot",
+   "title": "Arianna in her house, and one thing to fix",
+   "text": [
+    "Here she is in the real game. From the game's camera, which looks down from above, her hair swoop and eyebrows cover the top of her eyes, so she looks cross instead of sweet. That is the wrong feeling for her, so a polish pass is under way: softer, higher eyebrows, eyes clear of the hair, a smile that shows from above, and her chin lifted a little toward the camera."
+   ],
+   "images": [
+    {
+     "src": "img/026-arianna-in-her-house-and-one-thi-1.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "In the living room",
+     "lapse": "game"
+    },
+    {
+     "src": "img/026-arianna-in-her-house-and-one-thi-2.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "In the backyard with Baxter"
     }
    ]
   }

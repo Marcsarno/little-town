@@ -140,12 +140,16 @@ def road_surface():
     cells = []
     shr = 1.2
     inners = [(a + shr, b + shr, c - shr, d - shr) for (a, b, c, d) in L.BLOCKS.values()]
-    for i in range(int(x1 - x0)):
-        for j in range(int(z1 - z0)):
-            cx, cz = x0 + i, z0 + j
-            if any(a <= cx and cx + 1 <= c and b <= cz and cz + 1 <= d for (a, b, c, d) in inners):
+    st = 1.5
+    for i in range(int((x1 - x0) / st) + 1):
+        for j in range(int((z1 - z0) / st) + 1):
+            cx, cz = x0 + i * st, z0 + j * st
+            ex, ez = min(cx + st, x1), min(cz + st, z1)
+            if ex <= cx or ez <= cz:
                 continue
-            cells.append((cx, cz, cx + 1, cz + 1))
+            if any(a <= cx and ex <= c and b <= cz and ez <= d for (a, b, c, d) in inners):
+                continue
+            cells.append((cx, cz, ex, ez))
 
     def col(cx, cz):
         n = noise.noise(Vector((cx * 0.21, cz * 0.21, 0.5)))
@@ -224,14 +228,14 @@ def sidewalks():
     gaps = [(a - 0.1, b - 0.1, c + 0.1, d + 0.1) for (a, b, c, d) in C.R.drives]
     for name, rect in L.BLOCKS.items():
         pcs.append(ring_mesh(rect, L.KERB_R, L.WALK, L.H_WALK))
-        path = rrect_path(rect, L.KERB_R, step=0.5)
+        path = rrect_path(rect, L.KERB_R, step=1.0, nc=8)
         runs, closed = split_by_gaps(path, gaps)
         for run in runs:
             pcs.append(kerb(run, closed=closed))
     # outside of the ring
     x0, z0, x1, z1 = L.OUTER
-    pcs.append(ring_mesh(L.OUTER, L.OUT_R, L.WALK, L.H_WALK, outward=True, nc=18))
-    pcs.append(kerb(rrect_path(L.OUTER, L.OUT_R, step=0.5, nc=18), closed=True))
+    pcs.append(ring_mesh(L.OUTER, L.OUT_R, L.WALK, L.H_WALK, outward=True, nc=16))
+    pcs.append(kerb(rrect_path(L.OUTER, L.OUT_R, step=2.0, nc=16), closed=True))
     return pcs
 
 

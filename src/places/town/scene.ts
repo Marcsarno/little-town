@@ -1,0 +1,789 @@
+// The town: Arianna drives her kid car around one open map and visits places (docs/places/town.md).
+import * as THREE from 'three';
+import { audio } from '../../core/audio';
+import { Daylight } from '../../core/lights';
+import { cloneModel, loadJson, loadModel, modelStatus } from '../../core/models';
+import { seeded } from '../../core/rng';
+import { placeSave, save, writeSave } from '../../core/save';
+import { tween } from '../../core/tween';
+import type { Actor } from '../../game/actor';
+import { Baxter } from '../../game/baxter';
+import { makeArianna, makeBaxter } from '../../game/cast';
+import { World } from '../../game/collision';
+import { Fx } from '../../game/fx';
+import type { Collider } from '../../game/house-data';
+import { Player } from '../../game/player';
+import type { GameScene } from '../../game/scene-manager';
+import { Squishy } from '../../game/squishy';
+import type { PlaceContext } from '../registry';
+import { TownCamera } from './camera';
+import { CAR_IDS, loadCar, type CarId, type CarRig } from './cars';
+import { BUILTIN_PARK_AREA, builtinTown, defaultPickups, readTown, RoadGraph, projectOnRoad, type Area, type Pickup, type PlaceSpot, type TownData } from './data';
+import { CarDriver } from './drive';
+import { buildGreybox } from './greybox';
+import { glowTexture, lookOf, signTexture } from './look';
+import { TownUi } from './ui';
+
+type Mode = 'pick' | 'drive' | 'arrive' | 'hop' | 'out' | 'enter' | 'foot' | 'board';
+
+export const CAR_R = 0.8;
+const RING_R = 1.9;
+const PICK_CAR = 1.35;
+const PICK_FOOT = 0.6;
+const ARROW_GAP = 2.6;
+const ARROWS = 220;
+
+// the shared synth has no horn or boing yet: reach its private voices (request: make tone/noise public)
+type Voice = (o: Record<string, unknown>) => void;
+const voice = (name: 'tone' | 'noise'): Voice => (o) => (audio as unknown as Record<string, Voice | undefined>)[name]?.call(audio, o);
+const tone = voice('tone');
+const sfx = {
+  horn() {
+    for (const w of [0, 0.24]) {
+      tone({ freq: 523, dur: 0.17, vol: 0.2, type: 'square', lp: 1600, when: w });
+      tone({ freq: 659, dur: 0.17, vol: 0.14, type: 'square', lp: 1600, when: w });
+    }
+  },
+  boing(k: number) {
+    tone({ freq: 320, to: 95, dur: 0.32, vol: 0.18 + 0.15 * k, type: 'triangle' });
+    tone({ freq: 150, to: 380, dur: 0.22, vol: 0.1, when: 0.1, type: 'sine' });
+  },
+};
+
+interface Ring { place: PlaceSpot; group: THREE.Group; sign: THREE.Sprite; armed: boolean; glow: THREE.Mesh }
+interface PickupView { p: Pickup; obj: THREE.Group; squishy: Squishy | null; got: boolean; t: number }
+interface Slice extends Record<string, unknown> { car: string; day: number; got: string[]; parked: [number, number, number] | null; pending: number }
+
+/** Where the hips are, in the actor object's own frame (her current pose). */
+function hipOffset(a: Actor) {
+  const hip = a.model.getObjectByName('hips') ?? a.model.getObjectByName('body');
+  if (!hip) return new THREE.Vector3(0, 0.35, 0);
+  a.object.updateMatrixWorld(true);
+  return a.object.worldToLocal(hip.getWorldPosition(new THREE.Vector3()));
+}
+
+export class TownScene implements GameScene {
+  readonly id = 'town';
+  readonly scene = new THREE.Scene();
+  data!: TownData;
+  usingModel = false;
+  world!: World;
+  private footWorld: World | null = null;
+  private graph!: RoadGraph;
+  private cam!: TownCamera;
+  private light!: Daylight;
+  private fx!: Fx;
+  private ui!: TownUi;
+  private town!: THREE.Object3D;
+  private rigs = {} as Record<CarId, CarRig>;
+  car!: CarRig;
+  driver!: CarDriver;
+  girl!: Actor;
+  dog!: Actor;
+  private player: Player | null = null;
+  private baxter: Baxter | null = null;
+  mode: Mode = 'drive';
+  private modeTime = 0;
+  rings: Ring[] = [];
+  private pickups: PickupView[] = [];
+  private parkArea: Area | null = null;
+  private atRing: Ring | null = null;
+  private slice!: Slice;
+  private arrows!: THREE.InstancedMesh;
+  private route: { x: number; z: number }[] = [];
+  private routeTimer = 0;
+  private time = 0;
+  private left = false;
+  private warnings: string[] = [];
+  private hipOff = new THREE.Vector3(0, 0.08, 0);
+  private stickFree = false;
+
+  constructor(private ctx: PlaceContext) {}
+
+  get camera() {
+    return this.cam.camera;
+  }
+
+  private warn = (m: string) => {
+    this.warnings.push(m);
+    console.warn('[art] ' + m);
+  };
+
+  // ------------------------------------------------------------------ load
+  async load() {
+    const [townAsset, townJson, girl, dog, ...cars] = await Promise.all([
+      loadModel('town'), loadJson<unknown>('town.json'), makeArianna(), makeBaxter(),
+      ...CAR_IDS.map((id) => loadCar(id, this.warn)),
+    ]);
+    CAR_IDS.forEach((id, i) => (this.rigs[id] = cars[i]));
+    const fromJson = townJson ? readTown(townJson, this.warn) : null;
+    if (townAsset && !fromJson) this.warn('town.glb found but town.json is missing or not usable; using the grey-box town');
+    this.data = fromJson ?? builtinTown();
+    this.parkArea = this.data.areas.find((a) => a.id === 'park') ?? this.guessParkArea();
+    let colliders: Collider[];
+    if (townAsset && fromJson) {
+      this.town = cloneModel(townAsset);
+      colliders = this.data.colliders;
+      this.usingModel = true;
+    } else {
+      const g = buildGreybox(this.data, this.parkArea);
+      this.town = g.root;
+      colliders = g.colliders;
+      this.data.colliders = colliders;
+      modelStatus.town = 'placeholder';
+    }
+    if (!this.data.pickups.length) this.data.pickups = defaultPickups(this.data);
+    this.scene.add(this.town);
+    this.scene.background = new THREE.Color(0xbfe6ff);
+    this.scene.fog = new THREE.Fog(0xbfe6ff, 70, 170);
+
+    const { minX, minZ, maxX, maxZ } = this.data.bounds;
+    const bounds: [number, number, number, number] = [minX, minZ, maxX, maxZ];
+    this.world = new World(colliders, bounds, CAR_R);
+    this.graph = new RoadGraph(this.data);
+    this.cam = new TownCamera(bounds);
+    this.light = new Daylight(this.scene, 18);
+    this.light.sun.shadow.camera.far = 60;
+    this.light.sun.shadow.camera.updateProjectionMatrix();
+    this.fx = new Fx(this.scene);
+    this.driver = new CarDriver(this.world, bounds, { boing: (k) => { sfx.boing(k); this.fx.burst(this.carPoint(0.9, 0.4), 0xffffff, 8); } });
+
+    this.girl = girl;
+    this.dog = dog;
+    for (const id of CAR_IDS) {
+      this.rigs[id].root.visible = false;
+      this.scene.add(this.rigs[id].root);
+    }
+
+    this.slice = placeSave<Slice>('town', { car: '', day: save.day, got: [], parked: null, pending: 0 });
+    if (!Array.isArray(this.slice.got)) this.slice.got = [];
+    if (typeof this.slice.pending !== 'number' || !(this.slice.pending >= 0)) this.slice.pending = 0;
+    if (this.slice.day !== save.day) { this.slice.day = save.day; this.slice.got = []; }
+
+    this.buildRings();
+    this.buildPickups();
+    this.buildArrows();
+    this.ui = new TownUi(this.ctx.stage.container, this.data.places);
+    this.ui.on('pick', (id) => this.pickCar(id));
+    this.ui.on('horn', () => this.horn());
+    this.ui.on('where', (id) => { this.routeTimer = 0; if (!id) this.route = []; });
+
+    // where the car starts
+    const from = typeof this.ctx.opts.from === 'string' ? this.data.places.find((p) => p.id === this.ctx.opts.from) : undefined;
+    const spawn = this.data.spawns.find((s) => s.id === 'home_driveway')!;
+    if (from && from.id !== 'home') this.driver.place(from.park[0], from.park[1], this.roadYaw(from.park[0], from.park[1]));
+    else if (!from && Array.isArray(this.slice.parked) && this.slice.parked.length === 3 && this.slice.parked.every(Number.isFinite))
+      this.driver.place(this.slice.parked[0], this.slice.parked[1], this.slice.parked[2]);
+    else this.driver.place(spawn.pos[0], spawn.pos[1], spawn.yaw);
+    for (const r of this.rings) r.armed = Math.hypot(r.place.park[0] - this.driver.x, r.place.park[1] - this.driver.z) > RING_R + 1;
+
+    const chosen = CAR_IDS.includes(this.slice.car as CarId) ? (this.slice.car as CarId) : null;
+    this.useCar(chosen ?? 'jeep');
+    this.mode = chosen && !this.ctx.opts.pickCar ? 'drive' : 'pick';
+    this.syncCar();
+  }
+
+  /** The green she may walk on when town.json has no `areas`. */
+  private guessParkArea(): Area | null {
+    const p = this.data.places.find((q) => q.id === 'park');
+    if (!p) return null;
+    const b = BUILTIN_PARK_AREA.rect;
+    const builtinDoor = builtinTown().places.find((q) => q.id === 'park')!.door;
+    if (Math.hypot(p.door[0] - builtinDoor[0], p.door[1] - builtinDoor[1]) < 1) return { id: 'park', rect: [...b] as Area['rect'] };
+    const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+    const cx = p.door[0] - fx * 10, cz = p.door[1] - fz * 10;
+    return { id: 'park', rect: [cx - 8, cz - 10, cx + 8, cz + 10] };
+  }
+
+  /** Heading along the road nearest a point, pointing toward the middle of town. */
+  private roadYaw(x: number, z: number) {
+    const n = this.graph.nearest(x, z);
+    const r = this.data.roads[n.ri];
+    let yaw = Math.atan2(r.b[0] - r.a[0], r.b[1] - r.a[1]);
+    if (Math.sin(yaw) * -x + Math.cos(yaw) * -z < 0) yaw += Math.PI;
+    return yaw;
+  }
+
+  private buildRings() {
+    const ringGeo = new THREE.RingGeometry(RING_R - 0.38, RING_R, 48).rotateX(-Math.PI / 2);
+    const wallGeo = new THREE.CylinderGeometry(RING_R, RING_R, 1, 48, 1, true);
+    for (const p of this.data.places) {
+      const look = lookOf(p.id, p.name);
+      const g = new THREE.Group();
+      g.position.set(p.park[0], 0, p.park[1]);
+      g.name = 'ring_' + p.id;
+      const disc = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: look.color, transparent: true, opacity: 0.9, toneMapped: false, depthWrite: false }));
+      disc.position.y = 0.06;
+      const glow = new THREE.Mesh(wallGeo, new THREE.MeshBasicMaterial({ color: look.color, alphaMap: glowTexture(), transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+      glow.position.y = 0.5;
+      const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: signTexture(p.id, p.name), toneMapped: false, depthWrite: false }));
+      sign.scale.set(2.4, 2.4, 1);
+      // over the way in (toward the door), so it never covers the car in the ring
+      const tx = p.door[0] - p.park[0], tz = p.door[1] - p.park[1], tl = Math.hypot(tx, tz) || 1;
+      const off = Math.min(3, tl);
+      sign.position.set((tx / tl) * off, 3.0, (tz / tl) * off - 1.2);
+      sign.renderOrder = 2;
+      g.add(disc, glow, sign);
+      this.scene.add(g);
+      this.rings.push({ place: p, group: g, sign, armed: true, glow });
+    }
+  }
+
+  private buildPickups() {
+    const pts: THREE.Vector2[] = [];
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2 + Math.PI / 2, r = k % 2 ? 0.2 : 0.45;
+      pts.push(new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r));
+    }
+    const starGeo = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: 0.12, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2 });
+    starGeo.center();
+    const starMat = new THREE.MeshStandardMaterial({ color: 0xffd34d, emissive: 0xffa800, emissiveIntensity: 0.45, roughness: 0.3, metalness: 0.2 });
+    const bubbleMat = new THREE.MeshStandardMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.32, roughness: 0.05, depthWrite: false });
+    const bubbleGeo = new THREE.SphereGeometry(0.55, 24, 16);
+    const rng = seeded(save.day * 17 + 3);
+    for (const p of this.data.pickups) {
+      // never inside something solid (the car could not reach it)
+      const free = this.world.nearestFree(p.pos[0], p.pos[1]);
+      if (Math.hypot(free.x - p.pos[0], free.z - p.pos[1]) > 2) continue;
+      const obj = new THREE.Group();
+      obj.position.set(free.x, 0, free.z);
+      let squishy: Squishy | null = null;
+      if (p.kind === 'star') {
+        const s = new THREE.Mesh(starGeo, starMat);
+        s.position.y = 0.9;
+        s.castShadow = true;
+        obj.add(s);
+      } else {
+        squishy = new Squishy(p.id, [0, 0.2, 0], rng);
+        const inner = new THREE.Group();
+        inner.scale.setScalar(2.4);
+        inner.add(squishy.object);
+        const bubble = new THREE.Mesh(bubbleGeo, bubbleMat);
+        bubble.position.y = 0.75;
+        bubble.name = 'bubble';
+        obj.add(inner, bubble);
+      }
+      const got = this.slice.got.includes(p.id);
+      obj.visible = !got;
+      this.scene.add(obj);
+      this.pickups.push({ p, obj, squishy, got, t: rng() * 6 });
+    }
+  }
+
+  private buildArrows() {
+    const geo = new THREE.ConeGeometry(0.5, 0.9, 3).rotateX(Math.PI / 2).scale(1, 0.12, 1);
+    this.arrows = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, toneMapped: false }), ARROWS);
+    this.arrows.count = 0;
+    this.arrows.frustumCulled = false;
+    this.scene.add(this.arrows);
+  }
+
+  // ------------------------------------------------------------------ cars and seats
+  private useCar(id: CarId) {
+    for (const c of CAR_IDS) this.rigs[c].root.visible = c === id;
+    this.car = this.rigs[id];
+    this.seatPeople();
+  }
+
+  private seatPeople() {
+    const g = this.girl, d = this.dog;
+    this.car.seat.add(g.object);
+    g.object.position.set(0, 0, 0);
+    g.object.rotation.set(0, 0, 0);
+    g.yaw = 0;
+    g.rest = 'drive';
+    g.play('drive', 1, 0);
+    g.update(0);
+    this.hipOff.copy(hipOffset(g));
+    g.object.position.copy(this.hipOff).negate();
+    const dogSeat = this.car.dogSeat ?? this.car.seat;
+    dogSeat.add(d.object);
+    d.object.position.set(this.car.dogSeat ? 0 : 0, this.car.dogSeat ? 0 : 0.02, this.car.dogSeat ? 0 : -0.45);
+    d.object.rotation.set(0, 0, 0);
+    d.yaw = 0;
+    d.rest = 'sit';
+    d.play('sit');
+  }
+
+  pickCar(id: CarId) {
+    if (!CAR_IDS.includes(id) || this.left) return false;
+    if (this.car.id !== id) this.useCar(id);
+    this.slice.car = id;
+    writeSave();
+    audio.pop(1.2);
+    this.ui.showPicker(false);
+    if (this.mode === 'pick') this.setMode('drive');
+    return true;
+  }
+
+  private setMode(m: Mode) {
+    this.mode = m;
+    this.modeTime = 0;
+    this.ui.setDriving(m === 'drive');
+    this.driver.hold = m !== 'drive';
+    if (m === 'drive') this.driver.pull = null;
+    this.ui.setAction(null);
+  }
+
+  horn() {
+    if (this.mode !== 'drive') return false;
+    sfx.horn();
+    this.ui.honk();
+    this.driver.pitch.kick(0.15);
+    return true;
+  }
+
+  /** A point in world space relative to the car (forward f, up y). */
+  private carPoint(f: number, y: number) {
+    return new THREE.Vector3(this.driver.x + Math.sin(this.driver.yaw) * f, y, this.driver.z + Math.cos(this.driver.yaw) * f);
+  }
+
+  private syncCar() {
+    const r = this.car.root;
+    r.position.set(this.driver.x, 0.02, this.driver.z);
+    r.rotation.y = this.driver.yaw;
+  }
+
+  // ------------------------------------------------------------------ enter / exit
+  enter() {
+    this.renderCarPictures();
+    if (this.mode === 'pick') this.ui.showPicker(true, (this.slice.car as CarId) || null);
+    else this.setMode('drive');
+    this.ui.on('action', (id) => void (id === 'goin' ? this.goIn() : this.backToCar()));
+    this.cam.snap(this.driver.x, this.driver.z);
+    this.light.follow(this.cam.target);
+    this.refreshHud();
+    (window as unknown as { __town: unknown }).__town = this.hooks();
+  }
+
+  /** Draw each car once into a picture for the picker (rendered on the game canvas while faded out). */
+  private renderCarPictures() {
+    const r = this.ctx.stage.renderer;
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xe9f6ff);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xb0a0a0, 2.2));
+    const sun = new THREE.DirectionalLight(0xffffff, 2);
+    sun.position.set(2, 4, 3);
+    scene.add(sun);
+    const W = r.domElement.width, H = r.domElement.height;
+    const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 20);
+    const pics: Partial<Record<CarId, string>> = {};
+    for (const id of CAR_IDS) {
+      const rig = this.rigs[id];
+      const parent = rig.root.parent, vis = rig.root.visible;
+      const pos = rig.root.position.clone(), rot = rig.root.rotation.y;
+      scene.add(rig.root);
+      rig.root.position.set(0, 0, 0);
+      rig.root.rotation.y = 0.6;
+      rig.root.visible = true;
+      cam.position.set(1.9, 1.5, 3.4);
+      cam.lookAt(0, 0.45, 0);
+      try {
+        r.render(scene, cam);
+        const c = document.createElement('canvas');
+        c.width = 320; c.height = 240;
+        const h = H * 0.62, w = h * 4 / 3;
+        c.getContext('2d')!.drawImage(r.domElement, (W - w) / 2, (H - h) / 2, w, h, 0, 0, 320, 240);
+        pics[id] = c.toDataURL('image/png');
+      } catch { /* no picture: the card shows its name */ }
+      parent?.add(rig.root);
+      rig.root.position.copy(pos);
+      rig.root.rotation.y = rot;
+      rig.root.visible = vis;
+    }
+    this.ui.setPictures(pics);
+  }
+
+  private refreshHud() {
+    this.ctx.hud.setCounts({ stars: save.stars + this.slice.pending, squishies: save.squishies, day: save.day });
+  }
+
+  exit() {
+    this.ctx.input.release();
+    this.ctx.hud.setAction(null);
+  }
+
+  dispose() {
+    this.ui.dispose();
+    this.fx.dispose();
+    for (const pk of this.pickups) pk.squishy?.dispose();
+    if (!this.usingModel) this.town.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
+    });
+    this.light.sun.shadow.map?.dispose();
+    const w = window as unknown as { __town?: unknown };
+    if (w.__town && (w.__town as { scene: unknown }).scene === this) delete w.__town;
+  }
+
+  // ------------------------------------------------------------------ arriving and getting out
+  private arrive(r: Ring) {
+    this.atRing = r;
+    r.armed = false;
+    if (this.ui.selected === r.place.id) this.ui.toggleWhere(null);
+    this.setMode('arrive');
+    const yaw = Math.abs(Math.sin(this.driver.yaw - this.roadYaw(r.place.park[0], r.place.park[1]))) < 0.5 ? null : null;
+    this.driver.pull = { x: r.place.park[0], z: r.place.park[1], yaw };
+    audio.ding(1.2);
+  }
+
+  /** A free spot beside the car on the door side (or the other side, or behind). */
+  private besideCar(towards: [number, number]) {
+    const d = this.driver, rx = Math.cos(d.yaw), rz = -Math.sin(d.yaw);
+    const side = Math.sign((towards[0] - d.x) * rx + (towards[1] - d.z) * rz) || 1;
+    const off = this.car.width / 2 + 0.5;
+    const tries: [number, number][] = [[side * rx * off, side * rz * off], [-side * rx * off, -side * rz * off], [-Math.sin(d.yaw) * 1.4, -Math.cos(d.yaw) * 1.4]];
+    for (const [ox, oz] of tries) if (this.world.overlap(d.x + ox, d.z + oz, 0.3) === 0) return { x: d.x + ox, z: d.z + oz };
+    return { x: d.x + tries[0][0], z: d.z + tries[0][1] };
+  }
+
+  private async hopOut() {
+    const r = this.atRing!;
+    this.setMode('hop');
+    const g = this.girl, d = this.dog;
+    const spot = this.besideCar(r.place.door);
+    const from = g.object.getWorldPosition(new THREE.Vector3());
+    const dFrom = d.object.getWorldPosition(new THREE.Vector3());
+    this.scene.attach(g.object);
+    this.scene.attach(d.object);
+    for (const a of [g, d]) { a.object.rotation.set(0, 0, 0); a.yaw = this.driver.yaw; }
+    g.rest = 'idle';
+    d.rest = 'idle';
+    g.play('idle');
+    void d.playOnce('jump');
+    const dogTo = { x: spot.x - Math.sin(this.driver.yaw) * 0.7, z: spot.z - Math.cos(this.driver.yaw) * 0.7 };
+    audio.whoosh(1.2);
+    await tween(0.55, (k) => {
+      const arc = Math.sin(Math.PI * k);
+      g.object.position.set(from.x + (spot.x - from.x) * k, from.y * (1 - k) + arc * 0.45, from.z + (spot.z - from.z) * k);
+      d.object.position.set(dFrom.x + (dogTo.x - dFrom.x) * k, dFrom.y * (1 - k) + arc * 0.35, dFrom.z + (dogTo.z - dFrom.z) * k);
+    });
+    audio.pop(0.9);
+    g.yaw = Math.atan2(r.place.door[0] - spot.x, r.place.door[1] - spot.z);
+    if (this.left) return;
+    if (r.place.id === 'park') this.startFoot();
+    else {
+      this.setMode('out');
+      this.stickFree = false;
+      void g.playOnce('wave');
+      this.ui.setAction('goin', lookOf(r.place.id, r.place.name).icon, 'Go in');
+    }
+  }
+
+  private async hopIn() {
+    this.setMode('hop');
+    this.player = null;
+    this.baxter = null;
+    const g = this.girl, d = this.dog;
+    g.stop();
+    d.stop();
+    const gFrom = g.object.position.clone(), dFrom = d.object.position.clone();
+    const seatW = this.car.seat.localToWorld(this.hipOff.clone().negate());
+    const dogSeat = (this.car.dogSeat ?? this.car.seat).localToWorld(new THREE.Vector3(0, 0, this.car.dogSeat ? 0 : -0.45));
+    g.yaw = d.yaw = this.driver.yaw;
+    audio.whoosh(1.4);
+    await tween(0.5, (k) => {
+      const arc = Math.sin(Math.PI * k);
+      g.object.position.lerpVectors(gFrom, seatW, k).y += arc * 0.5;
+      d.object.position.lerpVectors(dFrom, dogSeat, k).y += arc * 0.4;
+    });
+    this.seatPeople();
+    audio.pop(1.1);
+    if (this.left) return;
+    for (const r of this.rings) if (Math.hypot(r.place.park[0] - this.driver.x, r.place.park[1] - this.driver.z) < RING_R + 1) r.armed = false;
+    this.atRing = null;
+    this.setMode('drive');
+  }
+
+  async goIn() {
+    const r = this.atRing;
+    if (this.mode !== 'out' || !r || this.left) return;
+    this.setMode('enter');
+    const g = this.girl;
+    const walk = g.moveTo(r.place.door[0], r.place.door[1], 1.6);
+    await Promise.race([walk, tween(2.5, () => {})]);
+    this.leave(r.place.id);
+  }
+
+  private leave(next: string) {
+    if (this.left) return;
+    this.left = true;
+    const r = this.atRing;
+    this.slice.parked = r ? [r.place.park[0], r.place.park[1], this.driver.yaw] : [this.driver.x, this.driver.z, this.driver.yaw];
+    const stars = this.slice.pending;
+    this.slice.pending = 0;
+    writeSave();
+    this.ui.setAction(null);
+    this.ctx.leave({ stars, next });
+  }
+
+  // ------------------------------------------------------------------ on foot in the park
+  private startFoot() {
+    const a = this.parkArea!.rect;
+    const d = this.driver;
+    const x0 = Math.min(a[0], d.x - 2.5), z0 = Math.min(a[1], d.z - 2.5), x1 = Math.max(a[2], d.x + 2.5), z1 = Math.max(a[3], d.z + 2.5);
+    const near = this.world === null ? [] : this.data.colliders.filter((c) => {
+      const r = c.t === 'circle' ? c.r : Math.hypot(c.w, c.d) / 2;
+      return c.x + r > x0 && c.x - r < x1 && c.z + r > z0 && c.z - r < z1;
+    });
+    near.push({ t: 'box', x: d.x, z: d.z, w: this.car.width, d: this.car.length, rot: d.yaw });
+    this.footWorld = new World(near, [x0, z0, x1, z1]);
+    this.player = new Player(this.girl, this.footWorld);
+    this.baxter = new Baxter(this.dog, this.footWorld);
+    this.player.place(this.girl.object.position.x, this.girl.object.position.z, this.girl.yaw);
+    this.baxter.place(this.dog.object.position.x, this.dog.object.position.z, this.dog.yaw);
+    this.setMode('foot');
+    this.ui.setAction('backcar', '🚗', 'Back to the car');
+    void this.baxter.celebrate();
+  }
+
+  async backToCar() {
+    if (this.mode !== 'foot' || this.left) return;
+    this.setMode('board');
+    const spot = this.besideCar([this.girl.object.position.x, this.girl.object.position.z]);
+    const walk = this.girl.moveTo(spot.x, spot.z, 2.2, this.footWorld);
+    await Promise.race([walk, tween(4, () => {})]);
+    if (this.left) return;
+    await this.hopIn();
+  }
+
+  // ------------------------------------------------------------------ frame
+  update(dt: number) {
+    this.time += dt;
+    this.modeTime += dt;
+    const stick = this.ctx.input.stick;
+    const d = this.driver;
+    const px = d.x, pz = d.z;
+    d.update(dt, this.mode === 'drive' ? stick : { x: 0, y: 0 });
+    this.syncCar();
+    this.car.pose(d.rolled, d.steerVis, d.roll.x, d.pitch.x);
+    for (const l of this.car.lights) l.visible = true;
+
+    switch (this.mode) {
+      case 'drive':
+        for (const r of this.rings) {
+          const dist = Math.hypot(r.place.park[0] - d.x, r.place.park[1] - d.z);
+          if (!r.armed && dist > RING_R + 1) r.armed = true;
+          // over the middle of the ring, or slowing down inside it (just passing by along the lane does not stop her)
+          // (the place picked in "where to?" catches her anywhere in its ring; with another place picked, a ring only
+          // catches her if she slows down in it)
+          const target = this.ui.selected === r.place.id, other = this.ui.selected !== null && !target;
+          const inRing = dist < RING_R * 0.85, slow = Math.abs(d.v) < 3;
+          if (r.armed && inRing && (target || slow || (!other && dist < 1.0))) { this.arrive(r); break; }
+        }
+        break;
+      case 'arrive': {
+        const r = this.atRing!;
+        const dist = Math.hypot(r.place.park[0] - d.x, r.place.park[1] - d.z);
+        if ((Math.abs(d.v) < 0.05 && dist < 0.35) || this.modeTime > 3) void this.hopOut();
+        break;
+      }
+      case 'out':
+        // a new push (her thumb let go first) hops her back in
+        if (Math.hypot(stick.x, stick.y) < 0.2) this.stickFree = true;
+        else if (this.stickFree && this.modeTime > 0.6 && Math.hypot(stick.x, stick.y) > 0.4) void this.hopIn();
+        break;
+    }
+
+    // people
+    if (this.player && this.mode === 'foot') {
+      this.player.update(dt, stick);
+    } else {
+      this.girl.update(dt);
+      if (this.girl.object.parent === this.car.seat) {
+        // keep her hips on the seat whatever the clip does
+        this.hipOff.lerp(hipOffset(this.girl), 0.2);
+        this.girl.object.position.copy(this.hipOff).negate();
+      }
+    }
+    if (this.baxter && (this.mode === 'foot' || this.mode === 'board')) this.baxter.update(dt, this.girl.object.position, this.girl.speed);
+    else this.dog.update(dt);
+
+    this.updatePickups(dt);
+    this.updateRings(dt);
+    this.updateGuide(dt);
+    this.fx.update(dt);
+
+    // camera
+    if (this.mode === 'foot' || this.mode === 'board') {
+      this.cam.foot = Math.min(1, this.cam.foot + dt * 1.5);
+      const p = this.girl.object.position;
+      this.cam.update(dt, p.x, p.z, 0, 0);
+    } else {
+      this.cam.foot = Math.max(0, this.cam.foot - dt * 1.5);
+      this.cam.update(dt, d.x, d.z, (d.x - px) / Math.max(dt, 1e-4), (d.z - pz) / Math.max(dt, 1e-4));
+    }
+    this.light.follow(this.cam.target);
+  }
+
+  private updateRings(dt: number) {
+    for (const r of this.rings) {
+      r.sign.position.y = 3.0 + Math.sin(this.time * 2 + r.group.position.x) * 0.12;
+      const near = Math.hypot(r.place.park[0] - this.driver.x, r.place.park[1] - this.driver.z) < RING_R + 0.8 || this.atRing === r;
+      const sm = r.sign.material as THREE.SpriteMaterial;
+      sm.opacity += ((near ? 0.3 : 1) - sm.opacity) * Math.min(1, dt * 5);
+      sm.transparent = true;
+      const k = 0.4 + 0.25 * Math.sin(this.time * 3);
+      (r.glow.material as THREE.MeshBasicMaterial).opacity = r.armed ? k + 0.1 : 0.18;
+    }
+  }
+
+  private updatePickups(dt: number) {
+    const onFoot = this.mode === 'foot' || this.mode === 'board';
+    const p = onFoot ? this.girl.object.position : { x: this.driver.x, z: this.driver.z };
+    const reach = onFoot ? PICK_FOOT : this.mode === 'drive' || this.mode === 'arrive' ? PICK_CAR : -1;
+    for (const pk of this.pickups) {
+      pk.t += dt;
+      if (!pk.obj.visible) continue;
+      if (pk.squishy) {
+        pk.squishy.update(dt);
+        pk.obj.children[0].position.y = Math.sin(pk.t * 1.6) * 0.08;
+        if (pk.got && pk.squishy.gone) pk.obj.visible = false;
+      } else {
+        const s = pk.obj.children[0];
+        s.rotation.y += dt * 2.2;
+        s.position.y = 0.9 + Math.sin(pk.t * 2) * 0.12;
+        if (pk.got) {
+          s.scale.multiplyScalar(Math.exp(-8 * dt));
+          s.position.y += dt * 3;
+          if (s.scale.x < 0.05) pk.obj.visible = false;
+        }
+      }
+      if (pk.got || reach < 0) continue;
+      const o = pk.obj.position;
+      if (Math.hypot(o.x - p.x, o.z - p.z) < reach) this.collect(pk);
+    }
+  }
+
+  private collect(pk: PickupView) {
+    pk.got = true;
+    pk.t = 0;
+    this.slice.got.push(pk.p.id);
+    const at = pk.obj.position.clone().setY(0.9);
+    if (pk.squishy) {
+      pk.squishy.collect();
+      pk.obj.getObjectByName('bubble')!.visible = false;
+      save.squishies++;
+      audio.squish();
+      this.fx.burst(at, pk.squishy.color.getHex(), 22);
+    } else {
+      this.slice.pending++;
+      audio.sparkle(0.12);
+      this.fx.burst(at, 0xffe27a, 22);
+    }
+    writeSave();
+    this.refreshHud();
+  }
+
+  private updateGuide(dt: number) {
+    const id = this.ui.selected;
+    const target = id ? this.data.places.find((p) => p.id === id) : null;
+    if (!target || this.mode !== 'drive') {
+      this.arrows.count = 0;
+      return;
+    }
+    this.routeTimer -= dt;
+    if (this.routeTimer <= 0 || !this.route.length) {
+      this.routeTimer = 0.7;
+      this.route = [{ x: this.driver.x, z: this.driver.z }, ...this.graph.route({ x: this.driver.x, z: this.driver.z }, { x: target.park[0], z: target.park[1] })];
+    }
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
+    let n = 0;
+    const phase = (this.time * 2.2) % ARROW_GAP;
+    let walked = 0;
+    for (let i = 1; i < this.route.length && n < ARROWS; i++) {
+      const a = this.route[i - 1], b = this.route[i];
+      const L = Math.hypot(b.x - a.x, b.z - a.z);
+      if (L < 1e-3) continue;
+      q.setFromAxisAngle(up, Math.atan2(b.x - a.x, b.z - a.z));
+      for (let t = (((phase - walked) % ARROW_GAP) + ARROW_GAP) % ARROW_GAP; t < L && n < ARROWS; t += ARROW_GAP) {
+        if (walked + t < 2.5) continue;
+        m.compose(new THREE.Vector3(a.x + ((b.x - a.x) * t) / L, 0.08, a.z + ((b.z - a.z) * t) / L), q, s);
+        this.arrows.setMatrixAt(n++, m);
+      }
+      walked += L;
+    }
+    this.arrows.count = n;
+    this.arrows.instanceMatrix.needsUpdate = true;
+    const look = lookOf(target.id, target.name);
+    (this.arrows.material as THREE.MeshBasicMaterial).color.set(look.color);
+  }
+
+  // ------------------------------------------------------------------ test hooks + snapshot
+  snapshot() {
+    const r3 = (v: number) => Math.round(v * 1000) / 1000;
+    const d = this.driver, g = this.girl.object.getWorldPosition(new THREE.Vector3()), b = this.dog.object.getWorldPosition(new THREE.Vector3());
+    const ring = this.rings.find((r) => Math.hypot(r.place.park[0] - d.x, r.place.park[1] - d.z) < RING_R);
+    return {
+      scene: this.id,
+      town: this.usingModel ? 'town.glb' : 'greybox',
+      mode: this.mode,
+      picker: this.ui.pickerOpen,
+      car: { id: this.car.id, real: this.car.real, x: r3(d.x), z: r3(d.z), yaw: r3(d.yaw), speed: r3(d.v), real_speed: r3(d.real), contact: d.contact },
+      ring: ring?.place.id ?? null,
+      at: this.atRing?.place.id ?? null,
+      girl: { x: r3(g.x), y: r3(g.y), z: r3(g.z), clip: this.girl.current, inCar: this.girl.object.parent === this.car.seat },
+      baxter: { x: r3(b.x), z: r3(b.z), clip: this.dog.current },
+      pickups: { total: this.pickups.length, got: this.pickups.filter((p) => p.got).length },
+      pending: this.slice.pending,
+      stars: save.stars,
+      squishies: save.squishies,
+      day: save.day,
+      guide: this.ui.selected,
+      arrows: this.arrows.count,
+      driving: this.ui.driving,
+      action: this.ui.actionId,
+      warnings: this.warnings.length,
+    };
+  }
+
+  private hooks() {
+    const self = this;
+    return {
+      scene: self,
+      /** The town data in use (bounds, roads, places, colliders, pickups) and the car's collision radius. */
+      data: () => ({ ...self.data, carRadius: CAR_R, parkArea: self.parkArea, pickupsUsed: self.pickups.map((p) => ({ id: p.p.id, kind: p.p.kind, x: p.obj.position.x, z: p.obj.position.z, got: p.got })) }),
+      /** Put the car at (x, z) facing yaw (nearest free spot); returns where it is. */
+      teleport(x: number, z: number, yaw = self.driver.yaw) {
+        self.driver.place(x, z, yaw);
+        self.syncCar();
+        self.cam.snap(self.driver.x, self.driver.z);
+        return { x: self.driver.x, z: self.driver.z };
+      },
+      pickCar: (id: CarId) => self.pickCar(id),
+      /** Road way points from the car to a place's parking ring. */
+      route(id: string) {
+        const p = self.data.places.find((q) => q.id === id);
+        return p ? self.graph.route({ x: self.driver.x, z: self.driver.z }, { x: p.park[0], z: p.park[1] }) : null;
+      },
+      /** Tap a "where to?" picture (null clears). */
+      where: (id: string | null) => self.ui.toggleWhere(id),
+      horn: () => self.horn(),
+      /** Press the big button ('goin', 'backcar') if it shows; false otherwise. */
+      press: (id: string) => self.ui.press(id),
+      /** Centre of the big button in game px. */
+      actionAt: () => self.ui.actionAt(),
+      /** Centre of a picker card in game px. */
+      cardAt: (id: CarId) => self.ui.cardAt(id),
+      /** Is the point on a road (the nearest road's distance). */
+      roadDist(x: number, z: number) {
+        return Math.min(...self.data.roads.map((r) => projectOnRoad(r, x, z).d - r.width / 2));
+      },
+      warnings: () => [...self.warnings],
+      /** Tests: back in the car and driving at once (no hop), rings here disarmed. */
+      forceDrive() {
+        if (self.left) return false;
+        self.player = null;
+        self.baxter = null;
+        self.girl.stop();
+        self.dog.stop();
+        self.seatPeople();
+        self.atRing = null;
+        self.ui.showPicker(false);
+        for (const r of self.rings) if (Math.hypot(r.place.park[0] - self.driver.x, r.place.park[1] - self.driver.z) < RING_R + 1) r.armed = false;
+        self.setMode('drive');
+        return true;
+      },
+    };
+  }
+}

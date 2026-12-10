@@ -5,7 +5,7 @@ const PENTA = [0, 2, 4, 7, 9];
 /** i-th note of a major pentatonic scale above `base` Hz. */
 const penta = (i: number, base = 523.25) => base * Math.pow(2, (PENTA[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5)) / 12);
 
-interface ToneOpts {
+export interface ToneOpts {
   freq: number;
   to?: number;          // pitch slide target
   type?: OscillatorType;
@@ -15,7 +15,7 @@ interface ToneOpts {
   lp?: number;          // lowpass cutoff
 }
 
-interface NoiseOpts {
+export interface NoiseOpts {
   dur?: number;
   vol?: number;
   type?: BiquadFilterType;
@@ -57,7 +57,8 @@ class Audio {
     if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
   }
 
-  private tone(o: ToneOpts) {
+  /** One synth voice (public so places can make their own sounds). */
+  tone(o: ToneOpts) {
     const ctx = this.ctx;
     if (!ctx) return;
     const t0 = ctx.currentTime + (o.when ?? 0);
@@ -84,7 +85,8 @@ class Audio {
     osc.stop(t0 + dur + 0.06);
   }
 
-  private noise(o: NoiseOpts) {
+  /** Filtered noise (public so places can make their own sounds). */
+  noise(o: NoiseOpts) {
     const ctx = this.ctx;
     if (!ctx) return;
     const t0 = ctx.currentTime + (o.when ?? 0);
@@ -201,6 +203,20 @@ class Audio {
   /** Whoosh (a throw, a flip, the swing going by). */
   whoosh(p = 1) {
     this.noise({ type: 'bandpass', freq: 500 * p, to: 2200 * p, dur: 0.25, vol: 0.1 });
+  }
+
+  /** A friendly toy-car horn (two short honks). */
+  horn() {
+    for (const w of [0, 0.16]) {
+      this.tone({ freq: 440, dur: 0.12, vol: 0.18, type: 'square', lp: 1400, when: w });
+      this.tone({ freq: 554, dur: 0.12, vol: 0.12, type: 'square', lp: 1400, when: w });
+    }
+  }
+
+  /** A soft rubbery bump (strength 0..1). */
+  boing(strength = 0.6) {
+    this.tone({ freq: 180 + strength * 120, to: 420 + strength * 200, dur: 0.22, vol: 0.12 + strength * 0.14, type: 'triangle' });
+    this.tone({ freq: 90, to: 60, dur: 0.12, vol: 0.12 * strength });
   }
 
   /** Wheee at the top of the swing. */

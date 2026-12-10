@@ -286,7 +286,7 @@ export const OPPOSITES: [string, string][] = [
   ['tired', 'awake'], ['tidy', 'messy'], ['wet', 'dry'], ['full', 'empty'], ['hot', 'cold'], ['laugh', 'cry'], ['push', 'pull'],
   ['top', 'bottom'], ['day', 'night'], ['up', 'down'], ['first', 'last'], ['early', 'late'], ['give', 'take'],
 ];
-const groupOf = (w: string) => Object.keys(WORD_GROUPS).find((g) => WORD_GROUPS[g].includes(w))!;
+export const groupOf = (w: string) => Object.keys(WORD_GROUPS).find((g) => WORD_GROUPS[g].includes(w))!;
 const oppositeGroup = (g: string) => OPPOSITES.find(([a, b]) => a === g || b === g)?.find((x) => x !== g) ?? null;
 const synant: Question[] = [];
 for (const [g, words] of Object.entries(WORD_GROUPS)) {

@@ -20,7 +20,7 @@ FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 # sheet's pixels per metre for that girl.
 SHEET = {
     "arianna": {"ppm": 416.0, "front": (439.5, 512), "side": (768, 512), "back": (1120, 512)},
-    "lilah": {"ppm": 480.0, "front": (432, 962), "side": (772, 962), "back": (1133, 962)},
+    "lilah": {"ppm": 480.0, "front": (432, 962), "side": (772, 962), "back": (1134, 962)},
 }
 W, H, FLOOR = 340, 540, 20
 # head close-up window as fractions of the view picture (x0, y0, x1, y1)

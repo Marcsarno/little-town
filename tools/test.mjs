@@ -7,7 +7,7 @@ import { launch, openGame, realErrors, serveDist } from './lib.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const only = opt('--only', 'a,b,c,d,e,f,g,h,i,j,k,l').split(',');
+const only = opt('--only', 'a,b,c,d,e,f,g,h,i,j,k,l,m').split(',');
 const R = 0.25;            // walker radius
 const TOL = 0.02;          // allowed overlap (m)
 
@@ -438,20 +438,21 @@ if (only.includes('j')) {
   const rooms = new Set(jobs.map((s) => s.room));
   await page.evaluate(() => __lt.press('jobs'));
   const cardOpen = await page.locator('.card').isVisible();
-  const items0 = await page.locator('.card li').count();
+  const items0 = await page.locator('.card li:not(.outing)').count();
+  const outingRow = await page.locator('.card li.outing').count();
   const s0 = await st(page);
   const per = [];
   for (const s of jobs) per.push((await hookRun(page, s.id)).stars);
   await page.evaluate(() => { __lt.press('jobs'); });
-  const card = await page.evaluate(() => [...document.querySelectorAll('.card li')].map((li) => li.className));
+  const card = await page.evaluate(() => [...document.querySelectorAll('.card li:not(.outing)')].map((li) => li.className));
   const btn = await page.locator('.jobs-btn span').textContent();
   const s1 = await st(page);
   // next day: a different set of three
   const next = await (async () => { await playDay(page); return (await page.evaluate(() => __lt.stations())).filter((s) => s.job).map((s) => s.id); })();
-  const ok = jobs.length === 3 && rooms.size === 3 && cardOpen && items0 === 3 && per.join() === '1,1,3' && card.every((c) => c === 'done')
+  const ok = jobs.length === 3 && rooms.size === 3 && cardOpen && items0 === 3 && outingRow === 1 && per.join() === '1,1,3' && card.every((c) => c === 'done')
     && btn === '3/3' && s1.stations.jobsBonus && s1.stars === s0.stars + 5 && next.length === 3 && next.sort().join() !== jobs.map((s) => s.id).sort().join();
   check("(j) today's jobs card: three rooms, ticks, bonus once; tomorrow is different", ok,
-    `jobs ${jobs.map((s) => `${s.id}(${s.room})`).join(', ')}; card open ${cardOpen} (${items0} items); stars per job ${per.join(',')}; card ${card.join(',')}; button ${btn}; tomorrow ${next.join(', ')}`);
+    `jobs ${jobs.map((s) => `${s.id}(${s.room})`).join(', ')}; card open ${cardOpen} (${items0} jobs + ${outingRow} outing); stars per job ${per.join(',')}; card ${card.join(',')}; button ${btn}; tomorrow ${next.join(', ')}`);
   await page.close();
 }
 
@@ -496,6 +497,48 @@ if (only.includes('l')) {
     await page.close();
   }
   check('(l) real touch gestures finish cook, dishes, piano and fetch (landscape and upright phone)', ok, res.join('; '));
+}
+
+if (only.includes('m')) {
+  // the day loop: out by each door to the town, back with stars and next 'home' at the matching door, evening, Good night
+  const res = [];
+  let ok = true;
+  for (const door of ['front', 'garage_door']) {
+    const { page, log } = await fresh();
+    const s0 = await st(page);
+    const spot = door === 'front' ? [-2.825, 5.5] : [5.7, 5.5];
+    await page.evaluate(([x, z]) => __lt.teleport(x, z - 0.5), spot);
+    await tick(page, 0.3);
+    const offer = await st(page);
+    await page.evaluate(([d]) => __lt.goOut(d, d === 'garage_door'), [door]);
+    await waitSwitch(page);
+    const out = await page.evaluate(() => ({ w: __lt.where(), place: document.querySelector('#game').dataset.place ?? null }));
+    await page.evaluate(() => __lt.leavePlace({ stars: 2, next: 'home' }));
+    await waitSwitch(page);
+    const back = await st(page);
+    const w2 = await page.evaluate(() => __lt.where());
+    const sp = door === 'front' ? [-2.825, 5.0] : [4.65, 3.65];
+    const atDoor = Math.hypot(back.player.x - sp[0], back.player.z - sp[1]);
+    const placeLeft = await page.evaluate(() => (window.__placeLeft ?? []).length);
+    await page.evaluate(() => { const [x, , z] = __lt.house().spawns.bed; __lt.teleport(x, z); });
+    await tick(page, 0.3);
+    const bed = await st(page);
+    const errs = realErrors(log).filter((e) => !/GL Driver/.test(e) && !e.includes('[art]'));
+    const good = offer.action === 'out' && offer.door === door && out.w.at === 'town' && out.w.door === door && out.place === 'town'
+      && w2.at === 'home' && back.stars === s0.stars + 2 && atDoor < 0.6 && back.evening && bed.action === 'goodnight' && placeLeft === 1 && !errs.length;
+    if (!good) ok = false;
+    res.push(`${door}: button ${offer.action}, in ${out.w.at} (data-place ${out.place}), back ${w2.at} ${atDoor.toFixed(2)} m from the door spawn, stars ${s0.stars}->${back.stars}, evening ${back.evening}, by the bed ${bed.action}${errs.length ? ', errors ' + errs.slice(0, 2).join(' | ') : ''}`);
+    await page.close();
+  }
+  // the day card names an outing with a picture
+  const { page } = await fresh();
+  const s = await st(page);
+  await page.evaluate(() => __lt.press('jobs'));
+  const row = await page.locator('.card li.outing').textContent().catch(() => '');
+  if (!s.outing || !row) ok = false;
+  res.push(`outing ${JSON.stringify(s.outing)}, card row "${row?.trim()}"`);
+  await page.close();
+  check('(m) out by each door to the town, home with stars at the matching door, evening and Good night; the card shows the outing', ok, res.join('; '));
 }
 
 await browser.close();

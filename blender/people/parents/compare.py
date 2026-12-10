@@ -174,7 +174,7 @@ def cmd_pass(a):
             b = HEAD_BOX[who]
             pair = [i.crop((int(b[0] * i.width), int(b[1] * i.height), int(b[2] * i.width), int(b[3] * i.height))) for i in pair]
         else:
-            m = 0.06 if v != "side" else 0.14
+            m = 0.01 if v != "side" else 0.14
             pair = [i.crop((int(m * i.width), 0, int((1 - m) * i.width), i.height)) for i in pair]
         s = k / rk
         if abs(s - 1) > 1e-3:

@@ -46,6 +46,7 @@ export class Hud {
   private handEl: HTMLDivElement;
   private task: HTMLDivElement;
   private jobsList: JobView[] = [];
+  private jobsKey = '';
 
   constructor(container: HTMLElement) {
     const root = (this.root = document.createElement('div'));
@@ -179,9 +180,10 @@ export class Hud {
   }
 
   /** Today's little jobs: the small card button (top) and the card it opens. */
-  setJobs(list: JobView[]) {
-    const changed = JSON.stringify(list) !== JSON.stringify(this.jobsList);
-    if (!changed) return;
+  setJobs(list: JobView[], outing: JobView | null = null) {
+    const key = JSON.stringify([list, outing]);
+    if (key === this.jobsKey) return;
+    this.jobsKey = key;
     const more = list.filter((j) => j.done).length > this.jobsList.filter((j) => j.done).length;
     this.jobsList = list;
     this.jobsBtn.hidden = list.length === 0;
@@ -190,7 +192,9 @@ export class Hud {
     this.jobsBtn.classList.toggle('all', done === list.length && list.length > 0);
     this.card.querySelector('ul')!.innerHTML = list
       .map((j) => `<li class="${j.done ? 'done' : ''}" data-job="${j.id}">${pic(j.icon)}<span>${j.label}</span><em>${j.done ? '✔' : ''}</em></li>`)
-      .join('');
+      .join('') + (outing
+      ? `<li class="outing ${outing.done ? 'done' : ''}" data-job="${outing.id}">${pic(outing.icon)}<span>${outing.label}</span><em>${outing.done ? '✔' : ''}</em></li>`
+      : '');
     if (more) this.bump(this.jobsBtn);
   }
 

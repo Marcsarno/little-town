@@ -80,3 +80,29 @@ an earlier pass when a later one exposes a problem.
 The rebuild command; the validation numbers; the list of review pictures; an honest list of
 the remaining differences from the sheet, most visible first; anything the library could not
 do.
+
+## Learned on Arianna (Dec 10, 2026): read before the colour and rig passes
+- **Colour must be calibrated in the game's own renderer.** The game uses Khronos Neutral tone
+  mapping at exposure 1.45 with a warm sun (`src/core/stage.ts`, `src/core/lights.ts`), not
+  ACES. Dark colours display much darker than their base colour and the warm light removes
+  about a quarter of the blue (base #70769C displays as #4E4B68). So match the sheet through a
+  real three.js render of your exported GLB, not through a Blender render:
+  `blender/people/heroes/gameshot.mjs` (copy it) renders any GLB headlessly with the game's
+  lights and camera in about 5 s and can pose clips. The final comparison pictures should be
+  these game renders. Blender 4.2 also has the "Khronos PBR Neutral" view transform for
+  previews.
+- **Hair in full sun reads lighter and more orange** from the game camera: keep hair a touch
+  darker and less saturated than the sheet's lit sample.
+- **Skin under hair and under the chin goes dark and orange** in the game's harder light:
+  paint some bounce light into the vertex colours there.
+- **Lying down with a ponytail or long hair:** the hair chain stays rigid in `sleep` and the
+  grounding step lifts the body onto it. See `LYING_HAIR` in `heroes/arianna.py` and the
+  wrapper in `heroes/make_hero.py` for the fix.
+- **Big toy shoes and hands:** the solver reads `toe_len`, `heel_len`, `hand_len`, `butt` and
+  `front_depth` from `meta`; the defaults are too short for these characters (toes dip into
+  the floor in walk and run otherwise).
+- **One weight field for layered clothes:** compute skin weights in your own code and pass
+  them per vertex so shirt, overalls, straps and details cannot tear apart; pass `ao=False`
+  and bake your own soft AO so arm-against-body shadows are not baked into one-piece tops.
+- Fast iteration: `heroes/rebuild.sh` with `HEROES_CACHE=1` reuses the meshes when only
+  colour, AO or weights change (about 35 s instead of 5 min).

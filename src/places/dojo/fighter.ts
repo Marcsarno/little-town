@@ -22,7 +22,7 @@ const qi = new THREE.Quaternion();
 const v = new THREE.Vector3();
 const pivot = new THREE.Vector3();
 
-interface PhBase { o: THREE.Object3D }
+export interface PhBase { o: THREE.Object3D }
 
 export interface PlayOpts { speed?: number; fade?: number; from?: number }
 

@@ -349,8 +349,11 @@ function placeBuilding(b: Builder, p: PlaceSpot, signs: THREE.Object3D[], reserv
       b.box(0x8bd17c, dx + rx * s, 0, dz + rz * s, 0.35, 2.8, 0.35, p.yaw, 'solid', true);
       b.collideCircle(dx + rx * s, dz + rz * s, 0.3);
     }
-    b.add(cyl, 0x8bd17c, [dx, 2.9, dz], [0.2, 3.6, 0.2], p.yaw, 'solid', 0, Math.PI / 2);
-    sign(dx + fx * 0.15, 3.6, dz + fz * 0.15, 1.6, p.yaw);
+    // (no bar across the top: from the high camera it would hide her as she walks in)
+    for (const s of [-1.6, 1.6]) b.add(ball, 0xffc75f, [dx + rx * s, 2.95, dz + rz * s], [0.28, 0.28, 0.28]);
+    b.box(0x8a6a50, dx - rx * 2.6, 0, dz - rz * 2.6, 0.12, 1.2, 0.12, p.yaw);
+    sign(dx - rx * 2.6 + fx * 0.08, 1.6, dz - rz * 2.6 + fz * 0.08, 1.2, p.yaw);
+    b.collideCircle(dx - rx * 2.6, dz - rz * 2.6, 0.2);
     void parkArea;
     return;
   }

@@ -179,6 +179,8 @@ export class StationSystem {
   run: Run | null = null;
   private markerTex = starTexture();
   private near: Station | null = null;
+  /** Today's suggested outing (set by the home scene; shown on the day card). */
+  outing: { id: string; icon: string; label: string } | null = null;
   /** Set while the jobs bonus is being shown (tests). */
   bonusGiven = false;
 
@@ -511,7 +513,7 @@ export class StationSystem {
     this.d.hud.setJobs(this.jobs.map((id) => {
       const st = this.get(id)!;
       return { id, icon: st.activity.icon, label: st.activity.label, done: save.stationsToday.includes(id) };
-    }));
+    }), this.outing ? { ...this.outing, done: save.visitedToday.includes(this.outing.id) } : null);
   }
 
   // ------------------------------------------------------------------ gestures

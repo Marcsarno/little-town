@@ -53,6 +53,19 @@ def main():
     print("BUILT %s: %d parts, %d tris, %.1fs" % (who, len(fig.parts), fig.tris(), time.time() - t0))
     for p in fig.parts:
         print("   %-16s %6d tris" % (p["name"], bl.tri_count(p["ob"])))
+    if arg("--ao"):
+        # bake the soft occlusion into the vertex colours, as the export does
+        import numpy as np
+        import kit as K
+        ao = K.bake_ao(fig.parts)
+        for p in fig.parts:
+            att = p["ob"].data.color_attributes["Col"]
+            col = np.empty(len(p["ob"].data.vertices) * 4, np.float32)
+            att.data.foreach_get("color", col)
+            col = col.reshape(-1, 4)
+            a_ = ao[p["name"]][:, None]
+            col[:, :3] *= (a_ + (1.0 - a_) * np.array([0.55, 0.36, 0.30]) * 0.35)
+            att.data.foreach_set("color", col.reshape(-1))
     out = os.path.join(bl.SCRATCH, "out")
     os.makedirs(out, exist_ok=True)
     if arg("--blend"):

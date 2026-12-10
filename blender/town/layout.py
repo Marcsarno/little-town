@@ -43,7 +43,7 @@ HOME = (-27.0, -15.5)
 
 # places: id, name, door, park, yaw (door points measured from the model fronts below)
 PLACES = [
-    ('home', 'Home', (-29.825, -8.85), (-21.3, -6.5), 0.0),
+    ('home', 'Home', (-29.825, -8.2), (-21.3, -6.5), 0.0),
     ('tennis', 'Tennis Club', (28.0, -8.9), (28.0, -1.75), 0.0),
     ('park', 'The Park', (10.0, -7.0), (10.0, -1.75), 0.0),
     ('dojo', 'Jiu-Jitsu Gym', (-36.0, 9.0), (-36.0, 1.75), 3.1416),
