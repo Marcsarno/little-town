@@ -119,3 +119,12 @@ First set (ids are fixed; parts listed are the minimum, more detail is welcome):
 | `water` | backyard garden bed | hold to pour on four plants; they grow a stage per day watered | `can`, `tap`, `plant_0..3` each with children `_s0`, `_s1` (hidden), `_s2` (hidden) |
 | `swing` | swing hanging from the backyard tree | tap in rhythm to swing higher | `seat` (seat + ropes, pivot at the branch), `tree` |
 | `fetch` | backyard lawn | swipe to throw the ball; Baxter brings it back | `ball` |
+
+**Station helper empties (added Dec 10, 2026, asked for by the game side).** The game falls
+back sensibly when one is missing, so these are wanted, not blocking:
+- `st_swing_sit`: an empty, child of `st_swing_seat`, at the point where her hips sit, its
+  +Z (glTF) the way she faces.
+- `station_cook_table`: an empty on the kitchen table top where the plate of pancakes stays
+  for the day.
+- `station_bath_dog`: an empty on the tub floor where Baxter sits for his bath, its +Z the
+  way he faces (toward where she stands).

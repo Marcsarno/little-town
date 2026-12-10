@@ -195,8 +195,12 @@ Wake up (bedroom) -> Find the elf -> Breakfast -> Pick the day's plans
   ponytail with a coral tie, slate-blue top with pushed-up sleeves, olive cargo trousers,
   brown sneakers. (The first models, made from a text description, were rejected.)
 - **Lilah**: from the concept sheet; tags along at home and at some places.
-- **Baxter**, the **elf**, the **jiu-jitsu coach**, the **tennis coach**, a **teacher**, a few
-  classmates and friends. **(Q3: the elf)**
+- **Baxter** and **Gumdrop** the elf: accepted first versions.
+- **Side characters** (friends and classmates, teachers, the jiu-jitsu coach, the tennis
+  coach, shop clerks and so on): the user is making concept art for them (said Dec 10,
+  2026). None is modelled until its sheet arrives; until then the places that need them
+  use the plain placeholder figure. Each is then built from its sheet on the shared
+  skeleton, like the family.
 - Style: the same bright toy look as the kitchen game (soft shading, chunky proportions).
 
 ## 6. Tech plan
