@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Little Town build diary</title>
+<meta name="claude:search" content="A build diary for Little Town, a 3D life-sim game for a child. It shows the work in order as numbered entries with ideas, decisions, renders and screenshots, a time-lapse flipbook for each character and place, and 3D models you can turn with a finger. Use it to follow progress and to point at an entry number when asking for a change. Also called a devlog, progress log or making-of.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>
+/* Layout idea: one reading column like a scrapbook; a status strip on top, then numbered entries on a thread. Colours come from the concept sheet. */
+:root{
+  --bg:#fbf1ea; --surface:#fffaf6; --ink:#4f1c2e; --muted:#8a6470; --line:#ecd9cf; --accent:#e25f4a;
+  --navy:#3d4577; --star:#f0b12e; --lilac:#a97fc0; --sage:#7f9a5d; --shadow:0 2px 10px rgba(79,28,46,.08);
+  --display:"Fredoka","Nunito",system-ui,sans-serif; --body:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#1d161c; --surface:#281e26; --ink:#f6e8e2; --muted:#b99aa3; --line:#3b2d37; --accent:#ff8770;
+  --navy:#9aa5ea; --star:#f5c04a; --lilac:#c9a3de; --sage:#a9c486; --shadow:0 2px 10px rgba(0,0,0,.35); color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#1d161c; --surface:#281e26; --ink:#f6e8e2; --muted:#b99aa3; --line:#3b2d37; --accent:#ff8770;
+  --navy:#9aa5ea; --star:#f5c04a; --lilac:#c9a3de; --sage:#a9c486; --shadow:0 2px 10px rgba(0,0,0,.35); color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 17px/1.55 var(--body);-webkit-text-size-adjust:100%}
+main{max-width:820px;margin:0 auto;padding:28px 16px 80px;display:flex;flex-direction:column;gap:34px}
+h1,h2,h3{font-family:var(--display);font-weight:600;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,7vw,52px);letter-spacing:.01em}
+h1 span{background:linear-gradient(transparent 82%,var(--star) 82%,var(--star) 94%,transparent 94%)}
+h2{font-size:24px}
+h3{font-size:20px}
+p{margin:0}
+a{color:var(--accent)}
+img{max-width:100%;display:block}
+button{font:600 15px var(--body);color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--star);outline-offset:2px}
+.lede{color:var(--muted);max-width:62ch;margin-top:10px}
+.how{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--star);border-radius:12px;padding:12px 14px;max-width:66ch}
+.sec{display:flex;flex-direction:column;gap:14px}
+.sechead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sechead small{color:var(--muted)}
+
+.streams{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.stream{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;box-shadow:var(--shadow)}
+.stream b{font-family:var(--display);font-weight:600;font-size:17px}
+.stream p{color:var(--muted);font-size:15px;line-height:1.4}
+.pill{align-self:flex-start;font:700 12px/1 var(--body);letter-spacing:.04em;text-transform:uppercase;padding:5px 9px;border-radius:99px;border:1.5px solid currentColor}
+.pill.building{color:var(--navy)} .pill.review{color:var(--accent)} .pill.accepted{color:var(--sage)} .pill.waiting{color:var(--muted)}
+
+.asks{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.asks li{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;gap:10px}
+.asks li::before{content:"?";font:600 18px var(--display);color:var(--accent);flex:none}
+
+.lapse{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1.5px solid var(--line);background:transparent;border-radius:99px;padding:6px 13px}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.lapse figure{margin:0;display:flex;flex-direction:column;gap:8px}
+.lapse .frame{background:var(--bg);border-radius:10px;overflow:hidden;display:grid;place-items:center;min-height:180px}
+.lapse .frame img{max-height:62vh;width:auto;margin:0 auto}
+.lapse figcaption{color:var(--muted);font-size:15px}
+.lapse .ctl{display:flex;gap:12px;align-items:center}
+.lapse input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
+.play{border:0;background:var(--accent);color:#fff;border-radius:99px;padding:8px 16px;flex:none}
+
+.models{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.model{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow);min-width:0}
+.model .view{aspect-ratio:1/1;border-radius:10px;background:var(--bg);display:grid;place-items:center;overflow:hidden;position:relative}
+.model canvas{width:100%;height:100%;display:block;touch-action:none}
+.model .open{border:0;background:var(--navy);color:var(--bg);border-radius:99px;padding:9px 16px}
+.model .clips{display:flex;gap:6px;flex-wrap:wrap}
+.model .clips button{border:1.5px solid var(--line);background:transparent;border-radius:99px;padding:4px 10px;font-size:13px}
+.model .clips button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.model small{color:var(--muted)}
+
+.order{border:1.5px solid var(--line);background:transparent;border-radius:99px;padding:6px 13px}
+.feed{display:flex;flex-direction:column;gap:18px;border-left:3px dotted var(--line);padding-left:16px;margin-left:6px}
+.entry{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow);position:relative;scroll-margin-top:12px}
+.entry::before{content:"";position:absolute;left:-26px;top:22px;width:13px;height:13px;border-radius:50%;background:var(--tag,var(--accent));border:3px solid var(--bg)}
+.meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+.num{font:600 15px var(--display);color:var(--bg);background:var(--ink);border-radius:8px;padding:2px 8px}
+.tag{font-weight:700;color:var(--tag,var(--accent))}
+.kind{border:1.5px solid var(--line);border-radius:99px;padding:1px 9px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.entry p{max-width:66ch}
+.entry ul{margin:0;padding-left:20px;max-width:66ch}
+.shots{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.shots.one{grid-template-columns:1fr}
+.shot{margin:0;display:flex;flex-direction:column;gap:5px;min-width:0}
+.shot button{border:0;padding:0;background:var(--bg);border-radius:10px;overflow:hidden;cursor:zoom-in}
+.shot img{width:100%}
+.shot figcaption{color:var(--muted);font-size:14px;line-height:1.35}
+
+.box{position:fixed;inset:0;background:rgba(20,10,16,.93);display:none;z-index:10;overflow:auto;-webkit-overflow-scrolling:touch}
+.box.on{display:block}
+.box img{max-width:none;width:auto;min-width:100%;margin:0 auto}
+.box.fit img{max-width:100%;min-width:0;max-height:100vh;height:auto;margin:auto;position:absolute;inset:0}
+.box .x{position:fixed;top:12px;right:12px;border:0;border-radius:99px;background:#fff;color:#222;padding:9px 15px;z-index:11}
+.box .z{position:fixed;top:12px;left:12px;border:0;border-radius:99px;background:#fff;color:#222;padding:9px 15px;z-index:11}
+footer{color:var(--muted);font-size:14px}
+@media (max-width:480px){body{font-size:16px}.feed{padding-left:12px;margin-left:2px}.entry{padding:13px}.entry::before{left:-21px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1><span>Little Town</span> build diary</h1>
+    <p class="lede" id="lede"></p>
+  </header>
+  <p class="how"><b>To ask for a change,</b> tell me the entry number in our chat, like "#6: make the sofa pink". You can also leave a comment on this page and send it to Claude.</p>
+
+  <section class="sec" aria-labelledby="h-now">
+    <div class="sechead"><h2 id="h-now">Where things stand</h2><small id="updated"></small></div>
+    <div class="streams" id="streams"></div>
+  </section>
+
+  <section class="sec" id="asks-sec" aria-labelledby="h-asks">
+    <h2 id="h-asks">Questions for you</h2>
+    <ul class="asks" id="asks"></ul>
+  </section>
+
+  <section class="sec" id="lapse-sec" aria-labelledby="h-lapse">
+    <h2 id="h-lapse">Time-lapse</h2>
+    <div class="lapse">
+      <div class="chips" id="lapse-chips"></div>
+      <figure>
+        <div class="frame"><img id="lapse-img" alt=""></div>
+        <figcaption id="lapse-cap"></figcaption>
+      </figure>
+      <div class="ctl">
+        <button class="play" id="lapse-play" type="button">Play</button>
+        <input type="range" id="lapse-range" min="0" max="0" step="1" value="0" aria-label="Step through the versions">
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="models-sec" aria-labelledby="h-models">
+    <div class="sechead"><h2 id="h-models">3D models</h2><small>Drag to turn, pinch to zoom</small></div>
+    <div class="models" id="models"></div>
+  </section>
+
+  <section class="sec" aria-labelledby="h-feed">
+    <div class="sechead"><h2 id="h-feed">The build, step by step</h2><button class="order" id="order" type="button"></button></div>
+    <div class="feed" id="feed"></div>
+  </section>
+  <footer id="foot"></footer>
+</main>
+<div class="box" id="box" role="dialog" aria-label="Picture"><button class="z" id="box-z" type="button">Zoom</button><button class="x" id="box-x" type="button">Close</button><img id="box-img" alt=""></div>
+
+<script id="data" type="application/json">{"lede": "A 3D life-sim for Arianna: her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.", "updated": "2026-12-10T17:16:25Z", "streams": [{"id": "plan", "name": "Plan and ideas", "color": "star"}, {"id": "heroes", "name": "Arianna and Lilah", "color": "accent", "state": "building", "note": "New models from your sheet, built by Fable 5.2 in passes: outline, face and hair, clothes, colour, movement."}, {"id": "family", "name": "Mom, Dad and Gumdrop", "color": "lilac", "state": "building", "note": "Same toy style and the same skeleton, so every animation works on everyone."}, {"id": "baxter", "name": "Baxter", "color": "sage", "state": "building", "note": "Toy-style Jack Russell with walk, run, sit, bark, sniff, jump and sleep."}, {"id": "house", "name": "The house", "color": "navy", "state": "building", "note": "Seven rooms and a backyard, decorated for Christmas, with hiding spots for Gumdrop and squishies."}, {"id": "engine", "name": "The game itself", "color": "ink", "state": "building", "note": "Walking around the house, the Gumdrop hunt, squishies, Baxter following, bedtime."}], "asks": ["The three kid cars: current idea is a pink mini Jeep, a sparkly convertible and a silly dumpling bubble car. Any must-haves?", "Pictures of Mom and Dad when you have them. Until then: Mom has light brown hair, Dad has a dark brown beard and a baseball cap.", "Is anything missing from the house? So far: Arianna's room, living room, kitchen, bathroom, hallway, playroom, garage, backyard."], "lapseNames": {"arianna": "Arianna", "lilah": "Lilah", "baxter": "Baxter", "house": "The house", "living": "Living room", "mom": "Mom", "dad": "Dad", "gumdrop": "Gumdrop", "game": "The game"}, "models": [{"id": "baxter", "name": "Baxter (first pass)", "note": "Tap a button to play his animations", "src": "models/baxter.json"}], "entries": [{"n": 1, "at": "2026-12-10T16:15:00Z", "stream": "plan", "kind": "idea", "title": "The idea: a day in Arianna's life", "text": ["A cosy life-sim where nothing can be failed. She wakes up, finds her elf, picks what to do today, drives there in her own kid car, and comes home to show off her squishies."], "list": ["Home: find the elf, her room, Baxter, outfits, decorating", "Her own kid car to drive around an invented cute town", "Jiu-jitsu lessons, working toward her yellow belt", "Tennis lessons, using the swipe controls from her tennis game", "Squishy hunting: dumplings and stretchy squeeze balls to collect", "School: 2nd-grade reading and math questions, plus recess"]}, {"n": 2, "at": "2026-12-10T16:33:00Z", "stream": "plan", "kind": "decision", "title": "Your character sheet sets the look", "text": ["This sheet is the target for Arianna and Lilah, and the style for everyone and everything else: soft clay-toy shapes, big round heads, dot eyes, rosy cheeks, mitten hands."], "images": [{"src": "img/002-your-character-sheet-sets-the-lo-1.jpg", "w": 1536, "h": 1024, "caption": "Your concept sheet: Arianna and Lilah, front, side and back"}]}, {"n": 3, "at": "2026-12-10T16:45:00Z", "stream": "plan", "kind": "decision", "title": "Decisions so far", "text": [], "list": ["Played with the phone sideways (landscape)", "Arianna drives herself, with three kid cars to pick from", "Jiu-jitsu: white belt now, a yellow-belt graduation to earn", "Baxter the Jack Russell is her pet", "The elf is Gumdrop, a boy elf with the classic red suit and hat", "Squishies: a dumpling family and NeeDoh-style squeeze balls, our own designs", "School with 2nd-grade reading and math, and a recess game", "Room decorating, outfits and Christmas in the first version"]}, {"n": 4, "at": "2026-12-10T16:52:00Z", "stream": "plan", "kind": "milestone", "title": "Building starts: five helpers at once", "text": ["The main session is the boss. It wrote one rules file so the parts fit together (sizes, names, which way is north), then started five helpers: the game engine, Arianna and Lilah, the rest of the family with Gumdrop, Baxter, and the house.", "Arianna and Lilah are being built by Fable 5.2 from your sheet. Nothing is accepted until the boss has compared it with the sheet and tested it in the game."]}, {"n": 5, "at": "2026-12-10T17:15:10Z", "stream": "baxter", "kind": "render", "title": "Baxter, first pass", "text": ["The first version of Baxter out of Blender: white coat, tan ears and eye patches, a saddle patch, red collar with a gold tag. The helper is still working on him.", "First impressions from the boss: cute and clearly in the toy style. To push toward a Jack Russell: a slightly longer muzzle and a leaner, springier body."], "images": [{"src": "img/005-baxter-first-pass-1.jpg", "w": 1800, "h": 360, "caption": "Front, side, back, three-quarter and the game camera's view", "lapse": "baxter"}]}, {"n": 6, "at": "2026-12-10T17:15:10Z", "stream": "house", "kind": "render", "title": "The house, first look", "text": ["The first build of the whole house from above: Arianna's pink room top left, the living room with the tree and fireplace, the kitchen, the bathroom, the hallway with the front door, a playroom with a tent and a train, the garage with a marked spot for her kid car, and the backyard with Baxter's dog house, palms and a swing.", "This is a work in progress from the helper; the boss has not checked walking space or hiding spots yet."], "images": [{"src": "img/006-the-house-first-look-1.jpg", "w": 1280, "h": 720, "caption": "The whole house with the near walls cut away, as the game will show it", "lapse": "house"}, {"src": "img/006-the-house-first-look-2.jpg", "w": 960, "h": 540, "caption": "Living room from the game camera, with a stand-in figure for scale", "lapse": "living"}]}]}</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const STREAM = Object.fromEntries(D.streams.map((s) => [s.id, s]));
+const fmt = (iso) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+$('lede').textContent = D.lede;
+$('updated').textContent = 'Updated ' + fmt(D.updated);
+$('foot').textContent = D.entries.length + ' entries so far. Pictures are snapshots taken when each entry was written, so older ones show how things looked then.';
+
+for (const s of D.streams) {
+  if (!s.state) continue;
+  const c = el('div', 'stream');
+  c.append(el('span', 'pill ' + s.state, { building: 'Building', review: 'In review', accepted: 'Accepted', waiting: 'Not started' }[s.state]), el('b', '', s.name), el('p', '', s.note || ''));
+  $('streams').append(c);
+}
+if (D.asks.length) for (const a of D.asks) $('asks').append(el('li', '', a)); else $('asks-sec').hidden = true;
+
+// picture viewer
+const box = $('box');
+function openBox(src, alt) { $('box-img').src = src; $('box-img').alt = alt; box.classList.add('on', 'fit'); $('box-x').focus(); }
+$('box-x').onclick = () => box.classList.remove('on');
+$('box-z').onclick = () => box.classList.toggle('fit');
+box.onclick = (e) => { if (e.target === box) box.classList.remove('on'); };
+addEventListener('keydown', (e) => { if (e.key === 'Escape') box.classList.remove('on'); });
+
+// entries
+function renderFeed() {
+  const newest = store.get('lt-diary-order', 'new') === 'new';
+  $('order').textContent = newest ? 'Newest first' : 'Oldest first';
+  const list = newest ? [...D.entries].reverse() : D.entries;
+  $('feed').replaceChildren(...list.map((e) => {
+    const s = STREAM[e.stream] || {};
+    const a = el('article', 'entry'); a.id = 'entry-' + e.n; a.style.setProperty('--tag', `var(--${s.color || 'accent'})`);
+    const meta = el('div', 'meta');
+    meta.append(el('span', 'num', '#' + e.n), el('span', 'tag', s.name || e.stream), el('span', 'kind', e.kind), el('time', '', fmt(e.at)));
+    a.append(meta, el('h3', '', e.title));
+    for (const p of e.text || []) a.append(el('p', '', p));
+    if (e.list) { const ul = el('ul'); for (const li of e.list) ul.append(el('li', '', li)); a.append(ul); }
+    if (e.images && e.images.length) {
+      const g = el('div', 'shots' + (e.images.length === 1 ? ' one' : ''));
+      for (const im of e.images) {
+        const f = el('figure', 'shot'), b = el('button'); b.type = 'button';
+        const i = el('img'); i.src = im.src; i.alt = im.caption || e.title; i.loading = 'lazy'; i.width = im.w; i.height = im.h;
+        b.append(i); b.onclick = () => openBox(im.src, i.alt); f.append(b);
+        if (im.caption) f.append(el('figcaption', '', im.caption));
+        g.append(f);
+      }
+      a.append(g);
+    }
+    return a;
+  }));
+}
+$('order').onclick = () => { store.set('lt-diary-order', store.get('lt-diary-order', 'new') === 'new' ? 'old' : 'new'); renderFeed(); };
+renderFeed();
+
+// time-lapse: every picture tagged with a subject, oldest first
+const lapse = {};
+for (const e of D.entries) for (const im of e.images || []) if (im.lapse) (lapse[im.lapse] ||= []).push({ ...im, n: e.n, title: e.title });
+const subjects = Object.keys(lapse).filter((k) => lapse[k].length > 1);
+if (!subjects.length) $('lapse-sec').hidden = true; else {
+  let cur = subjects[0], timer = 0;
+  const range = $('lapse-range');
+  const show = () => { const f = lapse[cur][+range.value]; $('lapse-img').src = f.src; $('lapse-img').alt = f.caption || f.title; $('lapse-cap').textContent = `${+range.value + 1} of ${lapse[cur].length} · #${f.n} ${f.title}` + (f.caption ? ' · ' + f.caption : ''); };
+  const stop = () => { clearInterval(timer); timer = 0; $('lapse-play').textContent = 'Play'; };
+  const pick = (k) => { cur = k; stop(); range.max = lapse[k].length - 1; range.value = lapse[k].length - 1; for (const b of $('lapse-chips').children) b.setAttribute('aria-pressed', b.dataset.k === k); show(); };
+  for (const k of subjects) { const b = el('button', 'chip', D.lapseNames[k] || k); b.type = 'button'; b.dataset.k = k; b.onclick = () => pick(k); $('lapse-chips').append(b); }
+  range.oninput = () => { stop(); show(); };
+  $('lapse-play').onclick = () => {
+    if (timer) return stop();
+    if (+range.value >= +range.max) range.value = 0;
+    show(); $('lapse-play').textContent = 'Pause';
+    timer = setInterval(() => { if (+range.value >= +range.max) return stop(); range.value = +range.value + 1; show(); }, 1100);
+  };
+  pick(cur);
+}
+
+// 3D models: loaded only when opened
+if (!D.models.length) $('models-sec').hidden = true;
+for (const m of D.models) {
+  const card = el('div', 'model'), view = el('div', 'view'), open = el('button', 'open', 'Open in 3D'); open.type = 'button';
+  const clips = el('div', 'clips');
+  view.append(open); card.append(view, el('b', '', m.name), el('small', '', m.note || ''), clips); $('models').append(card);
+  open.onclick = async () => {
+    open.textContent = 'Loading…'; open.disabled = true;
+    try {
+      const THREE = await import('three');
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+      const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+      const b64 = (await (await fetch(m.src)).json()).glb, bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const gltf = await new GLTFLoader().parseAsync(bytes.buffer, '');
+      const canvas = el('canvas'); view.replaceChildren(canvas);
+      const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+      const scene = new THREE.Scene();
+      scene.add(new THREE.HemisphereLight(0xfff4e6, 0xb8a090, 1.5));
+      const sun = new THREE.DirectionalLight(0xfff1dc, 2.4); sun.position.set(-2, 4, 3); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); scene.add(sun);
+      const root = gltf.scene; scene.add(root);
+      root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } if (/^cut_/.test(o.name)) o.visible = false; });
+      root.updateMatrixWorld(true);
+      // a skinned model's box is taken from its bones (the mesh box is unreliable before the first frame)
+      const bones = []; root.traverse((o) => { if (o.isBone) bones.push(o); });
+      const bb = new THREE.Box3(), v = new THREE.Vector3();
+      if (bones.length) { for (const o of bones) bb.expandByPoint(o.getWorldPosition(v)); bb.expandByScalar(bb.getSize(v).length() * .18); bb.min.y = Math.min(0, bb.min.y + bb.getSize(v).length() * .1); }
+      else bb.setFromObject(root);
+      const size = bb.getSize(new THREE.Vector3()), mid = bb.getCenter(new THREE.Vector3());
+      const span = Math.max(size.x, size.y, size.z);
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(span * 1.2, 48), new THREE.ShadowMaterial({ opacity: .18 })); floor.rotation.x = -Math.PI / 2; floor.position.y = bb.min.y; floor.receiveShadow = true; scene.add(floor);
+      const sc = sun.shadow.camera; sc.left = sc.bottom = -span; sc.right = sc.top = span; sc.far = span * 10; sc.updateProjectionMatrix(); sun.position.set(mid.x - span, mid.y + span * 2, mid.z + span * 1.5); sun.target.position.copy(mid); scene.add(sun.target);
+      const cam = new THREE.PerspectiveCamera(30, 1, span / 50, span * 50); cam.position.set(mid.x + span * .9, mid.y + span * .7, mid.z + span * 2.3);
+      const oc = new OrbitControls(cam, canvas); oc.target.copy(mid); oc.enablePan = false; oc.enableDamping = true; oc.autoRotate = true; oc.autoRotateSpeed = 1.2;
+      canvas.addEventListener('pointerdown', () => { oc.autoRotate = false; });
+      const mixer = new THREE.AnimationMixer(root); let action = null;
+      const play = (clip, b) => { if (action) action.stop(); action = mixer.clipAction(clip); action.reset().play(); for (const x of clips.children) x.setAttribute('aria-pressed', x === b); };
+      for (const c of gltf.animations) { const b = el('button', '', c.name); b.type = 'button'; b.onclick = () => play(c, b); clips.append(b); }
+      const first = gltf.animations.find((c) => c.name === 'idle') || gltf.animations[0];
+      if (first) play(first, [...clips.children].find((b) => b.textContent === first.name));
+      const clock = new THREE.Clock(); let seen = true;
+      new IntersectionObserver((es) => { seen = es[0].isIntersecting; }).observe(canvas);
+      const loop = () => { requestAnimationFrame(loop); if (!seen) { clock.getDelta(); return; } const w = view.clientWidth, h = view.clientHeight; if (canvas.width !== Math.floor(w * r.getPixelRatio())) { r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } mixer.update(Math.min(clock.getDelta(), .05)); oc.update(); r.render(scene, cam); };
+      loop();
+    } catch (err) { view.replaceChildren(el('small', '', 'Could not load the 3D view here. The pictures above show the same model.')); }
+  };
+}
+</script>
+</body>
+</html>

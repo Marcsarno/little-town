@@ -1,0 +1,154 @@
+// Every sound is synthesised in code. iOS only starts audio inside a user gesture, so the
+// title screen's Play tap calls unlock(); before that every call is silently ignored.
+
+const PENTA = [0, 2, 4, 7, 9];
+/** i-th note of a major pentatonic scale above `base` Hz. */
+const penta = (i: number, base = 523.25) => base * Math.pow(2, (PENTA[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5)) / 12);
+
+interface ToneOpts {
+  freq: number;
+  to?: number;          // pitch slide target
+  type?: OscillatorType;
+  dur?: number;
+  vol?: number;
+  when?: number;        // delay in seconds
+  lp?: number;          // lowpass cutoff
+}
+
+interface NoiseOpts {
+  dur?: number;
+  vol?: number;
+  type?: BiquadFilterType;
+  freq?: number;
+  to?: number;
+  when?: number;
+}
+
+class Audio {
+  private ctx: AudioContext | null = null;
+  private out!: GainNode;
+  private noiseBuf!: AudioBuffer;
+  private stepFlip = false;
+
+  unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      this.ctx = ctx;
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.ratio.value = 5;
+      this.out = ctx.createGain();
+      this.out.gain.value = 0.8;
+      this.out.connect(comp).connect(ctx.destination);
+      this.noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const d = this.noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    this.resume();
+  }
+
+  /** Wake the context after the browser suspended it (app switch, screen lock). */
+  resume() {
+    if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+  }
+  suspend() {
+    if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+  }
+
+  private tone(o: ToneOpts) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t0 = ctx.currentTime + (o.when ?? 0);
+    const dur = o.dur ?? 0.15;
+    const vol = o.vol ?? 0.3;
+    const osc = ctx.createOscillator();
+    osc.type = o.type ?? 'sine';
+    osc.frequency.setValueAtTime(o.freq, t0);
+    if (o.to) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.to), t0 + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.005);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * 0.01), t0 + dur);
+    g.gain.linearRampToValueAtTime(0, t0 + dur + 0.03);
+    let head: AudioNode = osc;
+    if (o.lp) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = o.lp;
+      head = head.connect(f);
+    }
+    head.connect(g).connect(this.out);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.06);
+  }
+
+  private noise(o: NoiseOpts) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t0 = ctx.currentTime + (o.when ?? 0);
+    const dur = o.dur ?? 0.1;
+    const vol = o.vol ?? 0.2;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = o.type ?? 'bandpass';
+    f.frequency.setValueAtTime(o.freq ?? 1500, t0);
+    if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t0 + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.004);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * 0.01), t0 + dur);
+    g.gain.linearRampToValueAtTime(0, t0 + dur + 0.03);
+    src.connect(f).connect(g).connect(this.out);
+    src.start(t0, Math.random() * 0.5);
+    src.stop(t0 + dur + 0.05);
+  }
+
+  /** Soft footstep; alternates feet. `heavy` 0..1 for running. */
+  step(heavy = 0) {
+    this.stepFlip = !this.stepFlip;
+    const p = this.stepFlip ? 1 : 0.88;
+    this.noise({ type: 'lowpass', freq: 520 * p, to: 180, dur: 0.07, vol: 0.07 + heavy * 0.05 });
+    this.tone({ freq: 140 * p, to: 80, dur: 0.06, vol: 0.06 + heavy * 0.04 });
+  }
+
+  /** Bubbly pop (pokes, collecting). `p` scales the pitch. */
+  pop(p = 1, vol = 0.3) {
+    this.tone({ freq: 620 * p, to: 300 * p, dur: 0.09, vol });
+    this.tone({ freq: 1240 * p, dur: 0.04, vol: vol * 0.25, type: 'triangle' });
+  }
+
+  /** A squishy being squeezed: a wet squash then a bright pop. */
+  squish() {
+    this.noise({ freq: 1100, to: 300, dur: 0.14, vol: 0.25 });
+    this.tone({ freq: 210, to: 90, dur: 0.12, vol: 0.3 });
+    this.pop(1.5, 0.25);
+  }
+
+  /** Twinkly run up a pentatonic scale. */
+  sparkle(vol = 0.1) {
+    for (let k = 0; k < 6; k++) this.tone({ freq: penta(k + 10), dur: 0.22, vol, when: k * 0.045 });
+  }
+
+  /** A happy small-dog yip (two of them). */
+  bark() {
+    for (const w of [0, 0.17]) {
+      this.tone({ freq: 720, to: 430, dur: 0.1, vol: 0.22, type: 'sawtooth', lp: 1900, when: w });
+      this.noise({ freq: 1400, dur: 0.06, vol: 0.12, when: w });
+    }
+  }
+
+  /** The found-it jingle: a rising chime with sleigh-bell shimmer. */
+  jingle() {
+    [0, 2, 4, 7, 9].forEach((n, k) => {
+      this.tone({ freq: penta(n), dur: 0.4, vol: 0.24, when: k * 0.1 });
+      this.tone({ freq: penta(n) * 2, dur: 0.2, vol: 0.08, type: 'triangle', when: k * 0.1 });
+      this.noise({ type: 'highpass', freq: 6000, dur: 0.08, vol: 0.06, when: k * 0.1 + 0.05 });
+    });
+  }
+}
+
+export const audio = new Audio();

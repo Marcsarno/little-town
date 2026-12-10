@@ -1,0 +1,177 @@
+// A character on the floor: its model (real GLB or placeholder), animation with cross-fades between
+// the contract's clip names, facing, and simple scripted moves. Position lives on `object`
+// (feet on the floor), yaw 0 = facing +Z.
+import * as THREE from 'three';
+import { cloneModel, loadModel, type ClipInfo, type Sidecar } from '../core/models';
+import { angleDelta, damp } from '../core/tween';
+import { clipLoops, MixerAnimator, ProcAnimator, type Animator } from './animator';
+import type { PlaceholderRig } from './placeholder';
+import type { P2, World } from './collision';
+
+const FADE = 0.2;
+
+interface Move {
+  to: P2;
+  speed: number;
+  world: World | null;
+  resolve: () => void;
+  stuck: number;
+}
+
+export class Actor {
+  readonly object = new THREE.Group();
+  yaw = 0;
+  /** Clip used when standing still (idle, sit, sleep...). */
+  rest = 'idle';
+  private oneShot: { name: string; resolve: () => void } | null = null;
+  private move: Move | null = null;
+  /** Speed the actor is moving at (set by locomote). */
+  speed = 0;
+
+  private constructor(readonly name: string, readonly model: THREE.Object3D, private anim: Animator, readonly sidecar: Sidecar, readonly isPlaceholder: boolean) {
+    this.object.name = 'actor_' + name;
+    this.object.add(model);
+    this.play('idle');
+  }
+
+  /** Load `models/<name>.glb`; if it is not there, build the placeholder instead. */
+  static async create(name: string, height: number, placeholder: () => PlaceholderRig, defaults: Record<string, ClipInfo>): Promise<Actor> {
+    const asset = await loadModel(name);
+    if (asset) {
+      const model = cloneModel(asset);
+      const clips: Record<string, ClipInfo> = { ...defaults };
+      for (const [clip, info] of Object.entries(asset.sidecar?.clips ?? {})) {
+        clips[clip] = { ...info };
+        if (info.speed !== undefined && !(info.speed > 0)) {
+          // a ground speed must be positive: use its size (or the default) and say so
+          console.warn(`[art] ${name}.json: clip "${clip}" has speed ${info.speed}; expected m/s > 0`);
+          clips[clip].speed = Math.abs(info.speed) || defaults[clip]?.speed;
+        }
+      }
+      const a = new Actor(name, model, new MixerAnimator(model, asset.animations), { height: asset.sidecar?.height ?? height, clips }, false);
+      const missing = Object.keys(defaults).filter((c) => !a.anim.has(c));
+      if (missing.length) console.warn(`[art] ${name}.glb has no clip(s): ${missing.join(', ')}`);
+      return a;
+    }
+    const rig = placeholder();
+    return new Actor(name, rig.root, new ProcAnimator(rig), { height, clips: defaults }, true);
+  }
+
+  get height() {
+    return this.sidecar.height ?? 1;
+  }
+
+  clip(name: string): ClipInfo {
+    return this.sidecar.clips?.[name] ?? {};
+  }
+
+  get current() {
+    return this.anim.current;
+  }
+
+  has(name: string) {
+    return this.anim.has(name);
+  }
+
+  /** Play a clip (falls back to idle if this model does not have it). */
+  play(name: string, timeScale = 1, fade = FADE) {
+    const n = this.anim.has(name) ? name : 'idle';
+    this.anim.play(n, fade, clipLoops(n, this.clip(n)), timeScale);
+  }
+
+  /** Play a one-shot clip; resolves when it ends. Locomotion takes over again afterwards. */
+  playOnce(name: string): Promise<void> {
+    this.oneShot?.resolve();
+    return new Promise((resolve) => {
+      if (!this.anim.has(name)) return resolve();
+      this.oneShot = { name, resolve };
+      this.anim.play(name, FADE, false, 1);
+    });
+  }
+
+  get busy() {
+    return this.oneShot !== null;
+  }
+
+  /**
+   * Pick idle / walk / run for a ground speed (m/s) and set the clip speed so the feet do not
+   * slide (from the sidecar's `speed`). A one-shot clip keeps playing while standing still.
+   */
+  locomote(speed: number) {
+    this.speed = speed;
+    if (this.oneShot && speed < 0.05) return;
+    if (this.oneShot) { this.oneShot.resolve(); this.oneShot = null; }
+    const walk = this.clip('walk').speed ?? 1;
+    const run = this.clip('run').speed ?? walk * 2.2;
+    if (speed < 0.05) this.play(this.rest);
+    else if (speed < (walk + run) / 2) this.play('walk', Math.max(0.5, speed / walk));
+    else this.play('run', Math.max(0.7, speed / run));
+  }
+
+  /** Turn toward a yaw at `rate` (1/s); returns the remaining angle. */
+  turnTo(yaw: number, dt: number, rate = 12) {
+    const d = angleDelta(this.yaw, yaw);
+    this.yaw += d * damp(rate, dt);
+    return Math.abs(d);
+  }
+
+  faceToward(x: number, z: number, dt: number, rate = 12) {
+    const dx = x - this.object.position.x, dz = z - this.object.position.z;
+    if (dx * dx + dz * dz > 1e-6) this.turnTo(Math.atan2(dx, dz), dt, rate);
+  }
+
+  /** Walk (or run) to a point; resolves on arrival or when blocked. Uses the world's colliders if given. */
+  moveTo(x: number, z: number, speed: number, world: World | null = null): Promise<void> {
+    this.move?.resolve();
+    return new Promise((resolve) => {
+      this.move = { to: { x, z }, speed, world, resolve, stuck: 0 };
+    });
+  }
+
+  get moving() {
+    return this.move !== null;
+  }
+
+  stop() {
+    this.move?.resolve();
+    this.move = null;
+    this.locomote(0);
+  }
+
+  update(dt: number) {
+    const m = this.move;
+    if (m) {
+      const p = this.object.position;
+      const dx = m.to.x - p.x, dz = m.to.z - p.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.06) {
+        this.stop();
+      } else {
+        const step = Math.min(dist, m.speed * dt);
+        const pos = { x: p.x, z: p.z };
+        if (m.world) m.world.move(pos, (dx / dist) * step, (dz / dist) * step);
+        else { pos.x += (dx / dist) * step; pos.z += (dz / dist) * step; }
+        const moved = Math.hypot(pos.x - p.x, pos.z - p.z);
+        m.stuck = moved < step * 0.2 ? m.stuck + dt : 0;
+        p.x = pos.x;
+        p.z = pos.z;
+        this.turnTo(Math.atan2(dx, dz), dt);
+        this.locomote(m.speed);
+        if (m.stuck > 0.5) this.stop();
+      }
+    }
+    if (this.oneShot && this.anim.done()) {
+      const s = this.oneShot;
+      this.oneShot = null;
+      s.resolve();
+      if (this.speed < 0.05) this.play(this.rest);
+    }
+    this.anim.update(dt);
+    this.object.rotation.y = this.yaw;
+  }
+
+  /** Measured model height (bounding box at the current pose), for reports. */
+  measureHeight() {
+    return new THREE.Box3().setFromObject(this.model, true).getSize(new THREE.Vector3()).y;
+  }
+}

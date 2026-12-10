@@ -1,0 +1,503 @@
+"""Baxter's animation clips, written as functions of time and solved to bone rotations.
+
+A pose is a small dict in the dog's own terms (see `solve`). Angles are degrees as
+(pitch, yaw, roll): pitch + = nose up, yaw + = turn to the dog's left, roll + = left side
+down. Offsets are (fwd, up, side) in metres, side + = dog's left.
+Legs are placed by two-bone IK: each paw joint has a target (offset from where it
+stands at rest), so planted paws stay planted while the body moves over them.
+"""
+import math
+
+from mathutils import Matrix, Quaternion, Vector
+
+from . import rig
+from . import shape as S
+
+FPS = 30
+LEGS = {"FL": ("front", "L"), "FR": ("front", "R"), "HL": ("hind", "L"), "HR": ("hind", "R")}
+
+
+# ---------------------------------------------------------------- helpers
+def R(a):
+    """(pitch, yaw, roll) degrees -> 3x3 in Blender axes."""
+    p, y, r = (math.radians(v) for v in a)
+    return Matrix.Rotation(y, 3, "Z") @ Matrix.Rotation(-p, 3, "X") @ Matrix.Rotation(r, 3, "Y")
+
+
+def F(fwd=0.0, up=0.0, side=0.0):
+    return Vector((side, -fwd, up))
+
+
+def ss(a, b, x):
+    if a == b:
+        return 1.0 if x >= b else 0.0
+    t = min(1.0, max(0.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def bump(a, b, x):
+    """0 -> 1 -> 0 smoothly over [a, b]."""
+    if x <= a or x >= b:
+        return 0.0
+    return math.sin(math.pi * (x - a) / (b - a)) ** 2
+
+
+def lerp(a, b, k):
+    return a + (b - a) * k
+
+
+def wave(t, period, phase=0.0):
+    return math.sin(2 * math.pi * (t / period - phase))
+
+
+def add(*angles):
+    return tuple(sum(a[i] for a in angles) for i in range(3))
+
+
+# ---------------------------------------------------------------- solver
+J = None
+
+
+def _joints():
+    global J
+    if J is None:
+        J = rig.joints()
+    return J
+
+
+def _arc(a, b):
+    return a.normalized().rotation_difference(b.normalized()).to_matrix()
+
+
+def solve(P):
+    """P -> ({bone: 3x3 local rotation (armature axes)}, root offset, {bone: scale}, notes)."""
+    Jt = _joints()
+    L, W, X = {}, {}, {}
+    notes = {"ik_short": 0.0}
+    root_rot = P.get("root_rot", (0, 0, 0))
+    Rr = R(root_rot)
+    root = Vector(P.get("root", (0, 0, 0)))
+    yaw_only = Matrix.Rotation(math.radians(root_rot[1]), 3, "Z")
+    L["root"] = Rr
+    W["root"] = Rr
+    X["root"] = root
+    for b, parent in rig.BONES[1:]:
+        if b.startswith(("front_", "hind_")):
+            continue
+        L[b] = R(P.get(b, (0, 0, 0)))
+        W[b] = W[parent] @ L[b]
+        X[b] = X[parent] + W[parent] @ (Jt[b] - Jt[parent])
+    for key, (kind, s) in LEGS.items():
+        spec = P.get(key, {})
+        up, lo, pw = kind + "_upper_" + s, kind + "_lower_" + s, kind + "_paw_" + s
+        par = "chest" if kind == "front" else "hips"
+        Wp = W[par]
+        H = X[par] + Wp @ (Jt[up] - Jt[par])
+        off = Vector(spec.get("off", (0, 0, 0)))
+        off = F(*off) if len(off) == 3 else off
+        tg = yaw_only @ (Jt[pw] + off) + Vector((root.x, root.y, 0))
+        tb = H + Wp @ (Jt[pw] - Jt[up] + off)
+        ku = spec.get("under", 0.0)
+        if ku:
+            # paw straight below its hip/shoulder, standing on the floor
+            tu = Vector((H.x + off.x, H.y + off.y, Jt[pw].z + off.z))
+            tg = tg.lerp(tu, ku)
+        kb = spec.get("body", 0.0)
+        T = tg.lerp(tb, kb)
+        l1 = (Jt[lo] - Jt[up]).length
+        l2 = (Jt[pw] - Jt[lo]).length
+        d = T - H
+        dist = d.length
+        reach = (l1 + l2) * 0.999
+        if dist > reach:
+            notes["ik_short"] = max(notes["ik_short"], dist - reach)
+            notes[key] = dist - reach
+            dist = reach
+        dist = max(dist, abs(l1 - l2) + 1e-4)
+        n = d.normalized()
+        a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist)
+        h = math.sqrt(max(0.0, l1 * l1 - a * a))
+        pole = Wp @ Vector(spec.get("pole", F(1, 0) if kind == "front" else F(-1, 0)))
+        pole = pole - n * pole.dot(n)
+        if pole.length < 1e-6:
+            pole = Wp @ F(1, 0)
+        pole.normalize()
+        K = H + n * a + pole * h
+        Tr = H + n * dist
+        Lu = _arc(Jt[lo] - Jt[up], Wp.inverted() @ (K - H))
+        Wu = Wp @ Lu
+        Ll = _arc(Jt[pw] - Jt[lo], Wu.inverted() @ (Tr - K))
+        Wl = Wu @ Ll
+        pr = R((spec.get("pitch", 0.0), spec.get("yaw", 0.0), spec.get("roll", 0.0)))
+        qg = (yaw_only @ pr).to_quaternion()
+        qb = (Wp @ pr).to_quaternion()
+        Wpaw = qg.slerp(qb, kb).to_matrix()
+        L[up], L[lo], L[pw] = Lu, Ll, Wl.inverted() @ Wpaw
+        W[up], W[lo], W[pw] = Wu, Wl, Wpaw
+        X[up], X[lo], X[pw] = H, K, Tr
+    scale = {"eye_L": P.get("eye_L", P.get("eyes", 1.0)), "eye_R": P.get("eye_R", P.get("eyes", 1.0))}
+    return L, root, scale, notes, X, W
+
+
+def hips_to_root(hips_pos, root_rot):
+    """Root offset that puts the hips joint at hips_pos for a given root rotation."""
+    Jt = _joints()
+    return Vector(hips_pos) - R(root_rot) @ Jt["hips"]
+
+
+# ---------------------------------------------------------------- gait
+def gait_leg(phase, duty, stroke, lift, toe):
+    """Paw offset/pitch over one stride. Stance: slides back at constant speed."""
+    phase %= 1.0
+    if phase < duty:
+        u = phase / duty
+        return {"off": (stroke * (0.5 - u), 0.0, 0.0), "pitch": 0.0}
+    u = (phase - duty) / (1 - duty)
+    e = u * u * (3 - 2 * u)
+    return {"off": (stroke * (-0.5 + e), lift * math.sin(math.pi * u) ** 0.8, 0.0),
+            "pitch": -toe * math.sin(math.pi * min(1.0, u * 1.3))}
+
+
+def tail_wag(t, period, amp, up=0.0):
+    return {"tail_1": (up, amp * wave(t, period), 0), "tail_2": (0, amp * 0.8 * wave(t, period, 0.12), 0),
+            "tail_3": (0, amp * 0.7 * wave(t, period, 0.24), 0)}
+
+
+# ---------------------------------------------------------------- clips
+def idle(t):
+    T = 3.0
+    P = {}
+    pant = wave(t, T / 8)
+    P["jaw"] = (-(9 + 3.5 * pant), 0, 0)
+    breath = wave(t, T / 2)
+    P["root"] = F(0, -0.004 + 0.0025 * breath)
+    P["chest"] = (1.0 * pant + 1.0 * breath, 0, 0)
+    tilt = ss(0.5, 0.9, t) * (1 - ss(2.0, 2.45, t))
+    P["neck"] = (4, 0, 0)
+    P["head"] = (3 + 2 * tilt, 7 * tilt, -13 * tilt)
+    P.update(tail_wag(t, T / 6, 30, up=-6))
+    P["hips"] = (0, 2.0 * wave(t, T / 6, 0.3), 1.0 * wave(t, T / 6, 0.3))
+    f = bump(1.45, 1.62, t) + bump(1.66, 1.82, t)
+    P["ear_L"] = (14 * f, 0, -22 * f)
+    P["ear_R"] = (3 * tilt, 0, 0)
+    P["eyes"] = 1 - 0.9 * bump(2.6, 2.78, t)
+    return P
+
+
+WALK_T = 14 / FPS
+WALK_DUTY = 0.58
+WALK_STROKE = 0.115
+
+
+def walk(t):
+    T, duty, S_ = WALK_T, WALK_DUTY, WALK_STROKE
+    ph = t / T
+    P = {}
+    for key, off in (("HL", 0.0), ("FL", 0.25), ("HR", 0.5), ("FR", 0.75)):
+        front = key[0] == "F"
+        P[key] = gait_leg(ph - off, duty, S_, 0.032 if front else 0.026, 40 if front else 28)
+    P["root"] = F(0, -0.021 + 0.005 * math.cos(4 * math.pi * (ph - 0.1)))
+    P["root_rot"] = (0, 0, 2.2 * wave(t, T, 0.1))
+    P["hips"] = (0, 4 * wave(t, T, 0.05), 0)
+    P["chest"] = (0, -4 * wave(t, T, 0.3), 0)
+    P["neck"] = (2, 2 * wave(t, T, 0.3), 0)
+    P["head"] = (4 + 2.5 * wave(t, T / 2, 0.15), 0, 0)
+    e = 7 * wave(t, T / 2, 0.35)
+    P["ear_L"] = (e, 0, -0.5 * e)
+    P["ear_R"] = (e, 0, 0.5 * e)
+    P.update(tail_wag(t, T / 2, 22, up=-4))
+    P["jaw"] = (-7, 0, 0)
+    return P
+
+
+RUN_T = 12 / FPS
+RUN_DUTY = 0.30
+RUN_STROKE = 0.15
+
+
+def run(t):
+    T, duty, S_ = RUN_T, RUN_DUTY, RUN_STROKE
+    ph = t / T
+    P = {}
+    for key, off in (("HL", 0.0), ("HR", 0.07), ("FL", 0.48), ("FR", 0.56)):
+        front = key[0] == "F"
+        P[key] = gait_leg(ph - off, duty, S_, 0.05 if front else 0.042, 55 if front else 35)
+    # airborne twice: stretched (~0.43) and gathered (~0.95)
+    h = 0.012 * math.cos(2 * math.pi * (ph - 0.43)) ** 2 if abs(((ph - 0.43 + 0.5) % 1) - 0.5) < 0.25 else 0
+    hz = -0.030 + 0.018 * bump(0.33, 0.55, ph % 1) + 0.024 * (bump(0.82, 1.0, ph % 1) + bump(-0.18, 0.02, ph % 1))
+    P["root"] = F(0, hz + h * 0)
+    rock = wave(t, T, 0.05)
+    P["root_rot"] = (7 * rock, 0, 0)
+    flex = wave(t, T, 0.30)
+    P["hips"] = (-8 * flex, 0, 0)
+    P["spine"] = (4 * flex, 0, 0)
+    P["chest"] = (6 * flex, 0, 0)
+    P["neck"] = (-4 * rock + 4, 0, 0)
+    P["head"] = (-3 * rock, 0, 0)
+    e = 24 * wave(t, T, 0.55)
+    P["ear_L"] = (10 + e, 0, -0.4 * e)
+    P["ear_R"] = (10 + e, 0, 0.4 * e)
+    P.update(tail_wag(t, T, 14, up=-12 + 10 * wave(t, T, 0.6)))
+    P["jaw"] = (-(15 + 4 * wave(t, T, 0.2)), 0, 0)
+    return P
+
+
+SIT_DOWN = 0.55
+
+
+def _sit_pose(k, t):
+    """k: 0 standing .. 1 sitting."""
+    P = {}
+    rr = (37 * k, 0, 0)
+    hips_pos = Vector(S.J["hips"]).lerp(Vector((0, 0.083, 0.088)), k)
+    P["root_rot"] = rr
+    P["root"] = hips_to_root(hips_pos, rr)
+    P["hips"] = (0, 0, 0)
+    P["chest"] = (4 * k, 0, 0)
+    P["neck"] = (-14 * k + 4, 0, 0)
+    P["head"] = (-16 * k + 4, 0, 0)
+    P["HL"] = {"off": (0.035 * k, 0, 0.004 * k), "pole": tuple(F(-1, 0).lerp(F(1, 0.4), k)),
+               "pitch": 0.0}
+    P["HR"] = {"off": (0.035 * k, 0, -0.004 * k), "pole": tuple(F(-1, 0).lerp(F(1, 0.4), k)),
+               "pitch": 0.0}
+    P["FL"] = {"off": (0.012 * k, 0, 0), "under": k}
+    P["FR"] = {"off": (0.012 * k, 0, 0), "under": k}
+    return P
+
+
+def sit(t):
+    k = ss(0.0, SIT_DOWN, t)
+    P = _sit_pose(k, t)
+    hold = ss(SIT_DOWN * 0.6, SIT_DOWN + 0.3, t)
+    sweep = 30 * hold * wave(t - SIT_DOWN, 0.8) * (1 - ss(2.1, 2.5, t))
+    P["tail_1"] = (62 * k, sweep, 0)
+    P["tail_2"] = (18 * k, sweep * 0.5, 0)
+    P["tail_3"] = (10 * k, sweep * 0.4, 0)
+    P["jaw"] = (-(8 + 3 * wave(t, 2.5 / 7)) * hold, 0, 0)
+    P["ear_L"] = (-4 * k, 0, 0)
+    P["ear_R"] = (-4 * k, 0, 0)
+    P["root"] = Vector(P["root"]) + F(0, 0.004 * k * wave(t, 1.25))
+    return P
+
+
+def sit_idle(t):
+    T = 2.4
+    P = _sit_pose(1.0, t)
+    sweep = 30 * wave(t, T / 3)
+    P["tail_1"] = (62, sweep, 0)
+    P["tail_2"] = (18, sweep * 0.5, 0)
+    P["tail_3"] = (10, sweep * 0.4, 0)
+    P["jaw"] = (-(8 + 3 * wave(t, T / 7)), 0, 0)
+    P["root"] = Vector(P["root"]) + F(0, 0.003 * wave(t, T / 2))
+    tilt = bump(0.6, 1.9, t)
+    P["head"] = add(P["head"], (3 * tilt, 4 * tilt, -10 * tilt))
+    P["ear_L"] = (-4, 0, 0)
+    P["ear_R"] = (-4, 0, 0)
+    P["eyes"] = 1 - 0.9 * bump(2.0, 2.18, t)
+    return P
+
+
+def bark(t):
+    P = {}
+    hop = 0.0
+    snap = 0.0
+    pre = 0.0
+    for t0 in (0.28, 0.68):
+        hop += bump(t0 - 0.10, t0 + 0.16, t)
+        snap += bump(t0 - 0.02, t0 + 0.14, t)
+        pre += bump(t0 - 0.16, t0 - 0.01, t)
+    P["root"] = F(0, 0.012 * hop - 0.008 * pre)
+    P["root_rot"] = (6 * hop - 2 * pre, 0, 0)
+    P["FL"] = {"off": (0, 0.032 * hop, 0), "pitch": -12 * hop}
+    P["FR"] = {"off": (0, 0.032 * hop, 0), "pitch": -12 * hop}
+    P["chest"] = (3 * hop, 0, 0)
+    P["neck"] = (-6 * pre + 6 * snap, 0, 0)
+    P["head"] = (-8 * pre + 8 * snap, 0, 0)
+    P["jaw"] = (-(30 * snap + 2), 0, 0)
+    P["ear_L"] = (-12 * snap + 6 * pre, 0, 6 * snap)
+    P["ear_R"] = (-12 * snap + 6 * pre, 0, -6 * snap)
+    P.update(tail_wag(t, 1.2 / 4, 26 * (1 - ss(1.0, 1.2, t)), up=-8 * ss(0, 0.2, t) * (1 - ss(1.0, 1.2, t))))
+    return P
+
+
+SNIFF_T = 1.0
+SNIFF_DUTY = 0.78
+SNIFF_STROKE = 0.045
+
+
+def sniff(t):
+    T, duty, S_ = SNIFF_T, SNIFF_DUTY, SNIFF_STROKE
+    ph = t / T
+    P = {}
+    for key, off in (("HL", 0.0), ("FL", 0.25), ("HR", 0.5), ("FR", 0.75)):
+        P[key] = gait_leg(ph - off, duty, S_, 0.018, 15)
+    P["root"] = F(0, -0.018 + 0.002 * wave(t, T / 2))
+    P["root_rot"] = (-6, 0, 1.5 * wave(t, T))
+    P["chest"] = (-6, 0, 0)
+    sweep = wave(t, T, 0.1)
+    P["neck"] = (-22, 12 * sweep, 0)
+    twitch = wave(t, 2.0 / 14)
+    P["head"] = (-22 + 2.0 * twitch, 10 * sweep, -4 * sweep)
+    P["jaw"] = (-2 - 1.5 * max(0, twitch), 0, 0)
+    P["tail_1"] = (-14, 7 * wave(t, 2.0 / 10), 0)
+    P["tail_2"] = (-6, 6 * wave(t, 2.0 / 10, 0.15), 0)
+    P["tail_3"] = (-4, 5 * wave(t, 2.0 / 10, 0.3), 0)
+    P["ear_L"] = (-10, 0, 0)
+    P["ear_R"] = (-10, 0, 0)
+    return P
+
+
+JUMP_LEN = 1.4
+
+
+def jump(t):
+    P = {}
+    ta, tl = 0.36, 0.82
+    crouch = ss(0.05, 0.30, t) * (1 - ss(0.30, ta, t))
+    land = bump(tl - 0.02, tl + 0.36, t) if t > tl - 0.02 else 0.0
+    air = 0.0
+    if ta < t < tl:
+        u = (t - ta) / (tl - ta)
+        air = 4 * 0.20 * u * (1 - u)
+    push = bump(0.28, ta + 0.04, t)
+    hz = -0.045 * crouch - 0.042 * land + air + 0.012 * push
+    yaw = 360 * ss(ta + 0.02, tl - 0.03, t)
+    pitch = 10 * crouch * 0 + 14 * bump(0.26, 0.62, t) - 8 * bump(0.62, tl + 0.06, t) - 3 * land
+    P["root_rot"] = (pitch, yaw, 0)
+    P["root"] = F(0, hz)
+    kb = ss(ta - 0.02, ta + 0.08, t) * (1 - ss(tl - 0.10, tl - 0.01, t))
+    tuck = ss(ta, ta + 0.1, t) * (1 - ss(tl - 0.16, tl - 0.04, t))
+    for key in ("FL", "FR"):
+        P[key] = {"off": (0.015 * tuck, 0.05 * tuck, 0), "pitch": -40 * tuck, "body": kb}
+    for key in ("HL", "HR"):
+        P[key] = {"off": (-0.025 * tuck, 0.035 * tuck, 0), "pitch": -30 * tuck, "body": kb}
+    P["chest"] = (-4 * crouch + 4 * tuck, 0, 0)
+    P["neck"] = (-6 * crouch + 6 * tuck, 0, 0)
+    P["head"] = (6 * tuck - 4 * land, 0, 0)
+    vel = bump(0.3, 0.6, t) - bump(0.6, 0.95, t)
+    P["ear_L"] = (-20 * vel + 18 * land, 0, 10 * vel)
+    P["ear_R"] = (-20 * vel + 18 * land, 0, -10 * vel)
+    P["jaw"] = (-(6 + 14 * ss(0.3, 0.45, t) * (1 - ss(1.0, 1.35, t))), 0, 0)
+    wag = 1 - ss(1.2, JUMP_LEN, t)
+    P.update(tail_wag(t, JUMP_LEN / 5, 25 * wag, up=-10 * tuck))
+    P["eyes"] = 1 - 0.75 * bump(0.80, 0.98, t)
+    return P
+
+
+SLEEP_T = 4.0
+
+
+def sleep(t, dz=0.0):
+    """Lying on his tummy, curled to the left, chin on his front paws, eyes shut."""
+    T = SLEEP_T
+    P = {}
+    br = wave(t, T / 2)
+    rr = (2, 10, 0)
+    P["root_rot"] = rr
+    P["root"] = hips_to_root((0.0, 0.10, 0.080 + dz), rr) + F(0, 0.0012 * br)
+    P["hips"] = (0, 8, 0)
+    P["spine"] = (1.0 * br, 9, 0)
+    P["chest"] = (-4 + 1.2 * br, 10, 3)
+    P["neck"] = (-22, 16, 0)
+    P["head"] = (-8 + 1.0 * br, 18, 12)
+    P["jaw"] = (0, 0, 0)
+    P["eyes"] = 0.1
+    tw = bump(2.6, 2.75, t) + bump(2.8, 2.95, t)
+    P["ear_R"] = (8 * tw, 0, -10 * tw)
+    P["ear_L"] = (-4, 0, 0)
+    P["tail_1"] = (70, 55, 0)
+    P["tail_2"] = (20, 35, 0)
+    P["tail_3"] = (10, 30, 0)
+    paw = bump(1.2, 1.5, t)
+    P["FL"] = {"off": (0.085, 0.0, 0.012), "pitch": 0, "pole": tuple(F(-1, 1.2))}
+    P["FR"] = {"off": (0.095, 0.0, -0.004), "pitch": 6 * paw, "pole": tuple(F(-1, 1.2))}
+    P["HL"] = {"off": (0.05, 0.0, 0.035), "pole": tuple(F(1, 0.8)), "yaw": 20}
+    P["HR"] = {"off": (0.045, 0.0, -0.035), "pole": tuple(F(1, 0.8)), "yaw": -20}
+    return P
+
+
+# name -> (frames, function, loop, speed m/s or None)
+CLIPS = {
+    "idle": (90, idle, True, None),
+    "walk": (14, walk, True, WALK_STROKE / (WALK_DUTY * WALK_T)),
+    "run": (12, run, True, RUN_STROKE / (RUN_DUTY * RUN_T)),
+    "sit": (75, sit, False, None),
+    "sit_idle": (72, sit_idle, True, None),
+    "bark": (36, bark, False, None),
+    "sniff": (60, sniff, True, SNIFF_STROKE / (SNIFF_DUTY * SNIFF_T)),
+    "jump": (42, jump, False, None),
+    "sleep": (120, sleep, True, None),
+}
+
+
+def pose_at(name, frame):
+    return CLIPS[name][1](frame / FPS)
+
+
+def apply_pose(arm, P):
+    L, root, scale, notes, _X, _W = solve(P)
+    B = arm.data.bones["root"].matrix_local.to_3x3()
+    Bi = B.inverted()
+    for pb in arm.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+        pb.rotation_quaternion = (Bi @ L[pb.name] @ B).to_quaternion()
+        pb.scale = (1, 1, 1)
+    for b, s in scale.items():
+        arm.pose.bones[b].scale = (1.0, s, 1.0)
+    arm.pose.bones["root"].location = Bi @ root
+    return notes
+
+
+def bake(arm):
+    """Every clip becomes an action on its own NLA track. Returns {clip: info}."""
+    import bpy
+
+    B = arm.data.bones["root"].matrix_local.to_3x3()
+    Bi = B.inverted()
+    arm.animation_data_create()
+    table = {}
+    for name, (frames, fn, loop, speed) in CLIPS.items():
+        act = bpy.data.actions.new(name)
+        act.use_fake_user = True
+        quats = {b: [] for b in rig.BONE_NAMES}
+        locs, scales = [], {"eye_L": [], "eye_R": []}
+        worst = 0.0
+        for f in range(frames + 1):
+            L, root, scale, notes, _X, _W = solve(fn(f / FPS))
+            worst = max(worst, notes["ik_short"])
+            locs.append(Bi @ root)
+            for b in rig.BONE_NAMES:
+                q = (Bi @ L[b] @ B).to_quaternion()
+                if quats[b] and quats[b][-1].dot(q) < 0.0:
+                    q.negate()
+                quats[b].append(q)
+            for b in scales:
+                scales[b].append(scale[b])
+
+        def curve(path, index, group, values):
+            fc = act.fcurves.new(path, index=index, action_group=group)
+            fc.keyframe_points.add(len(values))
+            for f, v in enumerate(values):
+                kp = fc.keyframe_points[f]
+                kp.co = (f, v)
+                kp.interpolation = "LINEAR"
+
+        for b in rig.BONE_NAMES:
+            for i in range(4):
+                curve('pose.bones["%s"].rotation_quaternion' % b, i, b, [q[i] for q in quats[b]])
+        for i in range(3):
+            curve('pose.bones["root"].location', i, "root", [p[i] for p in locs])
+        for b, vals in scales.items():
+            for i in range(3):
+                curve('pose.bones["%s"].scale' % b, i, b, vals if i == 1 else [1.0] * len(vals))
+        track = arm.animation_data.nla_tracks.new()
+        track.name = name
+        strip = track.strips.new(name, 0, act)
+        track.mute = True
+        entry = {"loop": loop, "length": round(frames / FPS, 3)}
+        if speed:
+            entry["speed"] = round(speed, 3)
+        table[name] = entry
+        print("[clips] %-9s %3d frames  loop=%s  speed=%s  ik_short=%.4f m" % (
+            name, frames, loop, entry.get("speed"), worst))
+    return table

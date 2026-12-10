@@ -1,0 +1,597 @@
+"""The clip library: written once, baked for every person.
+
+A pose is a small table in the character's own terms, not bone angles; `solve` turns it
+into bone rotations for one character (legs by two-bone IK, so the feet stay planted
+whatever the leg length). Directions are (right, forward, up) as the character sees them.
+Lengths for the root, hips and feet are in units of the character's leg length L (hip
+joint to ankle joint), so one table fits a toddler and a dad.
+
+Pose keys (all optional, the rest pose is the default):
+  root      (r, f, u) offset of the whole body, in L
+  root_abs  (r, f, u) offset in metres (added to root)
+  root_rot  (turn_right, lean_fwd, lean_right) degrees, whole body about the origin
+  drop      hips sink, in L (feet stay where they are)
+  hip       (r, f, u) hips offset relative to the root, in L
+  hips spine chest neck head   (turn_right, lean_fwd, lean_right) degrees, relative to parent
+  armR armL (ua_out, ua_fwd, fa_out, fa_fwd) degrees: direction of upper arm and forearm in
+            the chest frame; out = away from the body sideways (0 = hanging down,
+            90 = horizontal, 180 = straight up), fwd = swung forward
+  handR handL (bend_up, turn) degrees, the hand relative to the forearm
+  ftR ftL   (r, f, u) ankle offset from its rest place, in the root frame, in L
+  frR frL   (turn_right, toes_down) degrees of each foot
+  blink     0..1
+"""
+import math
+
+from mathutils import Matrix, Vector
+
+from . import rig
+
+FPS = 30
+
+
+def V(p):
+    return Vector((-p[0], -p[1], p[2]))
+
+
+def E(a):
+    return (Matrix.Rotation(math.radians(-a[0]), 3, "Z") @ Matrix.Rotation(math.radians(a[1]), 3, "X")
+            @ Matrix.Rotation(math.radians(-a[2]), 3, "Y"))
+
+
+def _arc(a, b):
+    return a.normalized().rotation_difference(b.normalized()).to_matrix()
+
+
+def adir(out, fwd, sign):
+    o, f = math.radians(out), math.radians(fwd)
+    return (sign * math.sin(o) * math.cos(f), math.sin(f), -math.cos(o) * math.cos(f))
+
+
+class Geo:
+    """What the solver needs to know about one character."""
+
+    def __init__(self, joints, meta):
+        self.J = {k: Vector(v) for k, v in joints.items()}
+        J = self.J
+        self.L = J["thigh.L"].z - J["foot.L"].z
+        self.H = meta["height"]
+        self.thigh = (J["shin.L"] - J["thigh.L"]).length
+        self.shin = (J["foot.L"] - J["shin.L"]).length
+        self.ank = J["foot.L"].z
+        ua = J["forearm.R"] - J["upper_arm.R"]
+        self.a0 = math.degrees(math.atan2(abs(ua.x), -ua.z))
+        fa = J["hand.R"] - J["forearm.R"]
+        self.f0 = math.degrees(math.atan2(abs(fa.x), -fa.z))
+        self.arm_len = ua.length + fa.length + meta.get("hand_len", 0.08 * self.H / 1.2)
+        self.back = meta.get("back_depth", 0.08 * self.H / 1.2)
+        self.front = meta.get("front_depth", self.back)
+        self.seat = meta.get("seat_height", J["shin.L"].z)
+        self.butt = meta.get("butt", 0.2 * self.L)
+        self.toe = meta.get("toe_len", 0.26 * self.L)
+        self.heel = meta.get("heel_len", 0.08 * self.L)
+        self.hair = (J["hair.2"] - J["hair.1"])
+        self.lift = {}   # clip -> metres the whole body is raised (set by the pipeline for lying clips)
+
+
+def solve(g, P):
+    """Returns ({bone: 3x3 local rotation}, root position, head world rotation, extras)."""
+    J, L = g.J, g.L
+    out = {}
+    R_root = E(P.get("root_rot", (0, 0, 0)))
+    p_root = V(P.get("root", (0, 0, 0))) * L + V(P.get("root_abs", (0, 0, 0)))
+    out["root"] = R_root
+    hip = V(P.get("hip", (0, 0, 0))) * L + Vector((0, 0, -P.get("drop", 0.0) * L))
+    p_hips = p_root + R_root @ (J["hips"] + hip)
+    chain = [("hips", "hips"), ("spine", "spine"), ("chest", "chest"), ("neck", "neck"), ("head", "head")]
+    Rw = {"root": R_root}
+    pw = {"hips": p_hips}
+    parent_R = R_root
+    prev = "hips"
+    for bone, key in chain:
+        l = E(P.get(key, (0, 0, 0)))
+        out[bone] = l
+        Rw[bone] = parent_R @ l
+        if bone != "hips":
+            pw[bone] = pw[prev] + Rw[rig.PARENT[bone]] @ (J[bone] - J[rig.PARENT[bone]])
+        parent_R = Rw[bone]
+        prev = bone
+    R_chest = Rw["chest"]
+    for s, sign in (("R", 1), ("L", -1)):
+        ua0 = J["forearm." + s] - J["upper_arm." + s]
+        fa0 = J["hand." + s] - J["forearm." + s]
+        a = P.get("arm" + s)
+        if a is None:
+            l_ua = Matrix.Identity(3)
+            l_fa = Matrix.Identity(3)
+        else:
+            l_ua = _arc(ua0, V(adir(a[0], a[1], sign)))
+            l_fa = _arc(fa0, l_ua.inverted() @ V(adir(a[2], a[3], sign)))
+        out["upper_arm." + s] = l_ua
+        out["forearm." + s] = l_fa
+        hd = P.get("hand" + s, (0, 0))
+        # bend the hand up (palm towards the body's front) about the forearm's side axis
+        fdir = fa0.normalized()
+        side = fdir.cross(Vector((0, -1, 0)))
+        if side.length < 1e-4:
+            side = Vector((1, 0, 0))
+        side.normalize()
+        out["hand." + s] = Matrix.Rotation(math.radians(hd[0]) * sign, 3, side) @ Matrix.Rotation(math.radians(hd[1]), 3, fdir)
+    for s in ("R", "L"):
+        H = p_hips + Rw["hips"] @ (J["thigh." + s] - J["hips"])
+        t0 = J["shin." + s] - J["thigh." + s]
+        s0 = J["foot." + s] - J["shin." + s]
+        l1, l2 = t0.length, s0.length
+        fr = P.get("fr" + s, (0, 0))
+        ft = V(P.get("ft" + s, (0, 0, 0))) * L
+        # heel and toe roll: the foot pivots about the toe (toes down) or the heel (toes up)
+        lift = math.sin(math.radians(abs(fr[1]))) * (g.toe if fr[1] > 0 else g.heel)
+        A = p_root + R_root @ (J["foot." + s] + ft + Vector((0, 0, lift)))
+        R_foot = R_root @ E((fr[0], fr[1], 0))
+        d = A - H
+        dist = min(d.length, (l1 + l2) * 0.9995)
+        n = d.normalized()
+        a_ = (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist)
+        h = math.sqrt(max(0.0, l1 * l1 - a_ * a_))
+        pole = R_root @ E((fr[0], 0, 0)) @ Vector((0, -1, 0)) + R_root @ Vector((0, 0, 0.15))
+        pole = pole - n * pole.dot(n)
+        pole.normalize()
+        K = H + n * a_ + pole * h
+        A2 = H + n * dist
+        l_th = _arc(t0, Rw["hips"].inverted() @ (K - H))
+        R_th = Rw["hips"] @ l_th
+        l_sh = _arc(s0, R_th.inverted() @ (A2 - K))
+        out["thigh." + s] = l_th
+        out["shin." + s] = l_sh
+        out["foot." + s] = (R_th @ l_sh).inverted() @ R_foot
+    # the hips offset is carried by the root bone (the legs are re-aimed by the IK above)
+    return out, p_root + R_root @ hip + V(P.get("lift", (0, 0, 0))), Rw["head"], P.get("blink", 0.0)
+
+
+# ------------------------------------------------------------------ helpers
+
+def P(**kw):
+    return dict(kw)
+
+
+def lerp(a, b, k):
+    if isinstance(a, (tuple, list)):
+        return tuple(x + (y - x) * k for x, y in zip(a, b))
+    return a + (b - a) * k
+
+
+def blend(pa, pb, k):
+    """Mix two pose tables (missing keys count as rest)."""
+    zero = {"root": (0, 0, 0), "root_abs": (0, 0, 0), "root_rot": (0, 0, 0), "drop": 0.0, "hip": (0, 0, 0),
+            "blink": 0.0, "ftR": (0, 0, 0), "ftL": (0, 0, 0), "frR": (0, 0), "frL": (0, 0),
+            "handR": (0, 0), "handL": (0, 0)}
+    out = {}
+    for key in set(pa) | set(pb):
+        a = pa.get(key, zero.get(key, (0, 0, 0)))
+        b = pb.get(key, zero.get(key, (0, 0, 0)))
+        out[key] = lerp(a, b, k)
+    return out
+
+
+def ease(x):
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def keyed(keys, t):
+    """keys: [(time, pose)], eased blend between neighbours."""
+    if t <= keys[0][0]:
+        return keys[0][1]
+    for (t0, a), (t1, b) in zip(keys, keys[1:]):
+        if t <= t1:
+            return blend(a, b, ease((t - t0) / (t1 - t0)))
+    return keys[-1][1]
+
+
+def hang(g, out=0.82, fwd=4, bend=10):
+    """Arms relaxed at the sides: a little closer in than the rest A-pose."""
+    a = g.a0 * out
+    return (a, fwd, g.f0 * out * 0.9, fwd + bend)
+
+
+def _blink(t, at, dur=0.16):
+    out = 0.0
+    for b in at:
+        x = (t - b) / dur
+        if 0 <= x <= 1:
+            out = max(out, math.sin(math.pi * x))
+    return out
+
+
+# ------------------------------------------------------------------ clips
+
+def idle(g, t):
+    T = 3.0
+    w = 2 * math.pi * t / T
+    s = math.sin(w)
+    sh = math.sin(w + 0.6)
+    arm = hang(g)
+    return P(root=(0.012 * sh, 0, 0), hips=(0, 0, 2.2 * sh), spine=(0, 1.0 + 1.2 * s, -1.0 * sh),
+             chest=(0, -1.6 * math.sin(2 * w), -0.8 * sh), neck=(0, 0, 0), head=(5 * math.sin(w + 1.3), -1.5 * s, 2.5 * sh),
+             drop=0.01 + 0.008 * math.sin(2 * w),
+             armR=(arm[0] + 1.5 * math.sin(2 * w), arm[1] + 2 * s, arm[2], arm[3] + 2 * s),
+             armL=(arm[0] + 1.5 * math.sin(2 * w), arm[1] - 2 * s, arm[2], arm[3] - 2 * s),
+             ftR=(0.03, 0, 0), ftL=(-0.03, 0, 0), frR=(6, 0), frL=(-6, 0),
+             blink=_blink(t, (0.9, 2.35)))
+
+
+WALK = dict(T=0.9, stance=0.6, S=0.36, lift=0.16)
+RUN = dict(T=0.56, stance=0.38, S=0.44, lift=0.34)
+
+
+def _foot(phase, st, S, lift):
+    """Ankle (forward, up) offset and toe angle at a phase of the cycle (0 = heel strike)."""
+    if phase < st:
+        u = phase / st
+        f = S * (1 - 2 * u)
+        z = 0.0
+        toe = -12 * (1 - ease(u / 0.2)) + 22 * ease((u - 0.75) / 0.25)
+    else:
+        u = (phase - st) / (1 - st)
+        f = -S + 2 * S * ease(u)
+        z = lift * math.sin(math.pi * u) ** 1.2
+        toe = 22 * (1 - ease(u / 0.5)) - 12 * ease((u - 0.6) / 0.4)
+    return f, z, toe
+
+
+def _gait(g, t, C, lean, pump, bounce, base_drop, flight):
+    T, st, S, lift = C["T"], C["stance"], C["S"], C["lift"]
+    ph = (t / T) % 1.0
+    fR, zR, tR = _foot(ph, st, S, lift)
+    fL, zL, tL = _foot((ph + 0.5) % 1.0, st, S, lift)
+    w = 2 * math.pi * ph
+    # hips lowest just after each foot lands (squash), highest mid-stance or in the air
+    b = math.cos(2 * w - 0.5)
+    drop = base_drop + bounce * (0.5 + 0.5 * b) if not flight else base_drop - bounce * (0.5 - 0.5 * b)
+    sway = math.sin(w)
+    swing = math.sin(w)        # +: right leg back, left forward ... arms opposite
+    a = hang(g, 0.75)
+    if pump:
+        uaR = (a[0] * 0.7, -38 * swing * pump, a[0] * 0.5, -38 * swing * pump + 75)
+        uaL = (a[0] * 0.7, 38 * swing * pump, a[0] * 0.5, 38 * swing * pump + 75)
+    else:
+        uaR = (a[0], -24 * swing, a[2], -24 * swing + 14)
+        uaL = (a[0], 24 * swing, a[2], 24 * swing + 14)
+    return P(drop=drop, root=(0.022 * sway, 0, 0),
+             hips=(9 * swing, lean * 0.3, -4 * sway), spine=(-6 * swing, lean * 0.5, 2 * sway),
+             chest=(-7 * swing, lean * 0.2 + 2 * b, 2 * sway), neck=(4 * swing, -lean * 0.3, 0),
+             head=(2 * swing, -lean * 0.4 - 3 * b, -2 * sway),
+             ftR=(0.045, fR, zR), ftL=(-0.045, fL, zL), frR=(4, tR), frL=(-4, tL),
+             armR=uaR, armL=uaL, handR=(10, 0), handL=(10, 0))
+
+
+def walk(g, t):
+    return _gait(g, t, WALK, lean=5, pump=0, bounce=0.035, base_drop=0.085, flight=False)
+
+
+def run(g, t):
+    return _gait(g, t, RUN, lean=14, pump=1.0, bounce=0.05, base_drop=0.13, flight=True)
+
+
+def gait_speed(g, C):
+    """Ground speed (m/s) at which the planted foot does not slide."""
+    return 2 * C["S"] * g.L / (C["stance"] * C["T"])
+
+
+def _arms_up(g, wave=0.0):
+    return dict(armR=(148 + wave, 10, 160 + wave * 1.5, 14), armL=(148 - wave, 10, 160 - wave * 1.5, 14))
+
+
+def cheer(g, t):
+    a = hang(g)
+    rest = P(armR=a, armL=a, ftR=(0.03, 0, 0), ftL=(-0.03, 0, 0), frR=(6, 0), frL=(-6, 0))
+    crouch = P(drop=0.16, hips=(0, 12, 0), spine=(0, 10, 0), chest=(0, 6, 0), head=(0, -10, 0),
+               armR=(a[0] + 15, -25, a[2] + 10, -10), armL=(a[0] + 15, -25, a[2] + 10, -10),
+               ftR=(0.05, 0, 0), ftL=(-0.05, 0, 0), frR=(8, 0), frL=(-8, 0))
+    up = dict(P(root=(0, 0, 0.30), drop=-0.02, spine=(0, -6, 0), chest=(0, -6, 0), head=(0, -14, 0),
+                ftR=(0.05, 0.02, 0.0), ftL=(-0.05, 0.02, 0.0), frR=(8, 30), frL=(-8, 30)), **_arms_up(g))
+    land = dict(P(drop=0.13, hips=(0, 8, 0), spine=(0, 4, 0), head=(0, -6, 0),
+                  ftR=(0.05, 0, 0), ftL=(-0.05, 0, 0), frR=(8, 0), frL=(-8, 0)), **_arms_up(g, -12))
+    wav1 = dict(P(drop=0.03, spine=(0, -4, -5), head=(8, -10, -8), ftR=(0.05, 0, 0), ftL=(-0.05, 0, 0),
+                  frR=(8, 0), frL=(-8, 0)), **_arms_up(g, 14))
+    wav2 = dict(P(drop=0.03, spine=(0, -4, 5), head=(-8, -10, 8), ftR=(0.05, 0, 0), ftL=(-0.05, 0, 0),
+                  frR=(8, 0), frL=(-8, 0)), **_arms_up(g, -14))
+    keys = [(0.0, rest), (0.22, crouch), (0.42, up), (0.62, land), (0.82, wav1), (1.02, wav2), (1.22, wav1),
+            (1.45, rest), (1.6, rest)]
+    return keyed(keys, t)
+
+
+def wave(g, t):
+    T = 1.2
+    w = 2 * math.pi * t / T
+    s = math.sin(w)
+    a = hang(g)
+    return P(hips=(0, 0, 2), spine=(0, 0, -3), chest=(-6, 0, -3), head=(-6, -4, 7 + 2 * s),
+             armR=(128, 18, 150 + 24 * s, 12), handR=(-10 * s, 0), armL=a,
+             ftR=(0.03, 0, 0), ftL=(-0.03, 0, 0), frR=(6, 0), frL=(-6, 0), blink=_blink(t, (0.75,)))
+
+
+def _seated(g):
+    """Hips over a seat at seat height, thighs level, shins down, feet on the floor."""
+    hz = g.J["hips"].z
+    target = g.seat + g.butt
+    drop = (hz - target) / g.L
+    fwd = (g.thigh * 0.98) / g.L
+    return drop, fwd
+
+
+def sit(g, t):
+    T = 3.0
+    w = 2 * math.pi * t / T
+    s = math.sin(w)
+    drop, fwd = _seated(g)
+    return P(drop=drop, hip=(0, 0, 0), hips=(0, -4, 0), spine=(0, 6 + 1.2 * s, 0), chest=(0, 2 - 1.5 * math.sin(2 * w), 0),
+             head=(6 * math.sin(w + 1), -2, 3 * s),
+             ftR=(0.06, fwd + 0.02, (drop * g.L - 0.0) / g.L * 0.0), ftL=(-0.06, fwd + 0.02, 0),
+             frR=(6, 0), frL=(-6, 0),
+             armR=(g.a0 * 0.55, 32, g.f0 * 0.3, 62), armL=(g.a0 * 0.55, 32, g.f0 * 0.3, 62),
+             handR=(-10, 0), handL=(-10, 0), blink=_blink(t, (1.4,)))
+
+
+def look_around(g, t):
+    T = 4.0
+    k = t / T
+    keys = [(0.0, 0.0), (0.12, 0.0), (0.32, 1.0), (0.5, 1.0), (0.72, -1.0), (0.88, -1.0), (1.0, 0.0)]
+    turn = 0.0
+    for (t0, a), (t1, b) in zip(keys, keys[1:]):
+        if t0 <= k <= t1:
+            turn = a + (b - a) * ease((k - t0) / (t1 - t0))
+    arm = hang(g)
+    up = 4 * math.sin(2 * math.pi * k * 2)
+    return P(chest=(14 * turn, 0, 0), spine=(6 * turn, 0, 0), neck=(14 * turn, 0, 0), head=(26 * turn, -4 + up, -4 * turn),
+             hips=(3 * turn, 0, 0), drop=0.01,
+             armR=(arm[0], arm[1] + 4 * turn, arm[2], arm[3]), armL=arm,
+             ftR=(0.03, 0, 0), ftL=(-0.03, 0, 0), frR=(6, 0), frL=(-6, 0),
+             blink=_blink(t, (0.55, 2.0, 3.3)))
+
+
+def pickup(g, t):
+    a = hang(g)
+    rest = P(armR=a, armL=a, ftR=(0.04, 0, 0), ftL=(-0.04, 0, 0), frR=(6, 0), frL=(-6, 0))
+    reach = g.arm_len
+    low = P(drop=0.42, hip=(0, -0.10, 0), hips=(0, 30, 0), spine=(0, 22, 0), chest=(0, 12, 0), neck=(0, 4, 0),
+            head=(0, -18, 0),
+            armR=(18, 70, 12, 82), armL=(28, 50, 20, 70), handR=(-20, 0),
+            ftR=(0.07, 0.02, 0), ftL=(-0.07, -0.02, 0), frR=(12, 0), frL=(-12, 0))
+    hold = P(drop=0.02, spine=(0, -2, 0), head=(0, 8, 0),
+             armR=(14, 30, 6, 95), armL=(14, 30, 6, 95), handR=(-20, 0), handL=(-20, 0),
+             ftR=(0.04, 0, 0), ftL=(-0.04, 0, 0), frR=(6, 0), frL=(-6, 0))
+    keys = [(0.0, rest), (0.55, low), (0.85, low), (1.35, hold), (1.65, hold), (2.0, rest)]
+    del reach
+    return keyed(keys, t)
+
+
+def sleep(g, t):
+    T = 4.0
+    w = 2 * math.pi * t / T
+    s = math.sin(w)
+    hz = g.J["hips"].z
+    return P(root_rot=(0, -90, 0), root_abs=(0, hz, g.back),
+             spine=(0, 0, 0), chest=(0, -2.5 * s, 0), neck=(0, 18, 0), head=(16, 10, 0),
+             armR=(g.a0 * 0.8, 2, g.f0 * 0.7, 8), armL=(g.a0 * 0.8, 2, g.f0 * 0.7, 8),
+             ftR=(0.06, 0, 0), ftL=(-0.06, 0, 0), frR=(14, -30), frL=(-14, -30), blink=1.0)
+
+
+def drive(g, t):
+    T = 2.0
+    w = 2 * math.pi * t / T
+    s = math.sin(w)
+    drop, fwd = _seated(g)
+    steer = 12 * s
+    return P(drop=drop, hips=(0, -6, 0), spine=(0, 8, 0), chest=(3 * s, 4, -1.5 * s), head=(-2 * s, -4, -2 * s),
+             ftR=(0.05, fwd + 0.12, 0.0), ftL=(-0.05, fwd + 0.12, 0), frR=(4, -15), frL=(-4, -15),
+             armR=(28 - steer * 0.6, 48 + steer * 0.4, 14 - steer, 78), armL=(28 + steer * 0.6, 48 - steer * 0.4, 14 + steer, 78),
+             handR=(-15, 0), handL=(-15, 0), blink=_blink(t, (1.1,)))
+
+
+# ----------------------------------------------------- the elf doll's still poses
+
+def pose_sit(g, t):
+    """Sitting on a shelf edge: the shelf surface is at the origin, the legs dangle over it."""
+    hz = g.J["hips"].z
+    s = math.sin(2 * math.pi * t)
+    seat_drop = (hz - g.butt) / g.L    # hips come down to just above the origin
+    ank_up = (hz - g.shin) - g.ank      # rest ankle -> ankle under the knee
+    return P(root_abs=(0, 0, -(hz - g.butt)), drop=0.0, hips=(0, -6, 0), spine=(0, 8, 0), chest=(0, 2 + s, 0),
+             head=(8, -4, 6),
+             ftR=(0.05, g.thigh / g.L, ank_up / g.L), ftL=(-0.05, g.thigh / g.L * 0.9, ank_up / g.L - 0.1),
+             frR=(5, 15), frL=(-5, 15),
+             armR=(g.a0 * 0.6, 20, g.a0 * 0.4, 45), armL=(g.a0 * 0.6, 20, g.a0 * 0.4, 45), handR=(-10, 0), handL=(-10, 0))
+
+
+def pose_hang(g, t):
+    """Hanging by the right hand: the hand stays where the clip puts it (see the json)."""
+    s = math.sin(2 * math.pi * t)
+    return P(hips=(0, 0, -4), spine=(0, 0, -6), chest=(0, 0, -4), head=(10, -10, -8),
+             armR=(175, 0, 178, 0), armL=(70 + 4 * s, 10, 85 + 6 * s, 20),
+             ftR=(0.02, 0.03, 0.05), ftL=(-0.03, -0.06, 0.12), frR=(0, 40), frL=(0, 45))
+
+
+def pose_lie(g, t):
+    """Lying on the tummy, chin on the hands, feet kicked up."""
+    hz = g.J["hips"].z
+    return P(root_rot=(0, 90, 0), root_abs=(0, -hz, g.front), chest=(0, -28, 0), spine=(0, -10, 0),
+             neck=(0, -10, 0), head=(0, -18, 6),
+             armR=(40, 120, 20, 170), armL=(40, 120, 20, 170), handR=(30, 0), handL=(30, 0),
+             ftR=(0.05, -0.55, 0.55), ftL=(-0.05, -0.65, 0.35), frR=(0, -40), frL=(0, -30))
+
+
+def pose_peek(g, t):
+    """Leaning out sideways (to his right) from behind something, one hand on its edge."""
+    return P(hip=(0.10, 0, 0), hips=(0, 0, 6), spine=(0, 4, 14), chest=(0, 4, 12), neck=(0, 0, 8), head=(-10, 2, 14),
+             armL=(40, 70, 30, 85), armR=(g.a0 * 0.7, 10, g.f0 * 0.6, 20),
+             ftR=(0.10, 0, 0), ftL=(0.02, 0, 0), frR=(6, 0), frL=(-6, 0))
+
+
+def pose_handstand(g, t):
+    """Upside down on his hands, legs up in a little split."""
+    sh_z = g.J["upper_arm.R"].z
+    s = math.sin(2 * math.pi * t)
+    lift = sh_z + g.arm_len * 0.97
+    return P(root_rot=(0, 0, 180), root_abs=(0, 0, lift), drop=0.0,
+             spine=(0, -4, 0), chest=(0, -4, 0), head=(0, 20, 0),
+             armR=(170, 0, 172, 0), armL=(170, 0, 172, 0), handR=(80, 0), handL=(80, 0),
+             ftR=(0.12, 0.10 + 0.02 * s, 0.05), ftL=(-0.12, -0.10 - 0.02 * s, 0.05), frR=(0, 20), frL=(0, 20))
+
+
+def pose_wave(g, t):
+    return wave(g, t * 1.2)
+
+
+def caught(g, t):
+    a = hang(g)
+    rest = P(armR=a, armL=a, ftR=(0.03, 0, 0), ftL=(-0.03, 0, 0))
+    squat = P(drop=0.18, hips=(0, 10, 0), spine=(0, 8, 0), head=(0, -8, 0),
+              armR=(a[0] + 20, -10, a[2] + 20, 0), armL=(a[0] + 20, -10, a[2] + 20, 0),
+              ftR=(0.05, 0, 0), ftL=(-0.05, 0, 0))
+    air = P(root=(0, -0.05, 0.35), spine=(0, -10, 0), chest=(0, -8, 0), head=(0, -16, 0),
+            armR=(120, -10, 150, 0), armL=(120, -10, 150, 0), handR=(40, 0), handL=(40, 0),
+            ftR=(0.08, 0.05, 0.10), ftL=(-0.08, -0.05, 0.12), frR=(10, 30), frL=(-10, 30))
+    land = P(drop=0.15, hips=(0, 6, 0), head=(0, -12, 0),
+             armR=(100, 10, 120, 20), armL=(100, 10, 120, 20), ftR=(0.06, -0.03, 0), ftL=(-0.06, -0.03, 0))
+    keys = [(0.0, rest), (0.12, squat), (0.32, air), (0.5, land), (0.8, land), (1.0, land)]
+    return keyed(keys, t)
+
+
+# name -> (seconds, pose function, loop)
+CLIPS = {
+    "idle": (3.0, idle, True),
+    "walk": (WALK["T"], walk, True),
+    "run": (RUN["T"], run, True),
+    "cheer": (1.6, cheer, False),
+    "wave": (1.2, wave, True),
+    "sit": (3.0, sit, True),
+    "look_around": (4.0, look_around, True),
+    "pickup": (2.0, pickup, False),
+    "sleep": (4.0, sleep, True),
+    "drive": (2.0, drive, True),
+}
+# Clips whose whole body is set down so its lowest point touches the floor.
+GROUNDED = ("sleep", "pose_lie", "pose_handstand")
+ELF_CLIPS = {
+    "pose_sit": (1.0, pose_sit, True),
+    "pose_hang": (1.0, pose_hang, True),
+    "pose_lie": (1.0, pose_lie, True),
+    "pose_peek": (1.0, pose_peek, True),
+    "pose_handstand": (1.0, pose_handstand, True),
+    "pose_wave": (1.0, pose_wave, True),
+    "caught": (1.0, caught, False),
+}
+
+
+# ------------------------------------------------------------------ baking
+
+def frames_of(clips, name):
+    secs, fn, loop = clips[name]
+    return max(2, int(round(secs * FPS)))
+
+
+def pose_frames(g, clips, name):
+    """All frames of a clip: list of (rots, root pos, head world rot, blink), with the hair
+    chain's follow-through added."""
+    secs, fn, loop = clips[name]
+    n = frames_of(clips, name)
+    out = []
+    for f in range(n + 1):
+        t = (f % n) / FPS if loop else f / FPS
+        fr = list(solve(g, fn(g, t)))
+        fr[1] = fr[1] + Vector((0, 0, g.lift.get(name, 0.0)))
+        out.append(fr)
+    # Hair: hangs, lags behind the head and swings back.
+    d0 = g.hair
+    if d0.length > 1e-4:
+        d0n = d0.normalized()
+        heads = [fr[2] for fr in out]
+
+        def head_at(i):
+            if loop:
+                return heads[i % n]
+            return heads[max(0, min(len(heads) - 1, i))]
+
+        for i, fr in enumerate(out):
+            Rh = heads[i]
+            lag1 = head_at(i - 3)
+            lag2 = head_at(i - 6)
+            grav = Vector((0, 0.15, -1)).normalized() if d0n.z < 0 else d0n
+            want1 = (Rh @ d0n) * 0.55 + (lag1 @ d0n) * 0.30 + grav * 0.15
+            want2 = (Rh @ d0n) * 0.35 + (lag2 @ d0n) * 0.40 + grav * 0.25
+            l1 = _arc(d0n, Rh.inverted() @ want1)
+            R1 = Rh @ l1
+            l2 = _arc(d0n, R1.inverted() @ want2)
+            fr[0]["hair.1"] = l1
+            fr[0]["hair.2"] = l2
+    return out
+
+
+def apply_frame(arm, fr):
+    rots, p_root, _rh, blink = fr
+    B = arm.data.bones["root"].matrix_local.to_3x3()
+    Bi = B.inverted()
+    for pb in arm.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+        if pb.name in rots:
+            pb.rotation_quaternion = (Bi @ rots[pb.name] @ B).to_quaternion()
+        else:
+            pb.rotation_quaternion = (1, 0, 0, 0)
+        if pb.name.startswith("eye."):
+            pb.scale = (1.0, max(0.08, 1.0 - 0.95 * blink), 1.0)
+    arm.pose.bones["root"].location = Bi @ p_root
+
+
+def bake(arm, g, clips):
+    """Writes every clip as an action on its own NLA track."""
+    import bpy
+
+    B = arm.data.bones["root"].matrix_local.to_3x3()
+    Bi = B.inverted()
+    arm.animation_data_create()
+    names = [b.name for b in arm.pose.bones]
+    for pb in arm.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+    table = {}
+    for name in clips:
+        frames = pose_frames(g, clips, name)
+        n = len(frames) - 1
+        act = bpy.data.actions.new(name)
+        quats = {b: [] for b in names}
+        for fr in frames:
+            rots = fr[0]
+            for b in names:
+                q = (Bi @ rots[b] @ B).to_quaternion() if b in rots else Matrix.Identity(3).to_quaternion()
+                if quats[b] and quats[b][-1].dot(q) < 0.0:
+                    q.negate()
+                quats[b].append(q)
+        for b in names:
+            path = 'pose.bones["%s"].rotation_quaternion' % b
+            for i in range(4):
+                fc = act.fcurves.new(path, index=i, action_group=b)
+                fc.keyframe_points.add(n + 1)
+                for f, q in enumerate(quats[b]):
+                    kp = fc.keyframe_points[f]
+                    kp.co = (f, q[i])
+                    kp.interpolation = "LINEAR"
+        for i in range(3):
+            fc = act.fcurves.new('pose.bones["root"].location', index=i, action_group="root")
+            fc.keyframe_points.add(n + 1)
+            for f, fr in enumerate(frames):
+                kp = fc.keyframe_points[f]
+                kp.co = (f, (Bi @ fr[1])[i])
+                kp.interpolation = "LINEAR"
+        for side in ("L", "R"):
+            for i in range(3):
+                fc = act.fcurves.new('pose.bones["eye.%s"].scale' % side, index=i, action_group="eye." + side)
+                fc.keyframe_points.add(n + 1)
+                for f, fr in enumerate(frames):
+                    kp = fc.keyframe_points[f]
+                    kp.co = (f, max(0.08, 1.0 - 0.95 * fr[3]) if i == 1 else 1.0)
+                    kp.interpolation = "LINEAR"
+        track = arm.animation_data.nla_tracks.new()
+        track.name = name
+        track.strips.new(name, 0, act)
+        table[name] = {"loop": clips[name][2], "length": round(n / FPS, 4), "frames": n}
+    return table

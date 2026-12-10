@@ -1,0 +1,337 @@
+// Home: Arianna's house in the morning. Find Gumdrop the elf (a sparkle trail helps after 25 s,
+// stronger after 45 s; never a fail), pick up the day's squishies, poke things, and once Gumdrop is
+// found say good night at the bed to start the next day.
+import * as THREE from 'three';
+import { audio } from '../core/audio';
+import type { Input } from '../core/input';
+import { Daylight } from '../core/lights';
+import { cloneModel, findProp, loadJson, loadModel, modelStatus } from '../core/models';
+import { params } from '../core/params';
+import { seeded } from '../core/rng';
+import { nextDay, save, writeSave } from '../core/save';
+import type { Stage } from '../core/stage';
+import type { Hud } from '../ui/hud';
+import { Actor } from './actor';
+import { Baxter } from './baxter';
+import { makeArianna, makeBaxter, makeGumdrop } from './cast';
+import { World } from './collision';
+import { elfSpotForDay, squishySpotsForDay } from './day-plan';
+import { FollowCamera } from './follow-camera';
+import { Fx } from './fx';
+import { buildGreyboxHouse } from './greybox-house';
+import { houseBounds, roomAt, validateHouse, type ElfSpot, type HouseData } from './house-data';
+import { Player } from './player';
+import type { GameScene } from './scene-manager';
+import { Squishy } from './squishy';
+import { Wobbler } from './wobble';
+
+const FIND_RADIUS = 1.3;
+const BED_RADIUS = 1.6;
+const PICKUP_RADIUS = 0.5;
+const HINT_SOFT = 25;
+const HINT_STRONG = 45;
+
+export interface SceneContext {
+  stage: Stage;
+  input: Input;
+  hud: Hud;
+  switchTo: (next: GameScene) => Promise<void>;
+}
+
+export class HomeScene implements GameScene {
+  readonly id = 'home';
+  readonly scene = new THREE.Scene();
+  camera!: THREE.PerspectiveCamera;
+  data!: HouseData;
+  usingGreybox = false;
+  private house!: THREE.Object3D;
+  world!: World;
+  private follow!: FollowCamera;
+  private light!: Daylight;
+  private fx!: Fx;
+  private wobbler = new Wobbler();
+  player!: Player;
+  baxter!: Baxter;
+  elf!: Actor;
+  private spot!: ElfSpot;
+  private found = false;
+  private huntTime = 0;
+  private trailTimer = 0;
+  private squishies: Squishy[] = [];
+  private ray = new THREE.Raycaster();
+  private leaving = false;
+
+  constructor(private ctx: SceneContext) {}
+
+  async load() {
+    const [houseAsset, houseJson, girl, elf, dog] = await Promise.all([
+      loadModel('house'), loadJson<HouseData>('house.json'), makeArianna(), makeGumdrop(), makeBaxter(),
+    ]);
+    const problems = houseJson ? validateHouse(houseJson) : ['house.json missing'];
+    if (houseAsset && !problems.length) {
+      this.house = cloneModel(houseAsset);
+      this.data = houseJson!;
+    } else {
+      if (houseAsset) console.warn('[art] house.glb found but its sidecar is not usable (' + problems.join(', ') + '); using the grey-box house');
+      const g = buildGreyboxHouse();
+      this.house = g.root;
+      this.data = g.data;
+      this.usingGreybox = true;
+      modelStatus.house = 'placeholder';
+    }
+    // walls that would hide a room from the camera: cut_* hidden, stub_* stay
+    this.house.traverse((o) => {
+      if (o.name.startsWith('cut_')) o.visible = false;
+    });
+    this.scene.add(this.house);
+    this.scene.background = new THREE.Color(0xf3e2d4);
+
+    const bounds = houseBounds(this.data);
+    this.world = new World(this.data.colliders, bounds);
+    this.follow = new FollowCamera(bounds);
+    this.camera = this.follow.camera;
+    this.light = new Daylight(this.scene);
+    this.fx = new Fx(this.scene);
+
+    this.player = new Player(girl, this.world);
+    this.baxter = new Baxter(dog, this.world);
+    this.elf = elf;
+    this.scene.add(girl.object, dog.object, elf.object);
+
+    this.setUpDay();
+  }
+
+  private setUpDay() {
+    const d = this.data;
+    const [bx, , bz, byaw] = d.spawns.bed;
+    this.player.place(bx, bz, byaw);
+    const dogAt = d.spawns.dog_bed ?? [bx + 1, 0, bz, 0];
+    this.baxter.place(dogAt[0], dogAt[2], dogAt[3]);
+
+    this.spot = (params.elf && d.elfSpots.find((s) => s.id === params.elf)) || elfSpotForDay(d.elfSpots, save.day);
+    this.elf.object.position.set(...this.spot.pos);
+    this.elf.yaw = this.spot.yaw;
+    this.found = save.elfFoundToday;
+    this.elf.rest = this.found ? 'pose_wave' : this.spot.pose;
+    this.elf.play(this.elf.rest);
+
+    const rng = seeded(save.day * 31 + 7);
+    for (const s of squishySpotsForDay(d.squishySpots, save.day)) {
+      const sq = new Squishy(s.id, s.pos, rng);   // always built, so the colours stay the same all day
+      if (save.squishiesToday.includes(s.id)) {
+        sq.dispose();
+        continue;
+      }
+      this.squishies.push(sq);
+      this.scene.add(sq.object);
+    }
+  }
+
+  enter() {
+    this.ctx.input.onTap = (x, y) => this.tap(x, y);
+    this.ctx.hud.on('found', () => this.findElf());
+    this.ctx.hud.on('goodnight', () => void this.goodNight());
+    this.follow.snap(this.player.pos);
+    this.light.follow(this.follow.target);
+    this.refreshHud();
+  }
+
+  private refreshHud() {
+    this.ctx.hud.setCounts({ stars: save.stars, squishies: save.squishies, day: save.day });
+  }
+
+  // ------------------------------------------------------------------ elf
+  private elfDistance() {
+    const p = this.player.pos, e = this.elf.object.position;
+    return Math.hypot(p.x - e.x, p.z - e.z);
+  }
+
+  findElf() {
+    if (this.found || this.leaving) return;
+    this.found = true;
+    save.stars++;
+    save.elfFoundToday = true;
+    writeSave();
+    this.refreshHud();
+    this.fx.trail([], 0);
+    const e = this.elf.object.position;
+    this.fx.confettiAt(new THREE.Vector3(e.x, e.y + 0.4, e.z));
+    audio.jingle();
+    audio.sparkle(0.14);
+    this.elf.rest = 'pose_wave';
+    void this.elf.playOnce('caught');
+    void this.baxter.celebrate();
+    this.player.locked = true;
+    this.player.actor.yaw = Math.atan2(e.x - this.player.pos.x, e.z - this.player.pos.z);
+    void this.player.actor.playOnce('cheer').then(() => (this.player.locked = false));
+    this.ctx.hud.showNote(this.spot.hint);
+  }
+
+  private updateHint(dt: number) {
+    if (this.found || this.ctx.hud.titleOpen) return;
+    this.huntTime += dt;
+    const level = this.huntTime >= HINT_STRONG ? 2 : this.huntTime >= HINT_SOFT ? 1 : 0;
+    if (!level) return;
+    this.trailTimer -= dt;
+    if (this.trailTimer > 0 && this.fx.trailOn === level) return;
+    this.trailTimer = 0.5;
+    const p = this.player.pos, e = this.elf.object.position;
+    const pts = [new THREE.Vector3(p.x, 0.7, p.z)];
+    const path = this.world.path({ x: p.x, z: p.z }, { x: e.x, z: e.z });
+    for (const q of path) pts.push(new THREE.Vector3(q.x, 0.7, q.z));
+    pts.push(new THREE.Vector3(e.x, e.y + 0.25, e.z));
+    if (this.fx.trailOn !== level) audio.sparkle(level > 1 ? 0.12 : 0.07);
+    this.fx.trail(pts, level);
+  }
+
+  // ------------------------------------------------------------------ squishies
+  private updateSquishies(dt: number) {
+    const p = this.player.pos;
+    for (const s of this.squishies) {
+      s.update(dt);
+      if (s.collected) continue;
+      const o = s.object.position;
+      if (Math.hypot(o.x - p.x, o.z - p.z) < PICKUP_RADIUS) {
+        s.collect();
+        save.squishies++;
+        save.squishiesToday.push(s.id);
+        writeSave();
+        this.refreshHud();
+        audio.squish();
+        this.fx.burst(new THREE.Vector3(o.x, 0.2, o.z), s.color.getHex());
+      }
+    }
+    for (const s of this.squishies.filter((s) => s.gone)) {
+      this.scene.remove(s.object);
+      s.dispose();
+    }
+    this.squishies = this.squishies.filter((s) => !s.gone);
+  }
+
+  // ------------------------------------------------------------------ bedtime
+  private nearBed() {
+    const [bx, , bz] = this.data.spawns.bed;
+    return Math.hypot(this.player.pos.x - bx, this.player.pos.z - bz) < BED_RADIUS;
+  }
+
+  async goodNight() {
+    if (!this.found || this.leaving) return;
+    this.leaving = true;
+    this.player.locked = true;
+    this.ctx.hud.setAction(null);
+    audio.sparkle(0.1);
+    const dogBed = this.data.spawns.dog_bed;
+    if (dogBed) void this.baxter.actor.moveTo(dogBed[0], dogBed[2], 1.2, this.world);
+    nextDay();
+    await this.ctx.switchTo(new HomeScene(this.ctx));
+  }
+
+  // ------------------------------------------------------------------ taps
+  private tap(x: number, y: number) {
+    if (this.leaving) return;
+    const st = this.ctx.stage;
+    this.ray.setFromCamera(new THREE.Vector2((x / st.width) * 2 - 1, -(y / st.height) * 2 + 1), this.camera);
+    const targets: THREE.Object3D[] = [this.elf.object, this.baxter.actor.object, this.house, ...this.squishies.map((s) => s.object)];
+    const hit = this.ray.intersectObjects(targets, true).find((h) => h.object.visible);
+    if (!hit) return;
+    const owner = (root: THREE.Object3D) => {
+      for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) if (o === root) return true;
+      return false;
+    };
+    if (owner(this.elf.object)) {
+      if (!this.found) this.findElf();
+      else { void this.elf.playOnce('caught'); audio.pop(1.4); }
+      return;
+    }
+    if (owner(this.baxter.actor.object)) {
+      void this.baxter.celebrate();
+      return;
+    }
+    const sq = this.squishies.find((s) => owner(s.object));
+    if (sq) {
+      sq.wobble();
+      audio.pop(1.6);
+      return;
+    }
+    const poke = findProp(hit.object, 'poke');
+    if (poke) {
+      this.wobbler.poke(poke);
+      audio.pop(0.8 + Math.random() * 0.5);
+      this.fx.burst(hit.point, 0xfff2a8, 8);
+    }
+  }
+
+  // ------------------------------------------------------------------ frame
+  update(dt: number) {
+    this.player.update(dt, this.ctx.input.stick);
+    this.baxter.update(dt, this.player.pos, this.player.actor.speed);
+    this.elf.update(dt);
+    this.updateSquishies(dt);
+    this.updateHint(dt);
+    this.wobbler.update(dt);
+    this.fx.update(dt);
+
+    const hud = this.ctx.hud;
+    if (this.leaving) hud.setAction(null);
+    else if (!this.found && this.elfDistance() < FIND_RADIUS) hud.setAction('found');
+    else if (this.found && this.nearBed()) hud.setAction('goodnight');
+    else hud.setAction(null);
+
+    this.follow.update(dt, this.player.pos);
+    this.light.follow(this.follow.target);
+  }
+
+  exit() {
+    this.ctx.input.onTap = () => {};
+    this.ctx.input.release();
+    this.ctx.hud.setAction(null);
+  }
+
+  dispose() {
+    this.fx.dispose();
+    for (const s of this.squishies) s.dispose();
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      // shared placeholder/model geometry is cached for the next scene: only the house is rebuilt
+      if (this.usingGreybox && this.isInHouse(m)) {
+        m.geometry.dispose();
+        (m.material as THREE.Material).dispose();
+      }
+    });
+    this.light.sun.shadow.map?.dispose();
+  }
+
+  private isInHouse(o: THREE.Object3D) {
+    for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === this.house) return true;
+    return false;
+  }
+
+  // ------------------------------------------------------------------ test hooks
+  /** Put Arianna at (x, z) (moved to the nearest free spot); returns where she ended up. */
+  teleport(x: number, z: number) {
+    this.player.place(x, z);
+    return { x: this.player.pos.x, z: this.player.pos.z };
+  }
+
+  snapshot() {
+    const p = this.player.pos, b = this.baxter.pos, e = this.elf.object.position, c = this.camera.position;
+    const r3 = (v: number) => Math.round(v * 1000) / 1000;
+    return {
+      scene: this.id,
+      house: this.usingGreybox ? 'greybox' : 'house.glb',
+      player: { x: r3(p.x), z: r3(p.z), yaw: r3(this.player.actor.yaw), clip: this.player.actor.current, speed: r3(this.player.actor.speed) },
+      room: roomAt(this.data, p.x, p.z)?.id ?? null,
+      day: save.day,
+      stars: save.stars,
+      squishies: save.squishies,
+      squishiesLeft: this.squishies.filter((s) => !s.collected).map((s) => ({ id: s.id, x: r3(s.object.position.x), z: r3(s.object.position.z) })),
+      elf: { spot: this.spot.id, found: this.found, x: r3(e.x), y: r3(e.y), z: r3(e.z), clip: this.elf.current },
+      hint: this.found ? 0 : this.fx.trailOn,
+      baxter: { x: r3(b.x), z: r3(b.z), clip: this.baxter.actor.current },
+      camera: { x: r3(c.x), y: r3(c.y), z: r3(c.z) },
+      action: this.ctx.hud.currentAction,
+      note: this.ctx.hud.noteText,
+    };
+  }
+}

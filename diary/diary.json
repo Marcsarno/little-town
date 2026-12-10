@@ -1,0 +1,184 @@
+{
+ "lede": "A 3D life-sim for Arianna: her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
+ "updated": "2026-12-10T17:16:25Z",
+ "streams": [
+  {
+   "id": "plan",
+   "name": "Plan and ideas",
+   "color": "star"
+  },
+  {
+   "id": "heroes",
+   "name": "Arianna and Lilah",
+   "color": "accent",
+   "state": "building",
+   "note": "New models from your sheet, built by Fable 5.2 in passes: outline, face and hair, clothes, colour, movement."
+  },
+  {
+   "id": "family",
+   "name": "Mom, Dad and Gumdrop",
+   "color": "lilac",
+   "state": "building",
+   "note": "Same toy style and the same skeleton, so every animation works on everyone."
+  },
+  {
+   "id": "baxter",
+   "name": "Baxter",
+   "color": "sage",
+   "state": "building",
+   "note": "Toy-style Jack Russell with walk, run, sit, bark, sniff, jump and sleep."
+  },
+  {
+   "id": "house",
+   "name": "The house",
+   "color": "navy",
+   "state": "building",
+   "note": "Seven rooms and a backyard, decorated for Christmas, with hiding spots for Gumdrop and squishies."
+  },
+  {
+   "id": "engine",
+   "name": "The game itself",
+   "color": "ink",
+   "state": "building",
+   "note": "Walking around the house, the Gumdrop hunt, squishies, Baxter following, bedtime."
+  }
+ ],
+ "asks": [
+  "The three kid cars: current idea is a pink mini Jeep, a sparkly convertible and a silly dumpling bubble car. Any must-haves?",
+  "Pictures of Mom and Dad when you have them. Until then: Mom has light brown hair, Dad has a dark brown beard and a baseball cap.",
+  "Is anything missing from the house? So far: Arianna's room, living room, kitchen, bathroom, hallway, playroom, garage, backyard."
+ ],
+ "lapseNames": {
+  "arianna": "Arianna",
+  "lilah": "Lilah",
+  "baxter": "Baxter",
+  "house": "The house",
+  "living": "Living room",
+  "mom": "Mom",
+  "dad": "Dad",
+  "gumdrop": "Gumdrop",
+  "game": "The game"
+ },
+ "models": [
+  {
+   "id": "baxter",
+   "name": "Baxter (first pass)",
+   "note": "Tap a button to play his animations",
+   "src": "models/baxter.json"
+  }
+ ],
+ "entries": [
+  {
+   "n": 1,
+   "at": "2026-12-10T16:15:00Z",
+   "stream": "plan",
+   "kind": "idea",
+   "title": "The idea: a day in Arianna's life",
+   "text": [
+    "A cosy life-sim where nothing can be failed. She wakes up, finds her elf, picks what to do today, drives there in her own kid car, and comes home to show off her squishies."
+   ],
+   "list": [
+    "Home: find the elf, her room, Baxter, outfits, decorating",
+    "Her own kid car to drive around an invented cute town",
+    "Jiu-jitsu lessons, working toward her yellow belt",
+    "Tennis lessons, using the swipe controls from her tennis game",
+    "Squishy hunting: dumplings and stretchy squeeze balls to collect",
+    "School: 2nd-grade reading and math questions, plus recess"
+   ]
+  },
+  {
+   "n": 2,
+   "at": "2026-12-10T16:33:00Z",
+   "stream": "plan",
+   "kind": "decision",
+   "title": "Your character sheet sets the look",
+   "text": [
+    "This sheet is the target for Arianna and Lilah, and the style for everyone and everything else: soft clay-toy shapes, big round heads, dot eyes, rosy cheeks, mitten hands."
+   ],
+   "images": [
+    {
+     "src": "img/002-your-character-sheet-sets-the-lo-1.jpg",
+     "w": 1536,
+     "h": 1024,
+     "caption": "Your concept sheet: Arianna and Lilah, front, side and back"
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "at": "2026-12-10T16:45:00Z",
+   "stream": "plan",
+   "kind": "decision",
+   "title": "Decisions so far",
+   "text": [],
+   "list": [
+    "Played with the phone sideways (landscape)",
+    "Arianna drives herself, with three kid cars to pick from",
+    "Jiu-jitsu: white belt now, a yellow-belt graduation to earn",
+    "Baxter the Jack Russell is her pet",
+    "The elf is Gumdrop, a boy elf with the classic red suit and hat",
+    "Squishies: a dumpling family and NeeDoh-style squeeze balls, our own designs",
+    "School with 2nd-grade reading and math, and a recess game",
+    "Room decorating, outfits and Christmas in the first version"
+   ]
+  },
+  {
+   "n": 4,
+   "at": "2026-12-10T16:52:00Z",
+   "stream": "plan",
+   "kind": "milestone",
+   "title": "Building starts: five helpers at once",
+   "text": [
+    "The main session is the boss. It wrote one rules file so the parts fit together (sizes, names, which way is north), then started five helpers: the game engine, Arianna and Lilah, the rest of the family with Gumdrop, Baxter, and the house.",
+    "Arianna and Lilah are being built by Fable 5.2 from your sheet. Nothing is accepted until the boss has compared it with the sheet and tested it in the game."
+   ]
+  },
+  {
+   "n": 5,
+   "at": "2026-12-10T17:15:10Z",
+   "stream": "baxter",
+   "kind": "render",
+   "title": "Baxter, first pass",
+   "text": [
+    "The first version of Baxter out of Blender: white coat, tan ears and eye patches, a saddle patch, red collar with a gold tag. The helper is still working on him.",
+    "First impressions from the boss: cute and clearly in the toy style. To push toward a Jack Russell: a slightly longer muzzle and a leaner, springier body."
+   ],
+   "images": [
+    {
+     "src": "img/005-baxter-first-pass-1.jpg",
+     "w": 1800,
+     "h": 360,
+     "caption": "Front, side, back, three-quarter and the game camera's view",
+     "lapse": "baxter"
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "at": "2026-12-10T17:15:10Z",
+   "stream": "house",
+   "kind": "render",
+   "title": "The house, first look",
+   "text": [
+    "The first build of the whole house from above: Arianna's pink room top left, the living room with the tree and fireplace, the kitchen, the bathroom, the hallway with the front door, a playroom with a tent and a train, the garage with a marked spot for her kid car, and the backyard with Baxter's dog house, palms and a swing.",
+    "This is a work in progress from the helper; the boss has not checked walking space or hiding spots yet."
+   ],
+   "images": [
+    {
+     "src": "img/006-the-house-first-look-1.jpg",
+     "w": 1280,
+     "h": 720,
+     "caption": "The whole house with the near walls cut away, as the game will show it",
+     "lapse": "house"
+    },
+    {
+     "src": "img/006-the-house-first-look-2.jpg",
+     "w": 960,
+     "h": 540,
+     "caption": "Living room from the game camera, with a stand-in figure for scale",
+     "lapse": "living"
+    }
+   ]
+  }
+ ]
+}

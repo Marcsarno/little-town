@@ -1,0 +1,78 @@
+// Arianna under the player's thumb. The joystick moves her relative to the screen (the home camera
+// always looks north, so stick right = east, stick up = north); under half a push she walks, above
+// she runs. She collides as a 0.25 m circle with the house.
+import type { Stick } from '../core/input';
+import { audio } from '../core/audio';
+import { clamp, damp, lerp } from '../core/tween';
+import type { Actor } from './actor';
+import type { World } from './collision';
+
+const DEAD = 0.12;
+const ACCEL = 10;          // 1/s: how fast speed follows the stick
+const STRIDE_WALK = 0.42;  // m between footsteps
+const STRIDE_RUN = 0.62;
+
+export class Player {
+  /** While locked (cheering, fading out) the stick is ignored. */
+  locked = false;
+  private vx = 0;
+  private vz = 0;
+  private stride = 0;
+
+  constructor(readonly actor: Actor, private world: World) {}
+
+  get pos() {
+    return this.actor.object.position;
+  }
+
+  get walkSpeed() {
+    return this.actor.clip('walk').speed ?? 1.15;
+  }
+  get runSpeed() {
+    return this.actor.clip('run').speed ?? 2.6;
+  }
+
+  /** Speed for a stick push: 0..walk across the first half, walk..run across the second. */
+  speedFor(push: number) {
+    if (push < DEAD) return 0;
+    const k = (push - DEAD) / (1 - DEAD);
+    return k < 0.5 ? lerp(0.35, this.walkSpeed, k / 0.5) : lerp(this.walkSpeed, this.runSpeed, (k - 0.5) / 0.5);
+  }
+
+  place(x: number, z: number, yaw = this.actor.yaw) {
+    const p = this.world.nearestFree(x, z);
+    this.pos.set(p.x, 0, p.z);
+    this.actor.yaw = yaw;
+    this.vx = this.vz = 0;
+  }
+
+  update(dt: number, stick: Stick) {
+    const push = this.locked ? 0 : clamp(Math.hypot(stick.x, stick.y));
+    const speed = this.speedFor(push);
+    const dx = push > 0 ? stick.x / Math.hypot(stick.x, stick.y) : 0;
+    const dz = push > 0 ? -stick.y / Math.hypot(stick.x, stick.y) : 0;
+    const k = damp(ACCEL, dt);
+    this.vx += (dx * speed - this.vx) * k;
+    this.vz += (dz * speed - this.vz) * k;
+    const v = Math.hypot(this.vx, this.vz);
+    if (v < 0.02 && speed === 0) this.vx = this.vz = 0;
+
+    const before = { x: this.pos.x, z: this.pos.z };
+    const p = this.world.move({ x: this.pos.x, z: this.pos.z }, this.vx * dt, this.vz * dt);
+    this.pos.x = p.x;
+    this.pos.z = p.z;
+    const real = Math.hypot(p.x - before.x, p.z - before.z) / Math.max(dt, 1e-6);
+
+    if (push > 0) this.actor.turnTo(Math.atan2(dx, dz), dt, 14);
+    // animate at the speed she really moves (sliding along a wall slows the feet)
+    this.actor.locomote(v > 0.05 ? Math.min(v, Math.max(real, v * 0.5)) : 0);
+
+    const run = v > (this.walkSpeed + this.runSpeed) / 2;
+    this.stride += real * dt;
+    if (this.stride > (run ? STRIDE_RUN : STRIDE_WALK)) {
+      this.stride = 0;
+      audio.step(run ? 1 : 0);
+    }
+    this.actor.update(dt);
+  }
+}

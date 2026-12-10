@@ -1,0 +1,50 @@
+{
+  "height": 0.425,
+  "shoulder": 0.3,
+  "length": 0.51,
+  "clips": {
+    "idle": {
+      "loop": true,
+      "length": 3.0
+    },
+    "walk": {
+      "loop": true,
+      "length": 0.467,
+      "speed": 0.425
+    },
+    "run": {
+      "loop": true,
+      "length": 0.4,
+      "speed": 1.25
+    },
+    "sit": {
+      "loop": false,
+      "length": 2.5
+    },
+    "sit_idle": {
+      "loop": true,
+      "length": 2.4
+    },
+    "bark": {
+      "loop": false,
+      "length": 1.2
+    },
+    "sniff": {
+      "loop": true,
+      "length": 2.0,
+      "speed": 0.058
+    },
+    "jump": {
+      "loop": false,
+      "length": 1.4
+    },
+    "sleep": {
+      "loop": true,
+      "length": 4.0
+    }
+  },
+  "sockets": {
+    "socket_head": "head",
+    "socket_mouth": "head"
+  }
+}
