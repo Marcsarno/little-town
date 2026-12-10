@@ -85,12 +85,15 @@ def main():
     a = sys.argv[3:]
     k = float(a[a.index("--k") + 1]) if "--k" in a else 2.0
     out = a[a.index("--out") + 1] if "--out" in a else os.path.join(SCRATCH, "out", "%s_%s_vs.png" % (who, tag))
-    views = ["front", "side", "back"]
+    views = a[a.index("--views") + 1].split(",") if "--views" in a else ["front", "side", "back"]
     head = "--head" in a
     cols = []
     for v in views:
         r = Image.open(os.path.join(SCRATCH, "out", "%s_%s_%s.png" % (who, tag, v))).convert("RGBA")
         rk = r.width / W
+        if "--cap" in a and rk > float(a[a.index("--cap") + 1]):
+            rk = float(a[a.index("--cap") + 1])
+            r = r.resize((int(W * rk), int(H * rk)), Image.LANCZOS)
         c = concept_crop(who, v, rk)
         rgb = on_bg(r)
         ov = np.asarray(c).copy()

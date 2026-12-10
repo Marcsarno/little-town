@@ -35,12 +35,12 @@ export class SceneManager {
   }
 
   /** Cover the screen (game time); resolves when fully covered. */
-  fadeOut() {
+  private fadeOut() {
     const from = this.fadeK;
     return tween(FADE * (1 - from), (k) => this.fade(from + (1 - from) * k));
   }
 
-  fadeIn() {
+  private fadeIn() {
     const from = this.fadeK;
     return tween(FADE * from, (k) => this.fade(from * (1 - k)));
   }

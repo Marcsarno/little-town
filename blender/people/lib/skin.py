@@ -103,7 +103,9 @@ def _hemisphere(n):
     return out
 
 
-def bake(parts, joints, do_ao=True, name="body", extra_bones=()):
+def bake(parts, joints, do_ao=True, name="body", extra_bones=(), scale=1.0):
+    """scale: size of the person relative to a 1.2 m child (sets the AO reach)."""
+    ao_dist = AO_DIST * max(0.3, scale)
     """Weights, colour, AO, join and bind. Returns (armature, body object, info)."""
     scene = bpy.context.scene
     for p in parts:
@@ -153,16 +155,16 @@ def bake(parts, joints, do_ao=True, name="body", extra_bones=()):
                 t = n.orthogonal().normalized()
                 b = n.cross(t)
                 total = 0.0
-                origin = v.co + n * 0.0025
+                origin = v.co + n * 0.0025 * max(0.3, scale)
                 for d in dirs:
                     ray = t * d.x + b * d.y + n * d.z
                     best = None
                     for tree in occl:
-                        h = tree.ray_cast(origin, ray, AO_DIST)
+                        h = tree.ray_cast(origin, ray, ao_dist)
                         if h[0] is not None and (best is None or h[3] < best):
                             best = h[3]
                     if best is not None:
-                        total += 1.0 - best / AO_DIST
+                        total += 1.0 - best / ao_dist
                 ao[vi] = max(AO_FLOOR, 1.0 - AO_STRENGTH * total / AO_RAYS)
             nbrs = [[] for _ in me.vertices]
             for e in me.edges:

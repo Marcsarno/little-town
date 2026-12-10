@@ -53,8 +53,8 @@ export class Baxter {
     let want = 0;
     let aim: P2 | null = null;
     if (dist > FAR || (this.speed > 0.05 && dist > NEAR)) {
-      // a bit faster than Arianna's run, so he always catches up
-      want = dist > RUN_FROM ? Math.max(a.clip('run').speed ?? 2.8, 3.0) : a.clip('walk').speed ?? 0.9;
+      // never slower than she walks / runs, so he always catches up (the clips speed up to match)
+      want = dist > RUN_FROM ? Math.max(a.clip('run').speed ?? 0, 3.0) : Math.max(a.clip('walk').speed ?? 0, 1.0);
       if (this.world.clearLine(me, girl)) {
         aim = girl;
         this.path = [];

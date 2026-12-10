@@ -16,13 +16,16 @@ const TYPES = {
   '.glb': 'model/gltf-binary', '.png': 'image/png', '.webp': 'image/webp', '.ktx2': 'image/ktx2', '.svg': 'image/svg+xml',
 };
 
-/** Serve dist/ (models come from public/models so new art shows up without a rebuild). */
-export function serveDist() {
+/**
+ * Serve dist/ (models come from public/models so new art shows up without a rebuild).
+ * With art = false every models/ request is a 404: the game runs on its built-in placeholders.
+ */
+export function serveDist({ art = true } = {}) {
   const dist = path.join(ROOT, 'dist');
   if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('no dist/ build: run `npm run build` first');
   const server = http.createServer((req, res) => {
     const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html';
-    const roots = rel.startsWith('models/') ? [path.join(ROOT, 'public'), dist] : [dist];
+    const roots = rel.startsWith('models/') ? (art ? [path.join(ROOT, 'public')] : []) : [dist];
     for (const r of roots) {
       const file = path.join(r, rel);
       if (file.startsWith(r) && fs.existsSync(file) && fs.statSync(file).isFile()) {
@@ -54,8 +57,8 @@ export async function openGame(browser, baseUrl, { width = 844, height = 390, sc
   });
   page.on('pageerror', (e) => log.errors.push('pageerror: ' + e.message));
   page.on('response', (r) => { if (r.status() === 404) log.missing.push(new URL(r.url()).pathname); });
-  await page.goto(baseUrl + (query ? '?' + query : ''));
-  await page.waitForFunction(() => window.__lt, null, { timeout: 60000 });
+  await page.goto(baseUrl + (query ? '?' + query : ''), { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.waitForFunction(() => window.__lt, null, { timeout: 120000 });
   await page.evaluate(() => window.__lt.ready);
   return { page, log };
 }

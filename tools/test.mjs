@@ -1,6 +1,7 @@
 // Logic tests through window.__lt, in headless Chromium. Exit code 1 on any failure.
-//   npm run build && node tools/test.mjs [--url http://localhost:5190/] [--only a,b,...]
-// Without --url it serves dist/ itself (models from public/models, so new art is picked up).
+//   npm run build && node tools/test.mjs [--url http://localhost:5190/] [--only a,b,...] [--no-art]
+// Without --url it serves dist/ itself (models from public/models, so new art is picked up);
+// --no-art hides every model so the built-in placeholders and the grey-box house are tested.
 import { launch, openGame, realErrors, serveDist } from './lib.mjs';
 
 const args = process.argv.slice(2);
@@ -26,7 +27,7 @@ function dist(c, x, z) {
 }
 const worstOverlap = (cols, x, z) => cols.reduce((w, c) => Math.max(w, R - dist(c, x, z)), 0);
 
-const srv = opt('--url', null) ? null : await serveDist();
+const srv = opt('--url', null) ? null : await serveDist({ art: !args.includes('--no-art') });
 const base = opt('--url', null) ?? srv.url;
 const browser = await launch();
 
@@ -57,7 +58,7 @@ async function waitSwitch(page) {
 async function playDay(page) {
   const s0 = await st(page);
   const e = s0.elf;
-  await page.evaluate(([x, z]) => __lt.teleport(x, z), [e.x, e.z + 0.8]);
+  await page.evaluate(([x, z]) => __lt.teleport(x, z), [e.x, e.z]);   // lands on the closest free floor
   await tick(page, 0.2);
   const s1 = await st(page);
   const pressed = await page.evaluate(() => __lt.press('found'));
@@ -150,7 +151,8 @@ if (only.includes('c')) {
     const s1 = await st(page);
     got += s1.squishies - s0.squishies;
     if (s1.squishies !== s0.squishies + 3 || s1.squishiesLeft.length) { ok = false; why = `day ${s0.day}: count ${s0.squishies}->${s1.squishies}, left ${JSON.stringify(s1.squishiesLeft)}`; break; }
-    await playDay(page);
+    const r = await playDay(page);
+    if (r.dayAfter !== s0.day + 1) { ok = false; why = `day ${s0.day}: bedtime did not start the next day (${JSON.stringify(r)})`; }
   }
   check('(c) squishies are collected (by walking into them) and counted', ok, why || `${got} collected over 3 days`);
   await page.close();
@@ -273,7 +275,7 @@ if (only.includes('g')) {
   };
   // clear space first (middle of a room), then push right, then up
   // a room centre with clear floor to the east and north
-  await page.evaluate(() => {
+  const start = await page.evaluate(() => {
     const w = __lt.scene.world;
     for (const r of __lt.house().rooms) {
       const p = w.nearestFree((r.rect[0] + r.rect[2]) / 2, (r.rect[1] + r.rect[3]) / 2);
@@ -285,9 +287,10 @@ if (only.includes('g')) {
   const p0 = (await st(page)).player;
   await drag(150, 250, 60, 0);
   const p1 = (await st(page)).player;
+  await page.evaluate(([x, z]) => __lt.teleport(x, z), [start.x, start.z]);
   await drag(150, 250, 0, -60);
   const p2 = (await st(page)).player;
-  const right = p1.x - p0.x, rightDz = Math.abs(p1.z - p0.z), up = p2.z - p1.z, upDx = Math.abs(p2.x - p1.x);
+  const right = p1.x - p0.x, rightDz = Math.abs(p1.z - p0.z), up = p2.z - start.z, upDx = Math.abs(p2.x - start.x);
   const ok = s0.rotated && s0.size.w === 844 && s0.size.h === 390 && Math.round(canvas.w) === 390 && Math.round(canvas.h) === 844
     && right > 0.3 && rightDz < right * 0.3 && up < -0.3 && upDx < -up * 0.3;
   check('(g) portrait phone: game turned to landscape, joystick moves her the right way', ok,

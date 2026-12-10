@@ -58,6 +58,7 @@ def head(H, P, name="head"):
     P keys: skin, cheek, eye, white, brow, mouth, lid.
     Returns (parts, info)."""
     f = skull_fn(H)
+    ks = H.get("scale", 1.0)   # sizes of the small face details, 1 = Arianna's head
     c = Vector(H["c"])
     skull = geo.blob(name + "_skull", f, H.get("n", 18))
     tree = geo.bvh(skull)
@@ -89,20 +90,20 @@ def head(H, P, name="head"):
         sp, nor = face_point(tree, ex * sx, ez)
         nor = (nor + Vector((0, -1, 0)) * 0.6).normalized()
         M = geo.frame_from(nor)
-        centre = sp + nor * (-0.004)
+        centre = sp + nor * (-0.004 * ks)
         info["eyes"][sn] = centre
         eye_bone = ("rigid", "eye." + sn)
-        white = geo.ellipsoid("eye_white_" + sn, centre, (ew * 0.62, 0.010, eh * 0.5), n=8, M=M)
+        white = geo.ellipsoid("eye_white_" + sn, centre, (ew * 0.62, 0.010 * ks, eh * 0.5), n=8, M=M)
         parts.append(Part(white, P["white"], eye_bone, "head", mat="gloss"))
-        iris_c = centre + M @ Vector((-sx * ew * 0.06, 0.0045, -eh * 0.02))
-        iris = geo.ellipsoid("eye_iris_" + sn, iris_c, (ew * 0.5, 0.0105, eh * 0.5), n=8, M=M)
+        iris_c = centre + M @ Vector((-sx * ew * 0.06, 0.0045 * ks, -eh * 0.02))
+        iris = geo.ellipsoid("eye_iris_" + sn, iris_c, (ew * 0.5, 0.0105 * ks, eh * 0.5), n=8, M=M)
         parts.append(Part(iris, P["eye"], eye_bone, "head", mat="gloss"))
         # Highlights: a big one up and to the character's left, a small one opposite.
-        hl = iris_c + M @ Vector((ew * 0.2, 0.0105, eh * 0.2))
-        parts.append(Part(geo.ellipsoid("eye_hl_" + sn, hl, (ew * 0.13, 0.004, eh * 0.12), n=4, M=M),
+        hl = iris_c + M @ Vector((ew * 0.2, 0.0105 * ks, eh * 0.2))
+        parts.append(Part(geo.ellipsoid("eye_hl_" + sn, hl, (ew * 0.13, 0.004 * ks, eh * 0.12), n=4, M=M),
                           P["highlight"], eye_bone, "head", mat="gloss", ao=False))
-        hl2 = iris_c + M @ Vector((-ew * 0.18, 0.0095, -eh * 0.2))
-        parts.append(Part(geo.ellipsoid("eye_hl2_" + sn, hl2, (ew * 0.06, 0.003, eh * 0.055), n=3, M=M),
+        hl2 = iris_c + M @ Vector((-ew * 0.18, 0.0095 * ks, -eh * 0.2))
+        parts.append(Part(geo.ellipsoid("eye_hl2_" + sn, hl2, (ew * 0.06, 0.003 * ks, eh * 0.055), n=3, M=M),
                           P["highlight"], eye_bone, "head", mat="gloss", ao=False))
         # Upper lid line: a thin dark arc over the top of the eye.
         pts = []
@@ -112,9 +113,9 @@ def head(H, P, name="head"):
             lz = math.sin(a) * eh * 0.52
             q = centre + M @ Vector((lx, 0.0, lz))
             loc, nn = geo.hit(tree, q + Vector((0, -0.3, 0)), (0, 1, 0))
-            pts.append(loc + nn * 0.0045 if loc is not None else q)
-        lid = geo.tube("eye_lid_" + sn, pts[1:-1], lambda t: (0.0028 * (0.55 + 0.45 * math.sin(math.pi * t)),
-                                                         0.0028 * (0.55 + 0.45 * math.sin(math.pi * t))),
+            pts.append(loc + nn * 0.0045 * ks if loc is not None else q)
+        lid = geo.tube("eye_lid_" + sn, pts[1:-1], lambda t: (0.0028 * ks * (0.55 + 0.45 * math.sin(math.pi * t)),
+                                                         0.0028 * ks * (0.55 + 0.45 * math.sin(math.pi * t))),
                        N=6, m=12)
         parts.append(Part(lid, P["lid"], eye_bone, "head", ao=False))
 
@@ -127,7 +128,7 @@ def head(H, P, name="head"):
             x = bx + t * blen * sx * 1.0
             z = ez + bdz + (0.25 - t * t) * blen * 0.28 + (t * sx * sx) * 0.0
             loc, nn = geo.hit(tree, (x, -1, z), (0, 1, 0))
-            pts.append(loc + nn * 0.002)
+            pts.append(loc + nn * 0.002 * ks)
         brow = geo.tube("brow_" + sn, pts, lambda t: (bth * (0.55 + 0.45 * math.sin(math.pi * t)),
                                                       bth * 0.6 * (0.55 + 0.45 * math.sin(math.pi * t))),
                         N=6, m=12)
@@ -167,9 +168,9 @@ def head(H, P, name="head"):
         x = t * mw
         z = c.z + mdz + (t * t) * 4 * mcurve
         loc, nn = geo.hit(tree, (x, -1, z), (0, 1, 0))
-        pts.append(loc + nn * 0.0012)
-    mouth = geo.tube("mouth", pts, lambda t: (0.0032 * (0.45 + 0.55 * math.sin(math.pi * t)),
-                                              0.0026 * (0.45 + 0.55 * math.sin(math.pi * t))), N=6, m=14)
+        pts.append(loc + nn * 0.0012 * ks)
+    mouth = geo.tube("mouth", pts, lambda t: (0.0032 * ks * (0.45 + 0.55 * math.sin(math.pi * t)),
+                                              0.0026 * ks * (0.45 + 0.55 * math.sin(math.pi * t))), N=6, m=14)
     parts.append(Part(mouth, P["mouth"], ("rigid", "head"), "head", ao=False))
     return parts, info
 
@@ -351,7 +352,7 @@ def arm(A, sx, sleeve_col, skin, sleeve_cuff=None, group=None, mitten_col=None, 
         fwd = -fwd
     # frame: x = front (width), y = palm normal (thickness), z = along the hand
     Mh = Matrix((fwd, side, -fdir)).transposed()
-    hc = W + fdir * hl * 0.62
+    hc = W + fdir * hl * 0.92
     mitten = mitten_col or skin
 
     def cup(q):

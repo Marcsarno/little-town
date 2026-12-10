@@ -53,3 +53,17 @@ export function validateHouse(data: Partial<HouseData>): string[] {
   if (!Array.isArray(data.squishySpots) || data.squishySpots.length < 3) out.push('fewer than 3 squishySpots');
   return out;
 }
+
+/** Gumdrop's still poses (docs/CONTRACTS.md). */
+export const ELF_POSES = ['pose_sit', 'pose_hang', 'pose_lie', 'pose_peek', 'pose_handstand', 'pose_wave'];
+
+/** Things the house contract asks for that the game can live without (reported, not fatal). */
+export function contractNotes(data: HouseData): string[] {
+  const out: string[] = [];
+  if (data.elfSpots.length < 14) out.push(`only ${data.elfSpots.length} elf spots (contract: at least 14)`);
+  if (data.squishySpots.length < 16) out.push(`only ${data.squishySpots.length} squishy spots (contract: at least 16)`);
+  const odd = data.elfSpots.filter((s) => !ELF_POSES.includes(s.pose)).map((s) => `${s.id}: ${s.pose}`);
+  if (odd.length) out.push(`unknown elf poses (${odd.join(', ')})`);
+  for (const k of ['bed', 'front_door', 'garage', 'dog_bed']) if (!data.spawns[k]) out.push(`spawn "${k}" missing`);
+  return out;
+}

@@ -44,7 +44,18 @@ def bathroom():
             sh.ball(0.009, sub=1, col='ink').at(-0.08, 0.03, 0.15)]
     mk('rubber_duck', duck, tx + 0.05, ty - 0.35, rot=-70, z=H - 0.06, poke=True)
     C.elf('tub_rim', 'bathroom', (tx + Wd / 2 - 0.04, ty + 0.35, H + 0.02), 40.0, 'pose_sit', 'Splish splash! Is somebody taking a bath?')
-    mk('bath_mat', [sh.box(0.5, 0.85, 0.03, r=0.015, seg=2, cell=0.08, col='pink').noise(0.004, 30)], tx + 0.75, ty)
+    bm_ = sh.box(0.5, 0.85, 0.03, r=0.015, seg=2, cell=0.06, col='red')
+    bm_.shade_face(lambda c, n: P.lin('white') if math.floor((c.y * 1.0 + c.x * 1.0 + 5) / 0.1) % 2 == 0 else P.lin('red'))
+    mk('bath_mat', [bm_], tx + 0.75, ty)
+    boat = [sh.box(0.16, 0.08, 0.05, r=0.025, col='coral').at(0, 0, 0.025), sh.tube([(0, 0, 0.04), (0, 0, 0.17)], r=0.006, segs=6, col='white'),
+            sh.prism([(0, 0), (0.07, 0), (0, 0.11)], 0.008, bevel=0.0, col='white').rot(90, 0, 0).at(0.005, 0, 0.055)]
+    mk('toy_boat', boat, tx - 0.1, ty + 0.25, rot=30, z=H - 0.06, poke=True)
+    # step stool at the sink (no collider: she steps on it)
+    ss = [sh.box(0.3, 0.36, 0.06, r=0.025, col='teal').at(0, 0, 0.17)]
+    for sx in (-1, 1):
+        ss.append(sh.box(0.04, 0.32, 0.15, r=0.015, col='teal').at(sx * 0.12, 0, 0.075))
+    ss.append(sh.star(0.06, 0.028, depth=0.01, col='butter').at(0, 0, 0.205))
+    mk('step_stool', ss, -7.25, -3.25, poke=True)
     # sink and round mirror
     sy_ = -3.25
     sk = [sh.lathe([(0.0, 0.0), (0.13, 0.0), (0.07, 0.1), (0.07, 0.55), (0.0, 0.55)], segs=24, col='white', r=0.03),
@@ -67,6 +78,13 @@ def bathroom():
           sh.box(0.24, 0.46, 0.05, r=0.025, col='sky').at(-0.24, 0, 0.78),
           sh.cyl(0.025, 0.04, bevel=0.01, segs=10, col='gold').rot(0, 0, 0).at(-0.24, -0.12, 0.8)]
     mk('toilet', to, W0 + 0.36, -4.75)
+    hat = [sh.lathe([(0.0, 0.0), (0.09, 0.0), (0.05, 0.1), (0.0, 0.17)], segs=16, col='red', r=0.02).rot(0, 35, 0).at(0, 0, 0.03),
+           sh.torus(0.09, 0.03, segs=16, rsegs=8, col='white').at(0, 0, 0.03), sh.ball(0.035, sub=2, col='white').at(0.13, 0, 0.13)]
+    mk('santa_hat', hat, W0 + 0.12, -4.62, z=0.805, poke=True)
+    shf = [sh.box(0.14, 0.6, 0.04, r=0.015, col='white').at(0, 0, 0.0)]
+    for k, col in enumerate(('pink_hot', 'teal', 'butter')):
+        shf.append(sh.lathe([(0, 0), (0.04, 0), (0.04, 0.12), (0.015, 0.15), (0.0, 0.16)], segs=12, col=col, r=0.012).at(0.01, -0.18 + 0.18 * k, 0.02))
+    C.make('bath_shelf', [p.at(W0 + 0.07, -4.75, 1.25) for p in shf], props={'poke': 1})
     C.col_box(W0 + 0.36, -4.75, 0.66, 0.46)
     # towel rail on the east wall (the hall wall) near the north end
     E0 = -4.875
@@ -173,7 +191,17 @@ def hall():
     C.make('garland_hall', garland([(W0 + 0.05, -5.6, 2.05), (W0 + 0.07, -4.9, 1.9), (W0 + 0.07, -4.2, 2.05), (W0 + 0.07, -3.6, 2.08)], r=0.055, seed=12))
     C.make('lights_hall', string_lights([(E0 - 0.03, -5.85, 2.2), (E0 - 0.03, -4.4, 2.2), (E0 - 0.03, -3.75, 2.2)], sag=0.14))
     C.squishy('by_shoe_rack', 'hall', -4.2, -3.95)
-    C.squishy('hall_corner', 'hall', -4.25, -0.95)
+    # bench with a cushion and photo frames above it
+    bn = [sh.box(0.42, 0.95, 0.06, r=0.025, col='wood').at(0, 0, 0.4), sh.box(0.38, 0.9, 0.07, r=0.03, col='red').at(0, 0, 0.465)]
+    for sy in (-1, 1):
+        bn.append(sh.box(0.38, 0.05, 0.38, r=0.02, col='wood_dark').at(0, sy * 0.42, 0.19))
+    bn.append(sh.box(0.34, 0.88, 0.03, r=0.01, col='wood').at(0, 0, 0.1))
+    bn += [p.at(0.0, 0.2, 0.115) for p in present(0.22, 0.2, 0.15, 'purple', 'gold', 10)]
+    mk('hall_bench', bn, W0 + 0.22, -1.65)
+    C.col_box(W0 + 0.22, -1.65, 0.44, 0.95)
+    side_pic('photo_1', W0, -1.95, 1.35, 0.32, 0.38, 'dog', 'e', frame='white', bg='butter')
+    side_pic('photo_2', W0, -1.45, 1.45, 0.36, 0.3, 'heart', 'e', frame='gold', bg='cream')
+    C.squishy('hall_corner', 'hall', -4.2, -0.85)
     C.squishy('by_console', 'hall', -1.35, -3.95)
 
 
@@ -289,7 +317,7 @@ def garage():
     C.empty('car_spot', (px, py, 0.0), props={'yaw': 0.0})
     C.spawn('garage', px - 1.05, py + 0.2, 0.0)
     # tool shelf on the east wall near the door
-    ts, _ = bookshelf(1.3, 0.42, 1.5, shelves=3, col='grey', back='w_garage', seed=0, fill=False)
+    ts, _ = bookshelf(1.3, 0.42, 1.5, shelves=3, col='teal', back='cream', seed=0, fill=False)
     levels = [0.06 + i * (1.5 - 0.06) / 3 + 0.0225 for i in range(3)]
     for i, z in enumerate(levels):
         for k in range(3):

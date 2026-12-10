@@ -43,7 +43,7 @@ def main():
         size = tuple(int(x) for x in arg("--size", "340,540").split("x" if "x" in arg("--size", "340,540") else ","))
         k = float(arg("--scale", "1"))
         bl.three_views(os.path.join(out, "%s_%s" % (who, tag)), mod.PPM * k, (int(size[0] * k), int(size[1] * k)),
-                       views=views, samples=int(arg("--samples", "20")))
+                       views=views, samples=int(arg("--samples", "20")), floor_px=int(20 * k))
     print("DONE %.1fs" % (time.time() - t0))
 
 

@@ -1,0 +1,84 @@
+{
+ "height": 0.36,
+ "clips": {
+  "idle": {
+   "loop": true,
+   "length": 3.0
+  },
+  "walk": {
+   "loop": true,
+   "length": 0.9,
+   "speed": 0.148
+  },
+  "run": {
+   "loop": true,
+   "length": 0.5667,
+   "speed": 0.459
+  },
+  "cheer": {
+   "loop": false,
+   "length": 1.6
+  },
+  "wave": {
+   "loop": true,
+   "length": 1.2
+  },
+  "sit": {
+   "loop": true,
+   "length": 3.0
+  },
+  "look_around": {
+   "loop": true,
+   "length": 4.0
+  },
+  "pickup": {
+   "loop": false,
+   "length": 2.0
+  },
+  "sleep": {
+   "loop": true,
+   "length": 4.0,
+   "note": "lies on the back, hips over the origin, head toward -Z"
+  },
+  "drive": {
+   "loop": true,
+   "length": 2.0
+  },
+  "pose_sit": {
+   "loop": true,
+   "length": 1.0,
+   "note": "origin = the shelf edge he sits on; legs dangle below it"
+  },
+  "pose_hang": {
+   "loop": true,
+   "length": 1.0
+  },
+  "pose_lie": {
+   "loop": true,
+   "length": 1.0
+  },
+  "pose_peek": {
+   "loop": true,
+   "length": 1.0
+  },
+  "pose_handstand": {
+   "loop": true,
+   "length": 1.0
+  },
+  "pose_wave": {
+   "loop": true,
+   "length": 1.0
+  },
+  "caught": {
+   "loop": false,
+   "length": 1.0
+  }
+ },
+ "sockets": [
+  "socket_back",
+  "socket_hand_L",
+  "socket_hand_R",
+  "socket_head"
+ ],
+ "seat_height": 0.072
+}

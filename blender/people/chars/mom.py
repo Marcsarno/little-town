@@ -153,7 +153,7 @@ def build():
     parts.append(PT.neck(Vector((0, 0.0, 1.07)), Vector((0, 0.0, 1.20)), 0.042, P["skin"]))
     parts += torso()
     A = {"shoulder": (0.182, 0.004, 1.065), "elbow": (0.298, -0.004, 0.852), "wrist": (0.402, -0.024, 0.664),
-         "r": (0.062, 0.053, 0.048), "hand": (0.058, 0.048, 0.029), "thumb": 0.035}
+         "r": (0.062, 0.053, 0.048), "hand": (0.062, 0.052, 0.031), "thumb": 0.038}
     arm_info = {}
     for sx in (-1, 1):
         ap, ai = PT.arm(A, sx, P["cardi"], P["skin"], sleeve_cuff=(0.047, 0.030, P["cardi_dark"]))

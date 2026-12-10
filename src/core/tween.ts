@@ -1,68 +1,41 @@
-// Game clock, tweens, waits and springs. Everything runs on game time, so tests can step the game
-// by hand (window.__lt.tick) and get exactly what the real loop would do.
+// Game clock, tweens and springs. Everything runs on game time, so tests can step the game by
+// hand (window.__lt.tick) and get exactly what the real loop would do.
 
-export type Ease = (t: number) => number;
-
-export const ease = {
-  linear: (t: number) => t,
-  inOut: (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
-  out: (t: number) => 1 - Math.pow(1 - t, 3),
-  outBack: (t: number) => {
-    const c1 = 1.70158, c3 = c1 + 1;
-    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-  },
-};
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 interface Tw {
   t: number;
   dur: number;
   fn: (k: number) => void;
-  ease: Ease;
   resolve: () => void;
-  gen: number;
 }
 
 class Clock {
-  /** Game seconds since start. */
-  time = 0;
   private tweens: Tw[] = [];
-  private gen = 0;
 
   step(dt: number) {
-    this.time += dt;
     const list = this.tweens;
     this.tweens = [];
     for (const tw of list) {
-      if (tw.gen !== this.gen) continue;
       tw.t += dt;
       const raw = tw.dur <= 0 ? 1 : Math.min(1, tw.t / tw.dur);
-      tw.fn(tw.ease(raw));
+      tw.fn(easeInOut(raw));
       if (raw >= 1) tw.resolve();
       else this.tweens.push(tw);
     }
   }
 
-  tween(dur: number, fn: (k: number) => void, e: Ease = ease.inOut): Promise<void> {
+  /** Call fn(k) every step with k easing 0 -> 1 over dur seconds; resolves at the end. */
+  tween(dur: number, fn: (k: number) => void): Promise<void> {
     return new Promise((resolve) => {
       fn(0);
-      this.tweens.push({ t: 0, dur, fn, ease: e, resolve, gen: this.gen });
+      this.tweens.push({ t: 0, dur, fn, resolve });
     });
-  }
-
-  wait(seconds: number): Promise<void> {
-    return this.tween(seconds, () => {}, ease.linear);
-  }
-
-  /** Drop every running tween (their promises never resolve): used when a scene is thrown away. */
-  clear() {
-    this.gen++;
-    this.tweens = [];
   }
 }
 
 export const clock = new Clock();
 export const tween = clock.tween.bind(clock);
-export const wait = clock.wait.bind(clock);
 
 /** Damped spring toward a target. freq in Hz, damping ratio (1 = critical, lower = bouncier). */
 export class Spring {

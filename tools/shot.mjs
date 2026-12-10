@@ -1,5 +1,5 @@
 // Screenshots of the home scene at phone size (844x390 at 2x, like an iPhone held sideways).
-//   npm run build && node tools/shot.mjs <outdir> [--url http://localhost:5190/] [--day 3]
+//   npm run build && node tools/shot.mjs <outdir> [--url http://localhost:5190/] [--day 3] [--no-art]
 // Saves: title, one picture standing in each room, next to the elf, the found moment, the hint
 // trail after 45 s, and an upright (portrait) phone.
 import fs from 'node:fs';
@@ -11,7 +11,7 @@ const out = args[0] && !args[0].startsWith('--') ? args[0] : '.work/shots';
 const day = opt('--day', '1');
 fs.mkdirSync(out, { recursive: true });
 
-const srv = opt('--url', null) ? null : await serveDist();
+const srv = opt('--url', null) ? null : await serveDist({ art: !args.includes('--no-art') });
 const base = opt('--url', null) ?? srv.url;
 const browser = await launch();
 const query = `nosave=1&scale=2&day=${day}`;

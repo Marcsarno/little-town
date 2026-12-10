@@ -11,8 +11,6 @@ export interface Animator {
   play(name: string, fade: number, loop: boolean, timeScale?: number): void;
   /** True once a non-looping clip has reached its end. */
   done(): boolean;
-  /** Clip length in seconds (0 if unknown). */
-  duration(name: string): number;
   update(dt: number): void;
 }
 
@@ -38,10 +36,6 @@ export class MixerAnimator implements Animator {
 
   has(name: string) {
     return this.clips.has(name);
-  }
-
-  duration(name: string) {
-    return this.clips.get(name)?.duration ?? 0;
   }
 
   play(name: string, fade: number, loop: boolean, timeScale = 1) {
@@ -97,10 +91,6 @@ export class ProcAnimator implements Animator {
 
   has(name: string) {
     return name in this.rig.clips;
-  }
-
-  duration(name: string) {
-    return this.rig.clips[name]?.dur ?? 0;
   }
 
   play(name: string, fade: number, loop: boolean, timeScale = 1) {

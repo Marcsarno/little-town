@@ -21,7 +21,6 @@ export class Stage {
   private failures = new Map<number, number>();
   private win = { t: 0, n: 0, low: 0, high: 0 };
   fps = 60;
-  private resizeHandlers: (() => void)[] = [];
 
   constructor(readonly container: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -37,10 +36,6 @@ export class Stage {
     this.resize();
   }
 
-  onResize(f: () => void) {
-    this.resizeHandlers.push(f);
-  }
-
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
     this.rotated = h > w * 1.05;
@@ -54,17 +49,11 @@ export class Stage {
     this.renderer.setSize(this.width, this.height);
     // one CSS unit that scales the HUD with the short side of the landscape screen
     document.documentElement.style.setProperty('--u', Math.min(this.width / 100, this.height / 46) + 'px');
-    for (const f of this.resizeHandlers) f();
   }
 
   /** Client (screen) coordinates -> game px (handles the turned portrait layout). */
   toGame(x: number, y: number) {
     return this.rotated ? { x: y, y: window.innerWidth - x } : { x, y };
-  }
-
-  /** Game px -> client coordinates (the inverse of toGame). */
-  toClient(x: number, y: number) {
-    return this.rotated ? { x: window.innerWidth - y, y: x } : { x, y };
   }
 
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {

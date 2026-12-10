@@ -37,7 +37,7 @@ def _bbox_guard(f, lo, hi, pad):
     def g(P):
         inside = np.all((P >= lo) & (P <= hi), axis=1)
         q = np.maximum(np.maximum(lo - P, P - hi), 0.0)
-        out = (np.sqrt((q * q).sum(1)) + pad * 0.5).astype(F)
+        out = (np.sqrt((q * q).sum(1)) + pad).astype(F)
         if inside.any():
             out[inside] = f(P[inside])
         return out
@@ -94,7 +94,7 @@ def ellipsoid(c, r, R=None, power=2.0):
         g = (a ** (power - 1.0)) / r * (k0[:, None] ** (1.0 - power))
         k1 = np.sqrt((g * g).sum(1)) + 1e-9
         return ((k0 - 1.0) / k1).astype(F)
-    return _bbox_guard(f, c - rmax, c + rmax, rmax * 1.2 + 0.02)
+    return _bbox_guard(f, c - rmax, c + rmax, 0.09)
 
 
 def rbox(c, half, round_r, R=None):
@@ -212,7 +212,7 @@ class Sweep:
         return seg, tt
 
     def __call__(self, P):
-        return _bbox_guard(self._eval, self.lo, self.hi, self.rmax * 0.6 + 0.02)(P)
+        return _bbox_guard(self._eval, self.lo, self.hi, 0.09)(P)
 
     def _eval(self, P):
         seg, t = self.local(P)

@@ -19,7 +19,7 @@ import { elfSpotForDay, squishySpotsForDay } from './day-plan';
 import { FollowCamera } from './follow-camera';
 import { Fx } from './fx';
 import { buildGreyboxHouse } from './greybox-house';
-import { houseBounds, roomAt, validateHouse, type ElfSpot, type HouseData } from './house-data';
+import { contractNotes, houseBounds, roomAt, validateHouse, type ElfSpot, type HouseData } from './house-data';
 import { Player } from './player';
 import type { GameScene } from './scene-manager';
 import { Squishy } from './squishy';
@@ -71,6 +71,7 @@ export class HomeScene implements GameScene {
     if (houseAsset && !problems.length) {
       this.house = cloneModel(houseAsset);
       this.data = houseJson!;
+      for (const note of contractNotes(this.data)) console.warn('[art] house.json: ' + note);
     } else {
       if (houseAsset) console.warn('[art] house.glb found but its sidecar is not usable (' + problems.join(', ') + '); using the grey-box house');
       const g = buildGreyboxHouse();

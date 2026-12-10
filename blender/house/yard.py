@@ -137,7 +137,7 @@ def build():
            sh.cyl(0.035, 0.035, bevel=0.01, segs=12, col='butter').at(0.02, 0, 0.2)]
     mk('lemonade', lem, 9.7, 4.15, z=0.61, poke=True)
     # palms with lights wrapped round the trunks
-    for i, (px, py, lean, rot) in enumerate(((12.25, 5.15, 10, 200), (12.3, -0.4, 12, 160))):
+    for i, (px, py, lean, rot) in enumerate(((12.25, 5.15, 10, 200), (12.35, -2.2, 12, 160))):
         pcs, glow = palm(2.7 - 0.2 * i, lean, seed=i)
         mk('palm_%d' % (i + 1), pcs, px, py, rot=rot)
         mk('palm_lights_%d' % (i + 1), glow, px, py, rot=rot)
@@ -187,6 +187,17 @@ def build():
         posts.append(sh.cyl(0.035, 1.1, bevel=0.015, segs=10, col='white').at(px, py - (0.0 if py != y1 else 0.0), 0.0))
         posts.append(sh.ball(0.05, sub=2, col='gold').at(px, py, 1.12))
     C.make('light_posts', posts)
+    # little flower clumps along the fences
+    fl = []
+    spots = [(8.3 + 0.55 * k, 5.65) for k in range(8)] + [(12.65, 4.2 - 0.62 * k) for k in range(5)] + [(12.65, -3.3 - 0.6 * k) for k in range(2)]
+    for i, (fx_, fy_) in enumerate(spots):
+        col = ['pink', 'butter', 'white', 'coral', 'lilac'][i % 5]
+        fl.append(sh.ball(0.09, sub=2, col='leaf', sz=0.6).at(fx_, fy_, 0.04))
+        for k in range(4):
+            a = 2 * PI * k / 4 + i
+            fl.append(sh.ball(0.035, sub=1, col=col).at(fx_ + 0.06 * math.cos(a), fy_ + 0.06 * math.sin(a), 0.1))
+        fl.append(sh.ball(0.025, sub=1, col='gold').at(fx_, fy_, 0.12))
+    C.make('flowers', fl)
     C.squishy('behind_dog_house', 'yard', 12.4, 1.6)
     C.squishy('under_palm', 'yard', 11.65, 4.55)
     C.squishy('by_bush', 'yard', 8.9, -1.5)

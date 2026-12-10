@@ -281,11 +281,11 @@ def tan_amount(p):
     # saddle on the back, a little off-centre like a real coat
     c = np.array([0.012, 0.055, 0.320])
     r = np.array([0.080, 0.078, 0.070])
-    e = np.linalg.norm((p - c) / r, axis=1) + _wobble(p, 0.045, 3.0)
+    e = np.linalg.norm((p - c) / r, axis=1) + _wobble(p, 0.03, 3.0)
     saddle = smooth(1.05, 0.97, e)
     # spot at the base of the tail
     c = np.array([0.0, 0.176, 0.268])
-    e = np.linalg.norm((p - c) / np.array([0.036, 0.032, 0.036]), axis=1) + _wobble(p, 0.03, 5.0)
+    e = np.linalg.norm((p - c) / np.array([0.036, 0.032, 0.036]), axis=1) + _wobble(p, 0.012, 5.0)
     spot = smooth(1.06, 0.96, e)
     return np.clip(hood + saddle + spot, 0, 1)
 

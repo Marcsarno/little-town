@@ -164,7 +164,7 @@ def give_material(ob, rough=0.72, name=None):
 
 # ------------------------------------------------------------------------------ renders
 
-def render_setup(samples=24, world=(1.0, 0.93, 0.87), world_strength=0.75):
+def render_setup(samples=24, world=(1.0, 0.93, 0.87), world_strength=0.55):
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
@@ -189,7 +189,7 @@ def render_setup(samples=24, world=(1.0, 0.93, 0.87), world_strength=0.75):
     cam.parent = rig
     sc.camera = cam
     key = bpy.data.objects.new("key", bpy.data.lights.new("key", "SUN"))
-    key.data.energy = 2.6
+    key.data.energy = 2.0
     key.data.angle = math.radians(25)
     key.data.color = (1.0, 0.95, 0.88)
     sc.collection.objects.link(key)
@@ -240,9 +240,10 @@ def shot(rig, cam, view, path, ppm, size, floor_px=20, dist=9.0, cam_h=None, cen
     return path
 
 
-def three_views(prefix, ppm, size=(340, 540), views=("front", "side", "back"), samples=24, cam_h=0.75, rig_cam=None):
+def three_views(prefix, ppm, size=(340, 540), views=("front", "side", "back"), samples=24, cam_h=0.75, rig_cam=None,
+                floor_px=20):
     rig, cam = rig_cam or render_setup(samples)
     out = []
     for v in views:
-        out.append(shot(rig, cam, v, "%s_%s.png" % (prefix, v), ppm, size, cam_h=cam_h))
+        out.append(shot(rig, cam, v, "%s_%s.png" % (prefix, v), ppm, size, cam_h=cam_h, floor_px=floor_px))
     return out

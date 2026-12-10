@@ -179,7 +179,7 @@ def make_person(build, name, height, out_dir=DEFAULT_OUT, review_dir=DEFAULT_REV
     if missing:
         raise RuntimeError("joints missing for bones: %s" % missing)
     extra = meta.get("extra_bones", [])
-    arm, body, info = skin.bake(parts, joints, do_ao=do_ao, extra_bones=extra)
+    arm, body, info = skin.bake(parts, joints, do_ao=do_ao, extra_bones=extra, scale=height / 1.2)
     if abs(info["height"] - height) > 0.02 * height:
         print("WARNING %s: model is %.3f m tall, asked for %.3f" % (name, info["height"], height))
     socks = rig.add_sockets(arm, sockets)

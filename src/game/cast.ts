@@ -2,10 +2,10 @@
 // only defaults: a model's sidecar json wins.
 import type { ClipInfo } from '../core/models';
 import { Actor } from './actor';
+import { ELF_POSES } from './house-data';
 import { LOOKS, makeDog, makePerson } from './placeholder';
 
 const PERSON_CLIPS = ['idle', 'walk', 'run', 'cheer', 'wave', 'sit', 'look_around', 'pickup', 'sleep', 'drive'];
-export const ELF_POSES = ['pose_sit', 'pose_hang', 'pose_lie', 'pose_peek', 'pose_handstand', 'pose_wave'];
 const DOG_CLIPS = ['idle', 'walk', 'run', 'sit', 'bark', 'sniff', 'jump', 'sleep'];
 
 function clips(names: string[], speeds: Record<string, number>): Record<string, ClipInfo> {

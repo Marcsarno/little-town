@@ -28,7 +28,7 @@ export class Actor {
   /** Speed the actor is moving at (set by locomote). */
   speed = 0;
 
-  private constructor(readonly name: string, readonly model: THREE.Object3D, private anim: Animator, readonly sidecar: Sidecar, readonly isPlaceholder: boolean) {
+  private constructor(readonly name: string, readonly model: THREE.Object3D, private anim: Animator, readonly sidecar: Sidecar) {
     this.object.name = 'actor_' + name;
     this.object.add(model);
     this.play('idle');
@@ -48,17 +48,13 @@ export class Actor {
           clips[clip].speed = Math.abs(info.speed) || defaults[clip]?.speed;
         }
       }
-      const a = new Actor(name, model, new MixerAnimator(model, asset.animations), { height: asset.sidecar?.height ?? height, clips }, false);
+      const a = new Actor(name, model, new MixerAnimator(model, asset.animations), { height: asset.sidecar?.height ?? height, clips });
       const missing = Object.keys(defaults).filter((c) => !a.anim.has(c));
       if (missing.length) console.warn(`[art] ${name}.glb has no clip(s): ${missing.join(', ')}`);
       return a;
     }
     const rig = placeholder();
-    return new Actor(name, rig.root, new ProcAnimator(rig), { height, clips: defaults }, true);
-  }
-
-  get height() {
-    return this.sidecar.height ?? 1;
+    return new Actor(name, rig.root, new ProcAnimator(rig), { height, clips: defaults });
   }
 
   clip(name: string): ClipInfo {
@@ -67,10 +63,6 @@ export class Actor {
 
   get current() {
     return this.anim.current;
-  }
-
-  has(name: string) {
-    return this.anim.has(name);
   }
 
   /** Play a clip (falls back to idle if this model does not have it). */
