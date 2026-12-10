@@ -261,39 +261,74 @@ def open_w(z):
     return np.interp(z, [0.70, 1.10, 1.17, 1.22], [0.054, 0.066, 0.078, 0.092])
 
 
-def jacket():
+NECKHOLE = ((0, 0.004, 1.17), (0, 0.004, 1.40), 0.098)
+POCKET = (0.143, 1.012, 0.054, 0.068)        # chest pocket on his left: centre x, centre z, half width, half height
+
+
+def _slot(body):
+    return lambda P: np.maximum(np.maximum(np.abs(P[:, 0]) - open_w(P[:, 2]), P[:, 1] + 0.03), -(body(P) + 0.03)).astype(np.float32)
+
+
+def jacket_shell():
+    """The open jacket without its details: the body with the front slot and the neck hole cut out."""
     body = jacket_body()
-    slot = lambda P: np.maximum(np.maximum(np.abs(P[:, 0]) - open_w(P[:, 2]), P[:, 1] + 0.03), -(body(P) + 0.03)).astype(np.float32)
-    neckhole = sdf.capsule((0, 0.004, 1.17), (0, 0.004, 1.40), 0.098)
+    slot = _slot(body)
+    neckhole = sdf.capsule(*NECKHOLE)
     f = lambda P: smax(smax(body(P), -slot(P), 0.008), -neckhole(P), 0.008)
-    f = both(f, K.above(0.697), k=0.006)
+    return both(f, K.above(0.697), k=0.006)
+
+
+def pocket_patch(body):
+    px, pz, pw, ph = POCKET
+    front = lambda P: (P[:, 1] + 0.02).astype(np.float32)
+    pk = both(K.front_rrect(px, pz, pw, ph, 0.012), front)
+    patch = lambda P: np.maximum(smax(body(P) - 0.0050, pk(P), 0.003), -(body(P) + 0.008))
+    fl = both(K.front_rrect(px, pz + ph - 0.030, pw + 0.004, 0.033, 0.014), front)
+    flap = lambda P: np.maximum(smax(body(P) - 0.0095, fl(P), 0.003), -(body(P) + 0.008))
+    return union(patch, flap, k=0.0015)
+
+
+def jacket(detail=True):
+    body = jacket_body()
+    f = jacket_shell()
+    if detail:
+        near = lambda P: (np.abs(body(P)) - 0.007).astype(np.float32)
+        front = lambda P: (P[:, 1] + 0.02).astype(np.float32)
+        back = lambda P: (-P[:, 1]).astype(np.float32)
+        hem = lambda P: np.maximum(np.abs(P[:, 2] - 0.744) - 0.0026, near(P)).astype(np.float32)
+        f = cut(f, hem, k=0.003)
+        plk = lambda P: np.maximum(np.maximum(np.abs(np.abs(P[:, 0]) - open_w(P[:, 2]) - 0.025) - 0.0024, near(P)),
+                                   np.maximum(front(P), P[:, 2] - 1.15)).astype(np.float32)
+        f = cut(f, plk, k=0.003)
+        yoke = lambda P: np.maximum(np.maximum(np.abs(P[:, 2] - (1.110 - 0.25 * P[:, 0] ** 2)) - 0.0028, near(P)),
+                                    np.maximum(back(P), np.abs(P[:, 0]) - 0.212)).astype(np.float32)
+        f = cut(f, yoke, k=0.003)
+        f = union(f, pocket_patch(body), k=0.002)
     return union(f, collar(), k=0.006)
 
 
 def collar():
-    keys = []
-    for th in np.linspace(34, 326, 15):
-        a = math.radians(th)
-        r = np.array([math.sin(a), -math.cos(a), 0.0])
-        back = 0.5 - 0.5 * math.cos(a)                # 0 at the front, 1 at the back
-        fold = np.array([0.126 * math.sin(a), -0.002 - 0.110 * math.cos(a), 1.224 + 0.036 * back ** 0.6])
-        tip = 1.0 - sdf.smoothstep(0.0, 0.35, np.array([back]))[0]
-        half = 0.042 + 0.010 * tip
-        down = np.array([0.0, 0.0, -1.0])
-        lean = 0.85 + 0.20 * tip
-        leaf = r * lean + down * (1.0 - 0.25 * tip)
-        leaf /= np.linalg.norm(leaf)
-        n = r * 0.78 + np.array([0, 0, 0.62])
-        n -= leaf * (n @ leaf)
-        n /= np.linalg.norm(n)
-        keys.append((fold + leaf * half * 0.9, half, 0.0095, n))
-    norms = np.array([k[3] for k in keys])
-    pts = np.array([k[0] for k in keys])
+    """A leaf lying on the shoulders with a rolled fold round the neck."""
+    body = jacket_body()
 
-    def up(p):
-        i = int(np.argmin(((pts - p) ** 2).sum(1)))
-        return norms[i]
-    return sweep([(k[0], k[1], k[2]) for k in keys], up=up, m=4, cap=0.5, power=2.6)
+    def zlow(P):
+        front = 1.160 + (0.176 - np.abs(P[:, 0])) * 0.30
+        t = sdf.smoothstep(-0.05, 0.03, P[:, 1])
+        return front * (1 - t) + 1.215 * t
+
+    def region(P):
+        r = np.maximum(zlow(P) - P[:, 2], np.abs(P[:, 0]) - 0.192)
+        gap = np.maximum(0.068 - np.abs(P[:, 0]), P[:, 1] + 0.03)       # the open front
+        return np.maximum(r, gap).astype(np.float32)
+    leaf = lambda P: np.maximum(smax(body(P) - 0.0125, region(P), 0.010), -(body(P) + 0.004))
+    leaf = cut(leaf, sdf.capsule(*NECKHOLE), k=0.006)
+    keys = []
+    for th in np.linspace(38, 322, 13):
+        a = math.radians(th)
+        back = 0.5 - 0.5 * math.cos(a)
+        keys.append(((0.109 * math.sin(a), 0.003 - 0.105 * math.cos(a), 1.236 + 0.036 * back ** 0.7), 0.011, 0.016))
+    stand = sweep(keys, up=(0, 0, 1), m=4, cap=0.8)
+    return union(leaf, stand, k=0.014)
 
 
 def tee():
@@ -301,14 +336,14 @@ def tee():
     strip = lambda P: np.maximum(np.abs(P[:, 0]) - open_w(P[:, 2]) - 0.03, P[:, 1] + 0.02).astype(np.float32)
     top = sdf.capsule((0, 0.004, 1.12), (0, 0.004, 1.30), 0.125)
     region = lambda P: np.minimum(strip(P), top(P))
-    f = lambda P: smax(core(P), region(P), 0.004)
+    f = lambda P: np.maximum(smax(core(P), region(P), 0.004), -(core(P) + 0.02))
     f = both(f, K.above(0.727), k=0.005)
-    hole = sdf.capsule((0, 0.006, 1.20), (0, 0.006, 1.40), 0.079)
+    hole = sdf.capsule((0, 0.004, 1.20), (0, -0.004, 1.40), 0.081)
     f = cut(f, hole, k=0.006)
     ring = []
     for i in range(9):
         a = 2 * math.pi * i / 8
-        ring.append(((0.086 * math.sin(a), 0.006 - 0.086 * math.cos(a), 1.212 - 0.014 * math.cos(a)), 0.010, 0.010))
+        ring.append(((0.088 * math.sin(a), 0.002 - 0.088 * math.cos(a), 1.226 - 0.020 * math.cos(a)), 0.010, 0.010))
     return union(f, sweep(ring, up=(0, 0, 1), m=4, cap=0.01), k=0.005)
 
 
@@ -318,13 +353,13 @@ def sleeve_axis(t):
     return top + (bot - top) * t
 
 
-def sleeve():
+def sleeve(detail=True):
     f = K.limb([(sleeve_axis(0.00), 0.070, 0.090), (sleeve_axis(0.35), 0.079, 0.096),
                 (sleeve_axis(0.70), 0.085, 0.098), (sleeve_axis(1.00), 0.084, 0.096)], cap=0.85, power=2.2)
-    roll = K.limb([(sleeve_axis(0.665), 0.096, 0.109), (sleeve_axis(1.0), 0.094, 0.107)], cap=0.14, power=2.3, m=3)
+    roll = K.limb([(sleeve_axis(0.665), 0.096, 0.109), (sleeve_axis(1.0), 0.095, 0.108)], cap=0.14, power=2.3, m=3)
     f = union(f, roll, k=0.004)
     f = both(f, halfspace(sleeve_axis(1.0), ARM), k=0.008)
-    bore = sdf.capsule(sleeve_axis(0.93), sleeve_axis(1.2), 0.066)
+    bore = sdf.capsule(sleeve_axis(0.93), sleeve_axis(1.2), 0.068)
     return cut(f, bore, k=0.008)
 
 
@@ -335,28 +370,59 @@ def forearm():
 HAND_C = WRIST + V(0.042, -0.004, -0.116)
 
 
-def hand():
+def hand(detail=True):
     ax = sdf.norm(HAND_C - WRIST)
     R = sdf.frame(z=ax, y=(0, 1, 0))
     palm = ellipsoid(HAND_C, (0.053, 0.092, 0.108), R, power=2.3)
+    if detail:
+        # the four fingers: one mass with three grooves round its lower end
+        Rt = np.asarray(R, np.float32)
+        c = np.asarray(HAND_C, np.float32)
+
+        def gaps(P):
+            q = (P - c) @ Rt
+            d = np.full(len(P), 1e3, np.float32)
+            for y0 in (-0.036, 0.004, 0.044):
+                d = np.minimum(d, np.abs(q[:, 1] - y0) - 0.0032)
+            return np.maximum(np.maximum(d, q[:, 2] + 0.028), -(palm(P) + 0.011)).astype(np.float32)
+        palm = cut(palm, gaps, k=0.006)
     wrist = sdf.capsule(WRIST + ARM * 0.0, HAND_C, 0.050, 0.046)
-    t0 = HAND_C + R @ V(-0.020, -0.066, 0.045)
-    t1 = HAND_C + R @ V(-0.036, -0.094, -0.030)
+    t0 = HAND_C + R @ V(-0.022, -0.068, 0.045)
+    t1 = HAND_C + R @ V(-0.040, -0.096, -0.030)
     thumb = sweep([(t0, 0.026, 0.026), (t1, 0.023, 0.023)], up=(1, 0, 0), m=2, cap=1.0)
     return union(union(palm, wrist, k=0.03), thumb, k=0.012)
 
 
-def trousers():
-    hips = K.stack([(0.585, 0.180, 0.140, -0.020),
-                    (0.640, 0.204, 0.158, -0.024),
-                    (0.720, 0.206, 0.166, -0.026),
-                    (0.790, 0.200, 0.166, -0.026)], power=2.6, cap=0.4)
-    leg = K.limb([((0.108, -0.020, 0.670), 0.102, 0.128),
-                  ((0.122, -0.018, 0.500), 0.102, 0.123),
-                  ((0.144, -0.002, 0.300), 0.104, 0.115),
-                  ((0.164, 0.010, 0.125), 0.106, 0.114)], power=2.4, cap=0.12)
+LEG = [((0.108, -0.020, 0.670), 0.102, 0.128),
+       ((0.122, -0.018, 0.500), 0.102, 0.123),
+       ((0.144, -0.002, 0.300), 0.104, 0.115),
+       ((0.164, 0.010, 0.125), 0.106, 0.114)]
+
+
+def trousers(detail=True):
+    hips = K.stack([(0.585, 0.180, 0.140, -0.014),
+                    (0.640, 0.204, 0.158, -0.018),
+                    (0.720, 0.206, 0.166, -0.020),
+                    (0.790, 0.200, 0.166, -0.020)], power=2.6, cap=0.4)
+    leg = K.limb(LEG, power=2.4, cap=0.12)
+    if detail:
+        # the break above the boot: the cloth bunches into two soft folds
+        fold = K.limb([((0.158, 0.008, 0.185), 0.110, 0.119), ((0.164, 0.010, 0.135), 0.111, 0.120)], power=2.4, cap=0.25, m=2)
+        leg = union(leg, fold, k=0.02)
+        for z0, dep in ((0.222, 0.0050), (0.285, 0.0036)):
+            crease = lambda P, z0=z0, dep=dep, leg=leg: np.maximum(np.abs(P[:, 2] - z0 - 0.02 * (P[:, 0] - 0.15)) - dep, np.abs(leg(P)) - 0.006).astype(np.float32)
+            leg = cut(leg, crease, k=0.008)
+        # outer side seam
+        pts = K.surf_pts(leg, [(-0.022 + 0.022 * t, 0.62 - 0.47 * t) for t in np.linspace(0, 1, 9)], "left", depth=0.02)
+        leg = K.groove(leg, pts, r=0.0036, lift=0.0016, k=0.003, fade=0, project=False)
     f = union(hips, mirror_x(leg), k=0.035)
-    return both(f, K.above(0.128), k=0.010)
+    if detail:
+        fly = lambda P: np.maximum(np.maximum(np.abs(P[:, 0] - 0.016 - 0.9 * np.maximum(0.0, 0.64 - P[:, 2]) ** 1.5 * -1.0) - 0.0024, np.abs(hips(P)) - 0.006),
+                                   np.maximum(P[:, 1] + 0.05, 0.615 - P[:, 2])).astype(np.float32)
+        f = cut(f, fly, k=0.003)
+    f = both(f, K.above(0.128), k=0.010)
+    bore = mirror_x(sdf.capsule((0.166, 0.010, 0.05), (0.164, 0.010, 0.150), 0.088))
+    return cut(f, bore, k=0.008)
 
 
 BOOT_X = 0.170
@@ -374,14 +440,46 @@ def boot_hull():
     return union(union(heel, mid, toe, k=0.035), shaft, k=0.03)
 
 
-def boot_upper():
-    return _boot(both(boot_hull(), K.above(0.046), k=0.004))
+def boot_upper(detail=True):
+    hull = boot_hull()
+    f = both(hull, K.above(0.046), k=0.004)
+    if detail:
+        near = lambda P: (np.abs(hull(P)) - 0.006).astype(np.float32)
+        # toe cap seam: an arc across the toe
+        cap = lambda P: np.maximum(np.abs(P[:, 1] + 0.112 + 1.6 * P[:, 0] ** 2 - 0.25 * (P[:, 2] - 0.05)) - 0.0026, near(P)).astype(np.float32)
+        f = cut(f, cap, k=0.003)
+        # heel counter seam
+        hc = lambda P: np.maximum(np.maximum(np.abs(P[:, 1] - 0.045 - 0.5 * (P[:, 2] - 0.05)) - 0.0024, near(P)), P[:, 2] - 0.15).astype(np.float32)
+        f = cut(f, hc, k=0.003)
+        # laces over the instep
+        lace = None
+        for y0, z0 in ((-0.058, 0.142), (-0.036, 0.158), (-0.014, 0.172)):
+            pts = []
+            for t in np.linspace(-1, 1, 5):
+                p, _ok = sdf.ray_surface(hull, np.array([[0.036 * t, y0, 0.07]]), sdf.norm((0, -0.55, 1.0))[None], 0.3)
+                pts.append(p[0])
+            bar = sweep([(p, 0.0062, 0.0050) for p in pts], up=(0, -0.5, 1), m=3, cap=1.0)
+            lace = bar if lace is None else union(lace, bar)
+        f = union(f, lace, k=0.003)
+    return _boot(f)
 
 
-def boot_sole():
-    foot = grow(boot_hull(), 0.011)
+def boot_sole(detail=True):
+    hull = boot_hull()
+    foot = grow(hull, 0.012)
     flat = lambda P: foot(np.stack([P[:, 0], P[:, 1], np.full(len(P), 0.062, np.float32)], 1))
-    return _boot(lambda P: smax(flat(P), K.slab_z(0.0, 0.050)(P), 0.008))
+    f = lambda P: smax(flat(P), K.slab_z(0.0, 0.050)(P), 0.007)
+    if detail:
+        # welt line under the upper, and lugs cut into the lower edge
+        welt = lambda P: np.maximum(np.abs(P[:, 2] - 0.039) - 0.0022, np.abs(flat(P)) - 0.005).astype(np.float32)
+        f = cut(f, welt, k=0.002)
+
+        def lugs(P):
+            ang = np.arctan2(P[:, 0], P[:, 1] + 0.03)
+            wave = (0.25 - np.cos(ang * 16.0)) * 0.012
+            return np.maximum(np.maximum(wave, P[:, 2] - 0.020), -(flat(P) + 0.014)).astype(np.float32)
+        f = cut(f, lugs, k=0.003)
+    return _boot(f)
 
 
 # ------------------------------------------------------------------------------- weights
@@ -423,7 +521,7 @@ def w_side(bone):
 
 # --------------------------------------------------------------------------------- build
 
-def build(h=0.004, only=None, lod=1.0, detail=1):
+def build(h=0.004, only=None, lod=1.0, detail=True):
     fig = K.Fig(NAME, h, lod, only)
     HEAD = ("rigid", "head")
     if fig.want("head"):
@@ -447,14 +545,21 @@ def build(h=0.004, only=None, lod=1.0, detail=1):
                 fig.add(name, ob, col, bone, "head", gloss=gloss, head=True, ao=0.0)
         fig.vol("neck", neck(), (-0.09, -0.11, 1.14), (0.09, 0.10, 1.37), COL["skin"], w_neck(), "head", tris=500, ao=0.8)
     if fig.want("body"):
-        fig.vol("jacket", jacket(), (-0.25, -0.22, 0.68), (0.25, 0.18, 1.32), COL["jacket"], w_torso(), "torso", tris=9000)
-        fig.vol("tee", tee(), (-0.14, -0.21, 0.71), (0.14, 0.14, 1.26), COL["tee"], w_torso(), "torso", tris=2200)
-        fig.vol("sleeves", mirror_x(sleeve()), (-0.46, -0.13, 0.76), (0.46, 0.12, 1.24), COL["jacket"], w_arm(), "arm", tris=5000)
-        fig.vol("forearms", mirror_x(forearm()), (-0.40, -0.08, 0.76), (0.40, 0.06, 0.90), COL["skin"], w_arm(), "arm", tris=400)
-        fig.vol("hands", mirror_x(hand()), (-0.48, -0.13, 0.53), (0.48, 0.10, 0.82), COL["skin"], w_side("hand"), "arm", tris=2600, hs=0.8)
-        fig.vol("trousers", trousers(), (-0.29, -0.18, 0.11), (0.29, 0.16, 0.81), COL["trousers"], w_legs(), "leg", tris=7000)
-        fig.vol("boots", mirror_x(boot_upper()), (-0.33, -0.31, 0.03), (0.33, 0.16, 0.30), COL["boot"], w_side("foot"), "leg", tris=3000)
-        fig.vol("soles", mirror_x(boot_sole()), (-0.34, -0.32, -0.01), (0.34, 0.17, 0.07), COL["sole"], w_side("foot"), "leg", tris=1800)
+        jk = jacket(detail)
+        fig.vol("jacket", jk, (-0.25, -0.23, 0.68), (0.25, 0.19, 1.33), COL["jacket"], w_torso(), "torso", tris=11000, hs=0.85)
+        fig.vol("tee", tee(), (-0.14, -0.22, 0.71), (0.14, 0.14, 1.27), COL["tee"], w_torso(), "torso", tris=1800)
+        fig.vol("sleeves", mirror_x(sleeve(detail)), (-0.46, -0.13, 0.76), (0.46, 0.12, 1.24), COL["jacket"], w_arm(), "arm", tris=5000)
+        fig.vol("forearms", mirror_x(forearm()), (-0.41, -0.08, 0.76), (0.41, 0.06, 0.90), COL["skin"], w_arm(), "arm", tris=300)
+        fig.vol("hands", mirror_x(hand(detail)), (-0.48, -0.13, 0.53), (0.48, 0.10, 0.82), COL["skin"], w_side("hand"), "arm", tris=3600, hs=0.7, ao=0.7)
+        fig.vol("trousers", trousers(detail), (-0.30, -0.18, 0.11), (0.30, 0.16, 0.81), COL["trousers"], w_legs(), "leg", tris=7000)
+        fig.vol("boots", mirror_x(boot_upper(detail)), (-0.34, -0.31, 0.03), (0.34, 0.16, 0.30), COL["boot"], w_side("foot"), "leg", tris=3400, hs=0.8)
+        fig.vol("soles", mirror_x(boot_sole(detail)), (-0.35, -0.32, -0.01), (0.35, 0.17, 0.07), COL["sole"], w_side("foot"), "leg", tris=2400, hs=0.7)
+        if detail:
+            pk = pocket_patch(jacket_body())
+            p = K.surf_pts(pk, [(POCKET[0], POCKET[1] + POCKET[3] - 0.034)], "front", depth=0.0)[0]
+            n = sdf.gradient(pk, p[None].astype(np.float32))[0].astype(np.float64)
+            btn = ellipsoid(p + n * 0.0025, (0.0105, 0.0105, 0.0050), sdf.frame(z=n, x=(1, 0, 0)), power=2.4)
+            fig.vol("button", btn, p - 0.03, p + 0.03, COL["button"], ("rigid", "chest"), "torso", tris=200, hs=0.3, gloss=True)
     return fig
 
 

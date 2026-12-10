@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONCEPT = os.path.join(HERE, "..", "..", "..", "art", "concept", "arianna_lilah_turnaround.png")
-SCRATCH = os.environ.get("HEROES_SCRATCH", "/tmp/claude-0/s/015063221998/scratchpad/heroes")
+SCRATCH = os.environ.get("HEROES_SCRATCH", "/tmp/claude-0/s/015063221998/scratchpad/lilah")
 BG = (252, 238, 228)
 INK = (110, 40, 60)
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"

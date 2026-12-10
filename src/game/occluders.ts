@@ -6,7 +6,7 @@ import { damp } from '../core/tween';
 import { setOpacity } from './stations/kit';
 
 const FADED = 0.22;
-const SKIP = /^(st_|station_|ph_|floor|ground|house_base|rug|cut_|front_path|patio$|doormat|hall_runner|bath_mat|bath_rug|stepping|parking|car_spot|front_door_arrow)/;
+const SKIP = /^(station_|ph_|floor|ground|house_base|rug|cut_|front_path|patio$|doormat|hall_runner|bath_mat|bath_rug|stepping|parking|car_spot|front_door_arrow)/;
 
 interface Item { o: THREE.Object3D; box: THREE.Box3; alpha: number; want: number }
 
@@ -23,6 +23,7 @@ export class Occluders {
     root.updateMatrixWorld(true);
     for (const o of root.children) {
       if (SKIP.test(o.name) || !o.visible) continue;
+      if (o.name.startsWith('st_') && !/^st_[a-z]+_tree$/.test(o.name)) continue;   // moving station parts stay solid
       const box = new THREE.Box3().setFromObject(o);
       if (box.isEmpty() || box.max.y < 0.7) continue;                 // low things never hide her
       const size = box.getSize(new THREE.Vector3());
@@ -34,18 +35,18 @@ export class Occluders {
 
   /**
    * Fade whatever crosses the segments from the camera to each target point. The last `keep` metres
-   * before a target are ignored, so the furniture she is working at stays solid.
+   * before a target are ignored (so the furniture she is working at stays solid).
    */
-  update(dt: number, cam: THREE.Vector3, targets: THREE.Vector3[], keep = 0.3) {
+  update(dt: number, cam: THREE.Vector3, targets: { p: THREE.Vector3; keep: number }[]) {
     for (const it of this.items) it.want = 1;
-    for (const t of targets) {
+    for (const { p: t, keep } of targets) {
       const dir = t.clone().sub(cam);
       const len = dir.length() - keep;
       if (len <= 0) continue;
       this.ray.set(cam, dir.normalize());
       for (const it of this.items) {
         if (it.want < 1) continue;
-        if (it.box.containsPoint(t)) continue;
+        if (keep > 0.2 && it.box.containsPoint(t)) continue;   // the thing she works at
         const p = this.ray.intersectBox(it.box, this.hitP);
         if (p && p.distanceTo(cam) < len) it.want = FADED;
       }

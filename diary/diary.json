@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-10T21:42:06Z",
+ "updated": "2026-12-10T21:45:16Z",
  "streams": [
   {
    "id": "plan",
@@ -39,8 +39,8 @@
    "id": "house",
    "name": "The house",
    "color": "navy",
-   "state": "building",
-   "note": "Second round under way: the parts for 13 things to do, the tree swing, a garden bed, a livelier garage, hallway and bathroom."
+   "state": "review",
+   "note": "Round 2 accepted: the tree swing, the garden bed, a pit-stop garage, and the moving parts for all 13 things to do. Next for this helper: the classroom with its playground, and the jiu-jitsu gym."
   },
   {
    "id": "engine",
@@ -663,6 +663,51 @@
     "24 collectable squishies: dumplings, squeeze balls, mochi animals, tiny foods",
     "Playable places: driving, school (2nd-grade reading and math plus recess), jiu-jitsu class with stripes and the yellow-belt graduation, the tennis lesson, the squishy shop with its surprise machine and collection book",
     "At home: the house's second round and the 13 things to do"
+   ]
+  },
+  {
+   "n": 22,
+   "at": "2026-12-10T21:45:16Z",
+   "stream": "house",
+   "kind": "render",
+   "title": "House round 2: the tree swing, a garden bed and things to do in every room",
+   "text": [
+    "The backyard's centre-piece is now a big shade tree with a swing hanging from its branch, as you asked, plus a raised garden bed with four plants, a watering can and a tap. The garage became a little pit stop for her kid car, the hallway got coats, shoes, family portraits and a bench, and the bathroom got towels, bubbles and a tub you can see water in.",
+    "Every one of the 13 things to do now has its moving parts built into the house: pancakes and pan, dirty plates, Baxter's bowls, a messy duvet, toys on the floor, toothbrush, bath bubbles, muddy paw prints, baubles for the tree, piano keys, plants at three sizes, the swing, the ball. Checked: I looked at the before and after of each area, and the helper's script checks all pass (she can reach every spot, nothing overlaps)."
+   ],
+   "images": [
+    {
+     "src": "img/022-house-round-2-the-tree-swing-a-g-1.jpg",
+     "w": 1800,
+     "h": 504,
+     "caption": "Backyard: before and after",
+     "lapse": "house"
+    },
+    {
+     "src": "img/022-house-round-2-the-tree-swing-a-g-2.jpg",
+     "w": 1800,
+     "h": 504,
+     "caption": "Garage: before and after",
+     "lapse": "garage"
+    },
+    {
+     "src": "img/022-house-round-2-the-tree-swing-a-g-3.jpg",
+     "w": 1800,
+     "h": 504,
+     "caption": "Bathroom and hallway: before and after"
+    },
+    {
+     "src": "img/022-house-round-2-the-tree-swing-a-g-4.jpg",
+     "w": 960,
+     "h": 540,
+     "caption": "Pancake corner, with where she stands marked"
+    },
+    {
+     "src": "img/022-house-round-2-the-tree-swing-a-g-5.jpg",
+     "w": 960,
+     "h": 540,
+     "caption": "The garden bed"
+    }
    ]
   }
  ],

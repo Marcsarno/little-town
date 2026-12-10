@@ -263,13 +263,15 @@ export const bath: Activity = {
     const water = c.part('water'), shower = c.part('shower'), duck = c.part('duck');
     const dog = c.baxter.actor;
     const bub = (i: number) => c.part(`bubbles_${i}`);
+    let dogReady: Promise<void> = Promise.resolve();
     return [
       {
         gesture: { kind: 'tap' }, target: water,
         begin() {
-          void dogIn(c);
+          dogReady = dogIn(c);
         },
         async react() {
+          await dogReady;   // the scrubbing waits until he is sitting in the tub
           audio.bubbles(5);
           await Promise.all([popIn(c, bub(0)), popIn(c, bub(1)), popIn(c, bub(2))]);
         },

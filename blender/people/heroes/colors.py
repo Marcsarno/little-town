@@ -27,6 +27,7 @@ BOXES = {
     },
     "lilah": {},
 }
+USE = {"lilah": {}}       # base colour -> sample box, where the names differ
 TINY = {  # dark details: the darkest-ish pixels of a box
     "arianna": {"iris": ("front", 0.066, 0.930, 0.010), "brow": ("front", 0.085, 1.030, 0.008),
                 "mouth": ("front", 0.0, 0.846, 0.008), "lash": ("front", 0.075, 0.962, 0.012)},
@@ -48,6 +49,22 @@ def lin(c):
 def srgb(l):
     l = np.clip(np.asarray(l, float), 0, 1)
     return np.where(l <= 0.0031308, l * 12.92, 1.055 * l ** (1 / 2.4) - 0.055) * 255.0
+
+
+def inv_neutral(y):
+    """Scene value that the Khronos PBR Neutral tone mapper (the game's) turns into y."""
+    y = np.asarray(y, float).copy()
+    pk = min(float(y.max()), 0.90)                 # brighter than this cannot be reached sensibly
+    if y.max() > pk:
+        y *= pk / y.max()
+    if pk >= 0.76:
+        d = 0.24
+        peak = d * d / (1.0 - pk) - d + 0.76
+        g = 1.0 - 1.0 / (0.15 * (peak - pk) + 1.0)
+        y = (y - g * pk) / (1.0 - g) * peak / pk
+    m1 = float(y.min())
+    m = np.sqrt(max(m1, 0.0) / 6.25) if m1 < 0.04 else m1 + 0.04
+    return y + (m - m1)
 
 
 def hexs(c):
@@ -102,10 +119,22 @@ def main():
         line = "%-8s sheet %s" % (k, hexs(w))
         if k in got:
             g = got[k]
-            ratio = (lin(w) + 0.004) / (lin(g) + 0.004)
-            line += "   model %s   ratio %s" % (hexs(g), np.round(ratio, 2))
+            ratio = np.clip(inv_neutral(lin(w)) / np.maximum(inv_neutral(lin(g)), 1e-4), 0.3, 3.5)
+            line += "   game %s   base x %s" % (hexs(g), np.round(ratio, 2))
             res[k] = [float(v) for v in ratio]
         print(line)
+    use = {"skin": "skin", "hair": "hair", "top": "top2", "denim": "denim", "cuff": "cuff", "shoe": "shoe", "cream": "cream",
+           "gold": "gold", "brow": "brow", "mouth": "mouth", "blush": "blush", "stitch": "stitch", "hair_light": "hair"}
+    use.update(USE.get(who, {}))
+    import re
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), who + ".py")).read()
+    cur = dict(re.findall(r'"(\w+)": bl\.lin\("(#[0-9A-Fa-f]{6})"\)', src))
+    if res:
+        print("suggested base colours (current -> new):")
+        for key, box in use.items():
+            if key in cur and box in res:
+                c = lin([int(cur[key][i:i + 2], 16) for i in (1, 3, 5)])
+                print('    "%s": %s -> %s' % (key, cur[key], hexs(srgb(np.clip(c * np.array(res[box]), 0, 1)))))
     json.dump({"sheet": {k: hexs(v) for k, v in want.items()}, "ratio": res}, open(os.path.join(C.SCRATCH, "col", who + ".json"), "w"), indent=1)
 
 
