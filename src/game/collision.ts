@@ -8,6 +8,7 @@ export interface P2 { x: number; z: number }
 
 const SUB_STEP = 0.08;   // m per sub-step (well under the 0.25 m walker radius)
 const ITER = 4;
+const PINCH = 0.01;      // overlap left after push-out that counts as wedged (m)
 const CELL = 0.2;        // walk grid cell size, m
 
 interface Prepared {
@@ -96,11 +97,20 @@ export class World {
   /** Move a walker by (dx, dz) with sliding. Mutates and returns pos. */
   move(pos: P2, dx: number, dz: number, r = this.radius): P2 {
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / SUB_STEP));
+    const sx = dx / n, sz = dz / n;
     for (let s = 0; s < n; s++) {
-      pos.x += dx / n;
-      pos.z += dz / n;
-      this.keepInside(pos, r);
-      this.pushOut(pos, r);
+      const px = pos.x, pz = pos.z;
+      // Try the full step, then each axis alone; in a pinch (wedged between several colliders,
+      // where push-out can only trade one overlap for another) stay put instead of sinking in.
+      for (const [mx, mz] of [[sx, sz], [sx, 0], [0, sz]]) {
+        pos.x = px + mx;
+        pos.z = pz + mz;
+        this.keepInside(pos, r);
+        this.pushOut(pos, r);
+        if (this.overlap(pos.x, pos.z, r) <= PINCH) break;
+        pos.x = px;
+        pos.z = pz;
+      }
     }
     return pos;
   }

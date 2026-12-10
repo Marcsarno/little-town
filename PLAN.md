@@ -104,6 +104,25 @@ Wake up (bedroom) -> Find the elf -> Breakfast -> Pick the day's plans
 - **Christmas season:** lights, a town tree to light up, presents to deliver to
   neighbours as a little driving job, the elf's daily mischief at home.
 
+#### How the world is put together (answer to the user, Dec 10, 2026)
+- **One open town for driving, separate insides for buildings.** The town is a single
+  seamless map: she drives from her street to the school, the squishy shop, the gym, the
+  tennis club and the park with no loading on the way. Going **inside** a place (home,
+  school, shop, gym, club) loads that interior as its own scene behind a short, fun
+  transition (the garage door rolling up, a shop door swinging open), about a second.
+- Why: driving stays smooth and uninterrupted; each interior can be rich without the
+  phone holding every room of every building at once; places can be added one at a time.
+- Leaving home: walk to the kid car in the garage, hop in, the garage door opens, she
+  drives out onto her own street (the house's outside matches its inside). Arriving:
+  drive into a place's glowing parking bay, she hops out and walks in.
+- Size: small enough to learn by heart (about a two-minute drive end to end): her home
+  street with neighbours' houses, a main street (squishy shop, ice cream, pet shop), the
+  school with its playground, the jiu-jitsu gym, the tennis club, a park with a pond,
+  Grandma's house. Landmarks at every turn so she never needs to read a map; a ribbon of
+  sparkles on the road shows the way to the place she picked, and autodrive can take her.
+- The three kid cars (accepted by the user as proposed): a pink mini Jeep, a sparkly
+  convertible, a silly dumpling bubble car.
+
 ### 4.3 Martial arts (dojo)
 - **Jiu-jitsu** (decided). She starts as a **white belt** and works toward her **yellow
   belt**; kid-friendly drills, no striking, all hugs-and-rolls style grappling, done on mats

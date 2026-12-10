@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-10T17:51:09Z",
+ "updated": "2026-12-10T17:55:29Z",
  "streams": [
   {
    "id": "plan",
@@ -19,14 +19,14 @@
    "name": "Gumdrop (Mom and Dad on hold)",
    "color": "lilac",
    "state": "waiting",
-   "note": "Gumdrop is accepted as version 1. Mom and Dad are stopped: the first versions were rejected, and new ones wait for your concept art."
+   "note": "Gumdrop is accepted and you like him. Mom and Dad are stopped until your concept art arrives."
   },
   {
    "id": "baxter",
    "name": "Baxter",
    "color": "sage",
    "state": "accepted",
-   "note": "Version 1 accepted: nine animations, right size, reads as a Jack Russell. A polish pass comes later."
+   "note": "Accepted, and you like him as he is."
   },
   {
    "id": "house",
@@ -44,8 +44,6 @@
   }
  ],
  "asks": [
-  "The three kid cars: current idea is a pink mini Jeep, a sparkly convertible and a silly dumpling bubble car. Any must-haves?",
-  "A photo of Baxter, if you like, so his patches and face match the real dog.",
   "Concept art for Mom and Dad, like the sheet for Arianna and Lilah. Nothing more is built for them until it arrives."
  ],
  "lapseNames": {
@@ -511,6 +509,25 @@
    "title": "Mom and Dad stopped until your concept art arrives",
    "text": [
     "You rejected the first Mom and Dad, so that work is stopped and their models are out of the game's files. They will be built from your concept art, the same way as Arianna and Lilah."
+   ]
+  },
+  {
+   "n": 17,
+   "at": "2026-12-10T17:55:29Z",
+   "stream": "plan",
+   "kind": "decision",
+   "title": "How the town will work: one open map, separate insides",
+   "text": [
+    "You liked Baxter, Gumdrop, the things to do at home and the three car ideas (pink mini Jeep, sparkly convertible, dumpling bubble car), so those are settled.",
+    "The town will be one open map for driving: from her street to the school, the squishy shop, the gym, the tennis club and the park, with no loading on the way. Going inside a building loads that inside as its own scene behind a one-second transition, like the garage door rolling up.",
+    "A ribbon of sparkles on the road shows the way to the place she picked, and the car can drive itself there if she holds the gas."
+   ],
+   "list": [
+    "Her home street with neighbours' houses",
+    "Main street: squishy shop, ice cream, pet shop",
+    "The school with its playground",
+    "The jiu-jitsu gym and the tennis club",
+    "A park with a pond, and Grandma's house"
    ]
   }
  ],

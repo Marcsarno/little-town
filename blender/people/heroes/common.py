@@ -168,3 +168,131 @@ def refine_near(ob, f, centre, radius, cuts=2):
     for p in me.polygons:
         p.use_smooth = True
     bl.snap(ob, f, normals=True, iters=4)
+
+
+# ------------------------------------------------------------------ clothes helpers
+
+def trapezoid(xb, zb, xt, zt, k=0.006):
+    """A region seen from the front or back: |x| below a line from (xb, zb) to (xt, zt),
+    and z below zt (open downwards). Any y."""
+    nx, nz = (zt - zb), (xb - xt)
+    ln = math.hypot(nx, nz)
+    nx, nz = nx / ln, nz / ln
+
+    def f(P):
+        side = (np.abs(P[:, 0]) - xb) * nx + (P[:, 2] - zb) * nz
+        top = P[:, 2] - zt
+        return smax(side.astype(np.float32), top.astype(np.float32), k)
+    return f
+
+
+def star2d(cx, cz, r_out, r_in, points=5, round_r=0.003, rot=0.0):
+    """Five-point star region seen from the front (any y)."""
+    an = math.pi / points
+    # edge from outer tip (angle 0) to inner corner (angle an)
+    ax, az = r_out, 0.0
+    bx, bz = r_in * math.cos(an), r_in * math.sin(an)
+    ex, ez = bx - ax, bz - az
+    el = math.hypot(ex, ez)
+    nx, nz = ez / el, -ex / el
+    if nx * ax + nz * az < 0:
+        nx, nz = -nx, -nz
+    d0 = nx * ax + nz * az
+
+    def f(P):
+        x, z = P[:, 0] - cx, P[:, 2] - cz
+        a = np.arctan2(x, z) + rot            # tip pointing up at rot = 0
+        r = np.sqrt(x * x + z * z)
+        a = np.abs(((a + an) % (2 * an)) - an)
+        px, pz = r * np.cos(a), r * np.sin(a)
+        return (px * nx + pz * nz - d0 + round_r * 0.0).astype(np.float32)
+    return f
+
+
+def front_rrect(cx, cz, hw, hh, r):
+    """Rounded rectangle region seen from the front or back (any y)."""
+    def f(P):
+        qx = np.abs(P[:, 0] - cx) - (hw - r)
+        qz = np.abs(P[:, 2] - cz) - (hh - r)
+        return (np.sqrt(np.maximum(qx, 0) ** 2 + np.maximum(qz, 0) ** 2) + np.minimum(np.maximum(qx, qz), 0) - r).astype(np.float32)
+    return f
+
+
+def rounded_rect_path(cx, cz, hw, hh, r, n_corner=5, top_r=None):
+    """Closed outline (x, z) points of a rounded rectangle, starting at the top left.
+    top_r: corner radius of the two top corners (default r)."""
+    top_r = r if top_r is None else top_r
+    pts = []
+    for (sx, sz, rr, a0) in ((-1, 1, top_r, 90), (-1, -1, r, 180), (1, -1, r, 270), (1, 1, top_r, 0)):
+        ox, oz = cx + sx * (hw - rr), cz + sz * (hh - rr)
+        for i in range(n_corner + 1):
+            a = math.radians(a0 + 90 * i / n_corner)
+            pts.append((ox + rr * math.cos(a), oz + rr * math.sin(a)))
+    return pts
+
+
+def densify(pts, step):
+    """Adds points so that no gap is longer than step (pts: list of tuples)."""
+    out = [np.asarray(pts[0], dtype=np.float64)]
+    for p in pts[1:]:
+        p = np.asarray(p, dtype=np.float64)
+        d = np.linalg.norm(p - out[-1])
+        n = max(1, int(math.ceil(d / step)))
+        a = out[-1]
+        for i in range(1, n + 1):
+            out.append(a + (p - a) * i / n)
+    return out
+
+
+def on_surface(f, pts2, axis="front", depth=0.0):
+    """Drops (x, z) points on to the surface f = 0 from the front (-y side), the back, or
+    (y, z) points from her left (+x) / right (-x)."""
+    out = []
+    for a, b in pts2:
+        if axis in ("front", "back"):
+            o = np.array([[a, depth, b]], dtype=np.float64)
+            d = np.array([[0.0, -1.0 if axis == "front" else 1.0, 0.0]])
+        else:
+            o = np.array([[depth, a, b]], dtype=np.float64)
+            d = np.array([[1.0 if axis == "left" else -1.0, 0.0, 0.0]])
+        p, ok = sdf.ray_surface(f, o, d, 0.35, steps=160)
+        out.append(p[0])
+    return np.array(out)
+
+
+def ribbon(name, f, pts, width=0.0036, lift=0.0016, sink=0.0006, closed=False):
+    """A raised stitch / piping line lying on the surface f = 0 along 3D points (already
+    near the surface). Arched: 3 vertices across, 4 triangles per step."""
+    P = sdf.project(f, np.asarray(pts, np.float32), iters=5).astype(np.float64)
+    n = sdf.gradient(f, P.astype(np.float32)).astype(np.float64)
+    if closed:
+        t = np.roll(P, -1, 0) - np.roll(P, 1, 0)
+    else:
+        t = np.gradient(P, axis=0)
+    t /= np.linalg.norm(t, axis=1)[:, None] + 1e-12
+    s = np.cross(n, t)
+    s /= np.linalg.norm(s, axis=1)[:, None] + 1e-12
+    hw = width / 2
+    L = P - s * hw - n * sink
+    R = P + s * hw - n * sink
+    C = P + n * lift
+    K = len(P)
+    verts = np.concatenate([L, C, R])
+    quads = []
+    rng = range(K) if closed else range(K - 1)
+    for i in rng:
+        j = (i + 1) % K
+        quads.append([i, j, K + j, K + i])
+        quads.append([K + i, K + j, 2 * K + j, 2 * K + i])
+    ob = bl.obj_from(name, verts, quads)
+    nl = n - s * 0.9
+    nr = n + s * 0.9
+    nrm = np.concatenate([nl / np.linalg.norm(nl, axis=1)[:, None], n, nr / np.linalg.norm(nr, axis=1)[:, None]])
+    # make sure the faces look outwards
+    me = ob.data
+    me.update()
+    p0 = me.polygons[0]
+    if np.dot(np.array(p0.normal), n[0]) < 0:
+        me.flip_normals()
+    me.normals_split_custom_set_from_vertices([tuple(map(float, v)) for v in nrm])
+    return ob
