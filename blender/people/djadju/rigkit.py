@@ -197,6 +197,23 @@ def occlusion(P, N, f, scale=1.0):
     return occ / len(AO_DISTS)
 
 
+def smooth_on_mesh(ob, val, iters=3):
+    """Averages a per-vertex value with its neighbours (takes the blotches out of the occlusion)."""
+    me = ob.data
+    e = np.empty(len(me.edges) * 2, np.int32)
+    me.edges.foreach_get("vertices", e)
+    e = e.reshape(-1, 2)
+    n = len(val)
+    deg = np.bincount(e.ravel(), minlength=n).astype(np.float64)
+    v = np.asarray(val, np.float64)
+    for _ in range(iters):
+        acc = np.zeros(n)
+        np.add.at(acc, e[:, 0], v[e[:, 1]])
+        np.add.at(acc, e[:, 1], v[e[:, 0]])
+        v = 0.5 * v + 0.5 * acc / np.maximum(deg, 1.0)
+    return v
+
+
 def shade(col, occ, strength=0.56, floor=0.55, warm=(0.88, 1.0, 1.12)):
     """Darkens linear colours by the occlusion, a little warmer and richer than plain grey
     (the sheet's creases are deeper in colour, not dirtier)."""
@@ -235,6 +252,7 @@ def finish(mod, parts, ao=True):
                 occ = np.where(left, occlusion(P, N, occl["armL"]), occlusion(P, N, occl["armR"]))
             else:
                 occ = occlusion(P, N, occl[p["ao"]])
+            occ = smooth_on_mesh(p["ob"], occ, 3)
             col = shade(col, occ * mod.AO_GAIN.get(p["name"], mod.AO_GAIN.get(p["ao"], 1.0)))
         p["P0"] = P                       # model coordinates (before the height fix), for the weights
         Q = (P - (0, 0, zmin)) * s

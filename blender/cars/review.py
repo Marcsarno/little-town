@@ -5,7 +5,7 @@ seats her: parented to the socket, moved so her hips bone sits on it.
     blender42 -b --factory-startup -t 2 -P blender/cars/review.py -- jeep            # turnaround + driving camera
     blender42 -b --factory-startup -t 2 -P blender/cars/review.py -- lineup          # the three together
     blender42 -b --factory-startup -t 2 -P blender/cars/review.py -- all             # everything
-    options: --tag pass1 (suffix for the lineup file), --only turn,drive,small,seat, --samples 24
+    options: --tag pass1 (suffix for the lineup file), --only turn,seat,close,drive,small, --samples 24
 Writes art/review/cars/*.png (tiles go to the scratch folder and are laid out by compose.py)."""
 import json
 import math
@@ -85,8 +85,7 @@ def load_car(cid, with_girl=True):
         if os.path.exists(gp):
             gobjs = import_glb(gp)
             arm = next(o for o in gobjs if o.type == "ARMATURE")
-            act = next(a for a in bpy.data.actions if a.name.split(".")[0] == "drive" and a.users == 0 or a.name == "drive")
-            acts = [a for a in bpy.data.actions if a.name.split(".")[0] == "drive"]
+            acts = [a for a in bpy.data.actions if a.name.startswith("drive")]
             arm.animation_data_create()
             arm.animation_data.action = acts[-1]
             bpy.context.scene.frame_set(0)
@@ -140,6 +139,12 @@ def one_car(cid, only, samples):
             R.aim(cam, key, (s.x, s.y, s.z + 0.22), yaw, pitch, 6.0, 1.45, (520, 440))
             tiles.append([R.render(tile("%s_seat_%d" % (cid, yaw))), label])
         compose(os.path.join(OUT, "%s_arianna.png" % cid), tiles, 3, title="Arianna (arianna.glb, clip drive) at socket_seat: " + NAMES[cid])
+    if "close" in only:
+        tiles = []
+        for label, yaw, pitch in (("front left", 32, 16), ("back right", -148, 30)):
+            R.aim(cam, key, (0, 0, 0.55), yaw, pitch, 7.0, 2.05, (860, 640))
+            tiles.append([R.render(tile("%s_close_%d" % (cid, yaw))), label])
+        compose(os.path.join(OUT, "%s_close.png" % cid), tiles, 2, title=NAMES[cid] + ": close look at the surfaces")
     if "drive" in only or "small" in only:
         # the town's driving camera: 52 degrees down, 18 m away, always looking north
         big, small = [], []
@@ -174,7 +179,7 @@ def lineup(tag, samples):
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    opt = {"tag": "", "only": "turn,seat,drive,small", "samples": "24"}
+    opt = {"tag": "", "only": "turn,seat,close,drive,small", "samples": "24"}
     names = []
     i = 0
     while i < len(args):

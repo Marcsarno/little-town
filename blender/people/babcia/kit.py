@@ -404,13 +404,13 @@ def eye(skin, side, cfg, h=0.0009, lod=1.0):
     out = []
     pw = cfg.get("white_power", 2.3)
     white = front_ellipse(ex, ez, wr[0], wr[1], power=pw)
-    out.append(("eye_white." + tag, decal("eye_white." + tag, skin, white, 0.0010, lo, hi, h, tris=T(260)), cfg["white"], False))
+    out.append(("eye_white." + tag, decal("eye_white." + tag, skin, white, 0.0010, lo, hi, h, tris=T(200)), cfg["white"], False))
     iris = front_ellipse(ix, iz, ir[0], ir[1])
     iris_in = lambda P: np.maximum(iris(P), white(P) + 0.0006)
-    out.append(("eye_iris." + tag, decal("eye_iris." + tag, skin, iris_in, 0.0019, lo, hi, h, tris=T(260)), cfg["iris"], True))
+    out.append(("eye_iris." + tag, decal("eye_iris." + tag, skin, iris_in, 0.0019, lo, hi, h, tris=T(200)), cfg["iris"], True))
     pr = cfg["pupil_r"]
     pupil = front_ellipse(ix, iz + cfg.get("pupil_dz", 0.0), pr[0], pr[1])
-    out.append(("eye_pupil." + tag, decal("eye_pupil." + tag, skin, pupil, 0.0025, lo, hi, h, tris=T(160)), cfg["pupil"], True))
+    out.append(("eye_pupil." + tag, decal("eye_pupil." + tag, skin, pupil, 0.0025, lo, hi, h, tris=T(120)), cfg["pupil"], True))
     # the highlight sits on the same side (the viewer's upper left) in both eyes
     hx, hz = ix + cfg["shine_off"][0], iz + cfg["shine_off"][1]
     shine = front_ellipse(hx, hz, cfg["shine_r"], cfg["shine_r"] * 1.08)
@@ -425,7 +425,7 @@ def eye(skin, side, cfg, h=0.0009, lod=1.0):
         outer = front_ellipse(ex + ox * sx, ez, wr[0] + cfg.get("lid_wide", 0.0022), wr[1] + lg, power=pw)
         inner = front_ellipse(ex - 0.0008 * sx, ez - drop, wr[0] * 1.10, wr[1], power=pw)
         lash = lambda P: smax(smax(outer(P), -inner(P), 0.0012), (ez + cfg.get("lid_from", 0.002) - P[:, 2]).astype(F), 0.003)
-        out.append(("eye_lid." + tag, decal("eye_lid." + tag, skin, lash, 0.0028, lo, hi, h, tris=T(300)), cfg["lash"], False))
+        out.append(("eye_lid." + tag, decal("eye_lid." + tag, skin, lash, 0.0028, lo, hi, h, tris=T(240)), cfg["lash"], False))
     return out
 
 

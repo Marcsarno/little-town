@@ -244,7 +244,9 @@ class Sweep:
         k0 = np.sqrt(k * k + z * z)
         gx = ax ** (p - 1) * k ** (1 - p) / a
         gy = ay ** (p - 1) * k ** (1 - p) / b
-        k1 = np.sqrt(gx * gx + gy * gy + (z / capl) ** 2 * 0 + 1e-12)
+        # (cars) the end caps count in the gradient too, or the distance explodes at the tips
+        sk = k / (k0 + 1e-9)
+        k1 = np.sqrt((gx * sk) ** 2 + (gy * sk) ** 2 + (z / (capl * (k0 + 1e-9))) ** 2 + 1e-12)
         return ((k0 - 1.0) / k1).astype(F)
 
 

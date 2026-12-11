@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONCEPT = os.path.join(HERE, "..", "..", "..", "art", "concept", "babcia_turnaround.png")
-SCRATCH = os.environ.get("BABCIA_SCRATCH", "/tmp/claude-0/s/015063221998/scratchpad/babcia")
+SCRATCH = os.environ.get("BABCIA_SCRATCH", "/tmp/babcia")
 BG = (252, 238, 228)
 INK = (110, 40, 60)
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -73,7 +73,16 @@ def concept_mask(c):
             m[lab == i + 1] = True
     lab, n = ndi.label(m)
     sizes = ndi.sum(m, lab, range(1, n + 1))
-    return lab == (1 + int(np.argmax(sizes)))
+    fig = lab == (1 + int(np.argmax(sizes)))
+    # the cream blouse is close to the paper colour: close every hole that is not a real gap
+    lab, n = ndi.label(~fig)
+    sizes = ndi.sum(~fig, lab, range(1, n + 1))
+    for i, sz in enumerate(sizes):
+        if sz < 0.03 * fig.size:
+            ys, xs = np.where(lab == i + 1)
+            if ys.min() > 0 and xs.min() > 0 and ys.max() < fig.shape[0] - 1 and xs.max() < fig.shape[1] - 1 and ys.mean() < 0.55 * fig.shape[0]:
+                fig[lab == i + 1] = True
+    return fig
 
 
 def label(im, text, size=16):

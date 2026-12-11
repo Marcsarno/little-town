@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-11T04:13:32Z",
+ "updated": "2026-12-11T07:37:40Z",
  "streams": [
   {
    "id": "plan",
@@ -59,6 +59,8 @@
  ],
  "asks": [
   "Who are Kayla, Harper and Chris to Arianna (aunt, cousin, uncle, friends)? I have Djadju and Babcia down as her grandparents. It decides where each one shows up: at home, at the graduation, around town.",
+  "Heights I guessed: Djadju 1.58 m, Babcia 1.50 m, Kayla 1.58 m, Harper 0.95 m, Chris 1.68 m (Marc is 1.65, Yola 1.55, Arianna 1.20). Tell me if any should be taller or shorter.",
+  "Which of the three kid cars should be Arianna's first one: the pink jeep, the sparkle convertible or the dumpling car?",
   "A try of the play link on the real iPhone when you have a minute: is it smooth, does the joystick feel right, does the notch cover anything?"
  ],
  "lapseNames": {
@@ -120,6 +122,18 @@
    "name": "Yola (Mom)",
    "note": "From your sheet.",
    "src": "models/mom.json"
+  },
+  {
+   "id": "djadju",
+   "name": "Djadju",
+   "note": "From your sheet.",
+   "src": "models/djadju.json"
+  },
+  {
+   "id": "babcia",
+   "name": "Babcia",
+   "note": "From your sheet.",
+   "src": "models/babcia.json"
   }
  ],
  "entries": [
@@ -1144,10 +1158,230 @@
      "caption": "Plan with doors, parking and pickups"
     }
    ]
+  },
+  {
+   "n": 33,
+   "at": "2026-12-11T07:37:34Z",
+   "stream": "engine",
+   "kind": "screenshot",
+   "title": "Out the door and back: the day loop",
+   "text": [
+    "The front door and the garage now lead to the town, and coming home brings Arianna back at the same door with her stars, warm evening light and Good night at the bed. All 14 home checks and 24 town checks pass with the real models."
+   ],
+   "images": [
+    {
+     "src": "img/033-out-the-door-and-back-the-day-lo-1.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "Arianna in the living room, chin up for the camera",
+     "lapse": "game"
+    },
+    {
+     "src": "img/033-out-the-door-and-back-the-day-lo-2.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "On her driveway in the real town (the car was still a stand-in here)",
+     "lapse": "game"
+    }
+   ]
+  },
+  {
+   "n": 34,
+   "at": "2026-12-11T07:37:36Z",
+   "stream": "town",
+   "kind": "render",
+   "title": "Three kid cars",
+   "text": [
+    "The pink jeep with a flag, the lilac and aqua sparkle convertible, and the dumpling car with a face. Each is about 1.6 m long and 28,000 triangles, with turning wheels, a steering wheel, lights, a seat for Arianna and a spot for Baxter.",
+    "Weak points: Arianna's hands sit a little outside the wheel rim, the convertible reads mostly lilac from above, and the dumpling's face only shows when it drives toward the camera."
+   ],
+   "images": [
+    {
+     "src": "img/034-three-kid-cars-1.jpg",
+     "w": 1280,
+     "h": 640,
+     "caption": "First rough pass",
+     "lapse": "cars"
+    },
+    {
+     "src": "img/034-three-kid-cars-2.jpg",
+     "w": 1280,
+     "h": 640,
+     "caption": "The three finished cars with Arianna",
+     "lapse": "cars"
+    },
+    {
+     "src": "img/034-three-kid-cars-3.jpg",
+     "w": 1680,
+     "h": 446,
+     "caption": "Jeep from the driving camera"
+    },
+    {
+     "src": "img/034-three-kid-cars-4.jpg",
+     "w": 1680,
+     "h": 446,
+     "caption": "Convertible from the driving camera"
+    },
+    {
+     "src": "img/034-three-kid-cars-5.jpg",
+     "w": 1680,
+     "h": 446,
+     "caption": "Dumpling car from the driving camera"
+    },
+    {
+     "src": "img/034-three-kid-cars-6.jpg",
+     "w": 1560,
+     "h": 972,
+     "caption": "Dumpling car all round"
+    }
+   ]
+  },
+  {
+   "n": 35,
+   "at": "2026-12-11T07:37:37Z",
+   "stream": "people",
+   "kind": "render",
+   "title": "Djadju, from his sheet",
+   "text": [
+    "Grandpa in six passes: wavy sandy-grey hair, blue button shirt with two pockets, navy shorts, grey socks and red shoes. He is 1.58 m (my guess, tell me if he should be taller) and matches the sheet's outline 93 to 94 percent.",
+    "Weak points: the hair locks are smaller and softer than the drawing, the lower face shades darker than the sheet in a level front view, and his hands are chunky fists."
+   ],
+   "images": [
+    {
+     "src": "img/035-djadju-from-his-sheet-1.jpg",
+     "w": 1800,
+     "h": 687,
+     "caption": "Pass 1: shape",
+     "lapse": "djadju"
+    },
+    {
+     "src": "img/035-djadju-from-his-sheet-2.jpg",
+     "w": 1800,
+     "h": 307,
+     "caption": "Pass 2: head and hair",
+     "lapse": "djadju"
+    },
+    {
+     "src": "img/035-djadju-from-his-sheet-3.jpg",
+     "w": 1800,
+     "h": 683,
+     "caption": "Pass 3: clothes",
+     "lapse": "djadju"
+    },
+    {
+     "src": "img/035-djadju-from-his-sheet-4.jpg",
+     "w": 1800,
+     "h": 683,
+     "caption": "Pass 4: colour",
+     "lapse": "djadju"
+    },
+    {
+     "src": "img/035-djadju-from-his-sheet-5.jpg",
+     "w": 1708,
+     "h": 1302,
+     "caption": "Pass 6: game view",
+     "lapse": "djadju"
+    },
+    {
+     "src": "img/035-djadju-from-his-sheet-6.jpg",
+     "w": 1800,
+     "h": 678,
+     "caption": "Beside his sheet"
+    },
+    {
+     "src": "img/035-djadju-from-his-sheet-7.jpg",
+     "w": 1708,
+     "h": 1262,
+     "caption": "With Dad and Arianna from the game camera"
+    }
+   ]
+  },
+  {
+   "n": 36,
+   "at": "2026-12-11T07:37:38Z",
+   "stream": "people",
+   "kind": "render",
+   "title": "Babcia, from her sheet",
+   "text": [
+    "Grandma in six passes: auburn wavy bob, cream blouse with coral sprigs and bow sleeves, raspberry trousers and navy slip-ons. She is 1.50 m (my guess).",
+    "Weak points: the hair is a smooth bob where the drawing has big flowing waves and a swirl at the back, and her forehead and lower face are more shaded than the sheet."
+   ],
+   "images": [
+    {
+     "src": "img/036-babcia-from-her-sheet-1.jpg",
+     "w": 1800,
+     "h": 718,
+     "caption": "Pass 1: shape",
+     "lapse": "babcia"
+    },
+    {
+     "src": "img/036-babcia-from-her-sheet-2.jpg",
+     "w": 1800,
+     "h": 501,
+     "caption": "Final, game view",
+     "lapse": "babcia"
+    },
+    {
+     "src": "img/036-babcia-from-her-sheet-3.jpg",
+     "w": 1800,
+     "h": 702,
+     "caption": "Beside her sheet"
+    },
+    {
+     "src": "img/036-babcia-from-her-sheet-4.jpg",
+     "w": 1800,
+     "h": 976,
+     "caption": "With Mom and Arianna from the game camera"
+    }
+   ]
+  },
+  {
+   "n": 37,
+   "at": "2026-12-11T07:37:39Z",
+   "stream": "town",
+   "kind": "render",
+   "title": "Town round 2: the shops turn to face you",
+   "text": [
+    "The dojo, the four shops and the school moved to the south side of their blocks and now face the camera, with doors, awnings and signs you can see, and parking stars right in front. The town also went from 423,000 to 284,000 triangles and from 15 MB to 9.5 MB.",
+    "Still weak: when the car is parked, the signs above the doors fall just off the top of the screen; on foot the whole front shows."
+   ],
+   "images": [
+    {
+     "src": "img/037-town-round-2-the-shops-turn-to-f-1.jpg",
+     "w": 1600,
+     "h": 900,
+     "caption": "The town after round 2",
+     "lapse": "townmodel"
+    },
+    {
+     "src": "img/037-town-round-2-the-shops-turn-to-f-2.jpg",
+     "w": 1280,
+     "h": 720,
+     "caption": "Shops and dojo from the driving side: fronts now"
+    },
+    {
+     "src": "img/037-town-round-2-the-shops-turn-to-f-3.jpg",
+     "w": 1280,
+     "h": 720,
+     "caption": "The school from the driving side"
+    },
+    {
+     "src": "img/037-town-round-2-the-shops-turn-to-f-4.jpg",
+     "w": 1170,
+     "h": 540,
+     "caption": "On foot at the squishy shop"
+    },
+    {
+     "src": "img/037-town-round-2-the-shops-turn-to-f-5.jpg",
+     "w": 1170,
+     "h": 540,
+     "caption": "Parked at the dojo"
+    }
+   ]
   }
  ],
  "play": {
   "url": "https://little-town-arianna.vercel.app/",
-  "note": "Opens the game. Turn the phone sideways. Arianna is a stand-in figure until her real model lands."
+  "note": "Opens the game. Turn the phone sideways. Arianna's real model is in; go out by the front door or the garage to drive around town."
  }
 }

@@ -244,7 +244,10 @@ def vol(f, lo, hi, h=None, tris=None, relax=1, name="vol", snap_iters=3, post=No
     nv = len(me.vertices)
     co = np.empty(nv * 3, np.float32)
     me.vertices.foreach_get("co", co)
-    P = sdf.project(f, co.reshape(-1, 3), iters=snap_iters)
+    P0 = co.reshape(-1, 3)
+    P = sdf.project(f, P0, iters=snap_iters)
+    far = np.linalg.norm(P - P0, axis=1) > 4 * h          # a bad distance estimate must not fling a vertex away
+    P[far] = P0[far]
     g = sdf.gradient(f, P)
     tri = np.empty(len(me.polygons) * 3, np.int32)
     me.polygons.foreach_get("vertices", tri)
@@ -460,6 +463,45 @@ def prism(outline, depth, bevel=0.006, seg=2, name="prism", angle=40.0):
     return from_bm(bm, angle, name)
 
 
+def flat(outline, name="flat"):
+    """A one-sided fan in the local (u, v) plane facing +w (a sticker with no thickness)."""
+    co = [(0.0, 0.0, 0.0)] + [(x, y, 0.0) for (x, y) in outline]
+    n = len(outline)
+    tri = [(0, 1 + k, 1 + (k + 1) % n) for k in range(n)]
+    p = Part(co, tri, np.tile((0.0, 0.0, 1.0), (n + 1, 1)), name)
+    a, b, c = p.co[p.tri[:, 0]], p.co[p.tri[:, 1]], p.co[p.tri[:, 2]]
+    if np.cross(b - a, c - a)[:, 2].sum() < 0:
+        p.tri = p.tri[:, ::-1].copy()
+    return p
+
+
+def sheet(grid, thickness=0.008, name="sheet", angle=50.0):
+    """A thin slab from a (nu, nv, 3) grid of points on its outer face; the inner face is
+    `thickness` along the opposite of the grid normal (u x v)."""
+    g = np.asarray(grid, dtype=np.float64)
+    nu, nv = g.shape[:2]
+    du = np.gradient(g, axis=0)
+    dv = np.gradient(g, axis=1)
+    nr = np.cross(du, dv)
+    nr /= np.linalg.norm(nr, axis=2)[:, :, None] + 1e-12
+    inner = g - nr * thickness
+    co = np.concatenate([g.reshape(-1, 3), inner.reshape(-1, 3)])
+    N = nu * nv
+    idx = lambda i, j: i * nv + j
+    faces = []
+    for i in range(nu - 1):
+        for j in range(nv - 1):
+            faces.append((idx(i, j), idx(i + 1, j), idx(i + 1, j + 1), idx(i, j + 1)))
+            faces.append((N + idx(i, j), N + idx(i, j + 1), N + idx(i + 1, j + 1), N + idx(i + 1, j)))
+    for i in range(nu - 1):
+        faces.append((idx(i, 0), N + idx(i, 0), N + idx(i + 1, 0), idx(i + 1, 0)))
+        faces.append((idx(i, nv - 1), idx(i + 1, nv - 1), N + idx(i + 1, nv - 1), N + idx(i, nv - 1)))
+    for j in range(nv - 1):
+        faces.append((idx(0, j), idx(0, j + 1), N + idx(0, j + 1), N + idx(0, j)))
+        faces.append((idx(nu - 1, j), N + idx(nu - 1, j), N + idx(nu - 1, j + 1), idx(nu - 1, j + 1)))
+    return from_arrays(co, faces, angle, name)
+
+
 def star_outline(r_out, r_in, points=5, rot=0.0):
     o = []
     for k in range(points * 2):
@@ -517,6 +559,8 @@ def conform(part, f, origin, normal, up=(0, 0, 1), sink=0.002, reach=0.25, bend_
     # ray_surface looks from the far end of each ray back toward its origin: put the origin
     # below the surface and the far end above it, so the first skin met from above is found
     hit, found = sdf.ray_surface(f, flat - n * reach, np.tile(n, (len(flat), 1)), reach * 2, steps=80, refine=12)
+    if not found.all():
+        print("conform(%s): %d of %d vertices found no surface" % (part.name, int((~found).sum()), len(found)))
     hit = np.where(found[:, None], hit, flat)
     if bend_normals:
         g = sdf.gradient(f, hit).astype(np.float64)
@@ -577,7 +621,7 @@ def _hemi(n):
     return np.array(dirs)
 
 
-def bake_ao(targets, casters, dist=0.32, strength=0.85, samples=20, ground=True, floor=0.0):
+def bake_ao(targets, casters, dist=0.32, strength=0.72, samples=20, ground=True, floor=0.0):
     """Vertex colours of `targets` multiplied toward the plum tint where `casters` (and the
     ground) block the sky. Returns the occlusion arrays (for tests)."""
     verts, polys, off = [], [], 0

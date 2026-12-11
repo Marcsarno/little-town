@@ -2,7 +2,7 @@
 
     blender42 -b --factory-startup -t 2 -P blender/people/babcia/build.py -- [--h 0.004] [--tag p1]
         [--views front,side,back] [--only head|body] [--scale 0.5] [--samples 16] [--lod 1] [--yaw 1]
-        [--zoomhead 1.5] [--ao 1]
+        [--zoomhead 1.5 [--z0 1.02] [--win 0.55]] [--ao 1]
 
 Pictures go to $BABCIA_SCRATCH/out/babcia_<tag>_<view>.png, framed like the concept sheet
 (600 px per metre x scale, feet on the same line). The sheet's front view has her head
@@ -76,11 +76,12 @@ def main():
         if arg("--zoomhead"):
             # close-ups of the head: front (turned as on the sheet), three-quarter, side, back
             kk = float(arg("--zoomhead"))
-            z0 = 1.02
+            z0 = float(arg("--z0", "1.02"))
+            px = int(float(arg("--win", "0.55")) * 600 * kk)
             for v, ang in (("front", 0.0), ("q", -35.0), ("side", -90.0), ("back", 180.0)):
                 turn_head(parts, mod, yaw if v == "front" else 0.0)
                 bl.shot(rc[0], rc[1], ang, os.path.join(out, "%s_%s_head_%s.png" % (who, tag, v)), mod.PPM * kk,
-                        (int(330 * kk), int(330 * kk)), floor_px=int(-z0 * mod.PPM * kk), cam_h=1.30)
+                        (px, px), floor_px=int(-z0 * mod.PPM * kk), cam_h=z0 + 0.28)
             views = []
         for v in views:
             turn_head(parts, mod, yaw if v == "front" else 0.0)

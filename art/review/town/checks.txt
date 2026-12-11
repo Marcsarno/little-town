@@ -5,12 +5,12 @@
   tennis        park (  28.00,  -1.75)  clear  5.62  OK
   park          door (  10.00,  -7.00)  clear  1.45  OK
   park          park (  10.00,  -1.75)  clear  4.13  OK
-  dojo          door ( -36.00,  26.00)  clear  0.60  OK
-  dojo          park ( -36.00,  33.25)  clear  7.32  OK
-  squishy_shop  door ( -14.00,  26.00)  clear  0.60  OK
+  dojo          door ( -36.00,  28.10)  clear  0.60  OK
+  dojo          park ( -36.00,  33.25)  clear  5.27  OK
+  squishy_shop  door ( -14.00,  28.10)  clear  0.60  OK
   squishy_shop  park ( -14.00,  33.25)  clear  5.66  OK
-  school        door (  28.00,  26.00)  clear  0.60  OK
-  school        park (  28.00,  33.25)  clear  5.65  OK
+  school        door (  28.00,  28.10)  clear  0.60  OK
+  school        park (  28.00,  33.25)  clear  5.18  OK
 == straight walk from park to door (every point >= 0.25 m from colliders)
   home          min clear  0.31  OK
   tennis        min clear  0.60  OK
@@ -19,7 +19,7 @@
   squishy_shop  min clear  0.60  OK
   school        min clear  0.60  OK
 == flood fill (car radius 0.8 m, 0.2 m cells, from spawn home_driveway at [-21.3, -7.5])
-  spawn clear 1.85  reachable cells 183394 of 191195 free (96%)
+  spawn clear 1.85  reachable cells 183337 of 191138 free (96%)
   park home          reachable True
   park tennis        reachable True
   park park          reachable True
@@ -27,5 +27,5 @@
   park squishy_shop  reachable True
   park school        reachable True
   pickups: 34, all reachable and >= 0.8 m clear: True
-== counts: 6 places, 184 colliders (61 boxes, 123 circles), 34 pickups, 1 spawns
+== counts: 6 places, 185 colliders (61 boxes, 124 circles), 34 pickups, 1 spawns
 ALL CHECKS PASS

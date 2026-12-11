@@ -10,7 +10,7 @@ from mathutils import Vector
 
 import sdf
 
-SCRATCH = os.environ.get("BABCIA_SCRATCH", "/tmp/claude-0/s/015063221998/scratchpad/babcia")
+SCRATCH = os.environ.get("BABCIA_SCRATCH", "/tmp/babcia")
 
 
 def lin(hex_or_rgb):

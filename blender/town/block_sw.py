@@ -178,7 +178,7 @@ SHOPS = [
 ]
 
 
-FS = 25.4      # fronts of the south row: on the block's south edge, facing south onto South road
+FS = 27.5      # fronts of the south row: on the block's south edge, facing south onto South road
 
 
 def build():
@@ -211,8 +211,8 @@ def build():
     for bx in (-40.8, -31.2, -21.0):
         pcs += K.put(K.bench('wood', 'teal'), bx, FS + 0.6, 0.0, H)
         C.col_box(bx, FS + 0.6, 1.7, 0.6)
-    pcs += K.put(K.round_tree(1.0, 1.3, seed=31, baubles=6), -7.6, 23.0, 0.0, H)
-    C.col_circle(-7.6, 23.0, 0.35)
+    pcs += K.put(K.round_tree(1.0, 1.3, seed=31, baubles=6), -7.6, 24.5, 0.0, H)
+    C.col_circle(-7.6, 24.5, 0.35)
     pcs += K.put(K.toy_car('lilac'), -7.6, 17.5, 0.0, H)
     C.col_box(-7.6, 17.5, 1.75, 3.5)
     # the Main Street side (north part of the block): trees, palms and low hedges with gaps

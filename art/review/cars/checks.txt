@@ -1,0 +1,133 @@
+car_jeep  (808 KB)
+   ok   nodes present: body, wheel_fl, wheel_fr, wheel_rl, wheel_rr, steering_wheel, socket_seat, light_l, light_r
+   ok   socket_dog present (town.md extra)
+   size x 0.960  y 1.304  z 1.651   min [-0.48, 0.0, -0.823]  max [0.48, 1.304, 0.828]
+   ok   triangles 28694 (12-30k)  {'light_l': 264, 'light_r': 264, 'steering_wheel': 868, 'body': 20794, 'wheel_fl': 1626, 'wheel_fr': 1626, 'wheel_rl': 1626, 'wheel_rr': 1626}
+   ok   length 1.651 m (1.5-1.7), json 1.651
+   ok   width 0.960 m (about 0.95), json 0.960
+   ok   json length / width / height match the model
+   ok   lowest point on the ground: y 0.0000
+   ok   centred in x: 0.0000
+   ok   origin near the middle of the length: centre z 0.003
+   ok   every primitive has COLOR_0 and NORMAL
+   materials: car_glass, car_gloss, car_light, car_matte
+   ok   wheel_fl pivot on the axle in the middle of the tyre (off axis by 0.0000), radius 0.220, axle height 0.220, at x +0.395 z +0.460
+   ok   wheel_fl is front left (+Z front, +X her left)
+   ok   wheel_fl has no rest rotation (spins about X, steers about Y)
+   ok   wheel_fr pivot on the axle in the middle of the tyre (off axis by 0.0000), radius 0.220, axle height 0.220, at x -0.395 z +0.460
+   ok   wheel_fr is front right (+Z front, +X her left)
+   ok   wheel_fr has no rest rotation (spins about X, steers about Y)
+   ok   wheel_rl pivot on the axle in the middle of the tyre (off axis by 0.0000), radius 0.220, axle height 0.220, at x +0.395 z -0.500
+   ok   wheel_rl is rear left (+Z front, +X her left)
+   ok   wheel_rl has no rest rotation (spins about X, steers about Y)
+   ok   wheel_rr pivot on the axle in the middle of the tyre (off axis by 0.0000), radius 0.220, axle height 0.220, at x -0.395 z -0.500
+   ok   wheel_rr is rear right (+Z front, +X her left)
+   ok   wheel_rr has no rest rotation (spins about X, steers about Y)
+   ok   wheelBase 0.960, track 0.790 match the json
+   ok   socket_seat has no rotation (+Z forward)
+   ok   socket_seat at [0.0, 0.52, -0.17] = json seat
+   ok   headlights at the +Z end: light_l [0.178, 0.5, 0.764] light_r [-0.178, 0.5, 0.764]
+   ok   light_l is one emissive mesh (car_light, emissive [1, 0.81, 0.43])
+   ok   light_r is one emissive mesh (car_light, emissive [1, 0.81, 0.43])
+   ok   steering_wheel hub 0.270 ahead of and 0.130 above the seat
+   ok   steering_wheel local +Z = its column, pointing forward and down: [0.0, -0.342, 0.94] (tilt 20 deg)
+   ok   steering_wheel is a child of body (rolls with it)
+   ok   socket_seat is a child of body (rolls with it)
+   ok   light_l is a child of body (rolls with it)
+   ok   light_r is a child of body (rolls with it)
+   ok   socket_dog is a child of body (rolls with it)
+   ok   body and the wheels are top-level nodes
+   ok   body origin at the car origin
+   ok   floor 0.217 below her soles (seat y 0.520)
+   seat y 0.520: her soles at 0.217, the top of her head at 1.282 (car top 1.304)
+   socket_dog at [0.0, 0.66, -0.525]
+
+car_convertible  (767 KB)
+   ok   nodes present: body, wheel_fl, wheel_fr, wheel_rl, wheel_rr, steering_wheel, socket_seat, light_l, light_r
+   ok   socket_dog present (town.md extra)
+   size x 0.957  y 0.753  z 1.654   min [-0.479, 0.0, -0.829]  max [0.479, 0.753, 0.825]
+   ok   triangles 28388 (12-30k)  {'light_l': 220, 'light_r': 220, 'steering_wheel': 868, 'body': 20592, 'wheel_fl': 1622, 'wheel_fr': 1622, 'wheel_rl': 1622, 'wheel_rr': 1622}
+   ok   length 1.654 m (1.5-1.7), json 1.654
+   ok   width 0.957 m (about 0.95), json 0.957
+   ok   json length / width / height match the model
+   ok   lowest point on the ground: y 0.0000
+   ok   centred in x: 0.0000
+   ok   origin near the middle of the length: centre z -0.002
+   ok   every primitive has COLOR_0 and NORMAL
+   materials: car_glass, car_gloss, car_light, car_matte
+   ok   wheel_fl pivot on the axle in the middle of the tyre (off axis by 0.0000), radius 0.185, axle height 0.185, at x +0.398 z +0.500
+   ok   wheel_fl is front left (+Z front, +X her left)
+   ok   wheel_fl has no rest rotation (spins about X, steers about Y)
+   ok   wheel_fr pivot on the axle in the middle of the tyre (off axis by 0.0000), radius 0.185, axle height 0.185, at x -0.398 z +0.500
+   ok   wheel_fr is front right (+Z front, +X her left)
+   ok   wheel_fr has no rest rotation (spins about X, steers about Y)
+   ok   wheel_rl pivot on the axle in the middle of the tyre (off axis by 0.0000), radius 0.185, axle height 0.185, at x +0.398 z -0.500
+   ok   wheel_rl is rear left (+Z front, +X her left)
+   ok   wheel_rl has no rest rotation (spins about X, steers about Y)
+   ok   wheel_rr pivot on the axle in the middle of the tyre (off axis by 0.0000), radius 0.185, axle height 0.185, at x -0.398 z -0.500
+   ok   wheel_rr is rear right (+Z front, +X her left)
+   ok   wheel_rr has no rest rotation (spins about X, steers about Y)
+   ok   wheelBase 1.000, track 0.796 match the json
+   ok   socket_seat has no rotation (+Z forward)
+   ok   socket_seat at [0.0, 0.44, -0.2] = json seat
+   ok   headlights at the +Z end: light_l [0.325, 0.415, 0.777] light_r [-0.325, 0.415, 0.777]
+   ok   light_l is one emissive mesh (car_light, emissive [1, 0.81, 0.43])
+   ok   light_r is one emissive mesh (car_light, emissive [1, 0.81, 0.43])
+   ok   steering_wheel hub 0.270 ahead of and 0.130 above the seat
+   ok   steering_wheel local +Z = its column, pointing forward and down: [0.0, -0.342, 0.94] (tilt 20 deg)
+   ok   steering_wheel is a child of body (rolls with it)
+   ok   socket_seat is a child of body (rolls with it)
+   ok   light_l is a child of body (rolls with it)
+   ok   light_r is a child of body (rolls with it)
+   ok   socket_dog is a child of body (rolls with it)
+   ok   body and the wheels are top-level nodes
+   ok   body origin at the car origin
+   ok   floor 0.137 below her soles (seat y 0.440)
+   seat y 0.440: her soles at 0.137, the top of her head at 1.202 (car top 0.753)
+   socket_dog at [0.0, 0.527, -0.585]
+
+car_dumpling  (790 KB)
+   ok   nodes present: body, wheel_fl, wheel_fr, wheel_rl, wheel_rr, steering_wheel, socket_seat, light_l, light_r
+   ok   socket_dog present (town.md extra)
+   size x 0.972  y 0.909  z 1.548   min [-0.486, 0.0, -0.758]  max [0.486, 0.909, 0.79]
+   ok   triangles 28332 (12-30k)  {'light_l': 220, 'light_r': 220, 'steering_wheel': 868, 'body': 17816, 'wheel_fl': 2302, 'wheel_fr': 2302, 'wheel_rl': 2302, 'wheel_rr': 2302}
+   ok   length 1.548 m (1.5-1.7), json 1.548
+   ok   width 0.972 m (about 0.95), json 0.972
+   ok   json length / width / height match the model
+   ok   lowest point on the ground: y 0.0000
+   ok   centred in x: 0.0000
+   ok   origin near the middle of the length: centre z 0.016
+   ok   every primitive has COLOR_0 and NORMAL
+   materials: car_glass, car_gloss, car_light, car_matte
+   ok   wheel_fl pivot on the axle in the middle of the tyre (off axis by 0.0000), radius 0.200, axle height 0.200, at x +0.405 z +0.470
+   ok   wheel_fl is front left (+Z front, +X her left)
+   ok   wheel_fl has no rest rotation (spins about X, steers about Y)
+   ok   wheel_fr pivot on the axle in the middle of the tyre (off axis by 0.0000), radius 0.200, axle height 0.200, at x -0.405 z +0.470
+   ok   wheel_fr is front right (+Z front, +X her left)
+   ok   wheel_fr has no rest rotation (spins about X, steers about Y)
+   ok   wheel_rl pivot on the axle in the middle of the tyre (off axis by 0.0000), radius 0.200, axle height 0.200, at x +0.405 z -0.470
+   ok   wheel_rl is rear left (+Z front, +X her left)
+   ok   wheel_rl has no rest rotation (spins about X, steers about Y)
+   ok   wheel_rr pivot on the axle in the middle of the tyre (off axis by 0.0000), radius 0.200, axle height 0.200, at x -0.405 z -0.470
+   ok   wheel_rr is rear right (+Z front, +X her left)
+   ok   wheel_rr has no rest rotation (spins about X, steers about Y)
+   ok   wheelBase 0.940, track 0.810 match the json
+   ok   socket_seat has no rotation (+Z forward)
+   ok   socket_seat at [0.0, 0.47, -0.12] = json seat
+   ok   headlights at the +Z end: light_l [0.165, 0.505, 0.704] light_r [-0.165, 0.505, 0.704]
+   ok   light_l is one emissive mesh (car_light, emissive [1, 0.81, 0.43])
+   ok   light_r is one emissive mesh (car_light, emissive [1, 0.81, 0.43])
+   ok   steering_wheel hub 0.270 ahead of and 0.130 above the seat
+   ok   steering_wheel local +Z = its column, pointing forward and down: [0.0, -0.342, 0.94] (tilt 20 deg)
+   ok   steering_wheel is a child of body (rolls with it)
+   ok   socket_seat is a child of body (rolls with it)
+   ok   light_l is a child of body (rolls with it)
+   ok   light_r is a child of body (rolls with it)
+   ok   socket_dog is a child of body (rolls with it)
+   ok   body and the wheels are top-level nodes
+   ok   body origin at the car origin
+   ok   floor 0.167 below her soles (seat y 0.470)
+   seat y 0.470: her soles at 0.167, the top of her head at 1.232 (car top 0.909)
+   socket_dog at [0.0, 0.77, -0.405]
+
+ALL CHECKS PASS

@@ -231,7 +231,7 @@ def playground():
     return pcs
 
 
-FS = 25.4      # front of the entrance bay: on the block's south edge, facing south onto South road
+FS = 27.5      # front of the entrance bay: on the block's south edge, facing south onto South road
 
 
 def build():
@@ -251,8 +251,8 @@ def build():
     # forecourt from the front to the sidewalk
     fc = sh.box(w + 2.0, z1 - fw, 0.04, r=0.0, cell=1.0, col='walk').at(cx, -(fw + z1) / 2, H + 0.012)
     pcs.append(fc)
-    pcs += K.put(flag(), 17.2, 26.8, 0.0, H)
-    C.col_circle(17.2, 26.8, 0.42)
+    pcs += K.put(flag(), 17.2, 28.4, 0.0, H)
+    C.col_circle(17.2, 28.4, 0.42)
     pcs += bus_bay()
     pcs += playground()
     # the field on the Main Street side: trees, a palm, a low hedge with gaps

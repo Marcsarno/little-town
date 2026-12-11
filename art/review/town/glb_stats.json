@@ -2,7 +2,7 @@
  "objects": 23,
  "meshes": 10,
  "empties": 13,
- "triangles": 423094,
+ "triangles": 283555,
  "draw_calls": 39,
  "materials": [
   "glass",
@@ -12,34 +12,34 @@
   "glow_warm",
   "vc"
  ],
- "file_kb": 14917,
+ "file_kb": 9451,
  "per_object": {
   "duck_0": {
-   "triangles": 240,
+   "triangles": 188,
    "materials": [
     "vc"
    ]
   },
   "duck_1": {
-   "triangles": 240,
+   "triangles": 187,
    "materials": [
     "vc"
    ]
   },
   "duck_2": {
-   "triangles": 240,
+   "triangles": 186,
    "materials": [
     "vc"
    ]
   },
   "town_roads": {
-   "triangles": 22408,
+   "triangles": 17876,
    "materials": [
     "vc"
    ]
   },
   "block_nw": {
-   "triangles": 72908,
+   "triangles": 50647,
    "materials": [
     "vc",
     "glass",
@@ -50,7 +50,7 @@
    ]
   },
   "block_ne": {
-   "triangles": 62920,
+   "triangles": 44608,
    "materials": [
     "vc",
     "glass",
@@ -61,7 +61,7 @@
    ]
   },
   "block_sw": {
-   "triangles": 72726,
+   "triangles": 43905,
    "materials": [
     "vc",
     "glass",
@@ -72,7 +72,7 @@
    ]
   },
   "block_se": {
-   "triangles": 78688,
+   "triangles": 46511,
    "materials": [
     "vc",
     "glass",
@@ -83,7 +83,7 @@
    ]
   },
   "town_edge": {
-   "triangles": 90264,
+   "triangles": 64416,
    "materials": [
     "vc",
     "glow_warm",
@@ -93,7 +93,7 @@
    ]
   },
   "home_exterior": {
-   "triangles": 22460,
+   "triangles": 15031,
    "materials": [
     "vc",
     "glass",

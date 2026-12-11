@@ -118,3 +118,20 @@ Open list (the queue, a few helpers at a time since the user's "slow down" on De
    code (school, dojo, tennis, squishy shop; half written in `src/places/`), their interior
    models, the 24 squishies, music, icons.
 4. Not started: outfits, room decorating, GLB size cuts for phones (house 14 MB).
+
+## Change of working mode (the user, Dec 11, 2026, about 08:00 UTC)
+"Let's get back to fable as the director ... uses opus sonnet and haiku agents ... We went super
+fast and heavy on usage, now we can tone it back. Don't do any more work on rigging and
+animation just yet. I'm going to give you some glb files with rigs that we can copy."
+- The main session directs and checks; helpers run on Opus, Sonnet or Haiku (pick the smallest
+  that can do the job), one or two at a time. No more Fable helpers unless the user asks.
+- **No rigging or animation work** until the user's rigged GLB files arrive; then the plan is to
+  copy those rigs. This pauses pass 5 of every character and the clip library.
+- Harper, Kayla and Chris stopped on the usage limit at about 08:00 UTC, part-way through their
+  modelling passes (folders `blender/people/{harper,kayla,chris}`); they stay paused.
+Accepted since the last section (boss ran typecheck, build, town tests 24/24, the day-loop test,
+and the town tour with the real models 15/15): the three kid cars (`blender/cars`,
+`public/models/car_*.glb`), Djadju and Babcia (`public/models/{djadju,babcia}.glb`), town
+round 2 (fronts face south; 284k triangles, 9.5 MB). Known: parked at a south-row shop, the
+shop front sits at the top edge of the screen under the HUD; the town camera should look a
+little further north when parked.

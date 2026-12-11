@@ -47,11 +47,11 @@ PLACES = [
     ('tennis', 'Tennis Club', (28.0, -8.9), (28.0, -1.75), 0.0),
     ('park', 'The Park', (10.0, -7.0), (10.0, -1.75), 0.0),
     # round 2 (Dec 11): the south row faces SOUTH onto South road so the north-looking camera sees fronts
-    ('dojo', 'Jiu-Jitsu Gym', (-36.0, 26.0), (-36.0, 33.25), 0.0),
-    ('squishy_shop', 'Squishy Shop', (-14.0, 26.0), (-14.0, 33.25), 0.0),
-    ('school', 'School', (28.0, 26.0), (28.0, 33.25), 0.0),
+    ('dojo', 'Jiu-Jitsu Gym', (-36.0, 28.1), (-36.0, 33.25), 0.0),
+    ('squishy_shop', 'Squishy Shop', (-14.0, 28.1), (-14.0, 33.25), 0.0),
+    ('school', 'School', (28.0, 28.1), (28.0, 33.25), 0.0),
 ]
 SPAWN = ('home_driveway', (-21.3, -7.5), 0.0)
 
 FRONT_N = -9.5     # z of south-facing fronts on the north blocks
-FRONT_S = 25.4     # z of the south-facing fronts on the south blocks (round 2)
+FRONT_S = 27.5     # z of the south-facing fronts on the south blocks (round 2)

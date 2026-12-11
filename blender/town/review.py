@@ -7,6 +7,7 @@ import os
 import bpy
 from mathutils import Vector
 from lib import shapes as sh, common as C
+import layout as L
 
 PITCH = 50.0
 
@@ -16,9 +17,9 @@ SHOTS = {
     'place_home': ((-25.5, -11.0, 1.3), 22.0, 30.0, 0.0),
     'place_tennis': ((34.0, -12.0, 1.0), 30.0, 38.0, 0.0),
     'place_park': ((13.0, -15.0, 1.5), 22.0, 38.0, 0.0),
-    'place_dojo': ((-36.0, 22.0, 1.8), 18.0, 30.0, 0.0),
-    'place_squishy_shop': ((-20.0, 22.0, 2.0), 26.0, 30.0, 0.0),
-    'place_school': ((27.0, 21.0, 2.4), 34.0, 30.0, 0.0),
+    'place_dojo': ((-36.0, 24.0, 1.8), 18.0, 30.0, 0.0),
+    'place_squishy_shop': ((-20.0, 24.0, 2.0), 26.0, 30.0, 0.0),
+    'place_school': ((27.0, 23.0, 2.4), 34.0, 30.0, 0.0),
     'shops_from_south': ((-27.0, 22.0, 1.5), 46.0, 50.0, 0.0),
     'school_from_south': ((27.0, 21.0, 1.5), 46.0, 50.0, 0.0),
 }
@@ -123,6 +124,14 @@ def render_all(out_dir, which=None, prefix='', samples=16, scale=1.0):
         if not want(name):
             continue
         drive_cam(cam, x, z)
+        shot(cam, os.path.join(out_dir, name + prefix + '.png'), res(1170, 540))
+        cam.data.sensor_fit = 'HORIZONTAL'
+    # on foot (camera 13 m away), halfway between the parking spot and the door
+    for pid, name_, door, park, yaw in L.PLACES:
+        name = 'walk_' + pid
+        if not want(name):
+            continue
+        drive_cam(cam, (door[0] + park[0]) / 2, (door[1] + park[1]) / 2, dist=13.0)
         shot(cam, os.path.join(out_dir, name + prefix + '.png'), res(1170, 540))
         cam.data.sensor_fit = 'HORIZONTAL'
     for name, ((x, z, h), width, pitch, yaw) in SHOTS.items():

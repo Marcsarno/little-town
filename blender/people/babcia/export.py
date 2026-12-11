@@ -21,7 +21,7 @@ from mathutils import Vector  # noqa: E402
 from lib import clips, pipeline  # noqa: E402
 
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
-os.environ.setdefault("PEOPLE_SCRATCH", os.path.join(os.environ.get("BABCIA_SCRATCH", "/tmp/claude-0/s/015063221998/scratchpad/babcia"), "frames"))
+os.environ.setdefault("PEOPLE_SCRATCH", os.path.join(os.environ.get("BABCIA_SCRATCH", "/tmp/babcia"), "frames"))
 
 
 def lying_hair(mod):

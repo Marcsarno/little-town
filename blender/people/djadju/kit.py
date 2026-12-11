@@ -411,6 +411,9 @@ def eye(skin, side, cfg, h=0.0009, lod=1.0):
     out = []
     pw = cfg.get("white_power", 2.3)
     white = front_ellipse(ex, ez, wr[0], wr[1], power=pw)
+    if cfg.get("clip") is not None:        # a region the eye keeps out of (the nose lies over its inner corner)
+        white0, clip = white, cfg["clip"]
+        white = lambda P: smax(white0(P), -clip(P), 0.002)
     out.append(("eye_white." + tag, decal("eye_white." + tag, skin, white, 0.0010, lo, hi, h, tris=T(260)), cfg["white"], False))
     iris = front_ellipse(ix, iz, ir[0], ir[1])
     iris_in = lambda P: np.maximum(iris(P), white(P) + 0.0006)

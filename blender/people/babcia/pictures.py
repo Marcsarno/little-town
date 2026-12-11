@@ -1,10 +1,10 @@
-"""Final review pictures of a hero, all drawn by three.js from the exported GLB with the
+"""Final review pictures of Babcia, all drawn by three.js from the exported GLB with the
 game's light, tone mapping and (for the game-camera picture) camera.
 
-    python3 blender/people/heroes/pictures.py arianna [--only vs,head,clips,gamecam,sisters] [--headpitch 15] [--before OLD.glb]
+    python3 blender/people/babcia/pictures.py babcia [--only vs,head,turn,clips,gamecam,pass2,...,pass6] [--headpitch 15] [--glb FILE]
 
-Writes into art/review/people/: <who>_vs_concept.png, <who>_head_vs_concept.png,
-<who>_clips.png, <who>_gamecam.png, and sisters.png when both girls' GLBs exist."""
+Writes into art/review/people/: babcia_vs_concept.png, babcia_head_vs_concept.png,
+babcia_turnaround.png, babcia_clips.png, babcia_gamecam.png (beside mom.glb and arianna.glb)."""
 import os
 import subprocess
 import sys
@@ -19,8 +19,8 @@ import compare as C  # noqa: E402
 OUT = os.path.join(REPO, "art", "review", "people")
 MODELS = os.path.join(REPO, "public", "models")
 TMP = os.path.join(C.SCRATCH, "out")
-PPM = {"arianna": 416, "lilah": 477}
-HEIGHT = {"arianna": 1.20, "lilah": 0.82}
+PPM = {"babcia": 600}
+HEIGHT = {"babcia": 1.50}
 FONT = ImageFont.truetype(C.FONT, 20)
 
 
@@ -30,10 +30,15 @@ def shot(out, *args):
     return out
 
 
-def views(who, tag, scale):
-    glb = os.path.join(MODELS, who + ".glb")
-    for v in ("front", "side", "back"):
-        shot(os.path.join(TMP, "%s_%s_%s.png" % (who, tag, v)), "--model", glb, "--cam", v, "--ppm", PPM[who], "--scale", scale)
+def glb_of(who):
+    return arg("--glb", os.path.join(MODELS, who + ".glb"))
+
+
+def views(who, tag, scale, which=("front", "side", "back"), more=()):
+    glb = glb_of(who)
+    for v in which:
+        shot(os.path.join(TMP, "%s_%s_%s.png" % (who, tag, v)), "--model", glb, "--cam", v, "--ppm", PPM[who], "--scale", scale,
+             "--size", "%dx%d" % (C.W, C.H), "--floorpx", C.FLOOR, *more)
 
 
 def py(script, *args):
@@ -41,24 +46,40 @@ def py(script, *args):
 
 
 def vs(who):
-    views(who, "final", 1.25)
-    py("passpic.py", who, "final", os.path.join(OUT, who + "_vs_concept.png"),
-       "%s: concept sheet (left) and the game model drawn by three.js with the game's light (right)" % who.capitalize(), "--k", 1.25)
+    views(who, "final", 1.0)
+    py("passpic.py", who, "final", arg("--out", os.path.join(OUT, who + "_vs_concept.png")),
+       arg("--title", "%s: concept sheet (left) and the game model drawn by three.js with the game's light (right)" % who.capitalize()), "--k", 1.0)
 
 
 def head(who):
-    views(who, "finalhead", 2.6)
-    py("passpic.py", who, "finalhead", os.path.join(OUT, who + "_head_vs_concept.png"),
-       "%s, head: concept sheet (left) and the game model (right)" % who.capitalize(), "--k", 2.6, "--head")
+    views(who, "finalhead", 2.0)
+    py("passpic.py", who, "finalhead", arg("--out", os.path.join(OUT, who + "_head_vs_concept.png")),
+       arg("--title", "%s, head: concept sheet (left) and the game model (right; the sheet's front view has the head turned a little)" % who.capitalize()),
+       "--k", 2.0, "--head")
+
+
+def turn(who):
+    """Turnaround: front, three-quarter, side, back, drawn by three.js."""
+    views(who, "turn", 1.0, ("front", "q", "side", "back"))
+    ims = [C.on_bg(Image.open(os.path.join(TMP, "%s_turn_%s.png" % (who, v))).convert("RGBA")) for v in ("front", "q", "side", "back")]
+    im = Image.new("RGB", (sum(i.width for i in ims) + 20, ims[0].height + 50), C.BG)
+    d = ImageDraw.Draw(im)
+    d.text((12, 10), "%s: the exported GLB drawn by three.js with the game's light (front, three-quarter, side, back)" % who.capitalize(), fill=C.INK, font=FONT)
+    x = 10
+    for i in ims:
+        im.paste(i, (x, 44))
+        x += i.width
+    im.save(os.path.join(OUT, who + "_turnaround.png"))
+    print(os.path.join(OUT, who + "_turnaround.png"), im.size)
 
 
 def clips(who):
-    glb = os.path.join(MODELS, who + ".glb")
+    glb = glb_of(who)
     d = os.path.join(C.SCRATCH, "clips")
     os.makedirs(d, exist_ok=True)
     shot(os.path.join(d, who + ".png"), "--model", glb, "--cam", "q", "--ppm", int(300 / HEIGHT[who]),
          "--size", "300x380", "--floorpx", 40, "--sheet", "all")
-    py("clipsheet.py", os.path.join(d, who), os.path.join(OUT, who + "_clips.png"),
+    py("clipsheet.py", os.path.join(d, who), arg("--out", os.path.join(OUT, who + "_clips.png")),
        "%s: every clip in the exported GLB, five moments each (three.js, the game's light)" % who.capitalize(), "--cols", 2, "--cell", 230)
 
 
@@ -68,49 +89,41 @@ def arg(k, d=None):
 
 def face(glb, tag, pitch, *more):
     """The face as the follow camera sees it: the game view through a 10x longer lens."""
-    f = shot(os.path.join(TMP, "gcf_%s.png" % tag), "--model", glb, "--cam", "game", "--size", "300x300", "--tele", 10, "--look", 0.93,
+    f = shot(os.path.join(TMP, "gcf_%s.png" % tag), "--model", glb, "--cam", "game", "--size", "300x300", "--tele", 10, "--look", 1.28,
              "--headpitch", pitch, *more)
     return Image.open(f).convert("RGB")
 
 
 def gamecam(who):
-    """--headpitch DEG (default 15): the chin-up offset the engine adds on the head bone.
-    --before GLB: an older model for the 'before' faces (kept as <who>_gamecam_before_face.png)."""
-    glb = os.path.join(MODELS, who + ".glb")
+    """Her in the game: the follow camera (50 degrees down), beside Mom and Arianna, head
+    bones tipped chin-up as the engine does (--headpitch DEG, default 15)."""
+    glb = glb_of(who)
     hp = float(arg("--headpitch", 15))
-    g = ("--model", glb, "--cam", "game", "--size", "844x390", "--headpitch", hp)
-    a = Image.open(shot(os.path.join(TMP, who + "_gc.png"), *g, "--scale", 2)).convert("RGB")
-    b = Image.open(shot(os.path.join(TMP, who + "_gc1.png"), *g, "--scale", 1)).convert("RGB")
-    c = Image.open(shot(os.path.join(TMP, who + "_gcw.png"), *g, "--scale", 1, "--clip", "walk", "--t", 0.3)).convert("RGB")
+    mom, ari = os.path.join(MODELS, "mom.glb"), os.path.join(MODELS, "arianna.glb")
+    trio = ["--model", mom + "@-0.62,0,8", "--model", glb + "@0,0,0", "--model", ari + "@0.58,0,-8"]
+    g = ("--cam", "game", "--size", "844x390", "--headpitch", hp)
+    a = Image.open(shot(os.path.join(TMP, who + "_gc.png"), *trio, *g, "--tele", 2.2, "--scale", 2)).convert("RGB")
+    b = Image.open(shot(os.path.join(TMP, who + "_gc1.png"), *trio, *g, "--scale", 1)).convert("RGB")
+    c = Image.open(shot(os.path.join(TMP, who + "_gcw.png"), "--model", glb, *g, "--scale", 1, "--clip", "walk", "--t", 0.3)).convert("RGB")
     small = ImageFont.truetype(C.FONT, 15)
-    keep = os.path.join(OUT, who + "_gamecam_before_face.png")
-    if arg("--before"):
-        old = arg("--before")
-        pair = Image.new("RGB", (610, 300), C.BG)
-        pair.paste(face(old, "b0", 0), (0, 0))
-        pair.paste(face(old, "b1", hp), (310, 0))
-        pair.save(keep)
-    rows = []
-    if os.path.exists(keep):
-        rows.append(("before: head level, and tipped up %g degrees" % hp, [Image.open(keep).convert("RGB")]))
-    rows.append(("now: head level, and tipped up %g degrees (idle)" % hp, [face(glb, "a0", 0), face(glb, "a1", hp)]))
-    rows.append(("now, walking, tipped up %g degrees: two moments of the step" % hp,
-                 [face(glb, "w0", hp, "--clip", "walk", "--t", 0.3), face(glb, "w1", hp, "--clip", "walk", "--t", 0.8)]))
+    rows = [("head level, and tipped up %g degrees (idle), through a 10x lens" % hp, [face(glb, "a0", 0), face(glb, "a1", hp)]),
+            ("walking, tipped up %g degrees: two moments of the step" % hp,
+             [face(glb, "w0", hp, "--clip", "walk", "--t", 0.3), face(glb, "w1", hp, "--clip", "walk", "--t", 0.8)])]
     lvl = Image.open(shot(os.path.join(TMP, who + "_gclvl.png"), "--model", glb, "--cam", "front", "--size", "300x300",
-                          "--ppm", 660, "--floorpx", -430)).convert("RGBA")
+                          "--ppm", 560, "--floorpx", -560)).convert("RGBA")
     bg = Image.new("RGBA", lvl.size, (243, 226, 212, 255))
     bg.alpha_composite(lvl)
     close = Image.open(shot(os.path.join(TMP, who + "_close.png"), "--model", glb, "--cam", "close", "--size", "300x300",
-                            "--tele", 2.6, "--look", 0.93, "--headpitch", hp)).convert("RGB")
-    rows.append(("now: level front (head level); the 18-degree close camera (tipped)", [bg.convert("RGB"), close]))
+                            "--tele", 2.6, "--look", 1.28, "--headpitch", hp)).convert("RGB")
+    rows.append(("level front (head level); the 18-degree close camera (tipped)", [bg.convert("RGB"), close]))
     W = a.width + 20 + 610 + 20
     H = max(44 + a.height + 34 + 390, 44 + len(rows) * 326) + 20
     im = Image.new("RGB", (W, H), C.BG)
     d = ImageDraw.Draw(im)
-    d.text((10, 8), "%s in the game: the follow camera (50 degrees down, 24 degree lens), the game's lights and tone mapping; head bone tipped chin-up %g degrees"
-           % (who.capitalize(), hp), fill=C.INK, font=FONT)
+    d.text((10, 8), "Babcia in the game, between Mom and Arianna: the follow camera (50 degrees down), the game's lights and tone mapping; head bones tipped chin-up %g degrees"
+           % hp, fill=C.INK, font=FONT)
     im.paste(a, (10, 44))
-    d.text((10, 44 + a.height + 8), "above: phone screen 844x390 at 2x.  below: the same at 1x (her real size on a small phone), standing and walking", fill=C.INK, font=small)
+    d.text((10, 44 + a.height + 8), "above: the game view through a 2.2x lens, at 2x.  below: the real phone screen 844x390 at 1x (the three of them; Babcia walking)", fill=C.INK, font=small)
     im.paste(b, (10, 44 + a.height + 34))
     im.paste(c, (10 + 844 + 10, 44 + a.height + 34))
     x0 = a.width + 30
@@ -125,22 +138,51 @@ def gamecam(who):
     print(os.path.join(OUT, who + "_gamecam.png"), im.size)
 
 
-def sisters():
-    a, l = os.path.join(MODELS, "arianna.glb"), os.path.join(MODELS, "lilah.glb")
-    if not (os.path.exists(a) and os.path.exists(l)):
-        print("sisters.png: needs both arianna.glb and lilah.glb in public/models; skipped")
-        return
-    shot(os.path.join(OUT, "sisters.png"), "--model", a + "@-0.3,0,18", "--model", l + "@0.42,0.15,-14", "--cam", "close",
-         "--size", "1000x900", "--scale", 1)
-    print(os.path.join(OUT, "sisters.png"))
+def passes(who, n):
+    """The per-pass review rows (three views beside the sheet), drawn from the GLB as it stands."""
+    out = os.path.join(OUT, "%s_pass%d.png" % (who, n))
+    if n == 2:
+        views(who, "p2", 2.0)
+        py("passpic.py", who, "p2", out, "Babcia - pass 2: head, face, hair (model drawn by three.js with the game's light)", "--k", 2.0, "--head")
+    elif n == 3:
+        views(who, "p3", 1.4)
+        py("passpic.py", who, "p3", out, "Babcia - pass 3: clothes and footwear, front, side and back", "--k", 1.4, "--box", "0,0.27,1,1")
+    elif n == 4:
+        views(who, "p4", 1.0)
+        py("passpic.py", who, "p4", out, "Babcia - pass 4: colour and surface, calibrated through the game's renderer", "--k", 1.0)
+    elif n == 5:
+        views(who, "p5", 1.0, more=("--clip", "idle", "--t", 0.4))
+        py("passpic.py", who, "p5", out, "Babcia - pass 5: rigged and skinned, a moment of the idle clip (clips: babcia_clips.png)", "--k", 1.0)
+    elif n == 6:
+        glb = glb_of(who)
+        mom, ari = os.path.join(MODELS, "mom.glb"), os.path.join(MODELS, "arianna.glb")
+        g = Image.open(shot(os.path.join(TMP, who + "_p6.png"), "--model", mom + "@-0.62,0,8", "--model", glb + "@0,0,0", "--model", ari + "@0.58,0,-8",
+                            "--cam", "game", "--size", "844x390", "--headpitch", 15, "--tele", 2.2, "--scale", 2)).convert("RGB")
+        solo = Image.open(shot(os.path.join(TMP, who + "_p6s.png"), "--model", glb, "--cam", "game", "--size", "844x390", "--headpitch", 15,
+                               "--scale", 1)).convert("RGB").crop((322, 95, 522, 295))
+        cells = [C.concept_crop(who, v, 1.0) for v in ("front", "side", "back")]
+        cells = [c.resize((int(c.width * g.height / c.height), g.height), Image.LANCZOS) for c in cells]
+        w = sum(c.width for c in cells) + g.width + solo.width + 60
+        im = Image.new("RGB", (w, g.height + 60), C.BG)
+        d = ImageDraw.Draw(im)
+        d.text((12, 10), "Babcia - pass 6: the sheet, and the game camera (50 degrees down; between Mom and Arianna, 2.2x lens; far right: her real size on a phone, 1x)", fill=C.INK, font=FONT)
+        x = 10
+        for c in cells + [g, solo]:
+            im.paste(c, (x, 48))
+            x += c.width + 10
+        im.save(out)
+        print(out, im.size)
 
 
 def main():
     who = sys.argv[1]
-    only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else ["vs", "head", "clips", "gamecam", "sisters"]
+    only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else ["vs", "head", "turn", "clips", "gamecam"]
     os.makedirs(TMP, exist_ok=True)
     for k in only:
-        {"vs": vs, "head": head, "clips": clips, "gamecam": gamecam, "sisters": lambda _w: sisters()}[k](who)
+        if k.startswith("pass"):
+            passes(who, int(k[4:]))
+        else:
+            {"vs": vs, "head": head, "turn": turn, "clips": clips, "gamecam": gamecam}[k](who)
 
 
 main()

@@ -14,29 +14,25 @@ import compare as C
 
 # name: (view, x (her left +, in the front view; forward + in the side view), z, half size in m)
 BOXES = {
-    "arianna": {
-        "skin": ("front", 0.030, 0.985, 0.012), "skin2": ("front", 0.0, 0.835, 0.010),
-        "hair": ("front", -0.055, 1.075, 0.016), "hair2": ("back", 0.03, 1.02, 0.03),
-        "top": ("front", 0.0, 0.700, 0.010), "top2": ("front", 0.175, 0.610, 0.010),
-        "denim": ("front", 0.085, 0.360, 0.016), "denim2": ("back", 0.0, 0.56, 0.02),
-        "cuff": ("front", 0.118, 0.172, 0.014),
-        "shoe": ("side", -0.01, 0.075, 0.010), "cream": ("side", -0.135, 0.040, 0.007), "sole": ("side", 0.0, 0.018, 0.005),
-        "gold": ("front", 0.071, 0.652, 0.008), "star": ("front", 0.002, 0.570, 0.006),
-        "blush": ("front", 0.110, 0.880, 0.010), "stitch": ("back", 0.079, 0.405, 0.003),
-        "ear_in": ("front", 0.178, 0.900, 0.005),
+    "babcia": {
+        "skin": ("front", 0.020, 1.385, 0.010), "skin_arm": ("front", 0.262, 0.760, 0.010), "skin_chin": ("front", 0.020, 1.168, 0.008),
+        "hair": ("front", 0.100, 1.440, 0.012), "hair_back": ("back", 0.0, 1.400, 0.030), "hair_side": ("side", -0.100, 1.400, 0.020),
+        "blouse": ("front", -0.100, 0.790, 0.012), "blouse_back": ("back", -0.080, 0.850, 0.015),
+        "sprig": ("front", 0.097, 0.817, 0.003),
+        "trousers": ("front", 0.100, 0.400, 0.015), "trousers_back": ("back", 0.100, 0.450, 0.015),
+        "shoe": ("front", 0.118, 0.066, 0.007), "sole": ("front", 0.118, 0.013, 0.004),
+        "blush": ("front", 0.108, 1.243, 0.008),
     },
-    "lilah": {},
 }
 TINY = {  # dark details: the darkest-ish pixels of a box
-    "arianna": {"iris": ("front", 0.066, 0.930, 0.010), "brow": ("front", 0.085, 1.030, 0.008),
-                "mouth": ("front", 0.0, 0.846, 0.008), "lash": ("front", 0.075, 0.962, 0.012)},
-    "lilah": {},
+    "babcia": {"iris": ("front", 0.062, 1.292, 0.010), "brow": ("front", 0.070, 1.360, 0.006),
+               "mouth": ("front", 0.028, 1.204, 0.005)},
 }
 
 
 def to_px(who, view, x, z, ppm):
     cx, fy = C.SHEET[who][view]
-    sx = x if view == "front" else (-x if view == "back" else -x)
+    sx = x if view in ("front", "side") else -x
     return cx + sx * ppm, fy - z * ppm
 
 
@@ -77,13 +73,12 @@ def sample(img, who, ppm, boxes, tiny, mark=None, off=(0, 0), scale=1.0):
 def main():
     who = sys.argv[1]
     tag = sys.argv[2] if len(sys.argv) > 2 else None
-    ppm = C.PPM[who] if hasattr(C, "PPM") else 416.0
+    ppm = C.SHEET[who]["ppm"]
     sheet = Image.open(C.CONCEPT).convert("RGB")
     mark = sheet.copy()
     want = sample(sheet, who, ppm, BOXES[who], TINY[who], mark)
     os.makedirs(os.path.join(C.SCRATCH, "col"), exist_ok=True)
-    row = 0 if who == "arianna" else 512
-    mark.crop((250, row, 1320, row + 512)).resize((2140, 1024), Image.LANCZOS).save(os.path.join(C.SCRATCH, "col", who + "_boxes.png"))
+    mark.crop((150, 0, 1400, 1000)).save(os.path.join(C.SCRATCH, "col", who + "_boxes.png"))
     got = {}
     if tag:
         for view in ("front", "side", "back"):

@@ -16,18 +16,18 @@ NAME = "djadju"
 HEIGHT = 1.58
 PPM = 578.5
 H_FINAL = 0.0035
-FRONT_YAW = 5.0          # the sheet's front view is turned a little to his left (comparison renders only)
+FRONT_YAW = -5.0         # the sheet's front view is turned a little to his left (comparison renders only)
 HC = V(0.0, 0.0, 1.37)   # head centre for hair directions
 F32 = np.float32
 
 # Base colours (linear). Sampled from the sheet, then corrected through the game's renderer (pass 4).
 COL = {
-    "skin": bl.lin("#F2A26C"), "blush": bl.lin("#EE7F4E"), "nose": bl.lin("#F08462"), "lip": bl.lin("#C9603A"),
-    "hair": bl.lin("#C99A78"), "hair_light": bl.lin("#DDB494"), "grey": bl.lin("#B79C88"), "brow": bl.lin("#C9A68C"),
-    "shirt": bl.lin("#3A4FA6"), "button": bl.lin("#7384CF"), "shorts": bl.lin("#3E3A5C"),
-    "sock": bl.lin("#A58C94"), "shoe": bl.lin("#B23A40"), "sole": bl.lin("#F3CBA6"),
-    "white": bl.lin("#FBEFE4"), "iris": bl.lin("#5A2E14"), "pupil": bl.lin("#1E0E08"), "lash": bl.lin("#3A1A0E"),
-    "mouth": bl.lin("#A4482A"), "shine": (1.0, 1.0, 1.0),
+    "skin": bl.lin("#FFBA84"), "face": bl.lin("#FFB884"), "leg": bl.lin("#FFC28E"), "blush": bl.lin("#F4875A"), "nose": bl.lin("#F2705A"), "lip": bl.lin("#C9603A"),
+    "hair": bl.lin("#D1AA8F"), "hair_light": bl.lin("#E8CAB4"), "grey": bl.lin("#C9B5A6"), "brow": bl.lin("#D3C0B2"),
+    "shirt": bl.lin("#3C4E9C"), "button": bl.lin("#7384CF"), "shorts": bl.lin("#525272"),
+    "sock": bl.lin("#BBAABA"), "shoe": bl.lin("#A03C40"), "sole": bl.lin("#F3CBA6"),
+    "white": bl.lin("#FFF8F0"), "iris": bl.lin("#4E2814"), "pupil": bl.lin("#1E0E08"), "lash": bl.lin("#3A1A0E"),
+    "mouth": bl.lin("#8E3A22"), "shine": (1.0, 1.0, 1.0),
 }
 
 
@@ -65,58 +65,59 @@ def band_z(zfn, half, base, depth=0.006):
 
 # ---------------------------------------------------------------------------------- head
 
+CRANIUM = ellipsoid((0, 0.015, 1.405), (0.130, 0.152, 0.122))
+
+
 def skull():
-    cranium = ellipsoid((0, 0.015, 1.405), (0.130, 0.155, 0.122))
-    forehead = ellipsoid((0, -0.055, 1.418), (0.112, 0.112, 0.088))
-    face = ellipsoid((0, -0.035, 1.302), (0.135, 0.146, 0.100), power=2.3)
-    cheeks = mirror_x(ellipsoid((0.076, -0.120, 1.296), (0.060, 0.060, 0.052)))
-    chin = ellipsoid((0, -0.150, 1.244), (0.054, 0.046, 0.036))
-    jowl = ellipsoid((0, -0.070, 1.224), (0.110, 0.108, 0.050))          # the soft double chin
+    cranium = CRANIUM
+    forehead = ellipsoid((0, -0.055, 1.420), (0.112, 0.112, 0.088))
+    face = ellipsoid((0, -0.035, 1.304), (0.131, 0.146, 0.098), power=2.1)
+    cheeks = mirror_x(ellipsoid((0.075, -0.118, 1.302), (0.060, 0.062, 0.049)))
+    chin = ellipsoid((0, -0.145, 1.248), (0.052, 0.046, 0.034))
+    jowl = ellipsoid((0, -0.085, 1.240), (0.082, 0.108, 0.046))
+    under = ellipsoid((0, -0.098, 1.212), (0.066, 0.078, 0.042))          # the soft double chin
+    # a flatter band across the eyes and brows: on a round face the game camera (50 degrees up) sees the inner
+    # ends of the eyes and brows lower than the outer ends, and that reads as a frown
+    band = ellipsoid((0, -0.062, 1.385), (0.115, 0.095, 0.078), power=2.6)
     f = union(cranium, forehead, face, k=0.04)
+    f = union(f, band, k=0.03)
     f = union(f, cheeks, k=0.03)
-    f = union(f, chin, k=0.022)
-    return union(f, jowl, k=0.016)
+    f = union(f, chin, k=0.024)
+    f = union(f, jowl, k=0.020)
+    return union(f, under, k=0.030)
 
 
 def nose():
-    ball = ellipsoid((0, -0.193, 1.306), (0.043, 0.036, 0.031))
-    bridge = sdf.capsule((0, -0.160, 1.365), (0, -0.188, 1.322), 0.019, 0.026)
-    wings = mirror_x(ellipsoid((0.033, -0.182, 1.297), (0.018, 0.020, 0.016)))
-    return union(union(ball, bridge, k=0.02), wings, k=0.008)
+    ball = ellipsoid((0, -0.188, 1.314), (0.048, 0.041, 0.039))
+    bridge = sdf.capsule((0, -0.150, 1.366), (0, -0.172, 1.336), 0.012, 0.017)
+    wings = mirror_x(ellipsoid((0.036, -0.176, 1.300), (0.016, 0.018, 0.014)))
+    return union(union(ball, bridge, k=0.012), wings, k=0.008)
 
 
 def head_skin(detail=True):
-    f = union(skull(), nose(), k=0.012)
-    if detail:
-        # the smile presses a soft line into the face, the cheeks fold round its corners
-        for sx in (-1, 1):
-            fold = K.surf_pts(f, [(sx * 0.047, 1.298), (sx * 0.066, 1.287), (sx * 0.080, 1.270), (sx * 0.083, 1.252)], "front", depth=-0.02)
-            f = K.groove(f, fold, r=0.0045, lift=0.0020, k=0.007, fade=2)
-        chin_line = K.surf_pts(f, [(x, 1.226 + 0.010 * (x / 0.07) ** 2) for x in np.linspace(-0.075, 0.075, 7)], "front", depth=-0.02)
-        f = K.groove(f, chin_line, r=0.0050, lift=0.0020, k=0.009, fade=2)
-    return f
+    return union(skull(), nose(), k=0.007)
 
 
 def ear():
-    R = sdf.rot_matrix((0, 0, 62))
-    c = V(0.146, 0.026, 1.302)
-    outer = ellipsoid(c, (0.042, 0.022, 0.054), R)
-    dish = ellipsoid(c + R @ V(0.006, -0.020, 0.002), (0.026, 0.014, 0.036), R)
-    lobe = ellipsoid(c + R @ V(-0.006, 0.0, -0.040), (0.022, 0.018, 0.022), R)
+    R = sdf.rot_matrix((0, 0, 52))
+    c = V(0.131, 0.010, 1.328)
+    outer = ellipsoid(c, (0.046, 0.022, 0.052), R)
+    dish = ellipsoid(c + R @ V(0.006, -0.020, 0.004), (0.029, 0.014, 0.034), R)
+    lobe = ellipsoid(c + R @ V(-0.006, 0.0, -0.032), (0.021, 0.018, 0.020), R)
     return cut(union(outer, lobe, k=0.012), dish, k=0.010)
 
 
 def neck():
-    return sdf.capsule((0, 0.012, 1.12), (0, -0.004, 1.27), 0.092, 0.090)
+    return sdf.capsule((0, -0.008, 1.12), (0, -0.022, 1.27), 0.088, 0.086)
 
 
 # ---- hair: a cap cut along the hairline, with thick sculpted locks lying on it
 
 def dome():
-    back = ellipsoid((0, 0.038, 1.405), (0.176, 0.138, 0.146))
-    top = ellipsoid((0, -0.035, 1.435), (0.148, 0.122, 0.126))
-    nape = ellipsoid((0, 0.062, 1.300), (0.128, 0.092, 0.098))
-    return union(union(back, top, k=0.04), nape, k=0.03)
+    top = ellipsoid((0, -0.040, 1.430), (0.150, 0.115, 0.125))
+    back = ellipsoid((0, 0.040, 1.390), (0.176, 0.135, 0.125))
+    nape = ellipsoid((0, 0.045, 1.292), (0.135, 0.090, 0.095))
+    return union(union(union(back, top, k=0.04), nape, k=0.03), grow(CRANIUM, 0.013), k=0.02)
 
 
 _DOME = dome()
@@ -135,6 +136,27 @@ def pillow(keys, m=8, power=2.0, cap=1.0):
     """A thick lock lying on the dome. keys: (az, el, half_width, half_thickness, how far
     it stands proud of the dome)."""
     return sweep([(on_dome(az, el, b - proud), a, b) for az, el, a, b, proud in keys], up=radial_up, m=m, cap=cap, power=power)
+
+
+def lock_line(keys, side=0.0, m=6):
+    """Points along a lock: its centre line (side 0) or one edge (+1 the upper / -1 the lower), on the lock's top."""
+    pts = np.array([on_dome(az, el, -proud) for az, el, _a, _b, proud in keys])
+    c = sdf.catmull(list(pts), m)
+    if not side:
+        return c
+    w = sdf.resample(np.array([k[2] for k in keys]), len(c))
+    t = np.gradient(c, axis=0)
+    t /= np.linalg.norm(t, axis=1)[:, None]
+    n = c - HC
+    n /= np.linalg.norm(n, axis=1)[:, None]
+    sd = np.cross(n, t)
+    sd /= np.linalg.norm(sd, axis=1)[:, None]
+    sd *= np.sign(sd[:, 2:3] + 1e-9)
+    return c + sd * (w * side)[:, None] - n * (0.012 * abs(side))
+
+
+def hgroove(f, pts, r=0.0040, lift=0.0026, k=0.005, fade=2):
+    return K.groove(f, pts, r=r, lift=lift, k=k, fade=fade, up=(0.3, 0.5, 0.8))
 
 
 def hairline(table):
@@ -160,59 +182,74 @@ def mirror_keys(keys):
     return [(-k[0],) + tuple(k[1:]) for k in keys]
 
 
-HAIRLINE = [(0, 37), (22, 36), (42, 28), (56, 14), (62, -6), (67, -20), (75, -21), (81, -8), (95, -5), (108, -12),
-            (120, -26), (138, -44), (160, -53), (180, -55)]
-# the front roll: from his right temple up over the forehead to his left
-QUIFF = [(-64, 24, 0.036, 0.030, 0.016), (-44, 37, 0.046, 0.036, 0.024), (-18, 47, 0.052, 0.040, 0.032),
-         (10, 51, 0.052, 0.040, 0.034), (36, 49, 0.046, 0.036, 0.028), (58, 41, 0.034, 0.028, 0.016)]
-# the crest behind it, running back over the top
-CREST = [(-30, 60, 0.046, 0.034, 0.020), (0, 78, 0.058, 0.036, 0.022), (170, 74, 0.056, 0.034, 0.020), (176, 52, 0.044, 0.030, 0.014)]
+# his left temple is high (the quiff is combed up and over to that side), his right is lower
+HAIRLINE = [(-180, -63), (-160, -60), (-138, -50), (-120, -30), (-108, -4), (-97, 3), (-84, 3), (-70, 4), (-60, 5),
+            (-50, 12), (-36, 21), (-20, 31), (0, 42), (22, 47), (40, 43), (52, 24), (60, 7), (70, 4), (84, 3), (97, 3),
+            (108, -4), (120, -30), (138, -50), (160, -60)]
+# locks: (azimuth, elevation, half width, half thickness, how far proud of the dome)
+# the front roll: low on his right temple, climbing across the forehead and curling over on his left
+QUIFF = [(-76, 8, 0.024, 0.024, 0.012), (-54, 25, 0.038, 0.034, 0.026), (-28, 43, 0.042, 0.040, 0.034),
+         (2, 57, 0.042, 0.040, 0.034), (30, 61, 0.038, 0.036, 0.028), (54, 48, 0.026, 0.024, 0.014)]
+# the second roll behind it and the knot at the crown
+ROLL2 = [(-86, 34, 0.030, 0.026, 0.014), (-64, 54, 0.040, 0.034, 0.024), (-20, 78, 0.046, 0.036, 0.030), (60, 76, 0.044, 0.036, 0.028),
+         (94, 56, 0.030, 0.026, 0.012)]
+CREST = [(118, 62, 0.032, 0.028, 0.016), (168, 74, 0.050, 0.036, 0.026), (216, 62, 0.036, 0.030, 0.016)]
 # side locks (his right; mirrored for the left): swept back from the temple
-SIDE1 = [(-50, 27, 0.034, 0.028, 0.014), (-80, 34, 0.044, 0.032, 0.018), (-111, 28, 0.046, 0.032, 0.020), (-142, 16, 0.040, 0.030, 0.016)]
-SIDE2 = [(-66, 9, 0.032, 0.028, 0.016), (-98, 13, 0.042, 0.032, 0.022), (-130, 3, 0.044, 0.032, 0.022), (-156, -10, 0.036, 0.028, 0.014)]
-SIDE3 = [(-104, -7, 0.030, 0.026, 0.014), (-130, -18, 0.038, 0.030, 0.018), (-150, -33, 0.034, 0.026, 0.012)]
-# the big S swirls on the back
-BACK1 = [(171, 54, 0.040, 0.030, 0.016), (151, 31, 0.046, 0.034, 0.022), (146, 10, 0.046, 0.034, 0.022), (164, -7, 0.040, 0.030, 0.020),
-         (186, -15, 0.022, 0.022, 0.014)]
-BACK2 = [(214, 62, 0.036, 0.028, 0.014), (226, 39, 0.044, 0.032, 0.020), (196, 26, 0.044, 0.034, 0.024), (176, 15, 0.042, 0.034, 0.024),
-         (194, -5, 0.040, 0.030, 0.020), (214, -17, 0.022, 0.022, 0.014)]
+SIDE1 = [(-60, 27, 0.026, 0.026, 0.014), (-86, 37, 0.040, 0.034, 0.024), (-114, 33, 0.044, 0.036, 0.026), (-140, 19, 0.036, 0.030, 0.014)]
+SIDE2 = [(-66, 13, 0.024, 0.026, 0.016), (-94, 18, 0.038, 0.035, 0.026), (-124, 10, 0.044, 0.035, 0.026), (-150, -6, 0.032, 0.027, 0.012)]
+SIDE3 = [(-119, -4, 0.024, 0.026, 0.016), (-126, -20, 0.042, 0.032, 0.022), (-146, -36, 0.026, 0.022, 0.004)]
+# the two big S swirls on the back, each ending in a pointed curl
+BACK1 = [(176, 68, 0.030, 0.028, 0.014), (156, 42, 0.050, 0.038, 0.028), (147, 14, 0.056, 0.040, 0.032), (160, -6, 0.046, 0.036, 0.030),
+         (178, -16, 0.026, 0.026, 0.022), (190, -19, 0.009, 0.012, 0.012)]
+BACK2 = [(224, 56, 0.030, 0.028, 0.014), (212, 36, 0.048, 0.036, 0.026), (192, 16, 0.054, 0.040, 0.032), (196, -4, 0.046, 0.036, 0.030),
+         (210, -15, 0.026, 0.026, 0.022), (222, -18, 0.009, 0.012, 0.012)]
+LOCKS = [QUIFF, ROLL2, CREST, BACK1, BACK2, SIDE1, SIDE2, SIDE3, mirror_keys(SIDE1), mirror_keys(SIDE2), mirror_keys(SIDE3)]
+STRANDS = [QUIFF, ROLL2, BACK1, BACK2, SIDE1, SIDE2, mirror_keys(SIDE1), mirror_keys(SIDE2)]
 
 
-def hair(detail=True):
-    line = hairline(HAIRLINE + [(-a, e) for a, e in HAIRLINE[1:-1]])
+def hair(detail=True, skin=None):
+    line = hairline(HAIRLINE)
     d = _DOME
-    cap = lambda P: smax(d(P), line(P), 0.014)
-    locks = [pillow(QUIFF, power=2.2), pillow(CREST), pillow(BACK1), pillow(BACK2)]
-    for keys in (SIDE1, SIDE2, SIDE3):
-        locks += [pillow(keys), pillow(mirror_keys(keys))]
-    f = cap
-    for lk in locks:
-        f = union(f, lk, k=0.008)
-    # sideburns: a flat strip in front of each ear
-    burn = mirror_x(sweep([((0.128, -0.050, 1.385), 0.020, 0.012), ((0.136, -0.040, 1.345), 0.017, 0.011),
-                           ((0.138, -0.034, 1.312), 0.012, 0.009)], up=(1, 0, 0), m=5, cap=0.8))
-    f = union(f, burn, k=0.008)
+    f = lambda P: smax(d(P), line(P), 0.012)
+    for keys in LOCKS:
+        f = union(f, pillow(keys, power=2.2 if keys is QUIFF else 2.0), k=0.004)
+    if detail:
+        # a broad comb line along each big lock, and combed-down strands on the nape
+        for keys in STRANDS:
+            f = hgroove(f, lock_line(keys, 0.0)[3:-3], r=0.0070, lift=0.0036, k=0.006, fade=3)
+        for x in (-0.075, -0.040, -0.005, 0.030, 0.065):
+            pts = K.surf_pts(f, [(x * (1.0 - 0.35 * t), 1.300 - 0.080 * t) for t in np.linspace(0.0, 1.0, 6)], "back", depth=0.02)
+            f = hgroove(f, pts, r=0.0065, lift=0.0044, k=0.006)
+    if skin is not None:
+        # sideburns: a soft grey wedge on the skin in front of each ear
+        def patch(P):
+            t = np.clip((1.400 - P[:, 2]) / 0.085, 0.0, 1.0)
+            return smax(np.abs(P[:, 1] + 0.036 - 0.004 * t) - (0.018 - 0.005 * t), np.abs(P[:, 2] - 1.368) - 0.035, 0.010).astype(F32)
+        burn = K.layer(skin, lambda P: smax(patch(P), (0.09 - np.abs(P[:, 0])).astype(F32), 0.004), 0.0040, sink=0.006, k=0.006)
+        f = union(f, burn, k=0.008)
     return f
 
 
-EYE = {"c": (0.052, 1.362), "white_r": (0.0285, 0.0280), "white_power": 2.2, "iris_off": (-0.0075, -0.0015),
-       "iris_r": (0.0195, 0.0205), "pupil_r": (0.0108, 0.0114), "shine_off": (0.0056, 0.0086), "shine_r": 0.0042,
-       "lid": (0.0048, 0.0040), "lid_wide": 0.0022, "lid_from": 0.004}
-BROW = ([(0.020, 1.421), (0.044, 1.431), (0.068, 1.429), (0.090, 1.415), (0.105, 1.399)], [0.0100, 0.0120, 0.0118, 0.0090, 0.0050])
+EYE = {"c": (0.052, 1.362), "white_r": (0.0300, 0.0345), "white_power": 2.15, "iris_off": (-0.0070, -0.0020),
+       "iris_r": (0.0215, 0.0250), "pupil_r": (0.0126, 0.0140), "shine_off": (0.0058, 0.0090), "shine_r": 0.0044,
+       "lid": (0.0052, 0.0034), "lid_wide": 0.0020, "lid_from": 0.008}
+# thick, short, high, and raised at the inner end (a kind face, also from above)
+BROW = ([(0.018, 1.427), (0.040, 1.429), (0.062, 1.423), (0.083, 1.411), (0.098, 1.398)], [0.0105, 0.0125, 0.0120, 0.0092, 0.0052])
 
 
-def face_parts(skin, lod=1.0):
-    cfg = dict(EYE, white=COL["white"], iris=COL["iris"], pupil=COL["pupil"], lash=COL["lash"])
+def face_parts(skin, lod=1.0, eye_skin=None):
+    cfg = dict(EYE, white=COL["white"], iris=COL["iris"], pupil=COL["pupil"], lash=COL["lash"],
+               clip=K.front_ellipse(0.0, 1.318, 0.049, 0.039))
     out = []
     for side in (1, -1):
-        out += K.eye(skin, side, cfg, lod=lod)
+        out += K.eye(skin, side, cfg, lod=0.72 * lod)
         tag = "L" if side > 0 else "R"
         b = K.line_decal("brow." + tag, skin, [(x * side, z) for x, z in BROW[0]], BROW[1], thick=0.0075,
-                         tris=int(420 * lod) if lod else None)
+                         tris=int(280 * lod) if lod else None, cap=0.9)
         out.append(("brow." + tag, b, COL["brow"], False))
-    xs = np.linspace(-0.069, 0.069, 9)
-    m = K.line_decal("mouth", skin, [(x, 1.253 + 0.024 * (abs(x) / 0.069) ** 2.0) for x in xs],
-                     [0.0024 + 0.0012 * (1 - (abs(x) / 0.069) ** 2) for x in xs], thick=0.0012, tris=int(320 * lod) if lod else None)
+    xs = np.linspace(-0.072, 0.072, 13)
+    m = K.line_decal("mouth", skin, [(x, 1.2520 + 0.030 * (abs(x) / 0.072) ** 2.2) for x in xs],
+                     [0.0019 + 0.0011 * (1 - (abs(x) / 0.072) ** 2) for x in xs], thick=0.0012, tris=int(340 * lod) if lod else None)
     out.append(("mouth", m, COL["mouth"], False))
     return out
 
@@ -220,25 +257,42 @@ def face_parts(skin, lod=1.0):
 # ---------------------------------------------------------------------------------- body
 
 SHOULDER = V(0.212, 0.012, 1.060)
-WRIST = V(0.349, -0.004, 0.685)
+WRIST = V(0.341, -0.004, 0.685)
 ELBOW = SHOULDER + (WRIST - SHOULDER) * 0.5
 ARM = sdf.norm(WRIST - SHOULDER)
 HIP, KNEE, ANKLE = V(0.115, 0.0, 0.600), V(0.130, -0.006, 0.335), V(0.136, 0.016, 0.105)
-SHOE_X, TOE_OUT = 0.140, 19.0
+SHOE_X, TOE_OUT = 0.142, 23.0
+
+
+SHIRT = [(0.585, 0.226, 0.209, -0.044),          # the barrel: (z, half width, half depth, centre y)
+         (0.650, 0.232, 0.214, -0.048),
+         (0.720, 0.229, 0.212, -0.050),
+         (0.820, 0.216, 0.202, -0.052),
+         (0.905, 0.208, 0.192, -0.044),
+         (0.992, 0.206, 0.180, -0.024),
+         (1.060, 0.200, 0.164, -0.010),
+         (1.105, 0.186, 0.148, -0.004),
+         (1.145, 0.152, 0.124, 0.000),
+         (1.180, 0.116, 0.100, 0.000),
+         (1.208, 0.101, 0.092, 0.002)]
 
 
 def shirt_core():
-    """The barrel: (z, half width, half depth, centre y)."""
-    return K.stack([(0.585, 0.226, 0.206, -0.048),
-                    (0.650, 0.232, 0.212, -0.050),
-                    (0.720, 0.229, 0.212, -0.050),
-                    (0.820, 0.216, 0.202, -0.052),
-                    (0.905, 0.208, 0.192, -0.044),
-                    (0.992, 0.206, 0.180, -0.024),
-                    (1.060, 0.198, 0.164, -0.010),
-                    (1.105, 0.176, 0.146, -0.004),
-                    (1.145, 0.138, 0.122, 0.000),
-                    (1.180, 0.100, 0.100, 0.000)], power=2.25, cap=0.3)
+    """The barrel. The sections sit on a straight upright spine and the whole shape is sheared
+    forward by a smooth curve (a bent spine leaves facets in a shape this wide)."""
+    straight = K.stack([(z, a, b, 0.0) for z, a, b, _c in SHIRT], power=2.25, cap=0.3)
+    zs = np.linspace(SHIRT[0][0] - 0.15, SHIRT[-1][0] + 0.15, 500)
+    cy = np.interp(zs, [k[0] for k in SHIRT], [k[3] for k in SHIRT])
+    box = np.ones(31) / 31.0
+    for _ in range(3):
+        cy = np.convolve(np.pad(cy, 15, mode="edge"), box, mode="valid")
+    zs, cy = zs.astype(F32), cy.astype(F32)
+
+    def f(P):
+        Q = np.array(P, dtype=F32, copy=True)
+        Q[:, 1] -= np.interp(Q[:, 2], zs, cy).astype(F32)
+        return straight(Q)
+    return f
 
 
 def hem_z(P):
@@ -248,70 +302,88 @@ def hem_z(P):
 
 def vee(P):
     """Half width of the open neck at each height: zero at the top button."""
-    return np.interp(P[:, 2], [1.044, 1.10, 1.16, 1.21], [0.0, 0.040, 0.078, 0.100])
+    return np.interp(P[:, 2], [1.044, 1.120, 1.195, 1.23], [0.0, 0.068, 0.097, 0.104])
+
+
+def yoke_z(P):
+    return 1.062 + 0.024 * np.clip(1 - (P[:, 0] / 0.20) ** 2, 0, 1)
+
+
+NECK_HOLE = sdf.capsule((0, 0.000, 1.13), (0, 0.000, 1.40), 0.092)
 
 
 def shirt(detail=True):
+    """The shirt body. What is sewn on (placket, pockets, flaps, yoke, collar) are separate pieces
+    with their own fine meshes: their edges stay clean (see trim())."""
     body = shirt_core()
+    f = body
+    if detail:
+        hemband = lambda P: smax(body(P) - 0.0055, (P[:, 2] - hem_z(P) - 0.027).astype(F32), 0.003)       # the turned hem
+        f = union(f, hemband, k=0.002)
     # the open neck: a V down to the first button, and the hole for the neck
     slot = lambda P: np.maximum(np.maximum(np.abs(P[:, 0]) - vee(P), P[:, 1] + 0.02), 1.044 - P[:, 2]).astype(F32)
-    hole = sdf.capsule((0, 0.010, 1.13), (0, 0.002, 1.40), 0.096)
-    f = lambda P: smax(smax(body(P), -slot(P), 0.006), -hole(P), 0.008)
+    f0 = f
+    f = lambda P: smax(smax(f0(P), -slot(P), 0.006), -NECK_HOLE(P), 0.006)
     # hollow under the hem, so the tail hangs clear of the shorts
     inner = grow(body, -0.011)
     under = lambda P: np.maximum(inner(P), P[:, 2] - 0.70).astype(F32)
-    f0 = f
-    f = lambda P: smax(f0(P), -under(P), 0.004)
     f1 = f
-    f = lambda P: smax(f1(P), (hem_z(P) - P[:, 2]).astype(F32), 0.006)
+    f = lambda P: smax(smax(f1(P), -under(P), 0.004), (hem_z(P) - P[:, 2]).astype(F32), 0.005)
     if detail:
-        front = lambda P: (P[:, 1] + 0.05).astype(F32)
-        # placket: a raised strip from the V to the hem
-        strip = lambda P: np.maximum(np.maximum(np.abs(P[:, 0]) - 0.0235, front(P)), np.maximum(P[:, 2] - 1.052, hem_z(P) - P[:, 2])).astype(F32)
-        f = union(f, lambda P: smax(body(P) - 0.0042, strip(P), 0.003), k=0.002)
-        # chest pockets with flaps
-        for sx in (-1, 1):
-            pk = K.front_rrect(sx * POCKET[0], POCKET[1], POCKET[2], POCKET[3], 0.016)
-            patch = lambda P, pk=pk: smax(smax(body(P) - 0.0042, pk(P), 0.003), front(P), 0.003)
-            fl = K.front_rrect(sx * POCKET[0], FLAP[0], POCKET[2] + 0.005, FLAP[1], 0.018)
-            flap = lambda P, fl=fl: smax(smax(body(P) - 0.0090, fl(P), 0.003), front(P), 0.003)
-            f = union(f, patch, flap, k=0.002)
-        # hem stitch, yoke seam across the back, side vents
-        f = cut(f, band_z(lambda P: hem_z(P) + 0.024, 0.0024, body), k=0.003)
-        yoke = band_z(lambda P: 1.062 + 0.024 * np.clip(1 - (P[:, 0] / 0.20) ** 2, 0, 1), 0.0026, body)
-        f = cut(f, lambda P: np.maximum(yoke(P), 0.02 - P[:, 1]).astype(F32), k=0.003)
-        vent = lambda P: np.maximum(np.maximum(np.abs(P[:, 1] + 0.045) - 0.011 * np.clip(1 - (P[:, 2] - hem_z(P)) / 0.055, 0, 1),
-                                               P[:, 2] - hem_z(P) - 0.055), 0.15 - np.abs(P[:, 0])).astype(F32)
+        vent = lambda P: np.maximum(np.maximum(np.abs(P[:, 1] + 0.045) - 0.012 * np.clip(1 - (P[:, 2] - hem_z(P)) / 0.060, 0, 1),
+                                               P[:, 2] - hem_z(P) - 0.060), 0.15 - np.abs(P[:, 0])).astype(F32)
         f = cut(f, vent, k=0.004)
-    return union(f, collar(), k=0.004)
+    return f
+
+
+LEAF = [(0.100, 1.202), (0.158, 1.166), (0.165, 1.085), (0.078, 1.117)]      # his left collar leaf, seen from the front
+
+
+def trim():
+    """Sewn-on pieces of the shirt: {name: (field, lo, hi, triangles)}. Each is a thin layer on the barrel."""
+    body = shirt_core()
+    front = lambda P: (P[:, 1] + 0.05).astype(F32)
+    out = {}
+    strip = lambda P: np.maximum(np.maximum(np.abs(P[:, 0]) - 0.0235, front(P)), np.maximum(P[:, 2] - 1.052, hem_z(P) + 0.0005 - P[:, 2])).astype(F32)
+    out["placket"] = (K.layer(body, strip, 0.0050, sink=0.003, k=0.003), (-0.04, -0.30, 0.57), (0.04, -0.10, 1.07), 420)
+    for sx, tag in ((1, "L"), (-1, "R")):
+        lo, hi = (min(sx * 0.03, sx * 0.20), -0.30, 0.85), (max(sx * 0.03, sx * 0.20), -0.08, 1.05)
+        pk = K.front_rrect(sx * POCKET[0], POCKET[1], POCKET[2], POCKET[3], 0.016)
+        out["pocket." + tag] = (K.layer(body, lambda P, pk=pk: np.maximum(pk(P), front(P)), 0.0055, sink=0.003, k=0.004), lo, hi, 260)
+        fl = K.front_rrect(sx * POCKET[0], FLAP[0], POCKET[2] + 0.005, FLAP[1], 0.018)
+        out["flap." + tag] = (K.layer(body, lambda P, fl=fl: np.maximum(fl(P), front(P)), 0.0110, sink=0.003, k=0.005), lo, hi, 240)
+    yoke = lambda P: np.maximum(np.maximum(yoke_z(P) - P[:, 2], 0.030 - P[:, 1]), -NECK_HOLE(P)).astype(F32)
+    out["yoke"] = (K.layer(body, yoke, 0.0042, sink=0.003, k=0.004), (-0.24, 0.0, 1.00), (0.24, 0.20, 1.25), 320)
+    out["collar"] = (collar(body), (-0.21, -0.21, 1.05), (0.21, 0.16, 1.25), 1100)
+    return out
+
+
+def collar(body):
+    """Camp collar: a folded band round the back of the neck, and two leaves lying open on the chest."""
+    keys = []
+    for th in (-78, -110, -145, 180, 145, 110, 78):                     # round the back, side to side
+        a = math.radians(th)
+        d = np.array([math.sin(a), -math.cos(a), 0.0])
+        p, _ok = sdf.ray_surface(body, np.array([[0.0, 0.0, 1.184]]), d[None], 0.4)
+        n = sdf.norm(sdf.gradient(body, p.astype(F32))[0].astype(np.float64) + np.array([0, 0, 0.25]))
+        keys.append((p[0] + n * 0.0035, 0.030, n))
+    pts = np.array([k[0] for k in keys])
+    norms = np.array([k[2] for k in keys])
+
+    def up(p):
+        w = 1.0 / (((pts - p) ** 2).sum(1) + 1e-5) ** 2
+        return sdf.norm((norms * w[:, None]).sum(0))
+    band = sweep([(k[0], k[1], 0.0080) for k in keys], up=up, m=6, cap=0.4, power=2.8)
+    leaves = []
+    for sx in (1, -1):
+        poly = poly_xz([(x * sx, z) for x, z in LEAF][::sx])
+        region = lambda P, poly=poly: np.maximum(poly(P) - 0.004, P[:, 1] - 0.030).astype(F32)     # corners rounded by 4 mm
+        leaves.append(K.layer(body, region, 0.0085, sink=0.002, k=0.004))
+    return union(band, *leaves, k=0.003)
 
 
 POCKET = (0.113, 0.948, 0.064, 0.076)       # chest pocket: centre x, centre z, half width, half height
 FLAP = (1.000, 0.029)                       # flap: centre z, half height
-
-
-def collar():
-    """Camp collar: two leaves lying open on the chest, a rolled band round the back of the neck."""
-    keys = []
-    for th in np.linspace(28, 332, 17):
-        a = math.radians(th)
-        r = np.array([math.sin(a), -math.cos(a), 0.0])
-        back = 0.5 - 0.5 * math.cos(a)                    # 0 at the front, 1 at the back
-        tip = 1.0 - float(sdf.smoothstep(0.0, 0.45, np.array([back]))[0])
-        fold = np.array([0.110 * math.sin(a), 0.004 - 0.104 * math.cos(a), 1.170 + 0.050 * back ** 0.8])
-        half = 0.028 + 0.020 * tip
-        leaf = r * (0.75 + 0.45 * tip) + np.array([0.0, 0.0, -1.0]) * (0.80 - 0.15 * tip)
-        leaf /= np.linalg.norm(leaf)
-        n = r * 0.70 + np.array([0, 0, 0.70])
-        n -= leaf * (n @ leaf)
-        n /= np.linalg.norm(n)
-        keys.append((fold + leaf * half * 0.9, half, 0.0090, n))
-    norms = np.array([k[3] for k in keys])
-    pts = np.array([k[0] for k in keys])
-
-    def up(p):
-        return norms[int(np.argmin(((pts - p) ** 2).sum(1)))]
-    return sweep([(k[0], k[1], k[2]) for k in keys], up=up, m=4, cap=0.7, power=2.6)
 
 
 def chest_skin():
@@ -322,16 +394,16 @@ def chest_skin():
     return f
 
 
-SLEEVE = [(V(0.192, 0.014, 1.078), 0.046, 0.082), (V(0.229, 0.014, 1.000), 0.067, 0.100),
-          (V(0.266, 0.014, 0.920), 0.080, 0.105), (V(0.297, 0.013, 0.850), 0.085, 0.106)]
-CUFF_P, CUFF_N = V(0.287, 0.013, 0.872), sdf.norm((0.588, 0.0, -0.809))
+SLEEVE = [(V(0.194, 0.014, 1.086), 0.046, 0.082), (V(0.229, 0.014, 1.000), 0.067, 0.100),
+          (V(0.263, 0.014, 0.920), 0.079, 0.105), (V(0.292, 0.013, 0.850), 0.082, 0.106)]
+CUFF_P, CUFF_N = V(0.283, 0.013, 0.872), sdf.norm((0.588, 0.0, -0.809))
 
 
 def sleeve(detail=True):
     f = K.limb(SLEEVE, cap=0.9, power=2.2)
     if detail:
-        band = K.limb([(SLEEVE[2][0] + V(0.004, 0, -0.012), 0.086, 0.111), (SLEEVE[3][0], 0.091, 0.112)], cap=0.1, power=2.2, m=3)
-        roll = both(band, halfspace(CUFF_P - CUFF_N * 0.040, -CUFF_N), k=0.004)
+        band = K.limb([(SLEEVE[2][0] + V(0.004, 0, -0.012), 0.085, 0.111), (SLEEVE[3][0], 0.088, 0.112)], cap=0.1, power=2.2, m=3)
+        roll = both(band, halfspace(CUFF_P - CUFF_N * 0.044, -CUFF_N), k=0.004)
         f = union(f, roll, k=0.003)
     f = both(f, halfspace(CUFF_P, CUFF_N), k=0.006)
     bore = sdf.capsule(CUFF_P - CUFF_N * 0.03, CUFF_P + CUFF_N * 0.2, 0.066)
@@ -339,11 +411,11 @@ def sleeve(detail=True):
 
 
 def arm():
-    return K.limb([(V(0.256, 0.014, 0.950), 0.062, 0.076), (V(0.297, 0.012, 0.830), 0.066, 0.080),
-                   (V(0.330, 0.004, 0.740), 0.061, 0.073), (WRIST, 0.055, 0.066)], cap=0.8)
+    return K.limb([(V(0.256, 0.014, 0.950), 0.064, 0.080), (V(0.297, 0.012, 0.830), 0.069, 0.085),
+                   (V(0.324, 0.004, 0.740), 0.065, 0.078), (WRIST, 0.057, 0.069)], cap=0.8)
 
 
-HAND_C = V(0.352, -0.034, 0.598)
+HAND_C = V(0.344, -0.034, 0.598)
 HAND_TURN = 20.0
 
 
@@ -367,14 +439,14 @@ def hand(detail=True):
     return union(union(f, wrist, k=0.025), thumb, k=0.010)
 
 
-SHORT_LEG = [((0.118, -0.036, 0.620), 0.113, 0.164), ((0.124, -0.034, 0.500), 0.115, 0.158),
-             ((0.127, -0.031, 0.430), 0.115, 0.150), ((0.128, -0.030, 0.370), 0.115, 0.147)]
-SHORTS_HEM = 0.384
+SHORT_LEG = [((0.116, -0.036, 0.620), 0.110, 0.156), ((0.121, -0.034, 0.500), 0.112, 0.150),
+             ((0.124, -0.034, 0.430), 0.112, 0.144), ((0.125, -0.036, 0.370), 0.112, 0.142)]
+SHORTS_HEM = 0.388
 
 
 def shorts_base():
-    hips = K.stack([(0.500, 0.224, 0.166, -0.040), (0.560, 0.226, 0.172, -0.041),
-                    (0.640, 0.220, 0.180, -0.042), (0.730, 0.206, 0.184, -0.044)], power=2.4, cap=0.4)
+    hips = K.stack([(0.500, 0.218, 0.158, -0.040), (0.560, 0.221, 0.166, -0.041),
+                    (0.640, 0.218, 0.178, -0.042), (0.730, 0.206, 0.184, -0.044)], power=2.4, cap=0.4)
     leg = K.limb(SHORT_LEG, power=2.4, cap=0.1)
     return union(hips, mirror_x(leg), k=0.030), leg
 
@@ -384,18 +456,17 @@ def shorts(detail=True):
     f = base
     if detail:
         # turned-up cuff
-        cuff = K.limb([(V(SHORT_LEG[2][0]) + V(0, 0, 0.006), 0.123, 0.158), (V(SHORT_LEG[3][0]), 0.123, 0.155)], power=2.4, cap=0.1, m=2)
+        cuff = K.limb([(V(SHORT_LEG[2][0]) + V(0, 0, 0.010), 0.119, 0.149), (V(SHORT_LEG[3][0]), 0.119, 0.146)], power=2.4, cap=0.1, m=2)
         f = union(f, mirror_x(cuff), k=0.003)
         fly = lambda P: np.maximum(np.maximum(np.abs(P[:, 0] - 0.004) - 0.0024, np.abs(base(P)) - 0.006),
                                    np.maximum(P[:, 1] + 0.05, 0.475 - P[:, 2])).astype(F32)
         f = cut(f, fly, k=0.003)
-        f = union(f, cargo(base), k=0.002)
     f = both(f, K.above(SHORTS_HEM), k=0.005)
     bore = mirror_x(K.limb([((0.125, -0.028, 0.330), 0.098, 0.128), ((0.125, -0.028, 0.410), 0.098, 0.128)], power=2.3, cap=0.5, m=2))
     return cut(f, bore, k=0.008)
 
 
-CARGO_AZ = 62.0      # the pocket sits on the outside of his left thigh, a little to the front
+CARGO_AZ = 46.0      # the pocket sits on the outside of his left thigh, a little to the front
 
 
 def cargo_frame():
@@ -405,8 +476,9 @@ def cargo_frame():
     return n, t
 
 
-def cargo(base):
-    """Patch pocket with a flap on his left thigh."""
+def cargo():
+    """Patch pocket with a flap on his left thigh: two separate pieces, {name: (field, lo, hi, triangles)}."""
+    base, _leg = shorts_base()
     n, t = cargo_frame()
     c = np.array([SHORT_LEG[1][0][0], SHORT_LEG[1][0][1], 0.0])
 
@@ -418,9 +490,9 @@ def cargo(base):
             d = np.sqrt(np.maximum(qx, 0) ** 2 + np.maximum(qz, 0) ** 2) + np.minimum(np.maximum(qx, qz), 0) - r
             return np.maximum(d, -((P - c.astype(F32)) @ n.astype(F32)) + 0.02).astype(F32)
         return f
-    patch = lambda P: smax(base(P) - 0.0042, region(0.492, 0.050, 0.064, 0.012)(P), 0.003)
-    flap = lambda P: smax(base(P) - 0.0085, region(0.535, 0.054, 0.024, 0.012)(P), 0.003)
-    return union(patch, flap, k=0.002)
+    lo, hi = (0.08, -0.24, 0.40), (0.28, 0.12, 0.59)
+    return {"cargo_pocket": (K.layer(base, region(0.490, 0.054, 0.062, 0.012), 0.0055, sink=0.003, k=0.004), lo, hi, 200),
+            "cargo_flap": (K.layer(base, region(0.535, 0.058, 0.024, 0.012), 0.0105, sink=0.003, k=0.005), lo, hi, 180)}
 
 
 def leg():
@@ -432,18 +504,13 @@ def leg():
 def sock(detail=True):
     f = K.limb([((0.136, 0.014, 0.100), 0.064, 0.074), ((0.136, 0.014, 0.150), 0.065, 0.074), ((0.135, 0.013, 0.196), 0.068, 0.078)], cap=0.25, m=4)
     if detail:
-        roll = K.limb([((0.135, 0.013, 0.178), 0.070, 0.080), ((0.135, 0.013, 0.196), 0.071, 0.081)], cap=0.5, m=2)
-        f = union(f, roll, k=0.006)
-        for i in range(12):
-            a = 2 * math.pi * (i + 0.5) / 12
-            d = np.array([math.cos(a) * 0.070, math.sin(a) * 0.080, 0.0])
-            pts = [np.array([0.136, 0.014, z]) + d for z in np.linspace(0.105, 0.172, 4)]
-            f = K.groove(f, pts, r=0.0036, lift=0.0010, k=0.004, fade=0, project=True)
+        roll = K.limb([((0.135, 0.013, 0.176), 0.071, 0.081), ((0.135, 0.013, 0.196), 0.072, 0.082)], cap=0.5, m=2)
+        f = union(f, roll, k=0.004)
     return f
 
 
 def _shoe(f):
-    return K.rotz(sdf.moved(f, (SHOE_X, 0.004, 0.0)), TOE_OUT, (SHOE_X, 0.03))
+    return K.rotz(sdf.moved(f, (SHOE_X, -0.008, 0.0)), TOE_OUT, (SHOE_X, 0.03))
 
 
 def shoe_hull():
@@ -460,7 +527,7 @@ def shoe_upper(detail=True):
         ring = []
         for i in range(9):
             a = 2 * math.pi * i / 8
-            ring.append(((0.062 * math.sin(a), 0.036 - 0.060 * math.cos(a), 0.142 + 0.010 * math.cos(a)), 0.0095, 0.0095))
+            ring.append(((0.062 * math.sin(a), 0.036 - 0.060 * math.cos(a), 0.136 + 0.008 * math.cos(a)), 0.0070, 0.0070))
         f = union(f, sweep(ring, up=(0, 0, 1), m=4, cap=0.01), k=0.006)
         # the seam round the toe box
         seam = [(0.060 * math.sin(a), -0.110 - 0.050 * math.cos(a), 0.13) for a in np.linspace(-1.9, 1.9, 9)]
@@ -496,11 +563,15 @@ def fields(detail=True):
     if not _F:
         sl, ar, hd = sleeve(detail), arm(), hand(detail)
         _F.update(
-            skin=head_skin(detail), hair=hair(detail), ears=mirror_x(ear()), neck=neck(),
+            skin=head_skin(detail), ears=mirror_x(ear()), neck=neck(),
             shirt=shirt(detail), chest=chest_skin(), sleeves=mirror_x(sl), arms=mirror_x(ar), hands=mirror_x(hd),
             shorts=shorts(detail), legs=mirror_x(leg()), socks=mirror_x(sock(detail)),
             shoes=mirror_x(shoe_upper(detail)), soles=mirror_x(shoe_sole()), laces=mirror_x(shoe_laces()),
             armL=union(sl, ar, hd), armR=sdf.flip_x(union(sl, ar, hd)))
+        _F["hair"] = hair(detail, _F["skin"])
+        _F["trimset"] = trim() if detail else {}
+        _F["cargoset"] = cargo() if detail else {}
+        _F["trim"] = lambda P: np.minimum.reduce([t[0](P) for t in _F["trimset"].values()])
     return _F
 
 
@@ -511,25 +582,29 @@ def hair_paint(P, N):
     """Sandy hair with a soft lighter band where it faces the light, grey at the temples and sideburns."""
     t = rigkit.smooth(0.50, 0.97, N.astype(np.float64) @ _SHEEN)[:, None]
     c = np.asarray(COL["hair"]) * (1 - t) + np.asarray(COL["hair_light"]) * t
-    g = rigkit.smooth(0.095, 0.125, np.abs(P[:, 0])) * (1 - rigkit.smooth(-0.045, 0.005, P[:, 1])) * (1 - rigkit.smooth(1.40, 1.44, P[:, 2]))
+    g = rigkit.smooth(0.095, 0.115, np.abs(P[:, 0])) * (1 - rigkit.smooth(-0.030, 0.000, P[:, 1])) * (1 - rigkit.smooth(1.385, 1.425, P[:, 2]))
+    g = g * (1 - rigkit.smooth(0.006, 0.011, _F["skin"](P.astype(F32)).astype(np.float64)))     # only what lies flat on the skin
     return c * (1 - g[:, None]) + np.asarray(COL["grey"]) * g[:, None]
 
 
 def face_paint(P, N):
-    """Skin with rosy cheeks and a pink nose."""
-    c = np.tile(np.asarray(COL["skin"], np.float64), (len(P), 1))
+    """Skin with rosy cheeks and a pink nose; lighter where the hair and the chin keep the light off it
+    (in the game that skin goes dark and orange otherwise)."""
+    c = np.tile(np.asarray(COL["face"], np.float64), (len(P), 1))
     for (x, y, z), rad, col, k in (((0.082, -0.165, 1.300), (0.040, 0.06, 0.030), COL["blush"], 0.70),
                                    ((-0.082, -0.165, 1.300), (0.040, 0.06, 0.030), COL["blush"], 0.70),
-                                   ((0.0, -0.215, 1.305), (0.046, 0.045, 0.034), COL["nose"], 0.85)):
+                                   ((0.0, -0.215, 1.308), (0.052, 0.050, 0.040), COL["nose"], 0.90)):
         d2 = ((P[:, 0] - x) / rad[0]) ** 2 + ((P[:, 1] - y) / rad[1]) ** 2 + ((P[:, 2] - z) / rad[2]) ** 2
         w = (np.exp(-d2 * 1.5) * k)[:, None]
         c = c * (1 - w) + np.asarray(col) * w
-    return c
+    lift = 0.10 * rigkit.smooth(1.395, 1.47, P[:, 2]) + 0.10 * (1 - rigkit.smooth(1.19, 1.245, P[:, 2]))
+    lift = lift + 0.15 * rigkit.smooth(0.05, 0.75, -N[:, 2].astype(np.float64))       # light off his shirt on what faces down
+    return np.clip(c * (1 + lift)[:, None], 0.0, 1.0)
 
 
 PAINT = {k: COL[k] for k in COL}
 PAINT.update(hair=hair_paint, face=face_paint)
-AO_GAIN = {"head": 0.80, "body": 1.0, "arm": 1.0}
+AO_GAIN = {"shorts": 0.55, "head": 0.34, "body": 1.0, "arm": 1.0}
 
 
 def build_parts(h=H_FINAL, only=None, lod=1.0, detail=True):
@@ -547,33 +622,39 @@ def build_parts(h=H_FINAL, only=None, lod=1.0, detail=True):
 
     if only in (None, "head"):
         skin = F["skin"]
-        head = bl.radial("head", skin, (0, -0.030, 1.335), n=26, tmax=0.5, focus=(0, -0.40, -0.05))
-        K.refine_near(head, skin, (0, -0.215, 1.306), 0.050, cuts=1)
+        head = bl.radial("head", skin, (0, -0.030, 1.335), n=24, tmax=0.5, focus=(0, -0.40, -0.05))
+        K.refine_near(head, skin, (0, -0.200, 1.322), 0.058, cuts=1)
         K.drop_hidden(head, F["hair"], 0.010)
         add("head", head, "face", "head", ao="head")
-        vol("ears", F["ears"], (-0.21, -0.03, 1.22), (0.21, 0.09, 1.38), "skin", "head", 1100, hs=0.6, ao="head")
-        vol("hair", F["hair"], (-0.23, -0.22, 1.17), (0.23, 0.24, 1.62), "hair", "head", 10000, ao="head")
-        vol("neck", F["neck"], (-0.11, -0.10, 1.10), (0.11, 0.12, 1.30), "skin", "neck", 500, ao="head")
+        vol("ears", F["ears"], (-0.21, -0.05, 1.22), (0.21, 0.09, 1.38), "face", "head", 700, hs=0.6, ao="head")
+        vol("hair", F["hair"], (-0.23, -0.22, 1.17), (0.23, 0.24, 1.62), "hair", "head", 7500, hs=0.8, ao="head")
+        vol("neck", F["neck"], (-0.11, -0.10, 1.10), (0.11, 0.12, 1.30), "face", "neck", 500, ao="head")
         if detail:
-            for name, ob, col, gloss in face_parts(skin, lod):
+            for name, ob, col, gloss in face_parts(skin, lod, skull()):
                 key = {"eye_white": "white", "eye_iris": "iris", "eye_pupil": "pupil", "eye_shine": "shine", "eye_shine2": "shine",
                        "eye_lid": "lash", "brow": "brow", "mouth": "mouth"}[name.split(".")[0]]
                 add(name, ob, key, "eye" if name.startswith("eye") else "head", gloss=gloss)
     if only in (None, "body"):
-        vol("shirt", F["shirt"], (-0.26, -0.29, 0.57), (0.26, 0.19, 1.25), "shirt", "torso", 9000, ao="body")
-        vol("chest", F["chest"], (-0.13, -0.22, 1.00), (0.13, -0.02, 1.24), "skin", "torso", 500, ao="body")
-        vol("sleeves", F["sleeves"], (-0.40, -0.11, 0.80), (0.40, 0.14, 1.15), "shirt", "arm", 3600, ao="arm")
-        vol("arms", F["arms"], (-0.40, -0.09, 0.66), (0.40, 0.10, 0.99), "skin", "arm", 900, ao="arm")
-        vol("hands", F["hands"], (-0.44, -0.16, 0.47), (0.44, 0.07, 0.73), "skin", "arm", 3000, hs=0.8, ao="arm")
-        vol("shorts", F["shorts"], (-0.27, -0.23, 0.36), (0.27, 0.16, 0.77), "shorts", "shorts", 5000, ao="body")
-        vol("legs", F["legs"], (-0.24, -0.11, 0.13), (0.24, 0.13, 0.50), "skin", "leg", 1100, ao="body")
-        vol("socks", F["socks"], (-0.23, -0.08, 0.08), (0.23, 0.11, 0.22), "sock", "leg", 1400, hs=0.7, ao="body")
-        vol("shoes", F["shoes"], (-0.27, -0.24, 0.02), (0.27, 0.13, 0.17), "shoe", "foot", 2600, hs=0.8, ao="body")
-        vol("soles", F["soles"], (-0.28, -0.25, -0.01), (0.28, 0.14, 0.07), "sole", "foot", 1300, hs=0.8, ao="body")
+        vol("shirt", F["shirt"], (-0.26, -0.29, 0.57), (0.26, 0.19, 1.25), "shirt", "torso", 5200, ao="body")
         if detail:
-            vol("laces", F["laces"], (-0.25, -0.18, 0.05), (0.25, 0.04, 0.17), "shoe", "foot", 600, hs=0.5)
+            for name, (f, lo, hi, tris) in F["trimset"].items():
+                vol(name, f, lo, hi, "shirt", "torso", tris, hs=0.6, ao="body")
+        vol("chest", F["chest"], (-0.13, -0.22, 1.00), (0.13, -0.02, 1.24), "skin", "torso", 300, ao="body")
+        vol("sleeves", F["sleeves"], (-0.40, -0.11, 0.80), (0.40, 0.14, 1.15), "shirt", "arm", 2400, ao="arm")
+        vol("arms", F["arms"], (-0.40, -0.09, 0.66), (0.40, 0.10, 0.99), "skin", "arm", 800, ao="arm")
+        vol("hands", F["hands"], (-0.44, -0.16, 0.47), (0.44, 0.07, 0.73), "skin", "arm", 2300, hs=0.8, ao="arm")
+        vol("shorts", F["shorts"], (-0.27, -0.23, 0.36), (0.27, 0.16, 0.77), "shorts", "shorts", 2900, ao="body")
+        if detail:
+            for name, (f, lo, hi, tris) in F["cargoset"].items():
+                vol(name, f, lo, hi, "shorts", "cargo", tris, hs=0.6, ao="body")
+        vol("legs", F["legs"], (-0.24, -0.11, 0.13), (0.24, 0.13, 0.50), "leg", "leg", 900, ao="body")
+        vol("socks", F["socks"], (-0.23, -0.08, 0.08), (0.23, 0.11, 0.22), "sock", "leg", 900, hs=0.7, ao="body")
+        vol("shoes", F["shoes"], (-0.27, -0.24, 0.02), (0.27, 0.13, 0.17), "shoe", "foot", 2000, hs=0.8, ao="body")
+        vol("soles", F["soles"], (-0.28, -0.25, -0.01), (0.28, 0.14, 0.07), "sole", "foot", 800, hs=0.8, ao="body")
+        if detail:
+            vol("laces", F["laces"], (-0.25, -0.18, 0.05), (0.25, 0.04, 0.17), "shoe", "foot", 480, hs=0.5)
             for name, f, p in buttons():
-                add(name, bl.volume(name, f, p - 0.03, p + 0.03, 0.0015, tris=T(140)), "button", "torso" if "cargo" not in name else "cargo", gloss=True)
+                add(name, bl.volume(name, f, p - 0.03, p + 0.03, 0.0015, tris=T(80)), "button", "torso" if "cargo" not in name else "cargo", gloss=True)
     return parts
 
 
@@ -589,13 +670,13 @@ def buttons():
         R = sdf.frame(z=n, x=(1, 0, 0) if abs(n[0]) < 0.9 else (0, 1, 0))
         out.append((name, ellipsoid(p + n * lift, (r, r, 0.0062), R, power=2.6), p + n * lift))
     for i, z in enumerate((0.992, 0.899, 0.804, 0.707)):
-        disc("button.%d" % i, grow(core, 0.0042), (0.0, 0.0, z), (0, -1, 0), 0.0150, 0.0030)
+        disc("button.%d" % i, grow(core, 0.0050), (0.0, 0.0, z), (0, -1, 0), 0.0150, 0.0030)
     for sx, tag in ((1, "L"), (-1, "R")):
-        disc("button.p" + tag, grow(core, 0.0090), (sx * POCKET[0], 0.0, FLAP[0] - 0.004), (0, -1, 0), 0.0120, 0.0028)
+        disc("button.p" + tag, grow(core, 0.0110), (sx * POCKET[0], 0.0, FLAP[0] - 0.004), (0, -1, 0), 0.0120, 0.0028)
     base, _leg = shorts_base()
     n, _t = cargo_frame()
     c = np.array([SHORT_LEG[1][0][0], SHORT_LEG[1][0][1], 0.532])
-    disc("button.cargo", grow(base, 0.0085), c, n, 0.0110, 0.0028)
+    disc("button.cargo", grow(base, 0.0105), c, n, 0.0110, 0.0028)
     return out
 
 
@@ -675,7 +756,7 @@ def occluders():
     F = fields()
     mn = lambda *keys: (lambda P: np.minimum.reduce([F[k](P) for k in keys]))
     ground = lambda P: P[:, 2].astype(F32)
-    lower = mn("shirt", "chest", "shorts", "legs", "socks", "shoes", "soles", "neck")
+    lower = mn("shirt", "trim", "chest", "shorts", "legs", "socks", "shoes", "soles", "neck")
     return {
         "head": mn("skin", "hair", "ears", "neck", "shirt"),
         "body": lambda P: np.minimum(lower(P), ground(P)),

@@ -140,6 +140,12 @@ class Car:
     # finishing --------------------------------------------------------------------
     def bake(self, samples=20):
         casters = [p for p in self.parts if p.cast and p.mat != "glass"]
+        tally = {}
+        for p in self.parts:
+            tally[p.name] = tally.get(p.name, 0) + p.ntri
+        print("triangles by part:", sorted(tally.items(), key=lambda kv: -kv[1])[:24])
+        ext = sorted(((float(-p.co[:, 1].max()), float(-p.co[:, 1].min()), p.name) for p in self.parts), key=lambda e: e[0])
+        print("rear-most parts:", [(n, round(a, 3)) for a, b, n in ext[:3]], " front-most:", [(n, round(b, 3)) for a, b, n in sorted(ext, key=lambda e: -e[1])[:3]])
         n = K.bake_ao([p for p in self.parts if p.ao], casters, samples=samples)
         print("AO baked on %d vertices" % n)
 
@@ -264,13 +270,13 @@ def steering_wheel(rim_col, hub_col, spoke_col=None, R=WHEEL_R, r=0.021, column=
     """Chunky toy wheel round the origin, column along +X (away from the driver). Three spokes."""
     spoke_col = spoke_col or rim_col
     parts = []
-    parts.append(K.torus(R, r, segs=36, rsegs=10, name="sw_rim").paint(rim_col))
+    parts.append(K.torus(R, r, segs=28, rsegs=8, name="sw_rim").paint(rim_col))
     for ang in (90.0, 210.0, 330.0):
         a = math.radians(ang)
         d = np.array((0.0, math.cos(a), math.sin(a)))
         parts.append(K.tube([d * 0.02 + (0.012, 0, 0), d * (R * 0.55) + (0.008, 0, 0), d * (R - 0.004)], r=[0.017, 0.015, 0.016],
-                            segs=8, m=3, name="sw_spoke").paint(spoke_col))
-    parts.append(hub_disc(0.045, 0.0, bulge=0.022, segs=20, name="sw_hub").scaled((-1, 1, 1)).paint(hub_col))
+                            segs=6, m=2, name="sw_spoke").paint(spoke_col))
+    parts.append(hub_disc(0.045, 0.0, bulge=0.022, segs=16, steps=4, name="sw_hub").scaled((-1, 1, 1)).paint(hub_col))
     parts.append(K.tube([(0.0, 0, 0), (column, 0, 0)], r=0.026, segs=12, name="sw_column", caps=False).paint(column_col or spoke_col))
     for p in parts:
         p.mat = "matte"
