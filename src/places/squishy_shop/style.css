@@ -1,0 +1,100 @@
+.pl-squishy_shop { position: absolute; inset: 0; pointer-events: none; font-family: var(--font); color: var(--ink); }
+.pl-squishy_shop [hidden] { display: none !important; }
+.pl-squishy_shop button { pointer-events: auto; border: none; cursor: pointer; font-family: inherit; touch-action: none; }
+
+.pl-squishy_shop-go {
+  position: absolute;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18em;
+  color: #fff;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 0 rgba(150, 40, 80, 0.45);
+  background: linear-gradient(#ffd34d, #ffa726);
+  box-shadow: 0 calc(var(--u) * 0.8) 0 #d9801a, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(74, 47, 60, 0.3);
+}
+.pl-squishy_shop-go svg { width: 1.1em; height: 1.1em; }
+.pl-squishy_shop-go.price { background: linear-gradient(#9fe0ff, #52b8e8); box-shadow: 0 calc(var(--u) * 0.8) 0 #2f8fbd, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(74, 47, 60, 0.3); text-shadow: 0 2px 0 rgba(20, 90, 120, 0.4); }
+.pl-squishy_shop-go.no { filter: grayscale(0.7); opacity: 0.75; }
+.pl-squishy_shop-go.free { animation: pl-squishy_shop-pulse 1.3s ease-in-out infinite; }
+.pl-squishy_shop-go.shake { animation: pl-squishy_shop-shake 0.35s; }
+.pl-squishy_shop-go.busy { opacity: 0; pointer-events: none; }
+@keyframes pl-squishy_shop-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes pl-squishy_shop-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6%); } 75% { transform: translateX(6%); } }
+
+.pl-squishy_shop-leave {
+  position: absolute;
+  right: max(calc(var(--u) * 2), var(--safe-r));
+  top: max(calc(var(--u) * 1.6), var(--safe-t));
+  height: calc(var(--u) * 8);
+  padding: 0 calc(var(--u) * 2.8) 0 calc(var(--u) * 2);
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1);
+  background: linear-gradient(#ffffff, #f1e6ff);
+  color: #6a4fb0;
+  font-weight: 800;
+  font-size: calc(var(--u) * 3.8);
+  box-shadow: 0 calc(var(--u) * 0.7) 0 #b9a6e6, 0 calc(var(--u) * 1.2) calc(var(--u) * 2) rgba(74, 47, 60, 0.25);
+}
+.pl-squishy_shop-leave i { font-style: normal; font-size: calc(var(--u) * 4.6); line-height: 1; }
+
+.pl-squishy_shop-done {
+  position: absolute;
+  right: max(calc(var(--u) * 3), var(--safe-r));
+  bottom: max(calc(var(--u) * 3), calc(var(--safe-b) + var(--u)));
+  height: calc(var(--u) * 11);
+  padding: 0 calc(var(--u) * 4) 0 calc(var(--u) * 3);
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.2);
+  background: linear-gradient(#9be88f, #4fc26a);
+  color: #fff;
+  font-weight: 900;
+  font-size: calc(var(--u) * 5);
+  text-shadow: 0 2px 0 rgba(20, 100, 50, 0.45);
+  box-shadow: 0 calc(var(--u) * 0.8) 0 #2f9a4a, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(30, 70, 40, 0.3);
+}
+.pl-squishy_shop-done svg { width: calc(var(--u) * 5.6); height: calc(var(--u) * 5.6); }
+
+.pl-squishy_shop-count {
+  position: absolute;
+  left: 50%;
+  top: max(calc(var(--u) * 1.6), var(--safe-t));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.8);
+  padding: calc(var(--u) * 0.9) calc(var(--u) * 2.4);
+  border-radius: 999px;
+  background: rgba(255, 248, 238, 0.95);
+  box-shadow: 0 calc(var(--u) * 0.4) 0 rgba(74, 47, 60, 0.18);
+  font-weight: 900;
+  font-size: calc(var(--u) * 4.2);
+  line-height: 1;
+}
+.pl-squishy_shop-count i { font-style: normal; font-size: calc(var(--u) * 4.4); }
+
+.pl-squishy_shop-banner {
+  position: absolute;
+  left: max(calc(var(--u) * 2.5), var(--safe-l));
+  bottom: max(calc(var(--u) * 3), calc(var(--safe-b) + var(--u)));
+  white-space: nowrap;
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--u) * 1.6);
+  padding: calc(var(--u) * 1.2) calc(var(--u) * 3.2);
+  border-radius: 999px;
+  background: rgba(255, 252, 244, 0.96);
+  box-shadow: 0 calc(var(--u) * 0.6) 0 rgba(74, 47, 60, 0.18), 0 calc(var(--u) * 1.2) calc(var(--u) * 2) rgba(74, 47, 60, 0.18);
+  animation: pl-squishy_shop-pop 0.5s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.pl-squishy_shop-banner i { font-style: normal; font-weight: 900; font-size: calc(var(--u) * 5); color: #ff6f91; }
+.pl-squishy_shop-banner i.again { color: #3aa0d8; }
+.pl-squishy_shop-banner b { font-weight: 800; font-size: calc(var(--u) * 4.2); }
+@keyframes pl-squishy_shop-pop { 0% { transform: scale(0.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }

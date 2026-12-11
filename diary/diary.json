@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-11T07:37:40Z",
+ "updated": "2026-12-11T14:49:13Z",
  "streams": [
   {
    "id": "plan",
@@ -1378,10 +1378,109 @@
      "caption": "Parked at the dojo"
     }
    ]
+  },
+  {
+   "n": 38,
+   "at": "2026-12-11T14:49:13Z",
+   "stream": "plan",
+   "kind": "decision",
+   "title": "A new way of working: Fable directs, smaller helpers build",
+   "text": [
+    "From here the main session only plans, writes the briefs and checks the results. The building is done by Sonnet and Haiku helpers (Opus for the hardest jobs), at most three at a time, using the efficient-orchestrator skill you pointed to. Rigging and animation are paused until your rigged files arrive, including the punches and kicks for martial arts.",
+    "Your play-test notes are written down for later: design for portrait, make the cleaning tasks fun, and never leave a thing to tap off the screen."
+   ]
+  },
+  {
+   "n": 39,
+   "at": "2026-12-11T14:49:13Z",
+   "stream": "town",
+   "kind": "screenshot",
+   "title": "The squishy shop opens",
+   "text": [
+    "Inside the shop: a surprise machine with one free go a day, a shelf for all 24 squishies (the ones she does not have yet show as soft shapes), and any squishy she owns can be picked up and squeezed. It flattens under her finger and wobbles back. After two repeats the machine gives her one she is missing, so the shelf always fills.",
+    "Built by a Sonnet helper; 23 checks pass. Still to come: the 24 squishies as proper models, a daily sale shelf, ribbons for finished families."
+   ],
+   "images": [
+    {
+     "src": "img/039-the-squishy-shop-opens-1.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "The shop: machine and shelf",
+     "lapse": "game"
+    },
+    {
+     "src": "img/039-the-squishy-shop-opens-2.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "A capsule pops"
+    },
+    {
+     "src": "img/039-the-squishy-shop-opens-3.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "Squeezing the Glitter Ball"
+    },
+    {
+     "src": "img/039-the-squishy-shop-opens-4.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "The shelf with a few collected"
+    }
+   ]
+  },
+  {
+   "n": 40,
+   "at": "2026-12-11T14:49:13Z",
+   "stream": "town",
+   "kind": "screenshot",
+   "title": "School: a first lesson",
+   "text": [
+    "Going in at the school starts a short lesson of six questions: reading, math and a little story, all 2nd grade. Big buttons, no timer, a gentle hint after a wrong answer, and one to three stars at the end. Then she comes home in the evening light with her stars.",
+    "Built by a Sonnet helper; 23 checks pass, and a new play-through test drives from home to the squishy shop, to school and home again. The teacher and classmates are stand-in figures until their concept sheets arrive. Picture questions (clocks, coins) and recess come next."
+   ],
+   "images": [
+    {
+     "src": "img/040-school-a-first-lesson-1.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "A reading question",
+     "lapse": "game"
+    },
+    {
+     "src": "img/040-school-a-first-lesson-2.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "A math question"
+    },
+    {
+     "src": "img/040-school-a-first-lesson-3.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "A hint after a wrong answer"
+    },
+    {
+     "src": "img/040-school-a-first-lesson-4.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "A story question"
+    },
+    {
+     "src": "img/040-school-a-first-lesson-5.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "Stars at the end"
+    },
+    {
+     "src": "img/040-school-a-first-lesson-6.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "Home in the evening with six stars"
+    }
+   ]
   }
  ],
  "play": {
   "url": "https://little-town-arianna.vercel.app/",
-  "note": "Opens the game. Turn the phone sideways. Arianna's real model is in; go out by the front door or the garage to drive around town."
+  "note": "Opens the game. Turn the phone sideways. Go out by the front door or the garage, pick a car, and drive to the squishy shop or the school to go inside. Tennis, the dojo and the park have nothing inside yet."
  }
 }
