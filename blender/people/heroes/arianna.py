@@ -64,8 +64,8 @@ def hairline(table):
 def skull():
     cranium = ellipsoid((0, 0.015, 0.990), (0.156, 0.186, 0.176))
     jaw = ellipsoid((0, -0.022, 0.893), (0.128, 0.160, 0.100))
-    cheeks = mirror_x(ellipsoid((0.078, -0.074, 0.890), (0.066, 0.092, 0.070)))
-    under = ellipsoid((0, -0.045, 0.866), (0.096, 0.122, 0.066), power=2.4)
+    cheeks = mirror_x(ellipsoid((0.081, -0.079, 0.889), (0.068, 0.094, 0.072)))
+    under = ellipsoid((0, -0.050, 0.861), (0.098, 0.124, 0.062), power=2.4)
     return union(cranium, jaw, cheeks, under, k=0.05)
 
 
@@ -88,7 +88,7 @@ def neck():
 
 def dome():
     back = ellipsoid((-0.003, 0.074, 0.992), (0.199, 0.192, 0.212))
-    front = ellipsoid((-0.022, 0.000, 0.992), (0.184, 0.183, 0.206))
+    front = ellipsoid((-0.022, 0.000, 0.992), (0.184, 0.178, 0.206))
     return union(back, front, k=0.03)
 
 
@@ -139,10 +139,10 @@ def groove(f, pts, r=0.006, lift=0.003, k=0.006, fade=2):
 
 BAND = [(80, 58, 0.046, 0.034, 0.004),
         (44, 52, 0.056, 0.036, 0.010),
-        (0, 39, 0.060, 0.040, 0.016),
-        (-44, 18.5, 0.058, 0.042, 0.018),
-        (-76, 3.5, 0.060, 0.043, 0.017),
-        (-102, -8, 0.048, 0.037, 0.013),
+        (0, 48, 0.050, 0.035, 0.009),
+        (-44, 31, 0.049, 0.036, 0.011),
+        (-76, 7, 0.056, 0.038, 0.013),
+        (-102, -7, 0.047, 0.036, 0.012),
         (-124, -13, 0.030, 0.030, 0.012),
         (-143, -22, 0.020, 0.024, 0.006)]
 LEFT = [(72, 68, 0.050, 0.034, 0.004),
@@ -154,12 +154,12 @@ LEFT = [(72, 68, 0.050, 0.034, 0.004),
 def hair_main():
     d = _DOME
     line = hairline([(180, -47), (150, -46), (125, -40), (106, -14), (96, -7), (88, -10), (80, -22), (64, -27), (55, -22),
-                     (47, -4), (40, 14), (29, 30), (15, 42), (0, 34), (-30, 22), (-52, 8), (-62, -6), (-80, -6), (-93, -8),
+                     (47, -4), (40, 14), (29, 30), (15, 44), (0, 43), (-30, 34), (-52, 18), (-62, 4), (-80, -6), (-93, -8),
                      (-106, -14), (-125, -40), (-150, -46)])
     cap = lambda P: smax(d(P), line(P), 0.018)
     # the swoop: from the part on her left, across the forehead, round her right temple,
     # then sloping down behind her right ear to a tapered end
-    band = pillow(BAND, power=2.7)
+    band = pillow(BAND, power=2.3)
     # her left side: a pillow from the part down to the ear, and the lock in front of the ear
     left = pillow(LEFT)
     lock_l = sweep([((0.158, -0.050, 0.965), 0.019, 0.013),
@@ -209,9 +209,12 @@ def ponytail():
     return tail
 
 
-EYE = {"c": (0.0765, 0.9435), "white_r": (0.0365, 0.0330), "iris_off": (-0.0110, 0.0), "iris_r": (0.0255, 0.0305),
-       "pupil_r": (0.0210, 0.0260), "pupil_dz": 0.0, "shine_off": (0.0080, 0.0115), "shine_r": 0.0064,
-       "lash_grow": 0.0078, "lash_drop": 0.0012, "lash_side": 0.012, "iris": bl.lin("#55270F")}
+# Tuned for the game camera (about 50 degrees down): tall eyes, little white, irises nearly centred, a thin
+# even lash line, one big highlight on the viewer's upper left and a small one lower right.
+EYE = {"c": (0.0765, 0.9445), "white_r": (0.0355, 0.0365), "iris_off": (-0.0040, 0.0), "iris_r": (0.0285, 0.0335),
+       "pupil_r": (0.0238, 0.0286), "pupil_dz": 0.0, "shine_off": (-0.0085, 0.0120), "shine_r": 0.0086,
+       "shine2_r": 0.0037, "shine2_off": (0.0100, -0.0120),
+       "lash_grow": 0.0060, "lash_drop": 0.0010, "lash_side": 0.0, "lash_in": 0.75, "eye_tilt": 0.14, "iris": bl.lin("#55270F")}
 
 
 def face_parts(skin, h=0.0009):
@@ -221,10 +224,10 @@ def face_parts(skin, h=0.0009):
         out += common.eye_parts(skin, side, EYE["c"], EYE, h)
         sx = side
         tag = "L" if side > 0 else "R"
-        b = common.brow("brow." + tag, skin, [(0.055 * sx, 1.024), (0.072 * sx, 1.0315), (0.093 * sx, 1.025), (0.111 * sx, 1.005)],
-                        [0.0080, 0.0090, 0.0076, 0.0034])
+        b = common.brow("brow." + tag, skin, [(0.050 * sx, 1.038), (0.063 * sx, 1.0415), (0.077 * sx, 1.038), (0.090 * sx, 1.0275)],
+                        [0.0064, 0.0076, 0.0068, 0.0038])
         out.append(("brow." + tag, b, COL["brow"], False))
-    m = common.mouth("mouth", skin, 0.004, 0.864, 0.046, 0.0195, r=0.0034)
+    m = common.mouth("mouth", skin, 0.004, 0.861, 0.054, 0.0215, r=0.0042)
     out.append(("mouth", m, COL["mouth"], False))
     return out
 
@@ -480,7 +483,7 @@ def build_parts(h=H_FINAL, only=None, lod=1.0):
     add("head", head, "face", "head", ao="face")
     add("ears", bl.volume("ears", F["ears"], (-0.24, -0.05, 0.80), (0.24, 0.12, 0.96), h * 0.6, tris=T(800)), "skin", "head", ao="head")
     add("neck", bl.volume("neck", F["neck"], (-0.07, -0.12, 0.66), (0.07, 0.06, 0.86), h, tris=T(220)), "skin", "neck", ao="head")
-    add("hair", bl.volume("hair", F["hair"], (-0.28, -0.27, 0.72), (0.25, 0.30, 1.24), h, tris=T(8600)), "hair", "head", ao="head")
+    add("hair", bl.volume("hair", F["hair"], (-0.28, -0.27, 0.72), (0.25, 0.30, 1.24), h, tris=T(7950)), "hair", "head", ao="head")
     add("ponytail", bl.volume("ponytail", F["ponytail"], (-0.11, 0.05, 0.57), (0.15, 0.32, 0.90), h, tris=T(1700)), "hair", "pony", ao="head")
     for name, ob, _col, gloss in face_parts(skin):
         add(name, ob, FACE_PAINT[name.split(".")[0]], "eye" if name.startswith("eye") else "head", gloss=gloss)

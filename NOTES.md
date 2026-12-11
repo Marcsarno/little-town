@@ -91,3 +91,30 @@ time, in priority order (Arianna, Marc, Yola, Lilah, the engine, town driving fi
 next one in the queue is resumed when one reports. All stopped helpers keep their work on
 disk and are resumed with SendMessage, never restarted from scratch. The boss's private list
 of helper ids and the queue is in the session scratch file AGENTS.txt.
+
+## State on Dec 11, 2026 (04:30 UTC)
+Accepted and in the game (boss ran `npm run typecheck`, `npm run build`, `node tools/test.mjs`
+14/14, `node tools/tests/town.mjs --dist dist` 24/24):
+- **People from the sheets:** `arianna` (polished for the game camera), `lilah`, `dad` (Marc),
+  `mom` (Yola). All four share the skeleton and ten clips. Family picture as the game draws
+  them: `art/review/people/family_gamecam.png`.
+- **Chin-up:** `src/game/actor.ts` tips every person's `head` bone 15 degrees chin-up after the
+  clip is applied (not Baxter or Gumdrop, not in `sleep`), because the camera looks down from
+  50 degrees and a level head hides the face. Model helpers check with
+  `gameshot.mjs --cam game --headpitch 15`.
+- **Day loop (engine round 4):** doors and the garage lead to the town (`src/game/router.ts`),
+  `leave({stars,next})` banks stars and brings her home at the matching door, evening light and
+  Good night after an outing, an outing row on the jobs card. Player speed has floors (walk 1.0,
+  run 2.4 m/s) because the short-legged clips report 0.43 / 1.32 m/s.
+- **Town model round 1:** `public/models/town.glb/.json` (423k triangles, 15 MB), used by the
+  town place. Kid cars are still placeholders.
+Open list (the queue, a few helpers at a time since the user's "slow down" on Dec 10):
+1. Running: kid cars, Djadju, Babcia (Fable), town round 2 (south-block buildings turned to
+   face south so the camera sees fronts and doors; under 300k triangles and 10 MB).
+2. Then: Harper, Kayla, Chris (Fable); brows polish for Lilah and Yola (they look a little
+   stern from above; Yola also has mitten hands and feet that dip 7 mm when walking);
+   Arianna's dark edge at the trouser cuff.
+3. Then: engine round 5 (Mom, Dad and Lilah living in the house; real cars), the four places'
+   code (school, dojo, tennis, squishy shop; half written in `src/places/`), their interior
+   models, the 24 squishies, music, icons.
+4. Not started: outfits, room decorating, GLB size cuts for phones (house 14 MB).

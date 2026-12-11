@@ -23,3 +23,7 @@ hedge line, hills trees) · sidecar.py (town.json + checks) · review.py · over
 - Dec 10: pass 1 (roads, kerbs, sidewalks, crossings, massing) -> art/review/town/overview_pass1.png; checks pass.
 - Dec 10: the car radius in the checks is now 0.8 (the driving code's); added a straight park->door walk check,
   `areas` (park green) and pickup `kind`. Home door point moved to (-29.825, -8.2), in front of the porch posts.
+- Dec 10: all blocks built (nw home+neighbours, ne park+tennis, sw dojo+shops, se school+bus bay+playground, edge lamps/palms/hedge/hills); test build ALL CHECKS PASS at 451k tris -> trimmed edge; first full AO build started.
+- Dec 10: first AO build 435k tris / 23.5 MB, checks pass. Fixes: dojo signs (a duplicated roof board went black under baked AO; the front board sat under the eave), garage wreath, fewer hill trees, lighter lamps and kerbs; GLB post-pass stores colours as 8-bit and normals as 8-bit (KHR_mesh_quantization) -> ~15 MB.
+- Dec 10: final build: 423k tris, 39 draw calls (10 meshes x materials), 14.9 MB, ALL CHECKS PASS; three.js GLTFLoader parses it (KHR_mesh_quantization).
+- Dec 11 (round 2): the south row now faces SOUTH onto South road (fronts z 25.4, doors z 26.0, parking z 33.25, yaw 0); Main side of the south blocks has trees, palms, low hedges, the playground and bus bay. Lighter: faces the north-looking camera never sees are culled after AO (--no-cull keeps them), 20-tri bulbs, 3-clump trees, 22 hill trees, 2 m lawn cells, lighter window bevels. New drive_*.png renders from the driving camera (52 deg, 18 m, fov 32).

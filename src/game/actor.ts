@@ -21,6 +21,11 @@ interface Move {
   stuck: number;
 }
 
+/** How far people tip their chin up (radians): from 50 degrees above, a level head hides the face. */
+const CHIN_UP = THREE.MathUtils.degToRad(15);
+/** Characters whose head stays as animated. */
+const NO_CHIN_UP: Record<string, true> = { baxter: true, gumdrop: true };
+
 export class Actor {
   readonly object = new THREE.Group();
   yaw = 0;
@@ -30,10 +35,15 @@ export class Actor {
   private move: Move | null = null;
   /** Speed the actor is moving at (set by locomote). */
   speed = 0;
+  /** The head bone of a person, tipped chin-up a little so the face shows from the high camera. */
+  private head: THREE.Object3D | null = null;
+  private headRest = new THREE.Quaternion();
+  private headTipped = false;
 
   private constructor(readonly name: string, readonly model: THREE.Object3D, private anim: Animator, readonly sidecar: Sidecar) {
     this.object.name = 'actor_' + name;
     this.object.add(model);
+    if (!(name in NO_CHIN_UP)) this.head = model.getObjectByName('head') ?? null;
     this.play('idle');
   }
 
@@ -51,7 +61,7 @@ export class Actor {
           clips[clip].speed = Math.abs(info.speed) || defaults[clip]?.speed;
         }
       }
-      const a = new Actor(name, model, new MixerAnimator(model, asset.animations), { height: asset.sidecar?.height ?? height, clips });
+      const a = new Actor(name, model, new MixerAnimator(model, asset.animations), { height: asset.sidecar?.height ?? height, clips, seat_height: asset.sidecar?.seat_height });
       const missing = Object.keys(defaults).filter((c) => !a.anim.has(c));
       if (missing.length) console.warn(`[art] ${name}.glb has no clip(s): ${missing.join(', ')}`);
       return a;
@@ -177,7 +187,15 @@ export class Actor {
       s.resolve();
       if (this.speed < 0.05) this.play(this.restClip());
     }
+    // Put the head back as the clip left it (a clip without a head track would otherwise keep
+    // adding the tip), play the clip, then tip the chin up for the camera that looks down at her.
+    if (this.head && this.headTipped) this.head.quaternion.copy(this.headRest);
     this.anim.update(dt);
+    if (this.head) {
+      this.headRest.copy(this.head.quaternion);
+      this.headTipped = this.anim.current !== 'sleep';
+      if (this.headTipped) this.head.rotateX(-CHIN_UP);
+    }
     this.object.rotation.y = this.yaw;
   }
 

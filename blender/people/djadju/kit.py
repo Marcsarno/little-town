@@ -74,6 +74,10 @@ def groove(f, pts, r=0.006, lift=0.003, k=0.006, fade=2, up=(0, 0, 1), project=T
         P = P + g * lift
     n = len(P)
     rad = [r * min(1.0, (min(i, n - 1 - i) + 0.35) / fade) if fade else r for i in range(n)]
+    # a round tube: any `up` works as long as it is not along the line
+    t = sdf.norm(P[-1] - P[0])
+    if abs(float(np.dot(t, sdf.norm(up)))) > 0.8:
+        up = sdf._any_perp(t)
     tube = sweep([(p, q, q) for p, q in zip(P, rad)], up=up, m=2, cap=1.0)
     return cut(f, tube, k=k)
 
@@ -83,6 +87,9 @@ def ridge(f, pts, r=0.005, sink=0.002, k=0.004, up=(0, 0, 1)):
     P = sdf.project(f, np.asarray(pts, F), iters=6).astype(np.float64)
     g = sdf.gradient(f, P.astype(F)).astype(np.float64)
     P = P - g * sink
+    t = sdf.norm(P[-1] - P[0])
+    if abs(float(np.dot(t, sdf.norm(up)))) > 0.8:
+        up = sdf._any_perp(t)
     tube = sweep([(p, r, r) for p in P], up=up, m=2, cap=1.0)
     return union(f, tube, k=k)
 
@@ -309,7 +316,7 @@ def _hemisphere(n):
     return np.array(out)
 
 
-def bake_ao(parts, dist=0.16, rays=40, strength=1.25, floor=0.50, smooth_iters=3):
+def bake_ao(parts, dist=0.16, rays=40, strength=1.0, floor=0.58, smooth_iters=3):
     """Soft occlusion per vertex for every part -> {part name: array of factors 0..1}.
     Parts in different motion groups (an arm against the body) never darken each other,
     so the baked shading stays right in every pose."""

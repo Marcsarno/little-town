@@ -286,7 +286,7 @@ export const swing: Activity = {
       seat.rotation.x = r0 + a;
       if (seated) {
         const p = sitPoint();
-        actor.object.position.set(p.x, p.y - 0.42, p.z);
+        actor.object.position.set(p.x, p.y - (actor.sidecar.seat_height ?? 0.42), p.z);
         actor.object.rotation.order = 'YXZ';
         actor.yaw = faceYaw;
         actor.object.rotation.x = a;

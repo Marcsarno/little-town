@@ -30,6 +30,9 @@ def main():
     sc = bpy.context.scene
     meshes = [o for o in sc.objects if o.type == "MESH"]
     for o in meshes:
+        if not o.data.color_attributes:      # the importer's bone-shape helper, not part of the model
+            o.hide_render = True
+            continue
         name = o.data.color_attributes[0].name
         for slot in o.material_slots:
             nt = slot.material.node_tree
@@ -44,14 +47,14 @@ def main():
     arm = next(o for o in sc.objects if o.type == "ARMATURE")
     clip = arg("--clip")
     if clip:
-        act = bpy.data.actions[clip]
+        act = bpy.data.actions.get(clip) or bpy.data.actions[clip + "_" + arm.name]
         arm.animation_data_create()
         arm.animation_data.action = act
         f0, f1 = act.frame_range
         sc.frame_set(int(round(f0 + (f1 - f0) * float(arg("--at", "0.25")))))
     else:
         if arm.animation_data:
-            arm.animation_data.action = bpy.data.actions.get("idle")
+            arm.animation_data.action = bpy.data.actions.get("idle") or bpy.data.actions.get("idle_" + arm.name)
         sc.frame_set(0)
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
@@ -84,7 +87,7 @@ def main():
     tilt = math.radians(50)
     target = Vector((0, 0, 0.75))
     out = []
-    for tag, dist, lens, size in (("big", 5.0, 70, (560, 640)), ("small", 5.0, 70, (112, 128))):
+    for tag, dist, lens, size in (("big", 5.0, 70, (560, 640)), ("small", 5.0, 70, (176, 200))):
         cam.location = target + Vector((0, -math.cos(tilt), math.sin(tilt))) * dist
         cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
         cam.data.lens = lens
@@ -96,11 +99,11 @@ def main():
     code = (
         "from PIL import Image, ImageDraw, ImageFont\n"
         "a = Image.open(%r).convert('RGB'); b = Image.open(%r).convert('RGB')\n"
-        "im = Image.new('RGB', (a.width + 260, a.height + 40), (252, 238, 228))\n"
-        "im.paste(a, (0, 40)); im.paste(b, (a.width + 20, 40)); im.paste(b.resize((b.width * 2, b.height * 2), Image.NEAREST), (a.width + 20, 200))\n"
+        "im = Image.new('RGB', (a.width + 392, max(a.height + 40, 700)), (252, 238, 228))\n"
+        "im.paste(a, (0, 40)); im.paste(b, (a.width + 20, 40)); im.paste(b.resize((b.width * 2, b.height * 2), Image.NEAREST), (a.width + 20, 280))\n"
         "d = ImageDraw.Draw(im); f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 16)\n"
         "d.text((10, 10), %r, fill=(110, 40, 60), font=f)\n"
-        "d.text((a.width + 20, 172), 'x1 and x2', fill=(110, 40, 60), font=f)\n"
+        "d.text((a.width + 20, 250), 'about 100 px tall, x1 and x2', fill=(110, 40, 60), font=f)\n"
         "im.save(%r)\n" % (out[0], out[1], "%s: game camera (front, 50 degrees down, 5 m), exported GLB; right: as small as in play" % who, dst))
     subprocess.run(["python3", "-c", code], check=True)
     print("WROTE", dst)

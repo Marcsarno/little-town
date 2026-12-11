@@ -4,7 +4,7 @@
 //
 //   node blender/people/heroes/gameshot.mjs OUT.png --model public/models/arianna.glb[@x,z,turnDeg] [--model ...]
 //        [--cam game|close|front|side|back|q] [--size 844x390] [--scale 2] [--ppm 416] [--floorpx 20]
-//        [--clip walk --t 0.25] [--clear] [--zoom 1] [--sheet all|clip,clip [--at 0,0.2,0.4,0.6,0.8]]
+//        [--clip walk --t 0.25] [--clear] [--zoom 1] [--headpitch DEG] [--tele K] [--look Y] [--sheet all|clip,clip [--at 0,0.2,0.4,0.6,0.8]]
 //
 // front/side/back/q are framed like the concept sheet (ppm pixels per metre, floor floorpx above the
 // bottom edge) on a transparent background, so compare.py can lay them beside the sheet.
@@ -33,6 +33,9 @@ const cfg = {
   models, cam, W, H, ppm: Number(opt('--ppm', 416)), floorpx: Number(opt('--floorpx', 20)),
   clip: opt('--clip', null), t: Number(opt('--t', 0)), zoom: Number(opt('--zoom', 1)),
   clear: args.includes('--clear') || ['front', 'side', 'back', 'q'].includes(cam),
+  // --headpitch DEG: chin-up turn added on the head bone after the clip pose (the engine's constant offset)
+  // --tele K: narrow the lens K times from the same camera place (a true crop of the game view); --look Y: aim height
+  noshadow: args.includes('--noshadow'), headpitch: Number(opt('--headpitch', 0)), tele: Number(opt('--tele', 1)), look: opt('--look', null),
 };
 
 const PAGE = `<!doctype html><html><head><meta charset="utf-8">
@@ -56,7 +59,7 @@ if (!cfg.clear) scene.background = new THREE.Color(0xf3e2d4);
 else renderer.setClearColor(0x000000, 0);
 const hemi = new THREE.HemisphereLight(0xfff6ee, 0xb0968a, 1.6);
 const sun = new THREE.DirectionalLight(0xfff2e2, 2.2);
-sun.castShadow = true;
+sun.castShadow = !cfg.noshadow;   // --noshadow: to tell shadow-map artefacts from the model's own shading
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
 const c = sun.shadow.camera; c.left = -8; c.right = 8; c.top = 8; c.bottom = -8; c.near = 0.5; c.far = 40; c.updateProjectionMatrix();
@@ -85,13 +88,22 @@ for (const m of cfg.models) {
   holder.rotation.y = THREE.MathUtils.degToRad(m.turn + viewTurn);
   scene.add(holder);
   const mixer = new THREE.AnimationMixer(gltf.scene);
+  const headBone = gltf.scene.getObjectByName('head');
+  let headSaved = null;
+  const tip = () => {
+    if (!headBone || !cfg.headpitch) return;
+    headSaved = headBone.quaternion.clone();
+    headBone.rotateX(-THREE.MathUtils.degToRad(cfg.headpitch));   // glTF: +Z is her front, so -X turn lifts the chin
+  };
   posers.push((name, t) => {
+    if (headSaved) { headBone.quaternion.copy(headSaved); headSaved = null; }
     mixer.stopAllAction();
-    if (!name) return;
+    if (!name) { tip(); return; }
     const clip = gltf.animations.find((a) => a.name === name);
     if (!clip) throw new Error('no clip ' + name + ' in ' + m.url + ': ' + gltf.animations.map((a) => a.name));
     mixer.clipAction(clip).play();
     mixer.setTime(t * clip.duration);
+    tip();
   });
   posers[posers.length - 1](cfg.clip, cfg.t);
   scene.updateMatrixWorld(true);
@@ -102,14 +114,15 @@ let camera;
 if (cfg.cam === 'game' || cfg.cam === 'close') {
   const close = cfg.cam === 'close';
   const fov = 24, pitch = THREE.MathUtils.degToRad(close ? 18 : 50);
-  camera = new THREE.PerspectiveCamera(fov, cfg.W / cfg.H, 1, 120);
   const half = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+  camera = new THREE.PerspectiveCamera(THREE.MathUtils.radToDeg(2 * Math.atan(half / cfg.tele)), cfg.W / cfg.H, 1, 120);
   const viewH = close ? 1.75 : 3.9;
   const aspect = Math.max(1, camera.aspect);
   const byH = viewH / 2 / half, byW = (viewH * (19.5 / 9)) / 2 / (half * aspect);
   const dist = (close ? byH : Math.max(byH, Math.min(byW, byH * 1.35))) / cfg.zoom;
   const target = new THREE.Vector3(0, close ? 0.62 : 0.55, 0);
   camera.position.copy(target).addScaledVector(new THREE.Vector3(0, Math.sin(pitch), Math.cos(pitch)), dist);
+  if (cfg.look !== null) camera.position.y += Number(cfg.look) - target.y, target.y = Number(cfg.look);
   camera.lookAt(target);
 } else {
   const dist = 9, zc = (cfg.H / 2 - cfg.floorpx) / cfg.ppm;

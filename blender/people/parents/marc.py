@@ -31,7 +31,7 @@ COL = {
     "hair": bl.lin("#4C2B1A"), "beard": bl.lin("#553321"), "brow": bl.lin("#4A2814"),
     "jacket": bl.lin("#644C20"), "tee": bl.lin("#B69E94"), "trousers": bl.lin("#86512E"),
     "boot": bl.lin("#7A4D33"), "sole": bl.lin("#DFA872"), "button": bl.lin("#B98A55"), "mouth": bl.lin("#8A3A26"),
-    "white": bl.lin("#FBF1E6"), "iris": bl.lin("#5A3118"), "pupil": bl.lin("#1E0F09"), "lash": bl.lin("#2E1810"),
+    "white": bl.lin("#FBF1E6"), "iris": bl.lin("#4A2612"), "pupil": bl.lin("#1E0F09"), "lash": bl.lin("#2E1810"),
 }
 
 J = {
@@ -97,7 +97,7 @@ def skull():
 
 
 def head_skin():
-    nose = ellipsoid((0, -0.168, 1.412), (0.037, 0.036, 0.030))
+    nose = ellipsoid((0, -0.174, 1.410), (0.040, 0.040, 0.033))
     return union(skull(), nose, k=0.008)
 
 
@@ -135,9 +135,9 @@ def cap_crown(detail=True):
 
 
 def cap_strap():
-    d = grow(cap_dome(), -0.004)
+    d = grow(cap_dome(), -0.009)
     pts = []
-    for x in np.linspace(-0.074, 0.074, 9):
+    for x in np.linspace(-0.066, 0.066, 9):
         p, _ok = sdf.ray_surface(d, np.array([[x, 0.0, 1.414]]), np.array([[0.0, 1.0, 0.0]]), 0.3)
         pts.append(p[0])
     return sweep([(p, 0.0135, 0.0055) for p in pts], up=(0, 1, 0), m=3, cap=0.3, power=2.8)
@@ -147,8 +147,8 @@ def cap_brim():
     plan = lambda P: (((np.abs(P[:, 0] / 0.141) ** 3.2 + np.abs((P[:, 1] + 0.070) / 0.162) ** 3.2) ** (1 / 3.2) - 1.0) * 0.141).astype(np.float32)
 
     def sheet(P):
-        zb = 1.576 + 0.28 * (-P[:, 1] - 0.099) - 0.070 * np.abs(P[:, 0] / 0.135) ** 1.8
-        slope = np.sqrt(1.0 + 0.28 ** 2 + (0.070 * 1.8 / 0.135 * np.abs(P[:, 0] / 0.135) ** 0.8) ** 2)
+        zb = 1.576 + 0.28 * (-P[:, 1] - 0.099) - 0.056 * np.abs(P[:, 0] / 0.135) ** 1.8
+        slope = np.sqrt(1.0 + 0.28 ** 2 + (0.056 * 1.8 / 0.135 * np.abs(P[:, 0] / 0.135) ** 0.8) ** 2)
         return (np.abs(P[:, 2] - zb) / slope - 0.0095).astype(np.float32)
     inner = grow(cap_dome(), -0.007)
     f = lambda P: smax(smax(plan(P), sheet(P), 0.0065), -inner(P), 0.004)
@@ -174,8 +174,8 @@ def _az(P):
 
 def beard_region():
     """Where the beard grows: below the cheek line, in front of the ear, above the jaw's back edge."""
-    table = [(0, 1.386), (30, 1.378), (42, 1.374), (58, 1.376), (65, 1.384), (72, 1.404), (77, 1.436), (80, 1.475),
-             (83, 1.502), (90.5, 1.502), (93.5, 1.44), (97, 1.36), (104, 1.28)]
+    table = [(0, 1.358), (16, 1.358), (26, 1.362), (36, 1.371), (50, 1.380), (65, 1.388), (74, 1.396), (79, 1.410),
+             (81.5, 1.45), (83, 1.502), (90.5, 1.502), (93.5, 1.44), (97, 1.36), (104, 1.28)]
     az_t = [t[0] for t in table]
     z_t = [t[1] for t in table]
 
@@ -186,7 +186,7 @@ def beard_region():
 
 
 def mouth_window():
-    e = K.front_ellipse(0.0, 1.368, 0.052, 0.024, power=2.3)
+    e = K.front_ellipse(0.0, 1.366, 0.042, 0.020, power=2.3)
     return lambda P: np.maximum(np.maximum(e(P), (P[:, 2] - 1.372).astype(np.float32)), (P[:, 1] + 0.06).astype(np.float32))
 
 
@@ -202,7 +202,7 @@ def beard(detail=True):
     coat = lambda P: np.maximum(sk(P) - thick(P), -(sk(P) + 0.012)).astype(np.float32)
     region = beard_region()
     cheeks = lambda P: smax(coat(P), region(P), 0.008)
-    chin = ellipsoid((0, -0.092, 1.318), (0.118, 0.097, 0.081), power=2.2)
+    chin = ellipsoid((0, -0.092, 1.319), (0.109, 0.095, 0.078), power=2.2)
     chin = lambda P, c=chin: smax(c(P), region(P), 0.012)
     f = union(cheeks, chin, k=0.022)
     f = cut(f, mouth_window(), k=0.006)
@@ -224,8 +224,8 @@ def beard(detail=True):
     return f
 
 
-EYE = {"c": (0.0500, 1.459), "white_r": (0.0290, 0.0272), "white_power": 2.2, "iris_off": (-0.0030, -0.0010),
-       "iris_r": (0.0192, 0.0206), "pupil_r": (0.0104, 0.0112), "shine_off": (-0.0074, 0.0080), "shine_r": 0.0040,
+EYE = {"c": (0.0490, 1.452), "white_r": (0.0248, 0.0264), "white_power": 2.2, "iris_off": (-0.0016, -0.0010),
+       "iris_r": (0.0186, 0.0204), "pupil_r": (0.0114, 0.0124), "shine_off": (-0.0074, 0.0080), "shine_r": 0.0040,
        "shine2_off": (0.0068, -0.0070), "shine2_r": 0.0018, "lid": (0.0042, 0.0040), "lid_wide": 0.0018, "lid_from": -0.004}
 
 
@@ -235,10 +235,10 @@ def face_parts(skin, lod=1.0):
     for side in (1, -1):
         out += K.eye(skin, side, cfg, lod=lod)
         tag = "L" if side > 0 else "R"
-        b = K.line_decal("brow." + tag, skin, [(0.031 * side, 1.513), (0.050 * side, 1.5175), (0.071 * side, 1.515), (0.090 * side, 1.503), (0.099 * side, 1.490)],
+        b = K.line_decal("brow." + tag, skin, [(0.029 * side, 1.506), (0.048 * side, 1.5115), (0.069 * side, 1.509), (0.088 * side, 1.497), (0.097 * side, 1.484)],
                          [0.0098, 0.0116, 0.0112, 0.0088, 0.0050], thick=0.0050, tris=int(320 * lod) if lod else None)
         out.append(("brow." + tag, b, COL["brow"], False))
-    m = K.line_decal("mouth", skin, [(-0.036, 1.368), (-0.018, 1.360), (0.0, 1.3575), (0.018, 1.360), (0.036, 1.368)],
+    m = K.line_decal("mouth", skin, [(-0.030, 1.366), (-0.016, 1.3585), (0.0, 1.356), (0.016, 1.3585), (0.030, 1.366)],
                      [0.0028, 0.0036, 0.0038, 0.0036, 0.0028], thick=0.0012, tris=int(220 * lod) if lod else None)
     out.append(("mouth", m, COL["mouth"], False))
     return out
@@ -351,7 +351,7 @@ def tee():
 
 
 def sleeve_axis(t):
-    top = SHOULDER + V(0.012, 0.004, 0.017)
+    top = SHOULDER + V(0.010, 0.004, 0.009)
     bot = WRIST + V(0.0, -0.002, -0.005)
     return top + (bot - top) * t
 
@@ -359,8 +359,8 @@ def sleeve_axis(t):
 def sleeve(detail=True):
     f = K.limb([(sleeve_axis(0.00), 0.077, 0.092), (sleeve_axis(0.35), 0.081, 0.096),
                 (sleeve_axis(0.70), 0.085, 0.098), (sleeve_axis(1.00), 0.084, 0.096)], cap=0.85, power=2.2)
-    roll = K.limb([(sleeve_axis(0.675), 0.092, 0.105), (sleeve_axis(1.0), 0.091, 0.104)], cap=0.14, power=2.3, m=3)
-    f = union(f, roll, k=0.004)
+    roll = K.limb([(sleeve_axis(0.66), 0.097, 0.110), (sleeve_axis(1.0), 0.096, 0.109)], cap=0.14, power=2.3, m=3)
+    f = union(f, roll, k=0.003)
     f = both(f, halfspace(sleeve_axis(1.0), ARM), k=0.008)
     bore = sdf.capsule(sleeve_axis(0.95), sleeve_axis(1.2), 0.064)
     return cut(f, bore, k=0.008)
@@ -373,28 +373,23 @@ def forearm():
 HAND_C = WRIST + ARM * 0.118 + V(0.006, -0.002, 0.0)
 
 
-def hand(detail=True):
-    ax = sdf.norm(HAND_C - WRIST)
-    R = sdf.frame(z=ax, y=(0, 1, 0))
-    palm = ellipsoid(HAND_C, (0.054, 0.082, 0.108), R, power=2.3)
-    if detail:
-        # the four fingers: one mass with three grooves round its lower end
-        Rt = np.asarray(R, np.float32)
-        c = np.asarray(HAND_C, np.float32)
+HAND_TURN = 35.0       # the back of the hand faces out and partly forward, thumb to the front
 
-        def gaps(P):
-            q = (P - c) @ Rt
-            d = np.full(len(P), 1e3, np.float32)
-            for y0 in (-0.032, 0.004, 0.040):
-                d = np.minimum(d, np.abs(q[:, 1] - y0) - 0.0048)
-            return np.maximum(np.maximum(d, q[:, 2] + 0.022), -(palm0(P) + 0.014)).astype(np.float32)
-        palm0 = palm
-        palm = cut(palm0, gaps, k=0.0016)
-    wrist = sdf.capsule(WRIST + ARM * 0.0, HAND_C, 0.058, 0.050)
-    t0 = HAND_C + R @ V(0.030, -0.048, 0.042)
-    t1 = HAND_C + R @ V(0.056, -0.068, -0.030)
-    thumb = sweep([(t0, 0.026, 0.026), (t1, 0.023, 0.023)], up=(1, 0, 0), m=2, cap=1.0)
-    return union(union(palm, wrist, k=0.03), thumb, k=0.012)
+
+def hand(detail=True):
+    """A chunky hand: palm, four fingers as one grooved mass, a separate thumb. Local axes:
+    +x the palm side (towards the body), -y the index side, +z towards the finger tips."""
+    ax = sdf.norm(HAND_C - WRIST)
+    R = sdf.frame(z=ax, y=(0, 1, 0)) @ sdf.rot_matrix((0, 0, HAND_TURN))
+    L = lambda x, y, z: HAND_C + R @ V(x, y, z)
+    palm = ellipsoid(L(0, 0, -0.030), (0.040, 0.078, 0.064), R, power=2.4)
+    caps = [sdf.capsule(L(0.0, y, -0.010), L(0.013, y, ln), r, r * 0.92)
+            for y, ln, r in ((-0.056, 0.074, 0.0225), (-0.019, 0.088, 0.0235), (0.019, 0.080, 0.0225), (0.054, 0.062, 0.0200))]
+    f = union(palm, union(*caps, k=0.003), k=0.014)
+    wrist = sdf.capsule(WRIST, L(0, 0, -0.030), 0.058, 0.046)
+    thumb = sweep([(L(0.018, -0.066, -0.050), 0.026, 0.026), (L(0.030, -0.092, -0.005), 0.0245, 0.0245),
+                   (L(0.036, -0.096, 0.036), 0.021, 0.021)], up=(1, 0, 0), m=4, cap=1.0)
+    return union(union(f, wrist, k=0.025), thumb, k=0.010)
 
 
 LEG = [((0.106, -0.020, 0.670), 0.106, 0.128),
@@ -415,8 +410,11 @@ def trousers(detail=True):
         leg0 = union(leg, fold, k=0.03)
         leg = leg0
         # outer side seam
-        pts = K.surf_pts(leg, [(-0.022 + 0.022 * t, 0.62 - 0.47 * t) for t in np.linspace(0, 1, 9)], "left", depth=0.02)
-        leg = K.groove(leg, pts, r=0.0036, lift=0.0016, k=0.003, fade=0, project=False)
+        lz = [k[0][2] for k in LEG][::-1]
+        lx = [k[0][0] for k in LEG][::-1]
+        seam = lambda P: np.maximum(np.maximum(np.abs(P[:, 1] + 0.022 - 0.022 * (0.62 - P[:, 2]) / 0.47) - 0.0036, np.abs(leg0(P)) - 0.0045),
+                                    np.maximum(np.interp(P[:, 2], lz, lx) - P[:, 0], P[:, 2] - 0.63)).astype(np.float32)
+        leg = leg0      # the side seam is left out: at this triangle budget it breaks into dashes (see PASSES.md)
     f = union(hips, mirror_x(leg), k=0.035)
     if detail:
         fly = lambda P: np.maximum(np.maximum(np.abs(P[:, 0] - 0.016 - 0.9 * np.maximum(0.0, 0.64 - P[:, 2]) ** 1.5 * -1.0) - 0.0024, np.abs(hips(P)) - 0.006),
@@ -535,10 +533,10 @@ def build(h=0.004, only=None, lod=1.0, detail=True):
         K.drop_hidden(head, cover, 0.010)
         spots = [(sx * 0.082, -0.172, 1.410) for sx in (-1, 1)]
         def nose_tint(P, N, c):
-            d2 = ((P[:, 0]) / 0.040) ** 2 + ((P[:, 1] + 0.205) / 0.045) ** 2 + ((P[:, 2] - 1.410) / 0.034) ** 2
+            d2 = ((P[:, 0]) / 0.040) ** 2 + ((P[:, 1] + 0.212) / 0.045) ** 2 + ((P[:, 2] - 1.410) / 0.034) ** 2
             w = (np.exp(-d2 * 1.2) * 0.75)[:, None]
             return c * (1 - w) + np.asarray(COL["nose"], np.float32) * w
-        fig.add("head", head, K.blush_color(COL["skin"], COL["blush"], spots, (0.036, 0.06, 0.026), 0.6, extra=nose_tint), HEAD, "head", head=True, ao=0.55, f=skin)
+        fig.add("head", head, K.blush_color(COL["skin"], COL["blush"], spots, (0.036, 0.06, 0.026), 0.6, extra=nose_tint), HEAD, "head", head=True, ao=0.40, f=skin)
         def ear_col(P, N):
             # the hollow of the ear is a little deeper in colour
             d2 = ((np.abs(P[:, 0]) - 0.150) / 0.022) ** 2 + ((P[:, 1] + 0.012) / 0.020) ** 2 + ((P[:, 2] - 1.412) / 0.032) ** 2
@@ -546,8 +544,8 @@ def build(h=0.004, only=None, lod=1.0, detail=True):
             return np.asarray(COL["skin"], np.float32) * (1 - w) + np.asarray(COL["ear_in"], np.float32) * w
         fig.vol("ears", H(mirror_x(ear())), (-0.20, -0.06, 1.34), (0.20, 0.07, 1.48), ear_col, HEAD, "head", tris=700, hs=0.6, head=True, ao=0.6)
         fig.vol("hair", H(hair_f), (-0.15, -0.05, 1.28), (0.15, 0.16, 1.50), COL["hair"], HEAD, "head", tris=1200, hs=0.8, head=True)
-        fig.vol("beard", H(beard_f), (-0.16, -0.25, 1.22), (0.16, 0.02, 1.53), COL["beard"], HEAD, "head", tris=6200, hs=0.6, head=True)
-        fig.vol("cap", H(cap_f), (-0.16, -0.14, 1.37), (0.16, 0.18, 1.67), COL["cap"], HEAD, "head", tris=3300, hs=0.7, head=True)
+        fig.vol("beard", H(beard_f), (-0.16, -0.25, 1.22), (0.16, 0.02, 1.53), COL["beard"], HEAD, "head", tris=6000, hs=0.6, head=True)
+        fig.vol("cap", H(cap_f), (-0.16, -0.14, 1.37), (0.16, 0.18, 1.67), COL["cap"], HEAD, "head", tris=3000, hs=0.7, head=True)
         def brim_col(P, N):
             # the underside of the brim is in its own shade
             w = K.sstep(0.15, -0.35, N[:, 2])[:, None]
@@ -561,12 +559,12 @@ def build(h=0.004, only=None, lod=1.0, detail=True):
         fig.vol("neck", neck(), (-0.09, -0.11, 1.14), (0.09, 0.10, 1.37), COL["skin"], w_neck(), "head", tris=300, ao=0.8)
     if fig.want("body"):
         jk = jacket(detail)
-        fig.vol("jacket", jk, (-0.25, -0.23, 0.68), (0.25, 0.19, 1.33), COL["jacket"], w_torso(), "torso", tris=6000, hs=0.85)
+        fig.vol("jacket", jk, (-0.25, -0.23, 0.68), (0.25, 0.19, 1.33), COL["jacket"], w_torso(), "torso", tris=5400, hs=0.85)
         fig.vol("tee", tee(), (-0.14, -0.22, 0.71), (0.14, 0.14, 1.27), COL["tee"], w_torso(), "torso", tris=1000, ao=0.6)
         fig.vol("sleeves", mirror_x(sleeve(detail)), (-0.46, -0.13, 0.76), (0.46, 0.12, 1.24), COL["jacket"], w_arm(), "arm", tris=2700)
         fig.vol("forearms", mirror_x(forearm()), (-0.41, -0.08, 0.76), (0.41, 0.06, 0.90), COL["skin"], w_arm(), "arm", tris=200)
-        fig.vol("hands", mirror_x(hand(detail)), (-0.48, -0.13, 0.53), (0.48, 0.10, 0.82), COL["skin"], w_side("hand"), "arm", tris=2000, hs=0.7, ao=0.7)
-        fig.vol("trousers", trousers(detail), (-0.30, -0.18, 0.11), (0.30, 0.16, 0.81), COL["trousers"], w_legs(), "leg", tris=3500)
+        fig.vol("hands", mirror_x(hand(detail)), (-0.48, -0.13, 0.53), (0.48, 0.10, 0.82), COL["skin"], w_side("hand"), "arm", tris=3600, hs=0.6, ao=0.7)
+        fig.vol("trousers", trousers(detail), (-0.30, -0.18, 0.11), (0.30, 0.16, 0.81), COL["trousers"], w_legs(), "leg", tris=3100)
         fig.vol("boots", mirror_x(boot_upper(detail)), (-0.34, -0.31, 0.03), (0.34, 0.16, 0.30), COL["boot"], w_side("foot"), "leg", tris=2000, hs=0.8)
         fig.vol("soles", mirror_x(boot_sole(detail)), (-0.35, -0.32, -0.01), (0.35, 0.17, 0.07), COL["sole"], w_side("foot"), "leg", tris=1400, hs=0.7, ao=0.45)
         if detail:

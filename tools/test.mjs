@@ -510,10 +510,10 @@ if (only.includes('m')) {
     await page.evaluate(([x, z]) => __lt.teleport(x, z - 0.5), spot);
     await tick(page, 0.3);
     const offer = await st(page);
-    await page.evaluate(([d]) => __lt.goOut(d, d === 'garage_door'), [door]);
+    await page.evaluate(([d]) => { void __lt.goOut(d, d === 'garage_door'); }, [door]);
     await waitSwitch(page);
     const out = await page.evaluate(() => ({ w: __lt.where(), place: document.querySelector('#game').dataset.place ?? null }));
-    await page.evaluate(() => __lt.leavePlace({ stars: 2, next: 'home' }));
+    await page.evaluate(() => { void __lt.leavePlace({ stars: 2, next: 'home' }); });
     await waitSwitch(page);
     const back = await st(page);
     const w2 = await page.evaluate(() => __lt.where());

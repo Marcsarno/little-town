@@ -62,7 +62,15 @@ def eye_parts(skin, side, c, cfg, h=0.0009):
     hi = (ex + wr[0] + 0.012, 0.0, ez + wr[1] + 0.014)
     tag = "L" if sx > 0 else "R"
     out = []
-    white = front_ellipse(ex, ez, wr[0], wr[1], power=2.3)
+    # eye_tilt: the outer corner sits lower by tilt * half-width (seen from above the outer side of a round
+    # face is further back and so looks higher: without this the eyes and lash lines slant like a glare)
+    tilt = cfg.get("eye_tilt", 0.0)
+
+    def sheared(f):
+        if not tilt:
+            return f
+        return lambda P: f(np.column_stack([P[:, 0], P[:, 1], P[:, 2] + tilt * (P[:, 0] * sx - ex * sx)]).astype(np.float32))
+    white = sheared(front_ellipse(ex, ez, wr[0], wr[1], power=2.3))
     out.append(("eye_white." + tag, decal("eye_white." + tag, skin, white, 0.0010, lo, hi, h, tris=260), FACE["white"], False))
     iris = front_ellipse(ix, iz, ir[0], ir[1])
     iris_in = lambda P: np.maximum(iris(P), white(P) + 0.0006)
@@ -84,8 +92,8 @@ def eye_parts(skin, side, c, cfg, h=0.0009):
     inner = front_ellipse(ex - 0.0008 * sx, ez - drop, wr[0] * 1.10, wr[1], power=2.3)
     # it runs over the top and a little way down the outer side
     low = ez + 0.002 - cfg.get("lash_side", 0.0)
-    lash = lambda P: smax(smax(smax(outer(P), -inner(P), 0.0012), (low - P[:, 2]).astype(np.float32), 0.003),
-                          (ex * sx - 0.35 * wr[0] - 2.2 * (P[:, 2] - ez) - P[:, 0] * sx).astype(np.float32), 0.003)
+    lash = sheared(lambda P: smax(smax(smax(outer(P), -inner(P), 0.0012), (low - P[:, 2]).astype(np.float32), 0.003),
+                                  (ex * sx - cfg.get("lash_in", 0.35) * wr[0] - 2.2 * (P[:, 2] - ez) - P[:, 0] * sx).astype(np.float32), 0.003))
     out.append(("eye_lash." + tag, decal("eye_lash." + tag, skin, lash, 0.0028, lo, hi, h, tris=300), FACE["lash"], False))
     return out
 

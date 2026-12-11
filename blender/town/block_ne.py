@@ -273,7 +273,7 @@ def pickups():
 
 def build():
     x0, z0, x1, z1 = L.inner('ne')
-    lawn = sh.grid(x1 - x0, z1 - z0, cell=1.0, col='lawn').at((x0 + x1) / 2, -(z0 + z1) / 2, H)
+    lawn = sh.grid(x1 - x0, z1 - z0, cell=2.0, col='lawn').at((x0 + x1) / 2, -(z0 + z1) / 2, H)
     lawn.shade(lambda c, n: P.mix('lawn', 'lawn2', 0.5 + 0.5 * math.sin(c.x * 0.31 + math.cos(c.y * 0.27) * 2.0)))
     C.add('ne', lawn)
     C.add('ne', park())

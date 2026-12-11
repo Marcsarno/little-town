@@ -67,6 +67,10 @@ at about 5 m/s, so crossing town takes under half a minute. `town.json`:
   "colliders": [ { "t": "box", "x": 0, "z": 0, "w": 1, "d": 1, "rot": 0 }, { "t": "circle", "x": 0, "z": 0, "r": 1 } ],
   "pickups": [ { "id": "p00", "pos": [-40, 0] } ] }
 ```
+- **Changed in town round 2 (Dec 11):** the camera always looks north, so every front must face
+  south (yaw 0). The dojo, the shops and the school move to the south edge of their blocks, with
+  doors and parking on South road. The numbers above are the first layout; `town.json` is the
+  source of truth and code must read doors, parking and yaw from it.
 - `yaw` of a place = the way the building's front faces (0 = +Z south, radians); `door` =
   where she stands to walk in; `park` = where the car stops (on the road or a driveway).
   The numbers above are the starting layout (the game's built-in fallback uses exactly

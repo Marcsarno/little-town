@@ -19,6 +19,7 @@ blender/people/heroes/rebuild.sh both
 # the same in separate steps
 nice -n 10 blender42 -b --factory-startup -t 2 -P blender/people/heroes/make_hero.py -- arianna   # -> public/models/arianna.glb + .json
 python3 blender/people/heroes/pictures.py arianna            # -> art/review/people/arianna_*.png, sisters.png (three.js)
+#   [--headpitch 15] the chin-up offset used in arianna_gamecam.png; [--before OLD.glb] remakes the 'before' faces
 python3 blender/people/heroes/validate_glb.py public/models/arianna.glb
 ```
 
@@ -40,15 +41,15 @@ export then takes about 15 s and the whole of `rebuild.sh` about 35 s
 | `arianna.py` | Arianna: every shape, the palette, joints, sockets, skin weights, occlusion fields, `build()` |
 | `rigkit.py` | mesh cache, numpy skin weights, soft AO from the fields, exact height, conversion to the people library's parts |
 | `make_hero.py` | export through `blender/people/lib` (rig, clips, GLB, sidecar) |
-| `gameshot.mjs` | a picture of a GLB drawn by three.js with the game's lights, tone mapping, shadows and camera |
+| `gameshot.mjs` | a picture of a GLB drawn by three.js with the game's lights, tone mapping, shadows and camera; `--headpitch DEG` tips the head bone chin-up after the clip pose, `--tele K --look Y` crops the game view with a longer lens, `--noshadow` |
 | `pictures.py`, `clipsheet.py`, `passpic.py`, `compare.py`, `silhouette.py`, `zoom.py`, `colors.py` | review pictures, outline overlays, colour sampling |
 | `validate_glb.py` | reads a GLB back without Blender and prints the contract numbers |
 | `build.py` | quick Blender-only build + three renders while modelling (`-- arianna --only head` for the head alone) |
 
 ## Arianna: validation (final export)
 
-`public/models/arianna.glb` 2,137,140 bytes, read back with `validate_glb.py` and by three.js:
-height 1.200 m (feet at y = 0), faces +Z, her left is +X, 40,075 triangles, one skinned mesh,
+`public/models/arianna.glb` 2,134,148 bytes (after pass 7), read back with `validate_glb.py` and by three.js:
+height 1.200 m (feet at y = 0), faces +Z, her left is +X, 39,991 triangles, one skinned mesh,
 22 bones, two materials (`body_matte` roughness 0.68, `body_gloss` 0.22, metal 0, no textures),
 vertex colours in COLOR_0, sockets `socket_hand_R`, `socket_hand_L`, `socket_head`, `socket_back`.
 Clips (seconds): idle 3.0, walk 0.9, run 0.567, cheer 1.6, wave 1.2, sit 3.0, look_around 4.0,
@@ -121,6 +122,46 @@ mapping and follow camera (50 degrees down, 24 degree lens, 844x390). At phone s
 100 px tall and reads as Arianna: chestnut swoop and ponytail, coral top, navy overalls with the
 gold star and buttons, pale rolled cuffs, red shoes with cream toes.
 
+### Pass 7, the face from the game camera (`arianna_gamecam.png`, before: `arianna_gamecam_before.png`)
+In the real game (camera 50 degrees down, she is about 190 px tall on a 1688 px screenshot) v1 looked
+cross: the swoop covered the top of her eyes, the brows read as a frown, the whites showed as slanted
+triangles and the smile hid under the nose. Three full rebuilds, each checked with
+`gameshot.mjs --cam game --tele 10 --look 0.93 --headpitch 0|10|15|20` (the game view through a
+longer lens) and at her real size in idle and walk.
+
+Why a face goes cross from above: on a round head a point further out to the side is also further
+back, and from above "further back" is drawn higher. So the outer end of a brow, the outer corner
+of an eye and the outer end of a lash line all rise on screen, and every level line turns into a
+frown. The fixes work against that:
+
+- Brows: short arcs above the iris (x 0.050 to 0.090, was 0.055 to 0.111), 1 cm higher, thinner,
+  and the outer end 1 cm LOWER than the inner end in the level view, so they come out as level
+  relaxed arches from above.
+- Eyes: `eye_tilt` 0.14 in `common.eye_parts` (new): white and lash line are sheared so the outer
+  corner sits 5 mm lower. Taller whites (0.0355 x 0.0365), bigger iris nearly centred (offset 4 mm
+  towards the nose, was 11), so only a thin even rim of white shows. Lash line thinner, even over
+  the top (`lash_in` 0.75, no run down the outer side). One big highlight on the viewer's upper left
+  and a small one lower right (`shine2`).
+- Swoop: lower edge lifted 2.5 to 4 cm over the face (band elevations 39/18.5/3.5 -> 48/31/7 at
+  azimuth 0/-44/-76), narrower, less proud of the head (0.016 -> 0.009), rounder edge, and the hair
+  cap 5 mm thinner over the forehead: nothing overhangs the eyes or brows from 50 degrees. At her
+  right temple it still comes down to eye level as on the sheet.
+- Smile wider (half width 0.054, was 0.046), a little lower and thicker; the muzzle under it 5 mm
+  further forward; cheeks fuller.
+- Hair budget 8600 -> 7950 triangles: total 39,991, inside the 40k budget.
+
+Head pitch: with the head bone tipped chin-up 15 degrees she reads as a sweet, open, smiling child
+in idle and in walk (the walk leans her forward a little, so its smile is slightly less open than in
+idle; 20 degrees shows the smile fully in walk too, 10 is the least that still shows it in idle).
+All game-camera pictures are made with 15. Seen level (no pitch) against the sheet she now shows
+more forehead and higher brows than drawn: see the list below.
+
+Seen and not fixed (it is in v1 too): on a bent leg in walk, run and pickup the join between the
+trouser leg and the rolled cuff shows a small dark jagged fringe. It is not the shadow map
+(`--noshadow`) and not the AO (a smooth ramp there changed nothing), and moving the trouser's knee
+blend above the cuff did not remove it; both trials were undone. Needs a look at the mesh in that
+pose.
+
 ## Work-arounds for the shared library (nothing in `lib/` was edited)
 
 - Sleep with a ponytail: the library keeps the hair chain rigid while lying down and then lifts
@@ -140,12 +181,15 @@ gold star and buttons, pale rolled cuffs, red shoes with cream toes.
    close up my groove looks a little scratchy. The hair on her left side is slimmer than drawn.
 3. In side view the swoop comes down to her eye; the sheet's side view shows more forehead. The
    sheet's front and side views disagree here; the front view was followed.
-4. Eyes: the highlight is a crisp white dot (plus a small sun glint), the sheet's is soft; a
-   little more white shows; her right brow is fully visible, on the sheet the swoop half hides it.
+4. Since pass 7 (made for the game camera): the fringe sits 2.5 to 4 cm higher over the face than on
+   the sheet, so more forehead shows and her right brow is fully visible (the sheet's swoop half
+   hides it); the brows are shorter, higher and slope down outwards; the eyes are taller, darker and
+   closer to round with less white than drawn; the outer eye corners sit a little lower. The
+   highlight is two crisp white dots, the sheet's is soft.
 5. Ears sit a few millimetres lower and are plainer inside.
 6. Sneakers look bulkier from the front (taller cream toe), and the tongue has two plain bars
    where the sheet has a strap shape.
 7. Sleeves are a little less puffy above the cuff; hands are rounder with a smaller thumb.
 8. Stitch lines (hip pockets, side seams, back pockets) are thinner and paler than drawn; no
    cloth weave or soft clay speckle on any surface (flat vertex colour).
-9. 40,075 triangles: at the top of the 20-40k budget.
+9. 39,991 triangles: at the top of the 20-40k budget.

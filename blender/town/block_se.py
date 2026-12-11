@@ -44,8 +44,8 @@ def school(w=20.0, d=10.0, hgt=4.2):
     pcs += [p.at(0, 0, hgt + 0.1) for p in K.gable_roof(w, d, rise, '#7084B0', over=0.45, th=0.2)]
     fy = -d / 2
     # windows: two rows on the front and back
-    for side, yy in ((0, fy), (180, -fy)):
-        for x in (-8.2, -6.2, -4.2, 4.2, 6.2, 8.2) if side == 0 else (-8.2, -5.5, -2.7, 0.0, 2.7, 5.5, 8.2):
+    for side, yy in ((0, fy),):
+        for x in (-8.2, -6.2, -4.2, 4.2, 6.2, 8.2):
             for z in (0.7, 2.55):
                 pcs += [p.rot(0, 0, side).at(x, yy, z) for p in K.window(1.2, 1.15, 'white', box_flowers=(z < 1 and side == 0))]
     # entrance block: a taller gable bay with the clock, steps and red double doors
@@ -68,7 +68,6 @@ def school(w=20.0, d=10.0, hgt=4.2):
     # the word SCHOOL on a board above the doors
     pcs.append(sh.box(3.6, 0.12, 0.75, r=0.06, col='navy').at(0, gy - 0.1, 3.15))
     pcs.append(K.text('SCHOOL', size=0.55, depth=0.08, col='white').at(0, gy - 0.2, 3.15))
-    pcs += [p.at(0, gy - 0.25, 2.65) for p in K.wreath(0.0001 + 0.0, 0.0001)] if False else []
     pcs += [p.scale(0.8).at(-2.15, gy - 0.12, 3.15) for p in K.wreath()]
     pcs += [p.scale(0.8).at(2.15, gy - 0.12, 3.15) for p in K.wreath()]
     # bell tower on the ridge
@@ -82,11 +81,10 @@ def school(w=20.0, d=10.0, hgt=4.2):
     pcs.append(sh.lathe([(0.0, 0.0), (1.2, 0.0), (0.0, 1.5)], segs=4, col='roof_red', r=0.03).rot(0, 0, 45).at(0, 0, tz + 2.7))
     pcs.append(sh.ball(0.14, sub=2, col='gold').at(0, 0, tz + 4.25))
     pcs += K.lights([(-w / 2 - 0.45, fy - 0.45, hgt + 0.05), (w / 2 + 0.45, fy - 0.45, hgt + 0.05)], sag=0.15, spacing=0.5)
-    pcs += K.lights([(-w / 2 - 0.45, -fy + 0.45, hgt + 0.05), (w / 2 + 0.45, -fy + 0.45, hgt + 0.05)], sag=0.15, spacing=0.6)
-    # a big "ABC" picture on the roof facing the camera side (south)
+    # a big "ABC" picture on the front slope of the roof
     for k, (ch, col) in enumerate((('A', 'red'), ('B', 'blue'), ('C', 'gold'))):
-        pcs.append(sh.box(0.95, 0.3, 0.95, r=0.12, col=col).at(-1.2 + 1.2 * k + 4.5, d / 2 - 1.2, hgt + 1.0))
-        pcs.append(K.text(ch, size=0.7, depth=0.06, col='white').rot(0, 0, 180).at(-1.2 + 1.2 * k + 4.5, d / 2 - 1.2 + 0.18, hgt + 1.0))
+        pcs.append(sh.box(0.95, 0.3, 0.95, r=0.12, col=col).at(-1.2 + 1.2 * k + 4.5, -d / 2 + 1.6, hgt + 1.3))
+        pcs.append(K.text(ch, size=0.7, depth=0.06, col='white').at(-1.2 + 1.2 * k + 4.5, -d / 2 + 1.6 - 0.18, hgt + 1.3))
     return pcs
 
 
@@ -155,7 +153,7 @@ def bus_bay():
     sh_.append(sh.box(0.45, 0.05, 0.25, r=0.04, col='ink').at(2.0, -0.28, 2.7))
     pcs += K.put(sh_, sx, sz, PI, H)
     C.col_box(sx, sz, 3.3, 1.3)
-    C.col_circle(sx - 2.0, sz + 0.2, 0.15)
+    C.col_circle(sx - 2.0, sz - 0.2, 0.15)
     return pcs
 
 
@@ -171,11 +169,8 @@ def playground():
 
     def fence(ax, az, bx, bz):
         Lg = math.hypot(bx - ax, bz - az)
-        yaw = math.atan2(bz - az, bx - ax)
         f = K.picket(Lg, 0.75, col=cols[int(abs(ax + az)) % 5], rail='white', spacing=0.35)
-        out = K.put(f, (ax + bx) / 2, (az + bz) / 2, 0.0, H)
-        # rotate along the segment: put() turned by game yaw 0, turn in place
-        return [p.at(-(ax + bx) / 2, (az + bz) / 2, 0).rot(0, 0, -math.degrees(yaw)).at((ax + bx) / 2, -(az + bz) / 2, 0) for p in out]
+        return K.put(f, (ax + bx) / 2, (az + bz) / 2, math.atan2(-(bz - az), bx - ax), H)
     for (ax, az, bx, bz) in ((x0, z0, 11.0, z0), (12.6, z0, x1, z0), (x1, z0, x1, z1), (x1, z1, x0, z1), (x0, z1, x0, z0)):
         pcs += fence(ax, az, bx, bz)
         C.col_rect(min(ax, bx) - 0.1, min(az, bz) - 0.1, max(ax, bx) + 0.1, max(az, bz) + 0.1)
@@ -236,33 +231,40 @@ def playground():
     return pcs
 
 
+FS = 25.4      # front of the entrance bay: on the block's south edge, facing south onto South road
+
+
 def build():
     pcs = []
     x0, z0, x1, z1 = L.inner('se')
-    lawn = sh.grid(x1 - x0, z1 - z0, cell=1.0, col='lawn').at((x0 + x1) / 2, -(z0 + z1) / 2, H)
+    lawn = sh.grid(x1 - x0, z1 - z0, cell=2.0, col='lawn').at((x0 + x1) / 2, -(z0 + z1) / 2, H)
     lawn.shade(lambda c, n: P.mix('lawn', 'lawn2', 0.5 + 0.5 * math.sin(c.x * 0.35 + math.cos(c.y * 0.28) * 2.0)))
     pcs.append(lawn)
     w, d = 20.0, 10.0
     cx = 28.0
-    pcs += K.put(school(w, d), cx, FZ + d / 2 + 1.4, PI, H)
-    # front wall at z FZ + 1.4; the entrance bay comes forward 1.4 m to z FZ
-    C.col_rect(cx - w / 2 - 0.15, FZ + 1.4, cx + w / 2 + 0.15, FZ + 1.4 + d + 0.15)
-    C.col_rect(cx - 2.6, FZ, cx + 2.6, FZ + 1.4)
+    fw = FS - 1.4          # the main front wall; the entrance bay comes forward 1.4 m to FS
+    pcs += K.put(school(w, d), cx, fw - d / 2, 0.0, H)
+    C.col_rect(cx - w / 2 - 0.15, fw - d - 0.15, cx + w / 2 + 0.15, fw)
+    C.col_rect(cx - 2.6, fw, cx + 2.6, FS)
     for s in (-1, 1):
-        C.col_circle(cx + s * 1.55, FZ - 0.4, 0.18)
-    # forecourt
-    fc = sh.box(w + 2.0, FZ + 1.4 - z0, 0.04, r=0.0, cell=1.0, col='walk').at(cx, -(z0 + FZ + 1.4) / 2, H + 0.012)
+        C.col_circle(cx + s * 1.55, FS + 0.6, 0.2)
+    # forecourt from the front to the sidewalk
+    fc = sh.box(w + 2.0, z1 - fw, 0.04, r=0.0, cell=1.0, col='walk').at(cx, -(fw + z1) / 2, H + 0.012)
     pcs.append(fc)
-    pcs += K.put(flag(), 16.0 + 1.2, 8.2, 0.0, H)
-    C.col_circle(17.2, 8.2, 0.42)
+    pcs += K.put(flag(), 17.2, 26.8, 0.0, H)
+    C.col_circle(17.2, 26.8, 0.42)
     pcs += bus_bay()
     pcs += playground()
-    # trees on the school field behind, a hedge along the back
-    for k, (x, z) in enumerate(((20.0, 25.5), (26.0, 27.0), (33.0, 25.5), (40.0, 26.5), (46.0, 22.5), (46.5, 14.0), (41.0, 18.0))):
+    # the field on the Main Street side: trees, a palm, a low hedge with gaps
+    for k, (x, z) in enumerate(((21.0, 9.0), (27.0, 8.0), (34.0, 9.5), (47.0, 12.5), (47.0, 21.0))):
         pcs += K.put(K.round_tree(1.1 + 0.2 * (k % 2), 1.5, seed=60 + k, baubles=3 if k % 2 else 0), x, z, 0.0, H)
         C.col_circle(x, z, 0.35)
     pcs += K.put(K.palm(4.4, 8, seed=7), 39.3, 11.5, 0.0, H)
     C.col_circle(39.3, 11.5, 0.3)
+    for (a, b) in ((18.5, 24.0), (30.0, 37.5)):
+        pcs += K.put(K.hedge(b - a, 0.6, 0.6, seed=int(a)), (a + b) / 2, 6.6, 0.0, H)
+        pcs += [q.at(0, -7.3, H) for q in K.flowers(int((b - a) / 0.9), a + 0.3, b - 0.3, 0.0, seed=int(b))]
+        C.col_rect(a, 6.3, b, 6.9)
     C.add('se', pcs)
-    for (x, z) in ((7.0, 1.75), (20.0, 1.75), (36.0, -1.75), (52.0, 1.75), (55.0, 18.0), (30.0, 35.0), (12.0, 36.75), (44.0, 33.25)):
+    for (x, z) in ((7.0, 1.75), (20.0, 1.75), (36.0, -1.75), (52.0, 1.75), (55.0, 18.0), (33.0, 36.75), (12.0, 36.75), (44.0, 33.25)):
         C.pickup(x, z)

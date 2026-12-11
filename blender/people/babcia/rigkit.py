@@ -197,7 +197,7 @@ def occlusion(P, N, f, scale=1.0):
     return occ / len(AO_DISTS)
 
 
-def shade(col, occ, strength=0.62, floor=0.5, warm=(0.86, 1.0, 1.16)):
+def shade(col, occ, strength=0.56, floor=0.55, warm=(0.88, 1.0, 1.12)):
     """Darkens linear colours by the occlusion, a little warmer and richer than plain grey
     (the sheet's creases are deeper in colour, not dirtier)."""
     k = np.clip(1.0 - strength * occ, floor, 1.0)
@@ -283,7 +283,7 @@ def to_lib(mod, parts=None, ao=True):
     joints = {b: fix(q) for b, q in mod.JOINTS.items()}
     sockets = {k: (b, fix(q)) for k, (b, q) in mod.SOCKETS.items()}
     meta = dict(mod.META)
-    for k in ("back_depth", "seat_height", "hand_len", "front_depth"):
+    for k in ("back_depth", "seat_height", "hand_len", "front_depth", "toe_len", "heel_len", "butt"):
         if k in meta:
             meta[k] = meta[k] * s
     meta["height"] = mod.HEIGHT

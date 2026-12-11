@@ -6,6 +6,7 @@ Options:
                               exports to the scratchpad instead of public/models
   --massing                   grey-box boxes instead of the detailed blocks (pass 1)
   --no-ao                     skip the baked AO (fast iteration)
+  --no-cull                   keep faces the fixed north-looking town camera never sees
   --renders plan,overview,... which review pictures (default all; 'none' for no renders)
   --samples N  --scale F      render samples (default 16) and resolution scale (default 1.0)
   --prefix P                  suffix for the review picture names (a suffix: '_pass1' -> overview_pass1.png)
@@ -82,7 +83,12 @@ if '--no-ao' not in argv:
     C.bake_ao([o for o in C.R.objs if o.type == 'MESH'], dist=1.2, strength=1.0, samples=12)
     print('AO in %.1fs' % (time.time() - t))
 
+if '--no-cull' not in argv:
+    t = time.time()
+    C.cull_unseen([o for o in C.R.objs if o.type == 'MESH'])
+    print('cull in %.1fs' % (time.time() - t))
 C.export_glb(GLB)
+C.quantize_colors(GLB)
 sidecar.write_json(JSN)
 os.makedirs(REV, exist_ok=True)
 sidecar.run_checks(os.path.join(REV, 'checks.txt') if FULL else os.path.join(SCRATCH, 'checks.txt'))

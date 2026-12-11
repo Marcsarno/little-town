@@ -53,7 +53,7 @@ def lights(anchors, sag=0.12, spacing=0.4, r=0.055, wire=True, colours=('glow_re
             m = colours[k % len(colours)]
             k += 1
             bm = sh.new_bm()
-            bmesh.ops.create_icosphere(bm, subdivisions=1, radius=r)
+            bmesh.ops.create_icosphere(bm, subdivisions=0, radius=r)
             bmesh.ops.scale(bm, verts=bm.verts, vec=(1, 1, 1.3))
             pcs.append(sh.S(bm).paint(LIGHT_COL[m]).mat(m).at(p.x, p.y, p.z - r * 1.1))
     return pcs
@@ -69,7 +69,7 @@ def bow(col='red', s=1.0):
 
 def wreath(R=0.32, r=0.09):
     """Wreath in the XZ plane facing -Y, centre at the origin."""
-    pcs = [sh.torus(R, r, segs=20, rsegs=8, col='pine').noise(0.018, 9).rot(90, 0, 0)]
+    pcs = [sh.torus(R, r, segs=14, rsegs=6, col='pine').noise(0.018, 9).rot(90, 0, 0)]
     for k in range(7):
         a = 2 * PI * k / 7 + 0.4
         pcs.append(sh.ball(0.035, sub=1, col='red' if k % 2 else 'gold').at(R * math.cos(a), -r * 0.9, R * math.sin(a)))
@@ -121,7 +121,7 @@ def palm(h=4.5, lean=10.0, seed=0, light=True, fronds=8):
             r = 0.22 - 0.07 * t
             m = ['glow_red', 'glow_green', 'glow_blue', 'glow_warm'][k % 4]
             bm = sh.new_bm()
-            bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.045)
+            bmesh.ops.create_icosphere(bm, subdivisions=0, radius=0.05)
             pcs.append(sh.S(bm).paint(LIGHT_COL[m]).mat(m).at(p.x + r * math.cos(a), p.y + r * math.sin(a), p.z))
     return pcs
 
@@ -129,7 +129,7 @@ def palm(h=4.5, lean=10.0, seed=0, light=True, fronds=8):
 def round_tree(r=1.4, h=1.6, seed=0, col='leaf', baubles=0, sub=2):
     """Friendly lollipop-cluster tree: trunk to h, a few soft balls of leaves on top."""
     pcs = [sh.tube([(0, 0, 0), (0.03, 0, h * 0.6), (0.0, 0.03, h + r * 0.4)], r=[0.2 * r / 1.4, 0.15 * r / 1.4, 0.1 * r / 1.4], segs=8, col='trunk', caps=False)]
-    clumps = [(0, 0, h + r * 0.75, r), (r * 0.6, 0.15 * r, h + r * 0.5, r * 0.7), (-r * 0.55, -0.1 * r, h + r * 0.55, r * 0.72), (0.1 * r, -0.4 * r, h + r * 1.15, r * 0.6)]
+    clumps = [(0, 0, h + r * 0.75, r), (r * 0.62, 0.1 * r, h + r * 0.45, r * 0.68), (-r * 0.58, -0.15 * r, h + r * 0.55, r * 0.72)]
     for k, (cx, cy, cz, rr) in enumerate(clumps):
         b = sh.ball(rr, sub=sub, col=col).noise(0.06 * rr, 2.0 / rr, seed * 3.1 + k).at(cx, cy, cz)
         b.shade(lambda c, n: P.mix(col, 'green_light', max(0.0, min(1.0, 0.5 + 0.5 * n.z)) * 0.5))
@@ -156,7 +156,7 @@ def bush(r=0.6, col='leaf', seed=0, flowers=None):
 
 def hedge(L, h=0.8, w=0.7, col='pine_light', seed=0):
     """Hedge along local X from -L/2 to L/2."""
-    hd = sh.box(L, w, h, r=min(0.25, h * 0.45), seg=2, cell=1.0, col=col).at(0, 0, h / 2)
+    hd = sh.box(L, w, h, r=min(0.25, h * 0.45), seg=2, cell=2.0, col=col).at(0, 0, h / 2)
     hd.noise(0.04, 1.6, seed)
     hd.shade(lambda c, n: P.mix(col, 'green_light', max(0.0, n.z) * 0.35))
     return [hd]
@@ -183,7 +183,7 @@ def candy_lamp(h=3.2, yaw_arm=0.0):
         a = PI * i / 6
         pts.append((0.35 - 0.35 * math.cos(a), 0, h - 0.35 + 0.35 * math.sin(a)))
     pts.append((0.7, 0, h - 0.5))
-    tb = sh.tube(pts, r=0.075, segs=8, col='white')
+    tb = sh.tube(pts, r=0.075, segs=6, col='white')
     tb.shade(lambda c, n: P.lin('red') if math.floor((c.z + c.x * 0.8) / 0.22) % 2 == 0 else P.lin('white'))
     pcs = [tb, sh.cyl(0.16, 0.18, bevel=0.04, segs=12, col='red_dark')]
     pcs.append(sh.cyl(0.13, 0.08, bevel=0.02, segs=10, col='gold').at(0.7, 0, h - 0.6))
@@ -266,18 +266,18 @@ def window(w, h, frame='white', shutter=None, box_flowers=False):
     k = 0.1
     pcs = [sh.box(w, 0.06, h, r=0.0, col='glass').mat('glass').at(0, -0.02, h / 2)]
     pcs[0].shade(lambda c, n: P.mix('glass', 'sky', max(0.0, min(1.0, c.z / h)) * 0.6))
-    pcs.append(sh.box(w + 0.2, 0.16, k, r=0.03, col=frame).at(0, -0.06, -k / 2))
-    pcs.append(sh.box(w + 0.1, 0.1, k, r=0.03, col=frame).at(0, -0.05, h + k / 2))
+    pcs.append(sh.box(w + 0.2, 0.16, k, r=0.015, col=frame).at(0, -0.06, -k / 2))
+    pcs.append(sh.box(w + 0.1, 0.1, k, r=0.015, col=frame).at(0, -0.05, h + k / 2))
     for s in (-1, 1):
-        pcs.append(sh.box(k, 0.1, h + 0.1, r=0.03, col=frame).at(s * (w / 2 + k / 2), -0.05, h / 2))
+        pcs.append(sh.box(k, 0.1, h + 0.1, r=0.015, col=frame).at(s * (w / 2 + k / 2), -0.05, h / 2))
     pcs.append(sh.box(0.05, 0.08, h, r=0.0, col=frame).at(0, -0.05, h / 2))
     pcs.append(sh.box(w, 0.08, 0.05, r=0.0, col=frame).at(0, -0.05, h * 0.55))
     if shutter:
         for s in (-1, 1):
-            sb = sh.box(w * 0.42, 0.06, h + 0.05, r=0.03, col=shutter).at(s * (w / 2 + k + w * 0.21 + 0.02), -0.04, h / 2)
+            sb = sh.box(w * 0.42, 0.06, h + 0.05, r=0.015, col=shutter).at(s * (w / 2 + k + w * 0.21 + 0.02), -0.04, h / 2)
             pcs.append(sb)
     if box_flowers:
-        pcs.append(sh.box(w + 0.1, 0.25, 0.2, r=0.04, col='wood').at(0, -0.17, -0.18))
+        pcs.append(sh.box(w + 0.1, 0.25, 0.2, r=0.015, col='wood').at(0, -0.17, -0.18))
         for i in range(5):
             pcs.append(sh.ball(0.08, sub=1, col=['red', 'pink_hot', 'butter'][i % 3]).at(-w / 2 + (i + 0.5) * w / 5, -0.17, -0.02))
     return pcs

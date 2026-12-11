@@ -102,7 +102,8 @@ def shop(w, d, hgt, wall, stripe, picture, word=None, word_col='white', sign_col
     # the rooftop picture, double-sided, standing on two posts (seen from both streets)
     rp = picture if roof_pic is None else roof_pic
     if rp:
-        pcs += [p.scale(0.9).rot(0, 0, 180).at(0, 0, hgt + 1.35) for p in rp()]
+        pcs += [p.scale(0.9).at(0, 0, hgt + 1.35) for p in rp()]
+        pcs.append(sh.cyl(0.1, 1.0, bevel=0.03, segs=8, col='white').at(0, 0, hgt + 0.2))
     if word:
         t1 = K.text(word, size=0.55, depth=0.08, col=word_col)
         pcs.append(sh.box(len(word) * 0.42 + 0.4, 0.12, 0.75, r=0.06, col=stripe).at(0, fy - 0.08, hgt + 0.55))
@@ -142,22 +143,28 @@ def dojo(w=12.0, d=9.0, hgt=3.0):
         if tier == 1:
             pcs.append(sh.box(ww - 0.8, dd - 0.8, 1.0, r=0.04, col='white').at(0, 0, z - 0.4))
         roof = sh.box(ww, dd, 0.3, r=0.12, seg=2, cell=0.6, col='roof_blue').at(0, 0, z + 0.15)
-        roof.bend(lambda v, ww=ww, dd=dd, z=z, rise=rise: v.__class__((v.x, v.y, v.z + rise * (1 - max(abs(v.x) / (ww / 2), abs(v.y) / (dd / 2))) ** 0.6 + 0.35 * max(abs(v.x) / (ww / 2), abs(v.y) / (dd / 2)) ** 6)))
+        def lift(v, ww=ww, dd=dd, rise=rise):
+            m = min(1.0, max(abs(v.x) / (ww / 2), abs(v.y) / (dd / 2)))
+            return v.__class__((v.x, v.y, v.z + rise * (1 - m) ** 0.6 + 0.35 * m ** 6))
+        roof.bend(lift)
         roof.shade(lambda c, n: P.lin('#3E5E8C') if n.z > 0.2 else P.lin('#2F4870'))
         pcs.append(roof)
     pcs.append(sh.ball(0.25, sub=2, col='gold').at(0, 0, hgt + 1.25 + 1.3))
-    # belt sign board over the door: a black belt on a white board, belt colours along the bottom
-    pcs += [p.at(0, fy - 0.25, hgt + 0.15) for p in K.board(3.4, 1.25, 'white', 'red', 0.16)]
-    pcs += [p.at(0, fy - 0.35, hgt + 0.25) for p in belt(0.75)]
+    # belt sign board standing on the front eave: a black belt on a white board, belt colours below
+    sy, sz = fy - 0.95, hgt + 1.05
+    pcs += [p.at(0, sy, sz) for p in K.board(3.4, 1.25, 'white', 'red', 0.16)]
+    pcs += [p.at(0, sy - 0.1, sz + 0.1) for p in belt(0.75)]
     for k, col in enumerate(('white', 'blue', 'purple', 'brown', 'ink')):
-        pcs.append(sh.box(0.6, 0.06, 0.16, r=0.02, col=col).at(-1.2 + 0.6 * k, fy - 0.36, hgt - 0.3))
-    # the same belt on the roof ridge for the camera behind
+        pcs.append(sh.box(0.6, 0.06, 0.16, r=0.02, col=col).at(-1.2 + 0.6 * k, sy - 0.1, sz - 0.42))
+    for s in (-1.2, 1.2):
+        pcs.append(sh.box(0.14, 0.14, 0.9, r=0.04, col='wood_dark').at(s, sy + 0.05, hgt + 0.2))
+    # one board on the upper roof, the belt on both faces (for the camera behind)
+    pcs += [p.at(0, 0, hgt + 3.1) for p in K.board(3.0, 1.0, 'white', 'red', 0.16)]
     for side in (0, 180):
-        pcs += [p.rot(0, 0, side).at(0, 0, hgt + 3.1) for p in K.board(3.0, 1.0, 'white', 'red', 0.16)]
         pcs += [p.scale(0.65).rot(0, 0, side).at(0, -0.12 if side == 0 else 0.12, hgt + 3.15) for p in belt(1.0)]
     for s in (-1.1, 1.1):
         pcs.append(sh.box(0.15, 0.15, 1.0, r=0.04, col='wood_dark').at(s, 0, hgt + 2.3))
-    # lights along the eave
+    # lights along the front eave
     pcs += K.lights([(-w / 2 - 0.6, fy - 0.75, hgt + 0.2), (w / 2 + 0.6, fy - 0.75, hgt + 0.2)], sag=0.15, spacing=0.45)
     return pcs
 
@@ -171,50 +178,55 @@ SHOPS = [
 ]
 
 
+FS = 25.4      # fronts of the south row: on the block's south edge, facing south onto South road
+
+
 def build():
     pcs = []
     x0, z0, x1, z1 = L.inner('sw')
-    lawn = sh.grid(x1 - x0, z1 - z0, cell=1.0, col='lawn').at((x0 + x1) / 2, -(z0 + z1) / 2, H)
+    lawn = sh.grid(x1 - x0, z1 - z0, cell=2.0, col='lawn').at((x0 + x1) / 2, -(z0 + z1) / 2, H)
     lawn.shade(lambda c, n: P.mix('lawn', 'lawn2', 0.5 + 0.5 * math.sin(c.x * 0.33 + math.cos(c.y * 0.3) * 2.0)))
     pcs.append(lawn)
-    # paved forecourt in front of the whole row (from the sidewalk to the fronts)
-    fc = sh.box(x1 - x0, FZ - z0, 0.04, r=0.0, cell=1.0, col='walk').at((x0 + x1) / 2, -(z0 + FZ) / 2, H + 0.012)
+    # paved forecourt in front of the whole row (from the fronts to the sidewalk)
+    fc = sh.box(x1 - x0, z1 - FS, 0.04, r=0.0, cell=1.0, col='walk').at((x0 + x1) / 2, -(FS + z1) / 2, H + 0.012)
     fc.shade_face(lambda c, n: P.lin('walk') if (math.floor(c.x / 1.0) + math.floor(c.y / 1.0)) % 2 else P.lin('walk2'))
     pcs.append(fc)
-    # dojo (door at x -36)
+    # dojo (door at x -36), front facing south
     w, d = 12.0, 9.0
-    pcs += K.put(dojo(w, d), -36.0, FZ + d / 2, PI, H)
-    C.col_rect(-36.0 - w / 2 - 0.2, FZ, -36.0 + w / 2 + 0.2, FZ + d + 0.2)
+    pcs += K.put(dojo(w, d), -36.0, FS - d / 2, 0.0, H)
+    C.col_rect(-36.0 - w / 2 - 0.2, FS - d - 0.2, -36.0 + w / 2 + 0.2, FS)
     for s in (-1, 1):
-        C.col_circle(-36.0 + s * 1.35, FZ - 0.35, 0.3)
+        C.col_circle(-36.0 + s * 1.35, FS + 0.35, 0.3)
     # shops
     for sid, a, b, dd, hgt, wall, stripe, pic, word in SHOPS:
         cx = (a + b) / 2
-        pcs += K.put(shop(b - a, dd, hgt, wall, stripe, pic, word, roof_pic=False if sid == 'squishy' else None), cx, FZ + dd / 2, PI, H)
-        C.col_rect(a - 0.15, FZ, b + 0.15, FZ + dd + 0.15)
-    # the giant smiling squishy dumpling on the squishy shop's roof (seen from everywhere)
+        pcs += K.put(shop(b - a, dd, hgt, wall, stripe, pic, word, roof_pic=False if sid == 'squishy' else None), cx, FS - dd / 2, 0.0, H)
+        C.col_rect(a - 0.15, FS - dd - 0.15, b + 0.15, FS)
+    # the giant smiling squishy dumpling on the squishy shop's roof, smiling at the camera (south)
     sx, sd = -14.0, 7.5
-    big = [p.rot(0, 0, 180) for p in dumpling(1.7, '#FFE3EC')]
-    big += [p.at(0, 0, 0) for p in K.put([sh.ball(0.35, sub=2, col='pink_hot').at(1.2, 0.2, 1.1), sh.ball(0.3, sub=2, col='sky').at(-1.3, 0.4, 0.9)], 0, 0)]
-    pcs += [p.at(sx, -(FZ + sd / 2 + 0.6), H + 3.6 + 1.15) for p in big]
-    # a second, south-facing face on the giant dumpling for the camera
-    pcs += [p.at(sx, -(FZ + sd / 2 + 0.6), H + 3.6 + 1.15) for p in face(1.7, z=0.05 * 1.7)]
-    # benches and planters in front, a small decorated tree on the plaza (x -10..-5.5)
+    big = dumpling(1.7, '#FFE3EC')
+    big += [sh.ball(0.35, sub=2, col='pink_hot').at(1.2, 0.2, 1.1), sh.ball(0.3, sub=2, col='sky').at(-1.3, 0.4, 0.9)]
+    pcs += [p.at(sx, -(FS - sd / 2 + 0.6), H + 3.6 + 1.15) for p in big]
+    # benches in front facing the street, a small decorated tree and a parked car on the plaza (x -10..-5.5)
     for bx in (-40.8, -31.2, -21.0):
-        pcs += K.put(K.bench('wood', 'teal'), bx, FZ - 0.6, PI, H)
-        C.col_box(bx, FZ - 0.6, 1.7, 0.6)
-    pcs += K.put(K.round_tree(1.0, 1.3, seed=31, baubles=6), -7.6, 12.0, 0.0, H)
-    C.col_circle(-7.6, 12.0, 0.35)
+        pcs += K.put(K.bench('wood', 'teal'), bx, FS + 0.6, 0.0, H)
+        C.col_box(bx, FS + 0.6, 1.7, 0.6)
+    pcs += K.put(K.round_tree(1.0, 1.3, seed=31, baubles=6), -7.6, 23.0, 0.0, H)
+    C.col_circle(-7.6, 23.0, 0.35)
     pcs += K.put(K.toy_car('lilac'), -7.6, 17.5, 0.0, H)
     C.col_box(-7.6, 17.5, 1.75, 3.5)
-    # behind the row: lawn with trees and palms, a hedge at the back
-    for k, (x, z) in enumerate(((-47.0, 21.0), (-40.0, 23.5), (-33.5, 22.0), (-26.0, 21.0), (-19.0, 23.5), (-12.0, 23.0), (-46.0, 27.0), (-30.0, 27.0), (-8.0, 27.0))):
+    # the Main Street side (north part of the block): trees, palms and low hedges with gaps
+    for k, (x, z) in enumerate(((-47.0, 12.5), (-40.0, 10.5), (-33.5, 12.5), (-26.0, 10.5), (-19.0, 12.5), (-12.0, 11.0), (-46.0, 15.5))):
         if k % 3 == 1:
             pcs += K.put(K.palm(4.2, 8, seed=k + 40), x, z, k * 0.7, H)
             C.col_circle(x, z, 0.3)
         else:
             pcs += K.put(K.round_tree(1.1 + 0.2 * (k % 2), 1.4, seed=k + 40, baubles=3 if k % 2 else 0), x, z, 0.0, H)
             C.col_circle(x, z, 0.35)
+    for (a, b) in ((-48.5, -39.0), (-33.0, -23.0), (-20.0, -11.0)):
+        pcs += K.put(K.hedge(b - a, 0.6, 0.6, seed=int(a)), (a + b) / 2, 6.6, 0.0, H)
+        pcs += [q.at(0, -7.3, H) for q in K.flowers(int((b - a) / 0.9), a + 0.3, b - 0.3, 0.0, seed=int(b))]
+        C.col_rect(a, 6.3, b, 6.9)
     C.add('sw', pcs)
-    for (x, z) in ((-46.0, 1.75), (-30.0, 1.75), (-20.5, -1.75), (-8.0, 1.75), (-55.0, 20.0), (-25.0, 35.0), (-40.0, 33.25)):
+    for (x, z) in ((-46.0, 1.75), (-30.0, 1.75), (-20.5, -1.75), (-8.0, 1.75), (-55.0, 20.0), (-25.0, 35.0), (-44.0, 36.75)):
         C.pickup(x, z)

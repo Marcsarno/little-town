@@ -1,7 +1,7 @@
 """Final review pictures of a hero, all drawn by three.js from the exported GLB with the
 game's light, tone mapping and (for the game-camera picture) camera.
 
-    python3 blender/people/heroes/pictures.py arianna [--only vs,head,clips,gamecam,sisters]
+    python3 blender/people/heroes/pictures.py arianna [--only vs,head,clips,gamecam,sisters] [--headpitch 15] [--before OLD.glb]
 
 Writes into art/review/people/: <who>_vs_concept.png, <who>_head_vs_concept.png,
 <who>_clips.png, <who>_gamecam.png, and sisters.png when both girls' GLBs exist."""
@@ -62,22 +62,65 @@ def clips(who):
        "%s: every clip in the exported GLB, five moments each (three.js, the game's light)" % who.capitalize(), "--cols", 2, "--cell", 230)
 
 
+def arg(k, d=None):
+    return sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
+
+
+def face(glb, tag, pitch, *more):
+    """The face as the follow camera sees it: the game view through a 10x longer lens."""
+    f = shot(os.path.join(TMP, "gcf_%s.png" % tag), "--model", glb, "--cam", "game", "--size", "300x300", "--tele", 10, "--look", 0.93,
+             "--headpitch", pitch, *more)
+    return Image.open(f).convert("RGB")
+
+
 def gamecam(who):
+    """--headpitch DEG (default 15): the chin-up offset the engine adds on the head bone.
+    --before GLB: an older model for the 'before' faces (kept as <who>_gamecam_before_face.png)."""
     glb = os.path.join(MODELS, who + ".glb")
-    a = Image.open(shot(os.path.join(TMP, who + "_gc.png"), "--model", glb, "--cam", "game", "--size", "844x390", "--scale", 2)).convert("RGB")
-    b = Image.open(shot(os.path.join(TMP, who + "_gc1.png"), "--model", glb, "--cam", "game", "--size", "844x390", "--scale", 1)).convert("RGB")
-    c = Image.open(shot(os.path.join(TMP, who + "_gcw.png"), "--model", glb, "--cam", "game", "--size", "844x390", "--scale", 1, "--clip", "walk", "--t", 0.3)).convert("RGB")
-    e = Image.open(shot(os.path.join(TMP, who + "_close.png"), "--model", glb, "--cam", "close", "--size", "620x780", "--scale", 1)).convert("RGB")
-    W = a.width + 20 + e.width + 20
-    H = max(a.height + 60 + 390 + 40, e.height + 60) + 20
+    hp = float(arg("--headpitch", 15))
+    g = ("--model", glb, "--cam", "game", "--size", "844x390", "--headpitch", hp)
+    a = Image.open(shot(os.path.join(TMP, who + "_gc.png"), *g, "--scale", 2)).convert("RGB")
+    b = Image.open(shot(os.path.join(TMP, who + "_gc1.png"), *g, "--scale", 1)).convert("RGB")
+    c = Image.open(shot(os.path.join(TMP, who + "_gcw.png"), *g, "--scale", 1, "--clip", "walk", "--t", 0.3)).convert("RGB")
+    small = ImageFont.truetype(C.FONT, 15)
+    keep = os.path.join(OUT, who + "_gamecam_before_face.png")
+    if arg("--before"):
+        old = arg("--before")
+        pair = Image.new("RGB", (610, 300), C.BG)
+        pair.paste(face(old, "b0", 0), (0, 0))
+        pair.paste(face(old, "b1", hp), (310, 0))
+        pair.save(keep)
+    rows = []
+    if os.path.exists(keep):
+        rows.append(("before: head level, and tipped up %g degrees" % hp, [Image.open(keep).convert("RGB")]))
+    rows.append(("now: head level, and tipped up %g degrees (idle)" % hp, [face(glb, "a0", 0), face(glb, "a1", hp)]))
+    rows.append(("now, walking, tipped up %g degrees: two moments of the step" % hp,
+                 [face(glb, "w0", hp, "--clip", "walk", "--t", 0.3), face(glb, "w1", hp, "--clip", "walk", "--t", 0.8)]))
+    lvl = Image.open(shot(os.path.join(TMP, who + "_gclvl.png"), "--model", glb, "--cam", "front", "--size", "300x300",
+                          "--ppm", 660, "--floorpx", -430)).convert("RGBA")
+    bg = Image.new("RGBA", lvl.size, (243, 226, 212, 255))
+    bg.alpha_composite(lvl)
+    close = Image.open(shot(os.path.join(TMP, who + "_close.png"), "--model", glb, "--cam", "close", "--size", "300x300",
+                            "--tele", 2.6, "--look", 0.93, "--headpitch", hp)).convert("RGB")
+    rows.append(("now: level front (head level); the 18-degree close camera (tipped)", [bg.convert("RGB"), close]))
+    W = a.width + 20 + 610 + 20
+    H = max(44 + a.height + 34 + 390, 44 + len(rows) * 326) + 20
     im = Image.new("RGB", (W, H), C.BG)
     d = ImageDraw.Draw(im)
-    d.text((10, 8), "%s in the game: the follow camera (50 degrees down, 24 degree lens), the game's lights and tone mapping" % who.capitalize(), fill=C.INK, font=FONT)
+    d.text((10, 8), "%s in the game: the follow camera (50 degrees down, 24 degree lens), the game's lights and tone mapping; head bone tipped chin-up %g degrees"
+           % (who.capitalize(), hp), fill=C.INK, font=FONT)
     im.paste(a, (10, 44))
-    d.text((10, 44 + a.height + 8), "above: phone screen 844x390 at 2x.  below: the same at 1x (her real size on a small phone), standing and walking", fill=C.INK, font=ImageFont.truetype(C.FONT, 15))
+    d.text((10, 44 + a.height + 8), "above: phone screen 844x390 at 2x.  below: the same at 1x (her real size on a small phone), standing and walking", fill=C.INK, font=small)
     im.paste(b, (10, 44 + a.height + 34))
     im.paste(c, (10 + 844 + 10, 44 + a.height + 34))
-    im.paste(e, (a.width + 30, 44))
+    x0 = a.width + 30
+    for j, (label, pics) in enumerate(rows):
+        y = 44 + j * 326
+        d.text((x0, y), label, fill=C.INK, font=small)
+        x = x0
+        for pic in pics:
+            im.paste(pic, (x, y + 22))
+            x += pic.width + 10
     im.save(os.path.join(OUT, who + "_gamecam.png"))
     print(os.path.join(OUT, who + "_gamecam.png"), im.size)
 

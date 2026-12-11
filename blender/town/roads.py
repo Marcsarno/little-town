@@ -108,7 +108,7 @@ def kerb(path, closed=True, r=0.14, col='kerb'):
     pts = [(x, -z, 0.0) for (x, z) in path]
     if closed:
         pts.append(pts[0])
-    return sh.tube(pts, r=r, segs=8, col=col, caps=not closed)
+    return sh.tube(pts, r=r, segs=6, col=col, caps=not closed)
 
 
 def split_by_gaps(path, gaps):
@@ -213,7 +213,8 @@ def zebras():
 def bay_paint(x, z, length=4.0, col='white', across=2.4, along_x=True):
     """Painted parking bay (open towards the road centre) centred at game (x, z)."""
     pcs = []
-    sgn = 1 if z > 0 else -1       # kerb side: south lane kerb at +3.5, north lane at -3.5
+    zc = min(L.ZS, key=lambda c: abs(z - c))
+    sgn = 1 if z > zc else -1      # the kerb on the lane's side of its road's centre line
     kz = z + sgn * across / 2 - sgn * 0.05
     for s in (-1, 1):
         pcs.append(sh.box(0.15, across, 0.02, r=0.0, col=col).at(x + s * length / 2, -z, L.H_LINE + 0.002))

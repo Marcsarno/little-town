@@ -11,26 +11,33 @@ import numpy as np
 from . import kit as K
 from .kit import V, Part
 
-# Arianna (1.20 m) in the `drive` clip, relative to her hips (= socket_seat), car coordinates
-# (x left, f forward, z up). Worked out from blender/people/lib/clips.py drive() and
-# blender/people/heroes/arianna.py joints: hips 0.309 above the soles, thighs sloping a
-# little down, feet 0.20 forward, hands forward on a wheel about 0.32 apart.
+# Arianna (1.20 m) in the `drive` clip, relative to her hips (= socket_seat; the game parents
+# her to the socket and moves her so the hips bone sits on it), car coordinates (x left,
+# f forward, z up). Measured on public/models/arianna.glb, clip `drive`, frame 0:
+#   soles -0.303; under the hips the trousers go down to about -0.10 (back) .. -0.16 (front of
+#   the seat, f +0.06), shins drop at f +0.09 .. +0.21, toes reach f +0.39 and x +-0.25;
+#   back of the torso f -0.10; the ponytail hangs behind it to f -0.26 between z +0.18 and
+#   +0.34; head z +0.38 .. +0.762, f -0.22 .. +0.24, x +-0.22; hand sockets (+-0.16, +0.25, +0.11),
+#   mitten hands reach f +0.33 and x +-0.25.
 CHILD = {
-    "sole": -0.31,          # floor under her shoes
-    "butt": -0.064,         # top of the seat cushion
-    "back": -0.085,         # front of the backrest
-    "knee": (0.09, 0.145, -0.073),
-    "ankle": (0.10, 0.197, -0.224),
-    "toe": 0.33,
-    "shoulder": (0.115, 0.03, 0.275),
-    "hand": (0.155, 0.265, 0.175),
-    "head_c": (0.0, 0.035, 0.585),
+    "sole": -0.303,         # floor under her shoes
+    "butt": -0.105,         # top of the seat cushion
+    "back": -0.105,         # front of the backrest (f)
+    "back_top": 0.16,       # a backrest taller than this meets her ponytail
+    "seat_front": 0.07,     # front edge of the cushion (her calves come down just ahead)
+    "toe": 0.40,
+    "half_width": 0.25,
+    "knee": (0.09, 0.16, -0.04),
+    "ankle": (0.125, 0.16, -0.22),
+    "shoulder": (0.117, 0.01, 0.245),
+    "hand": (0.158, 0.25, 0.11),
+    "head_c": (0.0, 0.01, 0.57),
     "head_r": 0.195,
-    "top": 0.795,
+    "top": 0.762,
 }
-WHEEL_HUB = (0.0, 0.285, 0.165)      # steering wheel hub relative to the socket
-WHEEL_TILT = 24.0                    # degrees the column points below the horizontal
-WHEEL_R = 0.122                      # rim centre-line radius
+WHEEL_HUB = (0.0, 0.27, 0.13)        # steering wheel hub relative to the socket
+WHEEL_TILT = 20.0                    # degrees the column points below the horizontal
+WHEEL_R = 0.125                      # rim centre-line radius (her hands are 0.32 apart)
 
 
 class Car:
@@ -41,6 +48,7 @@ class Car:
         self.seat = None             # Blender point
         self.steer = None            # (hub Blender point, 3x3 node axes)
         self.lights = {}             # node -> Blender point
+        self.dog = None              # Blender point where Baxter sits (socket_dog)
         self.extra = {}
 
     # collecting -----------------------------------------------------------------
@@ -71,6 +79,9 @@ class Car:
 
     def set_seat(self, x, f, z):
         self.seat = V(x, f, z)
+
+    def set_dog(self, x, f, z):
+        self.dog = V(x, f, z)
 
     def child(self, key):
         """A point of the seated child in Blender space (x mirrored by the caller if needed)."""
@@ -147,6 +158,8 @@ class Car:
         for node, c in self.lights.items():
             objs[node] = K.parent(K.node_object(node, groups.pop(node), origin=c), body)
         objs["socket_seat"] = K.parent(K.empty("socket_seat", self.seat), body)
+        if self.dog is not None:
+            objs["socket_dog"] = K.parent(K.empty("socket_dog", self.dog), body)
         if groups:
             raise ValueError("parts on unknown nodes: %s" % list(groups))
         self.objs = objs
@@ -181,6 +194,7 @@ class Car:
             "wheels": {n: g(c) for n, (c, r) in self.wheels.items()},
             "steeringWheel": {"pos": g(hub), "tilt": tilt, "radius": WHEEL_R},
             "lights": {n: g(c) for n, c in self.lights.items()},
+            "dog": g(self.dog) if self.dog is not None else None,
             "floor": round(float(self.seat[2] + CHILD["sole"]), 3),
             "bounds": {"min": g((lo[0], hi[1], lo[2])), "max": g((hi[0], lo[1], hi[2]))},
             "triangles": int(sum(tris.values())),
@@ -202,29 +216,31 @@ class Car:
 
 # ----------------------------------------------------------------------------------- shared pieces
 
-def tyre(R, w, rim, tread=None, corner=0.045, segs=40, dish=0.03, name="tyre"):
+def tyre(R, w, rim, tread=None, corner=0.04, segs=40, dish=0.03, name="tyre"):
     """A fat rounded tyre round the X axis (outer face at +X) with a dished outer side for the
-    hub. tread = (count, depth, duty) adds chunky lugs across the tread."""
+    hub. tread = (count, depth, duty) adds chunky staggered lugs across the tread."""
     h = w / 2
-    prof = [(0.0, -h + 0.02), (rim * 0.9, -h + 0.02), (rim * 1.05, -h + 0.004), (R - corner, -h), (R, -h + corner),
-            (R, h - corner), (R - corner, h), (rim * 1.06, h - 0.004), (rim * 0.98, h - dish), (0.0, h - dish)]
-    prof = K.fillet(prof, corner * 0.8, 4)
+    c = corner
+    arc = [math.radians(a) for a in (0, 30, 60, 90)]
+    prof = [(0.0, -h + 0.02), (rim * 0.9, -h + 0.02), (rim * 1.08, -h + 0.003)]
+    prof += [(R - c + c * math.sin(a), -h + c - c * math.cos(a)) for a in arc]
+    prof += [(R, -0.005), (R, 0.005)]
+    prof += [(R - c + c * math.sin(a), h - c + c * math.cos(a)) for a in arc[::-1]]
+    prof += [(rim * 1.08, h - 0.003), (rim * 0.98, h - dish), (0.0, h - dish)]
     rmod = None
     if tread:
         count, depth, duty = tread
 
         def rmod(i, rad, t, th):
-            if rad < R - corner * 0.6:
+            if rad < R - c * 0.75:
                 return rad
             k = (th * count / (2 * math.pi)) % 1.0
-            # staggered lugs: left and right halves of the tread are offset by half a pitch
-            if t > 0:
+            if t > 0:                       # the two halves of the tread are half a pitch apart
                 k = (k + 0.5) % 1.0
-            edge = 0.10
-            up = min(1.0, k / edge) if k < duty else max(0.0, 1.0 - (k - duty) / edge)
-            fade = min(1.0, (rad - (R - corner * 0.6)) / (corner * 0.6))
+            up = 1.0 if k < duty else 0.0
+            fade = min(1.0, (rad - (R - c * 0.75)) / (c * 0.75))
             return rad - depth * (1.0 - up) * fade
-    return K.lathe(prof, segs=segs, rmod=rmod, angle=62.0 if tread else 50.0, name=name)
+    return K.lathe(prof, segs=segs, rmod=rmod, angle=55.0 if tread else 50.0, name=name)
 
 
 def hub_disc(r, t0, bulge=0.02, segs=28, steps=5, name="hub"):
@@ -273,36 +289,34 @@ SKIN, HAIR, SHIRT, DENIM, SHOE, SOLE = "#F4B98C", "#9A5A2E", "#EE6A4A", "#4A5488
 
 
 def standin_parts(seat, hub=None):
-    """A simple 1.20 m seated child (review renders only, never exported): hips at `seat`
-    (Blender point), knees bent, hands forward on the wheel."""
+    """A simple 1.20 m seated child with Arianna's measures (a fallback for the review renders
+    when public/models/arianna.glb is missing; never exported): hips at `seat` (Blender
+    point), knees bent, hands forward on the wheel."""
     S = np.asarray(seat, dtype=np.float64)
     C = CHILD
     P = lambda x, f, z: S + V(x, f, z)
     out = []
-    out.append(K.ball(P(0, 0.0, 0.01), (0.105, 0.085, 0.085), 6).paint(DENIM))
-    out.append(K.tube([P(0, 0.0, 0.0), P(0, 0.012, 0.13), P(0, 0.03, 0.25)], r=[0.092, 0.088, 0.078], segs=14, m=3).paint(DENIM))
-    out.append(K.tube([P(0, 0.03, 0.22), P(0, 0.034, 0.30)], r=[0.08, 0.06], segs=14).paint(SHIRT))
-    out.append(K.tube([P(0, 0.034, 0.29), P(0, 0.035, 0.40)], r=0.04, segs=10).paint(SKIN))
+    out.append(K.ball(P(0, -0.01, -0.02), (0.125, 0.095, 0.085), 6).paint(DENIM))
+    out.append(K.tube([P(0, -0.01, -0.02), P(0, 0.0, 0.12), P(0, 0.01, 0.23)], r=[0.10, 0.095, 0.08], segs=14, m=3).paint(DENIM))
+    out.append(K.tube([P(0, 0.01, 0.20), P(0, 0.012, 0.28)], r=[0.085, 0.06], segs=14).paint(SHIRT))
+    out.append(K.tube([P(0, 0.012, 0.27), P(0, 0.012, 0.40)], r=0.04, segs=10).paint(SKIN))
     hc = P(*C["head_c"])
-    out.append(K.ball(hc, (C["head_r"] * 0.98, C["head_r"] * 0.95, C["head_r"] * 0.97), 10).paint(SKIN))
-    out.append(K.ball(hc + V(0, -0.028, 0.018), (C["head_r"] * 1.03, C["head_r"] * 0.98, C["head_r"] * 1.0), 10).paint(HAIR))
-    out.append(K.ball(hc + V(0, -0.21, -0.10), (0.075, 0.07, 0.10), 6).paint(HAIR))
+    out.append(K.ball(hc, (C["head_r"] * 1.0, C["head_r"] * 1.0, C["head_r"] * 0.97), 10).paint(SKIN))
+    out.append(K.ball(hc + V(0, -0.035, 0.02), (C["head_r"] * 1.1, C["head_r"] * 0.98, C["head_r"] * 0.97), 10).paint(HAIR))
+    out.append(K.ball(P(0, -0.19, 0.27), (0.07, 0.065, 0.10), 6).paint(HAIR))
     for sx in (1, -1):
-        out.append(K.ball(hc + V(sx * 0.07, 0.178, -0.01), (0.021, 0.012, 0.026), 4).paint("#3A2018"))
-        out.append(K.ball(hc + V(sx * 0.115, 0.15, -0.06), (0.032, 0.012, 0.022), 4).paint("#F29A8E"))
+        out.append(K.ball(hc + V(sx * 0.07, 0.183, -0.01), (0.021, 0.012, 0.026), 4).paint("#3A2018"))
+        out.append(K.ball(hc + V(sx * 0.115, 0.155, -0.06), (0.032, 0.012, 0.022), 4).paint("#F29A8E"))
         sh = P(sx * C["shoulder"][0], C["shoulder"][1], C["shoulder"][2])
         hand = P(sx * C["hand"][0], C["hand"][1], C["hand"][2])
-        if hub is not None:
-            # the hand goes to the rim at 3 / 9 o'clock
-            hand = np.asarray(hub, dtype=np.float64) + np.array((sx * (WHEEL_R + 0.012), 0.012, 0.0))
-        el = (sh + hand) / 2 + V(sx * 0.03, -0.01, -0.055)
-        out.append(K.tube([sh, el, hand], r=[0.042, 0.038, 0.034], segs=10, m=3).paint(SHIRT))
-        out.append(K.ball(hand, 0.043, 5).paint(SKIN))
-        hip = P(sx * 0.078, 0, -0.005)
+        el = (sh + hand) / 2 + V(sx * 0.035, -0.02, -0.05)
+        out.append(K.tube([sh, el, hand], r=[0.045, 0.04, 0.036], segs=10, m=3).paint(SHIRT))
+        out.append(K.ball(hand + V(sx * 0.01, 0.03, 0.0), (0.045, 0.05, 0.045), 5).paint(SKIN))
+        hip = P(sx * 0.078, 0, -0.035)
         knee = P(sx * C["knee"][0], C["knee"][1], C["knee"][2])
         ank = P(sx * C["ankle"][0], C["ankle"][1], C["ankle"][2])
-        out.append(K.tube([hip, knee, ank + V(0, 0, 0.03)], r=[0.066, 0.058, 0.05], segs=12, m=4).paint(DENIM))
-        out.append(K.ball(ank + V(0, 0.045, -0.045), (0.05, 0.088, 0.04), 6).paint(SHOE))
+        out.append(K.tube([hip, knee, ank], r=[0.07, 0.066, 0.055], segs=12, m=4).paint(DENIM))
+        out.append(K.ball(ank + V(sx * 0.04, 0.10, -0.035), (0.055, 0.125, 0.045), 6).paint(SHOE))
     for p in out:
         p.node = "standin"
         p.ao = False

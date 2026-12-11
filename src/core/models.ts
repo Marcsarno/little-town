@@ -13,6 +13,8 @@ export interface ClipInfo {
 export interface Sidecar {
   height?: number;
   clips?: Record<string, ClipInfo>;
+  /** Seat (hips) height above her feet in the `sit` pose, metres. */
+  seat_height?: number;
 }
 
 export interface ModelAsset {

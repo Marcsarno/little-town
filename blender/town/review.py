@@ -16,11 +16,11 @@ SHOTS = {
     'place_home': ((-25.5, -11.0, 1.3), 22.0, 30.0, 0.0),
     'place_tennis': ((34.0, -12.0, 1.0), 30.0, 38.0, 0.0),
     'place_park': ((13.0, -15.0, 1.5), 22.0, 38.0, 0.0),
-    'place_dojo': ((-36.0, 12.5, 1.8), 18.0, 25.0, 180.0),
-    'place_squishy_shop': ((-20.0, 12.5, 2.0), 26.0, 25.0, 180.0),
-    'place_school': ((25.0, 13.0, 2.4), 34.0, 25.0, 180.0),
-    'shops_from_south': ((-27.0, 16.0, 1.5), 46.0, 50.0, 0.0),
-    'school_from_south': ((27.0, 17.0, 1.5), 46.0, 50.0, 0.0),
+    'place_dojo': ((-36.0, 22.0, 1.8), 18.0, 30.0, 0.0),
+    'place_squishy_shop': ((-20.0, 22.0, 2.0), 26.0, 30.0, 0.0),
+    'place_school': ((27.0, 21.0, 2.4), 34.0, 30.0, 0.0),
+    'shops_from_south': ((-27.0, 22.0, 1.5), 46.0, 50.0, 0.0),
+    'school_from_south': ((27.0, 21.0, 1.5), 46.0, 50.0, 0.0),
 }
 
 
@@ -80,6 +80,22 @@ def game_cam(cam, x, z, h=0.6, width=20.0, pitch=PITCH, yaw=0.0, lens=50):
     cam.rotation_euler = (math.radians(90 - pitch), 0, y)
 
 
+# the driving camera (src/places/town/camera.ts): pitch 52, 18 m from the look-at point (y 0.4),
+# vertical fov 32, screen 19.5:9, looking north; the look-at point here is the place's parking spot
+DRIVE = {'drive_home': (-21.3, -6.5), 'drive_tennis': (28.0, -1.75), 'drive_park': (10.0, -1.75),
+         'drive_dojo': (-36.0, 33.25), 'drive_squishy_shop': (-14.0, 33.25), 'drive_school': (28.0, 33.25)}
+
+
+def drive_cam(cam, x, z, dist=18.0, pitch=52.0, vfov=32.0):
+    cam.data.type = 'PERSP'
+    cam.data.sensor_fit = 'VERTICAL'
+    cam.data.sensor_height = 24.0
+    cam.data.lens = 12.0 / math.tan(math.radians(vfov / 2))
+    p = math.radians(pitch)
+    cam.location = Vector((x, -z, 0.4)) + Vector((0.0, -math.cos(p), math.sin(p))) * dist
+    cam.rotation_euler = (math.radians(90 - pitch), 0, 0)
+
+
 def render_all(out_dir, which=None, prefix='', samples=16, scale=1.0):
     os.makedirs(out_dir, exist_ok=True)
     cam = setup(samples)
@@ -103,6 +119,12 @@ def render_all(out_dir, which=None, prefix='', samples=16, scale=1.0):
     if want('overview'):
         game_cam(cam, 0.0, 4.0, 0.0, width=150.0, pitch=PITCH, lens=50)
         shot(cam, os.path.join(out_dir, 'overview' + prefix + '.png'), res(1600, 900))
+    for name, (x, z) in DRIVE.items():
+        if not want(name):
+            continue
+        drive_cam(cam, x, z)
+        shot(cam, os.path.join(out_dir, name + prefix + '.png'), res(1170, 540))
+        cam.data.sensor_fit = 'HORIZONTAL'
     for name, ((x, z, h), width, pitch, yaw) in SHOTS.items():
         if not want(name):
             continue

@@ -110,10 +110,35 @@ def make_builder(mod, h, lod, ao_on=True, stats=None):
     return build
 
 
+def lying_hair(mod):
+    """Work-around kept here (not in the shared library): in the lying clips the library keeps
+    a ponytail rigid, pointing into the mattress, and lifts the body onto its tip. Fold the
+    hair chain to the module's LYING_HAIR directions (head frame) instead."""
+    want = getattr(mod, "LYING_HAIR", None)
+    if want is None:
+        return
+    from mathutils import Vector
+    from lib import clips
+    orig = clips.pose_frames
+
+    def pose_frames(g, clipset, name):
+        out = orig(g, clipset, name)
+        if name in ("sleep", "pose_lie") and g.hair.length > 1e-4:
+            d0 = g.hair.normalized()
+            l1 = clips._arc(d0, Vector(want[0]).normalized())
+            l2 = clips._arc(d0, l1.inverted() @ Vector(want[1]).normalized())
+            for fr in out:
+                fr[0]["hair.1"] = l1
+                fr[0]["hair.2"] = l2
+        return out
+    clips.pose_frames = pose_frames
+
+
 def main():
     a = sys.argv[sys.argv.index("--") + 1:]
     who = a[0]
     mod = importlib.import_module(who)
+    lying_hair(mod)
     stats = {}
     build = make_builder(mod, float(arg("--h", "0.004")), float(arg("--lod", "1")), not flag("--no-ao"), stats)
     rep = pipeline.make_person(build, name=mod.NAME, height=mod.HEIGHT,

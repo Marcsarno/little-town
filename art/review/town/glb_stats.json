@@ -1,0 +1,122 @@
+{
+ "objects": 23,
+ "meshes": 10,
+ "empties": 13,
+ "triangles": 423094,
+ "draw_calls": 39,
+ "materials": [
+  "glass",
+  "glow_blue",
+  "glow_green",
+  "glow_red",
+  "glow_warm",
+  "vc"
+ ],
+ "file_kb": 14917,
+ "per_object": {
+  "duck_0": {
+   "triangles": 240,
+   "materials": [
+    "vc"
+   ]
+  },
+  "duck_1": {
+   "triangles": 240,
+   "materials": [
+    "vc"
+   ]
+  },
+  "duck_2": {
+   "triangles": 240,
+   "materials": [
+    "vc"
+   ]
+  },
+  "town_roads": {
+   "triangles": 22408,
+   "materials": [
+    "vc"
+   ]
+  },
+  "block_nw": {
+   "triangles": 72908,
+   "materials": [
+    "vc",
+    "glass",
+    "glow_warm",
+    "glow_red",
+    "glow_green",
+    "glow_blue"
+   ]
+  },
+  "block_ne": {
+   "triangles": 62920,
+   "materials": [
+    "vc",
+    "glass",
+    "glow_warm",
+    "glow_red",
+    "glow_green",
+    "glow_blue"
+   ]
+  },
+  "block_sw": {
+   "triangles": 72726,
+   "materials": [
+    "vc",
+    "glass",
+    "glow_warm",
+    "glow_red",
+    "glow_green",
+    "glow_blue"
+   ]
+  },
+  "block_se": {
+   "triangles": 78688,
+   "materials": [
+    "vc",
+    "glass",
+    "glow_warm",
+    "glow_red",
+    "glow_green",
+    "glow_blue"
+   ]
+  },
+  "town_edge": {
+   "triangles": 90264,
+   "materials": [
+    "vc",
+    "glow_warm",
+    "glow_red",
+    "glow_green",
+    "glow_blue"
+   ]
+  },
+  "home_exterior": {
+   "triangles": 22460,
+   "materials": [
+    "vc",
+    "glass",
+    "glow_warm",
+    "glow_red",
+    "glow_green",
+    "glow_blue"
+   ]
+  }
+ },
+ "empty_names": [
+  "park_dojo",
+  "park_home",
+  "park_park",
+  "park_school",
+  "park_squishy_shop",
+  "park_tennis",
+  "place_dojo",
+  "place_home",
+  "place_park",
+  "place_school",
+  "place_squishy_shop",
+  "place_tennis",
+  "spawn_home_driveway"
+ ]
+}

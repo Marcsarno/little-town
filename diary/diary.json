@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-10T22:20:13Z",
+ "updated": "2026-12-11T04:13:32Z",
  "streams": [
   {
    "id": "plan",
@@ -80,7 +80,9 @@
   "chris": "Chris",
   "town": "The town",
   "cars": "Kid cars",
-  "squishies": "Squishies"
+  "squishies": "Squishies",
+  "family": "The family",
+  "townmodel": "The town model"
  },
  "models": [
   {
@@ -98,8 +100,26 @@
   {
    "id": "arianna",
    "name": "Arianna",
-   "note": "From your sheet, six passes. Drag to turn; the buttons play her movements.",
+   "note": "From your sheet, polished for the game camera. Drag to turn; the buttons play her movements.",
    "src": "models/arianna.json"
+  },
+  {
+   "id": "lilah",
+   "name": "Lilah",
+   "note": "From your sheet. Drag to turn; the buttons play her movements.",
+   "src": "models/lilah.json"
+  },
+  {
+   "id": "dad",
+   "name": "Marc (Dad)",
+   "note": "From your sheet.",
+   "src": "models/dad.json"
+  },
+  {
+   "id": "mom",
+   "name": "Yola (Mom)",
+   "note": "From your sheet.",
+   "src": "models/mom.json"
   }
  ],
  "entries": [
@@ -852,6 +872,276 @@
      "w": 1688,
      "h": 780,
      "caption": "In the backyard with Baxter"
+    }
+   ]
+  },
+  {
+   "n": 27,
+   "at": "2026-12-11T04:13:23Z",
+   "stream": "heroes",
+   "kind": "render",
+   "title": "Arianna, polished for the game camera",
+   "text": [
+    "The polish pass fixed the cross look. Her eyebrows are higher and shorter, her eyes are taller, the hair swoop sits above her eyes, her smile is wider and her cheeks fuller. The game now also tips every person's chin up 15 degrees, because the camera looks down from above.",
+    "Known flaw still open: a thin dark edge where the rolled trouser cuff meets the leg when her knees bend."
+   ],
+   "images": [
+    {
+     "src": "img/027-arianna-polished-for-the-game-ca-1.jpg",
+     "w": 1800,
+     "h": 1053,
+     "caption": "Before and after from the game camera",
+     "lapse": "arianna"
+    },
+    {
+     "src": "img/027-arianna-polished-for-the-game-ca-2.jpg",
+     "w": 1800,
+     "h": 531,
+     "caption": "Beside her sheet"
+    }
+   ]
+  },
+  {
+   "n": 28,
+   "at": "2026-12-11T04:13:23Z",
+   "stream": "heroes",
+   "kind": "render",
+   "title": "Lilah, from her sheet",
+   "text": [
+    "Lilah was built the same way as her sister: six passes, each compared with the concept sheet. She is 0.82 m to the top of her ponytail, and her outline covers 90 to 92 percent of the sheet's outline.",
+    "To fix next: from the game camera her eyebrows slope down a little, the same thing that made Arianna look cross."
+   ],
+   "images": [
+    {
+     "src": "img/028-lilah-from-her-sheet-1.jpg",
+     "w": 1800,
+     "h": 528,
+     "caption": "Pass 1: shape",
+     "lapse": "lilah"
+    },
+    {
+     "src": "img/028-lilah-from-her-sheet-2.jpg",
+     "w": 1800,
+     "h": 277,
+     "caption": "Pass 2: head and hair",
+     "lapse": "lilah"
+    },
+    {
+     "src": "img/028-lilah-from-her-sheet-3.jpg",
+     "w": 766,
+     "h": 1119,
+     "caption": "Pass 3: clothes",
+     "lapse": "lilah"
+    },
+    {
+     "src": "img/028-lilah-from-her-sheet-4.jpg",
+     "w": 1800,
+     "h": 522,
+     "caption": "Pass 4: colour",
+     "lapse": "lilah"
+    },
+    {
+     "src": "img/028-lilah-from-her-sheet-5.jpg",
+     "w": 932,
+     "h": 254,
+     "caption": "Pass 6: game view",
+     "lapse": "lilah"
+    },
+    {
+     "src": "img/028-lilah-from-her-sheet-6.jpg",
+     "w": 1028,
+     "h": 1636,
+     "caption": "Beside her sheet"
+    },
+    {
+     "src": "img/028-lilah-from-her-sheet-7.jpg",
+     "w": 1000,
+     "h": 900,
+     "caption": "The sisters together"
+    }
+   ]
+  },
+  {
+   "n": 29,
+   "at": "2026-12-11T04:13:24Z",
+   "stream": "family",
+   "kind": "render",
+   "title": "Marc (Dad), from his sheet",
+   "text": [
+    "Dad's first model was thrown away and rebuilt from the concept sheet: cap, beard, green jacket over a grey tee, brown trousers and boots. He is 1.65 m and his outline matches the sheet 91 to 92 percent.",
+    "Weak points: his face is a little flatter than the drawing and the beard is fuller."
+   ],
+   "images": [
+    {
+     "src": "img/029-marc-dad-from-his-sheet-1.jpg",
+     "w": 1800,
+     "h": 656,
+     "caption": "Pass 1: shape",
+     "lapse": "dad"
+    },
+    {
+     "src": "img/029-marc-dad-from-his-sheet-2.jpg",
+     "w": 1800,
+     "h": 288,
+     "caption": "Pass 2: head",
+     "lapse": "dad"
+    },
+    {
+     "src": "img/029-marc-dad-from-his-sheet-3.jpg",
+     "w": 1780,
+     "h": 616,
+     "caption": "Pass 3: clothes",
+     "lapse": "dad"
+    },
+    {
+     "src": "img/029-marc-dad-from-his-sheet-4.jpg",
+     "w": 1800,
+     "h": 608,
+     "caption": "Pass 4: colour",
+     "lapse": "dad"
+    },
+    {
+     "src": "img/029-marc-dad-from-his-sheet-5.jpg",
+     "w": 952,
+     "h": 1440,
+     "caption": "Pass 6: game view",
+     "lapse": "dad"
+    },
+    {
+     "src": "img/029-marc-dad-from-his-sheet-6.jpg",
+     "w": 1800,
+     "h": 608,
+     "caption": "Beside his sheet"
+    }
+   ]
+  },
+  {
+   "n": 30,
+   "at": "2026-12-11T04:13:25Z",
+   "stream": "family",
+   "kind": "render",
+   "title": "Yola (Mom), from her sheet",
+   "text": [
+    "Mom was also rebuilt from the sheet: low ponytail with a side part, blue top with rolled sleeves, cargo trousers and rust sneakers. She is 1.55 m and matches the sheet's outline 89 to 91 percent.",
+    "To fix next: her eyebrows look stern from above, her hands are plain mittens, her skin goes a bit tan in shade, and her feet dip a few millimetres into the floor when she walks."
+   ],
+   "images": [
+    {
+     "src": "img/030-yola-mom-from-her-sheet-1.jpg",
+     "w": 1800,
+     "h": 567,
+     "caption": "Pass 1: shape",
+     "lapse": "mom"
+    },
+    {
+     "src": "img/030-yola-mom-from-her-sheet-2.jpg",
+     "w": 1800,
+     "h": 299,
+     "caption": "Pass 2: head and hair",
+     "lapse": "mom"
+    },
+    {
+     "src": "img/030-yola-mom-from-her-sheet-3.jpg",
+     "w": 1800,
+     "h": 567,
+     "caption": "Pass 3: clothes",
+     "lapse": "mom"
+    },
+    {
+     "src": "img/030-yola-mom-from-her-sheet-4.jpg",
+     "w": 1800,
+     "h": 567,
+     "caption": "Pass 4: colour",
+     "lapse": "mom"
+    },
+    {
+     "src": "img/030-yola-mom-from-her-sheet-5.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "Pass 6: game view",
+     "lapse": "mom"
+    },
+    {
+     "src": "img/030-yola-mom-from-her-sheet-6.jpg",
+     "w": 1800,
+     "h": 568,
+     "caption": "Beside her sheet"
+    }
+   ]
+  },
+  {
+   "n": 31,
+   "at": "2026-12-11T04:13:25Z",
+   "stream": "family",
+   "kind": "milestone",
+   "title": "The whole family in the game's light",
+   "text": [
+    "All four, drawn by the game itself with its camera, light and the chin-up tip. Marc, Yola, Arianna, Lilah."
+   ],
+   "images": [
+    {
+     "src": "img/031-the-whole-family-in-the-game-s-l-1.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "Marc, Yola, Arianna and Lilah",
+     "lapse": "family"
+    }
+   ]
+  },
+  {
+   "n": 32,
+   "at": "2026-12-11T04:13:26Z",
+   "stream": "town",
+   "kind": "render",
+   "title": "The town is modelled",
+   "text": [
+    "One open map, 124 by 84 metres: Arianna's street with her house and four neighbours, the park with a big Christmas tree, pond and bandstand, the tennis club, the dojo, a row of shops with the squishy shop, and the school with a playground and a bus. Candy-cane lamps and palms line the roads.",
+    "One thing to change: the shops, dojo and school face the main street, but the driving camera looks north, so in play you see their backs. Next round turns them to face the camera, and trims trees to lighten the file (423,000 triangles, 15 MB)."
+   ],
+   "images": [
+    {
+     "src": "img/032-the-town-is-modelled-1.jpg",
+     "w": 1600,
+     "h": 900,
+     "caption": "Grey-box pass",
+     "lapse": "townmodel"
+    },
+    {
+     "src": "img/032-the-town-is-modelled-2.jpg",
+     "w": 1600,
+     "h": 900,
+     "caption": "The finished town",
+     "lapse": "townmodel"
+    },
+    {
+     "src": "img/032-the-town-is-modelled-3.jpg",
+     "w": 1280,
+     "h": 720,
+     "caption": "Her street"
+    },
+    {
+     "src": "img/032-the-town-is-modelled-4.jpg",
+     "w": 1280,
+     "h": 720,
+     "caption": "The park"
+    },
+    {
+     "src": "img/032-the-town-is-modelled-5.jpg",
+     "w": 1280,
+     "h": 720,
+     "caption": "The school"
+    },
+    {
+     "src": "img/032-the-town-is-modelled-6.jpg",
+     "w": 1280,
+     "h": 720,
+     "caption": "The shops from the driving side: backs, to be turned round"
+    },
+    {
+     "src": "img/032-the-town-is-modelled-7.jpg",
+     "w": 1584,
+     "h": 1104,
+     "caption": "Plan with doors, parking and pickups"
     }
    ]
   }

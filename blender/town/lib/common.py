@@ -307,3 +307,116 @@ def export_glb(path):
         export_materials='EXPORT', export_cameras=False, export_lights=False,
         export_vertex_color='ACTIVE', export_all_vertex_colors=False)
     print('exported', path, round(os.path.getsize(path) / 1024), 'KB')
+
+
+def quantize_colors(path):
+    """Rewrite a GLB so every COLOR_0 is stored as normalised unsigned bytes (VEC4) instead of floats
+    (core glTF 2.0, no extension): about a quarter smaller. Positions and normals stay float."""
+    import json
+    import struct
+    import numpy as np
+    raw = open(path, 'rb').read()
+    jl = struct.unpack('<I', raw[12:16])[0]
+    j = json.loads(raw[20:20 + jl])
+    bo = 20 + jl
+    bl = struct.unpack('<I', raw[bo:bo + 4])[0]
+    binv = raw[bo + 8:bo + 8 + bl]
+    col_acc = set()
+    nrm_acc = set()
+    for m in j['meshes']:
+        for p in m['primitives']:
+            if 'COLOR_0' in p['attributes']:
+                col_acc.add(p['attributes']['COLOR_0'])
+            if 'NORMAL' in p['attributes']:
+                nrm_acc.add(p['attributes']['NORMAL'])
+    views = j['bufferViews']
+    new_bin = bytearray()
+    new_views = []
+    remap = {}
+    for vi, v in enumerate(views):
+        data = binv[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']]
+        users = [a for a in col_acc if j['accessors'][a]['bufferView'] == vi]
+        if users:
+            acc = j['accessors'][users[0]]
+            n = acc['count']
+            comps = 3 if acc['type'] == 'VEC3' else 4
+            f = np.frombuffer(data, dtype=np.float32, count=n * comps).reshape(n, comps)
+            q = np.full((n, 4), 255, dtype=np.uint8)
+            q[:, :3] = np.clip(np.round(f[:, :3] * 255.0), 0, 255).astype(np.uint8)
+            data = q.tobytes()
+            for a in users:
+                ja = j['accessors'][a]
+                ja['componentType'] = 5121
+                ja['normalized'] = True
+                ja['type'] = 'VEC4'
+                ja.pop('min', None)
+                ja.pop('max', None)
+            v = {k: val for k, val in v.items() if k != 'byteStride'}
+        nusers = [a for a in nrm_acc if j['accessors'][a]['bufferView'] == vi]
+        if nusers:
+            acc = j['accessors'][nusers[0]]
+            n = acc['count']
+            f = np.frombuffer(data, dtype=np.float32, count=n * 3).reshape(n, 3)
+            q = np.zeros((n, 4), dtype=np.int8)
+            q[:, :3] = np.clip(np.round(f * 127.0), -127, 127).astype(np.int8)
+            data = q.tobytes()
+            for a in nusers:
+                ja = j['accessors'][a]
+                ja['componentType'] = 5120
+                ja['normalized'] = True
+                ja.pop('min', None)
+                ja.pop('max', None)
+            v = dict(v)
+            v['byteStride'] = 4
+        while len(new_bin) % 4:
+            new_bin.append(0)
+        nv = {k: val for k, val in v.items() if k not in ('byteOffset', 'byteLength')}
+        nv['byteOffset'] = len(new_bin)
+        nv['byteLength'] = len(data)
+        new_bin += data
+        remap[vi] = len(new_views)
+        new_views.append(nv)
+    while len(new_bin) % 4:
+        new_bin.append(0)
+    j['bufferViews'] = new_views
+    if nrm_acc:
+        for key in ('extensionsUsed', 'extensionsRequired'):
+            j[key] = sorted(set(j.get(key, [])) | {'KHR_mesh_quantization'})
+    j['buffers'][0]['byteLength'] = len(new_bin)
+    js = json.dumps(j, separators=(',', ':')).encode()
+    while len(js) % 4:
+        js += b' '
+    total = 12 + 8 + len(js) + 8 + len(new_bin)
+    out = struct.pack('<III', 0x46546C67, 2, total) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(new_bin), 0x004E4942) + bytes(new_bin)
+    open(path, 'wb').write(out)
+    print('colours quantised:', path, round(len(out) / 1024), 'KB')
+
+
+def cull_unseen(objs, pitch_deg=52.0, thr=-0.6):
+    """Delete faces the town camera can never see. The camera always looks north, pitched pitch_deg
+    down (docs/places/town.md); a face whose normal points more than ~125 degrees away from the
+    direction to the camera (dot < thr) stays a back face over the whole view frustum (32 deg vertical,
+    about 64 deg horizontal), so undersides and north faces go. Run after the AO bake."""
+    p = math.radians(pitch_deg)
+    d = Vector((0.0, -math.cos(p), math.sin(p)))      # Blender: from the scene toward the camera
+    removed = total = 0
+    for o in objs:
+        if o.type != 'MESH':
+            continue
+        me = o.data
+        rot = o.matrix_world.to_3x3()
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.normal_update()
+        dead = [f for f in bm.faces if (rot @ f.normal).normalized().dot(d) < thr]
+        total += len(bm.faces)
+        removed += len(dead)
+        if dead:
+            bmesh.ops.delete(bm, geom=dead, context='FACES_ONLY')
+            loose = [v for v in bm.verts if not v.link_faces]
+            bmesh.ops.delete(bm, geom=loose, context='VERTS')
+            # keep the custom split normals: write back through a temp copy of the loop normals
+            bm.to_mesh(me)
+        bm.free()
+        _custom_normals(me)
+    print('culled %d of %d faces the north-looking camera never sees' % (removed, total))

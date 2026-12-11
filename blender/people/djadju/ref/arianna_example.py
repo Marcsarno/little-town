@@ -25,10 +25,10 @@ def H(f):
 # Base colours. Sampled from flat-lit areas of the concept sheet (colors.py), then corrected
 # so that a render with the game's light and tone mapping lands on the sheet's colours.
 COL = {
-    "skin": bl.lin("#F7AB72"), "hair": bl.lin("#BE6932"), "top": bl.lin("#F86C4D"),
-    "denim": bl.lin("#4F4A66"), "cuff": bl.lin("#A398A9"), "shoe": bl.lin("#E5573F"),
-    "cream": bl.lin("#FBD7A7"), "gold": bl.lin("#FCBE5A"), "stitch": bl.lin("#7A7796"),
-    "hair_light": bl.lin("#D98646"), "blush": bl.lin("#FD8A55"), "brow": bl.lin("#AD5826"), "mouth": bl.lin("#9B4216"),
+    "skin": bl.lin("#FFC98B"), "hair": bl.lin("#8C5032"), "top": bl.lin("#FF8666"),
+    "denim": bl.lin("#70769C"), "cuff": bl.lin("#ACACC9"), "shoe": bl.lin("#C75345"),
+    "cream": bl.lin("#FFEDC3"), "gold": bl.lin("#FFD16B"), "stitch": bl.lin("#8E98B0"),
+    "hair_light": bl.lin("#A8643C"), "blush": bl.lin("#FF8C78"), "brow": bl.lin("#CC7A4C"), "mouth": bl.lin("#C4623A"),
 }
 
 
@@ -64,8 +64,8 @@ def hairline(table):
 def skull():
     cranium = ellipsoid((0, 0.015, 0.990), (0.156, 0.186, 0.176))
     jaw = ellipsoid((0, -0.022, 0.893), (0.128, 0.160, 0.100))
-    cheeks = mirror_x(ellipsoid((0.078, -0.074, 0.890), (0.066, 0.092, 0.070)))
-    under = ellipsoid((0, -0.045, 0.866), (0.096, 0.122, 0.066), power=2.4)
+    cheeks = mirror_x(ellipsoid((0.081, -0.079, 0.889), (0.068, 0.094, 0.072)))
+    under = ellipsoid((0, -0.050, 0.861), (0.098, 0.124, 0.062), power=2.4)
     return union(cranium, jaw, cheeks, under, k=0.05)
 
 
@@ -88,7 +88,7 @@ def neck():
 
 def dome():
     back = ellipsoid((-0.003, 0.074, 0.992), (0.199, 0.192, 0.212))
-    front = ellipsoid((-0.022, 0.000, 0.992), (0.184, 0.183, 0.206))
+    front = ellipsoid((-0.022, 0.000, 0.992), (0.184, 0.178, 0.206))
     return union(back, front, k=0.03)
 
 
@@ -139,11 +139,11 @@ def groove(f, pts, r=0.006, lift=0.003, k=0.006, fade=2):
 
 BAND = [(80, 58, 0.046, 0.034, 0.004),
         (44, 52, 0.056, 0.036, 0.010),
-        (0, 39, 0.060, 0.040, 0.016),
-        (-44, 18.5, 0.060, 0.042, 0.021),
-        (-76, 5, 0.058, 0.042, 0.018),
-        (-102, -5, 0.044, 0.036, 0.012),
-        (-124, -12, 0.030, 0.030, 0.012),
+        (0, 48, 0.050, 0.035, 0.009),
+        (-44, 31, 0.049, 0.036, 0.011),
+        (-76, 7, 0.056, 0.038, 0.013),
+        (-102, -7, 0.047, 0.036, 0.012),
+        (-124, -13, 0.030, 0.030, 0.012),
         (-143, -22, 0.020, 0.024, 0.006)]
 LEFT = [(72, 68, 0.050, 0.034, 0.004),
         (82, 44, 0.066, 0.036, 0.008),
@@ -154,18 +154,18 @@ LEFT = [(72, 68, 0.050, 0.034, 0.004),
 def hair_main():
     d = _DOME
     line = hairline([(180, -47), (150, -46), (125, -40), (106, -14), (96, -7), (88, -10), (80, -22), (64, -27), (55, -22),
-                     (50, -4), (44, 14), (33, 29), (19, 40), (0, 34), (-30, 22), (-52, 8), (-62, -6), (-80, -6), (-93, -8),
+                     (47, -4), (40, 14), (29, 30), (15, 44), (0, 43), (-30, 34), (-52, 18), (-62, 4), (-80, -6), (-93, -8),
                      (-106, -14), (-125, -40), (-150, -46)])
     cap = lambda P: smax(d(P), line(P), 0.018)
     # the swoop: from the part on her left, across the forehead, round her right temple,
     # then sloping down behind her right ear to a tapered end
-    band = pillow(BAND, power=2.7)
+    band = pillow(BAND, power=2.3)
     # her left side: a pillow from the part down to the ear, and the lock in front of the ear
     left = pillow(LEFT)
-    lock_l = sweep([((0.150, -0.060, 0.955), 0.016, 0.012),
-                    ((0.153, -0.058, 0.905), 0.013, 0.011),
-                    ((0.149, -0.058, 0.868), 0.009, 0.008),
-                    ((0.142, -0.060, 0.838), 0.003, 0.004)], up=radial_up, m=8)
+    lock_l = sweep([((0.158, -0.050, 0.965), 0.019, 0.013),
+                    ((0.161, -0.046, 0.905), 0.015, 0.012),
+                    ((0.156, -0.048, 0.868), 0.010, 0.009),
+                    ((0.147, -0.054, 0.838), 0.003, 0.004)], up=radial_up, m=8)
     lock_r = sweep([((-0.158, -0.040, 0.990), 0.018, 0.013),
                     ((-0.158, -0.040, 0.915), 0.013, 0.011),
                     ((-0.150, -0.044, 0.845), 0.0095, 0.008),
@@ -180,15 +180,15 @@ def hair_main():
     hair = union(hair, lock_l, lock_r, k=0.005)
     hair = union(hair, union(nape, gather, k=0.02), k=0.004)
     # grooves: the top edge of the swoop, and the part between the swoop and her left side
-    hair = groove(hair, edge_path(BAND[1:], 1.0, 0.92), r=0.007)
-    hair = groove(hair, [on_dome(a, e) for a, e in ((40, 40), (52, 53), (70, 66), (100, 74), (140, 70))], r=0.006)
+    hair = groove(hair, edge_path(BAND[1:], 1.0, 0.92), r=0.009, lift=0.0025)
+    hair = groove(hair, [on_dome(a, e) for a, e in ((34, 36), (44, 47), (58, 60), (80, 70), (115, 74), (150, 70))], r=0.009, lift=0.0025)
+    hair = groove(hair, [on_dome(178, e) for e in (72, 55, 38, 20, 2, -16, -32)], r=0.0075, lift=0.003)
     # strand lines: two along the swoop, three flowing back over the crown, one on her left
-    hair = groove(hair, edge_path(BAND[1:7], 1.0, 0.30), r=0.0045, lift=0.0030, k=0.005)
-    hair = groove(hair, edge_path(BAND[2:7], -1.0, 0.38), r=0.0040, lift=0.0030, k=0.005)
+    hair = groove(hair, edge_path(BAND[1:7], 1.0, 0.28), r=0.0075, lift=0.0055, k=0.008)
     for az0, az1 in ((-20, -150), (20, 178), (-60, -165)):
         pts = [on_dome(az0 + (az1 - az0) * t, 72 - 62 * t ** 1.3) for t in np.linspace(0.05, 1.0, 9)]
-        hair = groove(hair, pts, r=0.0042, lift=0.0030, k=0.005)
-    hair = groove(hair, edge_path(LEFT, 1.0, 0.10), r=0.0040, lift=0.0030, k=0.005)
+        hair = groove(hair, pts, r=0.0070, lift=0.0052, k=0.008)
+    hair = groove(hair, edge_path(LEFT, 1.0, 0.10), r=0.0070, lift=0.0052, k=0.008)
     return hair
 
 
@@ -209,9 +209,12 @@ def ponytail():
     return tail
 
 
-EYE = {"c": (0.075, 0.9435), "white_r": (0.0350, 0.0315), "iris_off": (-0.0105, 0.0), "iris_r": (0.0245, 0.0295),
-       "pupil_r": (0.0200, 0.0250), "pupil_dz": 0.0, "shine_off": (0.0080, 0.0110), "shine_r": 0.0062,
-       "lash_grow": 0.0060, "lash_drop": 0.0060, "lash_side": 0.012, "iris": bl.lin("#55270F")}
+# Tuned for the game camera (about 50 degrees down): tall eyes, little white, irises nearly centred, a thin
+# even lash line, one big highlight on the viewer's upper left and a small one lower right.
+EYE = {"c": (0.0765, 0.9445), "white_r": (0.0355, 0.0365), "iris_off": (-0.0040, 0.0), "iris_r": (0.0285, 0.0335),
+       "pupil_r": (0.0238, 0.0286), "pupil_dz": 0.0, "shine_off": (-0.0085, 0.0120), "shine_r": 0.0086,
+       "shine2_r": 0.0037, "shine2_off": (0.0100, -0.0120),
+       "lash_grow": 0.0060, "lash_drop": 0.0010, "lash_side": 0.0, "lash_in": 0.75, "eye_tilt": 0.14, "iris": bl.lin("#55270F")}
 
 
 def face_parts(skin, h=0.0009):
@@ -221,10 +224,10 @@ def face_parts(skin, h=0.0009):
         out += common.eye_parts(skin, side, EYE["c"], EYE, h)
         sx = side
         tag = "L" if side > 0 else "R"
-        b = common.brow("brow." + tag, skin, [(0.055 * sx, 1.024), (0.072 * sx, 1.0315), (0.093 * sx, 1.025), (0.111 * sx, 1.005)],
-                        [0.0080, 0.0090, 0.0076, 0.0034])
+        b = common.brow("brow." + tag, skin, [(0.050 * sx, 1.038), (0.063 * sx, 1.0415), (0.077 * sx, 1.038), (0.090 * sx, 1.0275)],
+                        [0.0064, 0.0076, 0.0068, 0.0038])
         out.append(("brow." + tag, b, COL["brow"], False))
-    m = common.mouth("mouth", skin, 0.004, 0.864, 0.046, 0.0195, r=0.0034)
+    m = common.mouth("mouth", skin, 0.004, 0.861, 0.054, 0.0215, r=0.0042)
     out.append(("mouth", m, COL["mouth"], False))
     return out
 
@@ -259,7 +262,8 @@ def collar():
     keys = []
     for i in range(9):
         a = 2 * math.pi * i / 8
-        keys.append(((0.060 * math.sin(a), -0.012 - 0.055 * math.cos(a), 0.738 - 0.011 * math.cos(a)), 0.0085, 0.0085))
+        a += math.pi
+        keys.append(((0.060 * math.sin(a), -0.012 - 0.055 * math.cos(a), 0.760 - 0.011 * math.cos(a)), 0.0085, 0.0085))
     return sweep(keys, up=(0, 0, 1), m=4, cap=0.01)
 
 
@@ -271,7 +275,7 @@ def top_f():
 
 
 def yoke():
-    return ellipsoid((0, -0.012, 0.702), (0.088, 0.068, 0.040))
+    return ellipsoid((0, -0.012, 0.722), (0.090, 0.070, 0.046))
 
 
 def top_full():
@@ -314,8 +318,8 @@ def overalls_base():
 
 def strap_path(sx=1.0):
     surf = grow(top_full(), 0.0035)
-    pts = [(0.071, -0.125, 0.630), (0.073, -0.118, 0.680), (0.074, -0.080, 0.722), (0.073, -0.012, 0.742),
-           (0.070, 0.048, 0.722), (0.066, 0.086, 0.680), (0.062, 0.100, 0.600)]
+    pts = [(0.071, -0.125, 0.630), (0.073, -0.118, 0.680), (0.074, -0.082, 0.735), (0.073, -0.012, 0.765),
+           (0.070, 0.050, 0.735), (0.066, 0.086, 0.680), (0.062, 0.100, 0.600)]
     P = sdf.project(surf, np.array([(x * sx, y, z) for x, y, z in pts], np.float32), iters=8)
     return P.astype(np.float64)
 
@@ -367,7 +371,7 @@ def trouser_cuff():
 
 
 def bare_leg():
-    return sdf.capsule((0.116, 0.012, 0.26), (0.119, 0.012, 0.07), 0.060)
+    return sdf.capsule((0.118, 0.012, 0.150), (0.119, 0.012, 0.07), 0.058)      # only the ankle shows
 
 
 def shoe_hull():
@@ -442,19 +446,24 @@ _SHEEN = sdf.norm((-0.45, -0.55, 1.0))
 
 def hair_paint(P, N):
     """Chestnut with a soft lighter band where the hair faces the light of the sheet."""
-    t = rigkit.smooth(0.50, 0.97, N.astype(np.float64) @ _SHEEN)[:, None]
+    t = rigkit.smooth(0.42, 0.96, N.astype(np.float64) @ _SHEEN)[:, None]
     return np.asarray(COL["hair"]) * (1 - t) + np.asarray(COL["hair_light"]) * t
 
 
+def skin_fill(N):
+    return (1.0 + 0.42 * np.clip(0.30 - N[:, 2], 0.0, 1.0))[:, None]
+
+
 PAINT["hair"] = hair_paint
+PAINT["skin"] = lambda P, N: np.asarray(COL["skin"]) * skin_fill(N)
 PAINT.update(white=common.FACE["white"], iris=EYE["iris"], pupil=common.FACE["pupil"], lash=common.FACE["lash"],
              shine=common.FACE["shine"],
              face=common.blush_color(COL["skin"], COL["blush"], [(sx * 0.108, -0.150, 0.882) for sx in (-1, 1)],
-                                     (0.056, 0.080, 0.045), 0.85))
+                                     (0.056, 0.080, 0.045), 0.80, extra=lambda P, N, c: c * skin_fill(N)))
 FACE_PAINT = {"eye_white": "white", "eye_iris": "iris", "eye_pupil": "pupil", "eye_shine": "shine", "eye_shine2": "shine",
               "eye_lash": "lash", "brow": "brow", "mouth": "mouth"}
 # how strongly each occlusion field darkens (1 = the standard amount in rigkit.shade)
-AO_GAIN = {"head": 0.85, "body": 1.0, "arm": 1.0, "hair": 1.0, "ponytail": 1.0}
+AO_GAIN = {"face": 0.8, "head": 0.9, "body": 1.0, "arm": 1.0}
 
 
 def build_parts(h=H_FINAL, only=None, lod=1.0):
@@ -471,23 +480,23 @@ def build_parts(h=H_FINAL, only=None, lod=1.0):
     head = bl.radial("head", skin, (0, -0.015, 0.95), n=27, focus=(0, -0.38, -0.12))
     common.refine_near(head, skin, (0, -0.215, 0.894), 0.036, cuts=2)
     common.drop_hidden(head, F["hair"], 0.008)
-    add("head", head, "face", "head", ao="head")
+    add("head", head, "face", "head", ao="face")
     add("ears", bl.volume("ears", F["ears"], (-0.24, -0.05, 0.80), (0.24, 0.12, 0.96), h * 0.6, tris=T(800)), "skin", "head", ao="head")
     add("neck", bl.volume("neck", F["neck"], (-0.07, -0.12, 0.66), (0.07, 0.06, 0.86), h, tris=T(220)), "skin", "neck", ao="head")
-    add("hair", bl.volume("hair", F["hair"], (-0.28, -0.27, 0.72), (0.25, 0.30, 1.24), h, tris=T(8600)), "hair", "head", ao="head")
+    add("hair", bl.volume("hair", F["hair"], (-0.28, -0.27, 0.72), (0.25, 0.30, 1.24), h, tris=T(7950)), "hair", "head", ao="head")
     add("ponytail", bl.volume("ponytail", F["ponytail"], (-0.11, 0.05, 0.57), (0.15, 0.32, 0.90), h, tris=T(1700)), "hair", "pony", ao="head")
     for name, ob, _col, gloss in face_parts(skin):
         add(name, ob, FACE_PAINT[name.split(".")[0]], "eye" if name.startswith("eye") else "head", gloss=gloss)
     if only == "head":
         return parts
     ov = F["overalls"]
-    top = bl.volume("top", F["top"], (-0.34, -0.16, 0.42), (0.34, 0.14, 0.80), h, tris=T(4400))
+    top = bl.volume("top", F["top"], (-0.34, -0.16, 0.42), (0.34, 0.14, 0.81), h, tris=T(4400))
     common.drop_hidden(top, ov, 0.0062)
     add("top", top, "top", "body", ao="body")
     add("hands", bl.volume("hands", F["hands"], (-0.38, -0.08, 0.34), (0.38, 0.13, 0.53), h * 0.8, tris=T(1700)), "skin", "hand", ao="arm")
-    add("overalls", bl.volume("overalls", ov, (-0.22, -0.16, 0.17), (0.22, 0.15, 0.785), h, tris=T(7600)), "denim", "body", ao="body")
+    add("overalls", bl.volume("overalls", ov, (-0.22, -0.16, 0.17), (0.22, 0.15, 0.80), h, tris=T(7600)), "denim", "body", ao="body")
     add("trouser_cuffs", bl.volume("trouser_cuffs", F["cuffs"], (-0.23, -0.12, 0.11), (0.23, 0.14, 0.24), h, tris=T(1400)), "cuff", "shin", ao="body")
-    add("legs", bl.volume("legs", F["legs"], (-0.20, -0.07, 0.04), (0.20, 0.09, 0.30), h, tris=T(300)), "skin", "shin", ao="body")
+    add("legs", bl.volume("legs", F["legs"], (-0.20, -0.07, 0.0), (0.20, 0.09, 0.23), h, tris=T(240)), "skin", "shin", ao="body")
     add("shoes", bl.volume("shoes", F["shoes"], (-0.24, -0.20, 0.0), (0.24, 0.12, 0.15), h * 0.8, tris=T(1700)), "shoe", "foot", ao="body")
     add("soles", bl.volume("soles", F["soles"], (-0.24, -0.21, -0.01), (0.24, 0.13, 0.06), h * 0.8, tris=T(1100)), "cream", "foot", ao="body")
     add("toe_caps", bl.volume("toe_caps", F["toe_caps"], (-0.24, -0.21, 0.01), (0.24, -0.05, 0.13), h * 0.8, tris=T(700)), "cream", "foot", ao="body")
@@ -544,7 +553,12 @@ SOCKETS = {
     "socket_hand_L": ("hand.L", tuple(PALM)), "socket_hand_R": ("hand.R", _mx(PALM)),
     "socket_head": ("head", (0.0, -0.010, 1.200)), "socket_back": ("chest", (0.0, 0.100, 0.600)),
 }
-META = {"back_depth": 0.095}
+META = {"back_depth": 0.095, "toe_len": 0.19, "heel_len": 0.09}
+
+
+# While she lies on her back (sleep) the ponytail folds to her left and rests beside her
+# neck: directions of the tail's two bones in the head's frame (see make_hero.py).
+LYING_HAIR = ((0.80, -0.12, -0.58), (0.90, -0.25, -0.35))
 
 
 def arm_factor(P):
@@ -595,6 +609,7 @@ def occluders():
     lower = mn("torso", "overalls", "neck", "skin", "cuffs", "legs", "shoes", "soles", "toe_caps")
     return {
         "head": mn("skin", "hair", "ears", "ponytail", "neck", "torso"),
+        "face": mn("skin", "hair", "ears"),          # the face stays clean: only the hair and ears shade it
         "body": lambda P: np.minimum(lower(P), ground(P)),
         "armL": mn("sleeveL", "handL"), "armR": mn("sleeveR", "handR"),
     }

@@ -48,7 +48,7 @@ def home_shell():
         for j in range(4):
             gd.append(sh.box(0.55, 0.03, 0.2, r=0.01, col='ivory').at(4.65 + 0.7 * j, fy - 0.12, base + 0.22 + 0.4 * i))
     pcs += gd
-    pcs += [p.at(5.7, fy - 0.15, base + 2.3) for p in K.wreath(0.3, 0.085)]
+    pcs += [p.at(5.7, fy - 0.15, base + 1.75) for p in K.wreath(0.3, 0.085)]
     # porch canopy over the front door with two garland posts and a warm porch lamp
     pcs.append(sh.box(2.4, 1.3, 0.14, r=0.05, col='roof_red').rot(-12, 0, 0).at(-2.825, fy - 0.6, base + 2.42))
     for s in (-1, 1):
@@ -274,7 +274,7 @@ def build():
     C.add('nw', neighbours())
     C.add('nw', back_gardens())
     x0, z0, x1, z1 = L.inner('nw')
-    lawn = sh.grid(x1 - x0, z1 - z0, cell=1.0, col='lawn').at((x0 + x1) / 2, -(z0 + z1) / 2, L.H_LAWN)
+    lawn = sh.grid(x1 - x0, z1 - z0, cell=2.0, col='lawn').at((x0 + x1) / 2, -(z0 + z1) / 2, L.H_LAWN)
     lawn.shade(lambda c, n: P.mix('lawn', 'lawn2', 0.5 + 0.5 * math.sin(c.x * 0.37 + math.cos(c.y * 0.29) * 2.0)))
     C.add('nw', lawn)
     pickups()

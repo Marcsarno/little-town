@@ -25,11 +25,11 @@ HC = V(0.0, -0.030, 1.372)          # head centre (hairline directions are measu
 # Base colours: sampled from flat-lit areas of the sheet, then corrected so that a render with
 # the game's light and Khronos-neutral tone mapping (which darkens dark colours) lands on them.
 COL = {
-    "skin": bl.lin("#FFD0A0"), "blush": bl.lin("#F89268"), "hair": bl.lin("#B4743F"), "hair_light": bl.lin("#BC7C46"),
-    "tie": bl.lin("#F28462"), "top": bl.lin("#627784"), "under": bl.lin("#FFF4DE"), "trousers": bl.lin("#9F7E4E"),
+    "skin": bl.lin("#FFCD98"), "blush": bl.lin("#F5804F"), "hair": bl.lin("#B8794A"), "hair_light": bl.lin("#BE7F4E"),
+    "tie": bl.lin("#FF8E68"), "top": bl.lin("#627784"), "under": bl.lin("#FFF4DE"), "trousers": bl.lin("#A2835C"),
     "shoe": bl.lin("#A05A3C"), "sole": bl.lin("#FFE8C7"), "lace": bl.lin("#FFF0D8"), "button": bl.lin("#B08A58"),
     "brow": bl.lin("#8A5630"), "mouth": bl.lin("#B25A40"),
-    "white": bl.lin("#FFF8F0"), "iris": bl.lin("#43260F"), "pupil": bl.lin("#1B0E09"), "lash": bl.lin("#2A1810"),
+    "white": bl.lin("#FFF8F0"), "iris": bl.lin("#5C3416"), "pupil": bl.lin("#1B0E09"), "lash": bl.lin("#2A1810"),
 }
 
 J = {
@@ -66,7 +66,7 @@ def head_skin():
 
 
 def nose():
-    return ellipsoid((0, -0.1985, 1.3075), (0.0158, 0.0150, 0.0128))
+    return ellipsoid((0, -0.1915, 1.3070), (0.0152, 0.0138, 0.0116))
 
 
 def ear():
@@ -279,7 +279,7 @@ def hem_z(P):
 
 def neck_hole(extra=0.0):
     """The neck opening of the top, as a region seen from above."""
-    rx, ry, cy = 0.062 + extra, 0.060 + extra, -0.047
+    rx, ry, cy = 0.074 + extra, 0.068 + extra, -0.052
 
     def f(P):
         k = np.sqrt((P[:, 0] / rx) ** 2 + ((P[:, 1] - cy) / ry) ** 2)
@@ -297,10 +297,10 @@ def top():
     # ribbed neck band lying on the shoulders round the opening
     ring = []
     for i in range(13):
-        a = 2 * math.pi * i / 12
-        x, y = 0.069 * math.sin(a), -0.047 - 0.067 * math.cos(a)
+        a = 2 * math.pi * i / 12 + math.pi
+        x, y = 0.080 * math.sin(a), -0.052 - 0.074 * math.cos(a)
         p, _ok = sdf.ray_surface(body, np.array([[x, y, 1.00]]), np.array([[0.0, 0.0, 1.0]]), 0.3, steps=120)
-        ring.append((p[0] + V(0, 0, 0.003), 0.0110, 0.0090))
+        ring.append((p[0] + V(0, 0, 0.002), 0.0085, 0.0070))
     return union(f, sweep(ring, up=(0, 0, 1), m=3, cap=0.01), k=0.004)
 
 
@@ -447,6 +447,12 @@ def shoe_laces():
     return _shoe(union(*bars))
 
 
+def shoe_toe():
+    hull = shoe_hull()
+    cap = both(grow(hull, 0.0030), lambda P: np.maximum(P[:, 1] + 0.150 + 9.0 * P[:, 0] ** 2, P[:, 2] - 0.082 - 0.6 * (-0.15 - P[:, 1])).astype(F), k=0.006)
+    return _shoe(both(cap, K.above(0.040), k=0.003))
+
+
 def shoe_sole():
     foot = grow(shoe_hull(), 0.0075)
     flat = lambda P: foot(np.stack([P[:, 0], P[:, 1], np.full(len(P), 0.066, F)], 1))
@@ -511,34 +517,35 @@ def build(h=0.004, only=None, lod=1.0, detail=1):
     if fig.want("head"):
         skin = head_skin()
         hair_f, tail_f = hair(detail), ponytail(detail)
-        head = bl.radial("head", skin, (0, -0.050, 1.345), n=32, tmax=0.5, focus=(0, -0.42, -0.06))
+        head = bl.radial("head", skin, (0, -0.050, 1.345), n=24, tmax=0.5, focus=(0, -0.42, -0.06))
         K.drop_hidden(head, hair_f, 0.010)
         spots = [(sx * 0.082, -0.150, 1.298) for sx in (-1, 1)]
-        fig.add("head", head, K.blush_color(COL["skin"], COL["blush"], spots, (0.036, 0.07, 0.028), 0.70), HEAD, "head", head=True, ao=0.22, f=skin)
+        fig.add("head", head, K.blush_color(COL["skin"], COL["blush"], spots, (0.036, 0.07, 0.028), 0.90), HEAD, "head", head=True, ao=0.22, f=skin)
         fig.vol("nose", nose(), (-0.03, -0.23, 1.28), (0.03, -0.16, 1.34), COL["skin"], HEAD, "head", tris=300, hs=0.4, head=True, ao=0.0)
-        fig.vol("ears", mirror_x(ear()), (-0.19, -0.06, 1.25), (0.19, 0.06, 1.37), COL["skin"], HEAD, "head", tris=900, hs=0.6, head=True, ao=0.6)
-        fig.vol("hair", hair_f, (-0.21, -0.23, 1.15), (0.20, 0.17, 1.58), hair_paint, HEAD, "head", tris=12000, hs=0.7, head=True, ao=0.8)
-        fig.vol("ponytail", tail_f, (-0.11, 0.02, 0.96), (0.10, 0.21, 1.28), hair_paint, w_tail(), "head", tris=2400, hs=0.75, head=True)
+        fig.vol("ears", mirror_x(ear()), (-0.19, -0.06, 1.25), (0.19, 0.06, 1.37), COL["skin"], HEAD, "head", tris=700, hs=0.6, head=True, ao=0.5)
+        fig.vol("hair", hair_f, (-0.21, -0.23, 1.15), (0.20, 0.17, 1.58), hair_paint, HEAD, "head", tris=7000, hs=0.7, head=True, ao=0.8)
+        fig.vol("ponytail", tail_f, (-0.11, 0.02, 0.96), (0.10, 0.21, 1.28), hair_paint, w_tail(), "head", tris=1800, hs=0.75, head=True)
         fig.vol("hair_tie", hair_tie(), (-0.06, 0.02, 1.19), (0.06, 0.14, 1.28), COL["tie"], w_tail(), "head", tris=500, hs=0.5, head=True)
         if detail:
             for name, ob, col, gloss in face_parts(skin, lod):
                 bone = ("rigid", "eye." + name[-1]) if name.startswith("eye") else HEAD
                 fig.add(name, ob, col, bone, "head", gloss=gloss, head=True, ao=0.0)
-        fig.vol("neck", neck(), (-0.10, -0.14, 1.03), (0.10, 0.04, 1.30), COL["skin"], w_neck(), "head", tris=700, ao=0.3)
+        fig.vol("neck", neck(), (-0.10, -0.14, 1.03), (0.10, 0.04, 1.30), COL["skin"], w_neck(), "head", tris=600, ao=0.15)
     if fig.want("body"):
-        fig.vol("top", top(), (-0.17, -0.19, 0.74), (0.17, 0.09, 1.20), COL["top"], w_torso(), "torso", tris=5200)
-        fig.vol("undershirt", undershirt(), (-0.17, -0.17, 0.70), (0.17, 0.11, 0.82), COL["under"], w_torso(), "torso", tris=900, ao=0.5)
-        fig.vol("sleeves", mirror_x(sleeve()), (-0.33, -0.09, 0.76), (0.33, 0.08, 1.16), COL["top"], w_arm(), "arm", tris=3600)
-        fig.vol("forearms", mirror_x(forearm()), (-0.33, -0.07, 0.72), (0.33, 0.06, 0.88), COL["skin"], w_arm(), "arm", tris=500, ao=0.35)
-        fig.vol("hands", mirror_x(hand(detail)), (-0.37, -0.09, 0.56), (0.37, 0.07, 0.78), COL["skin"], w_side("hand"), "arm", tris=2600, hs=0.75, ao=0.6)
-        fig.vol("trousers", trousers(detail), (-0.22, -0.16, 0.11), (0.21, 0.13, 0.77), COL["trousers"], w_legs(), "leg", tris=8000)
+        fig.vol("top", top(), (-0.17, -0.19, 0.74), (0.17, 0.09, 1.20), COL["top"], w_torso(), "torso", tris=4000)
+        fig.vol("undershirt", undershirt(), (-0.17, -0.17, 0.70), (0.17, 0.11, 0.82), COL["under"], w_torso(), "torso", tris=700, ao=0.2)
+        fig.vol("sleeves", mirror_x(sleeve()), (-0.33, -0.09, 0.76), (0.33, 0.08, 1.16), COL["top"], w_arm(), "arm", tris=2800)
+        fig.vol("forearms", mirror_x(forearm()), (-0.33, -0.07, 0.72), (0.33, 0.06, 0.88), COL["skin"], w_arm(), "arm", tris=400, ao=0.2)
+        fig.vol("hands", mirror_x(hand(detail)), (-0.37, -0.09, 0.56), (0.37, 0.07, 0.78), COL["skin"], w_side("hand"), "arm", tris=2000, hs=0.75, ao=0.4)
+        fig.vol("trousers", trousers(detail), (-0.22, -0.16, 0.11), (0.21, 0.13, 0.77), COL["trousers"], w_legs(), "leg", tris=6000)
         if detail:
             btn, q = pocket_button()
             fig.vol("pocket_button", btn, q - 0.02, q + 0.02, COL["button"], ("rigid", "thigh.R"), "leg", tris=120, hs=0.3, ao=0.0)
         fig.vol("ankles", mirror_x(ankle()), (-0.19, -0.03, 0.06), (0.19, 0.08, 0.20), COL["skin"], w_side("shin"), "leg", tris=300)
-        fig.vol("shoes", mirror_x(shoe_upper(detail)), (-0.24, -0.19, 0.02), (0.24, 0.13, 0.15), COL["shoe"], w_side("foot"), "leg", tris=2600, hs=0.8)
+        fig.vol("shoes", mirror_x(shoe_upper(detail)), (-0.24, -0.19, 0.02), (0.24, 0.13, 0.15), COL["shoe"], w_side("foot"), "leg", tris=2000, hs=0.8)
         fig.vol("laces", mirror_x(shoe_laces()), (-0.22, -0.13, 0.06), (0.22, 0.04, 0.15), COL["lace"], w_side("foot"), "leg", tris=500, hs=0.5, ao=0.3)
-        fig.vol("soles", mirror_x(shoe_sole()), (-0.24, -0.20, -0.01), (0.24, 0.14, 0.06), COL["sole"], w_side("foot"), "leg", tris=1600, hs=0.8)
+        fig.vol("toe_caps", mirror_x(shoe_toe()), (-0.26, -0.21, 0.02), (0.26, -0.06, 0.12), COL["sole"], w_side("foot"), "leg", tris=500, hs=0.6, ao=0.4)
+        fig.vol("soles", mirror_x(shoe_sole()), (-0.24, -0.20, -0.01), (0.24, 0.14, 0.06), COL["sole"], w_side("foot"), "leg", tris=1100, hs=0.8)
     return fig
 
 
@@ -556,3 +563,6 @@ def sockets():
 
 
 META = {"back_depth": 0.075, "hand_len": 0.16}
+
+# lying down (sleep): the low ponytail folds to the side beside her neck (see export.py)
+LYING_HAIR = ((0.80, -0.12, -0.58), (0.90, -0.25, -0.35))
