@@ -7,6 +7,25 @@ The user asked (Dec 10, 2026) for a boss-and-helpers way of working: the main se
 writes narrow briefs, runs helper agents in parallel and checks every result (renders against
 `art/concept/`, tests, phone-size screenshots) before accepting it. Helpers never commit.
 
+**Since Dec 11, 2026: the efficient-orchestrator way** (the user: "It's the orchestrator thing.
+Use that please"; the skill is in `.claude/skills/efficient-orchestrator/`, from Builder.io,
+run by typing `/efficient-orchestrator`). For Little Town it is the standing way of working:
+- The main (Fable) session only plans, decides, writes briefs, integrates and reviews. It does
+  not build models or write game code itself.
+- Helpers: `haiku` for searches, scans, reading docs and logs, mechanical edits, test and
+  screenshot runs; `sonnet` for coding and analysis that needs judgment; `opus` only for the
+  hardest building jobs. Set model and effort on every spawn. No Fable helpers.
+- Every brief is a complete packet: repo path, goal, scope and out of scope, files, the command
+  that verifies it, what to send back, when to stop. Returns are short: findings, changed
+  files, commands run, evidence, open decisions.
+- A helper's report is evidence, not a verdict: the main session looks at the pictures and runs
+  the key test before accepting.
+- At most 3 helpers at once (the skill allows 5; the user asked to tone usage down), never two
+  on the same files, helpers do not start helpers. Two unusable returns: stop that helper.
+- Tell the user roughly how much was delegated.
+- **No rigging or animation work** until the user's rigged GLB files arrive (see the end of
+  this file).
+
 ## Round 1 (Dec 10, 2026) — in progress
 Five jobs in parallel: the game engine (`src/`), **Arianna and Lilah as new models from the
 concept sheet, built by a Fable 5.2 helper in explicit passes** (`blender/people/heroes/`,
