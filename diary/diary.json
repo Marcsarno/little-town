@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-11T14:49:13Z",
+ "updated": "2026-12-11T19:11:06Z",
  "streams": [
   {
    "id": "plan",
@@ -1475,6 +1475,52 @@
      "w": 1688,
      "h": 780,
      "caption": "Home in the evening with six stars"
+    }
+   ]
+  },
+  {
+   "n": 41,
+   "at": "2026-12-11T19:11:06Z",
+   "stream": "town",
+   "kind": "render",
+   "title": "24 squishies, modelled",
+   "text": [
+    "The whole collection as real models: six dumplings, six squeeze balls, six animals and six sweets, each with a face, about 10 cm and 1,100 to 1,800 triangles. The special ones sparkle or wear a tiny crown. They are original designs, and there is a Baxter Pup among them.",
+    "Built by an Opus helper in three passes; the shop shows them on the shelf, in the surprise machine and under her finger. Weakest: Gigi Gyoza is lumpy, Wendy Wonton's top reads like a candy wrapper, Rainbow Cone's face is small."
+   ],
+   "images": [
+    {
+     "src": "img/041-24-squishies-modelled-1.jpg",
+     "w": 1440,
+     "h": 1081,
+     "caption": "Pass 1: rough blobs",
+     "lapse": "squishies"
+    },
+    {
+     "src": "img/041-24-squishies-modelled-2.jpg",
+     "w": 1440,
+     "h": 1081,
+     "caption": "Pass 2: forms and faces",
+     "lapse": "squishies"
+    },
+    {
+     "src": "img/041-24-squishies-modelled-3.jpg",
+     "w": 1800,
+     "h": 1351,
+     "caption": "The finished 24",
+     "lapse": "squishies"
+    },
+    {
+     "src": "img/041-24-squishies-modelled-4.jpg",
+     "w": 1688,
+     "h": 780,
+     "caption": "On the shelf in the shop"
+    },
+    {
+     "src": "img/041-24-squishies-modelled-5.jpg",
+     "w": 360,
+     "h": 240,
+     "caption": "At phone size"
     }
    ]
   }

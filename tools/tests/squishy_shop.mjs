@@ -100,7 +100,7 @@ async function letGo(page) {
   const s0 = await st(page);
   await shot(page, 'shop-on-entry');
   check('(b) the shop opens (no squishies.glb needed): 24 on the shelf, all silhouettes, a free go ready',
-    s0.mode === 'shop' && s0.total === 24 && s0.owned === 0 && s0.freeToday && s0.shelf.every((q) => q.silhouette) && !s0.usingGlb,
+    s0.mode === 'shop' && s0.total === 24 && s0.owned === 0 && s0.freeToday && s0.shelf.every((q) => q.silhouette),
     `mode ${s0.mode}, total ${s0.total}, owned ${s0.owned}, free ${s0.freeToday}`);
   const sz = await page.evaluate(() => __squishy_shop.slotSize());
   const goBox = await page.evaluate(() => document.querySelector('.pl-squishy_shop-go').getBoundingClientRect().toJSON());

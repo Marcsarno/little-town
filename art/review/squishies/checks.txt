@@ -1,0 +1,42 @@
+squishies.glb  965 KB   squishies.json  24 items
+
+names and data
+  ok   collection.ts BUILTIN has 24 squishies (24)
+  ok   shapes.ts MAKERS ids == collection.ts ids
+  ok   24 objects named sq_* in the GLB (24)
+  ok   every code id has an sq_<id> and no extras
+  ok   json item ids == code ids (same order)
+  ok   json name / family / rarity match collection.ts for all 24
+  ok   no animations, no skins
+
+per squishy  (size = width x height x depth in metres, glTF: x, y up, z toward the viewer)
+  ok   sq_bao             tris 1616  size 0.112 x 0.089 x 0.112  COLOR_0 yes NORMAL yes
+  ok   sq_gyoza           tris 1341  size 0.134 x 0.074 x 0.055  COLOR_0 yes NORMAL yes
+  ok   sq_mantou          tris 1366  size 0.093 x 0.111 x 0.093  COLOR_0 yes NORMAL yes
+  ok   sq_wonton          tris 1649  size 0.094 x 0.086 x 0.089  COLOR_0 yes NORMAL yes
+  ok   sq_soup_dumpling   tris 1290  size 0.112 x 0.072 x 0.113  COLOR_0 yes NORMAL yes
+  ok   sq_golden_bao      tris 1525  size 0.104 x 0.092 x 0.104  COLOR_0 yes NORMAL yes
+  ok   sq_jelly_ball      tris 1433  size 0.111 x 0.079 x 0.105  COLOR_0 yes NORMAL yes
+  ok   sq_glitter_ball    tris 1518  size 0.085 x 0.092 x 0.086  COLOR_0 yes NORMAL yes
+  ok   sq_squish_cube     tris 1130  size 0.088 x 0.082 x 0.091  COLOR_0 yes NORMAL yes
+  ok   sq_puffy_star      tris 1481  size 0.110 x 0.104 x 0.046  COLOR_0 yes NORMAL yes
+  ok   sq_rainbow_swirl   tris 1337  size 0.090 x 0.087 x 0.091  COLOR_0 yes NORMAL yes
+  ok   sq_galaxy_ball     tris 1653  size 0.132 x 0.086 x 0.123  COLOR_0 yes NORMAL yes
+  ok   sq_mochi_cat       tris 1568  size 0.111 x 0.081 x 0.095  COLOR_0 yes NORMAL yes
+  ok   sq_mochi_frog      tris 1350  size 0.119 x 0.067 x 0.096  COLOR_0 yes NORMAL yes
+  ok   sq_mochi_bunny     tris 1757  size 0.099 x 0.112 x 0.091  COLOR_0 yes NORMAL yes
+  ok   sq_mochi_cow       tris 1586  size 0.123 x 0.078 x 0.097  COLOR_0 yes NORMAL yes
+  ok   sq_axolotl         tris 1738  size 0.134 x 0.060 x 0.084  COLOR_0 yes NORMAL yes
+  ok   sq_baxter_pup      tris 1740  size 0.111 x 0.083 x 0.105  COLOR_0 yes NORMAL yes
+  ok   sq_cupcake         tris 1620  size 0.095 x 0.113 x 0.095  COLOR_0 yes NORMAL yes
+  ok   sq_strawberry      tris 1661  size 0.088 x 0.095 x 0.085  COLOR_0 yes NORMAL yes
+  ok   sq_toast           tris 1445  size 0.106 x 0.103 x 0.035  COLOR_0 yes NORMAL yes
+  ok   sq_donut           tris 1422  size 0.111 x 0.109 x 0.043  COLOR_0 yes NORMAL yes
+  ok   sq_boba_tea        tris 1541  size 0.082 x 0.132 x 0.082  COLOR_0 yes NORMAL yes
+  ok   sq_rainbow_cone    tris 1725  size 0.080 x 0.138 x 0.080  COLOR_0 yes NORMAL yes
+
+totals
+  ok   triangles in all: 36492 (budget 40000), per squishy 1130-1757
+  ok   file size 965 KB (budget 1536 KB)
+
+RESULT: all checks passed

@@ -1,7 +1,8 @@
 """Builds the collectable squishy set.
 
-    blender42 -b --factory-startup -t 2 -P blender/squishies/build.py            # all 24 -> public/models
-    blender42 -b --factory-startup -t 2 -P blender/squishies/build.py -- --only dumplings --out /tmp/x.glb
+    nice -n 10 blender42 -b --factory-startup -t 2 -P blender/squishies/build.py            # all 24 -> public/models
+    ... build.py -- --only dumpling,toast --out /tmp/x.glb     # a few, somewhere else
+    ... build.py -- --pass 1 --out /tmp/pass1.glb              # review stages: 1 clay blobs, 2 + faces, 3 final
 
 Output: squishies.glb (24 objects `sq_<id>`, origin at the centre of the base, one material
 each: `sq_soft` or `sq_gloss`, colour + ambient occlusion in the vertex colours `Col`) and
@@ -27,8 +28,9 @@ import mochi  # noqa: E402
 import foods  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
-FAMILIES = [('dumplings', 'Dumplings', dumplings), ('balls', 'Squeeze balls', balls),
-            ('mochi', 'Mochi animals', mochi), ('foods', 'Tiny foods', foods)]
+# family ids and names exactly as src/places/squishy_shop/collection.ts (FAMILIES)
+FAMILIES = [('dumpling', 'Dumpling Friends', dumplings), ('ball', 'Squeeze Balls', balls),
+            ('animal', 'Mochi Pals', mochi), ('food', 'Tiny Treats', foods)]
 COL = 'Col'
 GRID = 0.2          # spacing of the display grid inside the GLB (6 columns x 4 rows)
 
@@ -115,13 +117,15 @@ def to_object(item, loc):
             for i in fc:
                 loop_v.append(off + i)
                 base = p.fcol[k] if p.fcol is not None else p.vcol[i]
+                if kit.PASS < 3 and p.solid:
+                    base = kit.CLAY
                 loop_c.append(np.clip(base * mult[i], 0, 1))
         off += len(p.V)
     V = np.vstack(V)
     N = np.vstack(N)
     # origin = centre of the base
     lo, hi = V.min(0), V.max(0)
-    V = V - np.array([0.0, 0.0, lo[2]])
+    V = V - np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]])
     me = bpy.data.meshes.new('sq_' + item.id)
     me.vertices.add(len(V))
     me.vertices.foreach_set('co', V.ravel())
@@ -158,8 +162,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--only', default='', help='family names or item ids, comma separated')
     ap.add_argument('--out', default='')
+    ap.add_argument('--pass', dest='stage', type=int, default=3)
     a = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
     only = [s for s in a.only.split(',') if s]
+    kit.PASS = a.stage
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
     makers = []
@@ -182,7 +188,7 @@ def main():
         print('built %-22s %-18s tris %4d  size %s  base centre off %s' % (
             item.id, item.name, meta['tris'], meta['size'], meta.pop('_offc')))
         k += 1
-    full = not only
+    full = not only and a.stage == 3
     out = a.out or (os.path.join(ROOT, 'public', 'models', 'squishies.glb') if full else '')
     if not out:
         raise SystemExit('a partial build needs --out')

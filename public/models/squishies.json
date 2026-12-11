@@ -1,0 +1,447 @@
+{
+ "note": "Each sq_<id> has its origin at the centre of its base and faces +Z. Inside the file the 24 sit on a 6 x 4 display grid (`grid`, metres): set the position yourself after cloning one.",
+ "families": {
+  "dumpling": "Dumpling Friends",
+  "ball": "Squeeze Balls",
+  "animal": "Mochi Pals",
+  "food": "Tiny Treats"
+ },
+ "materials": {
+  "sq_soft": "matte (roughness 0.62)",
+  "sq_gloss": "shiny (roughness 0.28)"
+ },
+ "items": [
+  {
+   "id": "bao",
+   "name": "Bao Bao",
+   "family": "dumpling",
+   "rarity": 1,
+   "size": [
+    0.112,
+    0.0895,
+    0.112
+   ],
+   "tris": 1616,
+   "gloss": false,
+   "grid": [
+    -0.5,
+    0.0,
+    -0.3
+   ]
+  },
+  {
+   "id": "gyoza",
+   "name": "Gigi Gyoza",
+   "family": "dumpling",
+   "rarity": 1,
+   "size": [
+    0.1339,
+    0.0744,
+    0.0548
+   ],
+   "tris": 1341,
+   "gloss": false,
+   "grid": [
+    -0.3,
+    0.0,
+    -0.3
+   ]
+  },
+  {
+   "id": "mantou",
+   "name": "Mo the Bun",
+   "family": "dumpling",
+   "rarity": 1,
+   "size": [
+    0.0935,
+    0.1107,
+    0.0935
+   ],
+   "tris": 1366,
+   "gloss": false,
+   "grid": [
+    -0.1,
+    0.0,
+    -0.3
+   ]
+  },
+  {
+   "id": "wonton",
+   "name": "Wendy Wonton",
+   "family": "dumpling",
+   "rarity": 2,
+   "size": [
+    0.094,
+    0.086,
+    0.0889
+   ],
+   "tris": 1649,
+   "gloss": false,
+   "grid": [
+    0.1,
+    0.0,
+    -0.3
+   ]
+  },
+  {
+   "id": "soup_dumpling",
+   "name": "Sippy Soup Dumpling",
+   "family": "dumpling",
+   "rarity": 2,
+   "size": [
+    0.1119,
+    0.072,
+    0.1129
+   ],
+   "tris": 1290,
+   "gloss": true,
+   "grid": [
+    0.3,
+    0.0,
+    -0.3
+   ]
+  },
+  {
+   "id": "golden_bao",
+   "name": "Golden Bao",
+   "family": "dumpling",
+   "rarity": 3,
+   "size": [
+    0.1037,
+    0.0923,
+    0.1042
+   ],
+   "tris": 1525,
+   "gloss": true,
+   "grid": [
+    0.5,
+    0.0,
+    -0.3
+   ]
+  },
+  {
+   "id": "jelly_ball",
+   "name": "Jelly Belly Ball",
+   "family": "ball",
+   "rarity": 1,
+   "size": [
+    0.1111,
+    0.0785,
+    0.1046
+   ],
+   "tris": 1433,
+   "gloss": true,
+   "grid": [
+    -0.5,
+    0.0,
+    -0.1
+   ]
+  },
+  {
+   "id": "glitter_ball",
+   "name": "Glitter Ball",
+   "family": "ball",
+   "rarity": 1,
+   "size": [
+    0.0847,
+    0.0924,
+    0.0864
+   ],
+   "tris": 1518,
+   "gloss": true,
+   "grid": [
+    -0.3,
+    0.0,
+    -0.1
+   ]
+  },
+  {
+   "id": "squish_cube",
+   "name": "Squish Cube",
+   "family": "ball",
+   "rarity": 1,
+   "size": [
+    0.088,
+    0.0817,
+    0.0907
+   ],
+   "tris": 1130,
+   "gloss": false,
+   "grid": [
+    -0.1,
+    0.0,
+    -0.1
+   ]
+  },
+  {
+   "id": "puffy_star",
+   "name": "Puffy Star",
+   "family": "ball",
+   "rarity": 2,
+   "size": [
+    0.1103,
+    0.1039,
+    0.0463
+   ],
+   "tris": 1481,
+   "gloss": false,
+   "grid": [
+    0.1,
+    0.0,
+    -0.1
+   ]
+  },
+  {
+   "id": "rainbow_swirl",
+   "name": "Rainbow Swirl",
+   "family": "ball",
+   "rarity": 2,
+   "size": [
+    0.0895,
+    0.0875,
+    0.0909
+   ],
+   "tris": 1337,
+   "gloss": true,
+   "grid": [
+    0.3,
+    0.0,
+    -0.1
+   ]
+  },
+  {
+   "id": "galaxy_ball",
+   "name": "Galaxy Ball",
+   "family": "ball",
+   "rarity": 3,
+   "size": [
+    0.1323,
+    0.086,
+    0.1232
+   ],
+   "tris": 1653,
+   "gloss": true,
+   "grid": [
+    0.5,
+    0.0,
+    -0.1
+   ]
+  },
+  {
+   "id": "mochi_cat",
+   "name": "Mochi Cat",
+   "family": "animal",
+   "rarity": 1,
+   "size": [
+    0.1105,
+    0.0812,
+    0.095
+   ],
+   "tris": 1568,
+   "gloss": false,
+   "grid": [
+    -0.5,
+    0.0,
+    0.1
+   ]
+  },
+  {
+   "id": "mochi_frog",
+   "name": "Hoppy Frog",
+   "family": "animal",
+   "rarity": 1,
+   "size": [
+    0.1194,
+    0.0669,
+    0.0959
+   ],
+   "tris": 1350,
+   "gloss": false,
+   "grid": [
+    -0.3,
+    0.0,
+    0.1
+   ]
+  },
+  {
+   "id": "mochi_bunny",
+   "name": "Bun Bun Bunny",
+   "family": "animal",
+   "rarity": 1,
+   "size": [
+    0.0989,
+    0.1116,
+    0.091
+   ],
+   "tris": 1757,
+   "gloss": false,
+   "grid": [
+    -0.1,
+    0.0,
+    0.1
+   ]
+  },
+  {
+   "id": "mochi_cow",
+   "name": "Moo Moo Cow",
+   "family": "animal",
+   "rarity": 2,
+   "size": [
+    0.123,
+    0.0778,
+    0.0966
+   ],
+   "tris": 1586,
+   "gloss": false,
+   "grid": [
+    0.1,
+    0.0,
+    0.1
+   ]
+  },
+  {
+   "id": "axolotl",
+   "name": "Lottie Axolotl",
+   "family": "animal",
+   "rarity": 2,
+   "size": [
+    0.1342,
+    0.0598,
+    0.0836
+   ],
+   "tris": 1738,
+   "gloss": false,
+   "grid": [
+    0.3,
+    0.0,
+    0.1
+   ]
+  },
+  {
+   "id": "baxter_pup",
+   "name": "Baxter Pup",
+   "family": "animal",
+   "rarity": 3,
+   "size": [
+    0.1107,
+    0.0826,
+    0.1051
+   ],
+   "tris": 1740,
+   "gloss": false,
+   "grid": [
+    0.5,
+    0.0,
+    0.1
+   ]
+  },
+  {
+   "id": "cupcake",
+   "name": "Cuppy Cake",
+   "family": "food",
+   "rarity": 1,
+   "size": [
+    0.0953,
+    0.1127,
+    0.0953
+   ],
+   "tris": 1620,
+   "gloss": false,
+   "grid": [
+    -0.5,
+    0.0,
+    0.3
+   ]
+  },
+  {
+   "id": "strawberry",
+   "name": "Berry Sweet",
+   "family": "food",
+   "rarity": 1,
+   "size": [
+    0.0881,
+    0.0951,
+    0.0846
+   ],
+   "tris": 1661,
+   "gloss": false,
+   "grid": [
+    -0.3,
+    0.0,
+    0.3
+   ]
+  },
+  {
+   "id": "toast",
+   "name": "Toasty",
+   "family": "food",
+   "rarity": 1,
+   "size": [
+    0.1055,
+    0.1025,
+    0.0349
+   ],
+   "tris": 1445,
+   "gloss": false,
+   "grid": [
+    -0.1,
+    0.0,
+    0.3
+   ]
+  },
+  {
+   "id": "donut",
+   "name": "Sprinkle Donut",
+   "family": "food",
+   "rarity": 2,
+   "size": [
+    0.111,
+    0.1088,
+    0.043
+   ],
+   "tris": 1422,
+   "gloss": false,
+   "grid": [
+    0.1,
+    0.0,
+    0.3
+   ]
+  },
+  {
+   "id": "boba_tea",
+   "name": "Boba Buddy",
+   "family": "food",
+   "rarity": 2,
+   "size": [
+    0.082,
+    0.1321,
+    0.082
+   ],
+   "tris": 1541,
+   "gloss": false,
+   "grid": [
+    0.3,
+    0.0,
+    0.3
+   ]
+  },
+  {
+   "id": "rainbow_cone",
+   "name": "Rainbow Cone",
+   "family": "food",
+   "rarity": 3,
+   "size": [
+    0.0802,
+    0.1383,
+    0.0799
+   ],
+   "tris": 1725,
+   "gloss": false,
+   "grid": [
+    0.5,
+    0.0,
+    0.3
+   ]
+  }
+ ]
+}

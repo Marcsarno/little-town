@@ -518,6 +518,8 @@ class Item:
     def decal(self, A, shape, col, layer=0, lift=None, bead=False, eps=None, ao=True):
         """Lay a flat shape (xy, faces, rho) on the surface at anchor A. layer stacks decals;
         lift (per-vertex metres) puffs it; bead=True shades it by its own form."""
+        if PASS < 2:
+            return None
         xy, faces = shape[0], shape[1]
         f = A['f']
         P0 = A['p'][None] + xy[:, :1] * A['t'][None] + xy[:, 1:2] * A['b'][None]
@@ -543,13 +545,13 @@ class Item:
     # -- the face
     def eye(self, A, r=0.0055, col=EYE, hl=True, layer=0, sy=1.0, hl_col=WHITE):
         """Shiny dot eye: a low dark bead with a white glint."""
-        sh = disc_mesh(r, r * sy, seg=14, rings=(0.62, 1.0))
+        sh = disc_mesh(r, r * sy, seg=12, rings=(0.62, 1.0))
         dome = 0.30 * r * np.sqrt(np.clip(1 - sh[2] ** 2, 0, 1))
         self.decal(A, sh, col, layer=layer, lift=dome, bead=True, ao=False)
         if hl:
-            g = disc_mesh(r * 0.30, seg=8, at=(-r * 0.30, r * sy * 0.34))
+            g = disc_mesh(r * 0.30, seg=6, at=(-r * 0.30, r * sy * 0.34))
             self.decal(A, g, hl_col, layer=layer, lift=np.full(len(g[0]), 0.30 * r * 0.86 + 0.0004), ao=False)
-            g2 = disc_mesh(r * 0.14, seg=6, at=(r * 0.34, -r * sy * 0.30))
+            g2 = disc_mesh(r * 0.14, seg=5, at=(r * 0.34, -r * sy * 0.30))
             self.decal(A, g2, hl_col, layer=layer, lift=np.full(len(g2[0]), 0.30 * r * 0.84 + 0.0004), ao=False)
 
     def stroke(self, A, path, w=0.0018, col=MOUTH, layer=0, taper=0.0):
@@ -625,3 +627,131 @@ class Item:
     def bounds(self):
         V = np.vstack([p.V for p in self.parts])
         return V.min(0), V.max(0)
+
+# ------------------------------------------------------------------ passes and extras
+
+PASS = 3            # 1 = shapes only (clay), 2 = + faces (clay), 3 = colour + specials
+CLAY = lin('#E4D8CF')
+GOLD_HI, GOLD_LO = '#FFE9A0', '#E3A12E'
+
+
+def gold(P, c=(0, 0, 0), up=0.6):
+    """Warm gold ramp: lighter toward the top of the part."""
+    P = np.asarray(P, float)
+    z = P[:, 2]
+    t = smoothstep(z.min(), z.max() + 1e-9, z) if len(z) > 1 else np.ones(1)
+    return ramp(t * up + (1 - up) * 0.5, [(0, GOLD_LO), (1, GOLD_HI)])
+
+
+def torus_topo(R, nu=40, nv=12, axis=1, c=(0, 0, 0)):
+    """Torus grid for skin_rays: (origins on the core circle, tube directions, faces, tags).
+    axis = the hole's axis (1 = Y: a donut standing up, facing the viewer)."""
+    c = _a(c)
+    o = [i for i in range(3) if i != axis]
+    O, D, faces, tags = [], [], [], []
+    for i in range(nu):
+        a = 2 * math.pi * i / nu
+        radial = np.zeros(3)
+        radial[o[0]], radial[o[1]] = math.cos(a), math.sin(a)
+        ax = np.zeros(3)
+        ax[axis] = 1.0
+        for j in range(nv):
+            b = 2 * math.pi * j / nv
+            O.append(c + radial * R)
+            D.append(radial * math.cos(b) + ax * math.sin(b))
+    idx = lambda i, j: (i % nu) * nv + (j % nv)
+    for i in range(nu):
+        for j in range(nv):
+            faces.append((idx(i, j), idx(i + 1, j), idx(i + 1, j + 1), idx(i, j + 1)))
+            tags.append((i, j))
+    return np.array(O), np.array(D), faces, tags
+
+
+def _skin_core(self, f, O, D, faces, tags, col, fcol, body, solid, tmax, nf):
+    t = first_hit(f, O + D * tmax, -D, tmax)
+    if np.isnan(t).any():
+        raise RuntimeError('%s: %d rays missed the body' % (self.id, int(np.isnan(t).sum())))
+    V = O + D * (tmax - t)[:, None]
+    N = normals_of(nf or f, V)
+    s = 0.0
+    for fc in faces[:: max(1, len(faces) // 60)]:
+        p = V[list(fc)]
+        s += float(np.cross(p[1] - p[0], p[2] - p[0]) @ (p.mean(0) - O[list(fc)].mean(0)))
+    if s < 0:
+        faces = [tuple(reversed(fc)) for fc in faces]
+    vcol, fc_arr = None, None
+    if fcol is not None:
+        cen = np.array([V[list(fc)].mean(0) for fc in faces])
+        fc_arr = np.asarray(fcol(cen, tags), float)
+    else:
+        vcol = np.asarray(col(V), float) if callable(col) else np.tile(lin(col), (len(V), 1))
+    part = Part(V, list(faces), N, vcol, fc_arr, solid=solid)
+    self.parts.append(part)
+    if body:
+        self._fs.append(f)
+        self.f = f if len(self._fs) == 1 else union(*self._fs)
+    return part
+
+
+def skin_rays(self, f, topo, col, fcol=None, body=True, solid=True, tmax=0.05, nf=None):
+    """Like skin, but every vertex has its own ray origin: topo = (O, D, faces, tags)."""
+    O, D, faces = topo[0], topo[1], topo[2]
+    tags = topo[3] if len(topo) > 3 else None
+    return self._skin_core(f, O, D, faces, tags, col, fcol, body, solid, tmax, nf)
+
+
+def sparkle(self, A, s=0.004, col='#FFFFFF', layer=2, roll=0.0):
+    sh = poly_mesh(star_pts(s, s * 0.30, n=4, rot=90 + roll))
+    return self.decal(A, sh, col, layer=layer, ao=False)
+
+
+def sparkles(self, c, n, seed=1, s=(0.0028, 0.0045), cols=('#FFFFFF', '#FFF2A8'), az=(-160, 160),
+             el=(-5, 70), avoid=((-42, 42, -40, 22),), f=None, layer=2):
+    """n little four-point sparkle specks scattered over the surface seen from c.
+    avoid: (az0, az1, el0, el1) boxes kept clear (the face)."""
+    rng = np.random.default_rng(seed)
+    done, tries = 0, 0
+    while done < n and tries < n * 40:
+        tries += 1
+        a, e = rng.uniform(*az), rng.uniform(*el)
+        if any(a0 <= a <= a1 and e0 <= e <= e1 for a0, a1, e0, e1 in avoid):
+            continue
+        A = self.at(a, e, c, f, roll=rng.uniform(-25, 25))
+        self.sparkle(A, rng.uniform(*s), cols[done % len(cols)], layer=layer)
+        done += 1
+
+
+def crown(self, base, r=0.013, h=0.013, points=5, tilt=(0.0, 0.0), gem='#FF7FA8', res=5):
+    """A tiny solid gold crown standing at `base` (its bottom centre), tilted (rx, ry degrees)."""
+    base = _a(base)
+    R = rot_matrix(tilt[0], tilt[1], 0)
+    c = base + R @ np.array([0, 0, h * 0.5])
+
+    def local(P):
+        return (P - base) @ R
+
+    def f(P):
+        q = local(P)
+        rho = np.sqrt(q[:, 0] ** 2 + q[:, 1] ** 2)
+        th = np.arctan2(q[:, 0], -q[:, 1])
+        saw = np.abs(((th * points / (2 * math.pi)) % 1.0) - 0.5) * 2      # 1 at the points, 0 between
+        top = h * 0.55 + h * 0.45 * saw ** 1.5
+        d_side = rho - r * (0.92 + 0.08 * q[:, 2] / h)
+        d = np.maximum(np.maximum(d_side, -q[:, 2]), q[:, 2] - top)
+        d = smax(np.maximum(d_side, -q[:, 2]), q[:, 2] - top, 0.0015)
+        for k in range(points):
+            a = 2 * math.pi * k / points
+            b = np.array([r * 0.92 * math.sin(a), -r * 0.92 * math.cos(a), h + 0.0008])
+            d = smin(d, np.sqrt(((q - b) ** 2).sum(1)) - 0.0022, 0.0012)
+        return d
+    self.skin(f, c, cube_dirs(res), lambda V: gold(V), body=False, tmax=0.04)
+    A = self.at(0, -8, c, f)
+    self.decal(A, disc_mesh(0.0024, 0.0028, seg=8), gem, layer=1, lift=np.full(9, 0.0004), ao=False)
+    return f
+
+
+Item._skin_core = _skin_core
+Item.skin_rays = skin_rays
+Item.sparkle = sparkle
+Item.sparkles = sparkles
+Item.crown = crown
