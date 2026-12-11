@@ -176,3 +176,15 @@ future. Notes only." So, together with the rigged GLB files already promised:
 - When they arrive: copy the rig onto our characters and reuse the user's punch and kick clips
   for the dojo; check then whether the plan should widen from jiu-jitsu to striking drills too
   (the director's question for the user, not decided).
+
+## The portrait redesign (the user: "go ahead with the portrait redesign", Dec 11, 2026)
+The contract is `docs/PORTRAIT.md` (one upright column; zones; every tap target on screen and
+reachable at every step, checked by tests; chores must be fun). Order of work:
+1. **Core** (one Opus helper, alone, because everything depends on it): stage column, HUD and
+   title, joystick, follow camera and home framing, `tools/layout.mjs`, home suite at 390 x 844.
+2. Then, in parallel, one helper each: the 13 home activities incl. the fun redesign of tidy,
+   mop and dishes (`src/game/stations/**`), the town (`src/places/town/**`), the school, the
+   squishy shop.
+3. Then one integration run of every suite on one build, pictures at 390 x 844 for the user,
+   deploy.
+The live link stays on the last landscape build until step 3 passes.
