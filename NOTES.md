@@ -154,3 +154,16 @@ and the town tour with the real models 15/15): the three kid cars (`blender/cars
 round 2 (fronts face south; 284k triangles, 9.5 MB). Known: parked at a south-row shop, the
 shop front sits at the top edge of the screen under the HUD; the town camera should look a
 little further north when parked.
+
+## The user's play-test notes (Dec 11, 2026) — NOT to be fixed yet ("This is just a note")
+After playing the live link on the phone:
+- "I don't like how things and tasks were hard to see in landscape. I think it should be
+  designed to play in portrait mode."
+- "The cleaning tasks were not fun. Especially when the things you need to tap were out of view
+  to tap and it was impossible to complete. That would be frustrating for a kid."
+What this means when the user says go (director's reading, not the user's words): the game
+becomes portrait-first (camera, HUD, joystick, station close-ups, place UIs; drop the forced
+landscape rotation); every station must keep all its tap targets on screen and reachable at
+every step, checked by a test at phone size; the cleaning stations (tidy, mop, dishes and
+similar) need a redesign for fun, not just a layout fix. New place UIs written before then
+should not depend on a wide screen.
