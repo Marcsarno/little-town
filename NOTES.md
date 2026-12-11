@@ -167,3 +167,12 @@ landscape rotation); every station must keep all its tap targets on screen and r
 every step, checked by a test at phone size; the cleaning stations (tidy, mop, dishes and
 similar) need a redesign for fun, not just a layout fix. New place UIs written before then
 should not depend on a wide screen.
+
+## For planning: martial-arts animations are coming from the user (Dec 11, 2026) — notes only
+The user: "I will have rigg animations for punches and kicks we can use for martial arts for
+future. Notes only." So, together with the rigged GLB files already promised:
+- The dojo (jiu-jitsu, white belt to yellow belt) waits for those rigs and clips; do not author
+  punches, kicks or any other animation here.
+- When they arrive: copy the rig onto our characters and reuse the user's punch and kick clips
+  for the dojo; check then whether the plan should widen from jiu-jitsu to striking drills too
+  (the director's question for the user, not decided).
