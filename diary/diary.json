@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-12T00:36:25Z",
+ "updated": "2026-12-12T03:31:50Z",
  "streams": [
   {
    "id": "plan",
@@ -1568,6 +1568,134 @@
      "w": 1200,
      "h": 1600,
      "caption": "The same room on a wider screen (600 x 800)"
+    }
+   ]
+  },
+  {
+   "n": 44,
+   "at": "2026-12-12T03:31:49Z",
+   "stream": "house",
+   "kind": "screenshot",
+   "title": "The home jobs, redone for an upright screen",
+   "text": [
+    "All 13 things to do at home were reframed so everything she has to touch is on screen, big enough for a finger, and never hidden behind a wall or behind Arianna herself. The three chores that were not fun were rebuilt: Tidy up is now tap-or-drag seven toys into the box (one or two roll away once); Mop is rubbing muddy paw prints away with a mop that follows the finger; Dishes is rubbing the food off a big plate until it squeaks. None of them can be failed. It took two passes: the first one worked but showed Arianna as a see-through ghost and had a wall across the pancake job, so it went back. Days when the elf hides in the toy box used to swap the Tidy button for the Found button; now both show."
+   ],
+   "images": [
+    {
+     "src": "img/044-the-home-jobs-redone-for-an-upri-1.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Tidy up: toys on the floor, box at the top",
+     "lapse": "lapse"
+    },
+    {
+     "src": "img/044-the-home-jobs-redone-for-an-upri-2.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Mop: the shine follows the strokes"
+    },
+    {
+     "src": "img/044-the-home-jobs-redone-for-an-upri-3.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Dishes: rub the plate clean"
+    },
+    {
+     "src": "img/044-the-home-jobs-redone-for-an-upri-4.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Pancakes, with the wall out of the way"
+    },
+    {
+     "src": "img/044-the-home-jobs-redone-for-an-upri-5.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Brushing teeth"
+    },
+    {
+     "src": "img/044-the-home-jobs-redone-for-an-upri-6.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Decorating the tree"
+    }
+   ]
+  },
+  {
+   "n": 45,
+   "at": "2026-12-12T03:31:50Z",
+   "stream": "town",
+   "kind": "screenshot",
+   "title": "Town, school and squishy shop in portrait",
+   "text": [
+    "Three helpers reworked the places outside the house at the same time. Town: the three cars are stacked cards, the six little destination circles became one button that opens a Where to? sheet, the driving view was zoomed in so the car is about one and a half times bigger, and when she parks the camera shows the shop front and its door. School: the question sits on top, the classroom in the middle and three big answers at the bottom in thumb reach, with a gentle clue after a few seconds. Squishy shop: the shelf is a full-width grid of all 24 with the surprise machine below, and a squishy being squeezed fills the middle of the screen."
+   ],
+   "images": [
+    {
+     "src": "img/045-town-school-and-squishy-shop-in--1.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Pick your car"
+    },
+    {
+     "src": "img/045-town-school-and-squishy-shop-in--2.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Driving, after the zoom fix",
+     "lapse": "lapse"
+    },
+    {
+     "src": "img/045-town-school-and-squishy-shop-in--3.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Where to?"
+    },
+    {
+     "src": "img/045-town-school-and-squishy-shop-in--4.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Parked at the jiu-jitsu gym"
+    },
+    {
+     "src": "img/045-town-school-and-squishy-shop-in--5.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "A reading question"
+    },
+    {
+     "src": "img/045-town-school-and-squishy-shop-in--6.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "The squishy shelf with eleven collected"
+    },
+    {
+     "src": "img/045-town-school-and-squishy-shop-in--7.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Squeezing a new one"
+    }
+   ]
+  },
+  {
+   "n": 46,
+   "at": "2026-12-12T03:31:50Z",
+   "stream": "engine",
+   "kind": "check",
+   "title": "Everything tested together in portrait",
+   "text": [
+    "One fresh build, every test: 248 of 248 checks passed. Home 50, town 52 plus 26 on the tour with the real models, school 46, squishy shop 35, and the start-to-finish trip (wake up, drive out, squishy shop, school, home again in the evening) 39, all at phone size with real taps, plus a quick look sideways and on a wider screen. Known small things left for later: she is cut a little at the edge while brushing teeth, the sparkle washes out the plate in dishes, a greyed-out wrong answer sits a few pixels off, and one squishy shows a dark sliver when squeezed flat."
+   ],
+   "images": [
+    {
+     "src": "img/046-everything-tested-together-in-po-1.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Home again after school, six stars banked"
+    },
+    {
+     "src": "img/046-everything-tested-together-in-po-2.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "A wrong answer gets a gentle hint"
     }
    ]
   }

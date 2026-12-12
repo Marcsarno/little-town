@@ -160,9 +160,12 @@ async function heroChecks(page, label, minPx = 190) {
   const { page, log } = await open();
   const s0 = await st(page);
   await shot(page, 'shop-on-entry');
-  check('(b) the shop opens (no squishies.glb needed): 24 on the shelf, all silhouettes, a free go ready',
+  check('(b) the shop opens (opens even without squishies.glb): 24 on the shelf, all silhouettes, a free go ready',
     s0.mode === 'shop' && s0.total === 24 && s0.owned === 0 && s0.freeToday && s0.shelf.every((q) => q.silhouette),
     `mode ${s0.mode}, total ${s0.total}, owned ${s0.owned}, free ${s0.freeToday}`);
+  const glbFile = new URL('../../public/models/squishies.glb', import.meta.url);
+  check('(b) real models in use: public/models/squishies.glb exists, the served build includes it and the shop uses it (not the shapes.ts placeholders)',
+    fs.existsSync(glbFile) && s0.usingGlb === true && !log.missing.some((m) => m.includes('squishies.glb')), `file ${fs.existsSync(glbFile)}, usingGlb ${s0.usingGlb}, 404s ${JSON.stringify(log.missing)}`);
   const sz = await page.evaluate(() => __squishy_shop.slotSize());
   const L = await layoutChecks(page, '(b)');
   check('(b) portrait layout at 390x844: all 24 shelf cells, the machine button, Bye and the count card are reachable, >= 56 px, in their zones, and nothing is under the HUD pills',

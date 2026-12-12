@@ -188,3 +188,36 @@ reachable at every step, checked by tests; chores must be fun). Order of work:
 3. Then one integration run of every suite on one build, pictures at 390 x 844 for the user,
    deploy.
 The live link stays on the last landscape build until step 3 passes.
+
+## The portrait redesign: done and tested (Dec 12, 2026)
+
+All three steps of the plan above are finished. The game is now an upright column everywhere
+(`docs/PORTRAIT.md` is the contract; the "Screen" section of `docs/CONTRACTS.md` has the API).
+
+- **Core** (Opus): `stage.playRect()/thumbZone()/topBand()/toClient()/toGame()`, follow camera, HUD, joystick
+  in the lower half, `tools/layout.mjs` (`PHONE`, `WIDE`, `SIDEWAYS`, `assertReachable`).
+- **Home activities** (Opus, two passes): every close-up is fitted into the play rect by
+  `src/game/stations/frame.ts` (`fitShot`); house items between camera and work are hidden during a close-up
+  (`occluders.ts` closeUp); tidy, mop and dishes rebuilt (`wipe.ts` is the rub-away layer); two actions at one
+  spot now show two buttons; test section (l) checks every target at every step at PHONE and WIDE, including
+  a 3D ray check that nothing solid is in front of a target. Arianna is never shown see-through in a close-up.
+- **Town** (Sonnet): stacked car cards, one "where to" button + sheet, driving zoom 1.5x (car about 73 px long
+  at 390 wide), parked view aims between car and door. Town test hooks return column px.
+- **School** (Sonnet): question card on top, answers stacked in the thumb zone (60 px), clue after 6 s.
+- **Squishy shop** (Sonnet): 4 x 6 shelf grid, machine below, squeeze view about 220 px.
+- **Integration** (Sonnet): `tools/tests/flow.mjs` rewritten for PHONE with real taps. One build, all suites:
+  home 50/50, town 52/52 (+26/26 `--only b --art`), school 46/46, squishy shop 35/35, flow 39/39.
+
+How to run everything (build to a scratch folder, then each suite with `--dist`):
+`npx tsc --noEmit && npx vite build --outDir <dir> --emptyOutDir`, then `node tools/test.mjs --dist <dir>`,
+`node tools/tests/{town,school,squishy_shop,flow}.mjs --dist <dir> --shots <shots>`.
+
+Small things left on purpose (polish list):
+- teeth: Arianna is cut a little at the left edge; dishes: the sparkle washes out the plate centre;
+  water: sprouts are small; tidy at 600x800: a teddy is cut at the left edge.
+- school: after a wrong tap the greyed button sits a few px to the right; with the longest story the
+  classroom band is narrow (Arianna about 32 px).
+- squishy shop: dark sliver at the tip of the Glitter Ball when squeezed flat.
+- sideways phone: works as a centred narrow column with a "turn me upright" icon; smoke-checked only.
+- house model: `st_dishes_rack` sits at floor level; the code lifts it onto the worktop.
+- still landscape-era or not yet in the game: tennis, dojo (wait for the user's rigs), park.
