@@ -1,13 +1,16 @@
 // Logic tests through window.__lt, in headless Chromium. Exit code 1 on any failure.
-//   npm run build && node tools/test.mjs [--url http://localhost:5190/] [--dist <dir>] [--only a,b,...] [--no-art]
+//   npx vite build --outDir <dir> --emptyOutDir && node tools/test.mjs --dist <dir> [--url http://localhost:5190/] [--only a,b,...] [--no-art]
+// Every page is the reference phone (390 x 844 at 2x, upright, docs/PORTRAIT.md) unless a test says
+// otherwise; (p) checks the portrait layout on the phone, on 600 x 800 and on a phone held sideways.
 // --dist serves another build folder than dist/ (helpers build to their own folder).
 // Without --url it serves dist/ itself (models from public/models, so new art is picked up);
 // --no-art hides every model so the built-in placeholders and the grey-box house are tested.
 import { launch, openGame, realErrors, serveDist } from './lib.mjs';
+import { PHONE, SIDEWAYS, WIDE, assertReachable, layout, toClient } from './layout.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const only = opt('--only', 'a,b,c,d,e,f,g,h,i,j,k,l,m').split(',');
+const only = opt('--only', 'a,b,c,d,e,f,g,m,p,h,i,j,k,l').split(',');
 const R = 0.25;            // walker radius
 const TOL = 0.02;          // allowed overlap (m)
 
@@ -221,13 +224,15 @@ if (only.includes('f')) {
   await page.evaluate(() => __lt.setManual(true));
   // the real Play button, a real thumb on the joystick, a real tap on a pokeable thing
   await page.locator('.play').dispatchEvent('pointerdown');
-  const vp = page.viewportSize();
-  await page.mouse.move(vp.width * 0.2, vp.height * 0.6);
+  const lay = await layout(page);
+  const a = toClient(lay, lay.width * 0.3, lay.height * 0.75);
+  await page.mouse.move(a.x, a.y);
   await page.mouse.down();
-  await page.mouse.move(vp.width * 0.2 + 40, vp.height * 0.6 - 30, { steps: 4 });
+  await page.mouse.move(a.x + 40, a.y - 30, { steps: 4 });
   await tick(page, 3, true);
   await page.mouse.up();
-  await page.mouse.click(vp.width * 0.75, vp.height * 0.55);
+  const b = toClient(lay, lay.width * 0.7, lay.height * 0.35);
+  await page.mouse.click(b.x, b.y);
   await tick(page, 1, true);
   const s0 = await st(page);
   // wander for a while, pick up a squishy, find the elf, sleep
@@ -261,49 +266,73 @@ if (only.includes('f')) {
 }
 
 // ------------------------------------------------------------------ (g) portrait phone
+/** A clear spot (room centre with open floor to the east and north); teleports her there. */
+const openFloor = (page) => page.evaluate(() => {
+  const w = __lt.scene.world;
+  for (const r of __lt.house().rooms) {
+    const p = w.nearestFree((r.rect[0] + r.rect[2]) / 2, (r.rect[1] + r.rect[3]) / 2);
+    if (w.clearLine(p, { x: p.x + 1.5, z: p.z }) && w.clearLine(p, { x: p.x, z: p.z - 1.5 })) return __lt.teleport(p.x, p.z);
+  }
+  throw new Error('no open floor');
+});
+
+/** A real thumb on the joystick: down at column px (x, y), drag by (dx, dy), hold 1 s, let go. */
+async function thumbDrag(page, x, y, dx, dy) {
+  const lay = await layout(page);
+  const a = toClient(lay, x, y), b = toClient(lay, x + dx, y + dy);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 5 });
+  await tick(page, 1);
+  await page.mouse.up();
+  await tick(page, 0.3);
+}
+
+/** A point (column px) in the thumb zone where a thumb lands on the game, not on a button. */
+async function freeThumbPoint(page) {
+  const lay = await layout(page);
+  const z = lay.thumbZone;
+  for (const fy of [0.5, 0.25, 0.75]) for (const fx of [0.3, 0.2, 0.4, 0.1, 0.5, 0.6, 0.7]) {
+    const x = z.x + z.w * fx, y = z.y + z.h * fy, c = toClient(lay, x, y);
+    // the thumb lands on the game (the drag may then pass over a button: moves go to the stick)
+    const free = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName === 'CANVAS', [c.x, c.y]);
+    if (free) return { x, y };
+  }
+  const c = toClient(lay, z.x + z.w * 0.3, z.y + z.h * 0.5);
+  const what = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? `${e.tagName}.${e.className}` : 'nothing'; }, [c.x, c.y]);
+  throw new Error(`no free spot in the thumb zone ${JSON.stringify(z)} (at 30% / 50%: ${what})`);
+}
+
+/** Drag right, then up, from a point in the thumb zone; returns how far she went each way. */
+async function stickDirections(page) {
+  const start = await openFloor(page);
+  await tick(page, 0.2, true);
+  const { x: sx, y: sy } = await freeThumbPoint(page);
+  const p0 = (await st(page)).player;
+  await thumbDrag(page, sx, sy, 60, 0);
+  const p1 = (await st(page)).player;
+  await page.evaluate(([x, z]) => __lt.teleport(x, z), [start.x, start.z]);
+  await thumbDrag(page, sx, sy, 0, -60);
+  const p2 = (await st(page)).player;
+  const right = p1.x - p0.x, rightDz = Math.abs(p1.z - p0.z), up = p2.z - start.z, upDx = Math.abs(p2.x - start.x);
+  return { right, rightDz, up, upDx, ok: right > 0.3 && rightDz < right * 0.3 && up < -0.3 && upDx < -up * 0.3,
+    text: `stick right -> dx ${right.toFixed(2)} dz ${rightDz.toFixed(2)}, stick up -> dz ${up.toFixed(2)} dx ${upDx.toFixed(2)}` };
+}
+
 if (only.includes('g')) {
-  const { page } = await openGame(browser, base, { query: 'nosave=1', width: 390, height: 844 });
+  const { page } = await openGame(browser, base, { query: 'nosave=1' });
   await page.evaluate(() => __lt.setManual(true));
   await page.locator('.play').dispatchEvent('pointerdown');
   await tick(page, 0.5);
   const s0 = await st(page);
-  const canvas = await page.evaluate(() => { const r = document.querySelector('canvas').getBoundingClientRect(); return { w: r.width, h: r.height }; });
-  // game px -> client px on a turned screen: client = (innerWidth - gy, gx)
-  const drag = async (gx, gy, dgx, dgy) => {
-    const c = (x, y) => ({ x: 390 - y, y: x });
-    const a = c(gx, gy), b = c(gx + dgx, gy + dgy);
-    await page.mouse.move(a.x, a.y);
-    await page.mouse.down();
-    await page.mouse.move(b.x, b.y, { steps: 5 });
-    await tick(page, 1);
-    await page.mouse.up();
-    await tick(page, 0.3);
-  };
-  // clear space first (middle of a room), then push right, then up
-  // a room centre with clear floor to the east and north
-  const start = await page.evaluate(() => {
-    const w = __lt.scene.world;
-    for (const r of __lt.house().rooms) {
-      const p = w.nearestFree((r.rect[0] + r.rect[2]) / 2, (r.rect[1] + r.rect[3]) / 2);
-      if (w.clearLine(p, { x: p.x + 1.5, z: p.z }) && w.clearLine(p, { x: p.x, z: p.z - 1.5 })) return __lt.teleport(p.x, p.z);
-    }
-    throw new Error('no open floor');
-  });
-  await tick(page, 0.2);
-  const p0 = (await st(page)).player;
-  await drag(150, 250, 60, 0);
-  const p1 = (await st(page)).player;
-  await page.evaluate(([x, z]) => __lt.teleport(x, z), [start.x, start.z]);
-  await drag(150, 250, 0, -60);
-  const p2 = (await st(page)).player;
-  const right = p1.x - p0.x, rightDz = Math.abs(p1.z - p0.z), up = p2.z - start.z, upDx = Math.abs(p2.x - start.x);
-  const ok = s0.rotated && s0.size.w === 844 && s0.size.h === 390 && Math.round(canvas.w) === 390 && Math.round(canvas.h) === 844
-    && right > 0.3 && rightDz < right * 0.3 && up < -0.3 && upDx < -up * 0.3;
-  check('(g) portrait phone: game turned to landscape, joystick moves her the right way', ok,
-    `rotated ${s0.rotated}, game ${s0.size.w}x${s0.size.h}, canvas on screen ${Math.round(canvas.w)}x${Math.round(canvas.h)}, stick right -> dx ${right.toFixed(2)} dz ${rightDz.toFixed(2)}, stick up -> dz ${up.toFixed(2)} dx ${upDx.toFixed(2)}`);
+  const canvas = await page.evaluate(() => { const r = document.querySelector('canvas').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  const d = await stickDirections(page);
+  const ok = !s0.rotated && s0.size.w === PHONE.width && s0.size.h === PHONE.height && canvas.x === 0 && canvas.y === 0
+    && Math.round(canvas.w) === PHONE.width && Math.round(canvas.h) === PHONE.height && d.ok;
+  check('(g) upright phone: the game fills it unturned, a real joystick drag moves her the right way', ok,
+    `rotated ${s0.rotated}, game ${s0.size.w}x${s0.size.h}, canvas at ${canvas.x},${canvas.y} size ${Math.round(canvas.w)}x${Math.round(canvas.h)}, ${d.text}`);
   await page.close();
 }
-
 
 // ------------------------------------------------------------------ stations
 /** Tick with real event-loop turns in between (the activities are async). */
@@ -329,12 +358,10 @@ async function hookRun(page, id) {
   return { started, steps, stars: s1.stars - s0.stars, ended: s1.stations.active === null, s1 };
 }
 
-/** Client (screen) point for a game px point (the game is turned on an upright phone). */
-const client = (rot, vp, x, y) => (rot ? { x: vp.width - y, y: x } : { x, y });
-
 /** Run one station with real pointer events (taps, rubs, swipes, holds at the targets the game shows). */
-async function touchRun(page, id, rot) {
-  const vp = page.viewportSize();
+async function touchRun(page, id) {
+  const lay = await layout(page);
+  const client = (x, y) => toClient(lay, x, y);
   const s0 = await st(page);
   await page.evaluate((id) => __lt.startStation(id), id);
   await play(page, 2.5);
@@ -342,18 +369,18 @@ async function touchRun(page, id, rot) {
   for (let n = 0; a && a.phase !== 'free' && n < 200; n++) {
     if (a.phase === 'steps') {
       const t = await page.evaluate(() => __lt.stationTarget());
-      const p = client(rot, vp, t.x, t.y);
+      const p = client(t.x, t.y);
       const m = page.mouse;
       if (t.kind === 'tap') await m.click(p.x, p.y);
       else if (t.kind === 'hold') { await m.move(p.x, p.y); await m.down(); await play(page, 1.6); await m.up(); }
       else if (t.kind === 'swipe') {
         const d = t.dir ?? { x: 0, y: -1 };
-        const q = client(rot, vp, t.x + d.x * 70, t.y + d.y * 70);
+        const q = client(t.x + d.x * 70, t.y + d.y * 70);
         await m.move(p.x, p.y); await m.down(); await m.move(q.x, q.y, { steps: 6 }); await m.up();
       } else if (t.kind === 'rub') {
         await m.move(p.x, p.y); await m.down();
         for (let k = 0; k < 14; k++) {
-          const q = client(rot, vp, t.x + (k % 2 ? 22 : -22), t.y + (k % 3) * 4);
+          const q = client(t.x + (k % 2 ? 22 : -22), t.y + (k % 3) * 4);
           await m.move(q.x, q.y, { steps: 3 });
         }
         await m.up();
@@ -369,7 +396,7 @@ async function touchRun(page, id, rot) {
     free = true;
     const t = await page.evaluate(() => __lt.stationTarget());
     const before = await page.evaluate(() => __lt.state().stations.active.step);
-    for (let k = 0; k < 3; k++) { const p = client(rot, vp, t.x + (k - 1) * 30, t.y); await page.mouse.click(p.x, p.y); }
+    for (let k = 0; k < 3; k++) { const p = client(t.x + (k - 1) * 30, t.y); await page.mouse.click(p.x, p.y); }
     await play(page, 0.3);
     await page.locator('.back').dispatchEvent('pointerdown');
     void before;
@@ -482,21 +509,21 @@ if (only.includes('k')) {
 }
 
 if (only.includes('l')) {
-  // real fingers (pointer events) on cook, dishes, piano and fetch: landscape and an upright phone
+  // real fingers (pointer events) on cook, dishes, piano and fetch: the reference phone and 600 x 800
   const res = [];
   let ok = true;
-  for (const rot of [false, true]) {
-    const { page, log } = await fresh('nosave=1', rot ? { width: 390, height: 844 } : {});
+  for (const [name, vp] of [['phone', PHONE], ['600x800', WIDE]]) {
+    const { page, log } = await fresh('nosave=1', vp);
     for (const id of ['cook', 'dishes', 'piano', 'fetch']) {
-      const r = await touchRun(page, id, rot);
-      res.push(`${rot ? 'portrait' : 'landscape'} ${id}: ${r.gestures} gestures, +${r.stars}${r.free ? ', free play' : ''}${r.ended ? '' : ', NOT ENDED'}`);
+      const r = await touchRun(page, id);
+      res.push(`${name} ${id}: ${r.gestures} gestures, +${r.stars}${r.free ? ', free play' : ''}${r.ended ? '' : ', NOT ENDED'}`);
       if (!r.ended || r.stars < 1 || r.gestures < 3) ok = false;
     }
     const errs = realErrors(log).filter((e) => !/GL Driver/.test(e) && !e.includes('[art]'));
     if (errs.length) { ok = false; res.push('errors: ' + errs.slice(0, 3).join(' | ')); }
     await page.close();
   }
-  check('(l) real touch gestures finish cook, dishes, piano and fetch (landscape and upright phone)', ok, res.join('; '));
+  check('(l) real touch gestures finish cook, dishes, piano and fetch (phone and 600 x 800)', ok, res.join('; '));
 }
 
 if (only.includes('m')) {
@@ -539,6 +566,97 @@ if (only.includes('m')) {
   res.push(`outing ${JSON.stringify(s.outing)}, card row "${row?.trim()}"`);
   await page.close();
   check('(m) out by each door to the town, home with stars at the matching door, evening and Good night; the card shows the outing', ok, res.join('; '));
+}
+
+// ------------------------------------------------------------------ (p) portrait layout
+const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const within = (b, r, pad = 0.5) => b.x >= r.x - pad && b.y >= r.y - pad && b.x + b.w <= r.x + r.w + pad && b.y + b.h <= r.y + r.h + pad;
+const fmt = (b) => b ? `${b.x.toFixed(0)},${b.y.toFixed(0)} ${b.w.toFixed(0)}x${b.h.toFixed(0)}` : 'none';
+
+if (only.includes('p')) {
+  const res = [];
+  let ok = true;
+  for (const [name, vp] of [['phone', PHONE], ['600x800', WIDE], ['sideways', SIDEWAYS]]) {
+    const bad = [];
+    const { page, log } = await openGame(browser, base, { query: 'nosave=1', ...vp });
+    await page.evaluate(() => { __lt.setManual(true); __lt.tick(0.3, true); });
+    const lay = await layout(page);
+    // the column: full window on the phone, else height x 0.75 wide, centred, as tall as the window
+    const wantW = vp.width / vp.height > 0.75 ? Math.round(vp.height * 0.75) : vp.width;
+    if (lay.width !== wantW || lay.height !== vp.height) bad.push(`column ${lay.width}x${lay.height}, want ${wantW}x${vp.height}`);
+    if (Math.abs(lay.column.x + lay.width / 2 - vp.width / 2) > 1) bad.push(`column not centred (x ${lay.column.x})`);
+    const canvas = await page.evaluate(() => { const r = document.querySelector('#game canvas').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+    if (Math.abs(canvas.x - lay.column.x) > 1 || Math.abs(canvas.w - lay.width) > 1 || Math.abs(canvas.h - lay.height) > 1) bad.push(`canvas ${fmt(canvas)} is not the column`);
+    const col = { x: 0, y: 0, w: lay.width, h: lay.height };
+    if (name === 'phone' && (lay.safe.top !== 47 || lay.safe.bottom !== 34)) bad.push(`safe areas ${JSON.stringify(lay.safe)}, want 47 / 34`);
+    if (lay.playRect.y < lay.safe.top + 60 || lay.thumbZone.y + lay.thumbZone.h > lay.height - lay.safe.bottom + 0.5) bad.push('zones cut into the safe areas');
+
+    // title screen fits: the name and Play inside the column, Play big and in the thumb zone
+    const t = lay.hud;
+    if (!t.title || !within(t.title, col)) bad.push(`title name ${fmt(t.title)} outside the column`);
+    if (!t.play || !within(t.play, col) || t.play.h < 56) bad.push(`Play ${fmt(t.play)} outside the column or small`);
+    if (name !== 'sideways') {
+      const r = await assertReachable(page, [{ ...t.play, name: 'Play' }], `${name} title`, { button: true, el: '.play', throws: false });
+      bad.push(...r.problems);
+      if (t.title && t.play && t.title.y + t.title.h > t.play.y - 24) bad.push('title name runs into Play');
+    }
+    await page.locator('.play').dispatchEvent('pointerdown');
+    await tick(page, 0.6, true);
+
+    // the top band: pills and the jobs button inside it, not overlapping
+    const l2 = await layout(page);
+    const h = l2.hud;
+    if (!h.counters || !within(h.counters, l2.topBand)) bad.push(`pills ${fmt(h.counters)} not in the top band ${fmt(l2.topBand)}`);
+    if (!h.jobs || !within(h.jobs, l2.topBand) || Math.min(h.jobs.w, h.jobs.h) < 56) bad.push(`jobs button ${fmt(h.jobs)} not in the top band or small`);
+    if (h.counters && h.jobs && overlap(h.counters, h.jobs)) bad.push('pills overlap the jobs button');
+
+    // the jobs card fits the column, below the band and above the thumb zone
+    await page.evaluate(() => __lt.press('jobs'));
+    await page.waitForTimeout(600);   // the card's drop-in animation runs on real time
+    const card = (await layout(page)).hud.card;
+    if (!card || !within(card, l2.playRect, 8)) bad.push(`jobs card ${fmt(card)} not inside the play rect ${fmt(l2.playRect)}`);
+    await page.evaluate(() => __lt.press('jobs'));
+
+    // the context button (by the front door): in the thumb zone, 64+ px tall, uncovered
+    const door = await page.evaluate(() => (__lt.house().doors ?? []).find((d) => d.id === 'front')?.pos);
+    await page.evaluate(([x, z]) => __lt.teleport(x, z - 0.5), door);
+    await tick(page, 0.6, true);
+    const l3 = await layout(page);
+    const act = l3.hud.action;
+    if (!act || act.h < 64) bad.push(`context button ${fmt(act)} missing or under 64 px tall`);
+    else {
+      if (name !== 'sideways') bad.push(...(await assertReachable(page, [{ ...act, name: 'context button' }], `${name} context button`, { button: true, el: '.action', throws: false })).problems);
+      if (l3.hud.counters && overlap(act, l3.hud.counters)) bad.push('context button overlaps the pills');
+    }
+
+    // Arianna on the phone: 100-130 px tall, her middle 50-65 % down the play rect, fully seen
+    const pb = await page.evaluate(() => { const [x, z] = __lt.house().rooms.find((r) => r.id === 'living').rect.reduce((a, v, i) => (a[i % 2] += v / 2, a), [0, 0]); __lt.teleport(x, z); __lt.tick(0.5, true); return __lt.playerBox(); });
+    const at = (pb.midY - l3.playRect.y) / l3.playRect.h;
+    if (name === 'phone' && (pb.tall < 100 || pb.tall > 130 || at < 0.5 || at > 0.65)) bad.push(`Arianna ${pb.tall} px tall at ${(at * 100).toFixed(0)}% of the play rect`);
+    if (!within(pb, l3.playRect)) bad.push(`Arianna ${fmt(pb)} not inside the play rect`);
+
+    // a real thumb in the thumb zone moves her the right way
+    const d = await stickDirections(page);
+    if (!d.ok) bad.push(d.text);
+    // the joystick showed where the thumb landed (in the lower half, not over the HUD)
+    const lay4 = await layout(page);
+    const f = await freeThumbPoint(page);
+    const a = toClient(lay4, f.x, f.y);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(a.x + 20, a.y - 20, { steps: 3 });
+    const stick = (await layout(page)).stick;
+    await page.mouse.up();
+    if (!stick || Math.abs(stick.x - f.x) > 25 || stick.y < lay4.height / 2 || stick.r * 2 < 90) bad.push(`joystick ${JSON.stringify(stick)}`);
+
+    const errs = realErrors(log).filter((e) => !/GL Driver/.test(e) && !e.includes('[art]'));
+    if (errs.length) bad.push('errors: ' + errs.slice(0, 2).join(' | '));
+    if (bad.length) ok = false;
+    res.push(`${name} ${vp.width}x${vp.height}: column ${lay.width}x${lay.height} at x ${lay.column.x}, play rect ${fmt(l2.playRect)}, thumb zone ${fmt(l2.thumbZone)}, `
+      + `pills ${fmt(h.counters)}, jobs ${fmt(h.jobs)}, button ${fmt(act)}, her ${pb.tall} px at ${(at * 100).toFixed(0)}%, ${d.text}${bad.length ? ' | PROBLEMS: ' + bad.join('; ') : ''}`);
+    await page.close();
+  }
+  check('(p) portrait layout on the phone, 600 x 800 and sideways: column, zones, HUD, button, joystick, title', ok, res.join(' || '));
 }
 
 await browser.close();

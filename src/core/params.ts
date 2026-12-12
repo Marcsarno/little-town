@@ -8,6 +8,8 @@
 //   ?top=1        look straight down on the whole house (with ?debug=1 to check the colliders)
 //   ?place=school  open one place on its own instead of the home (see src/places/registry.ts)
 //   ?fov=40       home camera field of view in degrees (the distance follows, she stays the same size)
+//   ?safe=47,34   pretend the phone has these top / bottom safe-area insets in px (the tests use the
+//                 reference phone's 47 / 34; a real phone's own insets win when they are bigger)
 
 const q = new URLSearchParams(location.search);
 const num = (k: string) => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : null);
@@ -22,6 +24,7 @@ export const params = {
   debug: q.get('debug') === '1',
   top: q.get('top') === '1',
   place: q.get('place'),
+  safe: q.has('safe') ? (q.get('safe')!.split(',').map((v) => Math.max(0, Number(v) || 0)).concat(0, 0).slice(0, 2) as [number, number]) : null,
   /** every URL parameter, for places that have their own switches */
   raw: q,
 };

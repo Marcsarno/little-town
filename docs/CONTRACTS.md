@@ -12,6 +12,16 @@ this file; if a rule is wrong for your job, say so in your report instead of wor
   Gumdrop the elf **0.36**, Baxter **0.42** to the top of the head (0.30 at the shoulder).
   Doors are 2.0 high and 0.95 wide; kitchen counters 0.78; tables 0.62; Arianna's bed 0.40.
 
+## Screen
+- **Portrait first: `docs/PORTRAIT.md` is the screen contract** and wins over anything here or in
+  `docs/PLACES.md` that says landscape. The game draws in an upright column (`stage.width` x
+  `stage.height`, column px; centred `height x 0.75` wide on wider windows; never turned).
+- Zones from code: `stage.topBand()`, `stage.playRect()`, `stage.thumbZone()` (column px),
+  `stage.toGame(clientX, clientY)` / `stage.toClient(x, y)`; in tests `__lt.layout()` and the
+  helpers in `tools/layout.mjs` (`PHONE`, `WIDE`, `SIDEWAYS`, `assertReachable`).
+- The home follow camera puts Arianna about 60% of the way down the play rect, about 110 px tall
+  on 390 x 844 (`src/game/follow-camera.ts`).
+
 ## Look
 - Target: `art/concept/arianna_lilah_turnaround.png`. Soft clay / vinyl toy: big round heads
   (about 1/3 of the height), small shiny dot eyes, tiny smile, rosy cheeks, mitten hands,

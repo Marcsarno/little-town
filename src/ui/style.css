@@ -13,7 +13,8 @@ html, body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #f6d6c8;
+  /* the soft plain sides of a wide window (the game itself is the portrait column #game) */
+  background: radial-gradient(ellipse at 50% 40%, #fbe6da, #f0cfc2);
   overscroll-behavior: none;
   -webkit-user-select: none;
   user-select: none;
@@ -21,15 +22,32 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* the portrait column (src/core/stage.ts sets its place and size) */
 #game {
   position: fixed;
   left: 0;
   top: 0;
-  transform-origin: 0 0;
   overflow: hidden;
   font-family: var(--font);
   color: var(--ink);
+  background: #f3e2d4;
 }
+#game.framed { box-shadow: 0 0 40px rgba(120, 60, 60, 0.18); }
+/* a phone held sideways: a small 'turn me upright' picture in the plain side */
+@media (orientation: landscape) and (max-height: 520px) {
+  body::after {
+    content: '\1F4F1';
+    position: fixed;
+    right: max(16px, env(safe-area-inset-right, 0px));
+    top: 50%;
+    transform: translateY(-50%) rotate(90deg);
+    font: 44px/1 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif;
+    opacity: 0.55;
+    animation: turn-me 2.4s ease-in-out infinite;
+    pointer-events: none;
+  }
+}
+@keyframes turn-me { 0%, 30% { transform: translateY(-50%) rotate(90deg); } 60%, 100% { transform: translateY(-50%) rotate(0deg); } }
 
 #game canvas {
   display: block;
@@ -68,43 +86,52 @@ html, body {
 }
 .hud svg { width: calc(var(--u) * 4.4); height: calc(var(--u) * 4.4); flex: none; }
 
+/* ---- top band (docs/PORTRAIT.md 2): the pills on the left, the jobs button on the right */
 .counters {
   position: absolute;
-  left: max(calc(var(--u) * 2), var(--safe-l));
-  top: max(calc(var(--u) * 1.6), var(--safe-t));
+  left: calc(var(--safe-l) + 10px);
+  top: var(--band-top);
+  height: var(--band-h);
   display: flex;
-  gap: calc(var(--u) * 1.2);
+  align-items: center;
+  gap: 6px;
 }
 .pill {
   display: flex;
   align-items: center;
-  gap: calc(var(--u) * 0.7);
-  padding: calc(var(--u) * 0.6) calc(var(--u) * 1.6) calc(var(--u) * 0.6) calc(var(--u) * 0.8);
+  gap: calc(var(--u) * 0.5);
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 1.3) calc(var(--u) * 0.6) calc(var(--u) * 0.7);
   border-radius: 999px;
   background: rgba(255, 248, 238, 0.92);
   box-shadow: 0 calc(var(--u) * 0.4) 0 rgba(74, 47, 60, 0.18);
   font-weight: 800;
-  font-size: calc(var(--u) * 3.4);
+  font-size: calc(var(--u) * 3.2);
   line-height: 1;
   min-width: calc(var(--u) * 6);
 }
+.counters svg { width: calc(var(--u) * 4); height: calc(var(--u) * 4); }
 .bump { animation: bump 0.45s cubic-bezier(0.3, 1.8, 0.5, 1); }
 @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.3); } 100% { transform: scale(1); } }
 
+/* ---- thumb zone: the one context button, bottom right (at least 64 px tall) */
 .action {
   position: absolute;
-  right: max(calc(var(--u) * 3), var(--safe-r));
-  bottom: max(calc(var(--u) * 3), calc(var(--safe-b) + var(--u)));
+  right: calc(var(--safe-r) + 16px);
+  bottom: calc(var(--safe-b) + 22px);
+  max-width: calc(100% - 32px);
+  min-height: 72px;
+  box-sizing: border-box;
   pointer-events: auto;
   display: flex;
   align-items: center;
   gap: calc(var(--u) * 1.2);
-  padding: calc(var(--u) * 1.6) calc(var(--u) * 3.4) calc(var(--u) * 1.6) calc(var(--u) * 2.2);
+  padding: calc(var(--u) * 1.2) calc(var(--u) * 3.2) calc(var(--u) * 1.2) calc(var(--u) * 2);
   border: none;
   border-radius: 999px;
   background: linear-gradient(#ff8fb1, #f2678f);
   color: white;
-  font: 800 calc(var(--u) * 4.2) / 1 var(--font);
+  font: 800 calc(var(--u) * 3.6) / 1.05 var(--font);
+  text-align: left;
   box-shadow: 0 calc(var(--u) * 0.8) 0 #c94a72, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(74, 47, 60, 0.3);
   text-shadow: 0 2px 0 rgba(150, 40, 80, 0.4);
   animation: pulse 1.1s ease-in-out infinite;
@@ -115,15 +142,18 @@ html, body {
   text-shadow: 0 2px 0 rgba(40, 40, 120, 0.4);
 }
 .action svg { width: calc(var(--u) * 6); height: calc(var(--u) * 6); }
+/* with the back button showing, the context button keeps to the right half */
+.back:not([hidden]) ~ .action { max-width: calc(52% - 16px); }
 .action[hidden], .note[hidden], .title[hidden] { display: none; }
 @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.09); } }
 
 .note {
   position: absolute;
-  right: max(calc(var(--u) * 2), var(--safe-r));
-  top: max(calc(var(--u) * 1.6), var(--safe-t));
-  transform: rotate(1.5deg);
-  max-width: 44%;
+  left: 50%;
+  top: calc(var(--play-top) + 8px);
+  transform: translateX(-50%) rotate(1.5deg);
+  width: min(calc(100% - 40px), 420px);
+  box-sizing: border-box;
   padding: calc(var(--u) * 1.4) calc(var(--u) * 2.6) calc(var(--u) * 1.8);
   border-radius: calc(var(--u) * 2.2);
   background: #fffdf4;
@@ -132,8 +162,10 @@ html, body {
   animation: drop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 .note-title { display: flex; align-items: center; gap: calc(var(--u) * 0.8); font-size: calc(var(--u) * 2.6); color: #d94d6e; }
-.note p { margin: calc(var(--u) * 0.6) 0 0; font-size: calc(var(--u) * 3.4); font-weight: 700; line-height: 1.15; }
+.note p { margin: calc(var(--u) * 0.6) 0 0; font-size: calc(var(--u) * 3.2); font-weight: 700; line-height: 1.2; }
 @keyframes drop { from { transform: translateY(-60%) scale(0.4) rotate(-6deg); opacity: 0; } to { transform: rotate(1.5deg); } }
+.note { animation-name: drop-c; }
+@keyframes drop-c { from { transform: translate(-50%, -60%) scale(0.4) rotate(-6deg); opacity: 0; } to { transform: translateX(-50%) rotate(1.5deg); } }
 
 .curtain {
   position: absolute;
@@ -143,6 +175,7 @@ html, body {
   pointer-events: none;
 }
 
+/* ---- title: the name high up, Play low in the thumb zone */
 .title {
   position: absolute;
   inset: 0;
@@ -150,11 +183,12 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: calc(var(--u) * 3.5);
+  justify-content: space-between;
+  box-sizing: border-box;
+  padding: calc(var(--safe-t) + var(--u) * 13) 16px calc(var(--safe-b) + var(--u) * 12);
   /* the house stays softly visible behind a warm glow */
   background:
-    radial-gradient(ellipse 60% 55% at 50% 42%, rgba(255, 246, 232, 0.78), rgba(255, 236, 220, 0.35) 70%, rgba(250, 200, 190, 0.55));
+    radial-gradient(ellipse 85% 38% at 50% 27%, rgba(255, 246, 232, 0.82), rgba(255, 236, 220, 0.35) 70%, rgba(250, 200, 190, 0.5));
   -webkit-backdrop-filter: blur(3px) saturate(1.1);
   backdrop-filter: blur(3px) saturate(1.1);
 }
@@ -163,8 +197,8 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  line-height: 0.95;
-  font-size: calc(var(--u) * 12.5);
+  line-height: 0.92;
+  font-size: min(calc(var(--u) * 11.5), 23vw);
   font-weight: 900;
   letter-spacing: 0.01em;
   color: #fff7ee;
@@ -173,8 +207,8 @@ html, body {
   text-shadow: 0 calc(var(--u) * 0.8) 0 #e36d8f, 0 calc(var(--u) * 1.8) calc(var(--u) * 2.6) rgba(140, 60, 70, 0.35);
 }
 .title h1 small {
-  font-size: 0.36em;
-  margin-top: 0.25em;
+  font-size: 0.34em;
+  margin-top: 0.45em;
   font-weight: 800;
   color: #8a4b5c;
   -webkit-text-stroke: 0;
@@ -188,21 +222,21 @@ html, body {
   font-size: calc(var(--u) * 3.4);
   color: rgba(255, 255, 255, 0.85);
   letter-spacing: calc(var(--u) * 3);
-  top: max(calc(var(--u) * 4), var(--safe-t));
-  left: max(calc(var(--u) * 8), var(--safe-l));
+  top: calc(var(--safe-t) + var(--u) * 4);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: pre;
 }
 .title::after {
   content: '\2726  \2744  \2726';
   top: auto;
-  left: auto;
-  bottom: max(calc(var(--u) * 4), var(--safe-b));
-  right: max(calc(var(--u) * 8), var(--safe-r));
+  bottom: calc(var(--safe-b) + var(--u) * 3);
 }
 .play {
   pointer-events: auto;
   border: none;
   border-radius: 999px;
-  padding: calc(var(--u) * 2) calc(var(--u) * 9);
+  padding: calc(var(--u) * 2.4) calc(var(--u) * 10);
   background: linear-gradient(#7fe0a0, #44c27a);
   color: #fff;
   font: 900 calc(var(--u) * 7) / 1 var(--font);
@@ -214,8 +248,8 @@ html, body {
 
 .fps {
   position: absolute;
-  right: calc(var(--u) * 1);
-  top: calc(var(--u) * 1);
+  right: 4px;
+  top: calc(var(--play-top) + 4px);
   padding: 2px 8px;
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.45);
@@ -244,13 +278,15 @@ html, body {
 
 .back {
   position: absolute;
-  left: max(calc(var(--u) * 2.5), var(--safe-l));
-  bottom: max(calc(var(--u) * 3), calc(var(--safe-b) + var(--u)));
+  left: calc(var(--safe-l) + 16px);
+  bottom: calc(var(--safe-b) + 22px);
+  min-height: 72px;
+  box-sizing: border-box;
   pointer-events: auto;
   display: flex;
   align-items: center;
   gap: calc(var(--u) * 1);
-  padding: calc(var(--u) * 1.6) calc(var(--u) * 3.2) calc(var(--u) * 1.6) calc(var(--u) * 2);
+  padding: calc(var(--u) * 1.2) calc(var(--u) * 3) calc(var(--u) * 1.2) calc(var(--u) * 2);
   border: none;
   border-radius: 999px;
   background: linear-gradient(#ffffff, #f1e6ff);
@@ -263,8 +299,12 @@ html, body {
 
 .jobs-btn {
   position: absolute;
-  left: max(calc(var(--u) * 2), var(--safe-l));
-  top: calc(max(calc(var(--u) * 1.6), var(--safe-t)) + var(--u) * 7.4);
+  right: calc(var(--safe-r) + 10px);
+  top: calc(var(--band-top) + (var(--band-h) - 56px) / 2);
+  height: 56px;
+  min-width: 80px;
+  justify-content: center;
+  box-sizing: border-box;
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -277,31 +317,48 @@ html, body {
   color: var(--ink);
   font: 800 calc(var(--u) * 3.2) / 1 var(--font);
 }
+.jobs-btn::after {
+  /* a little 'open me' tab under the button */
+  content: '';
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top-color: rgba(255, 248, 238, 0.92);
+  border-bottom: 0;
+}
 .jobs-btn .emo { font-size: calc(var(--u) * 3.8); }
 .jobs-btn.all { background: linear-gradient(#fff4b8, #ffd86b); }
 
+/* the jobs card: a sheet under the top band, as wide as the column (a tap anywhere closes it) */
 .card {
   position: absolute;
-  left: max(calc(var(--u) * 2), var(--safe-l));
-  top: calc(max(calc(var(--u) * 1.6), var(--safe-t)) + var(--u) * 14);
+  left: calc(var(--safe-l) + 12px);
+  right: calc(var(--safe-r) + 12px);
+  top: calc(var(--play-top) + 6px);
+  max-height: calc(100% - var(--play-top) - var(--play-bottom) - 12px);
+  overflow: hidden;
+  box-sizing: border-box;
   pointer-events: auto;
-  padding: calc(var(--u) * 1.6) calc(var(--u) * 2.4) calc(var(--u) * 1.2);
+  padding: calc(var(--u) * 1.8) calc(var(--u) * 2.6) calc(var(--u) * 1.4);
   border-radius: calc(var(--u) * 2.4);
   background: #fffdf4;
   border: calc(var(--u) * 0.4) dashed #f5b46b;
   box-shadow: 0 calc(var(--u) * 0.6) 0 rgba(74, 47, 60, 0.16), 0 calc(var(--u) * 1.2) calc(var(--u) * 3) rgba(74, 47, 60, 0.2);
   animation: drop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
-  transform: rotate(-1deg);
+  transform: rotate(-0.6deg);
 }
-.card b { display: block; color: #d9822b; font-size: calc(var(--u) * 3); margin-bottom: calc(var(--u) * 0.6); }
+.card b { display: block; color: #d9822b; font-size: calc(var(--u) * 3.2); margin-bottom: calc(var(--u) * 0.8); }
 .card ul { list-style: none; margin: 0; padding: 0; }
 .card li {
   display: flex;
   align-items: center;
   gap: calc(var(--u) * 1.2);
   font-weight: 800;
-  font-size: calc(var(--u) * 3.4);
-  padding: calc(var(--u) * 0.5) 0;
+  font-size: calc(var(--u) * 3.3);
+  line-height: 1.1;
+  padding: calc(var(--u) * 0.8) 0;
 }
 .card li .emo { font-size: calc(var(--u) * 4.6); }
 .card li em {
@@ -322,7 +379,11 @@ html, body {
 .task {
   position: absolute;
   left: 50%;
-  top: max(calc(var(--u) * 1.6), var(--safe-t));
+  top: calc(var(--band-top) + (var(--band-h) - var(--u) * 6) / 2);
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -332,7 +393,7 @@ html, body {
   background: rgba(255, 248, 238, 0.94);
   box-shadow: 0 calc(var(--u) * 0.4) 0 rgba(74, 47, 60, 0.18);
   font-weight: 800;
-  font-size: calc(var(--u) * 3.6);
+  font-size: calc(var(--u) * 3.4);
   white-space: nowrap;
 }
 .task .emo { font-size: calc(var(--u) * 4.4); }

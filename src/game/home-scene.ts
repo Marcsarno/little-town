@@ -206,6 +206,7 @@ export class HomeScene implements GameScene {
     });
     this.ctx.hud.on('back', () => this.stations.back());
     this.ctx.hud.on('out', () => { if (this.doorNear) void this.goOut(this.doorNear); });
+    this.frameCamera();
     this.follow.snap(this.player.pos);
     this.light.follow(this.follow.target);
     this.refreshHud();
@@ -394,6 +395,7 @@ export class HomeScene implements GameScene {
       hud.setAction('station', this.stations.look(station));
     } else hud.setAction(null);
 
+    this.frameCamera();
     this.follow.update(dt, this.player.pos);
     if (!this.topRect) {
       const p = this.player.pos;
@@ -433,10 +435,35 @@ export class HomeScene implements GameScene {
     return false;
   }
 
+  /** Keep the follow camera framed for the column and its play rect (docs/PORTRAIT.md 3). */
+  private frameCamera() {
+    const st = this.ctx.stage;
+    this.follow.frame(st.width, st.height, st.playRect());
+  }
+
+  /** Arianna's on-screen box in column px (her bounding box projected; for tests and reports). */
+  playerBox() {
+    const box = new THREE.Box3().setFromObject(this.player.actor.object);
+    const st = this.ctx.stage, cam = this.camera;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < 8; i++) {
+      v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(cam);
+      const x = ((v.x + 1) / 2) * st.width, y = ((1 - v.y) / 2) * st.height;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    // her height on screen: top of the head to the feet (the box's front-bottom to top)
+    const top = new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y, (box.min.z + box.max.z) / 2).project(cam);
+    const foot = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2).project(cam);
+    const r = (n: number) => Math.round(n * 10) / 10;
+    return { x: r(x0), y: r(y0), w: r(x1 - x0), h: r(y1 - y0), tall: r(((top.y - foot.y) / 2) * st.height), midY: r(((1 - (top.y + foot.y) / 2) / 2) * st.height) };
+  }
+
   // ------------------------------------------------------------------ test hooks
   /** Put Arianna at (x, z) (moved to the nearest free spot); returns where she ended up. */
   teleport(x: number, z: number) {
     this.player.place(x, z);
+    this.frameCamera();
     this.follow.snap(this.player.pos);
     return { x: this.player.pos.x, z: this.player.pos.z };
   }

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { PHONE } from './layout.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -21,6 +22,7 @@ const TYPES = {
  * With art = false every models/ request is a 404: the game runs on its built-in placeholders.
  */
 export function serveDist({ art = true, dir = null } = {}) {
+  dir = dir ?? distArg();
   const dist = dir ? path.resolve(dir) : path.join(ROOT, 'dist');
   if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('no dist/ build: run `npm run build` first');
   const server = http.createServer((req, res) => {
@@ -42,15 +44,28 @@ export function serveDist({ art = true, dir = null } = {}) {
   });
 }
 
+/** `--dist <dir>` on the command line of the running tool, if any (else dist/). */
+function distArg() {
+  const a = process.argv;
+  return a.includes('--dist') ? a[a.indexOf('--dist') + 1] : null;
+}
+
 export const GL_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
 export async function launch() {
   return chromium.launch({ args: GL_ARGS });
 }
 
-/** Open the game; collects console errors/warnings and 404s. */
-export async function openGame(browser, baseUrl, { width = 844, height = 390, scale = 1, query = '' } = {}) {
+/**
+ * Open the game (default: the reference phone, 390 x 844 at 2x, see tools/layout.mjs); collects
+ * console errors/warnings and 404s. On the reference phone size the page pretends to have the
+ * iPhone's safe areas (47 px top, 34 px bottom: ?safe=47,34) unless `safe` says otherwise
+ * (false for none, or a 'top,bottom' string).
+ */
+export async function openGame(browser, baseUrl, { width = PHONE.width, height = PHONE.height, scale = PHONE.scale, query = '', safe } = {}) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: true });
+  if (safe === undefined) safe = width === PHONE.width && height === PHONE.height ? '47,34' : false;
+  if (safe && !/(^|&)safe=/.test(query)) query = query ? `${query}&safe=${safe}` : `safe=${safe}`;
   const log = { errors: [], missing: [] };
   page.on('console', (m) => {
     if (m.type() === 'error' || m.type() === 'warning') log.errors.push(`${m.type()}: ${m.text()}`);

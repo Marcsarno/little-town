@@ -1,5 +1,7 @@
 // The DOM layer over the 3D view: title screen, counters, the one context button, Gumdrop's note,
 // the fade curtain and the optional frame-rate readout. Big, round and nearly wordless.
+// Laid out for the portrait column (docs/PORTRAIT.md 2): pills and the jobs button in the top band,
+// the context button (and an activity's back button) in the thumb zone, the jobs card as a sheet.
 import './style.css';
 
 const ICON = {
@@ -61,12 +63,12 @@ export class Hud {
       <div class="card" hidden><b>Today's little jobs</b><ul></ul></div>
       <div class="task" hidden></div>
       <div class="hand" hidden><i class="emo">👆</i></div>
-      <button class="action" data-id="" hidden></button>
       <button class="back" data-id="back" hidden><i class="emo">↩️</i><span>Back</span></button>
+      <button class="action" data-id="" hidden></button>
       <div class="note" hidden><div class="note-title">${ICON.elf}<b>Gumdrop's note</b></div><p></p></div>
       <div class="curtain"></div>
       <div class="title">
-        <h1>Little Town<small>starring Arianna</small></h1>
+        <h1><span>Little</span><span>Town</span><small>starring Arianna</small></h1>
         <button class="play" data-id="play" disabled><span>Play</span></button>
       </div>`;
     container.appendChild(root);
@@ -224,6 +226,24 @@ export class Hud {
     h.style.setProperty('--dy', dir.y * 70 + 'px');
   }
 
+  /** On-screen boxes (column px) of the HUD parts that are showing, for layout checks. */
+  boxes() {
+    const root = this.root.getBoundingClientRect();
+    const out: Record<string, { x: number; y: number; w: number; h: number }> = {};
+    const parts: [string, HTMLElement][] = [
+      ['counters', this.root.querySelector('.counters') as HTMLElement], ['jobs', this.jobsBtn], ['action', this.action],
+      ['back', this.back], ['card', this.card], ['note', this.note], ['task', this.task], ['play', this.play], ['title', this.title.querySelector('h1') as HTMLElement],
+    ];
+    for (const [k, el] of parts) {
+      if (!el || el.offsetParent === null) continue;
+      if (getComputedStyle(el).display === 'none') continue;
+      if (this.root.classList.contains('calm') && (k === 'counters' || k === 'jobs' || k === 'note')) continue;   // faded out
+      const r = el.getBoundingClientRect();
+      out[k] = { x: r.left - root.left, y: r.top - root.top, w: r.width, h: r.height };
+    }
+    return out;
+  }
+
   get handShown() {
     return !this.handEl.hidden;
   }
@@ -233,7 +253,7 @@ export class Hud {
     const s = document.createElement('div');
     s.className = 'fly-star';
     s.innerHTML = ICON.star;
-    // the counter's place in game px (offsets ignore the CSS turn of an upright phone)
+    // the counter's place in column px
     const pill = this.counts.stars.parentElement!;
     const tx = pill.offsetLeft + pill.parentElement!.offsetLeft + pill.offsetHeight / 2;
     const ty = pill.offsetTop + pill.parentElement!.offsetTop + pill.offsetHeight / 2;

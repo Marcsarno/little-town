@@ -47,6 +47,26 @@ export function installHooks(d: Deps) {
         models: { ...modelStatus },
       };
     },
+    /**
+     * The portrait screen (docs/PORTRAIT.md): column size, its place in the window (client px), the
+     * safe-area insets, and the zones in column px. Add `column.x/y` to turn column px into client px.
+     */
+    layout() {
+      const s = d.stage;
+      return {
+        width: s.width,
+        height: s.height,
+        column: { x: s.left, y: s.top, w: s.width, h: s.height },
+        safe: { ...s.safe },
+        topBand: s.topBand(),
+        playRect: s.playRect(),
+        thumbZone: s.thumbZone(),
+        hud: d.hud.boxes(),
+        stick: d.input.stickAt,
+      };
+    },
+    /** Arianna's on-screen box in column px ({x, y, w, h}, her height `tall`, her middle `midY}). */
+    playerBox: () => home().playerBox(),
     /** Move Arianna (to the nearest free spot); returns where she is. */
     teleport: (x: number, z: number) => home().teleport(x, z),
     /** Hold the joystick at (x, y), each -1..1, y up = north; stick(0, 0) lets go. */

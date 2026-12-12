@@ -1,9 +1,10 @@
-// Touch input: a floating joystick that appears under the thumb anywhere on the left 45% of the
-// screen, and taps everywhere else (a quick touch on the left side that does not move is a tap too,
-// so a hidden elf on the left can still be tapped). All positions are landscape game px.
+// Touch input: a floating joystick that appears under the thumb anywhere in the lower half of the
+// portrait column, and taps everywhere else (a quick touch in the lower half that does not move is
+// a tap too, so a hidden elf low on the screen can still be tapped). HUD buttons stop their own
+// touches, so the stick never starts on a button. All positions are column px (docs/PORTRAIT.md).
 import type { Stage } from './stage';
 
-const ZONE = 0.45;      // left share of the screen that starts the joystick
+const ZONE = 0.5;       // the joystick starts below this share of the column height
 const TAP_SLOP = 12;    // px a tap may drift
 const TAP_TIME = 300;   // ms a left-side touch may last and still be a tap
 
@@ -57,9 +58,14 @@ export class Input {
     stage.container.appendChild(this.base);
   }
 
-  /** Joystick radius in game px (scales with the screen). */
-  private get radius() {
-    return Math.max(42, this.stage.height * 0.14);
+  /** Joystick radius in column px: a kid's thumb on a portrait phone (58 px on 390 wide). */
+  get radius() {
+    return Math.max(46, Math.min(64, this.stage.width * 0.15));
+  }
+
+  /** Where the joystick is drawn (column px) while a finger holds it, else null. */
+  get stickAt() {
+    return this.sp ? { x: this.sp.baseX, y: this.sp.baseY, r: this.radius } : null;
   }
 
   get stick(): Stick {
@@ -80,7 +86,7 @@ export class Input {
       this.capture.down(e.pointerId, g.x, g.y);
       return;
     }
-    if (g.x < this.stage.width * ZONE && !this.sp) {
+    if (g.y >= this.stage.height * ZONE && g.y <= this.stage.height && g.x >= 0 && g.x <= this.stage.width && !this.sp) {
       this.sp = { id: e.pointerId, baseX: g.x, baseY: g.y, startX: g.x, startY: g.y, t0: performance.now(), moved: false };
       this.live = { x: 0, y: 0 };
       this.base.classList.add('on');
@@ -133,8 +139,12 @@ export class Input {
     if (!sp) return;
     const r = this.radius;
     const b = this.base.style;
+    // the ring stays whole on screen (the base itself keeps its true place for the maths)
+    const st = this.stage;
+    const cx = Math.max(r, Math.min(st.width - r, sp.baseX));
+    const cy = Math.max(r, Math.min(st.height - st.safe.bottom - r * 0.6, sp.baseY));
     b.width = b.height = r * 2 + 'px';
-    b.transform = `translate(${sp.baseX - r}px, ${sp.baseY - r}px)`;
-    this.knob.style.transform = `translate(${this.live.x * r}px, ${-this.live.y * r}px)`;
+    b.transform = `translate(${cx - r}px, ${cy - r}px)`;
+    this.knob.style.transform = `translate(${this.live.x * r + sp.baseX - cx}px, ${-this.live.y * r + sp.baseY - cy}px)`;
   }
 }
