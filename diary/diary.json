@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-11T19:11:06Z",
+ "updated": "2026-12-12T00:36:25Z",
  "streams": [
   {
    "id": "plan",
@@ -1521,6 +1521,53 @@
      "w": 360,
      "h": 240,
      "caption": "At phone size"
+    }
+   ]
+  },
+  {
+   "n": 42,
+   "at": "2026-12-12T00:36:25Z",
+   "stream": "plan",
+   "kind": "decision",
+   "title": "Portrait, not landscape",
+   "text": [
+    "After the first play-test: things were hard to see with the phone held sideways, the cleaning jobs were not fun, and some things you had to tap were off the screen. So the game is being redesigned to be played upright. The rules are written down in docs/PORTRAIT.md: a top band for the counters, a play area where everything she must tap has to fit, and a thumb zone at the bottom for the joystick and one big button. Every tap target is at least 56 px, and a test now checks that each one is really on screen and reachable."
+   ]
+  },
+  {
+   "n": 43,
+   "at": "2026-12-12T00:36:25Z",
+   "stream": "engine",
+   "kind": "screenshot",
+   "title": "The screen foundation in portrait",
+   "text": [
+    "First step of the redesign: the screen, camera, counters and buttons now work as an upright column. Arianna stands a little below the middle so the room is visible ahead of her; the one big button sits bottom-right in thumb reach; on a tablet or a sideways phone the game stays a centred column. The home activities, the town, the school and the squishy shop are being reworked next, each by its own helper."
+   ],
+   "images": [
+    {
+     "src": "img/043-the-screen-foundation-in-portrai-1.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Living room at phone size (390 x 844)",
+     "lapse": "lapse"
+    },
+    {
+     "src": "img/043-the-screen-foundation-in-portrai-2.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "The one big button, in thumb reach"
+    },
+    {
+     "src": "img/043-the-screen-foundation-in-portrai-3.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Title screen"
+    },
+    {
+     "src": "img/043-the-screen-foundation-in-portrai-4.jpg",
+     "w": 1200,
+     "h": 1600,
+     "caption": "The same room on a wider screen (600 x 800)"
     }
    ]
   }
