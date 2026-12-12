@@ -29,12 +29,25 @@ export type Gesture =
   | { kind: 'swipe'; dir: SwipeDir | THREE.Vector3 }   // screen direction, or a world direction
   | { kind: 'hold'; seconds: number };
 
+/** A box on screen in column px (y down). */
+export interface ScreenBox { x: number; y: number; w: number; h: number; name?: string }
+
 /** What the runner offers a step's own touch handling. */
 export interface TouchApi {
-  /** Screen distance (game px) from (x, y) to an object, or null if it is out of reach. */
+  /** Distance (column px) from (x, y) to an object's touch box (0 inside), or null if it is out of reach. */
   hit(o: THREE.Object3D, x: number, y: number, pad?: number): number | null;
   /** Count this step as done. */
   done(): void;
+  /** An object's touch box on screen (its projected box, at least 64 px a side). */
+  box(o: THREE.Object3D): ScreenBox;
+  /** The world point on the level y = `height` under a screen point (column px), or null. */
+  floor(x: number, y: number, height?: number): THREE.Vector3 | null;
+  /** The world point on a plane under a screen point, or null. */
+  plane(x: number, y: number, normal: THREE.Vector3, point: THREE.Vector3): THREE.Vector3 | null;
+  /** A world point on screen (column px). */
+  screen(v: THREE.Vector3): { x: number; y: number };
+  /** Tell the runner the touch made progress (holds the hint back). */
+  progress(): void;
 }
 
 export interface Step {
@@ -47,8 +60,17 @@ export interface Step {
   progress?(k: number): void;
   /** Swipe: the direction actually swiped (screen, unit vector, y down). */
   swiped?(dx: number, dy: number): void;
-  /** Custom tap handling (the piano plays any key); return true when the touch was used. */
+  /** Custom touch handling (the piano plays any key); return true when the touch was used. */
   touch?(x: number, y: number, api: TouchApi): boolean;
+  /** With `touch`: the finger moves (drag, wipe) and lifts. */
+  move?(x: number, y: number, api: TouchApi): void;
+  up?(x: number, y: number, api: TouchApi): void;
+  /** Every thing a touch is accepted on right now (default: [target]); tests check each is reachable. */
+  targets?(): THREE.Object3D[];
+  /** A gesture area instead of objects (a surface to wipe), column px. */
+  area?(api: TouchApi): ScreenBox;
+  /** Where the hint hand points (default: the first target, or the middle of the area). */
+  aim?(api: TouchApi): { x: number; y: number } | null;
   /** Finishes by itself after this many seconds (no gesture needed). */
   auto?: number;
   /** The house reacts after the gesture; the next step waits for it. */
@@ -96,8 +118,12 @@ export interface ActivityCtx {
   every(fn: (dt: number) => void): void;
   /** False once the player has left with the back button. */
   readonly live: boolean;
-  /** Point the close-up camera somewhere else (swing, fetch); null = back to the station focus. */
+  /** Point the close-up camera somewhere else (swing, fetch); null = back to the framed working area. */
   look(at: THREE.Vector3 | null): void;
+  /** Unit vector from the work toward the close-up camera (to turn a plate to face her). */
+  toCamera(): THREE.Vector3;
+  /** Run fn when the activity ends, finished or left mid-way (take away things it added to the scene). */
+  cleanup(fn: () => void): void;
 }
 
 export interface Activity {
@@ -108,15 +134,32 @@ export interface Activity {
   icon: string;
   /** Room used when the house gives no entry. */
   room: string;
-  /** Height in metres the close-up shows (bigger for the yard games). */
+  /** Rough size in metres of the working area (documentation; the close-up is fitted to `frame`). */
   view: number;
+  /**
+   * The working area the close-up frames into the play rect (docs/PORTRAIT.md 3): every target of
+   * every step plus her hands or the tool. Default: every part plus her hands.
+   */
+  frame?(c: ActivityCtx): (THREE.Object3D | THREE.Vector3)[];
   /** Close-up camera: degrees round from straight behind her (90 = from her side), and pitch. */
   side?: number;
   pitch?: number;
-  /** Aim between the work (0) and her face (1), for activities about her (teeth). */
-  lookGirl?: number;
-  /** Keep her solid in the close-up even when she is in front of the work (she is the show). */
-  showGirl?: boolean;
+  /** Px between the working area and the play rect's edges (default 24; the piano's keys use the room). */
+  margin?: number;
+  /** Close-up field of view in degrees (default 40; wider brings the camera in, e.g. inside a small bathroom). */
+  fov?: number;
+  /**
+   * Where she stands for the close-up (world point on the floor) and what she faces; default: the
+   * station's spot, facing the station's way. Chosen so that she covers no target from the camera.
+   */
+  stand?(c: ActivityCtx): { at: THREE.Vector3; face?: THREE.Vector3 };
+  /**
+   * Her whole figure is part of the close-up's working area (default true), so she is never cut by
+   * the edge; false when the activity frames her itself or keeps her out of the picture.
+   */
+  girlInFrame?: boolean;
+  /** Things besides a target that may sit in front of it (its own prop: the bubbles on Baxter). */
+  props?(c: ActivityCtx): THREE.Object3D[];
   parts(): PartSpec[];
   /** Set the house to how it looks today (done = finished today). Called after parts are reset. */
   prepare?(c: ActivityCtx, done: boolean): void;

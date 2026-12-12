@@ -102,12 +102,15 @@ export class FollowCamera {
     }
     // lens shift (not a tilt): her middle sits at spotY of the column instead of the centre;
     // close-ups centre their work again
+    // (the view offset is given in column px, so the camera keeps the column's real aspect: three's
+    // setViewOffset sets aspect = fullWidth / fullHeight)
     const shift = (this.screen.spotY - 0.5) * (1 - k);
     const cam = this.camera;
-    if (cam.fov !== fov || this.shift !== shift || !cam.view) {
+    const { w, h } = this.screen;
+    if (cam.fov !== fov || this.shift !== shift || !cam.view || cam.view.fullWidth !== w || cam.view.fullHeight !== h) {
       cam.fov = fov;
       this.shift = shift;
-      cam.setViewOffset(1, 1, 0, -shift, 1, 1);   // also updates the projection
+      cam.setViewOffset(w, h, 0, -shift * h, w, h);   // also updates the projection
     }
     cam.position.copy(pos);
     cam.lookAt(look);

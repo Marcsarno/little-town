@@ -358,52 +358,137 @@ async function hookRun(page, id) {
   return { started, steps, stars: s1.stars - s0.stars, ended: s1.stations.active === null, s1 };
 }
 
-/** Run one station with real pointer events (taps, rubs, swipes, holds at the targets the game shows). */
-async function touchRun(page, id) {
+/** Column px box of a DOM element inside #game (for buttons). */
+const elBox = (page, sel) => page.evaluate((sel) => {
+  const e = document.querySelector(sel), g = document.querySelector('#game');
+  if (!e || e.offsetParent === null) return null;
+  const r = e.getBoundingClientRect(), o = g.getBoundingClientRect();
+  return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height, name: sel };
+}, sel);
+
+/**
+ * One station with a real finger (docs/PORTRAIT.md 4): she walks up, the station button is pressed
+ * with a real tap, and at every step every target (or the gesture area) is checked with
+ * assertReachable, every target is checked to be in plain view in 3D (no wall, furniture, Arianna or
+ * Baxter in front of it), Arianna is whole or out of the picture, and the step is done with real
+ * pointer events at those on-screen places. At the
+ * first step nothing is touched for 6.5 s: the hint hand must show on the target and the step must
+ * still be waiting (no timer). Returns { problems, steps, gestures, stars, ended }.
+ */
+async function fingerRun(page, id, size) {
   const lay = await layout(page);
   const client = (x, y) => toClient(lay, x, y);
+  const m = page.mouse;
+  const problems = [];
   const s0 = await st(page);
-  await page.evaluate((id) => __lt.startStation(id), id);
+  const spot = await page.evaluate((id) => { const s = __lt.stations().find((x) => x.id === id); return s.pos; }, id);
+  await page.evaluate(([x, z]) => __lt.teleport(x, z), spot);
+  await play(page, 0.3);
+  // the station's own button, tapped for real: the only button there, or bottom right of two when
+  // another action shares the spot (Gumdrop in the toy box, bedtime by the bed)
+  const here = await st(page);
+  const sel = here.action === 'station' ? '.action:not(.station2)' : here.action2 === 'station' ? '.station2' : null;
+  if (!sel) return { problems: [`${size} ${id}: no station button at its spot (buttons ${here.action}, ${here.action2})`], steps: 0, gestures: 0, stars: 0, ended: false };
+  const btn = await elBox(page, sel);
+  const rb = await assertReachable(page, [btn], `${size} ${id}: station button`, { button: true, el: sel, min: 56, throws: false });
+  problems.push(...rb.problems);
+  const pb = client(btn.x + btn.w / 2, btn.y + btn.h / 2);
+  await m.click(pb.x, pb.y);
+  const viaButton = sel;
   await play(page, 2.5);
-  let a = await active(page), gestures = 0;
-  for (let n = 0; a && a.phase !== 'free' && n < 200; n++) {
-    if (a.phase === 'steps') {
-      const t = await page.evaluate(() => __lt.stationTarget());
-      const p = client(t.x, t.y);
-      const m = page.mouse;
-      if (t.kind === 'tap') await m.click(p.x, p.y);
-      else if (t.kind === 'hold') { await m.move(p.x, p.y); await m.down(); await play(page, 1.6); await m.up(); }
-      else if (t.kind === 'swipe') {
-        const d = t.dir ?? { x: 0, y: -1 };
-        const q = client(t.x + d.x * 70, t.y + d.y * 70);
-        await m.move(p.x, p.y); await m.down(); await m.move(q.x, q.y, { steps: 6 }); await m.up();
-      } else if (t.kind === 'rub') {
-        await m.move(p.x, p.y); await m.down();
-        for (let k = 0; k < 14; k++) {
-          const q = client(t.x + (k % 2 ? 22 : -22), t.y + (k % 3) * 4);
-          await m.move(q.x, q.y, { steps: 3 });
-        }
-        await m.up();
-      }
-      gestures++;
-    }
-    await play(page, 0.5);
-    a = await active(page);
-  }
-  let free = false;
-  if (a?.phase === 'free') {
-    // free play: a few real taps on keys, then the back button
-    free = true;
+  let a = await active(page);
+  if (!a) return { problems: [...problems, 'the button did not start it'], steps: 0, gestures: 0, stars: 0, ended: false };
+  const back = await elBox(page, '.back');
+  const rk = back ? await assertReachable(page, [back], `${size} ${id}: back button`, { button: true, el: '.back', throws: false }) : { problems: ['no back button'] };
+  problems.push(...rk.problems);
+  const sig = (t, a) => `${a?.phase}:${t?.index}:${t?.boxes?.length}`;
+  let steps = 0, gestures = 0, hinted = false;
+  const seen = new Set();
+  const girlCut = [];
+  for (let n = 0; a && a.phase !== 'free' && n < 400; n++) {
+    if (a.phase !== 'steps') { await play(page, 0.3); a = await active(page); continue; }
     const t = await page.evaluate(() => __lt.stationTarget());
-    const before = await page.evaluate(() => __lt.state().stations.active.step);
-    for (let k = 0; k < 3; k++) { const p = client(t.x + (k - 1) * 30, t.y); await page.mouse.click(p.x, p.y); }
+    if (!t) { await play(page, 0.2); a = await active(page); continue; }
+    const label = `${size} ${id} step ${t.index + 1}/${t.of} (${t.kind})`;
+    const boxes = [...t.boxes, ...(t.area && t.boxes.length === 0 ? [t.area] : [])];
+    if (!seen.has(t.index)) {
+      seen.add(t.index);
+      steps++;
+      const r = await assertReachable(page, boxes, label, { throws: false, min: t.area && !t.boxes.length && t.area.name !== 'anywhere' ? 120 : 56 });
+      problems.push(...r.problems);
+      // in plain view: nothing solid (the house, Arianna, Baxter, other parts) between the camera
+      // and any target (rays to the middle of each target's box and four points round it)
+      for (const o of t.occlusion ?? []) if (!o.ok) problems.push(`${label}: ${o.name} is hidden behind ${o.blockers.join(', ')}`);
+      // Arianna is a whole figure in the picture or not in it at all (never cut by the edge)
+      if (t.girl && t.girl.inside > 0.03 && t.girl.inside < 0.97) girlCut.push(`${label}: Arianna is cut by the edge (${Math.round(t.girl.inside * 100)}% in the picture)`);
+      if (!hinted) {
+        // no touch for 6.5 s: the hand points at the thing, and nothing has moved on without her
+        hinted = true;
+        await play(page, 6.5);
+        const h = await page.evaluate(() => { const e = document.querySelector('.hand'); return e && !e.hidden ? { x: parseFloat(e.style.left), y: parseFloat(e.style.top) } : null; });
+        const still = await page.evaluate(() => __lt.stationTarget());
+        const inBox = h && boxes.some((b) => h.x >= b.x - 1 && h.x <= b.x + b.w + 1 && h.y >= b.y - 1 && h.y <= b.y + b.h + 1);
+        if (!inBox) problems.push(`${label}: no hint hand on the target after 6.5 s (hand ${JSON.stringify(h)})`);
+        if (!still || still.index !== t.index) problems.push(`${label}: the step moved on by itself while she waited`);
+      }
+    }
+    const before = sig(t, a);
+    // the gesture, with real pointer events at the on-screen places
+    const b0 = boxes[0];
+    const cx = t.boxes.length ? b0.x + b0.w / 2 : t.x, cy = t.boxes.length ? b0.y + b0.h / 2 : t.y;
+    const p = client(cx, cy);
+    if (t.kind === 'tap') await m.click(p.x, p.y);
+    else if (t.kind === 'hold') { await m.move(p.x, p.y); await m.down(); await play(page, 1.6); await m.up(); }
+    else if (t.kind === 'swipe') {
+      const d = t.dir ?? { x: 0, y: -1 };
+      const q = client(cx + d.x * 60, cy + d.y * 60);
+      await m.move(p.x, p.y); await m.down(); await m.move(q.x, q.y, { steps: 6 }); await m.up();
+    } else if (t.kind === 'rub' && t.area && !t.boxes.length) {
+      // wipe the whole area, row by row, like a child would
+      const ar = t.area;
+      for (let y = ar.y + 10; y <= ar.y + ar.h - 6; y += 24) {
+        const l = client(ar.x + 8, y), r = client(ar.x + ar.w - 8, y);
+        await m.move(l.x, l.y); await m.down(); await m.move(r.x, r.y, { steps: 10 }); await m.up();
+        await play(page, 0.05);
+        if (sig(await page.evaluate(() => __lt.stationTarget()), await active(page)) !== before) break;
+      }
+    } else if (t.kind === 'rub') {
+      const ar = t.area ?? b0;
+      await m.move(p.x, p.y); await m.down();
+      for (let k = 0; k < 24; k++) {
+        const q = client(ar.x + ar.w * (0.2 + 0.6 * ((k % 2) ? 1 : 0)), ar.y + ar.h * (0.25 + 0.5 * ((k % 5) / 4)));
+        await m.move(q.x, q.y, { steps: 3 });
+      }
+      await m.up();
+    }
+    gestures++;
+    await play(page, 0.4);
+    // wait for the step to move on (reactions take a moment)
+    for (let k = 0; k < 12; k++) {
+      a = await active(page);
+      const now = a?.phase === 'steps' ? sig(await page.evaluate(() => __lt.stationTarget()), a) : 'other';
+      if (now !== before) break;
+      await play(page, 0.3);
+    }
+    a = await active(page);
+    if (gestures > 200) { problems.push(`${size} ${id}: more than 200 gestures, still not finished`); break; }
+  }
+  if (a?.phase === 'free') {
+    // free play (piano): a few real taps, then the back button
+    const t = await page.evaluate(() => __lt.stationTarget());
+    const r = await assertReachable(page, [t.area], `${size} ${id} free play`, { throws: false, min: 120 });
+    problems.push(...r.problems);
+    for (let k = 0; k < 3; k++) { const q = client(t.x + (k - 1) * 30, t.y); await m.click(q.x, q.y); }
     await play(page, 0.3);
-    await page.locator('.back').dispatchEvent('pointerdown');
-    void before;
+    const bk = await elBox(page, '.back');
+    const q = client(bk.x + bk.w / 2, bk.y + bk.h / 2);
+    await m.click(q.x, q.y);
   }
   await play(page, 3);
   const s1 = await st(page);
-  return { gestures, free, stars: s1.stars - s0.stars, ended: s1.stations.active === null };
+  const ended = s1.stations.active === null;
+  if (!ended) problems.push(`${size} ${id}: did not finish (${JSON.stringify(s1.stations.active)})`);
+  return { problems: [...problems, ...girlCut], steps, gestures, stars: s1.stars - s0.stars, ended, viaButton };
 }
 
 if (only.includes('h')) {
@@ -509,21 +594,136 @@ if (only.includes('k')) {
 }
 
 if (only.includes('l')) {
-  // real fingers (pointer events) on cook, dishes, piano and fetch: the reference phone and 600 x 800
-  const res = [];
-  let ok = true;
-  for (const [name, vp] of [['phone', PHONE], ['600x800', WIDE]]) {
+  // every station, every step, on the reference phone and on 600 x 800: every target reachable
+  // (inside the play rect, 56 px, not covered), finished with real touches, a hint after 6 s
+  for (const [size, vp] of [['phone', PHONE], ['600x800', WIDE]]) {
     const { page, log } = await fresh('nosave=1', vp);
-    for (const id of ['cook', 'dishes', 'piano', 'fetch']) {
-      const r = await touchRun(page, id);
-      res.push(`${name} ${id}: ${r.gestures} gestures, +${r.stars}${r.free ? ', free play' : ''}${r.ended ? '' : ', NOT ENDED'}`);
-      if (!r.ended || r.stars < 1 || r.gestures < 3) ok = false;
+    const ids = (await page.evaluate(() => __lt.stations())).map((s) => s.id);
+    for (const id of ids) {
+      const r = await fingerRun(page, id, size);
+      const ok = !r.problems.length && r.ended && r.stars >= 1;
+      check(`(l) ${size} ${id}: every step reachable and finished with real touches`, ok,
+        `started with its button (${r.viaButton}), ${r.steps} steps, ${r.gestures} gestures, +${r.stars} star${r.problems.length ? ' | ' + r.problems.slice(0, 4).join(' | ') : ''}`);
     }
     const errs = realErrors(log).filter((e) => !/GL Driver/.test(e) && !e.includes('[art]'));
-    if (errs.length) { ok = false; res.push('errors: ' + errs.slice(0, 3).join(' | ')); }
+    check(`(l) ${size}: no console errors during the stations`, !errs.length, errs.slice(0, 3).join(' | '));
     await page.close();
   }
-  check('(l) real touch gestures finish cook, dishes, piano and fetch (phone and 600 x 800)', ok, res.join('; '));
+}
+
+if (only.includes('l')) {
+  // two actions on one spot: both buttons show in the thumb zone (the station bottom right, the
+  // other stacked above it), both pass assertReachable, and each does its own job when tapped for
+  // real: (1) Gumdrop hiding in the toy box next to "Tidy up", (2) "Good night" next to "Make the bed"
+  const tapEl = async (page, sel) => {
+    const lay = await layout(page);
+    const b = await elBox(page, sel);
+    if (!b) return false;
+    const p = toClient(lay, b.x + b.w / 2, b.y + b.h / 2);
+    await page.mouse.click(p.x, p.y);
+    return true;
+  };
+  const both = async (page, label, first) => {
+    const s = await st(page);
+    const problems = [];
+    if (s.action !== first || s.action2 !== 'station') problems.push(`buttons ${s.action} + ${s.action2}, wanted ${first} + station`);
+    const main = await elBox(page, '.action:not(.station2)'), two = await elBox(page, '.station2');
+    if (main && two) {
+      for (const [b, el] of [[main, '.action:not(.station2)'], [two, '.station2']]) {
+        const r = await assertReachable(page, [b], `${label} ${el}`, { button: true, el, min: 56, throws: false });
+        problems.push(...r.problems);
+      }
+      const apart = main.y + main.h <= two.y + 1 || two.x + two.w <= main.x + 1 || main.x + main.w <= two.x + 1;
+      if (!apart) problems.push('the two buttons overlap');
+      if (two.x + two.w < main.x + main.w - 2) problems.push('the station button is not on the right');
+    } else problems.push('a button is missing');
+    return { problems, boxes: { main, two } };
+  };
+  for (const [size, vp] of [['phone', PHONE], ['600x800', WIDE]]) {
+    // (1) Gumdrop in the toy box + Tidy up
+    {
+      const { page } = await fresh('nosave=1&elf=toy_box', vp);
+      const tidy = await page.evaluate(() => __lt.stations().find((x) => x.id === 'tidy').pos);
+      await page.evaluate(([x, z]) => __lt.teleport(x, z), tidy);
+      await play(page, 0.3);
+      const b = await both(page, `${size} toy box`, 'found');
+      const problems = [...b.problems];
+      await tapEl(page, '.station2');
+      await play(page, 2.5);
+      const a = await active(page);
+      if (a?.id !== 'tidy') problems.push(`tapping the station button started ${a?.id ?? 'nothing'}`);
+      await tapEl(page, '.back');
+      await play(page, 2.5);
+      if ((await active(page)) !== null) problems.push('back did not leave the station');
+      await page.evaluate(([x, z]) => __lt.teleport(x, z), tidy);
+      await play(page, 0.3);
+      const again = await st(page);
+      if (again.action !== 'found') problems.push(`after the station the main button is ${again.action}`);
+      await tapEl(page, '.action:not(.station2)');
+      await play(page, 2);
+      const s2 = await st(page);
+      if (!s2.elf.found) problems.push('tapping Found did not find Gumdrop');
+      check(`(l) ${size}: Gumdrop in the toy box and Tidy up both show, both reachable, both work`, !problems.length,
+        `found ${JSON.stringify(b.boxes.main)}, station ${JSON.stringify(b.boxes.two)}${problems.length ? ' | ' + problems.join(' | ') : ''}`);
+      await page.close();
+    }
+    // (2) Good night + Make the bed (Gumdrop found first)
+    {
+      const { page } = await fresh('nosave=1', vp);
+      const e = (await st(page)).elf;
+      await page.evaluate(([x, z]) => __lt.teleport(x, z), [e.x, e.z]);
+      await play(page, 0.2);
+      await page.evaluate(() => __lt.press('found'));
+      await play(page, 2);
+      const bed = await page.evaluate(() => __lt.stations().find((x) => x.id === 'bed').pos);
+      await page.evaluate(([x, z]) => __lt.teleport(x, z), bed);
+      await play(page, 0.3);
+      const b = await both(page, `${size} bed`, 'goodnight');
+      const problems = [...b.problems];
+      await tapEl(page, '.station2');
+      await play(page, 2.5);
+      const a = await active(page);
+      if (a?.id !== 'bed') problems.push(`tapping the station button started ${a?.id ?? 'nothing'}`);
+      await tapEl(page, '.back');
+      await play(page, 2.5);
+      if ((await active(page)) !== null) problems.push('back did not leave the station');
+      await page.evaluate(([x, z]) => __lt.teleport(x, z), bed);
+      await play(page, 0.3);
+      const day0 = (await st(page)).day;
+      if ((await st(page)).action !== 'goodnight') problems.push(`after the station the main button is ${(await st(page)).action}`);
+      await tapEl(page, '.action:not(.station2)');
+      await waitSwitch(page);
+      const s3 = await st(page);
+      if (s3.day !== day0 + 1) problems.push(`Good night: day ${day0} -> ${s3.day}`);
+      check(`(l) ${size}: Good night and Make the bed both show, both reachable, both work`, !problems.length,
+        `good night ${JSON.stringify(b.boxes.main)}, station ${JSON.stringify(b.boxes.two)}${problems.length ? ' | ' + problems.join(' | ') : ''}`);
+      await page.close();
+    }
+  }
+}
+
+if (only.includes('l')) {
+  // the three chores are a little different every day (other toys, mess, plates): days 2 to 4 on
+  // the phone and day 5 on 600 x 800 are just as reachable and finishable
+  for (const [day, size, vp] of [[2, 'phone', PHONE], [3, 'phone', PHONE], [4, 'phone', PHONE], [5, '600x800', WIDE]]) {
+    const { page, log } = await openGame(browser, base, { query: '', ...vp });
+    await page.evaluate((day) => localStorage.setItem('little-town-save-v1', JSON.stringify({ day })), day);
+    await page.reload();
+    await page.waitForFunction(() => window.__lt);
+    await page.evaluate(() => __lt.ready);
+    await page.evaluate(() => { __lt.setManual(true); __lt.press('play'); __lt.tick(0.5, false); });
+    const res = [];
+    let ok = (await st(page)).day === day;
+    for (const id of ['tidy', 'mop', 'dishes']) {
+      const r = await fingerRun(page, id, `${size} day ${day}`);
+      if (r.problems.length || !r.ended || r.stars < 1) ok = false;
+      res.push(`${id}: ${r.steps} steps, ${r.gestures} gestures, +${r.stars}${r.problems.length ? ' | ' + r.problems.slice(0, 3).join(' | ') : ''}`);
+    }
+    const errs = realErrors(log).filter((e) => !/GL Driver/.test(e) && !e.includes('[art]'));
+    if (errs.length) { ok = false; res.push('errors: ' + errs.slice(0, 2).join(' | ')); }
+    check(`(l) ${size} day ${day}: today's tidy, mop and dishes are reachable and finished with real touches`, ok, res.join('; '));
+    await page.close();
+  }
 }
 
 if (only.includes('m')) {

@@ -2,13 +2,19 @@
 // mop the muddy paw prints.
 import * as THREE from 'three';
 import { audio } from '../../core/audio';
-import { ball, box, cone, cyl, disc, group, setOpacity, worldPos } from './kit';
+import { save } from '../../core/save';
+import { seeded, shuffle } from '../../core/rng';
+import { ball, box, cone, cyl, group, mat, setWorldPos, setWorldQuat, worldPos } from './kit';
 import { at, boing, handPoint, hop, popIn, popOut, tilt } from './moves';
-import type { Activity, ActivityCtx, Step } from './types';
+import type { Activity, ActivityCtx, Step, TouchApi } from './types';
+import { blob, pawPrint, WipeLayer } from './wipe';
 
 // ------------------------------------------------------------------ bed
 export const bed: Activity = {
-  id: 'bed', label: 'Make the bed', icon: '🛏️', room: 'bedroom', view: 1.6,
+  // looking up the bed from its foot; she stands at its side, half-way up, turned to the duvet
+  id: 'bed', side: 0, pitch: 60, label: 'Make the bed', icon: '🛏️', room: 'bedroom', view: 1.6,
+  stand: (c) => ({ at: c.local(0.75, 0, 0.35), face: c.local(-0.2, 0, 0.7) }),
+  frame: (c) => [c.part('duvet_messy'), c.part('pillow_0'), c.part('pillow_1'), c.part('teddy')],
   parts: () => [
     {
       name: 'duvet_messy', at: [-0.2, 0.45, 0.95],
@@ -106,8 +112,322 @@ function teddyUp(c: ActivityCtx) {
 }
 
 // ------------------------------------------------------------------ tidy
-const TOYS: [number, number][] = [[-0.6, 0.25], [0.6, 0.3], [-0.5, 0.72], [0.55, 0.75], [0.05, 0.38]];
-const toy = (i: number) => {
+// Seven toys lie spread over the floor in front of the toy box (other toys, other spots each day).
+// The camera looks over the floor at the box, so the box is at the top of the picture and the toys
+// fill the rest; Arianna stands beside the box and cheers every time one lands. Touch a toy and it
+// hops into the box (or drag it there): a pop, the box bounces, a sparkle. The last toy or two are
+// cheeky and roll away once before they let her catch them. Then the lid shuts.
+const TOY_NAMES = [0, 1, 2, 3, 4].map((i) => `toy_${i}`);
+const TOYS = 7;
+/** The floor the toys lie on (station-local: right, forward), in front of the box. */
+const TOY_FLOOR = { r: 0.7, near: -1.65, far: 0.02 };
+/** Where she stands: beside the box (to its right), facing the room and the toys. */
+const TIDY_STAND = { r: 0.74, f: 0.6 };
+
+/** Extra toys of the game's own (the house has five): a duck, stacking rings, a ball, a block tower. */
+function makeExtraToys(): THREE.Object3D[] {
+  const duck = group('xtoy_duck', ball(0.08, 0xffd740), ball(0.055, 0xffd740).translateY(0.1).translateZ(0.04), cone(0.025, 0.05, 0xff8f00).translateY(0.12).translateZ(0.11).rotateX(Math.PI / 2));
+  const rings = group('xtoy_rings', cyl(0.1, 0.11, 0.04, 0xef5350), cyl(0.085, 0.095, 0.04, 0xffb300).translateY(0.04), cyl(0.07, 0.08, 0.04, 0x66bb6a).translateY(0.08), cyl(0.055, 0.065, 0.04, 0x42a5f5).translateY(0.12), cyl(0.015, 0.015, 0.2, 0xffffff));
+  const beach = group('xtoy_ball', ball(0.1, 0xffffff), ball(0.101, mat(0xff5c8a)).translateX(0.0).rotateZ(0.5), ball(0.035, 0x42a5f5).translateY(0.17));
+  (beach.children[1] as THREE.Mesh).scale.set(1, 1, 0.35);
+  const tower = group('xtoy_blocks', box(0.12, 0.12, 0.12, 0x7e57c2), box(0.1, 0.1, 0.1, 0xffca28).translateY(0.12).rotateY(0.4), box(0.08, 0.08, 0.08, 0x26c6da).translateY(0.22).rotateY(-0.3));
+  return [duck, rings, beach, tower];
+}
+const extraToys = new WeakMap<THREE.Scene, THREE.Object3D[]>();
+function extras(c: ActivityCtx) {
+  let list = extraToys.get(c.scene);
+  if (!list) {
+    list = makeExtraToys();
+    for (const t of list) { t.visible = false; c.scene.add(t); }
+    extraToys.set(c.scene, list);
+  }
+  return list;
+}
+
+/** The toy box: its top middle, its footprint radius and its inside (for the toys that land). */
+function toyBox(c: ActivityCtx) {
+  const tb = c.house.getObjectByName('toy_box');
+  const lid = worldPos(c.part('lid'));
+  if (tb) {
+    const b = new THREE.Box3().setFromObject(tb);
+    const mid = b.getCenter(new THREE.Vector3());
+    return { obj: tb as THREE.Object3D | null, top: new THREE.Vector3(mid.x, Math.min(b.max.y, lid.y + 0.02), mid.z), r: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2, box: b };
+  }
+  const top = lid.clone().addScaledVector(c.forward, -0.22);
+  return { obj: null, top, r: 0.4, box: new THREE.Box3(top.clone().add(new THREE.Vector3(-0.3, -0.43, -0.2)), top.clone().add(new THREE.Vector3(0.3, 0, 0.2))) };
+}
+
+/** A free spot on the toy floor (station-local cell bounds), or null. */
+function floorSpot(c: ActivityCtx, rng: () => number, r0: number, r1: number, f0: number, f1: number, taken: THREE.Vector3[]) {
+  const me = c.local(TIDY_STAND.r, 0, TIDY_STAND.f);
+  const bx = toyBox(c);
+  for (let tries = 0; tries < 40; tries++) {
+    const p = c.local(r0 + rng() * (r1 - r0), 0, f0 + rng() * (f1 - f0));
+    if (Math.hypot(p.x - me.x, p.z - me.z) < 0.42) continue;
+    if (Math.hypot(p.x - bx.top.x, p.z - bx.top.z) < bx.r + 0.16) continue;
+    if (c.world.overlap(p.x, p.z, 0.1) > 0) continue;
+    if (taken.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.34)) continue;
+    return p;
+  }
+  return null;
+}
+
+/** Today's toys and where they lie (the same all day; a new mix tomorrow): spread over the floor. */
+function tidyLayout(c: ActivityCtx) {
+  const rng = seeded(0x7d1 + save.day * 7349);
+  const pool = [...TOY_NAMES.map((n) => c.part(n)), ...shuffle(extras(c), rng)];
+  const toys = shuffle(pool.slice(0, TOYS), rng);
+  // a 3 x 3 grid over the floor; seven of its cells get a toy, somewhere inside the cell
+  const cells: [number, number][] = [];
+  for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) cells.push([row, col]);
+  const order = shuffle(cells, rng);
+  const spots: THREE.Vector3[] = [];
+  const { r, near, far } = TOY_FLOOR;
+  const cw = (2 * r) / 3, ch = (far - near) / 3;
+  for (const [row, col] of order) {
+    if (spots.length >= TOYS) break;
+    const p = floorSpot(c, rng, -r + col * cw + 0.04, -r + (col + 1) * cw - 0.04, near + row * ch + 0.04, near + (row + 1) * ch - 0.04, spots);
+    if (p) spots.push(p);
+  }
+  for (let tries = 0; spots.length < TOYS && tries < 20; tries++) {
+    const p = floorSpot(c, rng, -r, r, near, far, spots);
+    if (p) spots.push(p);
+  }
+  return toys.slice(0, spots.length).map((t, i) => ({ toy: t, at: spots[i], yaw: rng() * Math.PI * 2 }));
+}
+
+/** Toys are shown a size up, so each one reads at a glance on the phone. */
+const toyScale = (t: THREE.Object3D) => (t.name.startsWith('xtoy') ? 1.35 : 1.55);
+
+function layToys(c: ActivityCtx, done: boolean) {
+  for (const n of TOY_NAMES) c.part(n).visible = false;
+  for (const t of extras(c)) t.visible = false;
+  if (done) return [];
+  const lay = tidyLayout(c);
+  for (const { toy, at, yaw } of lay) {
+    c.scene.attach(toy);
+    toy.position.copy(at);
+    toy.rotation.set(0, yaw, 0);
+    toy.scale.setScalar(toyScale(toy));
+    toy.visible = true;
+  }
+  return lay.map((l) => l.toy);
+}
+
+/** Turn the lid about its hinge (world axis along the box's side): 0 = as the house has it (open), 1 = shut. */
+function lidSwing(c: ActivityCtx) {
+  const lid = c.part('lid');
+  const q0 = lid.quaternion.clone();
+  const parentQ = lid.parent ? lid.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
+  const worldQ0 = parentQ.clone().multiply(q0);
+  const centre = () => new THREE.Box3().setFromObject(lid).getCenter(new THREE.Vector3());
+  const set = (k: number, sign: number) => {
+    const turn = new THREE.Quaternion().setFromAxisAngle(c.right, sign * k * Math.PI / 2);
+    lid.quaternion.copy(parentQ.clone().invert().multiply(turn.multiply(worldQ0)));
+  };
+  // shut means the lid comes down toward her: pick the turn that moves it that way
+  const c0 = centre();
+  set(1, 1);
+  const towardHer = centre().sub(c0).dot(c.forward) < 0;
+  set(0, 1);
+  const sign = towardHer ? 1 : -1;
+  return (k: number) => set(k, sign);
+}
+
+/**
+ * How far the lid can come down (0..1 of a quarter turn): it comes to rest on whatever sticks up
+ * above the rim (Gumdrop, some days!).
+ */
+function lidRoom(c: ActivityCtx) {
+  const bx = toyBox(c);
+  const hinge = worldPos(c.part('lid'));
+  let top = bx.obj ? bx.box.max.y : hinge.y;
+  const lid = c.part('lid');
+  for (const o of c.scene.children) {
+    if (o === c.house || o === lid || o.name.startsWith('ph_') || o.name.startsWith('xtoy') || o.name.startsWith('st_tidy_') || o.name === 'tidy_inside' || !o.visible) continue;
+    const b = new THREE.Box3().setFromObject(o);
+    if (b.isEmpty() || b.max.y > 2) continue;
+    const m = b.getCenter(new THREE.Vector3());
+    if (Math.hypot(m.x - bx.top.x, m.z - bx.top.z) < bx.r * 0.8 && b.min.y < hinge.y + 0.2) top = Math.max(top, b.max.y);
+  }
+  const above = top - hinge.y + 0.03;
+  const reach = Math.hypot(bx.top.x - hinge.x, bx.top.z - hinge.z) + 0.05;
+  const phi = above <= 0 ? Math.PI / 2 : Math.atan2(reach, above);
+  return THREE.MathUtils.clamp(phi / (Math.PI / 2), 0.5, 1);
+}
+
+/** A floor inside the box just under the rim, so it starts empty (the house's box has toys drawn into it). */
+function boxInside(c: ActivityCtx, depth: number) {
+  const bx = toyBox(c);
+  const b = bx.box;
+  const w = b.max.x - b.min.x, d = b.max.z - b.min.z;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.05, w - 0.1), 0.01, Math.max(0.05, d - 0.1)), mat(0x24306e, { roughness: 0.9 }));
+  m.name = 'tidy_inside';
+  m.position.set((b.min.x + b.max.x) / 2, b.max.y - depth, (b.min.z + b.max.z) / 2);
+  m.receiveShadow = true;
+  return m;
+}
+const INSIDE_DEPTH = 0.17;
+
+export const tidy: Activity = {
+  id: 'tidy', side: 0, pitch: 60, label: 'Tidy up toys', icon: '🧸', room: 'bedroom', view: 1.8,
+  stand: (c) => ({ at: c.local(TIDY_STAND.r, 0, TIDY_STAND.f), face: c.local(TIDY_STAND.r, 0, -1) }),
+  parts: () => [
+    ...[0, 1, 2, 3, 4].map((i) => ({ name: `toy_${i}`, at: [(i - 2) * 0.3, 0, 0.4] as [number, number, number], rotY: i * 1.3, make: () => toyPh(i) })),
+    // hinge at the back edge: the lid reaches toward her and opens by turning up about its x axis
+    { name: 'lid', at: [0, 0.43, 0.98], make: () => group('lid', box(0.62, 0.04, 0.4, 0xff8a80).translateZ(-0.2)) },
+  ],
+  frame(c) {
+    // the box at the top, the whole toy floor below it
+    const bx = toyBox(c);
+    const pts: THREE.Vector3[] = [bx.top.clone().setY(bx.box.max.y + 0.05)];
+    for (const x of [bx.box.min.x, bx.box.max.x]) for (const z of [bx.box.min.z, bx.box.max.z]) pts.push(new THREE.Vector3(x, 0, z), new THREE.Vector3(x, bx.box.max.y, z));
+    for (const r of [-TOY_FLOOR.r, TOY_FLOOR.r]) for (const f of [TOY_FLOOR.near, TOY_FLOOR.far]) pts.push(c.local(r, 0, f), c.local(r, 0.15, f));
+    return pts;
+  },
+  props: (c) => [c.part('lid')],
+  prepare(c, done) {
+    layToys(c, done);
+    if (done) lidSwing(c)(lidRoom(c));
+  },
+  steps(c) {
+    const toys = layToys(c, false);
+    const left = new Set(toys);
+    const bx = toyBox(c);
+    const shut = lidSwing(c);
+    const inside = boxInside(c, INSIDE_DEPTH);
+    c.scene.add(inside);
+    c.cleanup(() => { inside.removeFromParent(); inside.geometry.dispose(); });
+    const flights = new Set<Promise<void>>();
+    const rolled = new Set<THREE.Object3D>();
+    const cheeky = save.day % 2 === 0 ? 2 : 1;   // how many of the last toys roll away once
+    let landed = 0;
+    let held: { toy: THREE.Object3D; x: number; y: number; drag: boolean } | null = null;
+    const me = c.player.actor;
+    // where each toy comes to rest in the box (a little heap on its inside floor)
+    const floorY = bx.box.max.y - INSIDE_DEPTH + 0.005;
+    const slot = (k: number) => {
+      const a = k * 2.4, rr = 0.05 + (k % 3) * 0.06;
+      return new THREE.Vector3(bx.top.x, floorY, bx.top.z).addScaledVector(c.right, Math.cos(a) * rr * 1.4).addScaledVector(c.forward, Math.sin(a) * rr * 0.6);
+    };
+    const cheer = () => {
+      if (me.current !== 'cheer') void me.playOnce('cheer');
+    };
+    const fly = (t: THREE.Object3D, api?: TouchApi) => {
+      left.delete(t);
+      const k = landed + flights.size;
+      const p = (async () => {
+        audio.whoosh(1.3 + Math.random() * 0.3);
+        const s0 = t.scale.x;
+        await Promise.all([hop(c, t, slot(k), 0.45 + Math.random() * 0.15, 0.55, Math.PI * 2), c.tween(0.55, (q) => t.scale.setScalar(s0 * (1 - 0.3 * q)))]);
+        if (!c.live) return;
+        landed++;
+        audio.pop(0.9 + landed * 0.12);
+        c.fx.burst(bx.top.clone().setY(bx.top.y + 0.12), [0xfff2a8, 0xffc1e3, 0xb3e5fc][landed % 3], 10);
+        if (bx.obj) void boing(c, bx.obj, 0.3);
+        void boing(c, c.part('lid'), 0.3);
+        cheer();
+        if (!left.size && !held && api && flights.size <= 1) api.done();
+      })();
+      flights.add(p);
+      void p.then(() => flights.delete(p));
+    };
+    /** A cheeky toy rolls (or scoots) to another free spot on the floor, once. */
+    const roll = async (t: THREE.Object3D) => {
+      rolled.add(t);
+      const others = [...left].filter((o) => o !== t).map((o) => worldPos(o));
+      const here = worldPos(t);
+      const rng = seeded(Math.floor(here.x * 1000 + here.z * 7919 + save.day));
+      let to: THREE.Vector3 | null = null;
+      for (let k = 0; k < 8 && !to; k++) {
+        const p = floorSpot(c, rng, -TOY_FLOOR.r, TOY_FLOOR.r, TOY_FLOOR.near, TOY_FLOOR.far, others);
+        if (p && p.distanceTo(here) > 0.45) to = p;
+      }
+      if (!to) to = c.local(0, 0, (TOY_FLOOR.near + TOY_FLOOR.far) / 2);
+      audio.squeak(1.9);
+      audio.whoosh(1.7);
+      const dir = to.clone().sub(here).setY(0);
+      const axis = new THREE.Vector3(dir.z, 0, -dir.x).normalize();
+      const q0 = t.quaternion.clone();
+      const turns = dir.length() / 0.12;
+      await c.tween(0.7, (k) => {
+        const e = 1 - (1 - k) * (1 - k);
+        t.position.lerpVectors(here, to!, e);
+        t.position.y = here.y + Math.abs(Math.sin(e * Math.PI * 3)) * 0.06 * (1 - e);
+        t.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(axis, e * turns).multiply(q0));
+      });
+      t.quaternion.copy(q0);
+      t.position.copy(to);
+      void boing(c, t, 0.3);
+    };
+    const step: Step = {
+      gesture: { kind: 'tap' },
+      get target() { return [...left][0] ?? null; },
+      targets: () => [...left].filter((t) => t !== held?.toy),
+      touch(x, y, api) {
+        let best: THREE.Object3D | null = null, bd = Infinity;
+        for (const t of left) {
+          const d = api.hit(t, x, y);
+          if (d === null) continue;
+          const b = api.box(t);
+          const dd = d * 1000 + Math.hypot(x - (b.x + b.w / 2), y - (b.y + b.h / 2));
+          if (dd < bd) { bd = dd; best = t; }
+        }
+        if (!best) {
+          // a touch on the floor: a little twinkle there
+          const f = api.floor(x, y, 0);
+          if (f) c.fx.burst(f.setY(0.05), 0xffffff, 3);
+          return false;
+        }
+        api.progress();
+        held = { toy: best, x, y, drag: false };
+        audio.squeak(1.4 + Math.random() * 0.3);
+        void boing(c, best, 0.25);
+        return true;
+      },
+      move(x, y, api) {
+        if (!held) return;
+        if (!held.drag && Math.hypot(x - held.x, y - held.y) < 12) return;
+        held.drag = true;
+        api.progress();
+        const p = api.floor(x, y, 0.12);
+        if (p) setWorldPos(held.toy, p);
+      },
+      up(_x, _y, api) {
+        if (!held) return;
+        const { toy: t, drag } = held;
+        held = null;
+        if (!drag && left.size <= cheeky && !rolled.has(t)) void roll(t);
+        else fly(t, api);
+      },
+      aim(api) {
+        const t = [...left][0];
+        if (!t) return null;
+        const b = api.box(t);
+        return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+      },
+      async react() {
+        // the test hook (or the last toy): whatever is still out hops in
+        held = null;
+        for (const t of [...left]) { fly(t); await c.wait(0.12); }
+        await Promise.all([...flights]);
+        if (!c.live) return;
+        await c.wait(0.15);
+        audio.whoosh(0.8);
+        const room = lidRoom(c);
+        await c.tween(0.4, (k) => shut(k * k * room));
+        audio.boing(0.8);
+        if (bx.obj) void boing(c, bx.obj, 0.4);
+        c.fx.burst(bx.top.clone().setY(bx.top.y + 0.2), 0xfff2a8, 20);
+        audio.sparkle(0.12);
+        await c.wait(0.2);
+      },
+    };
+    return [step];
+  },
+};
+
+const toyPh = (i: number) => {
   switch (i) {
     case 0: return group('toy_0', ball(0.07, 0xff7043));
     case 1: return group('toy_1', box(0.1, 0.1, 0.1, 0x42a5f5), box(0.06, 0.06, 0.06, 0xffee58).translateY(0.1));
@@ -116,67 +436,12 @@ const toy = (i: number) => {
     default: return group('toy_4', cyl(0.06, 0.06, 0.03, 0xab47bc), cyl(0.03, 0.03, 0.05, 0xffffff).translateY(0.02));
   }
 };
-const LID_OPEN = 1.25;
-
-export const tidy: Activity = {
-  id: 'tidy', side: 70, pitch: 58,  label: 'Tidy up toys', icon: '🧸', room: 'bedroom', view: 1.7,
-  parts: () => [
-    ...TOYS.map(([x, z], i) => ({ name: `toy_${i}`, at: [x, 0, z] as [number, number, number], rotY: i * 1.3, make: () => toy(i) })),
-    // hinge at the back edge: the lid reaches toward her and opens by turning up about its x axis
-    { name: 'lid', at: [0, 0.43, 0.98], make: () => group('lid', box(0.62, 0.04, 0.4, 0xff8a80).translateZ(-0.2)) },
-  ],
-  prepare(c, done) {
-    if (!done) return;
-    for (let i = 0; i < 5; i++) c.part(`toy_${i}`).visible = false;
-  },
-  steps(c) {
-    const lid = c.part('lid');
-    const r0 = lid.rotation.x;
-    const left = new Set([0, 1, 2, 3, 4]);
-    const into = () => worldPos(lid).addScaledVector(c.forward, -0.2).add(new THREE.Vector3(0, -0.12, 0));
-    const steps: Step[] = [];
-    for (let n = 0; n < 5; n++) {
-      let picked = -1;
-      steps.push({
-        gesture: { kind: 'tap' },
-        get target() { return c.part(`toy_${[...left][0] ?? 0}`); },
-        begin() {
-          if (n === 0) void c.tween(0.4, (k) => (lid.rotation.x = r0 + LID_OPEN * k));
-        },
-        touch(x, y, api) {
-          let best = Infinity;
-          for (const i of left) {
-            const d = api.hit(c.part(`toy_${i}`), x, y);
-            if (d !== null && d < best) { best = d; picked = i; }
-          }
-          if (picked < 0) return false;
-          left.delete(picked);
-          api.done();
-          return true;
-        },
-        async react() {
-          if (picked < 0) picked = [...left][0] ?? 0;   // test hook: any toy
-          left.delete(picked);
-          const t = c.part(`toy_${picked}`);
-          audio.pop(0.8 + picked * 0.12);
-          await hop(c, t, into(), 0.45, 0.55, 3);
-          t.visible = false;
-          audio.squeak(1.3);
-          c.fx.burst(at(worldPos(lid), worldPos(lid).y + 0.1), 0xfff2a8, 6);
-          if (left.size === 0) {
-            await c.tween(0.35, (k) => (lid.rotation.x = r0 + LID_OPEN * (1 - k)));
-            audio.pop(0.6);
-          }
-        },
-      } as Step);
-    }
-    return steps;
-  },
-};
 
 // ------------------------------------------------------------------ teeth
 export const teeth: Activity = {
-  id: 'teeth', side: 95, pitch: 30, lookGirl: 0.45, showGirl: true,  label: 'Brush teeth', icon: '🪥', room: 'bathroom', view: 1.25,
+  id: 'teeth', side: 120, pitch: 22, fov: 60, girlInFrame: false, label: 'Brush teeth', icon: '🪥', room: 'bathroom', view: 1.25,
+  // the sink things and her face (she is the show)
+  frame: (c) => [c.part('brush'), c.part('cup'), c.local(-0.16, 1.28, 0), c.local(0.16, 1.28, 0), c.local(0, 1.28, 0.16), c.local(0, 1.28, -0.12), c.local(0, 0.7, 0.2)],
   parts: () => [
     { name: 'brush', at: [0.22, 0.86, 0.55], rotY: 1.2, make: () => group('brush', box(0.015, 0.012, 0.16, 0x4dd0e1), box(0.018, 0.02, 0.035, 0xffffff).translateZ(0.07).translateY(0.01)) },
     { name: 'cup', at: [-0.2, 0.86, 0.6], make: () => group('cup', cyl(0.035, 0.03, 0.09, 0xff80ab)) },
@@ -185,8 +450,11 @@ export const teeth: Activity = {
   ],
   steps(c) {
     const brush = c.part('brush'), cup = c.part('cup'), foam = c.part('foam'), tap = c.part('tap_water');
-    const mouth = () => handPoint(c, 0.98, 0.16);
+    const mouth = () => handPoint(c, 0.93, 0.13);
     const brushHome = worldPos(brush), cupHome = worldPos(cup);
+    const bq0 = brush.getWorldQuaternion(new THREE.Quaternion());
+    // held at her mouth: lying across, bristles toward her
+    const bqMouth = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), c.forward.clone().negate()).multiply(bq0);
     const b0 = brush.position.clone();
     return [
       {
@@ -194,7 +462,10 @@ export const teeth: Activity = {
         async react() {
           audio.pop(1.3);
           c.player.actor.play('wave');
-          await hop(c, brush, mouth().addScaledVector(c.right, 0.06), 0.15, 0.45);
+          await Promise.all([
+            hop(c, brush, mouth().addScaledVector(c.right, 0.04).addScaledVector(c.forward, 0.07), 0.15, 0.45),
+            c.tween(0.45, (k) => setWorldQuat(brush, bq0.clone().slerp(bqMouth, k))),
+          ]);
         },
       },
       {
@@ -216,7 +487,7 @@ export const teeth: Activity = {
           brush.position.copy(b0);
           audio.sparkle(0.06);
           c.fx.burst(mouth(), 0xffffff, 10);
-          await hop(c, brush, brushHome, 0.15, 0.4);
+          await Promise.all([hop(c, brush, brushHome, 0.15, 0.4), c.tween(0.4, (k) => setWorldQuat(brush, bqMouth.clone().slerp(bq0, k)))]);
         },
       },
       {
@@ -251,7 +522,12 @@ function dogInTub(c: ActivityCtx) {
 }
 
 export const bath: Activity = {
-  id: 'bath', side: 70, pitch: 55,  label: "Baxter's bath", icon: '🛁', room: 'bathroom', view: 1.5,
+  // looking down the tub from its head end; she stands at its foot, facing Baxter (and the camera)
+  id: 'bath', side: 90, pitch: 60, label: "Baxter's bath", icon: '🛁', room: 'bathroom', view: 1.5,
+  stand: (c) => ({ at: c.local(-1.25, 0, 0.4), face: c.local(0, 0, 0.2) }),
+  frame: (c) => [c.part('water'), c.part('shower'), c.part('duck'), dogInTub(c).add(new THREE.Vector3(0, 0.55, 0))],
+  // what floats in the water or sits in it may be in front of the water
+  props: (c) => [c.part('duck'), ...BUBBLES.map((_, i) => c.part(`bubbles_${i}`)), c.baxter.actor.object, ...['toy_boat', 'floating_bubbles', 'bubble_bottles'].map((n) => c.house.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o)],
   parts: () => [
     { name: 'water', at: [0, 0.38, 0.85], make: () => group('water', box(0.5, 0.02, 1.1, new THREE.MeshStandardMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.75 }))) },
     ...BUBBLES.map(([x, z], i) => ({ name: `bubbles_${i}`, at: [x, 0.39, z] as [number, number, number], hidden: true, make: () => bubbleCluster(i) })),
@@ -355,50 +631,188 @@ async function dogOut(c: ActivityCtx) {
 }
 
 // ------------------------------------------------------------------ mop
-const PRINTS: [number, number][] = [[-0.25, 0.55], [0.2, 0.8], [-0.15, 1.1], [0.25, 1.35]];
-const paw = (i: number) =>
-  group(`print_${i}`, disc(0.05, 0x7a5230, 0.004), ...[-1.5, -0.5, 0.5, 1.5].map((k) => disc(0.018, 0x7a5230, 0.004).translateX(k * 0.028).translateZ(0.055 - Math.abs(k) * 0.01)));
+// Baxter walked mud through the hall (another trail and other spills every day). She stands at the
+// far end of the muddy stretch, facing the camera, and wipes toward it with one finger: the mop
+// follows the finger, the mud comes off under it and a soft wet gloss is left along the strokes;
+// when it is nearly all clean the last bits sparkle away by themselves.
+/** The muddy stretch, station-local: r along the hall (toward the camera), f across it. */
+const PATCH = { r0: -1.05, r1: 0.35, f0: 0.08, f1: 0.95 };
+const MOP_STAND = { r: -1.45, f: 0.52 };
+const BRUSH = 0.12;      // m, the mop's wiping radius
+const CLEAN_ENOUGH = 0.9;
+
+const pawPh = (i: number) =>
+  group(`print_${i}`, ...[[0, 0, 0.05], ...[-1.5, -0.5, 0.5, 1.5].map((k) => [k * 0.028, 0.055 - Math.abs(k) * 0.01, 0.018])].map(([x, z, r]) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.004, 16), mat(0x7a5230));
+    m.position.set(x, 0.002, z);
+    return m;
+  }));
+
+/** Today's mess: a trail of paw prints (station-local r, f and heading) and a spill or two. */
+function mopMess(day: number) {
+  const rng = seeded(0x30b + day * 4243);
+  const { r0, r1, f0, f1 } = PATCH;
+  const prints: { r: number; f: number; a: number }[] = [];
+  // the trail comes in at one side of the stretch and wanders along it to the other end
+  const from = rng() < 0.5 ? -1 : 1;
+  let r = from < 0 ? r0 + 0.12 : r1 - 0.12, f = f0 + 0.15 + rng() * (f1 - f0 - 0.3);
+  let heading = from < 0 ? 0 : Math.PI;   // 0 = toward +r
+  const n = 8 + Math.floor(rng() * 4);
+  const fMid = (f0 + f1) / 2;
+  for (let i = 0; i < n; i++) {
+    prints.push({ r, f, a: heading });
+    heading += (rng() - 0.5) * 0.9;
+    heading += (f - fMid) * -1.2 * Math.sign(Math.cos(heading));   // stay inside the stretch
+    r += Math.cos(heading) * 0.16 + (i % 2 ? 0.02 : -0.02);
+    f += Math.sin(heading) * 0.16 + (i % 2 ? 0.035 : -0.035);
+    if (r < r0 + 0.06 || r > r1 - 0.06 || f < f0 + 0.06 || f > f1 - 0.06) break;
+  }
+  const colors = ['#8d5a2b', '#a0522d', '#7b5ea7', '#e07a2e', '#6f4a2a'];
+  const spills = Array.from({ length: 1 + Math.floor(rng() * 2) }, () => ({
+    r: r0 + 0.2 + rng() * (r1 - r0 - 0.4), f: f0 + 0.15 + rng() * (f1 - f0 - 0.3), size: 0.09 + rng() * 0.06, color: colors[Math.floor(rng() * colors.length)],
+  }));
+  return { prints, spills, seed: rng() };
+}
+
+/** Put the four house prints on today's trail (the rest of the trail is painted in the close-up). */
+function layPrints(c: ActivityCtx) {
+  const { prints } = mopMess(save.day);
+  for (let i = 0; i < 4; i++) {
+    const p = c.part(`print_${i}`);
+    const q = prints[Math.min(prints.length - 1, Math.round((i * (prints.length - 1)) / 3))];
+    c.scene.attach(p);
+    p.position.copy(c.local(q.r, 0.001, q.f));
+    // the print's toes point along +z in its own space: turn it to the trail's heading
+    const dir = c.right.clone().multiplyScalar(Math.cos(q.a)).addScaledVector(c.forward, Math.sin(q.a));
+    p.rotation.set(0, Math.atan2(dir.x, dir.z), 0);
+  }
+}
 
 export const mop: Activity = {
-  id: 'mop', side: 60, pitch: 60,  label: 'Mop the floor', icon: '🧹', room: 'hall', view: 2.0,
+  // the camera looks up the hall from its near end; she is at the far end, facing it
+  id: 'mop', side: 90, pitch: 64, label: 'Mop the floor', icon: '🧹', room: 'hall', view: 1.5,
+  stand: (c) => ({ at: c.local(MOP_STAND.r, 0, MOP_STAND.f), face: c.local(PATCH.r1, 0, MOP_STAND.f) }),
   parts: () => [
-    ...PRINTS.map(([x, z], i) => ({ name: `print_${i}`, at: [x, 0.003, z] as [number, number, number], rotY: i * 0.5 - 0.6, make: () => paw(i) })),
+    ...[0, 1, 2, 3].map((i) => ({ name: `print_${i}`, at: [(i - 1.5) * 0.25, 0.003, 0.6] as [number, number, number], rotY: i * 0.5 - 0.6, make: () => pawPh(i) })),
     { name: 'mop', at: [0.35, 0, 0.2], make: () => group('mop', box(0.22, 0.03, 0.08, 0x90caf9), cyl(0.012, 0.012, 1.0, 0xa1887f).translateY(0.03)) },
-    { name: 'bucket', at: [-0.45, 0, 0.2], make: () => group('bucket', cyl(0.12, 0.1, 0.22, 0xffb74d), disc(0.105, 0x81d4fa, 0.01).translateY(0.2)) },
+    { name: 'bucket', at: [-0.45, 0, 0.2], make: () => group('bucket', cyl(0.12, 0.1, 0.22, 0xffb74d), cyl(0.105, 0.105, 0.01, 0x81d4fa).translateY(0.2)) },
   ],
+  frame(c) {
+    const pts: THREE.Vector3[] = [];
+    for (const r of [PATCH.r0, PATCH.r1]) for (const f of [PATCH.f0, PATCH.f1]) pts.push(c.local(r, 0, f), c.local(r, 0.08, f));
+    return pts;
+  },
   prepare(c, done) {
-    if (!done) return;
-    for (let i = 0; i < 4; i++) c.part(`print_${i}`).visible = false;
+    layPrints(c);
+    for (let i = 0; i < 4; i++) c.part(`print_${i}`).visible = !done;
   },
   steps(c) {
     const m = c.part('mop');
-    return PRINTS.map((_, i): Step => {
-      const p = c.part(`print_${i}`);
-      let last = 0;
-      let base = new THREE.Vector3();
-      return {
-        gesture: { kind: 'rub', amount: 420 }, target: p,
-        begin() {
-          base = worldPos(p);
-          void hop(c, m, base.clone().setY(0), 0.1, 0.35);
-          setOpacity(p, 1);
-        },
-        progress(k) {
-          setOpacity(p, Math.max(0.02, 1 - k));
-          m.position.copy(m.parent ? m.parent.worldToLocal(base.clone().setY(0).addScaledVector(c.right, Math.sin(k * 30) * 0.12)) : base);
-          if (k - last > 0.1) {
-            last = k;
-            audio.scrub();
-          }
-        },
-        async react() {
-          p.visible = false;
-          setOpacity(p, 1);
-          audio.squeak(1.2 + i * 0.1);
-          c.fx.burst(base.clone().setY(0.08), 0xfff8c4, 12);
-          await c.wait(0.2);
-        },
-      };
-    });
+    const mess = mopMess(save.day);
+    const { r0, r1, f0, f1 } = PATCH;
+    const w = r1 - r0, h = f1 - f0;
+    const cr = (r0 + r1) / 2, cf = (f0 + f1) / 2;
+    // a little above the floor, so the mud shows on the hall rug too
+    const centre = c.local(cr, 0.022, cf);
+    // the layer's local x runs along -right, its local z forward
+    const toPx = (r: number, f: number, W: number, H: number) => ({ x: ((cr - r) / w + 0.5) * W, y: ((f - cf) / h + 0.5) * H });
+    const layer = new WipeLayer(w, h, (g, W, H) => {
+      const rng = seeded(Math.floor(mess.seed * 1e9));
+      const s = W / w;   // px per metre
+      for (const sp of mess.spills) {
+        const p = toPx(sp.r, sp.f, W, H);
+        blob(g, rng, p.x, p.y, sp.size * s, sp.color);
+        for (let k = 0; k < 4; k++) blob(g, rng, p.x + (rng() - 0.5) * sp.size * s * 2.4, p.y + (rng() - 0.5) * sp.size * s * 2, sp.size * s * (0.15 + rng() * 0.2), sp.color, 6);
+      }
+      for (const q of mess.prints) {
+        const p = toPx(q.r, q.f, W, H);
+        // the heading (r, f) = (cos a, sin a) is (-cos a, sin a) on the canvas; pawPrint's toes point to -y
+        pawPrint(g, p.x, p.y, Math.atan2(-Math.cos(q.a), -Math.sin(q.a)), 0.12 * s, '#6f4a2a');
+        if (rng() < 0.5) blob(g, rng, p.x + (rng() - 0.5) * 20, p.y + (rng() - 0.5) * 20, 0.02 * s, '#7d5432', 5);
+      }
+    }, 512);
+    layer.mesh.position.copy(centre);
+    layer.mesh.rotation.y = c.entry.yaw;
+    c.scene.add(layer.mesh);
+    c.cleanup(() => layer.dispose());
+    for (let i = 0; i < 4; i++) c.part(`print_${i}`).visible = false;
+    const local = (p: THREE.Vector3) => layer.mesh.worldToLocal(p.clone().setY(layer.mesh.position.y));
+    // the mop stands ready in front of her, leaning back toward her hands
+    const home = worldPos(m);
+    const q0 = m.getWorldQuaternion(new THREE.Quaternion());
+    const toHer = c.right.clone().negate();
+    const leanAxis = new THREE.Vector3(0, 1, 0).cross(toHer).normalize();
+    const lean = new THREE.Quaternion().setFromAxisAngle(leanAxis, 0.45);
+    const place = (p: THREE.Vector3, wob = 0) => {
+      setWorldPos(m, p.clone().setY(0.0));
+      const pq = m.parent ? m.parent.getWorldQuaternion(new THREE.Quaternion()).invert() : new THREE.Quaternion();
+      const yaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), wob);
+      m.quaternion.copy(pq.multiply(yaw.multiply(lean.clone().multiply(q0))));
+    };
+    let last: THREE.Vector3 | null = null, travel = 0, finished = false;
+    const ready = c.local(r0 + 0.02, 0, MOP_STAND.f + 0.05);
+    const finish = async (api?: TouchApi) => {
+      if (finished) return;
+      finished = true;
+      audio.squeak(1.3);
+      audio.sparkle(0.14);
+      for (let i = 0; i < 6; i++) c.fx.burst(c.local(r0 + Math.random() * w, 0.05, f0 + Math.random() * h), 0xfff8c4, 6);
+      api?.done();
+    };
+    return [{
+      gesture: { kind: 'rub', amount: 1 }, target: null,
+      begin() {
+        void hop(c, m, ready, 0.25, 0.5).then(() => place(ready));
+      },
+      area(api) {
+        // the muddy stretch on screen
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const r of [r0, r1]) for (const f of [f0, f1]) {
+          const s = api.screen(c.local(r, 0, f));
+          x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y);
+        }
+        return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, name: 'muddy floor' };
+      },
+      aim(api) {
+        const d = layer.dirtiest();
+        return d ? api.screen(layer.mesh.localToWorld(d)) : null;
+      },
+      touch(x, y, api) {
+        if (finished) return true;
+        const p = api.floor(x, y, 0);
+        if (!p || !layer.uvOf(local(p))) return false;
+        last = p;
+        place(p);
+        audio.scrub();
+        return true;
+      },
+      move(x, y, api) {
+        if (finished || !last) return;
+        const p = api.floor(x, y, 0);
+        if (!p) return;
+        const got = layer.wipe(local(last), local(p), BRUSH);
+        travel += p.distanceTo(last);
+        place(p, Math.sin(travel * 9) * 0.35);
+        if (travel > 0.1) {
+          travel = 0;
+          audio.scrub();
+          if (got > 0) c.fx.burst(p.clone().setY(0.05), 0xfff8c4, 1);
+        }
+        if (got > 0) api.progress();
+        last = p;
+        if (layer.clean >= CLEAN_ENOUGH) void finish(api);
+      },
+      up() {
+        last = null;
+      },
+      async react() {
+        await finish();
+        // the last bits sparkle away and the floor gleams for a moment, then dries
+        await c.tween(0.7, (k) => { layer.fade(1 - k); layer.glow(1 + k * 0.8); });
+        await c.tween(0.8, (k) => layer.glow(1.8 * (1 - k)));
+        await hop(c, m, home, 0.2, 0.45);
+        m.quaternion.copy(m.parent ? m.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q0) : q0);
+      },
+    }];
   },
 };

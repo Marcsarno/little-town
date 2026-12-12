@@ -145,6 +145,9 @@ html, body {
 /* with the back button showing, the context button keeps to the right half */
 .back:not([hidden]) ~ .action { max-width: calc(52% - 16px); }
 .action[hidden], .note[hidden], .title[hidden] { display: none; }
+/* two things to do at one spot: the station's button keeps the bottom-right place, the other
+   action stands above it (still in the thumb zone) */
+.hud.two .action:not(.station2) { bottom: calc(var(--safe-b) + 22px + 72px + 18px); }
 @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.09); } }
 
 .note {

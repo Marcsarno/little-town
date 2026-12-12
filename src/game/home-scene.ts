@@ -383,17 +383,22 @@ export class HomeScene implements GameScene {
 
     this.stations.update(dt);
 
+    // the context button(s): when a station shares the spot with another action (Gumdrop in the
+    // toy box, bedtime by the bed) both show, so neither can block the other
     const hud = this.ctx.hud;
     const station = this.stations.nearStation(this.player.pos);
+    let other = false;
     if (this.leaving || this.stations.busy) hud.setAction(null);
-    else if (!this.found && this.elfDistance() < FIND_RADIUS) hud.setAction('found');
-    else if ((this.found || save.outingDoneToday) && this.nearBed()) hud.setAction('goodnight');
+    else if (!this.found && this.elfDistance() < FIND_RADIUS) { hud.setAction('found'); other = true; }
+    else if ((this.found || save.outingDoneToday) && this.nearBed()) { hud.setAction('goodnight'); other = true; }
     else if ((this.doorNear = this.nearDoor())) {
       const drive = this.doorNear === 'garage_door';
       hud.setAction('out', { icon: drive ? '🚗' : '🚪', label: drive ? 'Drive out' : 'Go out', kind: 'out' });
+      other = true;
     } else if (station) {
       hud.setAction('station', this.stations.look(station));
     } else hud.setAction(null);
+    hud.setStation2(other && station ? this.stations.look(station) : null);
 
     this.frameCamera();
     this.follow.update(dt, this.player.pos);
@@ -402,7 +407,8 @@ export class HomeScene implements GameScene {
       const targets = [{ p: new THREE.Vector3(p.x, 0.3, p.z), keep: 0.1 }, { p: new THREE.Vector3(p.x, 0.6, p.z), keep: 0.1 }, { p: new THREE.Vector3(p.x, 1.05, p.z), keep: 0.1 }];
       const run = this.stations.run;
       if (run && this.follow.shotBlend > 0.5) targets.push({ p: run.st.focus.clone(), keep: 0.35 });
-      this.occluders.update(dt, this.follow.camera.position, targets);
+      // a close-up: everything of the house in front of the work is hidden while it lasts
+      this.occluders.update(dt, this.follow.camera.position, targets, this.stations.closeUp());
     }
     this.light.follow(this.follow.target);
     if (this.topRect) this.placeTopCamera();
@@ -508,11 +514,13 @@ export class HomeScene implements GameScene {
       baxter: { x: r3(b.x), z: r3(b.z), clip: this.baxter.actor.current },
       camera: { x: r3(c.x), y: r3(c.y), z: r3(c.z) },
       action: this.ctx.hud.currentAction,
+      action2: this.ctx.hud.secondAction,
       stations: this.stations.snapshot(),
       outing: this.outing ? { ...this.outing, done: save.visitedToday.includes(this.outing.id) } : null,
       evening: save.outingDoneToday,
       door: this.doorNear,
       faded: this.occluders.faded,
+      hidden: this.occluders.hidden,
       note: this.ctx.hud.noteText,
     };
   }

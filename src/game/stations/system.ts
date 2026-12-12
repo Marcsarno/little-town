@@ -14,14 +14,16 @@ import type { World } from '../collision';
 import type { FollowCamera } from '../follow-camera';
 import { starTexture, type Fx } from '../fx';
 import type { HouseData } from '../house-data';
+import type { CloseUp } from '../occluders';
 import type { Player } from '../player';
 import { FALLBACK } from './fallback';
 import { fetch, piano, swing, tree, water } from './fun';
 import { jobsForDay } from './jobs';
 import { cook, dishes, feed } from './kitchen';
+import { fitShot, framePoints, inset } from './frame';
 import { setOpacity, worldPos } from './kit';
 import { bath, bed, mop, teeth, tidy } from './rooms';
-import { STATION_IDS, type Activity, type ActivityCtx, type StationEntry, type StationId, type Step, type TouchApi } from './types';
+import { STATION_IDS, type Activity, type ActivityCtx, type ScreenBox, type StationEntry, type StationId, type Step, type TouchApi } from './types';
 
 export const ACTIVITIES: Record<StationId, Activity> = { cook, dishes, feed, bed, tidy, teeth, bath, mop, tree, piano, water, swing, fetch };
 
@@ -29,8 +31,10 @@ const CLOSE_FOV = 40;
 const CLOSE_PITCH = THREE.MathUtils.degToRad(52);
 const CLOSE_SIDE = THREE.MathUtils.degToRad(40);   // from behind her shoulder, so she does not hide the work
 const EASE = 0.6;          // s, camera in and out
-const HINT_AFTER = 4;      // s without a touch before the hand shows the gesture
-const PAD = 44;            // game px added around every target (small fingers, big targets)
+const HINT_AFTER = 6;      // s without progress before the hand shows where to touch (docs/PORTRAIT.md 4)
+const MARGIN = 24;         // px between the working area and the play rect's edges
+const MIN_BOX = 64;        // px: every target's touch box is at least this big (the rule says 56)
+const PAD = 14;            // px of forgiveness around a touch box
 const SWIPE_MIN = 26;      // game px
 const BONUS = 2;           // extra stars for finishing today's three jobs
 
@@ -171,6 +175,15 @@ interface Run {
   wantLook: THREE.Vector3;
   shotDir: THREE.Vector3;
   shotDist: number;
+  /** The working area (world points) the close-up frames, its fitted look point, and the screen it was fitted for. */
+  points: THREE.Vector3[];
+  /** Her figure where she stands (framed into the column, not only the play rect). */
+  girl: THREE.Vector3[];
+  frameObjs: THREE.Object3D[];
+  rest: THREE.Vector3;
+  fitKey: string;
+  cleanups: (() => void)[];
+  fov: number;
 }
 
 export class StationSystem {
@@ -227,7 +240,9 @@ export class StationSystem {
       wait: (s) => new Promise((res) => { void clock.tween(s, () => {}).then(() => { if (live.on) res(); }); }),
       every: (fn) => { if (sys.run?.live === live) sys.run.every.push(fn); },
       get live() { return live.on; },
-      look: (at) => { if (sys.run?.live === live) sys.run.wantLook.copy(at ?? sys.restLook(st)); },
+      look: (at) => { if (sys.run?.live === live) sys.run.wantLook.copy(at ?? sys.run.rest); },
+      toCamera: () => (sys.run?.live === live ? sys.run.shotDir.clone() : new THREE.Vector3(0, 1, 0)),
+      cleanup: (fn) => { if (sys.run?.live === live) sys.run.cleanups.push(fn); else fn(); },
     };
     return ctx;
   }
@@ -268,6 +283,7 @@ export class StationSystem {
     const r = this.run;
     if (!r) return;
     r.t += dt;
+    this.fit(r);
     for (const f of r.every.slice()) f(dt);
     // the close-up follows its look point gently
     const f = this.d.follow;
@@ -284,25 +300,84 @@ export class StationSystem {
         step.progress?.(k);
         if (k >= 1) this.complete();
       }
-      if (r.phase === 'steps' && r.t - r.lastInput > HINT_AFTER && step.target !== null) this.showHand(step);
+      if (r.phase === 'steps' && r.t - r.lastInput > HINT_AFTER && step.auto === undefined) this.showHand(step);
       else if (r.t - r.lastInput <= HINT_AFTER) this.d.hud.hand(null);
     } else this.d.hud.hand(null);
   }
 
-  /** Where the close-up looks when the activity does not say otherwise. */
-  restLook(st: Station) {
-    const k = st.activity.lookGirl ?? 0;
-    const [x, z] = st.entry.pos;
-    return st.focus.clone().lerp(new THREE.Vector3(x, 0.95, z), k);
+  /** The working area of an activity: what it names, or every part plus her hands. */
+  private workArea(st: Station, ctx: ActivityCtx, stand: THREE.Vector3, act = st.activity) {
+    return act.frame?.(ctx) ?? [...st.parts.values(), stand.clone().setY(0.85).addScaledVector(st.forward, 0.3)];
+  }
+
+  /** Where she stands for an activity and the way she faces. */
+  private standOf(st: Station, ctx: ActivityCtx, act = st.activity) {
+    const s = act.stand?.(ctx);
+    if (!s) return { at: st.local(0, 0, 0), yaw: st.entry.yaw };
+    const f = s.face;
+    return { at: s.at.clone().setY(0), yaw: f ? Math.atan2(f.x - s.at.x, f.z - s.at.z) : st.entry.yaw };
+  }
+
+  /**
+   * Fit the close-up to the play rect (docs/PORTRAIT.md 3): the whole working area inside the play
+   * rect with a 24 px margin, as big as it goes; small things are given room for their 64 px touch
+   * boxes too. Done at the start and again if the screen changes.
+   */
+  private fit(r: Run) {
+    const s = this.d.stage;
+    const play = s.playRect();
+    const key = `${s.width}x${s.height}:${play.y}:${play.h}`;
+    if (key === r.fitKey) return;
+    const atRest = r.fitKey === '' || r.wantLook.distanceTo(r.rest) < 1e-6;
+    r.fitKey = key;
+    const want = inset(play, r.st.activity.margin ?? MARGIN);
+    const inPlay = inset(play, 4);   // the touch boxes only have to be inside the play rect
+    // her figure may reach down into the thumb zone (she is not something to touch): the column
+    // below the top band, above the bottom safe area
+    const show = { x: 8, y: play.y + 8, w: s.width - 16, h: s.height - s.safe.bottom - play.y - 16 };
+    let rect = { ...want };
+    const items = () => [...r.points.map((p) => ({ p, rect })), ...r.girl.map((p) => ({ p, rect: show }))];
+    let shot = fitShot(r.shotDir, r.fov, s.width, s.height, items());
+    // a test camera at the shot: how far do the grown touch boxes stick out of the rect?
+    const cam = new THREE.PerspectiveCamera(r.fov, s.width / s.height, 0.1, 100);
+    for (let pass = 0; pass < 4; pass++) {
+      cam.position.copy(shot.pos);
+      cam.lookAt(shot.look);
+      cam.updateMatrixWorld();
+      let l = 0, t = 0, rr = 0, b = 0;
+      for (const o of r.frameObjs) {
+        const pts = framePoints([o]);
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const p of pts) {
+          const q = p.project(cam);
+          const x = ((q.x + 1) / 2) * s.width, y = ((1 - q.y) / 2) * s.height;
+          x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        }
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+        const hw = Math.max(MIN_BOX + 4, x1 - x0) / 2, hh = Math.max(MIN_BOX + 4, y1 - y0) / 2;
+        l = Math.max(l, inPlay.x - (cx - hw)); rr = Math.max(rr, cx + hw - (inPlay.x + inPlay.w));
+        t = Math.max(t, inPlay.y - (cy - hh)); b = Math.max(b, cy + hh - (inPlay.y + inPlay.h));
+      }
+      if (l + t + rr + b < 0.5) break;
+      rect = { x: rect.x + l, y: rect.y + t, w: rect.w - l - rr, h: rect.h - t - b };
+      if (rect.w < 80 || rect.h < 80) break;
+      shot = fitShot(r.shotDir, r.fov, s.width, s.height, items());
+    }
+    r.rest.copy(shot.look);
+    r.shotDist = shot.dist;
+    if (atRest) r.wantLook.copy(shot.look);
   }
 
   private girlAlpha = 1;
-  /** In the close-up Arianna turns see-through while she stands between the camera and the work. */
+  /**
+   * While she walks across to her spot she may pass in front of the work: only then does she turn
+   * see-through for a moment. At her spot she covers nothing (the activities place her so).
+   */
   private fadeGirl(dt: number, cam: THREE.Vector3, look: THREE.Vector3) {
     const r = this.run;
     const p = this.d.player.pos;
     let block = false;
-    if (r && !r.st.activity.showGirl && this.d.follow.shotBlend > 0.3) {
+    if (r && r.phase === 'walk' && this.d.follow.shotBlend > 0.3) {
       // she is nearer than the work and her body covers the middle of the picture
       const h = this.d.stage.height;
       const goal = this.toScreen(look);
@@ -331,28 +406,35 @@ export class StationSystem {
     const pitch = act.pitch !== undefined ? THREE.MathUtils.degToRad(act.pitch) : CLOSE_PITCH;
     const back = st.forward.clone().negate().applyAxisAngle(new THREE.Vector3(0, 1, 0), side);
     const shotDir = new THREE.Vector3(back.x * Math.cos(pitch), Math.sin(pitch), back.z * Math.cos(pitch));
-    const shotDist = st.activity.view / 2 / Math.tan(THREE.MathUtils.degToRad(CLOSE_FOV / 2));
+    const fov = act.fov ?? CLOSE_FOV;
+    // a fresh start every time (a replay puts the house back first), then frame the working area
+    st.restore();
+    st.activity.prepare?.(ctx, false);
     const r: Run = {
       st, ctx, live, steps: [], index: 0, phase: 'walk', every: [], resolveStep: null, resolveFree: null, lastInput: 0, t: 0,
-      ptr: null, holding: null, held: 0, wantLook: this.restLook(st), shotDir, shotDist,
+      ptr: null, holding: null, held: 0, wantLook: new THREE.Vector3(), shotDir, shotDist: 2,
+      points: [], girl: [], frameObjs: [], rest: new THREE.Vector3(), fitKey: '', cleanups: [], fov,
     };
     this.run = r;
+    const stand = this.standOf(st, ctx, act);
+    const area = this.workArea(st, ctx, stand.at, act);
+    r.points = framePoints(area);
+    // her whole figure where she will stand, so the edge never cuts her (docs/PORTRAIT.md 3)
+    r.girl = act.girlInFrame !== false ? girlBody(stand.at) : [];
+    r.frameObjs = area.filter((o): o is THREE.Object3D => !(o as THREE.Vector3).isVector3);
+    this.fit(r);
     d.hud.setAction(null);
     d.hud.setCalm(true);
     d.player.scripted = true;
     d.input.release();
     d.input.capture = this.capture;
-    d.follow.shotFov = CLOSE_FOV;
+    d.follow.shotFov = r.fov;
     d.follow.shotLook.copy(r.wantLook);
-    d.follow.shotPos.copy(r.wantLook).addScaledVector(shotDir, shotDist);
-
-    // a fresh start every time (a replay puts the house back first)
-    st.restore();
-    st.activity.prepare?.(ctx, false);
+    d.follow.shotPos.copy(r.wantLook).addScaledVector(shotDir, r.shotDist);
 
     // walk to the spot and turn to face the work; the camera eases in meanwhile
     const a = d.player.actor;
-    const [sx, sz] = st.entry.pos;
+    const sx = stand.at.x, sz = stand.at.z;
     void clock.tween(EASE, (k) => (d.follow.shotBlend = k));
     if (Math.hypot(a.object.position.x - sx, a.object.position.z - sz) > 0.06) {
       await Promise.race([a.moveTo(sx, sz, d.player.walkSpeed, d.world), new Promise<void>((res) => void clock.tween(2.5, () => {}).then(res))]);
@@ -361,8 +443,8 @@ export class StationSystem {
     if (!live.on) return false;
     a.object.position.set(sx, 0, sz);
     const y0 = a.yaw;
-    await ctx.tween(0.25, (k) => a.turnTo(y0 + angleTo(y0, st.entry.yaw) * k, 1, 1e9));
-    a.yaw = st.entry.yaw;
+    await ctx.tween(0.25, (k) => a.turnTo(y0 + angleTo(y0, stand.yaw) * k, 1, 1e9));
+    a.yaw = stand.yaw;
     if (!live.on) return false;
     d.hud.showBack(true);
     d.hud.setTask(st.activity.label, st.activity.icon);
@@ -440,6 +522,7 @@ export class StationSystem {
     r.phase = 'leaving';
     r.live.on = false;
     r.every = [];
+    for (const fn of r.cleanups.splice(0)) fn();
     d.input.capture = null;
     d.hud.hand(null);
     d.hud.showBack(false);
@@ -517,30 +600,75 @@ export class StationSystem {
   }
 
   // ------------------------------------------------------------------ gestures
+  private cam() {
+    return this.d.follow.camera;
+  }
+
   private toScreen(v: THREE.Vector3) {
-    const p = v.clone().project(this.d.follow.camera);
+    const p = v.clone().project(this.cam());
     return { x: ((p.x + 1) / 2) * this.d.stage.width, y: ((1 - p.y) / 2) * this.d.stage.height, behind: p.z > 1 };
   }
 
-  /** Screen distance from (x, y) to the edge of an object's on-screen size, or null when out of reach. */
-  hit = (o: THREE.Object3D, x: number, y: number, pad = PAD): number | null => {
+  /**
+   * An object's touch box on screen (column px): its world box projected, grown to at least
+   * MIN_BOX on each side round its middle. This is exactly where a touch counts (plus PAD).
+   */
+  screenBox(o: THREE.Object3D, name = o.name): ScreenBox {
     const box = new THREE.Box3().setFromObject(o);
-    let centre: THREE.Vector3, radius = 0;
-    if (box.isEmpty()) centre = worldPos(o);
-    else {
-      centre = box.getCenter(new THREE.Vector3());
-      radius = box.getSize(new THREE.Vector3()).length() / 2;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const pts: THREE.Vector3[] = [];
+    if (box.isEmpty()) pts.push(worldPos(o));
+    else for (let i = 0; i < 8; i++) pts.push(new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
+    for (const p of pts) {
+      const s = this.toScreen(p);
+      x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y);
     }
-    const c = this.toScreen(centre);
-    const cam = this.d.follow.camera;
-    const side = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
-    const e = this.toScreen(centre.clone().addScaledVector(side, radius));
-    const r = Math.max(18, Math.hypot(e.x - c.x, e.y - c.y) * 0.8);
-    const dd = Math.hypot(x - c.x, y - c.y);
-    return dd <= r + pad ? Math.max(0, dd - r) : null;
+    // a big thing (the duvet, the bath water) counts where it is on the play rect, as long as a
+    // good piece of it is; a small one is grown to a finger-sized box round its middle
+    const pr = this.d.stage.playRect();
+    const ix0 = Math.max(x0, pr.x), ix1 = Math.min(x1, pr.x + pr.w), iy0 = Math.max(y0, pr.y), iy1 = Math.min(y1, pr.y + pr.h);
+    if (ix1 - ix0 >= MIN_BOX * 1.5 && iy1 - iy0 >= MIN_BOX * 1.5) { x0 = ix0; x1 = ix1; y0 = iy0; y1 = iy1; }
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const w = Math.max(MIN_BOX, x1 - x0), h = Math.max(MIN_BOX, y1 - y0);
+    return { x: cx - w / 2, y: cy - h / 2, w, h, name };
+  }
+
+  /** Distance (px) from (x, y) to an object's touch box (0 inside), or null when further than `pad`. */
+  hit = (o: THREE.Object3D, x: number, y: number, pad = PAD): number | null => {
+    const b = this.screenBox(o);
+    const dx = Math.max(b.x - x, 0, x - (b.x + b.w)), dy = Math.max(b.y - y, 0, y - (b.y + b.h));
+    const dd = Math.hypot(dx, dy);
+    return dd <= pad ? dd : null;
   };
 
-  private api: TouchApi = { hit: (o, x, y, pad) => this.hit(o, x, y, pad), done: () => void this.complete() };
+  /** The point of the world surface y = `height` under a screen point, or null. */
+  private floorAt(x: number, y: number, height: number) {
+    const cam = this.cam();
+    const ndc = new THREE.Vector2((x / this.d.stage.width) * 2 - 1, 1 - (y / this.d.stage.height) * 2);
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, cam);
+    const out = new THREE.Vector3();
+    return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -height), out);
+  }
+
+  /** The world point on a plane (normal, point) under a screen point, or null. */
+  private planeAt(x: number, y: number, normal: THREE.Vector3, point: THREE.Vector3) {
+    const cam = this.cam();
+    const ndc = new THREE.Vector2((x / this.d.stage.width) * 2 - 1, 1 - (y / this.d.stage.height) * 2);
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, cam);
+    return ray.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(normal, point), new THREE.Vector3());
+  }
+
+  private api: TouchApi = {
+    hit: (o, x, y, pad) => this.hit(o, x, y, pad),
+    done: () => void this.complete(),
+    box: (o) => this.screenBox(o),
+    floor: (x, y, h = 0) => this.floorAt(x, y, h),
+    plane: (x, y, n, p) => this.planeAt(x, y, n, p),
+    screen: (v) => this.toScreen(v),
+    progress: () => { if (this.run) this.run.lastInput = this.run.t; },
+  };
 
   /** Wanted swipe direction on screen (unit, y down), or null for any. */
   private swipeDir(step: Step): THREE.Vector2 | null {
@@ -556,33 +684,154 @@ export class StationSystem {
     return new THREE.Vector2(b.x - a.x, b.y - a.y).normalize();
   }
 
+  /** Every thing the current step accepts a touch on. */
+  private targetsOf(step: Step) {
+    return step.targets?.() ?? (step.target ? [step.target] : []);
+  }
+
+  /** The gesture area of a step (a wipe surface, or "anywhere": the play rect), or null. */
+  private areaOf(step: Step): ScreenBox | null {
+    if (step.area) return step.area(this.api);
+    if (!this.targetsOf(step).length) return { ...inset(this.d.stage.playRect(), MARGIN), name: 'anywhere' };
+    return null;
+  }
+
+  /** Where the hand hint and the test's finger go for a step (column px). */
+  private aimOf(step: Step) {
+    const own = step.aim?.(this.api);
+    if (own) return own;
+    const t = this.targetsOf(step)[0];
+    if (t) { const b = this.screenBox(t); return { x: b.x + b.w / 2, y: b.y + b.h / 2 }; }
+    const a = this.areaOf(step)!;
+    return { x: a.x + a.w / 2, y: a.y + a.h / 2 };
+  }
+
   private showHand(step: Step) {
-    const t = step.target;
-    if (!t) return;
-    const box = new THREE.Box3().setFromObject(t);
-    const c = this.toScreen(box.isEmpty() ? worldPos(t) : box.getCenter(new THREE.Vector3()));
+    const c = this.aimOf(step);
     const kind: HandKind = step.gesture.kind;
     const dir = this.swipeDir(step) ?? new THREE.Vector2(0, -1);
     this.d.hud.hand({ x: c.x, y: c.y }, kind, { x: dir.x, y: dir.y });
   }
 
-  /** A gentle "not quite": the thing to touch wobbles and the hand shows how. */
+  /** A gentle "not quite": the thing to touch wobbles and the hand shows where. */
   private nudge(step: Step) {
-    if (step.target) this.d.poke(step.target);
+    const t = this.targetsOf(step)[0];
+    if (t) this.d.poke(t);
     audio.pop(0.7, 0.12);
     if (this.run) this.run.lastInput = this.run.t - HINT_AFTER - 0.01;
   }
 
-  /** Where the current step wants a touch, in game px (test hooks drive real pointer events with it). */
+  /** Where the current step wants a touch, in column px, with every target's touch box (tests drive real pointer events with it). */
   targetOnScreen() {
     const r = this.run;
     if (!r || (r.phase !== 'steps' && r.phase !== 'free')) return null;
     const step = r.steps[r.index];
-    const t = step.target;
-    const box = t ? new THREE.Box3().setFromObject(t) : null;
-    const c = t ? this.toScreen(box!.isEmpty() ? worldPos(t) : box!.getCenter(new THREE.Vector3())) : { x: this.d.stage.width / 2, y: this.d.stage.height / 2 };
+    const c = this.aimOf(step);
     const dir = this.swipeDir(step);
-    return { x: c.x, y: c.y, kind: step.gesture.kind, dir: dir ? { x: dir.x, y: dir.y } : null, index: r.index, of: r.steps.length };
+    const boxes = this.targetsOf(step).map((o) => this.screenBox(o));
+    const area = this.areaOf(step);
+    return {
+      x: c.x, y: c.y, kind: step.gesture.kind, dir: dir ? { x: dir.x, y: dir.y } : null, index: r.index, of: r.steps.length, boxes, area, phase: r.phase,
+      occlusion: r.phase === 'steps' ? this.occlusion(step) : [], girl: this.girlOnScreen(),
+    };
+  }
+
+  /**
+   * Is each target of a step in plain view? Rays from the camera to the middle of its box and to
+   * four points half-way to its edges (across and up the screen): the first solid thing each ray
+   * meets before the point must be the target itself or one of its own props. Arianna, Baxter, the
+   * house and other parts all count as in the way.
+   */
+  occlusion(step: Step) {
+    const r = this.run!;
+    const cam = this.cam();
+    cam.updateMatrixWorld();
+    const eye = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
+    const own = new Set(r.st.activity.props?.(r.ctx) ?? []);
+    const ray = new THREE.Raycaster();
+    ray.camera = cam;   // sprites need it to be tested at all
+    const out: { name: string; ok: boolean; blockers: string[] }[] = [];
+    for (const t of this.targetsOf(step)) {
+      const box = new THREE.Box3().setFromObject(t);
+      const c = box.isEmpty() ? worldPos(t) : box.getCenter(new THREE.Vector3());
+      const corners = box.isEmpty() ? [c] : framePoints([t]);
+      const pts = [c.clone()];
+      for (const d of [right, right.clone().negate(), up, up.clone().negate()]) {
+        let reach = 0;
+        for (const k of corners) reach = Math.max(reach, k.clone().sub(c).dot(d));
+        pts.push(c.clone().addScaledVector(d, reach * 0.5));
+      }
+      const sprite = (t as THREE.Sprite).isSprite;   // a marker drawn over the surface it sits on
+      const blockers = new Set<string>();
+      for (const p of pts) {
+        const dir = p.clone().sub(eye);
+        const len = dir.length();
+        ray.set(eye, dir.normalize());
+        ray.far = len - 0.005;
+        const first = ray.intersectObjects(this.d.scene.children, true).find((h) => solid(h.object));
+        if (!first) continue;
+        let mine = false;
+        for (let q: THREE.Object3D | null = first.object; q && !mine; q = q.parent) mine = q === t || own.has(q);
+        if (mine || (sprite && first.point.distanceTo(p) < 0.3)) continue;
+        let name = first.object.name || '?';
+        for (let q: THREE.Object3D | null = first.object; q; q = q.parent) {
+          if (q === this.d.player.actor.object) { name = 'Arianna'; break; }
+          if (q === this.d.baxter.actor.object) { name = 'Baxter'; break; }
+          if (q.parent === this.d.house || q.parent?.parent === this.d.house) { name = q.name || name; break; }
+        }
+        blockers.add(name);
+      }
+      out.push({ name: t.name, ok: blockers.size === 0, blockers: [...blockers] });
+    }
+    return out;
+  }
+
+  /** Her figure on screen (column px) and the share of it inside the column (1 whole, 0 out of the picture). */
+  girlOnScreen() {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of framePoints([this.d.player.actor.object])) {
+      const s = this.toScreen(p);
+      x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y);
+    }
+    const W = this.d.stage.width, H = this.d.stage.height;
+    const iw = Math.max(0, Math.min(x1, W) - Math.max(x0, 0)), ih = Math.max(0, Math.min(y1, H) - Math.max(y0, 0));
+    const area = Math.max(1, (x1 - x0) * (y1 - y0));
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, inside: (iw * ih) / area };
+  }
+
+  /** The close-up's foreground test for the house (what to hide): rays through the play rect and to the work. */
+  closeUp(): CloseUp | null {
+    const r = this.run;
+    if (!r || this.d.follow.shotBlend < 0.5) return null;
+    const cam = this.cam();
+    cam.updateMatrixWorld();
+    const eye = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
+    const pr = this.d.stage.playRect();
+    const W = this.d.stage.width, H = this.d.stage.height;
+    const rays: THREE.Vector3[] = [];
+    for (let i = 0; i <= 6; i++) for (let j = 0; j <= 9; j++) {
+      const x = pr.x + (pr.w * i) / 6, y = pr.y + (pr.h * j) / 9;
+      const v = new THREE.Vector3((x / W) * 2 - 1, 1 - (y / H) * 2, 0.5).unproject(cam);
+      rays.push(v.sub(eye).normalize());
+    }
+    const work = [...r.points, ...r.girl];
+    for (const p of work) rays.push(p.clone().sub(eye).normalize());
+    return { cam: eye, forward, rays, work };
+  }
+
+  /** The whole working area's box on screen (column px), for layout checks and pictures. */
+  workBox() {
+    const r = this.run;
+    if (!r) return null;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of r.points) {
+      const s = this.toScreen(p);
+      x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y);
+    }
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
 
   private capture: Capture = {
@@ -593,6 +842,7 @@ export class StationSystem {
       r.lastInput = r.t;
       this.d.hud.hand(null);
       if (step.touch) {
+        r.ptr = { id, x, y, sx: x, sy: y, travel: 0, turned: false };
         if (!step.touch(x, y, this.api)) this.nudge(step);
         return;
       }
@@ -611,14 +861,20 @@ export class StationSystem {
     },
     move: (id, x, y) => {
       const r = this.run;
-      if (!r || r.phase !== 'steps' || !r.ptr || r.ptr.id !== id) return;
+      if (!r || (r.phase !== 'steps' && r.phase !== 'free') || !r.ptr || r.ptr.id !== id) return;
       const step = r.steps[r.index];
       const g = step.gesture;
       const p = r.ptr;
-      r.lastInput = r.t;
+      if (step.touch) {
+        step.move?.(x, y, this.api);
+        p.x = x; p.y = y;
+        return;
+      }
+      if (r.phase !== 'steps') return;
       if (g.kind === 'rub') {
         const seg = Math.hypot(x - p.x, y - p.y);
-        if (step.target === null || this.hit(step.target, x, y, PAD + 20) !== null) {
+        if (step.target === null || this.hit(step.target, x, y, PAD + 30) !== null) {
+          r.lastInput = r.t;
           p.travel += seg;
           const k = Math.min(1, p.travel / g.amount);
           step.progress?.(k);
@@ -641,10 +897,14 @@ export class StationSystem {
       }
       if (r.ptr) { r.ptr.x = x; r.ptr.y = y; }
     },
-    up: (id) => {
+    up: (id, x, y) => {
       const r = this.run;
       if (!r) return;
-      if (r.ptr?.id === id) r.ptr = null;
+      if (r.ptr?.id === id) {
+        r.ptr = null;
+        const step = r.steps[r.index];
+        if (step?.touch && (r.phase === 'steps' || r.phase === 'free')) step.up?.(x, y, this.api);
+      }
       if (r.holding === id) {
         r.holding = null;
         r.held = Math.max(0, r.held * 0.6);   // let go early: a little is kept, nothing is lost
@@ -670,6 +930,22 @@ export class StationSystem {
       job: this.jobs.includes(s.id), total: save.stationTotals[s.id] ?? 0,
     }));
   }
+}
+
+/** Corners of the box her figure fills standing at `at` (feet to the top of her hair). */
+function girlBody(at: THREE.Vector3) {
+  const out: THREE.Vector3[] = [];
+  for (const y of [0, 1.25]) for (const dx of [-0.35, 0.35]) for (const dz of [-0.35, 0.35]) out.push(new THREE.Vector3(at.x + dx, y, at.z + dz));
+  return out;
+}
+
+/** Shown, solid surfaces only (not sprites, particles, faded or see-through things). */
+function solid(o: THREE.Object3D) {
+  const m = o as THREE.Mesh;
+  if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh || o.userData.noOcclude) return false;
+  for (let q: THREE.Object3D | null = o; q; q = q.parent) if (!q.visible) return false;
+  const mats = Array.isArray(m.material) ? m.material : [m.material];
+  return mats.some((x) => x.visible && x.opacity >= 0.5 && x.blending !== THREE.AdditiveBlending);
 }
 
 const angleTo = (a: number, b: number) => {

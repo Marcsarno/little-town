@@ -66,6 +66,12 @@ export function setWorldPos(o: THREE.Object3D, p: THREE.Vector3) {
   } else o.position.copy(p);
 }
 
+/** Give an object a world rotation (in its parent's space). */
+export function setWorldQuat(o: THREE.Object3D, q: THREE.Quaternion) {
+  const pq = o.parent ? o.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
+  o.quaternion.copy(pq.invert().multiply(q));
+}
+
 /** Point on a parabola from a to b with a peak `h` above the higher end. */
 export function arcPoint(a: THREE.Vector3, b: THREE.Vector3, h: number, k: number, out = new THREE.Vector3()) {
   out.lerpVectors(a, b, k);

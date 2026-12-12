@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { audio } from '../../core/audio';
 import { save, writeSave, PLANTS } from '../../core/save';
+import { starTexture } from '../fx';
 import { ball, box, cone, cyl, empty, glow, group, mat, worldPos } from './kit';
-import { at, boing, hop, popIn } from './moves';
-import type { Activity, ActivityCtx, Step } from './types';
+import { at, boing, handPoint, hop, popIn } from './moves';
+import type { Activity, ActivityCtx, Step, TouchApi } from './types';
 
 // ------------------------------------------------------------------ tree
 const BAUBLE_COLORS = [0xe53935, 0xfdd835, 0x1e88e5, 0x8e24aa, 0x43a047, 0xff7043];
@@ -13,15 +14,17 @@ const TREE_Z = 1.3;      // tree centre ahead of her (placeholder layout)
 const SLOTS: [number, number][] = [[-0.32, 0.55], [0.3, 0.6], [-0.2, 0.95], [0.22, 1.0], [0, 1.3], [0.05, 0.75]];
 const slotR = (y: number) => 0.72 * (1 - y / 2.0) + 0.04;
 
-/** A soft glowing marker that shows where the next bauble goes. */
+/** A big twinkling star that shows where the next bauble goes (drawn over the tree's own lights). */
 function makeGlowDot() {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 10), new THREE.MeshBasicMaterial({ color: 0xfff59d, transparent: true, opacity: 0.85, toneMapped: false, depthTest: false }));
-  m.renderOrder = 5;
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTexture(), color: 0xff5fa2, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+  m.scale.setScalar(0.42);
+  m.renderOrder = 6;
   return m;
 }
 
 export const tree: Activity = {
-  id: 'tree', label: 'Decorate the tree', icon: '🎄', room: 'living', view: 1.9,
+  id: 'tree', side: -20, pitch: 52, girlInFrame: false, label: 'Decorate the tree', icon: '🎄', room: 'living', view: 1.9,
+  frame: (c) => [c.part('box'), ...[0, 1, 2, 3, 4, 5].map((i) => c.part(`slot_${i}`)), c.part('star'), handPoint(c, 1.0, 0.35)],
   parts: () => [
     { name: 'box', at: [0.6, 0, 0.35], make: () => group('box', box(0.32, 0.1, 0.22, 0xc62828), box(0.34, 0.012, 0.24, 0xffd54f).translateY(0.1)) },
     ...BAUBLE_COLORS.map((col, i) => ({
@@ -42,35 +45,43 @@ export const tree: Activity = {
     glow(c.part('star'), 1.6);
   },
   steps(c) {
+    // tap the box: the next bauble pops up into her hand; tap the glowing spot: it hangs there
     const dot = makeGlowDot();
     dot.visible = false;
     c.scene.add(dot);
-    c.every((dt) => {
-      if (!c.live) { dot.removeFromParent(); return; }
-      (dot.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.sin(performance.now() / 180) * 0.3;
-      void dt;
+    c.cleanup(() => dot.removeFromParent());
+    c.every(() => {
+      const t = performance.now() / 1000;
+      (dot.material as THREE.SpriteMaterial).opacity = 0.8 + Math.sin(t * 6) * 0.2;
+      dot.scale.setScalar(0.42 * (1 + Math.sin(t * 4) * 0.18));
+      dot.material.rotation = t * 0.8;
     });
+    const box = c.part('box');
     const out: Step[] = [];
     for (let i = 0; i < 6; i++) {
       const b = c.part(`bauble_${i}`), slot = c.part(`slot_${i}`);
       out.push({
-        gesture: { kind: 'tap' }, target: b,
+        gesture: { kind: 'tap' }, target: box,
         async react() {
           audio.pop(1 + i * 0.08);
-          const p = worldPos(b);
-          await hop(c, b, at(p, p.y + 0.35).addScaledVector(c.forward, 0.15), 0.1, 0.3);
+          void boing(c, box, 0.3);
+          const p = handPoint(c, 1.0, 0.35);
+          const s0 = b.scale.clone();
+          await Promise.all([hop(c, b, p, 0.25, 0.35), c.tween(0.35, (k) => b.scale.copy(s0).multiplyScalar(1 + 0.6 * k))]);
           glow(b, 0.4);
+          audio.sparkle(0.05);
         },
       });
       out.push({
-        gesture: { kind: 'tap' }, target: slot,
+        gesture: { kind: 'tap' }, target: dot,
         begin() {
           dot.position.copy(worldPos(slot));
           dot.visible = true;
         },
         async react() {
           dot.visible = false;
-          await hop(c, b, worldPos(slot).add(new THREE.Vector3(0, -0.04, 0)), 0.15, 0.45);
+          const s1 = b.scale.clone();
+          await Promise.all([hop(c, b, worldPos(slot).add(new THREE.Vector3(0, -0.04, 0)), 0.15, 0.45), c.tween(0.45, (k) => b.scale.copy(s1).multiplyScalar(1 - (0.6 / 1.6) * k))]);
           glow(b, 0);
           audio.ding(0.9 + i * 0.05);
           c.fx.burst(worldPos(slot), BAUBLE_COLORS[i], 8);
@@ -81,7 +92,6 @@ export const tree: Activity = {
     out.push({
       gesture: { kind: 'tap' }, target: star,
       async react() {
-        dot.removeFromParent();
         audio.sparkle(0.12);
         await c.tween(0.8, (k) => glow(star, k * 1.6));
         c.fx.burst(worldPos(star), 0xfff176, 30);
@@ -96,7 +106,13 @@ const TUNE = [0, 2, 4, 2, 0];   // C E G E C
 const KEY_W = 0.05;
 
 export const piano: Activity = {
-  id: 'piano', label: 'Play the piano', icon: '🎹', room: 'playroom', view: 0.9, freePlay: true,
+  // looking along the keyboard from her right, so the keys run straight down the tall screen, a
+  // finger wide each; she stands back a little, out of the picture
+  id: 'piano', side: 90, pitch: 70, label: 'Play the piano', icon: '🎹', room: 'playroom', view: 0.9, freePlay: true,
+  girlInFrame: false, margin: 6,
+  stand: (c) => ({ at: c.local(0, 0, -0.45), face: c.local(0, 0, 1) }),
+  frame: (c) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => c.part(`key_${i}`)),
+  props: (c) => [c.house.getObjectByName('toy_piano')].filter((o): o is THREE.Object3D => !!o),
   parts: () => [
     ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({
       name: `key_${i}`, at: [(i - 3.5) * KEY_W, 0.43, 0.62] as [number, number, number],
@@ -117,11 +133,13 @@ export const piano: Activity = {
       void c.tween(0.25, (t) => (k.rotation.x = r0[i] - 0.14 * Math.sin(Math.PI * t)));
       c.fx.burst(worldPos(k).add(new THREE.Vector3(0, 0.06, 0)), [0xff8a80, 0xffcc80, 0xfff59d, 0xc5e1a5, 0x80deea, 0x90caf9, 0xce93d8, 0xf48fb1][i], 4);
     };
-    const nearest = (x: number, y: number, api: { hit(o: THREE.Object3D, x: number, y: number, pad?: number): number | null }) => {
+    const nearest = (x: number, y: number, api: TouchApi) => {
       let best = -1, bd = Infinity;
       keys.forEach((k, i) => {
-        const d = api.hit(k, x, y, 18);
-        if (d !== null && d < bd) { bd = d; best = i; }
+        if (api.hit(k, x, y, 18) === null) return;
+        const b = api.box(k);
+        const d = Math.hypot(x - (b.x + b.w / 2), y - (b.y + b.h / 2));
+        if (d < bd) { bd = d; best = i; }
       });
       return best;
     };
@@ -129,7 +147,8 @@ export const piano: Activity = {
       gesture: { kind: 'tap' }, target: keys[n],
       begin() { lit = n; },
       touch(x, y, api) {
-        const i = nearest(x, y, api);
+        // the glowing key wins inside its own touch box; elsewhere the nearest key plays
+        const i = api.hit(keys[n], x, y, 0) !== null ? n : nearest(x, y, api);
         if (i < 0) return false;
         press(i);
         if (i === n) {
@@ -163,7 +182,8 @@ const plantStage = (i: number, s: number) => {
 };
 
 export const water: Activity = {
-  id: 'water', label: 'Water the plants', icon: '🌱', room: 'yard', view: 1.4,
+  id: 'water', side: -90, pitch: 66, label: 'Water the plants', icon: '🌱', room: 'yard', view: 1.4,
+  frame: (c) => [c.part('can'), ...[0, 1, 2, 3].map((i) => c.part(`plant_${i}`))],
   parts: () => [
     { name: 'can', at: [-0.4, 0, 0.25], make: () => group('can', cyl(0.07, 0.08, 0.16, 0x4fc3f7), box(0.02, 0.02, 0.14, 0x4fc3f7).translateY(0.1).translateZ(0.1).rotateX(-0.6)) },
     { name: 'tap', at: [-0.6, 0, 0.6], make: () => group('tap', box(0.06, 0.45, 0.06, 0x8d6e63), box(0.05, 0.04, 0.08, 0xb0bec5).translateY(0.4).translateZ(0.05)) },
@@ -178,13 +198,15 @@ export const water: Activity = {
   steps(c) {
     const can = c.part('can'), tap = c.part('tap');
     const canHome = worldPos(can);
+    // tap the can: it hops to the garden tap, fills up and comes back
     const out: Step[] = [{
-      gesture: { kind: 'tap' }, target: tap,
+      gesture: { kind: 'tap' }, target: can,
       async react() {
         const t = worldPos(tap);
         await hop(c, can, at(t, 0).addScaledVector(c.right, 0.12).addScaledVector(c.forward, -0.1), 0.2, 0.4);
         audio.splash(0.18, 1.0);
         await c.tween(0.9, () => { if (Math.random() < 0.4) c.fx.burst(at(t, 0.35), 0x8fd8ff, 2); });
+        await hop(c, can, canHome, 0.2, 0.4);
         void boing(c, can);
       },
     }];
@@ -243,7 +265,8 @@ const PIVOT_H = 2.3;
 const ROPE = 1.85;
 
 export const swing: Activity = {
-  id: 'swing', side: 25, pitch: 38, showGirl: true, label: 'Go on the swing', icon: '🌳', room: 'yard', view: 2.6,
+  id: 'swing', side: 25, pitch: 38, label: 'Go on the swing', icon: '🌳', room: 'yard', view: 2.6,
+  frame: (c) => [c.part('seat'), c.local(0, 1.25, 0), c.local(0, 0, 0)],
   parts: () => [
     {
       name: 'tree', at: [0, 0, 0.6],
@@ -358,9 +381,21 @@ function swingStop(c: ActivityCtx) {
 }
 
 // ------------------------------------------------------------------ fetch
+/** Where the ball waits: in front of her and to her right, so her head never hides it. */
+const ballSpot = (c: ActivityCtx) => c.local(0.42, 0.06, 0.42);
+
 export const fetch: Activity = {
-  id: 'fetch', showGirl: true,  label: 'Play fetch', icon: '🎾', room: 'yard', view: 3.6,
+  // from behind her, so a swipe up throws the ball away into the garden
+  id: 'fetch', side: 0, pitch: 56, label: 'Play fetch', icon: '🎾', room: 'yard', view: 3.6,
+  // the ball, and the lawn ahead where it lands
+  frame: (c) => [c.part('ball'), c.local(-0.9, 0, 2.6), c.local(0.9, 0, 2.6)],
   parts: () => [{ name: 'ball', at: [0.25, 0, 0.35], make: () => group('ball', ball(0.06, 0xd4e157)) }],
+  prepare(c) {
+    const b = c.part('ball');
+    c.scene.attach(b);
+    const box = new THREE.Box3().setFromObject(b);
+    b.position.copy(ballSpot(c)).setY(b.position.y - box.min.y);
+  },
   steps(c) {
     const b = c.part('ball');
     const dog = c.baxter;
@@ -406,7 +441,7 @@ export const fetch: Activity = {
       dog.actor.yaw = Math.atan2(p.x - dog.pos.x, p.z - dog.pos.z);
       // drop it at her feet
       c.scene.attach(b);
-      await hop(c, b, new THREE.Vector3(p.x + c.forward.x * 0.35 + c.right.x * 0.2, 0.06, p.z + c.forward.z * 0.35 + c.right.z * 0.2), 0.15, 0.35);
+      await hop(c, b, ballSpot(c), 0.15, 0.35);
       void dog.actor.playOnce('jump');
       c.look(null);
     };

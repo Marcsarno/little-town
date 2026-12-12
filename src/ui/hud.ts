@@ -2,6 +2,8 @@
 // the fade curtain and the optional frame-rate readout. Big, round and nearly wordless.
 // Laid out for the portrait column (docs/PORTRAIT.md 2): pills and the jobs button in the top band,
 // the context button (and an activity's back button) in the thumb zone, the jobs card as a sheet.
+// When two things can be done at one spot (Gumdrop is in the toy box, or it is bedtime by the bed)
+// there are two buttons: the station's bottom right, the other one stacked above it.
 import './style.css';
 
 const ICON = {
@@ -34,6 +36,9 @@ export class Hud {
   private counts: Record<'stars' | 'squishies' | 'day', HTMLSpanElement>;
   private action: HTMLButtonElement;
   private actionId: string | null = null;
+  /** The station's button when another action shares the spot (bottom right; the other goes above). */
+  private station2: HTMLButtonElement;
+  private station2Key = '';
   private actionKey = '';
   private note: HTMLDivElement;
   private noteTimer = 0;
@@ -65,6 +70,7 @@ export class Hud {
       <div class="hand" hidden><i class="emo">👆</i></div>
       <button class="back" data-id="back" hidden><i class="emo">↩️</i><span>Back</span></button>
       <button class="action" data-id="" hidden></button>
+      <button class="action station2" data-id="station" hidden></button>
       <div class="note" hidden><div class="note-title">${ICON.elf}<b>Gumdrop's note</b></div><p></p></div>
       <div class="curtain"></div>
       <div class="title">
@@ -78,7 +84,8 @@ export class Hud {
       squishies: q<HTMLSpanElement>('[data-c="squishies"] span'),
       day: q<HTMLSpanElement>('[data-c="day"] span'),
     };
-    this.action = q('.action');
+    this.action = q('.action:not(.station2)');
+    this.station2 = q('.station2');
     this.note = q('.note');
     this.curtain = q('.curtain');
     this.title = q('.title');
@@ -93,7 +100,7 @@ export class Hud {
       e.stopPropagation();
       this.card.hidden = true;
     });
-    for (const b of [this.action, this.play, this.back, this.jobsBtn]) {
+    for (const b of [this.action, this.station2, this.play, this.back, this.jobsBtn]) {
       // act the moment the finger lands (fast for small hands); keep the touch away from the joystick
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
@@ -113,7 +120,7 @@ export class Hud {
     const visible = id === 'play' ? !this.title.hidden && !this.play.disabled
       : id === 'back' ? !this.back.hidden
       : id === 'jobs' ? !this.jobsBtn.hidden
-      : id === this.actionId;
+      : id === this.actionId || (id === 'station' && !this.station2.hidden);
     if (id === 'jobs' && visible) {
       this.card.hidden = !this.card.hidden;
       return true;
@@ -154,8 +161,9 @@ export class Hud {
     el.classList.add('bump');
   }
 
-  /** Show the context button (or hide it with null). Station buttons pass their own look. */
+  /** Show the context button (or hide it with null, which hides a second button too). Station buttons pass their own look. */
   setAction(id: string | null, look?: ActionLook) {
+    if (id === null) this.setStation2(null);
     const key = id === null ? '' : `${id}|${look?.label ?? ''}|${look?.kind ?? ''}`;
     if (key === this.actionKey) return;
     this.actionKey = key;
@@ -167,6 +175,23 @@ export class Hud {
       this.action.dataset.kind = l.kind ?? '';
       this.action.innerHTML = `${pic(l.icon)}<span>${l.label}</span>`;
       this.bump(this.action);
+    }
+  }
+
+  /**
+   * A station's button next to another action at the same spot: the station bottom right, the
+   * other action (setAction) stacked above it. null: back to one button.
+   */
+  setStation2(look: ActionLook | null) {
+    const key = look ? `${look.label}|${look.kind ?? ''}` : '';
+    if (key === this.station2Key) return;
+    this.station2Key = key;
+    this.station2.hidden = !look;
+    this.root.classList.toggle('two', !!look);
+    if (look) {
+      this.station2.dataset.kind = look.kind ?? '';
+      this.station2.innerHTML = `${pic(look.icon)}<span>${look.label}</span>`;
+      this.bump(this.station2);
     }
   }
 
@@ -231,7 +256,7 @@ export class Hud {
     const root = this.root.getBoundingClientRect();
     const out: Record<string, { x: number; y: number; w: number; h: number }> = {};
     const parts: [string, HTMLElement][] = [
-      ['counters', this.root.querySelector('.counters') as HTMLElement], ['jobs', this.jobsBtn], ['action', this.action],
+      ['counters', this.root.querySelector('.counters') as HTMLElement], ['jobs', this.jobsBtn], ['action', this.action], ['station2', this.station2],
       ['back', this.back], ['card', this.card], ['note', this.note], ['task', this.task], ['play', this.play], ['title', this.title.querySelector('h1') as HTMLElement],
     ];
     for (const [k, el] of parts) {
@@ -268,6 +293,10 @@ export class Hud {
 
   get currentAction() {
     return this.actionId;
+  }
+  /** 'station' while the second (station) button shows, else null. */
+  get secondAction() {
+    return this.station2.hidden ? null : 'station';
   }
   get currentLabel() {
     return this.action.querySelector('span')?.textContent ?? '';
