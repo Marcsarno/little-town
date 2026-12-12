@@ -28,6 +28,8 @@ type Mode = 'pick' | 'drive' | 'arrive' | 'hop' | 'out' | 'enter' | 'foot' | 'bo
 
 export const CAR_R = 0.8;
 const RING_R = 1.9;
+/** Driving view is this much closer than the parked view (car about 75 px long on a 390 x 844 phone). */
+const DRIVE_ZOOM = 1.5;
 const PICK_CAR = 1.35;
 const PICK_FOOT = 0.6;
 const ARROW_GAP = 2.6;
@@ -350,6 +352,7 @@ export class TownScene implements GameScene {
     if (this.mode === 'pick') this.ui.showPicker(true, (this.slice.car as CarId) || null);
     else this.setMode('drive');
     this.ui.on('action', (id) => void (id === 'goin' ? this.goIn() : this.backToCar()));
+    this.frameCam();
     this.cam.snap(this.driver.x, this.driver.z);
     this.light.follow(this.cam.target);
     this.refreshHud();
@@ -365,8 +368,10 @@ export class TownScene implements GameScene {
     const sun = new THREE.DirectionalLight(0xffffff, 2);
     sun.position.set(2, 4, 3);
     scene.add(sun);
-    const W = r.domElement.width, H = r.domElement.height;
-    const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 20);
+    // a 4:3 patch at the bottom of the (tall) canvas: the pictures are always 4:3, whatever the column
+    const W = r.domElement.width, H = r.domElement.height, pr = r.getPixelRatio();
+    const vw = W / pr, vh = (W * 3) / 4 / pr;
+    const cam = new THREE.PerspectiveCamera(30, 4 / 3, 0.1, 20);
     const pics: Partial<Record<CarId, string>> = {};
     for (const id of CAR_IDS) {
       const rig = this.rigs[id];
@@ -376,16 +381,17 @@ export class TownScene implements GameScene {
       rig.root.position.set(0, 0, 0);
       rig.root.rotation.y = 0.6;
       rig.root.visible = true;
-      cam.position.set(1.9, 1.5, 3.4);
+      cam.position.set(1.6, 1.2, 2.75);
       cam.lookAt(0, 0.45, 0);
       try {
+        r.setViewport(0, 0, vw, vh);
         r.render(scene, cam);
         const c = document.createElement('canvas');
         c.width = 320; c.height = 240;
-        const h = H * 0.62, w = h * 4 / 3;
-        c.getContext('2d')!.drawImage(r.domElement, (W - w) / 2, (H - h) / 2, w, h, 0, 0, 320, 240);
+        c.getContext('2d')!.drawImage(r.domElement, 0, H - vh * pr, W, vh * pr, 0, 0, 320, 240);
         pics[id] = c.toDataURL('image/png');
       } catch { /* no picture: the card shows its name */ }
+      r.setViewport(0, 0, W / pr, H / pr);
       parent?.add(rig.root);
       rig.root.position.copy(pos);
       rig.root.rotation.y = rot;
@@ -605,15 +611,31 @@ export class TownScene implements GameScene {
     this.fx.update(dt);
 
     // camera
+    this.frameCam();
+    this.cam.zoomWish = this.mode === 'drive' ? DRIVE_ZOOM : 1;
     if (this.mode === 'foot' || this.mode === 'board') {
       this.cam.foot = Math.min(1, this.cam.foot + dt * 1.5);
       const p = this.girl.object.position;
       this.cam.update(dt, p.x, p.z, 0, 0);
+    } else if (this.atRing && this.mode !== 'drive') {
+      // parked at a place: aim between the car and the door so the door (and its sign) stays in the play rect
+      this.cam.foot = Math.max(0, this.cam.foot - dt * 1.5);
+      const door = this.atRing.place.door;
+      // a door behind the car (south of it, as in the grey-box town) needs the car higher on the screen
+      this.cam.spotWish = door[1] > d.z + 1 ? 0.45 : 0.74;
+      this.cam.update(dt, (d.x + door[0]) / 2, (d.z + door[1]) / 2, 0, 0);
     } else {
       this.cam.foot = Math.max(0, this.cam.foot - dt * 1.5);
+      this.cam.spotWish = 0.74;
       this.cam.update(dt, d.x, d.z, (d.x - px) / Math.max(dt, 1e-4), (d.z - pz) / Math.max(dt, 1e-4));
     }
     this.light.follow(this.cam.target);
+  }
+
+  /** Give the camera the column size and the play rect (portrait framing). */
+  private frameCam() {
+    const st = this.ctx.stage;
+    this.cam.frame(st.width, st.height, st.playRect());
   }
 
   private updateRings(dt: number) {
@@ -718,6 +740,7 @@ export class TownScene implements GameScene {
       scene: this.id,
       town: this.usingModel ? 'town.glb' : 'greybox',
       mode: this.mode,
+      whereOpen: this.ui.whereOpen,
       picker: this.ui.pickerOpen,
       car: { id: this.car.id, real: this.car.real, x: r3(d.x), z: r3(d.z), yaw: r3(d.yaw), speed: r3(d.v), real_speed: r3(d.real), contact: d.contact },
       ring: ring?.place.id ?? null,
@@ -747,10 +770,12 @@ export class TownScene implements GameScene {
       teleport(x: number, z: number, yaw = self.driver.yaw) {
         self.driver.place(x, z, yaw);
         self.syncCar();
+        self.frameCam();
         self.cam.snap(self.driver.x, self.driver.z);
         return { x: self.driver.x, z: self.driver.z };
       },
       pickCar: (id: CarId) => self.pickCar(id),
+      carLength: () => self.car.length,
       /** Road way points from the car to a place's parking ring. */
       route(id: string) {
         const p = self.data.places.find((q) => q.id === id);
@@ -761,10 +786,26 @@ export class TownScene implements GameScene {
       horn: () => self.horn(),
       /** Press the big button ('goin', 'backcar') if it shows; false otherwise. */
       press: (id: string) => self.ui.press(id),
-      /** Centre of the big button in game px. */
+      /** Centre of the big button in column px (use toClient for a real pointer). */
       actionAt: () => self.ui.actionAt(),
-      /** Centre of a picker card in game px. */
+      /** Centre / box of a picker card in column px. */
       cardAt: (id: CarId) => self.ui.cardAt(id),
+      cardBox: (id: CarId) => self.ui.cardBox(id),
+      /** Boxes (column px) of the big button, the horn, the where-to button and the place buttons of its sheet. */
+      boxes: () => ({ action: self.ui.actionBox(), horn: self.ui.hornBox(), where: self.ui.whereBox(), places: self.ui.placeBoxes(), whereOpen: self.ui.whereOpen }),
+      /** Every visible town button as { name, x, y, w, h } in column px. */
+      buttons: () => self.ui.visibleButtons(),
+      openWhere: (on: boolean) => self.ui.openWhere(on),
+      /** A world point (x, y up, z) on the screen, column px (null when behind the camera). */
+      project(x: number, y: number, z: number) {
+        const st = self.ctx.stage;
+        self.cam.camera.updateMatrixWorld();
+        const v = new THREE.Vector3(x, y, z).project(self.cam.camera);
+        if (v.z > 1) return null;
+        return { x: ((v.x + 1) / 2) * st.width, y: ((1 - v.y) / 2) * st.height };
+      },
+      /** The play rect in column px. */
+      playRect: () => self.ctx.stage.playRect(),
       /** Is the point on a road (the nearest road's distance). */
       roadDist(x: number, z: number) {
         return Math.min(...self.data.roads.map((r) => projectOnRoad(r, x, z).d - r.width / 2));

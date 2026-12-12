@@ -1,5 +1,5 @@
-// The school: one short lesson in a classroom (docs/places/school.md). Arianna sits at her desk on
-// the left of the screen, the question card is on the right. Nothing can be failed or lost: a wrong
+// The school: one short lesson in a classroom (docs/places/school.md). Portrait: the question card is
+// at the top, the classroom and Arianna below it, the answers in the thumb zone. Nothing can be failed or lost: a wrong
 // tap gives a gentle hint and she tries again; there is no timer. At the end she gets 1-3 stars and
 // walks out ("Done" -> leave).
 import * as THREE from 'three';
@@ -15,7 +15,8 @@ import { makePerson } from '../../game/placeholder';
 import type { GameScene } from '../../game/scene-manager';
 import type { PlaceContext } from '../registry';
 import { buildClassroom, type Classroom } from './classroom';
-import { buildLesson, nextLevel, starsFor, LESSON_LENGTH } from './lesson';
+import { buildLesson, nextLevel, starsFor, isTappable, LESSON_LENGTH, MATH_POOL, READING_POOL } from './lesson';
+import { generate, STATIC_BANK } from './questions';
 import { subjectOf, type Level, type Question, type Subject } from './types';
 import { SchoolUi } from './ui';
 
@@ -45,7 +46,7 @@ function figure(name: string, look: { skin: number; hair: number; top: number; b
 export class SchoolScene implements GameScene {
   readonly id = 'school';
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(30, 19.5 / 9, 0.5, 80);
+  readonly camera = new THREE.PerspectiveCamera(30, 390 / 844, 0.5, 80);
   private room!: Classroom;
   private model: THREE.Object3D | null = null;
   private light!: Daylight;
@@ -65,6 +66,7 @@ export class SchoolScene implements GameScene {
   private stage: 'asking' | 'answered' | 'end' | 'left' = 'asking';
   private stars = 0;
   private cheerT = 0;
+  private idleT = 0;
 
   constructor(private ctx: PlaceContext) {}
 
@@ -128,7 +130,7 @@ export class SchoolScene implements GameScene {
     this.lesson = buildLesson({ reading: this.slice.levelR as Level, math: this.slice.levelM as Level }, new Set(this.slice.seen), rng);
     this.shuffleRng = rng;
     this.ui = new SchoolUi(this.ctx.stage.container);
-    this.ui.on('choose', (k) => this.choose(k));
+    this.ui.on("choose", (k) => { this.idleT = Math.min(this.idleT, 0); this.choose(k); });
     this.ui.on('next', () => this.next());
     this.ui.on('done', () => this.done());
   }
@@ -138,8 +140,8 @@ export class SchoolScene implements GameScene {
   // ------------------------------------------------------------------ enter / exit
   enter() {
     this.ctx.hud.setCounts({ stars: save.stars, squishies: save.squishies, day: save.day });
-    this.frame();
     this.showQuestion();
+    this.frame(true);
     (window as unknown as { __school: unknown }).__school = this.hooks();
   }
 
@@ -170,6 +172,7 @@ export class SchoolScene implements GameScene {
     this.order = idxs;
     this.wrongHere = false;
     this.answered = false;
+    this.idleT = 0;
     this.stage = 'asking';
     this.ui.setProgress(this.idx, this.lesson.length);
     this.ui.showQuestion(q, this.order);
@@ -192,6 +195,7 @@ export class SchoolScene implements GameScene {
       this.cheer(false);
     } else {
       this.wrongHere = true;
+      this.idleT = -1e9;
       this.wrongTotal++;
       this.ui.wrong(k, q.hint);
       audio.pop(0.8, 0.18);
@@ -240,26 +244,44 @@ export class SchoolScene implements GameScene {
   }
 
   // ------------------------------------------------------------------ frame and update
-  /** The camera stands south of the room looking north; the card covers the right of the screen, so
-   *  the picture is shifted to put Arianna and the board in the visible left part. */
-  private frame() {
+  /** The camera stands south of the room looking north. The 3D view is the part of the play rect under
+   *  the question card (above the thumb zone): the target (the teacher's board side and Arianna's desk)
+   *  sits in its middle and the zoom fits the room's width and depth into it. */
+  private frame(snap = false) {
     const st = this.ctx.stage;
-    const aspect = st.width / st.height;
+    const W = st.width, H = st.height;
+    const play = st.playRect();
+    const bottom = play.y + play.h;
+    const cardB = this.ui.cardBottom();
+    const wantTop = Math.min(bottom - 150, Math.max(play.y + 4, cardB + 8));
+    this.viewTop = snap ? wantTop : this.viewTop + (wantTop - this.viewTop) * 0.25;
+    const top = this.viewTop;
+    const rh = bottom - top;
+    const cy = top + rh / 2;
+    const s = Math.min(W / 4.6, rh / 3.3);          // px per metre at the target
+    const dist = 26;
     const cam = this.camera;
-    cam.aspect = aspect;
-    const target = new THREE.Vector3(0.5, 0.3, -1.9);
+    cam.aspect = W / H;
+    cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(H / (2 * s * dist)));
+    const target = new THREE.Vector3(-0.6, 0.45, -1.9);
     const pitch = THREE.MathUtils.degToRad(52);
-    const dist = 11.4 * Math.max(1, Math.min(1.3, 2.17 / aspect));
     cam.position.set(target.x, target.y + Math.sin(pitch) * dist, target.z + Math.cos(pitch) * dist);
     cam.lookAt(target);
-    // the card takes about 60% of the width: slide the picture so the target sits at ~20%
-    const w = 1000, h = Math.round(1000 / aspect);
-    cam.setViewOffset(w, h, 0.26 * w, -0.19 * h, w, h);
+    // slide the picture so the target is in the middle of the visible band
+    cam.setViewOffset(W, H, 0, H / 2 - cy, W, H);
     cam.updateProjectionMatrix();
   }
+  private viewTop = 0;
 
   update(dt: number) {
     this.cheerT += dt;
+    if (this.stage === 'asking' && !this.answered) {
+      this.idleT += dt;
+      if (this.idleT > 6) {
+        this.idleT = -1e9;   // once per question
+        this.ui.nudge(this.lesson[this.idx].hint);
+      }
+    }
     this.frame();
     this.girl.update(dt);
     for (const a of this.people) a.update(dt);
@@ -298,6 +320,46 @@ export class SchoolScene implements GameScene {
       },
       /** Screen centre (client px) of a thing on the card, e.g. '[data-i="1"]', '[data-act="next"]'. */
       at: (selector: string) => self.ui.centerOf(selector),
+      /** The longest question, the longest story and the widest math item in the whole bank (for layout tests). */
+      extremes() {
+        const all: Question[] = [...STATIC_BANK];
+        const rng = seeded(7);
+        for (const sk of [...MATH_POOL, ...READING_POOL]) for (const l of [1, 2, 3] as Level[]) for (let i = 0; i < 60; i++) { const q = generate(sk, l, rng); if (q) all.push(q); }
+        const ok = all.filter(isTappable);
+        const len = (q: Question) => (q.passage?.length ?? 0) + q.prompt.length;
+        const wid = (q: Question) => Math.max(q.prompt.length, ...q.choices.map((c) => (c.text ?? '').length));
+        const by = (f: (q: Question) => number, pool: Question[]) => pool.reduce((m, q) => (f(q) > f(m) ? q : m), pool[0]);
+        const math = ok.filter((q) => subjectOf(q.skill) === 'math');
+        const pack = (q: Question) => ({ ...q });
+        return {
+          count: ok.length,
+          longest: pack(by(len, ok)),
+          longestPrompt: pack(by((q) => q.prompt.length, ok)),
+          longestAnswer: pack(by((q) => Math.max(...q.choices.map((c) => (c.text ?? '').length)), ok)),
+          widest: pack(by(wid, ok)),
+          widestMath: pack(by(wid, math)),
+          four: pack(by((q) => (q.choices.length >= 4 ? wid(q) : -1), ok)),
+        };
+      },
+      /** Where Arianna (head, feet), the teacher and the 3D band are on screen, column px. */
+      view() {
+        const st = self.ctx.stage;
+        const pr = (x: number, y: number, z: number) => {
+          const v = new THREE.Vector3(x, y, z).project(self.camera);
+          return { x: (v.x + 1) / 2 * st.width, y: (1 - v.y) / 2 * st.height };
+        };
+        const g = self.girl.object.position, t = self.people[0].object.position;
+        return {
+          girlHead: pr(g.x, 1.15, g.z), girlFeet: pr(g.x, 0, g.z), teacherHead: pr(t.x, 1.6, t.z), teacherFeet: pr(t.x, 0, t.z),
+          top: self.viewTop, cardBottom: self.ui.cardBottom(),
+        };
+      },
+      /** Replace the question on the card with this one (layout tests). */
+      show(q: Question) {
+        self.lesson[self.idx] = q;
+        self.showQuestion();
+        self.frame(true);
+      },
       lesson: () => self.lesson.map((q) => ({ id: q.id, skill: q.skill, level: q.level })),
     };
   }

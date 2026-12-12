@@ -1,7 +1,10 @@
 // The Squishy Shop: the surprise machine, the collection shelf and squeezing a squishy.
-// One fixed, nearly flat camera looks straight at the shop wall, so every squishy has a big,
-// predictable tap target. Everything she can press is either a DOM button or a shelf slot found
-// by projecting it to the screen (no raycasts). See docs/places/squishy_shop.md.
+// Portrait column (docs/PORTRAIT.md): the shelf is a 4 x 6 grid across the top of the play rect (one
+// column per family, every cell 56 px tall or more), the surprise machine stands below it with its
+// big button in the thumb zone, and a squishy in her hands is about 230 px tall in the middle of the
+// play rect. One fixed, nearly flat camera looks straight at the shop wall; everything is placed from
+// stage.playRect() in column px (world = px / K), so there is no fixed aspect. Everything she can
+// press is a DOM button or a shelf cell found by projecting it to the screen (no raycasts).
 import './style.css';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -23,12 +26,12 @@ type Mode = 'shop' | 'rattle' | 'capsule' | 'in' | 'hero' | 'out' | 'left';
 type Kind = 'new' | 'again' | 'swap';
 
 const D = 24;                 // camera distance: a long lens, nearly flat
-const SLOT_H = 0.95;          // a squishy on the shelf, in world units
-const HERO_H = 2.8;           // a squishy in her hands
-const HERO_POS = new THREE.Vector3(0, -1.05, 2.5);
+const K0 = 60;                // px per world unit at the shelf (on a full-size screen)
+const CELL_H = 56;            // a shelf cell, px (tap box); the squishy in it is 54 px tall
+const PITCH_Y = 68;           // row spacing: 12 px between cells
+const HERO_Z = 2.5;
 const SHELF_Z = 0.25;
-const MACHINE_X = -3.4;
-const COLS_W = 6.0;
+const BTN_H = 68;             // the big buttons in the thumb zone
 const IN_T = 0.45;
 const OUT_T = 0.4;
 const RATTLE_T = 1.4;
@@ -43,7 +46,11 @@ interface Slot {
   h: number;
   x: number;
   y: number;
+  /** The cell's centre in column px. */
+  cx: number;
+  cy: number;
   mesh: THREE.Mesh;
+  tile: THREE.Mesh | null;
   shake: number;
   hidden: boolean;
 }
@@ -111,7 +118,20 @@ export class ShopScene implements GameScene {
   private newThisVisit = 0;
   private rng: Rng = seeded((Math.random() * 2 ** 31) | 0);
   private H = 6;
-  private k = 65;          // px per world unit at the shelf
+  private k = K0;          // px per world unit at the shelf
+  private f = 1;           // shrink factor on very short windows (a phone held sideways)
+  private cellW = 68;
+  private cellH = CELL_H;
+  private pitchX = 90;
+  private slotH = 0.9;
+  private heroPos = new THREE.Vector3(0, -1, HERO_Z);
+  private heroH = 3.4;
+  private ms = 1;           // machine scale
+  private machineY = 0;
+  private panel: THREE.Mesh | null = null;
+  private floor!: THREE.Mesh;
+  private tileMats = new Map<string, THREE.Material>();
+  private tileGeo: THREE.BufferGeometry | null = null;
   private size = '';
   private fade!: THREE.Mesh;
   private fadeK = 0;
@@ -202,39 +222,39 @@ export class ShopScene implements GameScene {
     const wall = new THREE.Mesh(this.track(new THREE.PlaneGeometry(40, 20)), this.track(new THREE.MeshBasicMaterial({ map: tex })));
     wall.position.z = -1.2;
     this.scene.add(wall);
-    // a soft floor strip along the bottom
-    const floor = new THREE.Mesh(this.track(new THREE.PlaneGeometry(40, 1.6)), this.mat(0xffe9c8));
-    floor.position.set(0, -3.55, -1.0);
-    this.scene.add(floor);
+    // a soft floor strip along the bottom (placed in layout())
+    this.floor = new THREE.Mesh(this.track(new THREE.PlaneGeometry(40, 4)), this.mat(0xffe9c8));
+    this.scene.add(this.floor);
   }
 
   private buildShelf() {
     const fams = FAMILIES.map((f) => ({ ...f, list: this.items.filter((d) => d.family === f.id) })).filter((f) => f.list.length);
-    const cols = Math.max(1, ...fams.map((f) => f.list.length));
-    const sp = Math.min(1.0, COLS_W / cols);
-    const rowStep = 1.2;
-    const width = cols * sp + 0.5;
-    this.shelfCX = 1.95;
-    const top = 0.85;
-    const panel = new THREE.Mesh(this.track(new RoundedBoxGeometry(width + 0.3, fams.length * rowStep + 0.25, 0.3, 3, 0.12)), this.mat(0xfff0dc, { roughness: 0.9 }));
-    panel.position.set(this.shelfCX, top - (fams.length * rowStep) / 2 + 0.78 - 0.25, -0.2);
-    this.scene.add(panel);
-    const silhouette = this.track(new THREE.MeshBasicMaterial({ color: 0xe0cdef }));
-    this.silhouette = silhouette;
-    fams.forEach((f, r) => {
-      const base = top - r * rowStep;
-      const board = new THREE.Mesh(this.track(new RoundedBoxGeometry(width, 0.16, 0.8, 3, 0.07)), this.mat(new THREE.Color(f.color).getHex(), { roughness: 0.55 }));
-      board.position.set(this.shelfCX, base - 0.08, SHELF_Z);
-      this.scene.add(board);
-      f.list.forEach((def, c) => {
-        const x = this.shelfCX + (c - (f.list.length - 1) / 2) * sp;
-        const slot: Slot = { def, h: fitHeight(def.id, SLOT_H, 0.9), x, y: base, mesh: null as unknown as THREE.Mesh, shake: 0, hidden: false };
+    this.silhouette = this.track(new THREE.MeshBasicMaterial({ color: 0xc9b2e6 }));
+    // one column per family, the family's colour on a soft tile behind each cell
+    fams.forEach((f, c) => {
+      const tint = new THREE.Color(f.color).lerp(new THREE.Color(0xffffff), 0.45);
+      const tileMat = this.mat(tint.getHex(), { roughness: 0.6 });
+      this.tileMats.set(f.id, tileMat);
+      f.list.forEach((def, r) => {
+        const slot: Slot = { def, h: this.slotH, x: 0, y: 0, cx: 0, cy: 0, mesh: null as unknown as THREE.Mesh, tile: null, shake: 0, hidden: false };
+        slot.tile = new THREE.Mesh(this.tileGeoFor(), tileMat);
+        slot.tile.position.z = 0.05;
+        this.scene.add(slot.tile);
         this.slots.push(slot);
+        this.grid.push({ c, r });
         this.refreshSlot(slot);
       });
     });
+    this.cols = fams.length;
+    this.rows = Math.max(1, ...fams.map((f) => f.list.length));
   }
-  private shelfCX = 0;
+  private grid: { c: number; r: number }[] = [];
+  private cols = 4;
+  private rows = 6;
+  private tileGeoFor() {
+    if (!this.tileGeo) this.tileGeo = new RoundedBoxGeometry(1, 1, 0.2, 3, 0.1);
+    return this.tileGeo;
+  }
   private silhouette!: THREE.Material;
 
   /** (Re)build a slot's mesh: the real squishy when she has it, a soft silhouette when not. */
@@ -273,7 +293,7 @@ export class ShopScene implements GameScene {
 
   private buildMachine() {
     const m = this.machine;
-    m.position.set(MACHINE_X + 0.25, 0, 0.3);
+    m.position.z = 0.3;
     this.capGeo = {
       top: this.track(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2)),
       bot: this.track(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)),
@@ -335,7 +355,6 @@ export class ShopScene implements GameScene {
     this.scene.add(this.fade);
     // the soft round cushion a squishy sits on in her hands
     this.pad = new THREE.Mesh(this.track(new THREE.CylinderGeometry(1.5, 1.6, 0.3, 40)), this.mat(0xffb0cf, { roughness: 0.8 }));
-    this.pad.position.set(HERO_POS.x, HERO_POS.y - 0.15, HERO_POS.z - 0.1);
     this.pad.visible = false;
     this.scene.add(this.pad);
   }
@@ -390,41 +409,118 @@ export class ShopScene implements GameScene {
   }
 
   // ------------------------------------------------------------------ layout
+  /** World x / y of a column-px point on the plane at depth z (the camera looks at the middle of the column). */
+  private wx(px: number, z = 0) { return ((px - this.ctx.stage.width / 2) / this.k) * ((D - z) / D); }
+  private wy(py: number, z = 0) { return ((this.ctx.stage.height / 2 - py) / this.k) * ((D - z) / D); }
+
+  /** Everything is placed from the play rect, thumb zone and top band (column px). */
   private layout(force = false) {
-    const { width: w, height: h } = this.ctx.stage;
-    const key = `${w}x${h}`;
+    const stage = this.ctx.stage;
+    const { width: w, height: h } = stage;
+    const key = `${w}x${h}|${stage.safe.top}|${stage.safe.bottom}`;
     if (!force && key === this.size) return;
     this.size = key;
-    const aspect = w / h;
-    this.H = Math.max(6, 11.2 / aspect);
-    this.camera.aspect = aspect;
+    const play = stage.playRect(), thumb = stage.thumbZone(), band = stage.topBand();
+    // a window much shorter than a phone (held sideways) shrinks everything a little
+    const f = (this.f = clamp(h / 740, 0.5, 1));
+    const k = (this.k = K0 * f);
+    this.H = h / k;
+    this.camera.aspect = w / h;
     this.camera.fov = (2 * Math.atan(this.H / 2 / D) * 180) / Math.PI;
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
-    this.k = h / this.H;
-    // the whole shop sits in the middle of wider screens
-    const shift = 0;
-    this.scene.position.x = shift;
-    // the machine's big button sits on its front
-    const p = this.px(this.machine.position.x, -2.0, 1.1);
-    const bw = this.k * 2.3, bh = this.k * 0.95;
-    const st = this.goBtn.style;
-    st.left = `${p.x - bw / 2}px`;
-    st.top = `${p.y - bh / 2}px`;
-    st.width = `${bw}px`;
-    st.height = `${bh}px`;
-    st.fontSize = `${bh * 0.5}px`;
+
+    // --- the shelf: columns = families, rows = the six in each family
+    this.pitchX = Math.min(130, (w - 24) / this.cols);
+    this.cellW = this.pitchX - 12 * f;
+    this.cellH = CELL_H * f;
+    const pitchY = PITCH_Y * f;
+    const total = this.pitchX * this.cols;
+    const left = (w - total) / 2;
+    const shelfTop = play.y + 38 * f;
+    const shelfH = (this.rows - 1) * pitchY + this.cellH;
+    this.slotH = (this.cellH - 2 * f) / k;
+    this.tileGeo?.dispose();
+    this.tileGeo = new RoundedBoxGeometry(this.cellW / k, this.cellH / k, 0.2, 3, Math.min(0.12, this.cellH / k / 4));
+    for (const [i, s] of this.slots.entries()) {
+      const g = this.grid[i];
+      s.cx = left + this.pitchX * (g.c + 0.5);
+      s.cy = shelfTop + this.cellH / 2 + g.r * pitchY;
+      s.x = this.wx(s.cx, SHELF_Z);
+      s.y = this.wy(s.cy + this.slotH * k / 2, SHELF_Z);
+      s.h = fitHeight(s.def.id, this.slotH, (this.cellW * 0.86) / k);
+      if (s.tile) {
+        s.tile.geometry = this.tileGeo;
+        s.tile.position.set(this.wx(s.cx, 0.05), this.wy(s.cy, 0.05), 0.05);
+      }
+      if (s.mesh && !this.hero?.slot) s.mesh.position.set(s.x, s.y, SHELF_Z);
+    }
+    this.panel?.geometry.dispose();
+    if (!this.panel) {
+      this.panel = new THREE.Mesh(undefined, this.mat(0xfff0dc, { roughness: 0.9 }));
+      this.scene.add(this.panel);
+    }
+    this.panel.geometry = new RoundedBoxGeometry((total - 2) / k, (shelfH + 16 * f) / k, 0.2, 3, 0.16);
+    this.panel.position.set(this.wx(w / 2, -0.2), this.wy(shelfTop + shelfH / 2, -0.2), -0.2);
+
+    // --- the machine: below the shelf, its foot on the floor at the bottom of the screen
+    const bottomPx = h - stage.safe.bottom - 4;
+    const topPx = shelfTop + shelfH + 14 * f;
+    const zf = D / (D - 0.3);
+    this.ms = clamp((bottomPx - topPx) / (4.01 * k * zf), 0.3, 1.3);
+    const m = this.machine;
+    m.scale.setScalar(this.ms);
+    m.position.x = this.wx(w / 2, 0.3);
+    this.machineY = this.wy(bottomPx, 0.3) + 3.05 * this.ms;
+    m.position.y = this.machineY;
+    this.floor.position.set(0, this.wy(bottomPx - 18 * f, -1) - 2, -1);
+    // its big button sits on the front, and always inside the thumb zone
+    const p = this.px(m.position.x, this.machineY - 2.0 * this.ms, 1.1);
+    const bw = Math.min(170, Math.max(130, 2.3 * this.ms * k)), bh = BTN_H;
+    const by = clamp(p.y - bh / 2, thumb.y + 4, thumb.y + thumb.h - bh - 4);
+    this.place(this.goBtn, w / 2 - bw / 2, by, bw, bh);
+    this.goBtn.style.fontSize = '32px';
+
+    // --- the squishy in her hands: in the middle of the play rect, about 230 px tall
+    const heroPx = Math.min(240, play.h * 0.55);
+    const zh = D / (D - HERO_Z);
+    this.heroH = heroPx / (k * zh);
+    const midY = play.y + play.h / 2;
+    this.heroPos.set(this.wx(w / 2, HERO_Z), this.wy(midY + heroPx / 2, HERO_Z), HERO_Z);
+    this.pad.position.set(this.heroPos.x, this.heroPos.y - 0.15, HERO_Z - 0.1);
+    this.pad.scale.setScalar(1);
+    this.padBase = Math.min(1, (w - 40) / (3.2 * k * zh));
+
+    // --- buttons and cards
+    const lw = Math.min(124, w * 0.3);
+    this.place(this.leaveBtn, w - 12 - stage.safe.right - lw, band.y + (band.h - 56) / 2, lw, 56);
+    const dw = 200;
+    this.place(this.doneBtn, w / 2 - dw / 2, thumb.y + thumb.h - BTN_H - 24, dw, BTN_H);
+    this.place(this.countEl.parentElement!, w / 2 - 70, play.y + 2 * f, 140, 32 * f);
+    const bst = this.bannerEl.style;
+    bst.top = `${play.y + 6}px`;
+    bst.maxWidth = `${w - 24}px`;
+  }
+  private padBase = 1;
+
+  private place(el: HTMLElement, x: number, y: number, w: number, h: number) {
+    const st = el.style;
+    st.left = `${x}px`;
+    st.top = `${y}px`;
+    st.width = `${w}px`;
+    st.height = `${h}px`;
   }
 
-  /** World point -> game px (landscape, even when the phone is upright). */
+  /** World point -> column px. */
   private px(x: number, y: number, z = 0) {
     this.proj.set(x, y, z).project(this.camera);
     return { x: ((this.proj.x + 1) / 2) * this.ctx.stage.width, y: ((1 - this.proj.y) / 2) * this.ctx.stage.height };
   }
 
-  /** Game px -> client px (what a real pointer needs). */
-  private client(g: { x: number; y: number }) {
-    return this.ctx.stage.rotated ? { x: window.innerWidth - g.y, y: g.x } : { x: g.x, y: g.y };
+  /** A little burst where she touched (so every touch shows something). */
+  private tapFx(x: number, y: number) {
+    this.sparkle(new THREE.Vector3(this.wx(x, 1.5), this.wy(y, 1.5), 1.5), 7, 2.2);
+    audio.pop(0.8, 0.12);
   }
 
   // ------------------------------------------------------------------ input
@@ -434,12 +530,13 @@ export class ShopScene implements GameScene {
     up: (id) => this.up(id),
   };
 
+  /** The shelf cell under a point (the whole shelf block counts, so a touch between cells still picks the nearest). */
   private slotAt(x: number, y: number) {
     let best: Slot | null = null, bd = 1e9;
+    const py = PITCH_Y * this.f;
     for (const s of this.slots) {
-      const c = this.px(s.x, s.y + SLOT_H / 2, SHELF_Z);
-      const dx = Math.abs(x - c.x), dy = Math.abs(y - c.y);
-      if (dx < this.k * 0.52 && dy < this.k * 0.66 && dx + dy < bd) { best = s; bd = dx + dy; }
+      const dx = Math.abs(x - s.cx), dy = Math.abs(y - s.cy);
+      if (dx < this.pitchX / 2 && dy < py / 2 && dx + dy < bd) { best = s; bd = dx + dy; }
     }
     return best;
   }
@@ -453,8 +550,9 @@ export class ShopScene implements GameScene {
         else { s.shake = 1; audio.pop(0.7, 0.12); }
         return;
       }
-      const m = this.px(this.machine.position.x, -0.9, 0.3);
-      if (Math.abs(x - m.x) < this.k * 1.5 && Math.abs(y - m.y) < this.k * 2) this.pressGo();
+      const m = this.px(this.machine.position.x, this.machineY - 1.0 * this.ms, 0.3);
+      if (Math.abs(x - m.x) < this.k * 1.5 * this.ms && Math.abs(y - m.y) < this.k * 2.1 * this.ms) this.pressGo();
+      else this.tapFx(x, y);
       return;
     }
     const h = this.hero;
@@ -462,14 +560,14 @@ export class ShopScene implements GameScene {
       h.pointer = id;
       h.held = true;
       h.holdT = 0;
-      h.lean = clamp((x - this.px(HERO_POS.x, 0, HERO_POS.z).x) / (this.k * 2), -1, 1);
+      h.lean = clamp((x - this.px(this.heroPos.x, 0, HERO_Z).x) / (this.k * 2), -1, 1);
       audio.pop(0.75, 0.16);
-    }
+    } else if (this.mode !== 'hero') this.tapFx(x, y);
   }
 
   private move(id: number, x: number) {
     const h = this.hero;
-    if (h && h.pointer === id && h.held) h.lean = clamp((x - this.px(HERO_POS.x, 0, HERO_POS.z).x) / (this.k * 2), -1, 1);
+    if (h && h.pointer === id && h.held) h.lean = clamp((x - this.px(this.heroPos.x, 0, HERO_Z).x) / (this.k * 2), -1, 1);
   }
 
   private up(id: number) {
@@ -527,7 +625,7 @@ export class ShopScene implements GameScene {
   private startCapsule() {
     const pair = PAIRS[Math.floor(this.rng() * PAIRS.length)];
     const cm = this.capsuleMeshes(pair, 0.5);
-    cm.g.position.set(this.machine.position.x, -0.2, 2.6);
+    cm.g.position.set(this.machine.position.x, this.machineY - 0.95 * this.ms, 2.6);
     cm.g.scale.setScalar(0.2);
     this.scene.add(cm.g);
     this.capsule = cm;
@@ -572,9 +670,9 @@ export class ShopScene implements GameScene {
     mesh.scale.setScalar(fromH);
     mesh.position.copy(from);
     this.scene.add(mesh);
-    const hh = fitHeight(id, HERO_H, 3.6);
+    const hh = fitHeight(id, this.heroH, ((this.ctx.stage.width - 48) / (this.k * (D / (D - HERO_Z)))) / 1.45);
     this.hero = {
-      slot, h: hh, id, mesh, t: 0, from: from.clone(), fromH, to: HERO_POS.clone(), toH: hh,
+      slot, h: hh, id, mesh, t: 0, from: from.clone(), fromH, to: this.heroPos.clone(), toH: hh,
       sy: new Spring(1, 2.6, 0.17), held: false, holdT: 0, lean: 0, pointer: null, depth: 1, squeezes: 0,
     };
     this.setMode('in');
@@ -665,7 +763,7 @@ export class ShopScene implements GameScene {
     const padTarget = this.hero && this.mode !== 'out' ? 1 : 0;
     this.padK += (padTarget - this.padK) * damp(12, dt);
     this.pad.visible = this.padK > 0.02;
-    this.pad.scale.set(this.padK, this.padK, this.padK);
+    this.pad.scale.setScalar(this.padK * this.padBase);
 
     if (this.mode === 'rattle' && this.modeT >= RATTLE_T) this.startCapsule();
     if (this.mode === 'capsule') this.updateCapsule();
@@ -688,7 +786,7 @@ export class ShopScene implements GameScene {
     this.shake += ((rattling ? 1 : 0) - this.shake) * damp(14, dt);
     const m = this.machine;
     m.rotation.z = Math.sin(this.time * 46) * 0.035 * this.shake;
-    m.position.y = Math.abs(Math.sin(this.time * 31)) * 0.05 * this.shake;
+    m.position.y = this.machineY + Math.abs(Math.sin(this.time * 31)) * 0.05 * this.shake;
     for (const p of this.pile) {
       const j = 0.02 + 0.2 * this.shake;
       p.g.position.set(
@@ -715,8 +813,8 @@ export class ShopScene implements GameScene {
     const c = this.capsule!;
     const p = clamp(this.modeT / CAPSULE_T);
     const e = inOut(p);
-    const from = new THREE.Vector3(this.machine.position.x, -0.2, 2.6);
-    c.g.position.lerpVectors(from, new THREE.Vector3(HERO_POS.x, 0.1, 2.6), e);
+    const from = new THREE.Vector3(this.machine.position.x, this.machineY - 0.95 * this.ms, 2.6);
+    c.g.position.lerpVectors(from, new THREE.Vector3(this.heroPos.x, this.heroPos.y + this.heroH * 0.5, 2.6), e);
     c.g.position.y += Math.sin(Math.PI * p) * 1.1;
     c.g.scale.setScalar(lerp(0.2, 0.62, e));
     c.g.rotation.z = p * 9;
@@ -760,7 +858,7 @@ export class ShopScene implements GameScene {
     const lean = h.held ? h.lean * 0.12 * (1 - sy) * 4 : Math.sin(this.time * 14) * 0.02 * Math.abs(1 - sy) * 4;
     h.mesh.rotation.z += (lean - h.mesh.rotation.z) * damp(18, dt);
     h.mesh.rotation.y = -0.25 + (sx - 1) * 0.0;
-    h.mesh.position.copy(HERO_POS);
+    h.mesh.position.copy(this.heroPos);
   }
 
   private finishOut() {
@@ -831,23 +929,44 @@ export class ShopScene implements GameScene {
   }
 
   private hooks() {
+    const stage = this.ctx.stage;
     const hit = (name: string, id?: string) => {
       if (name === 'slot') {
         const s = this.slots.find((q) => q.def.id === id);
-        return s ? this.client(this.px(s.x, s.y + SLOT_H / 2, SHELF_Z)) : null;
+        return s ? stage.toClient(s.cx, s.cy) : null;
       }
-      if (name === 'hero') return this.client(this.px(HERO_POS.x, HERO_POS.y + HERO_H / 2, HERO_POS.z));
+      if (name === 'hero') {
+        const c = this.px(this.heroPos.x, this.heroPos.y + this.heroH / 2, HERO_Z);
+        return stage.toClient(c.x, c.y);
+      }
       const el = name === 'go' ? this.goBtn : name === 'done' ? this.doneBtn : name === 'leave' ? this.leaveBtn : null;
       if (!el) return null;
       const r = el.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     };
+    /** A DOM element's box in column px. */
+    const box = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left - stage.left, y: r.top - stage.top, w: r.width, h: r.height };
+    };
     return {
       scene: this,
       /** Client coordinates of 'go' | 'done' | 'leave' | 'hero' | 'slot' (with an id). */
       at: hit,
-      /** Hit areas in game px (to check nothing is tiny). */
-      slotSize: () => ({ w: this.k * 1.04, h: this.k * 1.32 }),
+      /** One shelf cell's tap box in column px. */
+      slotSize: () => ({ w: this.cellW, h: this.cellH }),
+      /** Every tap box in column px: the 24 shelf cells, the buttons, the count card, the banner, the hero. */
+      boxes: () => ({
+        slots: this.slots.map((s) => ({ name: `shelf ${s.def.id}`, id: s.def.id, x: s.cx - this.cellW / 2, y: s.cy - this.cellH / 2, w: this.cellW, h: this.cellH })),
+        go: box(this.goBtn), leave: box(this.leaveBtn), done: box(this.doneBtn), count: box(this.countEl.parentElement!), banner: box(this.bannerEl),
+        hero: this.hero ? (() => {
+          const hh = this.hero!.mesh.scale.y, ww = this.hero!.mesh.scale.x;
+          const c = this.px(this.heroPos.x, this.heroPos.y + hh / 2, HERO_Z), k = this.k * (D / (D - HERO_Z));
+          const g = squishyGeometry(this.hero!.id);
+          const gw = (g.boundingBox!.max.x - g.boundingBox!.min.x) * ww * k;
+          return { x: c.x - gw / 2, y: c.y - (hh * k) / 2, w: gw, h: hh * k };
+        })() : null,
+      }),
       /** Test only: seed the machine, make owned squishies, go to the next day, give bubbles. */
       seed: (n: number) => { this.rng = seeded(n); },
       own: (ids: string[]) => {

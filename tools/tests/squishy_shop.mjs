@@ -1,11 +1,14 @@
 // Tests for the place `squishy_shop` (docs/places/squishy_shop.md), in headless Chromium. Exit code 1 on any failure.
 //   npx vite build --outDir <dir> --emptyOutDir && node tools/tests/squishy_shop.mjs --dist <dir> [--shots <dir>]
 // a: the pure rules: 60 days of one free go a day (with the trade-in) always finish all 24
-// b: landscape, real pointer events: shop on entry, the free go, reveal, squeeze (squash then spring back),
+// b: 390x844 phone, real pointer events: shop on entry, the free go, reveal, squeeze (squash then spring back),
 //    put on the shelf, a second go the same day is not free (bubbles pay), tapping shelf squishies, leave + save
-// c: the same core flow on an upright phone (the game turns itself)
+// c: 600x800 (widest column): layout checks (docs/PORTRAIT.md section 4) and the core flow
+// d: 844x390 sideways: the column is centred and a tap on the machine still works
+// every layout check: shelf cells, buttons, hero and count card inside their zones, >= 56 px, not under the HUD
 import fs from 'node:fs';
 import { launch, openGame, realErrors, serveDist } from '../lib.mjs';
+import { PHONE, SIDEWAYS, WIDE, assertReachable, layout } from '../layout.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
@@ -40,8 +43,8 @@ const tickUntil = (page, mode, maxS = 8) => page.evaluate(async ([mode, maxS]) =
 const at = (page, name, id) => page.evaluate(([n, i]) => __squishy_shop.at(n, i), [name, id]);
 const click = async (page, name, id) => { const p = await at(page, name, id); await page.mouse.click(p.x, p.y); return p; };
 
-async function open({ upright = false, scale = 2 } = {}) {
-  const size = upright ? { width: 390, height: 844, scale } : { scale };
+async function open({ vp = PHONE, scale = vp.scale ?? 2 } = {}) {
+  const size = { width: vp.width, height: vp.height, scale };
   const g = await openGame(browser, srv.url, { query: `place=squishy_shop&nosave=1&scale=${scale}`, ...size });
   await g.page.evaluate(() => { __lt.setManual(true); __lt.press('play'); __lt.tick(0.3, false); });
   await g.page.evaluate(async () => { for (let i = 0; i < 40 && !window.__squishy_shop; i++) { __lt.tick(1 / 30, false); await new Promise((r) => setTimeout(r, 10)); } });
@@ -84,6 +87,64 @@ async function letGo(page) {
   });
 }
 
+
+const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const bx = (b, name) => ({ ...b, name });
+const px = (b) => `${b.w.toFixed(0)}x${b.h.toFixed(0)} at ${b.x.toFixed(0)},${b.y.toFixed(0)}`;
+const inRect = (b, r) => b.x >= r.x - 0.5 && b.y >= r.y - 0.5 && b.x + b.w <= r.x + r.w + 0.5 && b.y + b.h <= r.y + r.h + 0.5;
+
+/** The portrait rules for the shop in its resting state (shelf + machine + Bye + count card). */
+async function layoutChecks(page, label) {
+  const lay = await layout(page);
+  const bxs = await page.evaluate(() => __squishy_shop.boxes());
+  const hud = Object.entries(lay.hud).map(([k, b]) => bx(b, 'hud ' + k));
+  const problems = [];
+  const r1 = await assertReachable(page, bxs.slots, label + ' shelf', { throws: false });
+  problems.push(...r1.problems);
+  const r2 = await assertReachable(page, [bx(bxs.go, 'machine button')], label + ' go', { throws: false, button: true, el: '.pl-squishy_shop-go' });
+  problems.push(...r2.problems);
+  // Bye: in the top band, 56 px, not on the HUD pills
+  const leave = bxs.leave;
+  if (!inRect(leave, lay.topBand)) problems.push(`Bye ${px(leave)} is not inside the top band ${JSON.stringify(lay.topBand)}`);
+  if (Math.min(leave.w, leave.h) < 56) problems.push(`Bye ${px(leave)} is under 56 px`);
+  const lc = lay.column;
+  const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.pl-squishy_shop-leave') ? 'ok' : (document.elementFromPoint(x, y)?.className ?? 'nothing'), [leave.x + leave.w / 2 + lc.x, leave.y + leave.h / 2 + lc.y]);
+  if (hit !== 'ok') problems.push(`Bye is covered by ${hit}`);
+  // the count card sits in the play rect
+  if (!inRect(bxs.count, lay.playRect)) problems.push(`count card ${px(bxs.count)} is not in the play rect`);
+  // nothing under the HUD, no two controls on each other, 12 px between the cells
+  for (const [n, b] of [['Bye', leave], ['machine button', bxs.go], ['count card', bxs.count], ...bxs.slots.map((s) => [s.name, s])])
+    for (const h of hud) if (overlap(b, h)) problems.push(`${n} ${px(b)} overlaps ${h.name} ${px(h)}`);
+  for (const [i, a] of bxs.slots.entries())
+    for (const b of bxs.slots.slice(i + 1)) {
+      if (overlap({ x: a.x - 5.5, y: a.y - 5.5, w: a.w + 11, h: a.h + 11 }, b)) problems.push(`${a.name} and ${b.name} are less than 11 px apart`);
+    }
+  if (overlap(leave, bxs.go)) problems.push('Bye overlaps the machine button');
+  const lastRow = Math.max(...bxs.slots.map((s) => s.y + s.h));
+  if (bxs.go.y < lastRow - 20) problems.push(`machine button (top ${bxs.go.y.toFixed(0)}) sits on the shelf (bottom ${lastRow.toFixed(0)})`);
+  return { problems, bxs, lay };
+}
+
+/** Hero state: the squishy in her hands is inside the play rect, about 200+ px, nothing on it. */
+async function heroChecks(page, label, minPx = 190) {
+  const lay = await layout(page);
+  const bxs = await page.evaluate(() => __squishy_shop.boxes());
+  const problems = [];
+  const hero = bxs.hero;
+  if (!hero) return { problems: [label + ': no hero'], bxs };
+  if (!inRect(hero, lay.playRect)) problems.push(`hero ${px(hero)} is not inside the play rect ${JSON.stringify(lay.playRect)}`);
+  if (hero.h < minPx) problems.push(`hero ${px(hero)} is under ${minPx} px tall`);
+  const done = bxs.done;
+  if (Math.min(done.w, done.h) < 64 || !inRect(done, lay.thumbZone)) problems.push(`Done ${px(done)} is not a 64 px button inside the thumb zone`);
+  if (bxs.banner && !(bxs.banner.w === 0) && !inRect(bxs.banner, lay.playRect)) problems.push(`banner ${px(bxs.banner)} is not inside the play rect`);
+  for (const h of Object.entries(lay.hud)) if (overlap(bxs.banner, h[1]) || overlap(done, h[1])) problems.push(`banner or Done overlaps hud ${h[0]}`);
+  const rr = await assertReachable(page, [bx(done, 'Done')], label + ' done', { throws: false, button: true, el: '.pl-squishy_shop-done' });
+  problems.push(...rr.problems);
+  const r = await assertReachable(page, [bx({ x: hero.x, y: hero.y, w: hero.w, h: hero.h }, 'hero')], label + ' hero', { throws: false });
+  problems.push(...r.problems);
+  return { problems, bxs };
+}
+
 // ------------------------------------------------------------------ (a) the rules over 60 days
 {
   const { page, log } = await open({ scale: 1 });
@@ -103,13 +164,13 @@ async function letGo(page) {
     s0.mode === 'shop' && s0.total === 24 && s0.owned === 0 && s0.freeToday && s0.shelf.every((q) => q.silhouette),
     `mode ${s0.mode}, total ${s0.total}, owned ${s0.owned}, free ${s0.freeToday}`);
   const sz = await page.evaluate(() => __squishy_shop.slotSize());
-  const goBox = await page.evaluate(() => document.querySelector('.pl-squishy_shop-go').getBoundingClientRect().toJSON());
-  const leaveBox = await page.evaluate(() => document.querySelector('.pl-squishy_shop-leave').getBoundingClientRect().toJSON());
-  const pills = await page.evaluate(() => document.querySelector('.counters').getBoundingClientRect().toJSON());
-  check('(b) big tap targets: shelf slots >= 60 px, buttons >= 60 px tall, nothing under the top-left pills',
-    sz.w >= 60 && sz.h >= 60 && goBox.height >= 60 && leaveBox.height >= 50 && goBox.width >= 120
-      && !(goBox.left < pills.right && goBox.top < pills.bottom) && !(leaveBox.left < pills.right),
-    `slot ${sz.w.toFixed(0)}x${sz.h.toFixed(0)}, go ${goBox.width.toFixed(0)}x${goBox.height.toFixed(0)}, leave h ${leaveBox.height.toFixed(0)}`);
+  const L = await layoutChecks(page, '(b)');
+  check('(b) portrait layout at 390x844: all 24 shelf cells, the machine button, Bye and the count card are reachable, >= 56 px, in their zones, and nothing is under the HUD pills',
+    L.problems.length === 0 && sz.w >= 56 && sz.h >= 56, `cell ${sz.w.toFixed(0)}x${sz.h.toFixed(0)}, go ${px(L.bxs.go)}, bye ${px(L.bxs.leave)}; ${L.problems.slice(0, 3).join(' | ')}`);
+  const lowest = Math.max(...L.bxs.slots.map((q) => q.y + q.h)), highest = Math.min(...L.bxs.slots.map((q) => q.y));
+  check('(b) the screen is used: the shelf fills the upper play rect, the machine the lower part (no empty thirds)',
+    highest < L.lay.playRect.y + 60 && lowest > L.lay.playRect.y + L.lay.playRect.h * 0.8 && L.bxs.go.y > lowest - 20,
+    `shelf ${highest.toFixed(0)}..${lowest.toFixed(0)}, play rect ${JSON.stringify(L.lay.playRect)}`);
 
   // the free go by a real tap
   const { s1, r, s2 } = await takeGo(page);
@@ -118,10 +179,15 @@ async function letGo(page) {
     `mode ${s1.mode} -> ${r.mode} after ${r.t.toFixed(1)} s, got ${s2.hero?.id} (${s2.lastGo?.reason}), banner "${s2.banner}"`);
   await tick(page, 0.15);
   await shot(page, 'machine-reveal');
+  const H1 = await heroChecks(page, '(b)');
+  check('(b) the reveal: the new squishy is big (>= 190 px), inside the play rect, with Done in the thumb zone and the banner clear of the HUD', H1.problems.length === 0, `hero ${H1.bxs.hero ? px(H1.bxs.hero) : '-'}; ${H1.problems.slice(0, 3).join(' | ')}`);
 
   // squeeze: press and hold squashes, release springs back with a wobble
   const sq = await squeeze(page);
   await shot(page, 'mid-squeeze');
+  const H2 = await page.evaluate(() => __squishy_shop.boxes().hero);
+  const lay2 = await layout(page);
+  check('(b) while squished the squishy stays inside the play rect (bulging sideways, still on screen)', H2.x >= 0 && H2.x + H2.w <= lay2.width && H2.y >= lay2.playRect.y && H2.y + H2.h <= lay2.playRect.y + lay2.playRect.h, px(H2));
   check('(b) press and hold squashes the squishy (and it bulges sideways)', sq.early.held && sq.held.sy < 0.65 && sq.held.sx > 1.12 && sq.held.sy < sq.early.sy + 0.01,
     `sy ${sq.early.sy} -> ${sq.held.sy} (deeper while held), sx ${sq.held.sx}`);
   const rel = await letGo(page);
@@ -201,31 +267,44 @@ async function letGo(page) {
   await page.close();
 }
 
-// ------------------------------------------------------------------ (c) upright phone
-{
-  const { page, log } = await open({ upright: true });
+// ------------------------------------------------------------------ (c) widest column, (d) sideways
+for (const [tag, vp] of [['c', WIDE], ['d', SIDEWAYS]]) {
+  const { page, log } = await open({ vp, scale: tag === 'c' ? 2 : 1 });
+  const name = tag === 'c' ? '600x800' : '844x390 sideways';
+  await shot(page, `${tag}-${tag === 'c' ? 'wide' : 'sideways'}-arriving`);
   const s0 = await st(page);
-  await shot(page, 'upright-shop');
+  const lay = await layout(page);
+  if (tag === 'c') {
+    const L = await layoutChecks(page, '(c)');
+    check(`(c) ${name}: shelf cells, machine button, Bye, count card reachable and clear of the HUD`, L.problems.length === 0, L.problems.slice(0, 3).join(' | '));
+  } else {
+    check(`(d) ${name}: the column is centred (plain sides) and the shop is up`, lay.column.x > 100 && Math.abs(lay.column.x * 2 + lay.width - 844) <= 2 && s0.mode === 'shop', `column x ${lay.column.x}, width ${lay.width}`);
+  }
   const { s1, r, s2 } = await takeGo(page);
-  check('(c) upright phone: the free go by a real tap works', s0.rotated && r.mode === 'hero' && s2.owned === 1 && s1.mode === 'rattle', `rotated ${s0.rotated}, mode ${r.mode}`);
+  check(`(${tag}) ${name}: the free go by a real tap works (a tap on the machine button lands when the column is centred)`, r.mode === 'hero' && s2.owned === 1 && s1.mode === 'rattle', `mode ${r.mode}`);
+  await tick(page, 0.2);
+  if (tag === 'c') {
+    const H = await heroChecks(page, '(c)');
+    check(`(c) ${name}: the reveal is big (>= 190 px) and inside the play rect`, H.problems.length === 0, `${H.bxs.hero ? px(H.bxs.hero) : '-'}; ${H.problems.slice(0, 3).join(' | ')}`);
+  }
   const sq = await squeeze(page);
-  await shot(page, 'upright-squeeze');
+  await shot(page, `${tag}-${tag === 'c' ? 'wide' : 'sideways'}-squeeze`);
   const rel = await letGo(page);
-  check('(c) upright phone: squash then spring back to rest', sq.held.sy < 0.65 && rel.max > 1.08 && Math.abs(rel.final - 1) < 0.02, `held ${sq.held.sy}, overshoot ${rel.max.toFixed(2)}, final ${rel.final}`);
+  check(`(${tag}) ${name}: squash then spring back to rest`, sq.held.sy < 0.65 && rel.max > 1.08 && Math.abs(rel.final - 1) < 0.02, `held ${sq.held.sy}, overshoot ${rel.max.toFixed(2)}, final ${rel.final}`);
   await click(page, 'done');
   await tickUntil(page, 'shop');
   const id = s2.hero.id;
   await click(page, 'slot', id);
   const pick = await tickUntil(page, 'hero');
-  check('(c) upright phone: tapping the squishy on the shelf picks it up', pick.mode === 'hero' && (await st(page)).hero.id === id);
+  check(`(${tag}) ${name}: tapping the squishy on the shelf picks it up`, pick.mode === 'hero' && (await st(page)).hero.id === id);
   await click(page, 'done');
   await tickUntil(page, 'shop');
   await click(page, 'leave');
   await tick(page, 0.5);
   const left = await page.evaluate(() => window.__placeLeft ?? []);
-  check('(c) upright phone: leaving works', left.length === 1 && left[0].stars === 1, JSON.stringify(left));
+  check(`(${tag}) ${name}: leaving works`, left.length === 1 && left[0].stars === 1, JSON.stringify(left));
   const errs = errorsOf(log);
-  check('(c) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
+  check(`(${tag}) no console errors`, errs.length === 0, errs.slice(0, 3).join(' | '));
   await page.close();
 }
 

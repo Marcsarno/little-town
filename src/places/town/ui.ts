@@ -1,6 +1,8 @@
-// The town's own buttons, inside #game (turned with the game on an upright phone): the car picker
-// (three big pictures), the "where to?" row of place pictures and the horn. Buttons act on
-// pointerdown (fast for small hands) and never reach the joystick.
+// The town's own buttons, inside #game (the portrait column, docs/PORTRAIT.md): the car picker (a
+// stack of three wide cards in the play rect), the "where to?" button in the thumb zone (bottom-left)
+// that opens a sheet of place buttons in the play rect, the horn and the big context button
+// (bottom-right, thumb zone). Buttons act on pointerdown (fast for small hands) and never reach the
+// joystick.
 import './style.css';
 import { CAR_IDS, CAR_NAMES, type CarId } from './cars';
 import { lookOf } from './look';
@@ -12,6 +14,7 @@ export class TownUi {
   readonly root = document.createElement('div');
   private picker: HTMLDivElement;
   private where: HTMLDivElement;
+  private whereBtn: HTMLButtonElement;
   private horn: HTMLButtonElement;
   private action: HTMLButtonElement;
   /** id of the big action button ('goin', 'backcar') or null when hidden */
@@ -19,14 +22,18 @@ export class TownUi {
   private handlers: { pick?: (id: CarId) => void; where?: (id: string | null) => void; horn?: () => void; action?: (id: string) => void } = {};
   selected: string | null = null;
 
-  constructor(container: HTMLElement, places: PlaceSpot[]) {
+  constructor(private container: HTMLElement, places: PlaceSpot[]) {
     const r = this.root;
     r.className = 'pl-town';
     r.innerHTML = `
-      <div class="pl-town-where" hidden>${places.map((p) => {
-        const l = lookOf(p.id, p.name);
-        return `<button data-where="${p.id}" style="--c:${l.color}" aria-label="${p.name}"><i>${l.icon}</i></button>`;
-      }).join('')}</div>
+      <div class="pl-town-where" hidden>
+        <h3>Where to?</h3>
+        <div class="pl-town-places">${places.map((p) => {
+          const l = lookOf(p.id, p.name);
+          return `<button data-where="${p.id}" style="--c:${l.color}"><i>${l.icon}</i><span>${p.name}</span></button>`;
+        }).join('')}</div>
+      </div>
+      <button class="pl-town-wherebtn" hidden aria-label="Where to?"><i>📍</i></button>
       <button class="pl-town-action" hidden></button>
       <button class="pl-town-horn" hidden aria-label="Horn">${HORN}</button>
       <div class="pl-town-picker" hidden>
@@ -38,6 +45,7 @@ export class TownUi {
     container.insertBefore(r, hud);
     this.picker = r.querySelector('.pl-town-picker')!;
     this.where = r.querySelector('.pl-town-where')!;
+    this.whereBtn = r.querySelector('.pl-town-wherebtn')!;
     this.horn = r.querySelector('.pl-town-horn')!;
     this.action = r.querySelector('.pl-town-action')!;
     const tap = (el: Element, f: () => void) => el.addEventListener('pointerdown', (e) => {
@@ -46,7 +54,8 @@ export class TownUi {
       f();
     });
     for (const b of r.querySelectorAll<HTMLButtonElement>('[data-car]')) tap(b, () => this.handlers.pick?.(b.dataset.car as CarId));
-    for (const b of r.querySelectorAll<HTMLButtonElement>('[data-where]')) tap(b, () => this.toggleWhere(b.dataset.where!));
+    for (const b of r.querySelectorAll<HTMLButtonElement>('[data-where]')) tap(b, () => { this.toggleWhere(b.dataset.where!); this.openWhere(false); });
+    tap(this.whereBtn, () => this.openWhere(this.where.hidden));
     tap(this.horn, () => this.handlers.horn?.());
     tap(this.action, () => this.press(this.actionId ?? ''));
   }
@@ -59,6 +68,10 @@ export class TownUi {
   toggleWhere(id: string | null) {
     this.selected = id === null || this.selected === id ? null : id;
     for (const b of this.where.querySelectorAll<HTMLButtonElement>('[data-where]')) b.classList.toggle('on', b.dataset.where === this.selected);
+    const look = this.selected ? lookOf(this.selected) : null;
+    this.whereBtn.querySelector('i')!.textContent = look?.icon ?? '📍';
+    this.whereBtn.classList.toggle('on', !!look);
+    if (look) this.whereBtn.style.setProperty('--c', look.color);
     this.handlers.where?.(this.selected);
   }
 
@@ -77,10 +90,20 @@ export class TownUi {
     return !this.picker.hidden;
   }
 
-  /** Driving controls on (horn, where-to row) or off (picker open, out of the car). */
+  /** The sheet of places (in the play rect). */
+  openWhere(on: boolean) {
+    this.where.hidden = !on || this.whereBtn.hidden;
+    this.whereBtn.classList.toggle('open', !this.where.hidden);
+  }
+  get whereOpen() {
+    return !this.where.hidden;
+  }
+
+  /** Driving controls on (horn, where-to button) or off (picker open, out of the car). */
   setDriving(on: boolean) {
     this.horn.hidden = !on;
-    this.where.hidden = !on;
+    this.whereBtn.hidden = !on;
+    if (!on) this.openWhere(false);
   }
   get driving() {
     return !this.horn.hidden;
@@ -103,10 +126,42 @@ export class TownUi {
     return true;
   }
 
-  /** Centre of the big button in game px. */
+  /** A button's box in column px (what the layout checks need). */
+  boxOf(el: Element | null) {
+    if (!el) return null;
+    const b = el.getBoundingClientRect(), c = this.container.getBoundingClientRect();
+    return { x: b.left - c.left, y: b.top - c.top, w: b.width, h: b.height };
+  }
+  private centre(el: Element | null) {
+    const b = this.boxOf(el);
+    return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : null;
+  }
+
+  /** The big button's box / centre in column px. */
+  actionBox() {
+    return this.boxOf(this.action);
+  }
   actionAt() {
-    const b = this.action;
-    return { x: b.offsetLeft + b.offsetWidth / 2, y: b.offsetTop + b.offsetHeight / 2 };
+    return this.centre(this.action)!;
+  }
+  hornBox() {
+    return this.boxOf(this.horn);
+  }
+  whereBox() {
+    return this.boxOf(this.whereBtn);
+  }
+  /** The place buttons of the open sheet (box per id), column px. */
+  placeBoxes() {
+    return [...this.root.querySelectorAll<HTMLElement>('[data-where]')].map((b) => ({ id: b.dataset.where!, ...this.boxOf(b)! }));
+  }
+  /** Every visible button, for the layout tests: name + box in column px. */
+  visibleButtons() {
+    const out: { name: string; play: boolean; x: number; y: number; w: number; h: number }[] = [];
+    for (const b of this.root.querySelectorAll<HTMLElement>('button')) {
+      if (b.offsetParent === null) continue;
+      out.push({ name: b.dataset.car || b.dataset.where || b.className.replace('pl-town-', '') || 'button', play: !!b.closest('.pl-town-where, .pl-town-picker'), ...this.boxOf(b)! });
+    }
+    return out;
   }
 
   honk() {
@@ -115,15 +170,12 @@ export class TownUi {
     this.horn.classList.add('beep');
   }
 
-  /** Centre of a picker card in game px (tests tap it with a real pointer). */
+  /** A picker card's box / centre in column px (tests tap it with a real pointer). */
+  cardBox(id: CarId) {
+    return this.boxOf(this.root.querySelector(`[data-car="${id}"]`));
+  }
   cardAt(id: CarId) {
-    const b = this.root.querySelector<HTMLButtonElement>(`[data-car="${id}"]`)!;
-    let x = b.offsetWidth / 2, y = b.offsetHeight / 2;
-    for (let el: HTMLElement | null = b; el && el !== this.root.parentElement; el = el.offsetParent as HTMLElement | null) {
-      x += el.offsetLeft;
-      y += el.offsetTop;
-    }
-    return { x, y };
+    return this.centre(this.root.querySelector(`[data-car="${id}"]`))!;
   }
 
   dispose() {
