@@ -158,6 +158,8 @@ export interface Activity {
    * the edge; false when the activity frames her itself or keeps her out of the picture.
    */
   girlInFrame?: boolean;
+  /** Baxter takes part (bath, fetch); otherwise he lies down out of the picture while it lasts. */
+  dog?: boolean;
   /** Things besides a target that may sit in front of it (its own prop: the bubbles on Baxter). */
   props?(c: ActivityCtx): THREE.Object3D[];
   parts(): PartSpec[];

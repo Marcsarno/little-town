@@ -419,8 +419,9 @@ async function fingerRun(page, id, size) {
       // in plain view: nothing solid (the house, Arianna, Baxter, other parts) between the camera
       // and any target (rays to the middle of each target's box and four points round it)
       for (const o of t.occlusion ?? []) if (!o.ok) problems.push(`${label}: ${o.name} is hidden behind ${o.blockers.join(', ')}`);
-      // Arianna is a whole figure in the picture or not in it at all (never cut by the edge)
-      if (t.girl && t.girl.inside > 0.03 && t.girl.inside < 0.97) girlCut.push(`${label}: Arianna is cut by the edge (${Math.round(t.girl.inside * 100)}% in the picture)`);
+      // where the close-up is framed on her too, Arianna is a whole figure in the picture (never cut
+      // by the edge); the rest (teeth, tree, piano, dishes) frame only the work, and she stands aside
+      if (t.girl?.framed && t.girl.inside < 0.97) girlCut.push(`${label}: Arianna is cut by the edge (${Math.round(t.girl.inside * 100)}% in the picture)`);
       if (!hinted) {
         // no touch for 6.5 s: the hand points at the thing, and nothing has moved on without her
         hinted = true;
@@ -635,7 +636,8 @@ if (only.includes('l')) {
       }
       const apart = main.y + main.h <= two.y + 1 || two.x + two.w <= main.x + 1 || main.x + main.w <= two.x + 1;
       if (!apart) problems.push('the two buttons overlap');
-      if (two.x + two.w < main.x + main.w - 2) problems.push('the station button is not on the right');
+      // the station button bottom right: the lowest of the two and right-aligned (the other may pulse a little)
+      if (two.y + two.h < main.y + main.h - 2 || two.x + two.w < main.x + main.w - 10) problems.push('the station button is not at the bottom right');
     } else problems.push('a button is missing');
     return { problems, boxes: { main, two } };
   };

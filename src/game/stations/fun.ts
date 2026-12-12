@@ -24,6 +24,8 @@ function makeGlowDot() {
 
 export const tree: Activity = {
   id: 'tree', side: -20, pitch: 52, girlInFrame: false, label: 'Decorate the tree', icon: '🎄', room: 'living', view: 1.9,
+  // the baubles lie in the box she taps: they are its contents, not in its way
+  props: (c) => [0, 1, 2, 3, 4, 5].map((i) => c.part(`bauble_${i}`)),
   frame: (c) => [c.part('box'), ...[0, 1, 2, 3, 4, 5].map((i) => c.part(`slot_${i}`)), c.part('star'), handPoint(c, 1.0, 0.35)],
   parts: () => [
     { name: 'box', at: [0.6, 0, 0.35], make: () => group('box', box(0.32, 0.1, 0.22, 0xc62828), box(0.34, 0.012, 0.24, 0xffd54f).translateY(0.1)) },
@@ -184,6 +186,8 @@ const plantStage = (i: number, s: number) => {
 export const water: Activity = {
   id: 'water', side: -90, pitch: 66, label: 'Water the plants', icon: '🌱', room: 'yard', view: 1.4,
   frame: (c) => [c.part('can'), ...[0, 1, 2, 3].map((i) => c.part(`plant_${i}`))],
+  // the can she waters with hovers over each plant: her tool, not in its way
+  props: (c) => [c.part('can')],
   parts: () => [
     { name: 'can', at: [-0.4, 0, 0.25], make: () => group('can', cyl(0.07, 0.08, 0.16, 0x4fc3f7), box(0.02, 0.02, 0.14, 0x4fc3f7).translateY(0.1).translateZ(0.1).rotateX(-0.6)) },
     { name: 'tap', at: [-0.6, 0, 0.6], make: () => group('tap', box(0.06, 0.45, 0.06, 0x8d6e63), box(0.05, 0.04, 0.08, 0xb0bec5).translateY(0.4).translateZ(0.05)) },
@@ -386,7 +390,7 @@ const ballSpot = (c: ActivityCtx) => c.local(0.42, 0.06, 0.42);
 
 export const fetch: Activity = {
   // from behind her, so a swipe up throws the ball away into the garden
-  id: 'fetch', side: 0, pitch: 56, label: 'Play fetch', icon: '🎾', room: 'yard', view: 3.6,
+  id: 'fetch', dog: true, side: 0, pitch: 56, label: 'Play fetch', icon: '🎾', room: 'yard', view: 3.6,
   // the ball, and the lawn ahead where it lands
   frame: (c) => [c.part('ball'), c.local(-0.9, 0, 2.6), c.local(0.9, 0, 2.6)],
   parts: () => [{ name: 'ball', at: [0.25, 0, 0.35], make: () => group('ball', ball(0.06, 0xd4e157)) }],
@@ -441,6 +445,7 @@ export const fetch: Activity = {
       dog.actor.yaw = Math.atan2(p.x - dog.pos.x, p.z - dog.pos.z);
       // drop it at her feet
       c.scene.attach(b);
+      b.quaternion.identity();   // upright again: the ball's origin is its bottom, so a turned ball would sink into the lawn
       await hop(c, b, ballSpot(c), 0.15, 0.35);
       void dog.actor.playOnce('jump');
       c.look(null);

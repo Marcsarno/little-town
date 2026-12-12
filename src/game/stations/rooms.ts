@@ -30,7 +30,14 @@ export const bed: Activity = {
     { name: 'teddy', at: [-0.3, 0.5, 0.6], rotY: 1.2, make: () => group('teddy', ball(0.08, 0xc68b59), ball(0.055, 0xc68b59).translateY(0.13), ball(0.02, 0xc68b59).translateY(0.21).translateX(0.04), ball(0.02, 0xc68b59).translateY(0.21).translateX(-0.04)) },
   ],
   prepare(c, done) {
-    if (!done) return;
+    if (!done) {
+      // teddy fell out of bed: he sits on the floor at its foot, clear of the pillows and the duvet
+      const t = c.part('teddy');
+      c.scene.attach(t);
+      t.position.copy(c.local(0.05, 0, 0.2));
+      t.rotation.set(0, teddyYaw(c) + Math.PI, 0.25);
+      return;
+    }
     c.part('duvet_messy').visible = false;
     c.part('duvet_neat').visible = true;
     for (const k of [0, 1]) straighten(c, k);
@@ -39,13 +46,17 @@ export const bed: Activity = {
   steps(c) {
     const messy = c.part('duvet_messy'), neat = c.part('duvet_neat');
     const pull = c.right.clone().negate();   // toward the foot of the bed... and back up to the pillows
-    const s0 = messy.scale.clone();
+    const s0 = messy.scale.clone(), y0 = messy.position.y;
     return [
       {
         gesture: { kind: 'swipe', dir: c.right.clone() }, target: messy,
         async react() {
           audio.whoosh(0.8);
-          await c.tween(0.4, (k) => messy.scale.set(s0.x * (1 + 0.15 * k), s0.y * (1 - 0.4 * k), s0.z * (1 + 0.1 * k)));
+          // flatter, but it stays on top of the mattress (it does not sink into it)
+          await c.tween(0.4, (k) => {
+            messy.scale.set(s0.x * (1 + 0.15 * k), s0.y * (1 - 0.4 * k), s0.z * (1 + 0.1 * k));
+            messy.position.y = y0 + 0.04 * k;
+          });
         },
       },
       {
@@ -54,6 +65,7 @@ export const bed: Activity = {
           audio.whoosh(1.1);
           messy.visible = false;
           messy.scale.copy(s0);
+          messy.position.y = y0;
           const n0 = neat.position.clone();
           neat.visible = true;
           await c.tween(0.45, (k) => neat.position.copy(n0).addScaledVector(c.right, (1 - k) * 0.25));
@@ -441,6 +453,8 @@ const toyPh = (i: number) => {
 export const teeth: Activity = {
   id: 'teeth', side: 120, pitch: 22, fov: 60, girlInFrame: false, label: 'Brush teeth', icon: '🪥', room: 'bathroom', view: 1.25,
   // the sink things and her face (she is the show)
+  // the brush lies by the cup: her tool, not in its way
+  props: (c) => [c.part('brush')],
   frame: (c) => [c.part('brush'), c.part('cup'), c.local(-0.16, 1.28, 0), c.local(0.16, 1.28, 0), c.local(0, 1.28, 0.16), c.local(0, 1.28, -0.12), c.local(0, 0.7, 0.2)],
   parts: () => [
     { name: 'brush', at: [0.22, 0.86, 0.55], rotY: 1.2, make: () => group('brush', box(0.015, 0.012, 0.16, 0x4dd0e1), box(0.018, 0.02, 0.035, 0xffffff).translateZ(0.07).translateY(0.01)) },
@@ -463,7 +477,7 @@ export const teeth: Activity = {
           audio.pop(1.3);
           c.player.actor.play('wave');
           await Promise.all([
-            hop(c, brush, mouth().addScaledVector(c.right, 0.04).addScaledVector(c.forward, 0.07), 0.15, 0.45),
+            hop(c, brush, mouth().addScaledVector(c.right, 0.04).addScaledVector(c.forward, 0.12), 0.15, 0.45),
             c.tween(0.45, (k) => setWorldQuat(brush, bq0.clone().slerp(bqMouth, k))),
           ]);
         },
@@ -523,7 +537,7 @@ function dogInTub(c: ActivityCtx) {
 
 export const bath: Activity = {
   // looking down the tub from its head end; she stands at its foot, facing Baxter (and the camera)
-  id: 'bath', side: 90, pitch: 60, label: "Baxter's bath", icon: '🛁', room: 'bathroom', view: 1.5,
+  id: 'bath', dog: true, side: 90, pitch: 60, label: "Baxter's bath", icon: '🛁', room: 'bathroom', view: 1.5,
   stand: (c) => ({ at: c.local(-1.25, 0, 0.4), face: c.local(0, 0, 0.2) }),
   frame: (c) => [c.part('water'), c.part('shower'), c.part('duck'), dogInTub(c).add(new THREE.Vector3(0, 0.55, 0))],
   // what floats in the water or sits in it may be in front of the water

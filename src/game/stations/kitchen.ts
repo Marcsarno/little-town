@@ -323,20 +323,49 @@ export const dishes: Activity = {
     const rng = seeded(0xd15 + save.day * 9173);
     const foods = shuffle(FOODS, rng);
     let pops = 0;
-    const bubbles = new Bubbles((p) => {
-      if (pops++ % 3 === 0) { c.fx.burst(p, 0xffffff, 2); audio.pop(2.4 + Math.random() * 0.4, 0.03); }
+    const bubbles = new Bubbles(() => {
+      if (pops++ % 3 === 0) audio.pop(2.4 + Math.random() * 0.4, 0.03);   // the bubble itself swells and pops: no flash over the plate
     });
     c.scene.add(bubbles.group);
     c.every((dt) => bubbles.update(dt));
     c.cleanup(() => bubbles.dispose());
     const spongeHome = worldPos(sponge), spongeQ = sponge.getWorldQuaternion(new THREE.Quaternion()), spongeS = sponge.scale.clone();
     let rackSlot = 0;
+    // each plate gets today's food painted on while it still lies flat in the sink, then comes up out
+    // of the sink to face her; the next one comes up while the last goes to the rack, so the step it
+    // belongs to never starts with its plate out of the picture
+    const flats = plates.map((p) => p.getWorldQuaternion(new THREE.Quaternion()));
+    const layers: (WipeLayer | null)[] = plates.map(() => null);
+    const lifting: (Promise<void> | null)[] = plates.map(() => null);
+    const lift = (n: number) => {
+      if (lifting[n]) return lifting[n]!;
+      const plate = plates[n], flat = flats[n];
+      for (const d of dirtOf(c, plate)) d.visible = false;
+      const b = new THREE.Box3().setFromObject(plate);
+      const size = Math.min(b.max.x - b.min.x, b.max.z - b.min.z) * 0.82;
+      const food = foods[n % foods.length];
+      const r2 = seeded(Math.floor(rng() * 1e9));
+      const layer = new WipeLayer(size, size, (g, W, H) => food(g, W, H, r2), 256, true);
+      const mid = b.getCenter(new THREE.Vector3());
+      layer.mesh.position.set(mid.x, b.max.y + 0.002, mid.z);
+      layer.mesh.quaternion.copy(flat);
+      c.scene.add(layer.mesh);
+      plate.attach(layer.mesh);
+      layers[n] = layer;
+      c.cleanup(() => layer.dispose());
+      audio.splash(0.1, 0.4);
+      const face = new THREE.Quaternion().setFromUnitVectors(UP, c.toCamera()).multiply(flat);
+      const q0 = plate.getWorldQuaternion(new THREE.Quaternion());
+      c.scene.attach(plate);
+      return (lifting[n] = Promise.all([
+        hop(c, plate, washSpot(c), 0.1, 0.45),
+        c.tween(0.45, (k) => setWorldQuat(plate, q0.clone().slerp(face, k))),
+      ]).then(() => {}));
+    };
     return plates.map((plate, n): Step => {
-      let layer: WipeLayer | null = null;
       let last: THREE.Vector3 | null = null, travel = 0, finished = false;
-      const flat = plate.getWorldQuaternion(new THREE.Quaternion());
       const normal = () => UP.clone().applyQuaternion(plate.getWorldQuaternion(new THREE.Quaternion()));
-      const onPlate = (x: number, y: number, api: TouchApi) => (layer ? api.plane(x, y, normal(), worldPos(layer.mesh)) : null);
+      const onPlate = (x: number, y: number, api: TouchApi) => { const l = layers[n]; return l ? api.plane(x, y, normal(), worldPos(l.mesh)) : null; };
       /** The sponge waits at the plate's lower right, off the food. */
       const park = () => {
         const p = washSpot(c).addScaledVector(c.right, 0.16).add(new THREE.Vector3(0, -0.1, 0)).addScaledVector(c.forward, -0.03);
@@ -349,33 +378,14 @@ export const dishes: Activity = {
         audio.squeak(1.2 + n * 0.12);
         audio.sparkle(0.1);
         const p = worldPos(plate);
-        c.fx.burst(p.clone().addScaledVector(c.toCamera(), 0.05), 0xffffff, 8);
+        c.fx.burst(p.clone().addScaledVector(c.toCamera(), 0.05), 0x6fa8d0, 5);   // soft: this close, white sparks blow out the plate
         bubbles.spawn(p, 10);
         api?.done();
       };
       return {
         gesture: { kind: 'rub', amount: 1 }, target: plate,
         begin() {
-          for (const d of dirtOf(c, plate)) d.visible = false;
-          // paint today's food on it, then bring it up out of the sink to face her
-          const b = new THREE.Box3().setFromObject(plate);
-          const size = Math.min(b.max.x - b.min.x, b.max.z - b.min.z) * 0.82;
-          const food = foods[n % foods.length];
-          const r2 = seeded(Math.floor(rng() * 1e9));
-          layer = new WipeLayer(size, size, (g, W, H) => food(g, W, H, r2), 256, true);
-          const mid = b.getCenter(new THREE.Vector3());
-          layer.mesh.position.set(mid.x, b.max.y + 0.002, mid.z);
-          layer.mesh.quaternion.copy(flat);
-          c.scene.add(layer.mesh);
-          plate.attach(layer.mesh);
-          const l = layer;
-          c.cleanup(() => l.dispose());
-          audio.splash(0.1, 0.4);
-          const face = new THREE.Quaternion().setFromUnitVectors(UP, c.toCamera()).multiply(flat);
-          const q0 = plate.getWorldQuaternion(new THREE.Quaternion());
-          c.scene.attach(plate);
-          void hop(c, plate, washSpot(c), 0.1, 0.45).then(() => { if (c.live && !last) park(); });
-          void c.tween(0.45, (k) => setWorldQuat(plate, q0.clone().slerp(face, k)));
+          void lift(n).then(() => { if (c.live && !last) park(); });
           sponge.scale.copy(spongeS).multiplyScalar(0.8);
         },
         area(api) {
@@ -383,12 +393,14 @@ export const dishes: Activity = {
           return { ...b, name: `plate ${n + 1}` };
         },
         aim(api) {
+          const layer = layers[n];
           const d = layer?.dirtiest();
           return d && layer ? api.screen(layer.mesh.localToWorld(d)) : null;
         },
         touch(x, y, api) {
           if (finished) return true;
           const p = onPlate(x, y, api);
+          const layer = layers[n];
           if (!p || !layer?.uvOf(layer.mesh.worldToLocal(p.clone()))) return false;
           last = p;
           setWorldPos(sponge, p.clone().addScaledVector(normal(), 0.015));
@@ -397,6 +409,7 @@ export const dishes: Activity = {
           return true;
         },
         move(x, y, api) {
+          const layer = layers[n];
           if (finished || !last || !layer) return;
           const p = onPlate(x, y, api);
           if (!p) return;
@@ -420,19 +433,19 @@ export const dishes: Activity = {
         async react() {
           finish();
           park();
-          const l = layer;
+          const l = layers[n];
           await c.tween(0.35, (k) => l?.fade(1 - k));
           if (!c.live) return;
           audio.pop(1.3 + n * 0.1);
           const slot = rackSlot++;
           const q0 = plate.getWorldQuaternion(new THREE.Quaternion());
-          const qr = rackQuat(c, flat);
+          const qr = rackQuat(c, flats[n]);
           await Promise.all([hop(c, plate, rackSpot(c, slot), 0.12, 0.5), c.tween(0.5, (k) => setWorldQuat(plate, q0.clone().slerp(qr, k)))]);
           audio.ding(1.1 + n * 0.08);
-          c.fx.burst(rackSpot(c, slot).add(new THREE.Vector3(0, 0.12, 0)), 0xfff8c4, 6);
+          c.fx.burst(rackSpot(c, slot).add(new THREE.Vector3(0, 0.12, 0)), 0x9a8c50, 4);
           if (n === plates.length - 1) {
             void hop(c, sponge, spongeHome, 0.1, 0.35).then(() => { setWorldQuat(sponge, spongeQ); sponge.scale.copy(spongeS); });
-          }
+          } else if (c.live) await lift(n + 1);   // the next plate comes up before its step starts
         },
       };
     });
@@ -445,6 +458,8 @@ export const feed: Activity = {
   id: 'feed', side: 90, pitch: 62, label: 'Feed Baxter', icon: '🦴', room: 'kitchen', view: 1.3,
   stand: (c) => ({ at: c.local(-0.8, 0, 0.45), face: c.local(0.5, 0, 0.45) }),
   frame: (c) => [c.part('bag'), c.part('jug'), c.part('bowl_food'), c.part('bowl_water')],
+  // the food and water in the bowls are what she pours in, not in their way
+  props: (c) => [c.part('kibble'), c.part('water')],
   parts: () => [
     { name: 'bowl_food', at: [-0.2, 0, 0.7], make: () => group('bowl_food', cyl(0.11, 0.09, 0.06, 0xef5350), disc(0.085, 0x8d4b3a, 0.04)) },
     { name: 'bowl_water', at: [0.2, 0, 0.7], make: () => group('bowl_water', cyl(0.11, 0.09, 0.06, 0x42a5f5), disc(0.085, 0x2c6e9e, 0.04)) },

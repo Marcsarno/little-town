@@ -431,6 +431,7 @@ export class StationSystem {
     d.follow.shotFov = r.fov;
     d.follow.shotLook.copy(r.wantLook);
     d.follow.shotPos.copy(r.wantLook).addScaledVector(shotDir, r.shotDist);
+    if (!act.dog) this.parkDog(r);
 
     // walk to the spot and turn to face the work; the camera eases in meanwhile
     const a = d.player.actor;
@@ -545,7 +546,7 @@ export class StationSystem {
       const bp = d.world.nearestFree(b.pos.x, b.pos.z);
       b.pos.set(bp.x, 0, bp.z);
       b.follow = true;
-    }
+    } else d.baxter.follow = true;   // after() may send him off again (to his bowl)
     st.restore();
     const ctx = this.makeCtx(st, { on: true });
     st.activity.prepare?.(ctx, done);
@@ -722,6 +723,46 @@ export class StationSystem {
   }
 
   /** Where the current step wants a touch, in column px, with every target's touch box (tests drive real pointer events with it). */
+  /**
+   * Baxter out of the close-up: he trots to a free spot the close-up camera cannot see (under or
+   * behind it) and lies there until it ends, so he never stands among the things she works on.
+   */
+  private parkDog(r: Run) {
+    const d = this.d, b = d.baxter;
+    const eye = d.follow.shotPos.clone();
+    const cam = new THREE.PerspectiveCamera(r.fov, d.stage.width / Math.max(1, d.stage.height), 0.1, 100);
+    cam.position.copy(eye);
+    cam.lookAt(r.wantLook);
+    cam.updateMatrixWorld();
+    const seen = (x: number, z: number) => {
+      let worst = Infinity;
+      for (const y of [0.05, 0.6]) {
+        const v = new THREE.Vector3(x, y, z).project(cam);
+        if (v.z > 1 || v.z < -1) continue;   // behind the camera
+        worst = Math.min(worst, Math.max(Math.abs(v.x), Math.abs(v.y)));
+      }
+      return worst;   // > 1.1: out of the picture
+    };
+    let best: { x: number; z: number } | null = null, bestOut = -1;
+    for (const rad of [0, 0.6, 1.2, 1.8, 2.6]) {
+      for (let k = 0; k < (rad ? 12 : 1); k++) {
+        const a = (k / 12) * Math.PI * 2;
+        const p = d.world.nearestFree(eye.x + Math.sin(a) * rad, eye.z + Math.cos(a) * rad);
+        const out = seen(p.x, p.z);
+        if (out > bestOut) { bestOut = out; best = p; }
+      }
+      if (bestOut > 1.15) break;
+    }
+    if (!best) return;
+    const run = r;
+    b.follow = false;
+    void b.actor.moveTo(best.x, best.z, 2.6, d.world).then(() => {
+      if (this.run !== run) return;
+      b.actor.rest = 'sit';
+      b.actor.play('sit');
+    });
+  }
+
   targetOnScreen() {
     const r = this.run;
     if (!r || (r.phase !== 'steps' && r.phase !== 'free')) return null;
@@ -732,7 +773,7 @@ export class StationSystem {
     const area = this.areaOf(step);
     return {
       x: c.x, y: c.y, kind: step.gesture.kind, dir: dir ? { x: dir.x, y: dir.y } : null, index: r.index, of: r.steps.length, boxes, area, phase: r.phase,
-      occlusion: r.phase === 'steps' ? this.occlusion(step) : [], girl: this.girlOnScreen(),
+      occlusion: r.phase === 'steps' ? this.occlusion(step) : [], girl: { ...this.girlOnScreen(), framed: r.st.activity.girlInFrame !== false },
     };
   }
 
@@ -750,6 +791,7 @@ export class StationSystem {
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
     const own = new Set(r.st.activity.props?.(r.ctx) ?? []);
+    this.d.scene.updateMatrixWorld();   // things moved since the last frame drawn (tests tick without drawing)
     const ray = new THREE.Raycaster();
     ray.camera = cam;   // sprites need it to be tested at all
     const out: { name: string; ok: boolean; blockers: string[] }[] = [];
