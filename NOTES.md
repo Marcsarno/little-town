@@ -244,3 +244,24 @@ Plan (waves of at most three helpers, no two in the same files):
    school with real people + recess; family living in the house; the park.
 4. **Integration:** every suite on one build, pictures, deploy; then the polish list, outfits,
    decorating, Christmas jobs, music, icons, GLB size cuts.
+
+## Road to a completed project (the user, Dec 14, 2026: "Continue with all your work and make this a completed project")
+
+State on Dec 14 (afternoon). Done and accepted: the animation pack (41 clips), all characters
+(Kayla, Chris, Harper from sheets; teacher, coach_dojo, coach_tennis, clerk, classmate_maya,
+classmate_jo, maya_gi, leo_gi, zoe_gi, sam_gi of our own design; arianna_gi), the tennis lesson,
+the jiu-jitsu class with graduation, the school model (classroom + playground). In progress:
+family at home (one home check broke: cook close-up hides the plate), school with recess, the park.
+
+What "completed" means here (director's list; nothing else is planned after it):
+1. **Wave A (running):** family fix + full home suite; school lesson in the real room + recess;
+   the park (Kayla, Chris, Harper; fetch, catch, tag, ducks or bubbles, pet Baxter; park_props.glb).
+2. **Wave B:** the tennis club model to the mini-court spec in docs/places/tennis.md; the clerk
+   (Pippa) standing in the squishy shop; Christmas in town (deliver presents, light the town
+   tree); her room: a wardrobe (outfits) and decorations bought with stars.
+3. **Wave C:** sound and music pass for every place; app icon, web manifest and a loading screen;
+   model size and load-time cuts (81 MB of GLBs today; people are 2.1-2.3 MB each).
+4. **Wave D:** every test suite on one build, the flow test extended through every place, the
+   polish list, deploy to the live link, live check at 390x844, final notes and diary.
+Not planned: striking in the dojo (the plan says gentle grappling only), a tennis ladder,
+settings menus, voice acting.

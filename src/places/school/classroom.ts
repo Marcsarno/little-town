@@ -1,4 +1,4 @@
-// The classroom, built in code (no school.glb yet): soft toy-like boxes using the numbers of the
+// The classroom, built in code (used when school.glb is missing): soft toy-like boxes using the numbers of the
 // model spec in docs/places/school.md (room 10 x 8 m, origin at the middle of the floor, the
 // whiteboard on the north wall, Arianna's desk in the front row, row 0 col 2).
 import * as THREE from 'three';
@@ -14,43 +14,20 @@ function box(w: number, h: number, d: number, x: number, y: number, z: number, m
   return mesh;
 }
 
-function boardTexture() {
-  const c = document.createElement('canvas');
-  c.width = 640;
-  c.height = 280;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#fdfdf8';
-  g.fillRect(0, 0, c.width, c.height);
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = '#3b6fc4';
-  g.font = 'bold 74px system-ui, sans-serif';
-  g.fillText('Good morning!', 320, 92);
-  g.fillStyle = '#e0566b';
-  g.font = 'bold 54px system-ui, sans-serif';
-  g.fillText('A B C   1 2 3', 320, 190);
-  g.strokeStyle = '#f2c14e';
-  g.lineWidth = 8;
-  g.lineCap = 'round';
-  g.beginPath();
-  g.moveTo(80, 246);
-  g.bezierCurveTo(200, 222, 440, 270, 560, 240);
-  g.stroke();
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
 export interface Classroom {
   root: THREE.Group;
   /** where things stand (x, z) */
   spots: { arianna: [number, number]; teacher: [number, number] };
   /** classmates' chairs (x, z) */
   seats: [number, number][];
+  /** The board's face (the game puts the board canvas on it). */
+  boardFace: THREE.Mesh;
+  /** The bell over the door, origin at its top (swings about X). */
+  bell: THREE.Object3D;
   dispose(): void;
 }
 
-export function buildClassroom(): Classroom {
+export function buildClassroom(tex: THREE.Texture): Classroom {
   const root = new THREE.Group();
   root.name = 'classroom';
   const wallM = mat(0xfff0d6);
@@ -73,7 +50,6 @@ export function buildClassroom(): Classroom {
 
   // whiteboard
   box(3.4, 1.6, 0.08, 0, 1.45, -3.98, mat(0xb9b9c4), root);
-  const tex = boardTexture();
   const face = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.4), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
   face.position.set(0, 1.45, -3.93);
   face.name = 'board';
@@ -84,6 +60,15 @@ export function buildClassroom(): Classroom {
   root.add(clock);
   box(0.025, 0.14, 0.02, 0, 2.39, -3.91, mat(0x4a2f3c), root);
   box(0.1, 0.025, 0.02, 0.04, 2.35, -3.91, mat(0x4a2f3c), root);
+
+  // the bell over the door
+  const bell = new THREE.Group();
+  bell.name = 'bell';
+  bell.position.set(3.5, 2.3, 3.85);
+  const cup = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xf5c453, 0.35));
+  cup.position.y = -0.14;
+  bell.add(cup);
+  root.add(bell);
 
   // windows on the east wall
   for (const z of [-1.8, 1.4]) {
@@ -143,8 +128,9 @@ export function buildClassroom(): Classroom {
     root,
     spots: { arianna: [0.8, -0.45], teacher: [-2.3, -3.1] },
     seats,
+    boardFace: face,
+    bell,
     dispose() {
-      tex.dispose();
       root.traverse((o) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh) return;
