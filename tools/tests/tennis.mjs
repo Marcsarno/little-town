@@ -202,8 +202,7 @@ async function playLesson(g, label, { tag = '', pictures = true } = {}) {
   const btn = b.buttons[0];
   const reach = btn ? await assertReachable(page, [{ ...btn, name: 'Back to town' }], `${label} end`, { button: true, el: '.pl-tennis-end', throws: false }) : { problems: ['no button'] };
   check(`${label} the "Great lesson!" card: one big button (64 px+) in the thumb zone, reachable`, b.buttons.length === 1 && btn.h >= 64 && reach.problems.length === 0 && endBad.length === 0, [...reach.problems, ...endBad].slice(0, 3).join(' | '));
-  if (pictures) await shot(page, `${tag}finish-card`, 1600);
-  else await page.waitForTimeout(1600);
+  if (!(pictures && (await shot(page, `${tag}finish-card`, 1600)))) await page.waitForTimeout(1600);
   await page.waitForTimeout(1000);
   const endText = await page.evaluate(() => document.querySelector('.pl-tennis-card')?.textContent ?? '');
   const hud1 = await page.evaluate(() => Number(document.querySelector('.hud [data-c="stars"] span')?.textContent ?? NaN));

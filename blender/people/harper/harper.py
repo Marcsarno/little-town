@@ -26,8 +26,8 @@ F32 = np.float32
 # Base colours: sampled from flat-lit areas of the sheet, then corrected so that a render with
 # the game's light and tone mapping lands on the sheet's colours (pass 4).
 COL = {
-    "skin": bl.lin("#FFB27A"), "face": bl.lin("#FFB982"), "blush": bl.lin("#FA8A6A"), "nose": bl.lin("#FA9A6C"),
-    "hair": bl.lin("#C07A3E"), "hair_light": bl.lin("#DDA060"), "dress": bl.lin("#3E6458"), "cream": bl.lin("#FBE0BE"),
+    "skin": bl.lin("#FFC08A"), "face": bl.lin("#FFC68E"), "blush": bl.lin("#FA8A6A"), "nose": bl.lin("#FA9A6C"),
+    "hair": bl.lin("#C47E48"), "hair_light": bl.lin("#D08C4C"), "dress": bl.lin("#4C6A60"), "cream": bl.lin("#FBE0BE"),
     "sock": bl.lin("#FBE7CF"), "shoe": bl.lin("#FFC55C"), "sole": bl.lin("#F6D6AE"), "brow": bl.lin("#A0603A"),
     "mouth": bl.lin("#7A2A22"), "teeth": bl.lin("#FFF7EC"), "tongue": bl.lin("#EE8676"), "iris": bl.lin("#4C6C72"),
 }
@@ -37,12 +37,12 @@ COL = {
 
 def skull():
     cranium = ellipsoid((0, 0.000, 0.800), (0.118, 0.128, 0.124))
-    face = ellipsoid((0, -0.028, 0.742), (0.101, 0.122, 0.098), power=2.2)
-    cheeks = mirror_x(ellipsoid((0.054, -0.090, 0.712), (0.050, 0.056, 0.046)))
-    chin = ellipsoid((0, -0.080, 0.672), (0.060, 0.060, 0.036))
+    face = ellipsoid((0, -0.038, 0.748), (0.094, 0.104, 0.098))
+    cheeks = mirror_x(ellipsoid((0.050, -0.097, 0.711), (0.048, 0.054, 0.045)))
+    chin = ellipsoid((0, -0.090, 0.668), (0.050, 0.056, 0.026))
     # the flatter mask round the eyes and brows (the Kayla/Chris lesson): eyes that wrap round
     # a round head tilt down to the nose, and look cross, from the 50-degree game camera
-    plate = ellipsoid((0, -0.085, 0.782), (0.090, 0.058, 0.056), power=3.6)
+    plate = ellipsoid((0, -0.088, 0.780), (0.098, 0.058, 0.056), power=4.5)
     return union(cranium, face, cheeks, chin, plate, k=0.035)
 
 
@@ -92,7 +92,7 @@ def hairline(table):
 
 
 def dome():
-    return ellipsoid((0, 0.010, 0.792), (0.146, 0.146, 0.148))
+    return ellipsoid((0, 0.010, 0.796), (0.146, 0.148, 0.150))
 
 
 _DOME = dome()
@@ -126,11 +126,12 @@ def edge_path(keys, side=1.0, frac=0.9, m=6):
 
 # the deep side part sits on her left; the big swoop goes from it across the forehead, down to
 # her right temple and back over her right ear. (az, el, half width, half thickness, proud)
-SWOOP = [(32, 74, 0.026, 0.018, 0.004), (14, 62, 0.040, 0.024, 0.012), (-6, 50, 0.048, 0.027, 0.019),
-         (-32, 40, 0.050, 0.028, 0.022), (-58, 26, 0.048, 0.027, 0.022), (-84, 12, 0.044, 0.026, 0.020),
-         (-110, 2, 0.040, 0.024, 0.016), (-136, -8, 0.034, 0.020, 0.010), (-160, -14, 0.022, 0.016, 0.004)]
-SWOOP2 = [(26, 60, 0.020, 0.015, 0.003), (8, 44, 0.030, 0.019, 0.010), (-16, 36, 0.034, 0.020, 0.013),
-          (-42, 24, 0.034, 0.020, 0.014), (-66, 10, 0.030, 0.019, 0.012), (-88, 0, 0.024, 0.017, 0.008)]
+SWOOP = [(32, 76, 0.026, 0.016, 0.003), (14, 64, 0.044, 0.020, 0.008), (-6, 54, 0.052, 0.022, 0.010),
+         (-30, 44, 0.054, 0.022, 0.011), (-56, 36, 0.052, 0.022, 0.011), (-82, 30, 0.048, 0.021, 0.010),
+         (-108, 25, 0.044, 0.020, 0.009), (-134, 18, 0.038, 0.018, 0.006), (-160, 10, 0.026, 0.015, 0.002)]
+SWOOP2 = [(26, 60, 0.020, 0.014, 0.002), (8, 46, 0.032, 0.017, 0.008), (-16, 38, 0.036, 0.018, 0.010),
+          (-42, 28, 0.036, 0.018, 0.010), (-66, 18, 0.032, 0.017, 0.008), (-90, 12, 0.026, 0.015, 0.005),
+          (-114, 8, 0.020, 0.013, 0.002)]
 # the other side of the part: hair combed down behind her left ear
 LEFT = [(36, 70, 0.026, 0.018, 0.004), (52, 50, 0.040, 0.024, 0.012), (70, 30, 0.042, 0.025, 0.015),
         (92, 12, 0.040, 0.024, 0.014), (116, -4, 0.036, 0.022, 0.010), (140, -16, 0.024, 0.016, 0.004)]
@@ -148,73 +149,76 @@ def hair_cap(detail=True):
         # the part: a soft valley between the swoop and the left side
         part = [on_dome(30, e) for e in np.linspace(84, 58, 6)]
         hair = S.groove(hair, part, r=0.0050, lift=0.0030, k=0.006, fade=2, up=radial_up)
-        for keys, fracs in ((SWOOP, (-0.35, 0.3)), (LEFT, (0.0,))):
-            for fr in fracs:
-                hair = S.groove(hair, edge_path(keys[1:-1], 1.0, fr), r=0.0030, lift=0.0022, k=0.004, fade=2, up=radial_up)
-        hair = S.groove(hair, edge_path(SWOOP2[1:], 1.0, 0.95), r=0.0040, lift=0.0026, k=0.005, fade=2, up=radial_up)
+        hair = S.groove(hair, edge_path(SWOOP2[1:-1], 1.0, 0.95), r=0.0035, lift=0.0024, k=0.005, fade=2, up=radial_up)
     return hair
 
 
-# the long hair down her back: one mass (z, half width, half depth, centre y), with S-wave
-# locks lying on it and soft grooves between them
-FALL_KEYS = [(0.430, 0.090, 0.016, 0.092),
-             (0.455, 0.132, 0.034, 0.100),
-             (0.500, 0.156, 0.048, 0.110),
-             (0.550, 0.170, 0.056, 0.118),
-             (0.610, 0.166, 0.054, 0.110),
-             (0.680, 0.160, 0.066, 0.092),
-             (0.745, 0.160, 0.072, 0.088),
-             (0.810, 0.145, 0.100, 0.048)]
+# the long hair down her back: one thick mass (z, half width, half depth, centre y) that runs
+# on from the back of the dome, with big S-wave locks lying on it (no grooves: the creases are
+# where the locks meet)
+FALL_KEYS = [(0.440, 0.080, 0.030, 0.108),
+             (0.470, 0.132, 0.050, 0.110),
+             (0.520, 0.158, 0.064, 0.106),
+             (0.580, 0.166, 0.068, 0.096),
+             (0.650, 0.164, 0.072, 0.088),
+             (0.720, 0.158, 0.074, 0.086),
+             (0.780, 0.140, 0.088, 0.078),
+             (0.820, 0.112, 0.084, 0.068)]
 
 
 def fall_mass():
     return S.stack(FALL_KEYS, power=2.4, cap=0.5)
 
 
+# (x at the top, bottom z, wave phase, half width) for the back locks; side locks by (y, ...)
+BACK_LOCKS = ((-0.118, 0.462, 0.0, 0.031), (-0.060, 0.448, 0.6, 0.033), (0.000, 0.440, 1.1, 0.033),
+              (0.060, 0.446, 1.7, 0.033), (0.118, 0.460, 2.3, 0.031))
+SIDE_LOCKS = ((0.050, 0.472, 0.5, 0.028), (0.105, 0.464, 1.4, 0.028))
+
+
 def fall_locks():
-    """(sweep, keys) of the S-wave locks over the back mass."""
-    base = fall_mass()
+    base = union(fall_mass(), _DOME)
     out = []
-    for i, (x0, z1, ph) in enumerate(((-0.128, 0.452, 0.4), (-0.078, 0.438, 1.6), (-0.027, 0.432, 2.9),
-                                      (0.027, 0.436, 0.9), (0.078, 0.441, 2.2), (0.128, 0.455, 3.4))):
-        zs = np.linspace(0.740, z1, 9)
-        pts2 = [(x0 + 0.014 * math.sin(ph + (0.74 - z) / 0.30 * 2.4 * math.pi / 2), z) for z in zs]
-        P = S.surf_pts(base, pts2, "back")
+    specs = [("back", x0, z1, ph, w) for x0, z1, ph, w in BACK_LOCKS]
+    specs += [(ax, y0, z1, ph, w) for ax in ("left", "right") for y0, z1, ph, w in SIDE_LOCKS]
+    for axis, a0, z1, ph, wd in specs:
+        ztop = 0.885 if axis == "back" else 0.700
+        zs = np.linspace(ztop, z1 + 0.010, 11)
+        amp = 0.018 if axis == "back" else 0.011
+        pts2 = [(a0 * (0.75 + 0.25 * min(1.0, (ztop - z) / 0.12)) + amp * min(1.0, (ztop - z) / 0.12) * math.sin(ph + (0.80 - z) / 0.27 * 2.0 * math.pi), z)
+                for z in zs]
+        P = S.surf_pts(base, pts2, axis)
+        out_dir = {"back": V(0, 1, 0), "left": V(1, 0, 0), "right": V(-1, 0, 0)}[axis]
         n = len(P)
         keys = []
         for j, p in enumerate(P):
             t = j / (n - 1)
-            a = 0.030 * (1.0 - 0.75 * t ** 3)
-            b = 0.016 * (1.0 - 0.65 * t ** 3)
-            keys.append((p + V(0, -0.004, 0) + V(0, b * 0.3, 0), a, b))
-        out.append(sweep(keys, up=(0, 1, 0), m=6, cap=1.0))
+            grow_in = min(1.0, 0.25 + t * 3.0) if axis == "back" else min(1.0, 0.08 + t * 3.5)   # starts thin at the crown
+            a = wd * (1.0 - 0.55 * t ** 2.5) * (0.3 + 0.7 * grow_in)
+            b = 0.024 * (1.0 - 0.40 * t ** 2.5) * grow_in
+            sink = 0.016 * max(0.0, 1.0 - t * 3.2) if axis == "back" else 0.0   # emerges from under the crown
+            keys.append((p - out_dir * (b * 0.35 + sink), a, b))
+        # the tip curls in a little under the mass
+        keys.append((P[-1] - out_dir * 0.016 + V(0, 0, -0.012), wd * 0.38, 0.010))
+        up = tuple(out_dir)
+        out.append(sweep(keys, up=up, m=6, cap=1.0, power=2.2))
     return out
 
 
 def hair_fall(detail=True):
     base = fall_mass()
     locks = fall_locks()
-    f = union(base, union(*locks, k=0.010), k=0.008)
-    if detail:
-        for sw in locks:
-            k = len(sw.pts)
-            i0, i1 = int(k * 0.05), int(k * 0.88)
-            for fr in (-1.0, 1.0):
-                line = sw.pts[i0:i1] + sw.u[i0:i1] * (sw.a[i0:i1] * fr)[:, None] + sw.v[i0:i1] * (sw.b[i0:i1] * 0.3)[:, None]
-                f = S.groove(f, line, r=0.0050, lift=0.0028, k=0.006, fade=3, up=(0, 1, 0))
-            line = sw.pts[i0:i1] + sw.v[i0:i1] * (sw.b[i0:i1] * 0.9)[:, None]
-            f = S.groove(f, line, r=0.0030, lift=0.0020, k=0.004, fade=3, up=(0, 1, 0))
-    return f
+    return union(base, union(*locks, k=0.006), k=0.010)
 
 
 # face ------------------------------------------------------------------------------------
 
 EYE = {"c": (0.0455, 0.766), "white_r": (0.0262, 0.0262), "iris_off": (-0.0030, -0.0020), "iris_r": (0.0195, 0.0205),
        "pupil_r": (0.0108, 0.0114), "pupil_dz": 0.0, "shine_off": (0.0050, 0.0085), "shine_r": 0.0040,
-       "lash_grow": 0.0050, "lash_drop": 0.0036, "lash_side": 0.006, "iris": COL["iris"]}
-BROW_PTS = [(0.027, 0.8215), (0.039, 0.8275), (0.054, 0.8290), (0.068, 0.8250), (0.077, 0.8180)]
+       "lash_grow": 0.0040, "lash_drop": 0.0036, "lash_side": 0.006, "iris": COL["iris"]}
+BROW_PTS = [(0.026, 0.8255), (0.038, 0.8300), (0.053, 0.8310), (0.067, 0.8270), (0.077, 0.8190)]
 BROW_R = [0.0040, 0.0047, 0.0047, 0.0040, 0.0022]
-MOUTH = {"hw": 0.041, "z_top": 0.7015, "z_cor": 0.7075, "z_bot": 0.6815}
+MOUTH = {"hw": 0.045, "z_top": 0.7045, "z_cor": 0.7110, "z_bot": 0.6770}
 
 
 def mouth_region(more=0.0):
@@ -241,7 +245,8 @@ def face_parts(skin, h=0.0008):
     m = mouth_region()
     out.append(("mouth", common.decal("mouth", skin, m, 0.0010, lo, hi, h, tris=400), COL["mouth"], False))
     top = MOUTH["z_top"]
-    teeth = lambda P: smax(m(P), (top - 0.0072 + 0.004 * (P[:, 0] / MOUTH["hw"]) ** 2 - P[:, 2]).astype(F32), 0.0012)
+    teeth = lambda P: smax(smax(m(P), (top - 0.0105 + 0.003 * (P[:, 0] / MOUTH["hw"]) ** 2 - P[:, 2]).astype(F32), 0.0012),
+                           (np.abs(P[:, 0]) - 0.78 * MOUTH["hw"]).astype(F32), 0.002)
     out.append(("teeth", common.decal("teeth", skin, teeth, 0.0017, lo, hi, h, tris=300), COL["teeth"], False))
     bot = MOUTH["z_bot"]
     tongue = lambda P: smax(m(P), (P[:, 2] - (bot + 0.0075) - 0.006 * (P[:, 0] / MOUTH["hw"]) ** 2).astype(F32), 0.002)
@@ -261,14 +266,14 @@ HAND_C = WRIST + HAND_DIR * 0.036 + V(0.004, -0.004, 0.0)
 HIP, KNEE, ANKLE = V(0.058, -0.008, 0.290), V(0.064, -0.004, 0.168), V(0.068, 0.002, 0.062)
 SHOE_X, SHOE_Y, TOE_OUT = 0.080, -0.035, 5.0
 
-DRESS_KEYS = [(0.238, 0.150, 0.138, -0.028),
-              (0.275, 0.152, 0.140, -0.029),
-              (0.330, 0.137, 0.122, -0.031),
-              (0.410, 0.111, 0.098, -0.037),
-              (0.490, 0.100, 0.084, -0.028),
-              (0.550, 0.106, 0.079, -0.021),
-              (0.590, 0.100, 0.071, -0.017),
-              (0.618, 0.066, 0.052, -0.010)]
+DRESS_KEYS = [(0.238, 0.152, 0.138, -0.028),
+              (0.275, 0.150, 0.136, -0.029),
+              (0.330, 0.136, 0.121, -0.031),
+              (0.410, 0.116, 0.100, -0.034),
+              (0.490, 0.104, 0.086, -0.029),
+              (0.550, 0.103, 0.079, -0.022),
+              (0.592, 0.096, 0.070, -0.017),
+              (0.620, 0.062, 0.050, -0.010)]
 HEM_Z = 0.245
 
 
@@ -280,12 +285,11 @@ def trunk():
 
 def sleeve():
     """Her left puff sleeve with a turned-back cuff."""
-    puff = ellipsoid((0.128, 0.002, 0.548), (0.050, 0.051, 0.048), sdf.frame(z=-ARM, y=(0, 1, 0)))
-    cap = ellipsoid((0.096, 0.000, 0.575), (0.042, 0.050, 0.040))
+    puff = ellipsoid((0.122, 0.002, 0.548), (0.044, 0.046, 0.044), sdf.frame(z=-ARM, y=(0, 1, 0)))
+    cap = ellipsoid((0.094, 0.000, 0.574), (0.040, 0.046, 0.036))
     c = SHOULDER + ARM * 0.088
-    R = sdf.frame(z=ARM, y=(0, 1, 0))
-    cuff = sweep([(c - ARM * 0.010, 0.036, 0.037), (c + ARM * 0.014, 0.036, 0.037)], up=(0, 1, 0), m=2, cap=0.35)
-    return union(union(puff, cap, k=0.02), cuff, k=0.004)
+    cuff = sweep([(c - ARM * 0.010, 0.0345, 0.0355), (c + ARM * 0.014, 0.0345, 0.0355)], up=(0, 1, 0), m=2, cap=0.35)
+    return union(union(puff, cap, k=0.02), cuff, k=0.008)
 
 
 def dress_f(detail=True):
@@ -303,28 +307,26 @@ def hem_f():
 
 
 def collar_f():
-    """The Peter Pan collar: two rounded leaves lying on the shoulders and chest, parted at
-    the front, a raised layer of the dress seen from above."""
+    """The Peter Pan collar: two rounded leaves seen from the front, parted under the chin,
+    a raised layer over the top and front of the shoulders."""
     t = union(trunk(), mirror_x(sleeve()), k=0.014)
-    cy = -0.010
+    lobes = [S.front_ellipse(sx * 0.039, 0.604, 0.044, 0.032) for sx in (1, -1)]
 
     def region(P):
-        x, y = P[:, 0], P[:, 1] - cy
-        outer = ((np.sqrt((x / 0.092) ** 2 + (y / 0.082) ** 2) - 1.0) * 0.08).astype(F32)
-        # parted at the front: a small V notch under the chin
-        notch = smax((0.004 + 0.25 * np.maximum(-(y + 0.03), 0.0) - np.abs(x)).astype(F32), (-(y + 0.030)).astype(F32), 0.003)
-        return smax(outer, -notch, 0.003)
-    top = grow(t, 0.0058)
+        r = np.minimum(lobes[0](P), lobes[1](P))
+        notch = (0.0035 + 0.35 * np.maximum(0.612 - P[:, 2], 0.0) - np.abs(P[:, 0])).astype(F32)
+        r = smax(r, notch, 0.003)
+        return smax(r, (P[:, 1] - 0.020).astype(F32), 0.006)          # front and top only
+    top = grow(t, 0.0055)
     under = grow(t, -0.004)
     lay = lambda P: np.maximum(smax(top(P), region(P), 0.003), -under(P))
-    # only the upper surface (above the shoulder line), and not inside the neck
-    nk = lambda P: (0.045 - np.sqrt(P[:, 0] ** 2 + (P[:, 1] - cy) ** 2 * 1.3)).astype(F32)
-    return both(both(lay, S.above(0.570), k=0.004), nk, k=0.003)
+    nk = lambda P: (0.041 - np.sqrt(P[:, 0] ** 2 + P[:, 1] ** 2 * 1.2)).astype(F32)
+    return both(lay, nk, k=0.003)
 
 
 def arm():
-    return S.limb([(SHOULDER - ARM * 0.010, 0.030, 0.031),
-                   (SHOULDER + (ELBOW - SHOULDER) * 0.5, 0.029, 0.030),
+    return S.limb([(SHOULDER - ARM * 0.010, 0.024, 0.025),
+                   (SHOULDER + (ELBOW - SHOULDER) * 0.5, 0.027, 0.028),
                    (ELBOW, 0.027, 0.028),
                    (ELBOW + (WRIST - ELBOW) * 0.55, 0.025, 0.026),
                    (WRIST + FORE * 0.012, 0.022, 0.023)], cap=0.95, power=2.0)
@@ -370,12 +372,10 @@ def sock():
     core = S.limb([((0.067, 0.001, 0.050), 0.043, 0.046), ((0.067, 0.001, 0.112), 0.045, 0.048),
                    ((0.067, 0.001, 0.135), 0.044, 0.047)], cap=0.25, power=2.1)
     f = both(core, S.below(0.141), k=0.006)
-    # slouchy: two soft folds round the ankle
-    for z in (0.098, 0.120):
-        ring = lambda P, z=z: (np.sqrt(((P[:, 0] - 0.067) / 1.0) ** 2 + ((P[:, 1] - 0.001) / 1.06) ** 2) - 0.0475).astype(F32)
-        band = lambda P, z=z, ring=ring: smax(ring(P), (np.abs(P[:, 2] - z) - 0.0035).astype(F32), 0.003)
-        f = cut(f, band, k=0.004)
-    return f
+    # slouchy: a soft roll bunched round the top and a shallow fold under it
+    roll = sweep([((0.067 + 0.0485 * math.cos(a), 0.001 + 0.0505 * math.sin(a), 0.124 + 0.003 * math.sin(2 * a)), 0.0065, 0.0055)
+                  for a in np.linspace(0, 2 * math.pi, 13)], up=(0, 0, 1), m=4, cap=1.0)
+    return union(f, roll, k=0.012)
 
 
 def _shoe(f):
@@ -383,9 +383,9 @@ def _shoe(f):
 
 
 def shoe_hull():
-    heel = ellipsoid((0, 0.060, 0.046), (0.054, 0.034, 0.044))
-    mid = ellipsoid((0, 0.000, 0.042), (0.061, 0.078, 0.041))
-    toe = ellipsoid((0, -0.052, 0.035), (0.060, 0.042, 0.034), power=2.2)
+    heel = ellipsoid((0, 0.058, 0.040), (0.050, 0.034, 0.038))
+    mid = ellipsoid((0, 0.000, 0.036), (0.058, 0.078, 0.038))
+    toe = ellipsoid((0, -0.054, 0.032), (0.058, 0.044, 0.032), power=2.2)
     return union(heel, mid, toe, k=0.03)
 
 
@@ -395,15 +395,15 @@ def shoe_upper():
 
     def opening(P):
         x, y, z = P[:, 0], P[:, 1], P[:, 2]
-        ov = (np.sqrt((x / 0.038) ** 2 + ((y - 0.022) / 0.058) ** 2) - 1.0) * 0.038
-        rim = 0.060 + 0.30 * np.clip(y + 0.010, 0.0, 0.08)
+        ov = (np.sqrt((x / 0.040) ** 2 + ((y - 0.018) / 0.062) ** 2) - 1.0) * 0.040
+        rim = 0.060 + 0.25 * np.clip(y + 0.010, 0.0, 0.08)
         return smax(ov.astype(F32), (rim - z).astype(F32), 0.006)
     f = cut(up, opening, k=0.004)
     return _shoe(f)
 
 
 def shoe_sole():
-    slab = lambda P: (np.abs(P[:, 2] - 0.010) - 0.010).astype(F32)
+    slab = lambda P: (np.abs(P[:, 2] - 0.008) - 0.008).astype(F32)
     foot = grow(shoe_hull(), 0.0022)
     flat = lambda P: foot(np.stack([P[:, 0], P[:, 1], np.full(len(P), 0.036, F32)], 1))
     return _shoe(lambda P: smax(flat(P), slab(P), 0.007))
@@ -474,7 +474,7 @@ PAINT.update(hair=hair_paint, face=face_paint, dress=dress_paint, faceskin=COL["
              white=common.FACE["white"], pupil=common.FACE["pupil"], lash=common.FACE["lash"], shine=common.FACE["shine"])
 FACE_PAINT = {"eye_white": "white", "eye_iris": "iris", "eye_pupil": "pupil", "eye_shine": "shine", "eye_shine2": "shine",
               "eye_lash": "lash", "brow": "brow", "mouth": "mouth", "teeth": "teeth", "tongue": "tongue"}
-AO_GAIN = {"head": 0.25, "ears": 0.6, "hair": 0.8, "fall": 0.8, "body": 0.8, "arm": 0.9}
+AO_GAIN = {"head": 0.25, "ears": 0.6, "hair": 0.8, "fall": 0.8, "body": 0.8, "arm": 0.9, "legs": 0.45, "socks": 0.5, "dress": 0.7}
 
 
 def build_parts(h=H_FINAL, only=None, lod=1.0, detail=True, names=None):
@@ -513,7 +513,7 @@ def build_parts(h=H_FINAL, only=None, lod=1.0, detail=True, names=None):
     if want("body"):
         if w("skin"):
             body = bl.volume("skin", F["body"], (-0.22, -0.06, 0.38), (0.22, 0.06, 0.70), h, tris=T(2600))
-            common.drop_hidden(body, union(F["dress"], F["skin"]), 0.004)
+            common.drop_hidden(body, union(F["dress"], F["skin"]), 0.0015)
             add("skin", body, "skin", "body", ao="body")
         vol("hands", F["hands"], (-0.24, -0.06, 0.33), (0.24, 0.05, 0.45), "skin", "arm", tris=2600, hs=0.6, ao="arm")
         vol("dress", F["dress"], (-0.20, -0.18, 0.23), (0.20, 0.13, 0.64), "dress", "body", tris=6500, ao="body")

@@ -89,7 +89,7 @@ def arg(k, d=None):
 
 def face(glb, tag, pitch, *more):
     """The face as the follow camera sees it: the game view through a 10x longer lens."""
-    f = shot(os.path.join(TMP, "gcf_%s.png" % tag), "--model", glb, "--cam", "game", "--size", "300x300", "--tele", 10, "--look", 1.28,
+    f = shot(os.path.join(TMP, "gcf_%s.png" % tag), "--model", glb, "--cam", "game", "--size", "300x300", "--tele", 10, "--look", 0.80,
              "--headpitch", pitch, *more)
     return Image.open(f).convert("RGB")
 
@@ -110,11 +110,11 @@ def gamecam(who):
             ("walking, tipped up %g degrees: two moments of the step" % hp,
              [face(glb, "w0", hp, "--clip", "walk", "--t", 0.3), face(glb, "w1", hp, "--clip", "walk", "--t", 0.8)])]
     lvl = Image.open(shot(os.path.join(TMP, who + "_gclvl.png"), "--model", glb, "--cam", "front", "--size", "300x300",
-                          "--ppm", 560, "--floorpx", -560)).convert("RGBA")
+                          "--ppm", 700, "--floorpx", -392)).convert("RGBA")
     bg = Image.new("RGBA", lvl.size, (243, 226, 212, 255))
     bg.alpha_composite(lvl)
     close = Image.open(shot(os.path.join(TMP, who + "_close.png"), "--model", glb, "--cam", "close", "--size", "300x300",
-                            "--tele", 2.6, "--look", 1.28, "--headpitch", hp)).convert("RGB")
+                            "--tele", 2.6, "--look", 0.80, "--headpitch", hp)).convert("RGB")
     rows.append(("level front (head level); the 18-degree close camera (tipped)", [bg.convert("RGB"), close]))
     W = a.width + 20 + 610 + 20
     H = max(44 + a.height + 34 + 390, 44 + len(rows) * 326) + 20

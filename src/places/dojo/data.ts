@@ -1,12 +1,12 @@
-// Fixed data of the jiu-jitsu gym: belts, the moves of a class, who is in it and how they look.
-import type { PersonLook } from '../../game/placeholder';
+// Fixed data of the jiu-jitsu gym (docs/places/dojo.md, PLAN.md 4.3): the belts, the class plan (warm-up
+// moves and partner drills, picked by class number), the real cast with their models, and the coach's lines.
 
 export interface Belt { id: string; name: string; color: number; bar: number }
 
-/** Kids' belts in the order she earns them (her academy goes white -> yellow), then on. */
+/** Kids' belts in the order she earns them (her academy goes white -> yellow -> orange ...). */
 export const BELTS: Belt[] = [
   { id: 'white', name: 'White', color: 0xf7f4ee, bar: 0x2a2328 },
-  { id: 'yellow', name: 'Yellow', color: 0xffd23a, bar: 0x2a2328 },
+  { id: 'yellow', name: 'Yellow', color: 0xffcf2e, bar: 0x2a2328 },
   { id: 'orange', name: 'Orange', color: 0xff8a2a, bar: 0x2a2328 },
   { id: 'green', name: 'Green', color: 0x4cb95a, bar: 0x2a2328 },
   { id: 'blue', name: 'Blue', color: 0x3c6fd8, bar: 0x2a2328 },
@@ -14,7 +14,7 @@ export const BELTS: Belt[] = [
   { id: 'brown', name: 'Brown', color: 0x7a4a2a, bar: 0x2a2328 },
   { id: 'black', name: 'Black', color: 0x262126, bar: 0xd8283a },
 ];
-/** Shown on the wall rack (grey is part of the kids' system even if she skips it). */
+/** The belts on the wall rack (`belt_<id>` in dojo.glb; grey is part of the kids' system even if she skips it). */
 export const RACK = ['white', 'grey', 'yellow', 'orange', 'green', 'blue', 'purple', 'brown', 'black'];
 export const GREY = 0xa8a4a8;
 
@@ -22,86 +22,123 @@ export const belt = (id: string) => BELTS.find((b) => b.id === id) ?? BELTS[0];
 export const beltRank = (id: string) => Math.max(0, BELTS.findIndex((b) => b.id === id));
 export const nextBelt = (id: string) => BELTS[beltRank(id) + 1] ?? null;
 export const beltColor = (id: string) => (id === 'grey' ? GREY : belt(id).color);
+export const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
+/** One stripe per class; four stripes, then the next class is the graduation. */
 export const STRIPES_PER_BELT = 4;
-export const CLASSES_PER_STRIPE = 3;
 
-// ------------------------------------------------------------------------- moves
-export type MoveId = 'shrimp' | 'bear' | 'roll' | 'breakfall' | 'standup' | 'mount_escape' | 'guard' | 'sweep' | 'side_escape' | 'tails';
+// ------------------------------------------------------------------------- the warm-up (rhythm)
+export type WarmId = 'breakfall' | 'roll' | 'shrimp' | 'bridge' | 'standup';
 
-export interface MoveInfo {
-  id: MoveId;
-  name: string;      // the coach calls it (2nd-grade words)
-  how: string;       // what to do, a few words
-  icon: string;      // emoji on the class plan
-  /** The belt that unlocks it. */
-  from: string;
+export interface WarmMove {
+  id: WarmId;
+  /** The pack clip (docs/CONTRACTS.md, clip pack). */
+  clip: string;
+  name: string;
+  icon: string;
+  /** The coach's line when he shows it, and his praise words. */
+  show: string;
+  praise: string[];
+  /** Lies on the mat from start to end (the next rep starts straight away, no getting up). */
+  lying: boolean;
+  /** Rolls travel forward: turn round between reps so the class stays on the mat. */
+  turn: boolean;
 }
 
-export const MOVES: Record<MoveId, MoveInfo> = {
-  shrimp: { id: 'shrimp', name: 'Shrimp!', how: 'Swipe side to side', icon: '🦐', from: 'white' },
-  bear: { id: 'bear', name: 'Bear crawl race!', how: 'Tap left, right, left, right', icon: '🐻', from: 'white' },
-  roll: { id: 'roll', name: 'Forward roll!', how: 'Swipe down, then up', icon: '🔄', from: 'white' },
-  breakfall: { id: 'breakfall', name: 'Break-fall!', how: 'Tap when the ring is small', icon: '💥', from: 'white' },
-  standup: { id: 'standup', name: 'Stand up!', how: 'Hold, let go in the green', icon: '🧍', from: 'white' },
-  mount_escape: { id: 'mount_escape', name: 'Mount escape!', how: 'Trap the arm, then bridge', icon: '🌉', from: 'white' },
-  guard: { id: 'guard', name: 'Keep your guard!', how: 'Slide to stay in the green', icon: '🛡️', from: 'white' },
-  sweep: { id: 'sweep', name: 'Scissor sweep!', how: 'Pull, then swipe', icon: '✂️', from: 'yellow' },
-  side_escape: { id: 'side_escape', name: 'Side escape!', how: 'Shrimp away, knee in', icon: '↩️', from: 'yellow' },
-  tails: { id: 'tails', name: 'Tail tag!', how: 'Tap friends to grab tails', icon: '🎀', from: 'white' },
+export const WARMUPS: Record<WarmId, WarmMove> = {
+  breakfall: { id: 'breakfall', clip: 'breakfall_back', name: 'Break-fall', icon: '🛬', show: 'Sit back, hands slap the mat!', praise: ['Big slap!', 'Soft landing!', 'Nice break-fall!'], lying: false, turn: false },
+  roll: { id: 'roll', clip: 'roll_forward', name: 'Forward roll', icon: '🔄', show: 'Tuck your chin and roll!', praise: ['Round like a ball!', 'Nice roll!', 'Wheee!'], lying: false, turn: true },
+  shrimp: { id: 'shrimp', clip: 'shrimp', name: 'Shrimp', icon: '🦐', show: 'Push your hips away!', praise: ['Nice shrimp!', 'Wiggle wiggle!', 'Super shrimp!'], lying: true, turn: false },
+  bridge: { id: 'bridge', clip: 'bridge', name: 'Bridge', icon: '🌉', show: 'Hips up high!', praise: ['Big bridge!', 'So high!', 'Strong hips!'], lying: true, turn: false },
+  standup: { id: 'standup', clip: 'technical_standup', name: 'Stand-up', icon: '🧍', show: 'Post your hand, stand up!', praise: ['Up you go!', 'Great stand-up!', 'Nice and safe!'], lying: false, turn: false },
 };
+/** The order she meets them across the game. */
+export const WARM_ORDER: WarmId[] = ['breakfall', 'roll', 'shrimp', 'bridge', 'standup'];
+/** Three moves per class, a window that slides one move each class, so every move comes round. */
+export const warmupsFor = (classNo: number): WarmId[] => [0, 1, 2].map((i) => WARM_ORDER[(classNo + i) % WARM_ORDER.length]);
+export const REPS = 4;
 
-export const WARMUPS: MoveId[] = ['shrimp', 'bear', 'roll', 'breakfall', 'standup'];
-/** Three warm-ups per class, rotating so every move comes round. */
-const WARMUP_SETS: MoveId[][] = [
-  ['shrimp', 'bear', 'roll'],
-  ['breakfall', 'standup', 'bear'],
-  ['roll', 'shrimp', 'breakfall'],
-  ['standup', 'bear', 'shrimp'],
-  ['roll', 'breakfall', 'standup'],
-];
-export const warmupsFor = (classNo: number) => WARMUP_SETS[classNo % WARMUP_SETS.length];
+// ------------------------------------------------------------------------- the move of the day (pairs)
+export type DrillId = 'grip_pull' | 'sweep' | 'escape';
+export type SwipeDir = 'down' | 'right' | 'up';
 
-export const TECHNIQUES: MoveId[] = ['mount_escape', 'guard', 'sweep', 'side_escape'];
-export const unlockedFor = (beltId: string): MoveId[] =>
-  (Object.values(MOVES) as MoveInfo[]).filter((m) => beltRank(m.from) <= beltRank(beltId)).map((m) => m.id);
-
-/** The technique of the day: a newly unlocked one first, then round the list. */
-export function techniqueFor(classNo: number, unlocked: MoveId[], fresh: MoveId[]): MoveId {
-  if (fresh.length) return fresh[0];
-  const list = TECHNIQUES.filter((t) => unlocked.includes(t));
-  return list[classNo % list.length];
+export interface Drill {
+  id: DrillId;
+  /** Pack clips: `<clip>_a` does the move, `<clip>_b` is the partner. */
+  clip: string;
+  name: string;
+  icon: string;
+  /** Her swipe: pull = toward herself (down), sweep = sideways, escape = up. */
+  dir: SwipeDir;
+  word: string;
+  show: string;
+  praise: string[];
+  /** The partner (`_b`) ends on her back and gets up with a technical stand-up. */
+  down: boolean;
+  /** b starts behind a (a bear hug), facing the same way. */
+  behind: boolean;
 }
+
+export const DRILLS: Record<DrillId, Drill> = {
+  grip_pull: { id: 'grip_pull', clip: 'jj_grip_pull', name: 'Grip and pull', icon: '🤝', dir: 'down', word: 'Pull!', show: 'Grab the sleeves and pull!', praise: ['Good grip!', 'Strong pull!', 'Nice!'], down: false, behind: false },
+  sweep: { id: 'sweep', clip: 'jj_sweep', name: 'Sweep', icon: '🧹', dir: 'right', word: 'Sweep!', show: 'Pull and sweep the foot!', praise: ['Sweep!', 'Soft landing!', 'Wow, nice sweep!'], down: true, behind: false },
+  escape: { id: 'escape', clip: 'jj_escape', name: 'Bear hug escape', icon: '🐻', dir: 'up', word: 'Escape!', show: 'Hands up and slip out!', praise: ['You escaped!', 'So sneaky!', 'Great escape!'], down: false, behind: true },
+};
+export const DRILL_ORDER: DrillId[] = ['grip_pull', 'sweep', 'escape'];
+export const drillFor = (classNo: number): DrillId => DRILL_ORDER[classNo % DRILL_ORDER.length];
+export const DRILL_REPS = 3;
+/** Swipes that fill the teamwork meter in the friendly roll. */
+export const ROLL_MOVES = 6;
 
 // ------------------------------------------------------------------------- people
-export const GI_WHITE = 0xfbf8f2;
-export const GI_NAVY = 0x2c3a66;
+export interface Kid {
+  id: string;
+  /** Model id in public/models (`<id>.glb` + `.json`, shared skeleton, a material named `belt`). */
+  model: string;
+  name: string;
+  belt: string;
+  H: number;
+}
 
-export interface Kid { name: string; belt: string; stripes: number; H: number; look: PersonLook }
-
-const kidLook = (skin: number, hair: number): PersonLook => ({ skin, hair, top: GI_WHITE, bottom: GI_WHITE, shoes: skin });
-
-/** Her classmates (invented friends; real ones wait for concept art). Ordered by rank, highest first. */
+/** Her classmates (real models, white gis), highest belt first, as they line up from the west end. */
 export const KIDS: Kid[] = [
-  { name: 'Leo', belt: 'orange', stripes: 1, H: 1.3, look: kidLook(0xe0ac88, 0x2a1d18) },
-  { name: 'Zoe', belt: 'yellow', stripes: 2, H: 1.22, look: kidLook(0xf5d2b8, 0xd9a441) },
-  { name: 'Sam', belt: 'yellow', stripes: 0, H: 1.18, look: kidLook(0x9c6a48, 0x1d1410) },
-  { name: 'Maya', belt: 'white', stripes: 2, H: 1.16, look: kidLook(0xf0c6a4, 0x8a4a2a) },
-  { name: 'Ben', belt: 'white', stripes: 0, H: 1.12, look: kidLook(0xf7d9c4, 0xe6c88a) },
+  { id: 'leo', model: 'leo_gi', name: 'Leo', belt: 'orange', H: 1.3 },
+  { id: 'zoe', model: 'zoe_gi', name: 'Zoe', belt: 'yellow', H: 1.22 },
+  { id: 'sam', model: 'sam_gi', name: 'Sam', belt: 'yellow', H: 1.18 },
+  /** Her best friend and drill partner (brown skin, dark puffs). */
+  { id: 'maya', model: 'maya_gi', name: 'Maya', belt: 'white', H: 1.18 },
 ];
-/** Her drill partner. */
-export const PARTNER = 3;
+export const PARTNER = 'maya';
+/** The kid the coach shows the move of the day with. */
+export const DEMO_KID = 'leo';
 
-export const COACH = { H: 1.68, look: { skin: 0xd9a07a, hair: 0x2a2024, top: GI_NAVY, bottom: GI_NAVY, shoes: 0xd9a07a } as PersonLook };
-
-/** Family on the bench at the graduation (placeholders tinted from the user's sheets until their models exist). */
-export const FAMILY: { id: string; H: number; look: PersonLook }[] = [
-  { id: 'mom', H: 1.55, look: { skin: 0xf3c7a6, hair: 0xb07c45, top: 0x5d7896, bottom: 0x6e7146, shoes: 0x7a5233 } },
-  { id: 'dad', H: 1.65, look: { skin: 0xeab48e, hair: 0x3c3a40, top: 0x7a7d4e, bottom: 0x7a5a3e, shoes: 0x5a3d2a } },
-  { id: 'lilah', H: 0.82, look: { skin: 0xf6d3bb, hair: 0xf0cf7a, top: 0xa9c29b, bottom: 0xc4a6d8, shoes: 0xf2a0b8 } },
-  { id: 'djadju', H: 1.58, look: { skin: 0xf2b98f, hair: 0xc9ad8c, top: 0x3046a8, bottom: 0x2c3160, shoes: 0x9e2a3a } },
-  { id: 'babcia', H: 1.5, look: { skin: 0xf2c09a, hair: 0xa5552e, top: 0xf3e2cf, bottom: 0xcc2d4e, shoes: 0x2f2c4a } },
-];
-
+export const COACH = { id: 'coach', model: 'coach_dojo', name: 'Coach Rafa', H: 1.68 };
 export const ARIANNA_H = 1.2;
-export const ARIANNA_GI: PersonLook = { skin: 0xf5cfb4, hair: 0x6b4128, top: GI_WHITE, bottom: GI_WHITE, shoes: 0xf5cfb4 };
+
+/** Family on the bench at a graduation (loaded only then), and the seat each takes (bench_seat_<n>). */
+export const FAMILY: { id: string; H: number; seat: number }[] = [
+  { id: 'djadju', H: 1.58, seat: 0 },
+  { id: 'babcia', H: 1.5, seat: 1 },
+  { id: 'dad', H: 1.65, seat: 2 },
+  { id: 'lilah', H: 0.82, seat: 3 },
+  { id: 'mom', H: 1.55, seat: 4 },
+];
+
+// ------------------------------------------------------------------------- the coach's lines
+export const LINES = {
+  hello: ['Hi friends! Welcome to class!', 'Hello, ninjas! Ready to roll?', 'Hi everyone! Big smiles today!'],
+  bow: 'Let\'s bow in!',
+  warm: 'Warm-up time!',
+  again: ['Ready... and...', 'Let\'s try again...', 'Here we go...'],
+  go: 'Let\'s go!',
+  drill: 'Move of the day!',
+  watch: 'Watch me and Leo!',
+  yourTurn: 'Your turn, Arianna and Maya!',
+  roll: 'Friendly roll! Be a team!',
+  bowOut: 'Great class! Line up!',
+  stripe: 'You earned a stripe!',
+  gradHello: 'Today is a special day!',
+  gradShow: 'Show your family!',
+  gradBelt: 'Arianna, come here!',
+  gradDone: 'Yellow belt! So proud of you!',
+};

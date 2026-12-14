@@ -8,7 +8,7 @@
 //   1 warm-up forehands, 2 targets (hoops and cans), 3 backhands then volleys at the net,
 //   4 five serves, 5 a friendly game to 5 with the coach, then a high five and the lesson card.
 // Test hook window.__tennis: state(), boxes(), contacts(), swing(dir, power), skipStep(),
-// fastForward(seconds).
+// fastForward(seconds), sizes().
 import * as THREE from 'three';
 import type { Capture } from '../../core/input';
 import { Daylight } from '../../core/lights';
@@ -52,10 +52,11 @@ const CAM: [number, number, number] = ((): [number, number, number] => {
   return q && q.length === 3 && q.every(Number.isFinite) ? [q[0], q[1], q[2]] : [6.5, 10, 9];
 })();
 
-/** The far ground point (z) fitted to y1 = play rect top + px; ?fit=z,px overrides (a debug switch). */
-const FIT: [number, number] = ((): [number, number] => {
+/** The far ground point (z) fitted to y1 = play rect top + px, and the one for the game to 5 (the coach
+ *  plays from further back); ?fit=z,px,zGame overrides (a debug switch). */
+const FIT: [number, number, number] = ((): [number, number, number] => {
   const q = params.raw.get('fit')?.split(',').map(Number);
-  return q && q.length === 2 && q.every(Number.isFinite) ? [q[0], q[1]] : [-5.0, 150];
+  return q && q.length === 3 && q.every(Number.isFinite) ? [q[0], q[1], q[2]] : [-5.0, 150, -4.5];
 })();
 
 type Phase = 'intro' | 'play' | 'stepEnd' | 'highfive' | 'end' | 'left';
@@ -313,9 +314,9 @@ export class TennisScene implements GameScene {
   private coachSpot(): THREE.Vector3 {
     switch (STEPS[this.step]?.id) {
       // between the left hoop and the cans, so he never hides a target
-      case 'targets': return new THREE.Vector3(-0.85, 0, -1.3);
+      case 'targets': return new THREE.Vector3(-1.1, 0, -1.3);
       case 'serve': return new THREE.Vector3(-1.7, 0, -5.4);
-      case 'rally': return new THREE.Vector3(0, 0, -5.2);
+      case 'rally': return new THREE.Vector3(0, 0, -4.0);
       // mini tennis: he feeds from just behind the service line, close enough to see well
       default: return new THREE.Vector3(-0.7, 0, -2.6);
     }
@@ -694,7 +695,7 @@ export class TennisScene implements GameScene {
         const off = this.coach.contact[st].clone().applyAxisAngle(UP, COACH_YAW);
         const stand = p3.clone().sub(off);
         stand.y = 0;
-        let cost = Math.abs(p3.y - off.y) * 4 + Math.max(0, -stand.z - 8.0) * 3 + Math.max(0, stand.z + 4.1) * 2 + stand.distanceTo(pos) * 0.3;
+        let cost = Math.abs(p3.y - off.y) * 4 + Math.max(0, -stand.z - 7.2) * 3 + Math.max(0, stand.z + 3.4) * 2 + stand.distanceTo(pos) * 0.3;
         if (s.t < 0.5) cost += 3;
         if (!best || cost < best.cost) best = { s, stroke: st, stand, cost };
       }
@@ -727,7 +728,7 @@ export class TennisScene implements GameScene {
     let target: THREE.Vector3;
     if (winner) {
       const side = her.x > 0.3 ? -1 : her.x < -0.3 ? 1 : Math.random() < 0.5 ? -1 : 1;
-      target = new THREE.Vector3(her.x * 0.3 + side * 1.9, 0, rand(3.3, 4.0));
+      target = new THREE.Vector3(her.x * 0.3 + side * 1.75, 0, rand(3.3, 4.0));
     } else {
       const x = THREE.MathUtils.clamp(ready.x * 0.6 + her.x * 0.4 + 0.45 + rand(-0.5, 0.6), -1.4, 1.5);
       target = new THREE.Vector3(x, 0, rand(2.8, 3.5));
@@ -912,8 +913,6 @@ export class TennisScene implements GameScene {
     }
 
     this.ball.update(dt, pull, pullK);
-    // a ball that went past her and out of the picture is done with
-    if (this.bp === 'dead' && this.ball.visible && this.ball.mode === 'flying' && !this.ballInView()) this.ball.hide();
     if (this.bp === 'outgoing' && this.ball.mode === 'flying' && this.ball.sim.pos.z < -0.2) this.giveOver();
     if (this.bp === 'outgoing' && this.targets.cansHit(this.ball.at)) this.targetHit('cans');
 
@@ -933,6 +932,8 @@ export class TennisScene implements GameScene {
     this.fx.update(dt);
     this.rings(dt);
     this.frame(false);
+    // a ball that went past her and out of the picture is done with
+    if (this.bp === 'dead' && this.ball.visible && this.ball.mode === 'flying' && !this.ballInView()) this.ball.hide();
     this.ui.update(dt, this.ctx.stage.width, this.ctx.stage.height);
   }
 
@@ -1180,7 +1181,8 @@ export class TennisScene implements GameScene {
     const pr = st.playRect();
     const her = this.her.actor.object.position;
     // between her and where she will meet the ball, so both (and the racket) stay in the picture
-    const midX = this.plan && this.bp === 'incoming' ? (her.x + this.plan.hit.x) / 2 : her.x;
+    const plan = this.plan && this.bp === 'incoming' ? this.plan : null;
+    const midX = plan ? (plan.reach ? (her.x + plan.hit.x) / 2 : her.x * 0.3 + plan.hit.x * 0.7) : her.x;   // the coach's good shot: follow the ball
     const wantX = THREE.MathUtils.clamp(midX, -3.5, 3.5) * 0.85;
     const atNet = this.def?.id === 'backhand' && this.fed >= 4;
     const done = this.phase === 'highfive' || this.phase === 'end' || this.phase === 'left';
@@ -1196,7 +1198,7 @@ export class TennisScene implements GameScene {
     cam.lookAt(fx * 0.35, 0, fz - ct);
     cam.updateMatrixWorld(true);
     const tan = (p: THREE.Vector3) => { const v = p.applyMatrix4(cam.matrixWorldInverse); return v.y / -v.z; };
-    let t1 = tan(new THREE.Vector3(fx * 0.35, 0, FIT[0]));
+    let t1 = tan(new THREE.Vector3(fx * 0.35, 0, this.def?.id === 'rally' ? FIT[2] : FIT[0]));
     let t2 = tan(new THREE.Vector3(fx, 0, fz + 0.4));
     let y1 = pr.y + Math.min(FIT[1], pr.h * 0.3);
     let y2 = pr.y + pr.h - 14;

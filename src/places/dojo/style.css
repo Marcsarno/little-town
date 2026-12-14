@@ -1,0 +1,289 @@
+/* Jiu-jitsu class, portrait (docs/PORTRAIT.md): her belt in the top band (right), the step strip and the
+   coach's bubble at the top of the play rect, the step card in the middle, one big thing in the thumb zone
+   (Bow button, beat button with its ring, or the swipe arrow), the stripe card at the end. */
+.pl-dojo { position: absolute; inset: 0; pointer-events: none; font-family: var(--font); color: var(--ink); }
+.pl-dojo [hidden] { display: none !important; }
+.pl-dojo .emo { font-style: normal; }
+
+/* her belt, right end of the top band */
+.pl-dojo-belt {
+  position: absolute;
+  right: calc(var(--safe-r, 0px) + 8px);
+  top: calc(var(--band-top) + (var(--band-h) - 46px) / 2);
+  height: 46px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  border-radius: 23px;
+  background: rgba(255, 248, 238, 0.92);
+  box-shadow: 0 3px 0 rgba(74, 47, 60, 0.18);
+}
+.pl-dojo-belt svg { display: block; }
+.pl-dojo-belt.pop { animation: pl-dojo-bump 0.6s cubic-bezier(0.3, 1.8, 0.5, 1); }
+@keyframes pl-dojo-bump { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+
+/* the step strip: top of the play rect */
+.pl-dojo-strip {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: calc(var(--play-top) + 6px);
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 20px;
+  background: rgba(255, 253, 246, 0.9);
+  box-shadow: 0 3px 0 rgba(74, 47, 60, 0.14);
+  font-size: 19px;
+  white-space: nowrap;
+}
+.pl-dojo-strip .emo { font-size: 22px; }
+.pl-dojo-strip b { font-weight: 800; overflow: hidden; text-overflow: ellipsis; }
+.pl-dojo-strip .dots { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+.pl-dojo-strip .dots i { width: 13px; height: 13px; border-radius: 50%; background: #fffaf0; box-shadow: inset 0 0 0 2.5px #d8c9ba; }
+.pl-dojo-strip .dots i.done { background: #7cc96a; box-shadow: inset 0 0 0 2.5px #4f9a40; }
+.pl-dojo-strip .dots i.now { background: #ffd34d; box-shadow: inset 0 0 0 2.5px #d99a1e; width: 17px; height: 17px; }
+
+/* the coach's speech bubble, under the strip */
+.pl-dojo-say {
+  position: absolute;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  top: calc(var(--play-top) + 54px);
+  box-sizing: border-box;
+  padding: 8px 14px 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 4px 0 rgba(74, 47, 60, 0.16), 0 8px 16px rgba(74, 47, 60, 0.16);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.pl-dojo-say.low { top: calc(var(--play-top) + 104px); }
+.pl-dojo-say .emo { font-size: 24px; flex-shrink: 0; }
+.pl-dojo-say.in { animation: pl-dojo-in 0.25s ease-out; }
+@keyframes pl-dojo-in { from { transform: translateY(-8px) scale(0.9); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* teamwork meter (friendly roll) */
+.pl-dojo-meter {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: calc(var(--play-top) + 54px);
+  height: 42px;
+  box-sizing: border-box;
+  padding: 0 12px 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 21px;
+  background: rgba(255, 253, 246, 0.92);
+  box-shadow: 0 3px 0 rgba(74, 47, 60, 0.14);
+  font-size: 19px;
+  font-weight: 800;
+}
+.pl-dojo-meter .emo { font-size: 24px; }
+.pl-dojo-meter .bar { flex: 1; height: 18px; border-radius: 9px; background: #f1e6da; box-shadow: inset 0 2px 0 rgba(74, 47, 60, 0.12); overflow: hidden; }
+.pl-dojo-meter .bar b { display: block; height: 100%; width: 0; border-radius: 9px; background: linear-gradient(90deg, #ff8fb1, #ffd34d); transition: width 0.4s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.pl-dojo-meter.full .bar b { background: linear-gradient(90deg, #7cc96a, #ffd34d); }
+.pl-dojo-meter span { white-space: nowrap; }
+
+/* the step card */
+.pl-dojo-banner {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--play-top) + 110px);
+  width: min(320px, calc(100% - 40px));
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  padding: 12px 18px 14px;
+  border-radius: 24px;
+  background: #fffdf6;
+  box-shadow: 0 6px 0 rgba(74, 47, 60, 0.16), 0 12px 24px rgba(74, 47, 60, 0.22);
+  text-align: center;
+}
+.pl-dojo-banner.in { animation: pl-dojo-card 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes pl-dojo-card { from { transform: translateX(-50%) scale(0.6); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+.pl-dojo-banner .icon { font-size: 44px; line-height: 1.1; }
+.pl-dojo-banner h2 { margin: 2px 0 4px; font-size: 30px; line-height: 1.1; }
+.pl-dojo-banner p { margin: 0; font-size: 20px; line-height: 1.25; }
+
+/* the big button (Bow): bottom-centre of the thumb zone */
+.pl-dojo-btn, .pl-dojo-end .go {
+  position: absolute;
+  pointer-events: auto;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: 250px;
+  bottom: calc(var(--safe-b, 0px) + 56px);
+  height: 80px;
+  padding: 0 28px;
+  border: none;
+  border-radius: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: linear-gradient(#ffb0c6, #ff6f91);
+  color: #fff;
+  font-family: inherit;
+  font-size: 30px;
+  font-weight: 800;
+  white-space: nowrap;
+  text-shadow: 0 2px 0 rgba(150, 40, 80, 0.45);
+  box-shadow: 0 6px 0 #d2486f, 0 10px 18px rgba(120, 30, 60, 0.3);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  animation: pl-dojo-in 0.3s ease-out both;
+}
+.pl-dojo-btn .emo, .pl-dojo-end .go .emo { font-size: 34px; }
+.pl-dojo-btn:active, .pl-dojo-end .go:active { transform: translateY(3px); }
+.pl-dojo-btn { animation: pl-dojo-in 0.3s ease-out both, pl-dojo-breathe 1.6s 0.4s ease-in-out infinite; }
+@keyframes pl-dojo-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+
+/* the beat button: a big round button with a ring that closes on it */
+.pl-dojo-beat {
+  position: absolute;
+  pointer-events: auto;
+  left: 50%;
+  bottom: calc(var(--safe-b, 0px) + (var(--thumb-h) - 128px) / 2);
+  width: 128px;
+  height: 128px;
+  margin-left: -64px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 38%, #fff7d6, #ffd34d 70%, #f2b21c);
+  box-shadow: 0 6px 0 #d1920f, 0 10px 18px rgba(120, 80, 0, 0.3);
+  font-family: inherit;
+  color: #7a4a00;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.pl-dojo-beat .emo { display: block; font-size: 46px; line-height: 1; margin-top: 6px; }
+.pl-dojo-beat span { display: block; font-size: 24px; font-weight: 900; }
+.pl-dojo-beat .ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 7px solid #ff6f91;
+  box-shadow: 0 0 10px rgba(255, 111, 145, 0.6);
+  pointer-events: none;
+}
+.pl-dojo-beat.slow .ring { border-color: #46b3d0; box-shadow: 0 0 10px rgba(70, 179, 208, 0.6); }
+.pl-dojo-beat.hit { animation: pl-dojo-bump 0.4s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.pl-dojo-beat.hit .ring { border-color: #7cc96a; }
+
+/* the swipe arrow */
+.pl-dojo-arrow {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-b, 0px) + (var(--thumb-h) - 150px) / 2);
+  width: 0;
+  height: 150px;
+}
+.pl-dojo-arrow .shaft {
+  position: absolute;
+  left: -66px;
+  top: 0;
+  width: 132px;
+  height: 132px;
+  transform: rotate(var(--rot, 0deg));
+}
+.pl-dojo-arrow .shaft i {
+  position: absolute;
+  inset: 0;
+  background: #fffdf6;
+  clip-path: polygon(50% 2%, 96% 46%, 66% 46%, 66% 96%, 34% 96%, 34% 46%, 4% 46%);
+  filter: drop-shadow(0 4px 0 rgba(74, 47, 60, 0.2));
+  animation: pl-dojo-nudge 1s ease-in-out infinite;
+}
+.pl-dojo-arrow .shaft::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: rgba(255, 111, 145, 0.85);
+  box-shadow: 0 6px 0 #d2486f;
+}
+.pl-dojo-arrow b {
+  position: absolute;
+  left: -100px;
+  width: 200px;
+  top: -34px;
+  text-align: center;
+  font-size: 26px;
+  font-weight: 900;
+  color: #ff4f86;
+  -webkit-text-stroke: 1px #fff;
+  text-shadow: 0 2px 0 #fff, 0 0 8px rgba(255, 255, 255, 0.9);
+}
+.pl-dojo-arrow.in .shaft { animation: pl-dojo-pop 0.3s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.pl-dojo-arrow.big .shaft { left: -84px; top: -18px; width: 168px; height: 168px; }
+.pl-dojo-arrow.big b { top: -54px; }
+@keyframes pl-dojo-pop { from { scale: 0.5; } to { scale: 1; } }
+@keyframes pl-dojo-nudge { 0%, 100% { transform: translateY(6px); } 50% { transform: translateY(-8px); } }
+
+/* the hint hand */
+.pl-dojo-hint { position: absolute; width: 0; height: 0; }
+.pl-dojo-hint .emo { position: absolute; left: -24px; top: -6px; font-size: 56px; filter: drop-shadow(0 4px 4px rgba(74, 47, 60, 0.35)); animation: pl-dojo-tap 0.9s ease-in-out infinite; }
+.pl-dojo-hint[data-kind='swipe'] .emo { animation: pl-dojo-swipe-up 1.2s ease-in-out infinite; }
+.pl-dojo-hint[data-kind='swipe'][data-dir='down'] .emo { animation-name: pl-dojo-swipe-down; }
+.pl-dojo-hint[data-kind='swipe'][data-dir='right'] .emo { animation-name: pl-dojo-swipe-right; }
+@keyframes pl-dojo-tap { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(14px) scale(0.92); } }
+@keyframes pl-dojo-swipe-up { 0% { transform: translateY(40px); opacity: 0; } 20% { opacity: 1; } 80% { transform: translateY(-70px); opacity: 1; } 100% { opacity: 0; } }
+@keyframes pl-dojo-swipe-down { 0% { transform: translateY(-70px); opacity: 0; } 20% { opacity: 1; } 80% { transform: translateY(40px); opacity: 1; } 100% { opacity: 0; } }
+@keyframes pl-dojo-swipe-right { 0% { transform: translateX(-70px); opacity: 0; } 20% { opacity: 1; } 80% { transform: translateX(70px); opacity: 1; } 100% { opacity: 0; } }
+
+/* words that pop */
+.pl-dojo-word {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 34px;
+  font-weight: 900;
+  color: #ff4f86;
+  white-space: nowrap;
+  -webkit-text-stroke: 1.5px #fff;
+  text-shadow: 0 3px 0 #fff, 0 0 8px rgba(255, 255, 255, 0.9), 0 6px 10px rgba(74, 47, 60, 0.35);
+  animation: pl-dojo-word 1s ease-out both;
+}
+.pl-dojo-word.good { font-size: 30px; color: #2c8aa6; }
+.pl-dojo-word.gold { font-size: 38px; color: #f0a400; }
+@keyframes pl-dojo-word { 0% { transform: translate(-50%, -30%) scale(0.5); opacity: 0; } 20% { transform: translate(-50%, -60%) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -160%) scale(1); opacity: 0; } }
+
+/* the end card */
+.pl-dojo-end { position: absolute; inset: 0; }
+.pl-dojo-card {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: calc(var(--play-top) + 14px);
+  box-sizing: border-box;
+  padding: 14px 16px 16px;
+  border-radius: 26px;
+  background: #fffdf6;
+  box-shadow: 0 6px 0 rgba(74, 47, 60, 0.16), 0 12px 24px rgba(74, 47, 60, 0.22);
+  text-align: center;
+  animation: pl-dojo-in 0.3s ease-out;
+}
+.pl-dojo-card.grad { background: linear-gradient(#fff8d8, #fffdf6); box-shadow: 0 6px 0 rgba(217, 154, 30, 0.35), 0 12px 24px rgba(74, 47, 60, 0.22); }
+.pl-dojo-card h2 { margin: 0; font-size: 34px; }
+.pl-dojo-card .bigbelt { margin: 4px auto 0; width: 250px; }
+.pl-dojo-card .bigbelt svg { width: 100%; height: auto; }
+.pl-dojo-card .bigbelt svg .on { animation: pl-dojo-stripe 0.5s 0.6s both; }
+@keyframes pl-dojo-stripe { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.pl-dojo-card p { margin: 4px 0 0; font-size: 22px; font-weight: 700; }
+.pl-dojo-card .take { margin: 8px auto 0; display: inline-flex; align-items: center; gap: 8px; padding: 4px 18px 4px 10px; border-radius: 999px; background: #fff3c4; box-shadow: inset 0 0 0 3px #ffd34d; }
+.pl-dojo-card .take .emo { font-size: 30px; }
+.pl-dojo-card .take b { font-size: 32px; font-weight: 900; color: #e08a00; }
+.pl-dojo-card .take span { font-size: 21px; font-weight: 800; }
+.pl-dojo-end .go { width: 290px; background: linear-gradient(#7fd6e8, #46b3d0); text-shadow: 0 2px 0 rgba(20, 90, 120, 0.45); box-shadow: 0 6px 0 #2c8aa6, 0 10px 18px rgba(30, 70, 90, 0.3); font-size: 27px; animation: pl-dojo-in 0.3s 0.6s ease-out both; }

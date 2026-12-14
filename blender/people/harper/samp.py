@@ -9,10 +9,10 @@ from PIL import Image
 import compare as C
 
 BOXES = {
-    "harper": {"face": ("front", 0.0, 0.71, 0.008), "leg": ("front", 0.062, 0.20, 0.008), "hair_back": ("back", 0.0, 0.62, 0.015),
+    "harper": {"face": ("front", 0.0, 0.790, 0.005), "leg": ("front", 0.066, 0.17, 0.006), "hair_back": ("back", 0.0, 0.62, 0.015),
                "hair_top": ("front", -0.05, 0.90, 0.008), "dress": ("front", 0.06, 0.38, 0.012), "dress_back": ("back", 0.0, 0.40, 0.015),
-               "hem": ("front", 0.08, 0.268, 0.006), "sock": ("front", 0.066, 0.12, 0.006), "shoe": ("front", 0.09, 0.045, 0.006),
-               "sleeve": ("front", 0.15, 0.55, 0.008)},
+               "hem": ("front", 0.08, 0.268, 0.006), "sock": ("front", 0.060, 0.10, 0.005), "shoe": ("front", 0.09, 0.045, 0.006),
+               "arm": ("front", 0.150, 0.45, 0.006)},
     "kayla": {"skin_arm": ("front", 0.245, 0.78, 0.008), "face": ("front", 0.0, 1.375, 0.010), "hair_back": ("back", 0.0, 1.22, 0.015),
               "top": ("front", 0.06, 1.01, 0.010), "top_back": ("back", 0.0, 0.86, 0.012), "denim": ("front", 0.12, 0.30, 0.012), "cuff": ("front", 0.12, 0.215, 0.010),
               "boot": ("front", 0.125, 0.125, 0.010), "sole": ("side", -0.02, 0.016, 0.004), "denim_back": ("back", 0.10, 0.45, 0.015)},

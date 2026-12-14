@@ -24,9 +24,9 @@ export const LAYOUT: Layout = {
     door: [5.6, 0, 7.3, -Math.PI / 2], scoreboard: [0, 2.0, -9.8, 0],
   },
   targets: [
-    { id: 'target_0', pos: [-2.3, -4.3], kind: 'hoop' },
+    { id: 'target_0', pos: [-2.5, -4.3], kind: 'hoop' },
     { id: 'target_1', pos: [0, -4.5], kind: 'hoop' },
-    { id: 'target_2', pos: [2.3, -4.3], kind: 'hoop' },
+    { id: 'target_2', pos: [2.5, -4.3], kind: 'hoop' },
     { id: 'target_3', pos: [-1.5, -2.2], kind: 'cone' },
     { id: 'target_4', pos: [1.5, -2.2], kind: 'cone' },
     { id: 'target_5', pos: [0, -3.3], kind: 'cone' },

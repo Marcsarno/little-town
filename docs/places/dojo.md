@@ -81,4 +81,47 @@ anything else a person cannot walk through). Spawns are `[x, y, z, yaw]`, yaw 0 
 The GLB's empties win where both exist; the json is the fallback.
 
 ## The place (notes)
-Written when the code is done.
+Open with `?place=dojo&nosave=1` (`&stripes=4` starts a graduation, `&belt=yellow` sets the
+belt). Code: `src/places/dojo/` (`scene.ts` runs the class as coroutines driven from
+`update()`, `people.ts` loads and poses people, `camera.ts` fits the camera to the people's
+posed boxes, `room.ts` reads the empties, `ui.ts` + `style.css` the buttons, bubble, meter
+and belt badge, `data.ts` moves/lines/cast, `progress.ts` the save). Test:
+`node tools/tests/dojo.mjs --dist <build> [--shots <dir>] [--only a,b,c,d,e,f]`.
+
+### A class (about 2 minutes with taps; it also finishes with no input at all)
+1. **Bow in**: the class kneels in seiza on `line_up_1..5` (Arianna on 5), Coach Rafa says
+   hello, one big Bow button; everyone bows (auto-bows after 10 s).
+2. **Warm-up**: three moves picked by class number from break-fall, forward roll, shrimp,
+   bridge, technical stand-up; coach shows each once, then 4 reps: a ring closes on a big
+   round button, tap near the close for Perfect!/Good! A miss: the coach counts again with
+   a slower ring; after two misses the rep plays anyway.
+3. **Move of the day** with Maya: grip-and-pull (swipe down), sweep (swipe sideways),
+   escape (swipe up), cycling by class. Coach shows it with Leo, then 3 reps alternating
+   who does `_a`; a wrong swipe makes the arrow bigger ("This way!"), none for 9 s plays it.
+   High five after each rep.
+4. **Friendly roll**: Arianna and Maya take turns with the three drill moves; each swipe
+   fills a shared teamwork meter (6 moves), then they bow to each other. No winner.
+5. **Bow out + stripe**: seiza line, bow, the coach ties a stripe on her belt (`belt_tie` /
+   `belt_receive`, the stripe appears at `knot`), card "Stripe n of 4!", +2 stars, one
+   button back to town.
+
+After 4 stripes the next class is the **graduation**: steps 2-4 become a short show (one
+warm-up move, one drill demo), the class lines up further west near the bench, the family
+(Djadju, Babcia, Dad, Lilah, Mom; loaded only then) sits on `bench_seat_0..4` clapping and
+cheering; the coach ties the new belt (her belt and the top-band badge turn yellow at
+`knot`), confetti, a hug with Mom, card "Yellow belt!", +3 stars. Then stripes start again
+toward orange and on through the belts.
+
+Save slice `dojo`: classes, stripes, belt, bestStreak, graduations, stars. Test hook
+`window.__dojo` (state, boxes, tap, swipe, skipStep, fastForward, setProgress).
+
+### What `dojo.glb` should gain or change
+- `bench_dog` is at z 3.0 in the model, the spec says 3.5 (Baxter is not used yet).
+- Named empties for the class so the code needs no hard-coded spots: `warm_0..4` (the
+  warm-up grid, now x 0.45..2.05, z -2..1.3, facing west), `coach_warm` (-1.1, 0.04, -0.1,
+  facing east), `drill_spot` (0.35, 0.04, 1.0), `demo_spot` (-0.4, 0.04, -0.6),
+  `watch_0..5` (the kids' sitting spots along the north edge), and `grad_spot`
+  (-3.9, 0.04, 0.5, facing east) where the belt is tied in front of the bench.
+- A `grad_line_0..5` row about 2 m west of `line_up_*` (x -4.5..-0.5) so the bench and the
+  line fit one picture, or move the bench 1 m closer to the mat.
+- Not used by the game yet: belt-rack glow, `door_leaf`, `photo_spot`, `poke` props.

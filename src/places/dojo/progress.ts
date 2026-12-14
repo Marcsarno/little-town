@@ -1,113 +1,82 @@
-// Her jiu-jitsu progress: the dojo's slice of the save. Every class fills the stripe meter; every
-// third class earns a stripe; after four stripes the next visit is the belt graduation.
-// Debug (URL only): ?stripes=N&classes=N[&belt=yellow] jump ahead.
+// Her jiu-jitsu progress: the `dojo` slice of the shared save (placeSave, the same key and pattern as
+// tennis and school). Every class gives a stripe; after four stripes the next class is the graduation to
+// the next belt in BELTS, which starts again at no stripes, so the gym never runs out.
+// Debug (URL only): ?stripes=N[&belt=yellow] jump ahead.
 import { params } from '../../core/params';
 import { placeSave, writeSave } from '../../core/save';
-import { BELTS, CLASSES_PER_STRIPE, STRIPES_PER_BELT, beltRank, nextBelt, unlockedFor, type MoveId } from './data';
+import { BELTS, STRIPES_PER_BELT, beltRank, nextBelt } from './data';
 
 export interface DojoSave extends Record<string, unknown> {
-  classes: number;        // classes taken, all belts
-  meter: number;          // classes towards the next stripe (0..2)
-  stripes: number;        // stripes on the belt she wears (0..4)
-  belt: string;           // the belt she wears
-  moves: string[];        // moves unlocked
-  seen: string[];         // unlocked moves she has already been taught (new ones come first)
-  graduations: string[];  // belts earned at a graduation, in order
-  photos: string[];       // belts whose graduation photo is framed for her room
+  /** Classes finished (graduations included). */
+  classes: number;
+  /** Stripes on the belt she wears (0..4). */
+  stripes: number;
+  /** The belt she wears. */
+  belt: string;
+  /** Most warm-up taps in a row on the beat (any class). */
+  bestStreak: number;
+  /** Belts earned at a graduation, in order. */
+  graduations: string[];
+  /** Stars the classes gave (all visits). */
+  stars: number;
 }
 
-const fresh = (): DojoSave => ({
-  classes: 0, meter: 0, stripes: 0, belt: 'white', moves: unlockedFor('white'), seen: [], graduations: [], photos: [],
-});
-
-const int = (v: unknown, lo: number, hi: number, d: number) => (Number.isInteger(v) ? Math.max(lo, Math.min(hi, v as number)) : d);
+const fresh = (): DojoSave => ({ classes: 0, stripes: 0, belt: 'white', bestStreak: 0, graduations: [], stars: 0 });
+const count = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 ? (v as number) : 0);
 const strs = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []);
 
-export class Progress {
-  readonly s: DojoSave;
-
-  constructor() {
-    const s = placeSave('dojo', fresh());
-    // validate what came from storage
-    s.classes = int(s.classes, 0, 1e6, 0);
-    s.meter = int(s.meter, 0, CLASSES_PER_STRIPE - 1, 0);
-    s.stripes = int(s.stripes, 0, STRIPES_PER_BELT, 0);
-    if (typeof s.belt !== 'string' || !BELTS.some((b) => b.id === s.belt)) s.belt = 'white';
-    s.seen = strs(s.seen);
-    s.graduations = strs(s.graduations);
-    s.photos = strs(s.photos);
-    // debug jumps
-    const q = params.raw;
-    const num = (k: string) => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Math.floor(Number(q.get(k))) : null);
-    const qb = q.get('belt');
-    if (qb && BELTS.some((b) => b.id === qb)) {
-      s.belt = qb;
-      s.graduations = BELTS.slice(1, beltRank(qb) + 1).map((b) => b.id);
-    }
-    const qs = num('stripes'), qc = num('classes');
-    if (qs !== null) s.stripes = Math.max(0, Math.min(STRIPES_PER_BELT, qs));
-    if (qc !== null) {
-      s.classes = Math.max(0, qc);
-      s.meter = s.classes % CLASSES_PER_STRIPE;
-    }
-    s.moves = unlockedFor(s.belt);
-    this.s = s;
-    if (qb || qs !== null || qc !== null) writeSave();
+/** The slice, checked and repaired (bad values go back to a fresh start). */
+export function loadProgress(): DojoSave {
+  const s = placeSave<DojoSave>('dojo', fresh());
+  s.classes = count(s.classes);
+  s.stripes = Math.min(STRIPES_PER_BELT, count(s.stripes));
+  if (typeof s.belt !== 'string' || !BELTS.some((b) => b.id === s.belt)) s.belt = 'white';
+  s.bestStreak = count(s.bestStreak);
+  s.graduations = strs(s.graduations);
+  s.stars = count(s.stars);
+  const q = params.raw;
+  const qb = q.get('belt');
+  if (qb && BELTS.some((b) => b.id === qb)) {
+    s.belt = qb;
+    s.graduations = BELTS.slice(1, beltRank(qb) + 1).map((b) => b.id);
   }
+  const qs = q.get('stripes');
+  if (qs !== null && Number.isFinite(Number(qs))) s.stripes = Math.max(0, Math.min(STRIPES_PER_BELT, Math.floor(Number(qs))));
+  return s;
+}
 
-  /** The next visit is a graduation: four stripes and a belt above hers. */
-  get graduationDue() {
-    return this.s.stripes >= STRIPES_PER_BELT && nextBelt(this.s.belt) !== null;
-  }
+/** The next class is a graduation: four stripes and a belt above hers. */
+export const graduationDue = (s: DojoSave) => s.stripes >= STRIPES_PER_BELT && nextBelt(s.belt) !== null;
 
-  /** Moves unlocked but not yet taught. */
-  get freshMoves(): MoveId[] {
-    return (this.s.moves as MoveId[]).filter((m) => !this.s.seen.includes(m) && unlockedFor('white').indexOf(m) < 0);
-  }
+/** Set stripes / belt directly (the test hook). */
+export function setProgress(s: DojoSave, p: { stripes?: number; belt?: string }) {
+  if (p.belt && BELTS.some((b) => b.id === p.belt)) s.belt = p.belt;
+  if (typeof p.stripes === 'number') s.stripes = Math.max(0, Math.min(STRIPES_PER_BELT, Math.floor(p.stripes)));
+  writeSave();
+}
 
-  markSeen(m: MoveId) {
-    if (!this.s.seen.includes(m)) this.s.seen.push(m);
-    writeSave();
-  }
+/** Bank a normal class: one more stripe (up to four; at the top belt they just stay full). */
+export function finishClass(s: DojoSave, r: { stars: number; streak: number }) {
+  s.classes++;
+  s.stripes = Math.min(STRIPES_PER_BELT, s.stripes + 1);
+  s.stars += r.stars;
+  const newBest = r.streak > s.bestStreak;
+  s.bestStreak = Math.max(s.bestStreak, r.streak);
+  writeSave();
+  return { newBest };
+}
 
-  /** A class is over. Returns true when it earned a stripe (the ceremony follows). */
-  classDone(): boolean {
-    const s = this.s;
-    s.classes++;
-    let stripe = false;
-    if (s.stripes < STRIPES_PER_BELT) {
-      s.meter++;
-      if (s.meter >= CLASSES_PER_STRIPE) {
-        s.meter = 0;
-        s.stripes++;
-        stripe = true;
-      }
-    } else s.meter = 0;   // full belt, waiting for the graduation (or the top belt)
-    writeSave();
-    return stripe;
-  }
-
-  /** The belt ceremony is over: wear the next belt. */
-  graduate(): string {
-    const s = this.s;
-    const nb = nextBelt(s.belt);
-    if (!nb) return s.belt;
+/** Bank a graduation: wear the next belt, stripes back to 0. Returns the new belt id. */
+export function graduate(s: DojoSave, r: { stars: number; streak: number }) {
+  const nb = nextBelt(s.belt);
+  s.classes++;
+  s.stars += r.stars;
+  s.bestStreak = Math.max(s.bestStreak, r.streak);
+  if (nb) {
     s.belt = nb.id;
     s.stripes = 0;
-    s.meter = 0;
     if (!s.graduations.includes(nb.id)) s.graduations.push(nb.id);
-    s.moves = unlockedFor(nb.id);
-    writeSave();
-    return nb.id;
   }
-
-  savePhoto(beltId: string) {
-    if (!this.s.photos.includes(beltId)) this.s.photos.push(beltId);
-    writeSave();
-  }
-
-  snapshot() {
-    const s = this.s;
-    return { classes: s.classes, meter: s.meter, stripes: s.stripes, belt: s.belt, moves: [...s.moves], graduations: [...s.graduations], photos: [...s.photos], graduationDue: this.graduationDue };
-  }
+  writeSave();
+  return s.belt;
 }
