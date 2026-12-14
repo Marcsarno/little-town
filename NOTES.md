@@ -221,3 +221,26 @@ Small things left on purpose (polish list):
 - sideways phone: works as a centred narrow column with a "turn me upright" icon; smoke-checked only.
 - house model: `st_dishes_rack` sits at floor level; the code lifts it onto the worktop.
 - still landscape-era or not yet in the game: tennis, dojo (wait for the user's rigs), park.
+
+## Finishing the game ourselves (the user, Dec 14, 2026)
+"Now you have to consider I won't get access to karate animations. I want you to finish the game and rig
+and do your own high level versions of the rest of the characters, and rig, and animate the different
+areas we skipped." This lifts the two holds above: **rigging and animation are ours to do**, and **side
+characters are designed by us** (in the style of the user's sheets) instead of waiting for sheets. People
+who have a sheet (Kayla, Harper, Chris) are still built from their sheet. The director mode stays: the
+main session plans, briefs and checks; helpers are Opus / Sonnet / Haiku, at most three at once.
+The dojo stays jiu-jitsu as decided in PLAN 4.3 (rolls, shrimps, bridges, break-falls, partner drills,
+no striking); we animate those ourselves.
+
+Plan (waves of at most three helpers, no two in the same files):
+1. **Assets A:** (a) the animation library: about 30 new clips for the shared people skeleton (social, tennis,
+   jiu-jitsu, playground), delivered so every person model can play them, plus a clip viewer at
+   `?place=clips`; (b) Kayla and Chris from their sheets; (c) the grown-up side cast of our own design:
+   `teacher`, `coach_dojo`, `coach_tennis`, `clerk`.
+2. **Assets B + first places:** Harper from her sheet plus the kid side cast (`classmate_maya`,
+   `classmate_jo`, dojo/park kids) and Arianna's gi; the dojo place (code); the tennis place (code,
+   portrait, lesson not ladder; see the kids-tennis memory notes: one way to play, no settings).
+3. **Interiors and the rest:** models for school (classroom + playground), tennis club, dojo round 2;
+   school with real people + recess; family living in the house; the park.
+4. **Integration:** every suite on one build, pictures, deploy; then the polish list, outfits,
+   decorating, Christmas jobs, music, icons, GLB size cuts.
