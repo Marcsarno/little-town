@@ -295,3 +295,12 @@ looks non human sloppy" and "For rigging and animations for martial arts, use fa
   `tools/tests/anatomy.mjs`).
 - Vercel: the free plan's 100 deployments a day ran out because every push made a preview build;
   `vercel.json` now turns automatic builds off for `claude/*` branches. Deploy on purpose only.
+- **Dojo striking (the user, Dec 14, night):** "remove the belt tie and the belt presentation. Add ...
+  the punches and the kicks ... against like a heavy bag or a dummy ... combinations like jab, cross,
+  kick ... same with the block ... gets more and more challenging. But use like actual combinations."
+  This replaces "gentle grappling only, no striking". Design: `docs/DOJO_COMBOS.md` (bag only, pads for
+  Jab / Cross / Kick / Block / Hook, moves unlock class by class). Clips and the bag: the Fable helper.
+- **Quests:** design `docs/QUESTS.md`; rewards are stars, bubbles (the squishy shop's money) and a
+  keepsake on the bedroom shelf. First build: framework + `cookies`, `socks`, `snore`.
+- **The viewer is inside the build diary artifact** (`diary/viewer/`, built by
+  `tools/build-viewer-artifact.mjs`; models as base64 json because the artifact host serves no .glb).
