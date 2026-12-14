@@ -53,14 +53,16 @@ def normal(p):
     return Vector((q.x / HR.x ** 2, q.y / HR.y ** 2, q.z / HR.z ** 2)).normalized()
 
 
-def ring(z, out, n=48, a0=0.0, a1=2 * PI, tilt=0.0):
-    """Points round the head at height z (front edge raised by `tilt` m), `out` m off the hair."""
+def ring(z, out, n=48, a0=0.0, a1=2 * PI, tilt=0.0, back=0.0):
+    """Points round the head at height z (front edge raised by `tilt` m), `out` m off the hair
+    (`back` m more at the back of her head)."""
     pts = []
     for k in range(n + (0 if a1 - a0 >= 2 * PI - 1e-6 else 1)):
         a = a0 + (a1 - a0) * k / n
         zz = z - tilt * math.sin(a)          # a = -90 deg is her front (-Y)
         f = max(0.05, 1 - ((zz - HC.z) / HR.z) ** 2) ** 0.5
-        pts.append(Vector((math.cos(a) * (HR.x * f + out), math.sin(a) * (HR.y * f + out), zz)))
+        o = out + back * max(0.0, math.sin(a))
+        pts.append(Vector((math.cos(a) * (HR.x * f + o), math.sin(a) * (HR.y * f + o), zz)))
     return pts
 
 
@@ -122,7 +124,7 @@ def santa_hat():
     """Red Santa hat: white fur band round her head, a soft cone that flops back to her right,
     a pompom at the tip."""
     z0, tilt = 1.075, 0.02
-    band = ring_tube(closed(ring(z0, 0.028, n=40, tilt=tilt)), 0.034, 'white', segs=12)
+    band = ring_tube(closed(ring(z0, 0.038, n=40, tilt=tilt, back=BACK)), 0.034, 'white', segs=12)
     band.noise(0.004, freq=40.0, seed=1.3)
     # the cone: a ring stack from the band up, shrinking, the upper part bending back and down
     import bmesh
@@ -134,7 +136,7 @@ def santa_hat():
     for i in range(rows + 1):
         s = i / rows
         k = (1 - s) ** 0.62
-        rx, ry = (HR.x * 0.88 + 0.02) * k, (HR.y * 0.88 + 0.02) * k
+        rx, ry = (HR.x * 0.88 + 0.034) * k, (HR.y * 0.88 + 0.034) * k
         bend = 0.24 * max(0.0, s - 0.2) ** 1.8
         cz = z0 + 0.30 * s - 0.20 * max(0.0, s - 0.55) ** 2
         cc = Vector((0, 0, cz)) + tip_dir * bend
@@ -142,7 +144,7 @@ def santa_hat():
         for k2 in range(segs):
             a = 2 * PI * k2 / segs
             zz = cz - tilt * math.sin(a) * (1 - s)
-            ring_.append(bm.verts.new(cc + Vector((math.cos(a) * rx, math.sin(a) * ry, zz - cz))))
+            ring_.append(bm.verts.new(cc + Vector((math.cos(a) * rx, math.sin(a) * (ry + back_k(a) * (1 - s)), zz - cz))))
         rings_v.append(ring_)
         centre_tip = cc
     for a, b in zip(rings_v[:-1], rings_v[1:]):
@@ -211,6 +213,16 @@ def cat_ears():
     item('head_cat_ears', 'head', 'socket_head', 2, 'Cat ears', '🐱', pcs)
 
 
+SUN_OUT = 0.034    # the sun hat's crown stands this far off the hair ellipsoid (the hair bulges 1.3 cm)
+# Hats get more room at the back: the game tips her head 15 degrees chin-up for the high camera and
+# the back of her hair (partly weighted to the neck) stays behind, into the hat.
+BACK = 0.035
+
+
+def back_k(a):
+    return BACK * max(0.0, math.sin(a))
+
+
 def sun_hat():
     """A straw sun hat tipped back so her face shows from above, a pink ribbon and a daisy."""
     tilt = math.radians(-16)   # brim up at the front
@@ -222,12 +234,12 @@ def sun_hat():
     rv = []
     for i in range(rows + 1):
         e = (i / rows) * (PI / 2)
-        zz = HC.z + (zc - HC.z) * (1 - math.sin(e)) + (HR.z + 0.025) * math.sin(e)
-        f = max(0.0, 1 - ((zz - HC.z) / (HR.z + 0.025)) ** 2) ** 0.5
+        zz = HC.z + (zc - HC.z) * (1 - math.sin(e)) + (HR.z + SUN_OUT) * math.sin(e)
+        f = max(0.0, 1 - ((zz - HC.z) / (HR.z + SUN_OUT)) ** 2) ** 0.5
         if i == rows:
-            rv.append([bm.verts.new((0, 0.0, HC.z + HR.z + 0.028))])
+            rv.append([bm.verts.new((0, 0.0, HC.z + HR.z + SUN_OUT + 0.003))])
             continue
-        rv.append([bm.verts.new((math.cos(2 * PI * k / segs) * (HR.x + 0.02) * f, math.sin(2 * PI * k / segs) * (HR.y + 0.02) * f, zz)) for k in range(segs)])
+        rv.append([bm.verts.new((math.cos(2 * PI * k / segs) * (HR.x + SUN_OUT) * f, math.sin(2 * PI * k / segs) * (HR.y + SUN_OUT + back_k(2 * PI * k / segs)) * f, zz)) for k in range(segs)])
     for a, b in zip(rv[:-1], rv[1:]):
         for k in range(segs):
             k2 = (k + 1) % segs
@@ -237,7 +249,7 @@ def sun_hat():
                 bm.faces.new((a[k], a[k2], b[k2], b[k]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     crown = sh.S(bm).paint('#F2D59A')
-    f0 = max(0.0, 1 - ((zc - HC.z) / (HR.z + 0.025)) ** 2) ** 0.5
+    f0 = max(0.0, 1 - ((zc - HC.z) / (HR.z + SUN_OUT)) ** 2) ** 0.5
     # brim: an oval ring from the crown out to 0.30 m, drooping 3 cm at the rim
     bm = sh.new_bm()
     rows = 6
@@ -247,8 +259,8 @@ def sun_hat():
         ring_ = []
         for k in range(segs):
             a = 2 * PI * k / segs
-            rx = (HR.x + 0.02) * f0 * (1 - t) + 0.30 * t
-            ry = (HR.y + 0.02) * f0 * (1 - t) + 0.31 * t
+            rx = (HR.x + SUN_OUT) * f0 * (1 - t) + 0.30 * t
+            ry = (HR.y + SUN_OUT + back_k(a)) * f0 * (1 - t) + 0.31 * t
             ring_.append(bm.verts.new((math.cos(a) * rx, math.sin(a) * ry, zc + 0.004 - 0.035 * t * t)))
         rv.append(ring_)
     for a, b in zip(rv[:-1], rv[1:]):
@@ -261,10 +273,10 @@ def sun_hat():
     rim = sh.tube(closed([Vector((math.cos(2 * PI * k / segs) * 0.30, math.sin(2 * PI * k / segs) * 0.31, zc - 0.036)) for k in range(segs)]), r=0.0065, segs=6, col='#E8C886', caps=False)
     weave = lambda co, n: P.mix('#F2D59A', '#E3BF7C', 0.5 + 0.5 * math.sin(co.z * 220.0) * 0.6)
     crown.shade(weave)
-    ribbon = sh.tube(closed(ring(zc + 0.03, 0.03, n=36)), r=0.02, segs=8, col='#F07FA8', caps=False).scale(1, 1, 0.8).at(0, 0, 0.006)
+    ribbon = sh.tube(closed(ring(zc + 0.032, SUN_OUT + 0.008, n=36, back=BACK)), r=0.018, segs=8, col='#F07FA8', caps=False)
     pcs = [crown, brim, under, rim, ribbon]
     # a daisy on the ribbon at her left side
-    dc = Vector((HR.x * 0.95 + 0.04, -0.05, zc + 0.035))
+    dc = Vector((HR.x * 0.95 + SUN_OUT + 0.024, -0.05, zc + 0.035))
     m = frame_to(None, Vector((1, -0.25, 0.25)), (0, 0, 1))
     for k in range(6):
         a = 2 * PI * k / 6
@@ -286,7 +298,7 @@ def cap():
     bm = sh.new_bm()
     segs, rows = 36, 9
     rv = []
-    out = 0.016
+    out = 0.03
     for i in range(rows + 1):
         e = (i / rows) * (PI / 2)
         zz = HC.z + (zc - HC.z) * (1 - math.sin(e)) + (HR.z + out) * math.sin(e)

@@ -75,7 +75,7 @@
      "id": "stars",
      "label": "Stars",
      "icon": "⭐",
-     "stars": 5,
+     "stars": 10,
      "show": [
       "decor_wall_stars"
      ],
@@ -88,7 +88,7 @@
      "id": "tennis",
      "label": "Tennis",
      "icon": "🎾",
-     "stars": 16,
+     "stars": 30,
      "show": [
       "decor_wall_tennis"
      ],
@@ -101,7 +101,7 @@
      "id": "puppies",
      "label": "Puppies",
      "icon": "🐶",
-     "stars": 28,
+     "stars": 42,
      "show": [
       "decor_wall_puppies"
      ],
@@ -148,7 +148,7 @@
      "label": "Christmas red",
      "icon": "",
      "colour": "#E0484E",
-     "stars": 3,
+     "stars": 6,
      "show": [],
      "hide": [],
      "recolour": {
@@ -165,7 +165,7 @@
      "label": "Mint",
      "icon": "",
      "colour": "#7FD8AE",
-     "stars": 12,
+     "stars": 22,
      "show": [],
      "hide": [],
      "recolour": {
@@ -182,7 +182,7 @@
      "label": "Lilac",
      "icon": "",
      "colour": "#B79BEA",
-     "stars": 24,
+     "stars": 38,
      "show": [],
      "hide": [],
      "recolour": {
@@ -225,7 +225,7 @@
      "id": "star",
      "label": "Star rug",
      "icon": "⭐",
-     "stars": 7,
+     "stars": 14,
      "show": [
       "decor_rug_star"
      ],
@@ -237,7 +237,7 @@
      "id": "xmas",
      "label": "Snowflake rug",
      "icon": "❄️",
-     "stars": 9,
+     "stars": 8,
      "show": [
       "decor_rug_xmas"
      ],
@@ -249,7 +249,7 @@
      "id": "heart",
      "label": "Heart rug",
      "icon": "💗",
-     "stars": 20,
+     "stars": 34,
      "show": [
       "decor_rug_heart"
      ],
@@ -308,7 +308,7 @@
      "id": "xmas",
      "label": "Christmas lights",
      "icon": "🎄",
-     "stars": 4,
+     "stars": 2,
      "show": [
       "decor_lights"
      ],
@@ -329,7 +329,7 @@
      "id": "rainbow",
      "label": "Rainbow lights",
      "icon": "🌈",
-     "stars": 14,
+     "stars": 18,
      "show": [
       "decor_lights"
      ],
@@ -375,7 +375,7 @@
      "id": "tree",
      "label": "Little tree",
      "icon": "🎄",
-     "stars": 2,
+     "stars": 4,
      "show": [
       "decor_corner_tree"
      ],
@@ -385,7 +385,7 @@
      "id": "beanbag",
      "label": "Bean bag",
      "icon": "🛋️",
-     "stars": 10,
+     "stars": 26,
      "show": [
       "decor_corner_beanbag"
      ],
@@ -395,7 +395,7 @@
      "id": "tent",
      "label": "Play tent",
      "icon": "⛺",
-     "stars": 32,
+     "stars": 46,
      "show": [
       "decor_corner_tent"
      ],

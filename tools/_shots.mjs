@@ -1,0 +1,22 @@
+// scratch: same views on two builds. node tools/_shots.mjs <dist> <tag> <outdir>
+import fs from 'node:fs';
+import { launch, openGame, serveDist } from './lib.mjs';
+const [dist, tag, out] = process.argv.slice(2);
+fs.mkdirSync(out, { recursive: true });
+const srv = await serveDist({ art: true, dir: dist });
+const browser = await launch();
+const { page } = await openGame(browser, srv.url, { query: 'nosave=1&scale=2&day=1' });
+await page.evaluate(() => { __lt.setManual(true); __lt.press('play'); });
+const tick = (s) => page.evaluate((s) => { for (let t = 0; t < s - 1e-9; t += 1 / 30) __lt.tick(1 / 30, false); __lt.tick(0, true); }, s);
+await tick(2);
+const rooms = await page.evaluate(() => __lt.house().rooms.map((r) => ({ id: r.id, rect: r.rect })));
+console.log(rooms.map((r) => r.id).join(','));
+await page.screenshot({ path: `${out}/${tag}-home.png` });
+const k = rooms.find((r) => r.id === 'kitchen') ?? rooms[1];
+await page.evaluate(([x, z]) => __lt.teleport(x, z), [(k.rect[0] + k.rect[2]) / 2, (k.rect[1] + k.rect[3]) / 2]);
+await tick(3);
+await page.screenshot({ path: `${out}/${tag}-kitchen.png` });
+await page.evaluate(() => __lt.openView('wardrobe'));
+await tick(4);
+await page.screenshot({ path: `${out}/${tag}-arianna-closeup.png` });
+await browser.close(); srv.close();

@@ -99,7 +99,7 @@ export class DecorView implements RoomView {
     row.innerHTML = '';
     (p.row(1).querySelector('.wr-label') as HTMLElement).textContent = this.slot.label;
     const now = chosen(this.slot);
-    for (const c of this.slot.choices) {
+    for (const c of [...this.slot.choices].sort((a, b) => a.stars - b.stars)) {
       const inner = c.colour ? `<span class="wr-chip" style="background:${c.colour}"></span><i class="emo wr-chip-emo">${c.icon}</i>` : `<i class="emo">${c.icon}</i>`;
       const b = swatch(inner, { id: c.id, tab: this.slot.id, locked: !isOpen(c), stars: c.stars, isNew: this.news.has(c.id + '@' + this.slot.id), on: c.id === now.id, label: c.label });
       tapOn(b, () => this.pick(c, b));
