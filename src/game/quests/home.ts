@@ -101,6 +101,8 @@ export class HomeQuests implements QuestScene {
   private assetDone = false;
   private assetP: Promise<ModelAsset | null> | null = null;
   private waits: Wait[] = [];
+  /** Every line said here, latest last (tests). */
+  private said: string[] = [];
   private stripText: { text: string; icon: string } | null = null;
   private count: string | null = null;
   private v = new THREE.Vector3();
@@ -123,6 +125,8 @@ export class HomeQuests implements QuestScene {
   private hat: THREE.Object3D | null = null;
   private plate: { quest: THREE.Object3D; house: THREE.Object3D | null } | null = null;
   private belly = 0;
+  private tummy: THREE.Mesh | null = null;
+  private tummyR = 0.05;
   private sleepZ: (() => THREE.Vector3 | null)[] = [];
   private snoring = false;
   private snoreT = 0;
@@ -193,6 +197,17 @@ export class HomeQuests implements QuestScene {
     return this.until(() => this.t >= end);
   }
 
+  /** f(k) once a frame for `dur` seconds of game time, k 0..1 (ends on exactly 1). */
+  private async anim(dur: number, f: (k: number) => void) {
+    const t0 = this.t;
+    f(0);
+    while (this.live && this.t - t0 < dur) {
+      await this.until(() => true);   // the next frame
+      f(Math.min(1, (this.t - t0) / dur));
+    }
+    f(1);
+  }
+
   private idle() {
     return this.until(() => !this.d.busy());
   }
@@ -227,6 +242,7 @@ export class HomeQuests implements QuestScene {
         this.d.family.faceHer(isFamily(who) ? [who] : []);
       }
       this.ui.showSay(who, text);
+      this.said.push(text);
       audio.pop(who === 'arianna' ? 1.5 : 1.1, 0.12);
       await new Promise<void>((res) => (this.talking = { res, t: 0, who }));
       this.ui.hideSay();
@@ -243,6 +259,7 @@ export class HomeQuests implements QuestScene {
   private say(who: Who, text: string, secs = 2.2) {
     if (this.talking) return;
     this.quip = { who, text, t: secs };
+    this.said.push(text);
     this.ui.showSay(who, text, true);
   }
 
@@ -330,10 +347,7 @@ export class HomeQuests implements QuestScene {
       thing.rotation.set(0, 0, 0);
       const from = thing.position.copy(p.pos).setY(0.75).clone();
       const end = tgt.at.clone().setY(Math.max(0.5, tgt.at.y - 0.55));
-      for (let k = 0; k <= 1; k += 1 / 24) {
-        thing.position.lerpVectors(from, end, k).setY(thing.position.y + Math.sin(Math.PI * k) * 0.3);
-        await this.wait(1 / 60);
-      }
+      await this.anim(0.4, (k) => thing.position.lerpVectors(from, end, k).setY(thing.position.y + Math.sin(Math.PI * k) * 0.3));
       this.d.fx.burst(end, 0xfff2a8, 16);
       this.d.scene.remove(thing);
     }
@@ -410,12 +424,11 @@ export class HomeQuests implements QuestScene {
     const from = this.findPos(f);
     this.d.fx.burst(from, 0xfff2a8, 14);
     this.d.scene.attach(f.o);
-    for (let k = 0; k <= 1; k += 1 / 30) {
+    await this.anim(0.5, (k) => {
       const to = this.d.player.pos.clone().setY(0.8);
       f.o.position.lerpVectors(from, to, k).setY(f.o.position.y + Math.sin(Math.PI * k) * 0.5);
       f.o.scale.setScalar(1 - k * 0.7);
-      await this.wait(1 / 60);
-    }
+    });
     f.o.removeFromParent();
     void this.d.player.actor.playOnce('pickup');
   }
@@ -500,7 +513,7 @@ export class HomeQuests implements QuestScene {
     this.clearCrumbs();
     this.guide = () => {
       const e = this.d.elf.object.position;
-      return { at: e.clone().setY(e.y + 0.55), floor: this.d.world.nearestFree(e.x, e.z), name: 'gumdrop' };
+      return { at: e.clone().setY(e.y + 0.42), floor: this.d.world.nearestFree(e.x, e.z), name: 'gumdrop' };
     };
     await new Promise<void>((res) => {
       this.elfWant = res;
@@ -897,14 +910,12 @@ export class HomeQuests implements QuestScene {
     const from = this.d.player.pos.clone().setY(1.5);
     this.d.scene.add(o);
     const dur = Math.min(2.2, 0.8 + from.distanceTo(to) / 8);
-    for (let t = 0; t <= dur; t += 1 / 60) {
-      const k = t / dur;
+    await this.anim(dur, (k) => {
       o.position.lerpVectors(from, to, k).setY(o.position.y + Math.sin(Math.PI * k) * 1.2);
       o.rotation.y = k * Math.PI * 4;
       o.scale.setScalar(2 - k * 0.75);
       if (Math.random() < 0.3) this.d.fx.burst(o.position.clone(), 0xfff2a8, 2);
-      await this.wait(1 / 60);
-    }
+    });
     o.removeFromParent();
     this.shelf.add(id, this.asset, true);
     this.d.fx.burst(to.clone().setY(to.y + 0.1), 0xfff2a8, 20);
@@ -939,16 +950,45 @@ export class HomeQuests implements QuestScene {
     this.updateUi(dt);
   }
 
-  private updateFx(dt: number) {
-    const d = this.d;
-    // Gumdrop's round tummy (cookie quest): the spine bone wider, the chest put back
-    const e = d.elf.model;
-    const spine = e.getObjectByName('spine'), chest = e.getObjectByName('chest');
-    if (spine && chest) {
-      const k = 1 + 0.55 * this.belly;
-      spine.scale.set(k, 1, k);
-      chest.scale.set(1 / k, 1, 1 / k);
+  /**
+   * Gumdrop's round tummy (cookie quest): a ball of his red suit on his front, between the spine and the chest
+   * bones, so it sits right in any hiding pose. Big enough to read at play size.
+   */
+  private updateTummy() {
+    const d = this.d, e = d.elf.object;
+    const spine = d.elf.model.getObjectByName('spine'), chest = d.elf.model.getObjectByName('chest');
+    const on = this.belly > 0 && !!spine && !!chest && e.visible;
+    if (!on) { if (this.tummy) this.tummy.visible = false; return; }
+    if (!this.tummy) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshStandardMaterial({ color: 0xd8333b, roughness: 0.65 }));
+      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.93, 0.1, 8, 32).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3a2a26, roughness: 0.6 }));
+      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 0.12), new THREE.MeshStandardMaterial({ color: 0xffd34d, roughness: 0.4 }));
+      buckle.position.set(0, 0, 0.98);
+      m.add(belt, buckle);
+      m.name = 'quest_tummy';
+      m.castShadow = true;
+      this.tummy = m;
+      this.d.scene.add(m);
+      this.tummyR = Math.max(0.03, d.elf.measureHeight() * 0.13);
     }
+    const t = this.tummy;
+    const s = spine!.getWorldPosition(this.v), c = chest!.getWorldPosition(new THREE.Vector3());
+    const up = c.clone().sub(s);
+    const len = up.length() || 1;
+    up.divideScalar(len);
+    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(e.getWorldQuaternion(new THREE.Quaternion()));
+    fwd.addScaledVector(up, -fwd.dot(up)).normalize();
+    const r = this.tummyR;
+    t.position.copy(s).lerp(c, 0.35).addScaledVector(fwd, r * 0.55);
+    t.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(up, fwd), up, fwd));
+    // a little breathing in his sleep
+    const k = 1 + Math.sin(this.t * 2.2) * 0.04;
+    t.scale.set(r * k, r * 0.92, r * k);
+    t.visible = true;
+  }
+
+  private updateFx(dt: number) {
+    this.updateTummy();
     // Zzz from sleepers (and the snore: a sound and the room's things shaking a little)
     if (this.sleepZ.length) {
       this.snoreT -= dt;
@@ -1029,7 +1069,8 @@ export class HomeQuests implements QuestScene {
       if (h) {
         const s = this.toScreen(h.setY(h.y + 0.12));
         const play = d.stage.playRect();
-        if (!s.behind && s.x > 0 && s.x < d.stage.width && s.y > play.y && s.y < play.y + play.h) bang = { x: s.x, y: Math.max(play.y + 64, Math.min(play.y + play.h - 4, s.y)) };
+        // a head just above the play rect (a tall grown-up near the top) still gets its "!" at the top edge
+        if (!s.behind && s.x > 24 && s.x < d.stage.width - 24 && s.y > play.y - 90 && s.y < play.y + play.h) bang = { x: Math.max(40, Math.min(d.stage.width - 40, s.x)), y: Math.max(play.y + 64, Math.min(play.y + play.h - 4, s.y)) };
       }
     }
     ui.placeBang(bang);
@@ -1101,7 +1142,8 @@ export class HomeQuests implements QuestScene {
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.2, 14).translate(0, 0.31, 0), m);
     const cone2 = new THREE.Mesh(new THREE.ConeGeometry(0.155, 0.27, 20).rotateX(Math.PI).translate(0, 0.115, 0), rim);
     const shaft2 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.24, 14).translate(0, 0.31, 0), rim);
-    for (const x of [cone, shaft, cone2, shaft2]) { x.renderOrder = 30; x.userData.noOcclude = true; }
+    for (const x of [cone2, shaft2]) { x.renderOrder = 30; x.userData.noOcclude = true; }
+    for (const x of [cone, shaft]) { x.renderOrder = 31; x.userData.noOcclude = true; }
     g.add(cone2, shaft2, cone, shaft);
     g.visible = false;
     return g;
@@ -1121,6 +1163,7 @@ export class HomeQuests implements QuestScene {
       offering: this.offering ? this.offering.def.id : null,
       say: this.ui.say.hidden ? null : { who: this.ui.sayWho, text: this.ui.sayText, quip: this.ui.sayQuip, box: this.ui.sayBox() },
       talking: !!this.talking,
+      said: this.said.slice(-30),
       guide: tgt ? { name: tgt.name, at: { x: tgt.at.x, y: tgt.at.y, z: tgt.at.z }, floor: tgt.floor, screen: this.toScreen(tgt.at) } : null,
       arrow: arrow ? { x: arrow.x, y: arrow.y } : null,
       pointer: this.ui.pointerAt(),
@@ -1159,6 +1202,13 @@ export class HomeQuests implements QuestScene {
     for (const q of this.puffs) { q.s.removeFromParent(); q.s.material.dispose(); }
     this.puffs = [];
     this.arrow.removeFromParent();
+    this.arrow.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+    if (this.tummy) {
+      this.tummy.removeFromParent();
+      this.tummy.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+      this.tummy = null;
+    }
+    this.zMat.dispose(); this.smellMat.dispose(); this.zTex.dispose(); this.smellTex.dispose();
     this.shelf.group.removeFromParent();
     this.ui.dispose();
   }

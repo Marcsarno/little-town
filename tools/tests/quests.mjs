@@ -153,6 +153,7 @@ class Game {
   /** Strip check: shows and says `text`, directly under the top band, inside the column. */
   async stripIs(label, text) {
     await this.tick(0.3);
+    await this.page.waitForTimeout(500);   // the strip's pop-in is a CSS animation (real time)
     const h = await this.h(), lay = await this.lay();
     const s = h.strip ?? '', b = h.stripBox;
     const under = b && Math.abs(b.y - (lay.topBand.y + lay.topBand.h)) < 8 && b.x >= 0 && b.x + b.w <= lay.width;
@@ -343,6 +344,7 @@ async function cookies(g, opts = {}) {
   await g.walkTo(h.crumbs.end.x, h.crumbs.end.z);
   const l1 = await g.talk('cookies 1 after');
   h = await g.h();
+  quip = quip || h.said.some((x) => x.includes('eating the clues'));
   check(`${g.tag} cookies 1: Baxter eats the trail behind her ("eating the clues")`, eaten > 0 && quip, `eaten ${eaten}, quip ${quip}`);
   check(`${g.tag} cookies 1: at the end of the trail "The crumbs stop here!"`, l1.some((l) => l.text.includes('stop here')), JSON.stringify(l1));
   // 2 thief
@@ -386,11 +388,11 @@ async function cookies(g, opts = {}) {
   await g.way('cookies 4', 'dad', [5.0, -2.0]);
   if (opts.pics) await g.shot('carry-cookie');
   const dad = (await g.page.evaluate(() => __lt.family(false))).find((m) => m.id === 'dad');
+  const before2 = await g.st();
   await g.walkTo(dad.x ?? 1.2, (dad.z ?? -2.3) + 0.9);
   const l4 = await g.talk('cookies 4 after', { first: 6 });
   check(`${g.tag} cookies 4: Dad gets it, Gumdrop burps ("Elf? What elf?")`, l4.some((l) => l.text.includes('BURRRP')) && l4.some((l) => l.text.includes('What elf')), l4.map((l) => `${l.who}: ${l.text}`).join(' / '));
-  const before2 = await g.st();
-  await rewardCard(g, id, { stars: before2.stars - 0, squishies: before2.squishies }, { stars: 2, bubbles: 5, keepsake: 'keep_cookie' }, opts);
+  await rewardCard(g, id, { stars: before2.stars, squishies: before2.squishies }, { stars: 2, bubbles: 5, keepsake: 'keep_cookie' }, opts);
   void before; void stB;
 }
 
@@ -420,7 +422,7 @@ async function socks(g, opts = {}) {
     await g.tick(0.8);
     h = await g.h();
     const got = h.finds.filter((x) => x.got).length;
-    check(`${g.tag} socks 1: ${f.id} sock found (${got}/5)`, h.finds.find((x) => x.id === f.id).got && (n === 4 || (h.strip ?? '').includes(`${got}/5`)), `strip ${h.strip}, say ${h.say?.text}`);
+    check(`${g.tag} socks 1: ${f.id} sock found (${got}/5)`, h.finds.find((x) => x.id === f.id).got && (got === 5 || (h.strip ?? '').includes(`${got}/5`)), `strip ${h.strip}, say ${h.say?.text}`);
     if (opts.reloadAfter === n + 1) return 'reload';
   }
   await g.tick(1.0);
@@ -525,7 +527,7 @@ try {
     const q0 = await g.q();
     check('a: a fresh save has the quests part, nothing on, cookies offered first (quest 1 is not built yet)', !q0.active && q0.offered?.id === 'cookies' && q0.done.length === 0, JSON.stringify(q0.offered));
     await cookies(g, { pics: true });
-    await socks(g, { pics: true, order: ['piano', 'fridge', 'tree', 'plant', 'head'] });
+    await socks(g, { pics: true, order: ['head', 'piano', 'fridge', 'tree', 'plant'] });
     const q1 = await g.q();
     check('a: after socks, snore is offered next', q1.offered?.id === 'snore', JSON.stringify(q1.offered));
     await sleep(g);

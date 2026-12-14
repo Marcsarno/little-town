@@ -27,6 +27,13 @@ export class KeepsakeShelf {
       const e = house.getObjectByName(`squishy_slot_${String(i).padStart(2, '0')}`);
       if (e) this.slots.set(i, e.getWorldPosition(new THREE.Vector3()));
     }
+    // the room camera looks down on the shelf, so a keepsake deep in its cubby hides under the board above:
+    // each one sits right at the cubby's open front, leaning out a little (the shelf stands on the north wall)
+    const shelf = house.getObjectByName('squishy_shelf');
+    if (shelf && this.slots.size) {
+      const front = new THREE.Box3().setFromObject(shelf).max.z;
+      for (const p of this.slots.values()) p.z = Math.max(p.z, front - 0.035);
+    }
   }
 
   get ok() {
@@ -50,8 +57,8 @@ export class KeepsakeShelf {
     const at = this.slotOf(id);
     if (!at) return null;
     const o = makeProp(asset, id, true);
-    // a little bigger than life, so it reads from the room camera; facing the room (south, +Z)
-    o.scale.multiplyScalar(1.25);
+    // bigger than life, so it reads from the room camera; facing the room (south, +Z)
+    o.scale.multiplyScalar(1.45);
     o.position.copy(at);
     this.group.add(o);
     const it: Item = { id, o, base: o.scale.clone(), wob: 0, pop: pop ? 1 : 0 };

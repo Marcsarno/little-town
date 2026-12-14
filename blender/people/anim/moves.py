@@ -356,7 +356,7 @@ def _seiza(g):
     back tall, hands on the thighs."""
     return M(g, pelvis=(0, 0, 0.21), ground=1.0, hips=(0, -2, 0), spine=(0, 6, 0), chest=(0, -2, 0), head=(0, -4, 0),
              legR=(60, 7, 148, 3, -80), legL=(60, 7, 148, 3, -80), plR=0.0, plL=0.0,
-             wRh=(0.105, 0.108, 0.05), wLh=(-0.105, 0.108, 0.05), elR=(1, -0.4, -0.2), elL=(1, -0.4, -0.2),
+             wRh=(0.112, 0.108, 0.064), wLh=(-0.112, 0.108, 0.064), elR=(1, -0.4, -0.2), elL=(1, -0.4, -0.2),
              handR=(-25, 0), handL=(-25, 0))
 
 
@@ -370,8 +370,8 @@ def seiza(g, t):
     return with_blink(p, t, (1.1, 2.6))
 
 
-STANCE_L = (-0.17, 0.085)
-STANCE_R = (0.17, -0.085)
+STANCE_L = (-0.17, 0.08)
+STANCE_R = (0.17, -0.075)
 
 
 def _stance(g):
@@ -380,7 +380,7 @@ def _stance(g):
     p = M(g, pelvis=(0.0, 0.0, 0.378), hips=(5, 12, 0), spine=(0, 6, 0), chest=(-5, 3, 0), head=(0, -13, 0),
           wR=(0.095, 0.15, 0.035), wL=(-0.085, 0.185, 0.075), elR=(0.6, -0.3, -1), elL=(0.6, -0.3, -1),
           handR=(30, 0), handL=(30, 0), legR=(28, 10, 52, 0, 0), legL=(40, 8, 50, 0, 0))
-    p.update(FT("R", STANCE_R[0], STANCE_R[1], turn=26, toes=10))
+    p.update(FT("R", STANCE_R[0], STANCE_R[1], turn=26, toes=18))
     p.update(FT("L", STANCE_L[0], STANCE_L[1], turn=-8))
     return p
 
@@ -421,24 +421,25 @@ def breakfall_back(g, t):
     """Back breakfall: squat, sit down behind the heels, roll back along a round back with the
     chin tucked, both arms slap the mat 45 degrees out, legs up and bent; rock up again to standing."""
     st = M(g, **FT("R", 0.12, 0.0, turn=10), **FT("L", -0.12, 0.0, turn=-10))
-    st.update(wRw=(0.3, 0.0, 0.04), wLw=(-0.3, 0.0, 0.04), pwR=0.0, pwL=0.0)
-    squat = over(st, pelvis=(0, -0.09, 0.26), hips=(0, 24, 0), spine=(0, 10, 0), chest=(0, 6, 0), neck=(0, 4, 0), head=(0, 0, 0),
+    st.update(wRw=(0.3, 0.0, 0.04), wLw=(-0.3, 0.0, 0.04), pwR=0.0, pwL=0.0, elR=(1, 0.5, 0.2), elL=(1, 0.5, 0.2))
+    squat = over(st, pelvis=(0, -0.10, 0.27), root_rot=(0, -10, 0), hips=(0, 0, 0), spine=(0, 28, 0), chest=(0, 18, 0), neck=(0, 4, 0), head=(0, 0, 0),
                  armR=(28, 62, 14, 86), armL=(28, 62, 14, 86), legR=(100, 8, 125, 0, 15), legL=(100, 8, 125, 0, 15))
     squat.update(FT("R", 0.12, 0.0, turn=10, toes=20))
     squat.update(FT("L", -0.12, 0.0, turn=-10, toes=20))
-    sit = over(squat, pelvis=(0, -0.19, 0.12), root_rot=(0, -30, 0), ground=1.0, hips=(0, 30, 0), spine=(0, 18, 0), chest=(0, 12, 0),
-               neck=(0, 16, 0), head=(0, 16, 0), armR=(30, 88, 16, 112), armL=(30, 88, 16, 112),
+    sit = over(squat, pelvis=(0, -0.24, 0.12), root_rot=(0, -32, 0), ground=1.0, hips=(0, 0, 0), spine=(0, 26, 0), chest=(0, 18, 0),
+               neck=(0, 14, 0), head=(0, 12, 0), armR=(30, 88, 16, 112), armL=(30, 88, 16, 112),
                legR=(104, 8, 118, 0, 10), legL=(104, 8, 118, 0, 10))
     sit.update(FT("R", 0.12, 0.0, turn=10))
     sit.update(FT("L", -0.12, 0.0, turn=-10))
-    pre = over(sit, pelvis=(0, -0.24, 0.14), root_rot=(0, -98, 0), hips=(0, 18, 0), spine=(0, 18, 0), chest=(0, 12, 0),
+    pre = over(sit, pelvis=(0, -0.29, 0.14), root_rot=(0, -98, 0), hips=(0, 18, 0), spine=(0, 18, 0), chest=(0, 12, 0),
                neck=(0, 22, 0), head=(0, 24, 0), armR=(40, 80, 34, 100), armL=(40, 80, 34, 100),
                legR=(104, 8, 86, 6, 0), legL=(104, 8, 86, 6, 0), plR=0.0, plL=0.0)
-    slap = over(pre, pelvis=(0, -0.27, 0.16), root_rot=(0, -122, 0), hips=(0, 16, 0), spine=(0, 18, 0), chest=(0, 12, 0),
+    slap = over(pre, pelvis=(0, -0.32, 0.16), root_rot=(0, -122, 0), hips=(0, 16, 0), spine=(0, 18, 0), chest=(0, 12, 0),
                 neck=(0, 24, 0), head=(0, 28, 0), armR=(45, -20, 47, -22), armL=(45, -20, 47, -22), handR=(-8, 0), handL=(-8, 0),
                 legR=(98, 8, 70, 6, 0), legL=(98, 8, 70, 6, 0), pwR=1.0, pwL=1.0)
     slap.update(_hands_on_mat(g, slap))
-    rest = over(slap, pelvis=(0, -0.26, 0.15), root_rot=(0, -108, 0), legR=(100, 8, 82, 6, 0), legL=(100, 8, 82, 6, 0))
+    rest = over(slap, pelvis=(0, -0.31, 0.15), root_rot=(0, -108, 0), legR=(100, 8, 82, 6, 0), legL=(100, 8, 82, 6, 0),
+                armR=(42, 10, 44, 24), armL=(42, 10, 44, 24), pwR=0.5, pwL=0.5)
     rest.update(_hands_on_mat(g, rest))
     rock = over(sit, armR=(30, 80, 20, 95), armL=(30, 80, 20, 95), head=(0, 10, 0))
     for p in (st, squat, sit, pre, rock):
@@ -454,26 +455,26 @@ def roll_forward(g, t):
     D = 0.75
     st = M(g, **FT("R", 0.11, 0.0, turn=8), **FT("L", -0.11, 0.0, turn=-8))
     st.update(wRw=(0.2, 0.24, 0.045), wLw=(-0.2, 0.24, 0.045), pwR=0.0, pwL=0.0)
-    ball = dict(hips=(0, 30, 0), spine=(0, 28, 0), chest=(0, 18, 0), neck=(0, 28, 0), head=(0, 34, 0),
+    ball = dict(hips=(0, 30, 0), spine=(0, 28, 0), chest=(0, 18, 0), neck=(0, 26, 0), head=(0, 32, 0),
                 legR=(108, 12, 126, 8, 10), legL=(108, 12, 126, 8, 10), armR=(48, 50, 34, 92), armL=(48, 50, 34, 92))
-    crouch = over(st, pelvis=(0, -0.05, 0.27), root_rot=(0, 18, 0), hips=(0, 30, 0), spine=(0, 16, 0), chest=(0, 10, 0),
+    crouch = over(st, pelvis=(0, -0.09, 0.30), root_rot=(0, 8, 0), hips=(0, 0, 0), spine=(0, 30, 0), chest=(0, 20, 0),
                   neck=(0, 8, 0), head=(0, 6, 0), armR=(34, 60, 22, 70), armL=(34, 60, 22, 70), pwR=0.5, pwL=0.5,
                   legR=(100, 8, 120, 0, 15), legL=(100, 8, 120, 0, 15))
     crouch.update(FT("R", 0.11, 0.0, turn=8, toes=20))
     crouch.update(FT("L", -0.11, 0.0, turn=-8, toes=20))
-    launch = over(crouch, pelvis=(0, 0.0, 0.27), root_rot=(0, 60, 0), hips=(0, 26, 0), spine=(0, 22, 0), chest=(0, 14, 0),
-                  neck=(0, 22, 0), head=(0, 30, 0), pwR=1.0, pwL=1.0, legR=(95, 8, 95, 0, 0), legL=(95, 8, 95, 0, 0))
+    launch = over(crouch, pelvis=(0, 0.0, 0.29), root_rot=(0, 56, 0), hips=(0, -8, 0), spine=(0, 34, 0), chest=(0, 22, 0),
+                  neck=(0, 24, 0), head=(0, 30, 0), pwR=1.0, pwL=1.0, legR=(95, 8, 95, 0, 0), legL=(95, 8, 95, 0, 0))
     launch.update(FT("R", 0.11, 0.0, turn=8, toes=38))
     launch.update(FT("L", -0.11, 0.0, turn=-8, toes=38))
-    over1 = over(st, pelvis=(0, 0.14, 0.2), root_rot=(0, 125, 0), ground=1.0, plR=0.0, plL=0.0, pwR=0.6, pwL=0.6, **ball)
+    over1 = over(st, pelvis=(0, 0.14, 0.2), root_rot=(0, 125, 0), ground=1.0, plR=0.0, plL=0.0, pwR=0.0, pwL=0.0, **ball)
     over2 = over(over1, pelvis=(0, 0.33, 0.2), root_rot=(0, 200, 0), pwR=0.0, pwL=0.0)
     over3 = over(over2, pelvis=(0, 0.5, 0.2), root_rot=(0, 275, 0))
     landf = dict(FT("R", 0.11, D, turn=8))
     landf.update(FT("L", -0.11, D, turn=-8))
-    land = over(over3, pelvis=(0, D - 0.11, 0.2), root_rot=(0, 338, 0), ground=0.6, hips=(0, 30, 0), spine=(0, 22, 0), chest=(0, 12, 0),
+    land = over(over3, pelvis=(0, D - 0.13, 0.2), root_rot=(0, 334, 0), ground=0.6, hips=(0, 0, 0), spine=(0, 30, 0), chest=(0, 18, 0),
                 neck=(0, 10, 0), head=(0, 8, 0), armR=(26, 78, 14, 96), armL=(26, 78, 14, 96),
                 legR=(100, 8, 126, 0, 12), legL=(100, 8, 126, 0, 12), **landf)
-    squat = over(land, pelvis=(0, D - 0.08, 0.26), root_rot=(0, 360, 0), ground=0.0, hips=(0, 36, 0), spine=(0, 14, 0), chest=(0, 8, 0),
+    squat = over(land, pelvis=(0, D - 0.09, 0.26), root_rot=(0, 360, 0), ground=0.0, hips=(0, 4, 0), spine=(0, 22, 0), chest=(0, 14, 0),
                  neck=(0, 4, 0), head=(0, 0, 0), armR=(28, 60, 14, 80), armL=(28, 60, 14, 80), legR=(96, 8, 122, 0, 15), legL=(96, 8, 122, 0, 15))
     squat.update(FT("R", 0.11, D, turn=8, toes=20))
     squat.update(FT("L", -0.11, D, turn=-8, toes=20))
@@ -500,16 +501,18 @@ def shrimp(g, t):
     0.2 m further up the mat."""
     D = -0.2
     base = _on_back(g)
-    side = over(base, root_pre=(0, 0, -62), spine=(0, 8, 0), chest=(0, 6, 0), neck=(0, 22, 0), head=(0, 18, 0),
+    side = over(base, root_pre=(0, 0, -50), spine=(-8, 8, 0), chest=(-8, 6, 0), neck=(0, 22, 0), head=(0, 18, 0), khR=0.55,
                 armR=(40, 70, 30, 96), armL=(28, 66, 18, 100), legR=(62, 18, 100, 24, 0),
-                legL=(34, 0, 52, 0, -30), plL=0.0)
-    push = over(side, pelvis=(0.09, -0.13, 0.11), root_pre=(46, 0, -78), hips=(0, 10, 0), spine=(0, 22, 0), chest=(0, 14, 0),
+                legL=(34, 0, 52, 0, 0), plL=0.0)
+    push = over(side, pelvis=(0.09, -0.13, 0.11), root_pre=(46, 0, -56), hips=(0, 10, 0), spine=(-10, 22, 0), chest=(-10, 14, 0),
                 neck=(0, 24, 0), head=(0, 20, 0), armR=(44, 78, 36, 84), armL=(30, 72, 22, 80),
-                legR=(30, 24, 40, 30, 0), legL=(76, 0, 96, 0, -20))
-    push["frRw"] = (-20, 42, 0)
-    tuck = over(push, pelvis=(0.06, -0.17, 0.11), root_pre=(34, 0, -70), legR=(104, 6, 122, 6, 0), legL=(98, 0, 118, 0, -10),
+                legR=(30, 24, 40, 30, 0), legL=(76, 0, 96, 0, 0))
+    push["frRw"] = (-10, 0, 0)
+    tuck = over(push, pelvis=(0.06, -0.17, 0.11), root_pre=(34, 0, -56), legR=(104, 6, 122, 6, 0), legL=(98, 0, 118, 0, 0),
                 plR=0.0, armR=(40, 70, 30, 110), armL=(28, 66, 18, 112))
     end = _on_back(g, D)
+    base["khR"] = 1.0
+    end["khR"] = 1.0
     for p in (base, side, push, tuck):
         p["ftLw"] = base["ftLw"]
     # the left foot is planted again only at the end; the right stays where it pushes from
@@ -528,12 +531,13 @@ def bridge(g, t):
     base = _on_back(g, 0.0, 0.085)
     base.update(FT("R", 0.085, 0.17, turn=6))
     base.update(FT("L", -0.085, 0.17, turn=-6))
-    base.update(armR=(34, -6, 36, -6), armL=(34, -6, 36, -6), handR=(-10, 0), handL=(-10, 0), pwR=1.0, pwL=1.0,
+    base.update(armR=(34, -10, 36, -4), armL=(34, -10, 36, -4), handR=(-10, 0), handL=(-10, 0),
                 neck=(0, 22, 0), head=(0, 24, 0))
-    hands = _hands_on_mat(g, base, spread=24.0)
+    hands = {}
     press = over(base, neck=(0, 24, 0), head=(0, 26, 0), legR=(54, 4, 100, 0, 0), legL=(54, 4, 100, 0, 0))
     up = over(base, pelvis=(0, -0.02, 0.22), root_rot=(0, -112, 0), hips=(0, -4, 0), spine=(0, -4, 0), chest=(0, 2, 0),
-              neck=(0, 32, 0), head=(0, 30, 0), legR=(8, 6, 78, 0, 0), legL=(8, 6, 78, 0, 0))
+              neck=(0, 32, 0), head=(0, 30, 0), legR=(8, 6, 78, 0, 0), legL=(8, 6, 78, 0, 0),
+              armR=(30, -34, 30, -30), armL=(30, -34, 30, -30))
     up.update(FT("R", 0.085, 0.17, turn=6, toes=12))
     up.update(FT("L", -0.085, 0.17, turn=-6, toes=12))
     top = over(up, pelvis=(0, -0.022, 0.23), root_rot=(0, -114, 0))
@@ -553,17 +557,20 @@ def technical_standup(g, t):
     S0 = _stance(g)
     S0.update(wRw=(0.2, -0.36, 0.045), pwR=0.0, legR=(28, 10, 52, 0, 0))
     lf = FT("L", STANCE_L[0], STANCE_L[1], turn=-8)
-    sit = over(S0, pelvis=(0.0, -0.15, 0.13), ground=1.0, root_rot=(0, -46, 13), hips=(-6, 0, 0), spine=(0, 12, 0), chest=(6, 8, 0),
-               neck=(0, 6, 0), head=(-8, -2, 0), legL=(96, 8, 110, 0, 0), legR=(74, 30, 42, 22, -12), plR=0.0,
+    sit = over(S0, pelvis=(0.0, -0.15, 0.13), ground=1.0, root_rot=(0, -64, 22), hips=(-6, 0, 0), spine=(0, 10, 0), chest=(6, 4, 0),
+               neck=(0, 10, 0), head=(-8, 6, 0), legL=(96, 8, 110, 0, 0), legR=(74, 30, 42, 22, -12), plR=0.0,
                wRw=(0.21, -0.36, 0.045), pwR=1.0, elR=(1, -0.6, 0.3), handR=(55, 0),
                wL=(-0.07, 0.19, 0.09))
-    press = over(sit, pelvis=(0.01, -0.14, 0.14), root_rot=(0, -40, 16), spine=(0, 14, 0), head=(-10, -6, 0),
+    press = over(sit, pelvis=(0.01, -0.14, 0.14), root_rot=(0, -58, 24), spine=(0, 12, 0), head=(-10, 2, 0),
                  legR=(70, 26, 70, 16, -6))
     lift = over(sit, pelvis=(0.03, -0.08, 0.27), ground=0.0, root_rot=(0, -14, 10), hips=(-8, 14, 0), spine=(0, 12, 0), chest=(4, 6, 0),
                 head=(-8, -12, 0), legL=(98, 8, 118, 0, 0), legR=(72, 10, 138, 0, 10), pwR=0.5)
-    under = over(S0, pelvis=(0.01, -0.03, 0.29), hips=(2, 30, 0), spine=(0, 10, 0), chest=(-3, 4, 0), head=(0, -16, 0),
+    under = over(S0, pelvis=(0.01, -0.03, 0.29), hips=(2, 18, 0), spine=(0, 10, 0), chest=(-3, 4, 0), head=(0, -16, 0),
                  legL=(84, 8, 98, 0, 0), legR=(4, 10, 80, 0, -20), wR=(0.11, 0.12, -0.02))
     under.update(FT("R", STANCE_R[0], STANCE_R[1] - 0.03, turn=26, toes=30))
+    post = _hands_on_mat(g, sit, spread=150.0, reach=0.215)["wRw"]
+    for p in (S0, sit, press, lift, under):
+        p["wRw"] = post
     for p in (sit, press, lift):
         p.update(FT("R", STANCE_R[0], STANCE_R[1] - 0.03, turn=26, toes=30, pl=0.0))
     keys = [(0.0, sit), (0.35, press, "hold"), (0.8, lift), (1.18, under), (1.75, S0), (2.1, S0)]
@@ -577,22 +584,23 @@ def technical_standup(g, t):
 def belt_tie(g, t):
     """The coach kneels on the right knee in front of a child and ties a belt round the child's
     waist: wraps it round, brings the ends to the front, ties, a firm tug, sits back and claps."""
-    kneel = M(g, pelvis=(0, 0.0, 0.23), ground=1.0, hips=(0, 8, 0), spine=(0, 12, 0), chest=(0, 8, 0), head=(0, 10, 0),
-              legR=(34, 8, 126, 0, -74), plR=0.0, legL=(92, 10, 100, 0, 0),
-              wRw=(0.08, 0.26, 0.25), wLw=(-0.08, 0.26, 0.25), pwR=1.0, pwL=1.0, elR=(1, -0.3, -0.5), elL=(1, -0.3, -0.5),
+    # He sits on his right heel, the back only a little forward and the head over the shoulders
+    # (her head is big and right in front of his), the arms long down to her belt.
+    kneel = M(g, pelvis=(0, 0.055, 0.2), ground=1.0, hips=(0, 4, 0), spine=(0, 8, 0), chest=(0, 4, 0), head=(0, 8, 0),
+              legR=(46, 8, 138, 0, -74), plR=0.0, legL=(92, 10, 100, 0, 0),
+              wRw=(0.08, 0.27, 0.25), wLw=(-0.08, 0.27, 0.25), pwR=1.0, pwL=1.0, elR=(1, -0.3, -0.5), elL=(1, -0.3, -0.5),
               handR=(-20, 0), handL=(-20, 0))
-    kneel.update(FT("L", -0.115, 0.165, turn=-10))
-    wrap = over(kneel, wRw=(0.115, 0.3, 0.25), wLw=(-0.115, 0.3, 0.25), spine=(0, 16, 0), chest=(0, 12, 0), head=(0, 12, 0))
-    behind = over(kneel, wRw=(0.1, 0.345, 0.25), wLw=(-0.1, 0.345, 0.25), hips=(0, 12, 0), spine=(0, 18, 0), chest=(0, 14, 0),
-                  head=(0, 12, 0))
-    front = over(kneel, wRw=(0.04, 0.265, 0.25), wLw=(-0.04, 0.265, 0.25))
-    knot1 = over(front, wRw=(0.0, 0.265, 0.275), wLw=(-0.03, 0.27, 0.24))
-    knot2 = over(front, wRw=(0.03, 0.27, 0.24), wLw=(0.0, 0.265, 0.275))
-    pull = over(front, wRw=(0.13, 0.24, 0.245), wLw=(-0.13, 0.24, 0.245), chest=(0, 4, 0), head=(0, 8, 0))
-    sitback = over(kneel, hips=(0, 2, 0), spine=(0, 4, 0), chest=(0, -2, 0), head=(0, -8, 0),
-                   wRw=(0.1, 0.13, 0.27), wLw=(-0.1, 0.13, 0.27), legR=(40, 8, 134, 0, -74))
-    clap1 = over(sitback, wRw=(0.035, 0.17, 0.36), wLw=(-0.035, 0.17, 0.36))
-    clap2 = over(sitback, wRw=(0.09, 0.16, 0.35), wLw=(-0.09, 0.16, 0.35))
+    kneel.update(FT("L", -0.115, 0.2, turn=-10))
+    wrap = over(kneel, wRw=(0.105, 0.3, 0.25), wLw=(-0.105, 0.3, 0.25), spine=(0, 10, 0), chest=(0, 6, 0), head=(0, 10, 0))
+    behind = over(kneel, wRw=(0.095, 0.325, 0.25), wLw=(-0.095, 0.325, 0.25), spine=(0, 12, 0), chest=(0, 6, 0), head=(0, 10, 0))
+    front = over(kneel, wRw=(0.04, 0.285, 0.25), wLw=(-0.04, 0.285, 0.25))
+    knot1 = over(front, wRw=(0.0, 0.285, 0.275), wLw=(-0.03, 0.29, 0.24))
+    knot2 = over(front, wRw=(0.03, 0.29, 0.24), wLw=(0.0, 0.285, 0.275))
+    pull = over(front, wRw=(0.13, 0.26, 0.245), wLw=(-0.13, 0.26, 0.245), chest=(0, 2, 0), head=(0, 6, 0))
+    sitback = over(kneel, hips=(0, 0, 0), spine=(0, 4, 0), chest=(0, -2, 0), head=(0, -8, 0),
+                   wRw=(0.1, 0.19, 0.27), wLw=(-0.1, 0.19, 0.27))
+    clap1 = over(sitback, wRw=(0.035, 0.22, 0.36), wLw=(-0.035, 0.22, 0.36))
+    clap2 = over(sitback, wRw=(0.09, 0.21, 0.35), wLw=(-0.09, 0.21, 0.35))
     keys = [(0.0, kneel), (0.35, wrap), (0.75, behind), (1.1, wrap), (1.4, front), (1.7, knot1), (1.95, knot2),
             (2.2, knot1), (2.55, pull, "hold"), (2.85, sitback), (3.1, clap1, "hold"), (3.3, clap2), (3.5, clap1, "hold"),
             (3.8, sitback)]
@@ -1091,10 +1099,10 @@ CLIPS = {
     "technical_standup": _c(2.1, technical_standup, False, lying=True, ik={"R": "root"}, events={"post": 0.35, "up": 1.75},
                             plant={"handR": [[0.0, 0.55]], "L": [[0.0, 2.1]]}),
     "belt_tie": _c(3.8, belt_tie, False, ik=ROOT, mat=True, events={"knot": 2.2, "done": 2.55},
-                   pair={"partner": "belt_receive", "role": "a", "offset": [0, 0, 0.36], "yaw": math.pi},
+                   pair={"partner": "belt_receive", "role": "a", "offset": [0, 0, 0.38], "yaw": math.pi},
                    note="the coach kneels; the child stands `offset` in front (scaled by the coach's leg length)"),
     "belt_receive": _c(3.8, belt_receive, False, events={"look": 2.45, "cheer": 3.4},
-                       pair={"partner": "belt_tie", "role": "b", "offset": [0, 0, 0.36], "yaw": math.pi}),
+                       pair={"partner": "belt_tie", "role": "b", "offset": [0, 0, 0.38], "yaw": math.pi}),
     # social / home / school
     "talk": _c(2.4, talk, True),
     "nod": _c(0.95, nod, False),

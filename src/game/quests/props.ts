@@ -13,7 +13,7 @@ const FILE = 'quest_props';
 
 /** Contract sizes (m): the longest side of each prop (the stand-ins are drawn to it). */
 export const PROP_SIZE: Record<string, number> = {
-  crumb: 0.035, cookie: 0.12, cookie_plate: 0.26, sock: 0.22, sock_pile: 0.3, pierogi_plate: 0.28,
+  crumb: 0.06, cookie: 0.12, cookie_plate: 0.26, sock: 0.22, sock_pile: 0.3, pierogi_plate: 0.28,
   keep_shoe: 0.14, keep_cookie: 0.12, keep_sock: 0.16, keep_pierogi: 0.13, keep_frame: 0.15, keep_duck: 0.12,
   keep_ball: 0.1, keep_soap: 0.12, keep_hamster: 0.11, keep_hat: 0.14,
 };
@@ -141,7 +141,7 @@ function pierogi(face = false) {
 
 function standIn(name: string): THREE.Object3D {
   switch (name) {
-    case 'crumb': return mesh(new THREE.DodecahedronGeometry(0.016, 0).scale(1, 0.55, 1).translate(0, 0.008, 0), 0xc98b45);
+    case 'crumb': return mesh(new THREE.DodecahedronGeometry(0.03, 0).scale(1, 0.5, 1).translate(0, 0.012, 0), 0x8a4f22);
     case 'cookie': return cookie();
     case 'cookie_plate': return plate(0.13);
     case 'sock': return sock();
@@ -198,7 +198,7 @@ function standIn(name: string): THREE.Object3D {
 /** A keepsake stood up and turned a little toward the camera, scaled. */
 function wrapUp(o: THREE.Object3D, k: number) {
   const g = new THREE.Group();
-  o.rotation.x = -1.05;     // tipped up to face the room
+  o.rotation.x = 0.6;       // its top turned toward the room camera (above and to the south)
   o.position.set(0, 0.06, 0);
   g.add(o);
   g.scale.setScalar(k);

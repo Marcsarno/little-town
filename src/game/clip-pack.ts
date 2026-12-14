@@ -402,7 +402,16 @@ function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: R
       }
       if (T) {
         const S = Pc[ua];
-        const pole = Pr[fa].clone().sub(Pr[ua]);
+        // the elbow keeps the axis it was baked with (as the knee does), unless the baked arm is straight
+        const ur = Pr[fa].clone().sub(Pr[ua]), fr = Pr[hd].clone().sub(Pr[fa]);
+        const hinge = ur.clone().cross(fr);
+        const bent = hinge.length() / (ur.length() * fr.length() + 1e-9);
+        let pole = ur;
+        if (bent > 0.05) {
+          const hp = T.clone().sub(S).normalize().cross(hinge.normalize());
+          const wh = smooth(0.05, 0.3, bent);
+          if (hp.lengthSq() > 1e-6) pole = hp.normalize().multiplyScalar(wh).addScaledVector(ur.clone().normalize(), 1 - wh);
+        }
         const [E, Wr2] = twoBone(S, T, dst.off[fa].length(), dst.off[hd].length(), pole, new THREE.Vector3(s === 'R' ? -1 : 1, -0.4, -0.3));
         const qua = arc(dst.off[fa], E.clone().sub(S).applyQuaternion(tmpQ.copy(Wch).invert()));
         const Wua = Wch.clone().multiply(qua);
@@ -430,7 +439,7 @@ function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: R
     if (onMat) {
       // (never under the mat, whatever the baked body does: a gi skirt comes down before the seat does)
       const refLow = bodyLow(ref, Wr, Pr);
-      const w = 1 - smooth(0.02, 0.08, refLow);
+      const w = 1 - smooth(0.006, 0.03, refLow);   // resting on it, not a leg swinging past just above
       let want = 0;
       for (let pass = 0; pass < 3; pass++) {
         const low = bodyLow(dst, Wc, Pc);

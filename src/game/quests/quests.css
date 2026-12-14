@@ -92,7 +92,9 @@
 }
 .q-say.quip::after { border-color: #ffe08a; }
 .q-say.notail::after { display: none; }
-.q-say.in { animation: fam-pop 0.3s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.q-say.in { animation: q-say-in 0.3s cubic-bezier(0.3, 1.6, 0.5, 1); }
+/* scale, not transform: the bubble's place is its transform (set every frame) */
+@keyframes q-say-in { from { scale: 0.6; opacity: 0; } to { scale: 1; opacity: 1; } }
 @keyframes q-tap { 0%, 100% { transform: translateY(3px); } 50% { transform: translateY(-3px); } }
 
 /* the way to go: a big arrow next to her, or at the edge when the way is off the screen */

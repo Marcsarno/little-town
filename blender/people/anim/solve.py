@@ -37,8 +37,9 @@ right / forward / up at the start of the clip):
   ftRw ftLw (r, f, u) where the foot is planted: u = 0 is on the mat (the ankle at its standing
             height, raised as the foot rolls onto its toes or heel), u > 0 lifted;
   frRw frLw (turn_right, toes_down, roll) degrees of the planted foot, world.
-  plR plL   0..1 how far the leg is taken from the joint angles (0) to the planted foot (1). The
-            joint angles still say which way the knee points.
+  plR plL   0..1 how far the leg is taken from the joint angles (0) to the planted foot (1). A
+            planted leg's knee folds over the toes; khR / khL (0..1) lets it stay nearer the
+            pelvis' own side-to-side axis (lying on her side with a foot flat on the mat).
   ground    0..1: 1 = the body's lowest point rests on the mat (it is always lifted out of the
             mat, whatever this says). Uses the reference skin's body points (ref_skeleton.json).
   pwR pwL   0..1 with wRw / wLw: how far the wrist is taken from its own place (wR / wL, or
@@ -257,14 +258,14 @@ GROUND_BONES = ("hips", "spine", "chest", "head", "upper_arm.L", "forearm.L", "h
 
 
 def lowest(g, out, root, skip=None):
-    """Height of the body's lowest point. skip: {bone: 0..1}, parts the pose plants itself (they
-    count less and less as the weight goes to 1, so nothing jumps when a hand is put down)."""
+    """Height of the body's lowest point. skip: {bone: 0..1}, parts the pose plants itself: they
+    may press 1.2 cm into the mat (a rolled toe, a flat palm) before they lift the body."""
     Rw, pw = fk(g, out, root)
     low = 1e9
     for b in GROUND_BONES:
         if b not in g.body:
             continue
-        add = 0.6 * (skip or {}).get(b, 0.0)
+        add = 0.012 * (skip or {}).get(b, 0.0)
         for p in g.body[b]:
             z = pw[b].z + (Rw[b] @ p).z + add
             if z < low:
@@ -327,8 +328,9 @@ def _solve_mat(g, P, dz):
             Aw = _V((ft[0], ft[1], ft[2] + J["foot." + s].z + lift))
             Rf = clips.E(fr[:3])
             T = A.lerp(Aw, w)
-            up = (R_hips @ Vector((0, 0, 1))).z
-            hinge = (R_hips @ X).lerp(Rf @ X, _smooth(0.3, 0.7, up)).normalized()
+            # a planted foot: the knee folds over the toes (about the foot's own side-to-side axis)
+            # (khR / khL: how far the axis is taken from the pelvis' to the foot's, default all the way)
+            hinge = (R_hips @ X).lerp(Rf @ X, min(1.0, w) * P.get("kh" + s, 1.0)).normalized()
             # a planted foot: the knee goes over the toes; on the way there from the joint angles
             # it starts where they had it
             K, A = _knee(H, T, l1, l2, hinge, hint=K - H, hw=1.0 - w)

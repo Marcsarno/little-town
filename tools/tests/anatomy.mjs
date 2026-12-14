@@ -360,8 +360,12 @@ function analyse(c, name, info, ref) {
       KNEE[S] = flex;
       const t0 = mrot(M, oh, restDir('thigh' + S, 'shin' + S));
       const left = mrot(M, oh, [1, 0, 0]), fwd = mrot(M, oh, [0, 0, 1]);
-      const refLeft = norm(perp(arcRot(t0, d1, left), d1));
-      const refFwd = norm(perp(arcRot(t0, d1, fwd), d1));
+      // the knee's axis with no twist in the hip: the pelvis' side-to-side axis, taken across the thigh
+      // (steady wherever the thigh points, except straight out sideways)
+      let refLeft = perp(left, d1);
+      refLeft = len(refLeft) > 0.2 ? norm(refLeft) : norm(perp(arcRot(t0, d1, left), d1));
+      const refFwd = norm(cross(d1, refLeft));
+      void fwd;
       let hinge = null;
       if (flex > LIMIT.kneeBack) {
         hinge = norm(cross(d1, d2));
