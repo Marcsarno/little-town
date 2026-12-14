@@ -282,3 +282,16 @@ Known small flaws left: cat ears and tiara a little wide in close-up; about a se
 joystick and the picture disagree while the recess camera turns; the tennis scoreboard partly
 behind the top chips in portrait; wardrobe_items loads everywhere (PERF proposal 2); person
 models still carry embedded clips (PERF proposal 4).
+
+## The user's first play of the full build (Dec 14, 2026, night)
+In their words: "I like what I played so far. Feels cozy. I very much dislike Arianna's walk animation.
+What I do like is how many things you can interact with. What we are missing is a quest system.
+Something to guide her to do the things. Make it fun, or funny. Like Baxter accidentally pooped in
+Babcia's shoe.. throw the shoe away, and let's try to the shoe store." They asked for a plan of ten
+quests only ("Don't code anything"); the list was given in chat and waits for their picks.
+Earlier the same evening, on the dojo pictures: "legs are bending the wrong direction... everything
+looks non human sloppy" and "For rigging and animations for martial arts, use fable 5.2".
+- The walk redo and the martial-arts redo are with one Fable helper (anatomy check on run-time poses:
+  `tools/tests/anatomy.mjs`).
+- Vercel: the free plan's 100 deployments a day ran out because every push made a preview build;
+  `vercel.json` now turns automatic builds off for `claude/*` branches. Deploy on purpose only.
