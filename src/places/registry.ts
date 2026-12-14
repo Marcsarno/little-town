@@ -57,7 +57,9 @@ export async function loadPlace(id: string): Promise<PlaceDef | null> {
 
 /** Fetch the other places' code in the background (after the first playable frame), one at a time, so entering one is quick. */
 export async function prefetchPlaces(stop: () => boolean = () => false) {
-  for (const id of placeIds()) {
+  // the town first (every outing goes through it), then the rest; the clips viewer is not offered, so not fetched
+  const ids = listedPlaces().map((p) => p.id).sort((a, b) => Number(b === 'town') - Number(a === 'town'));
+  for (const id of ids) {
     if (stop()) return;
     try {
       await loadPlace(id);

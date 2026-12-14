@@ -5,7 +5,7 @@ import { Input } from './core/input';
 import { loading } from './core/loading';
 import { forgetUnused } from './core/models';
 import { params } from './core/params';
-import { releaseScene } from './core/release';
+import { collect, releaseScene, type Resources } from './core/release';
 import { Stage } from './core/stage';
 import { clock } from './core/tween';
 import type { SceneContext } from './game/home-scene';
@@ -43,8 +43,8 @@ function coverOffWhenEntered(scene: GameScene) {
  * models that only it used. The home stays as it is (she is back there all the time); what the new scene
  * uses is never touched. `window.__released` says what went, for the tests.
  */
-function leftPlace(old: GameScene, next: GameScene) {
-  const keep = releaseScene(old.scene, next.scene);
+function leftPlace(old: GameScene, held: Resources, next: GameScene) {
+  const keep = releaseScene(held, next.scene);
   const models = forgetUnused(keep);
   const w = window as unknown as { __released?: unknown[] };
   (w.__released ??= []).push({ from: old.id, to: next.id, models });
@@ -55,10 +55,16 @@ async function switchTo(next: Parameters<SceneManager['go']>[0]) {
   loading.begin('place', next.id);
   const old = manager.current;
   coverOffWhenEntered(next);
+  // what the place held, collected just before its own dispose() (which takes actors out of the scene)
+  let held: Resources | null = null;
+  if (old && old.id !== 'home') {
+    const dispose = old.dispose.bind(old);
+    old.dispose = () => { held = collect(old.scene); dispose(); };
+  }
   try {
     await manager.go(next);
     fadeUnderCover = false;
-    if (old && old !== next && manager.current === next && old.id !== 'home') leftPlace(old, next);
+    if (old && held && old !== next && manager.current === next) leftPlace(old, held, next);
   } catch (e) {
     fadeUnderCover = false;
     loading.fail(String((e as Error)?.message ?? e));

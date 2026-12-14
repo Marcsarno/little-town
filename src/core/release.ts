@@ -72,12 +72,12 @@ export function release(res: Resources, keep: Resources | null = null): number {
 }
 
 /**
- * A scene has been left (its own dispose() ran): release everything in its graph that the scene she went
- * to does not use. Returns what the new scene uses (models.forgetUnused needs it to know which cached
- * models are still in use).
+ * A scene has been left (its own dispose() ran): release everything it held (`old`, collected BEFORE its
+ * dispose ran, which may take actors out of the graph) that the scene she went to does not use. Returns what
+ * the new scene uses (models.forgetUnused needs it to know which cached models are still in use).
  */
-export function releaseScene(old: THREE.Object3D, next: THREE.Object3D | null): Resources {
+export function releaseScene(old: Resources, next: THREE.Object3D | null): Resources {
   const keep = next ? collect(next) : empty();
-  release(collect(old), keep);
+  release(old, keep);
   return keep;
 }

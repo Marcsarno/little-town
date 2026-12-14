@@ -144,8 +144,9 @@ The loading bar works either way (section 6).
 | dojo | 15.9 (16) | 4.2 (16) | dojo, 6 people (gi copies), anim_people |
 | squishy_shop | 3.7 (6) | 1.2 (6) | squishies, clerk, anim_people |
 
-JS and CSS on top: the main bundle 0.90 MB (gzip about 250 KB), and at the home every place chunk (about
-0.46 MB JS) too, see proposal 1.
+JS and CSS on top: the main bundle 0.90 MB (gzip about 250 KB). The place chunks (town, school, tennis, dojo,
+shop: about 0.46 MB JS and 43 KB CSS) are no longer fetched for the first frame: before 1,369,409 B JS +
+68,087 B CSS, now 904,345 B JS + 25,552 B CSS (the main bundle and the sound button), see section 8.
 
 **Deferred (done, in `src/core/**` only).** The home used to download Mom, Dad and the 41-clip pack
 (`anim_people`) in parallel with the house, although they are not in the first frame: 4.7 MB of the 24 MB
@@ -185,8 +186,17 @@ scene switch (`ctx.switchTo`: going out, a place, home) goes through `begin('pla
   back, stops at 92 % while the scene is built, and jumps to 100 % when the scene reports ready.
 * First start: the cover is up from the first paint and fades out (0.38 s) when the first scene is ready,
   revealing the title and Play. A place being entered: the cover appears after 250 ms of loading (a place that
-  loads at once never flashes it), stays at least 0.5 s, says where she is going ("Driving into town", "Off to
-  school", "Off to tennis", ...), and fades out when the place is ready.
+  loads at once never flashes it), says where she is going ("Driving into town", "Off to school", "Off to
+  tennis", ...), and fades out when the place is ready.
+* **The cover goes the moment the scene is playable** (fix after the car picker was covered): `main.ts`
+  `coverOffWhenEntered` calls `loading.finish()` from the scene's `enter()`, not after the manager's fade-in
+  (that fade is game time: seconds on a slow phone, with the car picker or a place's buttons already tappable
+  behind the opaque cover). `finish()` adds `done` (pointer-events none) at once and starts the fade; there is no
+  minimum time any more. When the cover covered the switch, the scene's own black fade is skipped
+  (`fadeUnderCover`), so the cover fades straight into the scene. `load.mjs` section i checks this under a 4x
+  CPU slowdown with the page pretending not to be automated (so the real fade runs): after every hop (home ->
+  town -> school -> town -> home), from the moment the scene is current, `elementFromPoint` at the screen centre
+  and at the middle of every visible button never lands in `#loading`, and a moment later the cover is not displayed.
 * If a download fails (network error or 5xx) it is retried twice (0.4 s, 1.6 s); then, while the cover is up,
   "Try again" (66 x 191 px at 390 x 844, 24 px text) waits for a tap and retries the file. A download that
   stalls (no byte for 12 s; `?stall=2` for tests) shows the same button, and pressing it restarts the stalled
@@ -234,16 +244,74 @@ smaller meshes in the Blender export would cut the geometry itself; (c) each per
 60 KB packed, 1.2 MB over 20 people) that `anim_people` may replace: if nothing uses the embedded ones, the
 Blender person script could stop exporting them (not touched: clip names and durations must stay).
 
-Proposals for `src/game/**` and `src/places/**` (other helpers are editing them, so not applied):
+Proposals for `src/game/**` and `src/places/**`. 1 and 3 were done in the memory round (section 8); 2 and 4 are open:
 
-1. `src/game/home-scene.ts` `planOuting()` awaits `this.router.available()`, which `import()`s **every** place
-   (town 129 KB, school 149, tennis 67, dojo 58, squishy_shop 47, clips 11: about 460 KB of JS and 43 KB of CSS,
-   parsed before the home is ready). It only needs the place ids and titles. Use `placeIds()` and a static
-   title table (or `loadPlace` for the one place it picks), and `void router.available()` after the first frame.
+1. (done) `planOuting()` no longer imports every place, see section 8.
 2. `src/game/look.ts` (`wearSavedLook`, called from `makeArianna`) loads `wardrobe_items.glb` (233 KB) in every
    place, although most visits wear no accessory. Skip the fetch when `save.look` has none, load it when the
    wardrobe opens.
-3. `src/game/family.ts` `start()` could `await loading.later`-style idle (`requestIdleCallback`) before loading
-   Mom / Dad, so it also works after a return home (today the deferral is only for the very first start).
+3. (done, section 8) the family deferral also applies when she comes home from a place.
 4. `src/game/clip-pack.ts` loads the 41-clip pack (0.35 MB) at home start for the family; the home could load
    it when the first family member needs a pack clip.
+
+## 8. Places freed on leaving, lazy place code, family after a return home
+
+### Memory: a place's GPU copy and cached models are released when she leaves (bug B3)
+
+Before: every visit left the place's geometry and textures on the graphics card and its models in the model
+cache (`tools/tests/flow.mjs` check (m): geometries 493 -> 599 after school, 600 -> 648 after tennis, 648 -> 712
+after the dojo; textures 31 -> 43, 44 -> 54, 55 -> 77). The places disposed some of their own things and not
+the rest (a GLB model's geometry and materials, the bone textures of every actor, canvas textures).
+
+Now one generic clean-up, no per-place lists:
+
+* `src/main.ts` `switchTo` wraps the old scene's `dispose()`: just **before** it runs it collects everything the
+  scene holds (`src/core/release.ts` `collect`: geometries, materials and every texture in them, skeletons
+  (bone textures), instanced meshes, shadow maps). Collecting before matters: places take their actors out of the
+  scene in `dispose()` (`removeFromParent`), and a skeleton that is out of the graph is never found; that was the
+  school's 8 leaked bone textures per visit.
+* After the switch (`leftPlace`) it releases what that scene held except what the **new** scene also holds
+  (`release.ts` `releaseScene`): shared Arianna / Baxter geometry stays because the next scene has its own clones of
+  it. `dispose()` only frees the GPU copy; three.js uploads it again if something still draws it, so
+  releasing too much can cost a re-upload but never break a scene. The home is never released (she is back
+  there all the time).
+* `src/core/models.ts` `forgetUnused(keep)`: every cached model that is not resident and that the new scene
+  does not use leaves the cache (`forgetModel(name)`: cache entry, its `<name>.json`, and its GPU copy). Resident =
+  `RESIDENT_MODELS` (house, room_decor, wardrobe_items, anim_people, arianna, gumdrop, baxter, mom, dad, lilah,
+  djadju, babcia): one short list of what home and every scene share, not a list per place; a model missing from it
+  is only fetched again next time. The town itself is forgotten when she goes on to school and loaded again when
+  she comes back (from the browser cache; behind the loading cover). `window.__released` lists what each switch
+  forgot (test hook).
+
+Numbers (full game, optimized build, `flow.mjs` check (m), "town before" -> "town after the place"):
+school geometries 455 -> 446 and textures 25 -> 32 in the first version (bone textures leaked), then flat;
+the final run is in the table below. Three visits in a row to each place (`revisit` script, town each time):
+geometries and textures are identical on every visit (school 258/19, tennis 260/19, dojo 258/19, shop 260/19
+in the town afterwards; inside: school 275/22, tennis 237/18, dojo 254/30, shop 239/15).
+
+Known small remainder: `src/places/squishy_shop/mesh.ts` keeps `squishies.glb` in a module variable, so its CPU
+copy stays after the cache forgot it (its GPU copy is released; one file, not growing).
+
+### Place code is loaded when it is needed (proposal 1)
+
+`HomeScene.planOuting()` used to await `router.available()`, which imported every place chunk. Now
+`src/places/registry.ts` has `PLACE_TITLES` (id -> name, for the day card: "Go to School") and
+`listedPlaces()`; `Router.available()` is synchronous and loads nothing (`loadPlace` warns if a place's own
+`title` differs from the table; keep them in step when a place is added or renamed: a place without an entry is
+never offered by the day card, as before for the clips viewer). A place's chunk is fetched when it is entered, and
+quietly by `prefetchPlaces()` from `main.ts` 1.5 s after the first playable frame (town first, one chunk every
+0.4 s), so the first tap on a door rarely waits.
+
+JS and CSS fetched before the first playable frame at the home (390 x 844, nothing cached, optimized build):
+
+| | JS | CSS |
+|---|---|---|
+| before (HEAD) | 1,369,409 B (main 899,990 + 10 place and helper chunks) | 68,087 B |
+| after | 904,345 B (main 902,694 + the sound button 1,651) | 25,552 B |
+
+### The family after a return home (proposal 3)
+
+`loading.later()` also holds Mom, Dad, Lilah, Djadju, Babcia and the clip pack back while the home is entered
+from a place (`begin('place', 'home')`), until that screen's counted files are in, as at the first start. They
+are resident in the model cache, so normally nothing is fetched at all on a return; the deferral only matters
+when she left before they had arrived, or when the game started on a place of its own.

@@ -157,7 +157,7 @@ async function noLeaks(name, before) {
     now.intervals <= before.intervals && now.audio <= before.audio, JSON.stringify({ before, now }));
   // GPU memory the place left behind: geometries and textures still alive in the town compared with before she went in
   const dg = now.geometries - before.geometries, dt = now.textures - before.textures;
-  check(`(m) after ${name}: the place's 3D geometry and textures were freed (geometries ${before.geometries} -> ${now.geometries}, textures ${before.textures} -> ${now.textures}; allowed +25 / +10)`, dg <= 25 && dt <= 10, JSON.stringify({ before, now }));
+  check(`(m) after ${name}: the place's 3D geometry and textures were freed (geometries ${before.geometries} -> ${now.geometries}, textures ${before.textures} -> ${now.textures}; allowed +10 / +4)`, dg <= 10 && dt <= 4, JSON.stringify({ before, now }));
 }
 
 // ------------------------------------------------------------------ moving around
