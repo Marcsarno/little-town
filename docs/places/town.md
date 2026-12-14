@@ -59,6 +59,15 @@ their GPU memory is freed (the JS model cache in `core/models` keeps the parsed 
   quack), Pet Baxter (anywhere he is close and she stands still; taps = hearts, wag, bark).
   Walking out of reach (2.2 m; tag 6 m from its field) or "Car" ends it cleanly. The first two
   different things per visit give one star each (`slice.pending`).
+- **Seen through the trees** (`park-ghost.ts`): the town's trees are one merged mesh and cannot fade, so Arianna, Baxter
+  and the friends each get a twin of every body mesh (same geometry and skeleton, flat soft yellow, 50%,
+  `depthFunc: GreaterDepth`) that only draws where something nearer is in the depth buffer. The twin is drawn before the
+  real body (render orders 1 and 2), so it never shows through her own front or arms and the shoes do not tint the grass;
+  `look_*` accessories get no twin. Created with the park, removed in `dispose()`.
+- **Tag camera**: the camera looks north along the chase line, so Harper runs (and waits, and chases) to the SIDE of
+  Arianna: the flee direction is mostly east-west, after a catch she steps 0.75 m out beside her, and in the chase she
+  runs at the spot beside Arianna, not at her back. Test (p) samples every frame of a game and wants Harper in the play rect
+  and not under Arianna in 80%.
 - **Input**: the park listens to the same pointers as the joystick: a quick push up (> 46 px in
   under 0.45 s) is a throw; down / sideways or slow is walking (her legs wait while a finger is
   being told apart, only in swipe games); a short touch is a tap.
@@ -132,8 +141,8 @@ the Lights game (five bulbs inside the play rect, 56 px+, real taps, +1 star onc
   `park_fetch_ball`, `park_catch_a/b`, `park_tag`, `park_duck_stand` with yaw, so `park-data.ts`
   stops hard-coding them; the pond as an empty `pond` with its radii (`extras: rx, rz, water_y`);
   the park trees as separate nodes (`tree_*`) so their crowns can fade when she walks behind
-  them (now `HIDDEN` in park-data.ts keeps Harper out of the hidden ground, but Arianna can still
-  vanish under a crown); a small open lawn for tag; the gate posts as colliders. Separate `duck_*` nodes are already there (kept).
+  them (`HIDDEN` in park-data.ts keeps Harper out of the hidden ground; Arianna, Baxter and the friends now show as a soft
+  shape through a crown, see "Seen through the trees"); a small open lawn for tag; the gate posts as colliders. Separate `duck_*` nodes are already there (kept).
 - town.json: optional `"areas": [{ "id": "park", "rect": [x0, z0, x1, z1] }]` = the green she may
   walk on (fallback: the built-in rect, or a rect behind the park door).
 - town.json pickups may carry `"kind": "star" | "squishy"` (fallback: every third is a squishy).

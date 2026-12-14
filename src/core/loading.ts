@@ -281,13 +281,16 @@ export const loading = {
   },
 
   /**
-   * Home family and the clip pack are not part of the first frame: while the home loads they wait until
+   * Home family and the clip pack are not part of the first frame (also when she comes home from a place): while the home loads they wait until
    * the bytes of the first frame are in (so the house and Arianna get all the bandwidth; the scene is then
    * built while these download), at most LATER_MAX_WAIT ms.
    */
   later(file: string): Promise<void> {
     const name = file.replace(/\.(glb|json)$/, '');
-    if (!run || run.kind !== 'start' || run.id !== 'start' || !LATER_AT_HOME.has(name)) return Promise.resolve();
+    // the home's first start, and coming home from a place (the family is cached once it has loaded, so this
+    // only matters when she left before they arrived, or started on a place of its own)
+    const atHome = run && ((run.kind === 'start' && run.id === 'start') || (run.kind === 'place' && run.id === 'home'));
+    if (!atHome || !LATER_AT_HOME.has(name)) return Promise.resolve();
     return new Promise((resolve) => {
       const go = () => { window.clearTimeout(t); resolve(); };
       const t = window.setTimeout(go, LATER_MAX_WAIT);

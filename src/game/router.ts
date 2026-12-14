@@ -5,7 +5,7 @@
 // same code; there leaving banks the stars and opens the place again.
 import { params } from '../core/params';
 import { save, writeSave } from '../core/save';
-import { loadPlace, placeIds, type PlaceContext, type PlaceDef, type PlaceResult } from '../places/registry';
+import { listedPlaces, loadPlace, placeIds, type PlaceContext, type PlaceDef, type PlaceResult } from '../places/registry';
 import type { GameScene } from './scene-manager';
 import { HomeScene, type SceneContext } from './home-scene';
 
@@ -30,14 +30,13 @@ export class Router {
 
   constructor(private ctx: SceneContext, private container: HTMLElement) {}
 
-  /** The place ids that exist and load (sorted). */
-  async available(): Promise<PlaceDef[]> {
-    const out: PlaceDef[] = [];
-    for (const id of placeIds()) {
-      const d = await this.def(id);
-      if (d) out.push(d);
-    }
-    return out;
+  /**
+   * The places she can be offered (ids and names, sorted), without loading any place code: that happens
+   * when one is entered (and quietly after the first frame, see main.ts). Nothing here can tell that a
+   * place's code is broken; opening such a place falls back to the town or home (`after`, `goOut`).
+   */
+  available(): { id: string; title: string }[] {
+    return listedPlaces();
   }
 
   async def(id: string): Promise<PlaceDef | null> {

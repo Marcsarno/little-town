@@ -146,6 +146,12 @@ time left, activity, played), `boxes()`, `startRecess()`, `doActivity(id)`, `tap
 3 cm, grey-box fallback; full recess with real touches at 390x844 and 600x800; no-input recess).
 
 **Polish (Dec 14).** Recess opens on a 2 s wide shot of the whole playground, then eases into the follow camera.
+The wide shot looks along the playground's long side (`WIDE_YAW` in `recess.ts`: the camera stands east, turned 90 degrees
+about the playground's middle) so the 16 m x 10 m of toys fill the tall play rect instead of a strip in its middle third;
+it swings round to the usual south view as it eases in (`turned()` fits the shot with the world turned back, so every
+shot is still fitted by `camera.ts`). `keepGirlOffEdges()` keeps her box 64 px from the left and right edges (the camera
+smoothing lags a long walk, and at the slide she used to stand at the edge); the slide's shot also keeps 0.85 m of
+picture to her left.
 The edge signs are 60 px buttons: a tap walks her straight to that toy's start spot (the joystick cancels it) and
 its button shows; signs never sit on each other or on her; while she has not moved yet a hint hand points at a
 sign. The follow camera keeps friends within

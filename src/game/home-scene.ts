@@ -156,14 +156,14 @@ export class HomeScene implements GameScene {
     if (params.debug) this.scene.add(buildDebugOverlay(this.data));
     if (params.top) this.topRect = bounds;
     this.setUpDay();
-    await this.planOuting();
+    this.planOuting();
     if (save.outingDoneToday) this.light.evening(this.scene);
   }
 
   /** Today's outing on the day card: school on weekdays, else the places in turn (only places that exist). */
-  private async planOuting() {
+  private planOuting() {
     if (!this.router) return;
-    const all = await this.router.available();
+    const all = this.router.available();   // ids and names only: no place code is loaded for the first frame
     this.townOk = all.some((d) => d.id === 'town');
     const visits = all.filter((d) => d.id !== 'town' && d.id !== 'home');
     const weekday = (save.day - 1) % 7 < 5;

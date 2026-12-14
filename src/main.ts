@@ -3,12 +3,15 @@
 import { audio } from './core/audio';
 import { Input } from './core/input';
 import { loading } from './core/loading';
+import { forgetUnused } from './core/models';
 import { params } from './core/params';
+import { releaseScene } from './core/release';
 import { Stage } from './core/stage';
 import { clock } from './core/tween';
 import type { SceneContext } from './game/home-scene';
 import { Router } from './game/router';
-import { SceneManager } from './game/scene-manager';
+import { prefetchPlaces } from './places/registry';
+import { SceneManager, type GameScene } from './game/scene-manager';
 import { installHooks } from './hooks';
 import { Hud } from './ui/hud';
 
@@ -19,12 +22,25 @@ const stage = new Stage(container);
 const input = new Input(stage);
 const hud = new Hud(container);
 const manager = new SceneManager((k) => hud.setFade(k));
+/**
+ * She has left a place (its own dispose() ran): give back what it put on the graphics card, and forget the
+ * models that only it used. The home stays as it is (she is back there all the time); what the new scene
+ * uses is never touched. `window.__released` says what went, for the tests.
+ */
+function leftPlace(old: GameScene, next: GameScene) {
+  const keep = releaseScene(old.scene, next.scene);
+  const models = forgetUnused(keep);
+  const w = window as unknown as { __released?: unknown[] };
+  (w.__released ??= []).push({ from: old.id, to: next.id, models });
+}
 /** Every scene switch (entering a place, coming home) goes through the loading cover: it shows if loading takes a moment. */
 async function switchTo(next: Parameters<SceneManager['go']>[0]) {
   if (manager.busy) return;   // the manager ignores a second switch while one is running
   loading.begin('place', next.id);
+  const old = manager.current;
   try {
     await manager.go(next);
+    if (old && old !== next && manager.current === next && old.id !== 'home') leftPlace(old, next);
   } catch (e) {
     loading.fail(String((e as Error)?.message ?? e));
     throw e;
@@ -77,6 +93,8 @@ const ready = router.first().then((s) => manager.go(s)).then(() => {
   hud.ready();
   draw();
   void loading.finish();
+  // the places' code (about 0.5 MB) was not needed for the first frame: fetch it quietly now, one at a time
+  window.setTimeout(() => void prefetchPlaces(), 1500);
 });
 ready.catch((e) => {
   console.error(e);

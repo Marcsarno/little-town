@@ -263,6 +263,7 @@ export class Park {
     actor.yaw = f.home.yaw;
     actor.object.scale.setScalar(0.01);
     this.d.scene.add(actor.object);
+    this.sil.add(actor.object);   // a friend behind a tree crown still shows
     f.bubble = this.ui.makeBubble();
     this.setBase(f);
     actor.update(0);

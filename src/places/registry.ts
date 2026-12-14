@@ -31,7 +31,37 @@ const mods = import.meta.glob<{ default: PlaceDef }>('./*/index.ts');
 
 export const placeIds = () => Object.keys(mods).map((p) => p.split('/')[1]).sort();
 
+/**
+ * The places the home and the day card offer, with their names, known without loading any place code (each
+ * place is its own chunk: ~460 KB of script that the first frame does not need). Keep in step with each
+ * place's `title`; loadPlace warns if they differ. A place that is not listed here (the clips viewer, which
+ * only exists on ?place=clips) is never offered; it can still be opened by id.
+ */
+export const PLACE_TITLES: Readonly<Record<string, string>> = {
+  dojo: 'Jiu-Jitsu Gym',
+  school: 'School',
+  squishy_shop: 'Squishy Shop',
+  tennis: 'Tennis Club',
+  town: 'Town',
+};
+
+/** The listed places that exist as folders, sorted by id (what `available` was, without loading them). */
+export const listedPlaces = () => placeIds().filter((id) => id in PLACE_TITLES).map((id) => ({ id, title: PLACE_TITLES[id] }));
+
 export async function loadPlace(id: string): Promise<PlaceDef | null> {
   const m = mods[`./${id}/index.ts`];
-  return m ? (await m()).default : null;
+  const def = m ? (await m()).default : null;
+  if (def && PLACE_TITLES[id] && def.title !== PLACE_TITLES[id]) console.warn(`[places] ${id}: title "${def.title}" differs from PLACE_TITLES "${PLACE_TITLES[id]}"`);
+  return def;
+}
+
+/** Fetch the other places' code in the background (after the first playable frame), one at a time, so entering one is quick. */
+export async function prefetchPlaces(stop: () => boolean = () => false) {
+  for (const id of placeIds()) {
+    if (stop()) return;
+    try {
+      await loadPlace(id);
+    } catch { /* offline: entering the place tries again */ }
+    await new Promise((r) => setTimeout(r, 400));
+  }
 }

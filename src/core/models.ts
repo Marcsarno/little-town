@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { loading, type FileTrack } from './loading';
+import { collect, release, sharesAny, type Resources } from './release';
 
 export interface ClipInfo {
   loop?: boolean;
@@ -28,6 +29,8 @@ export interface ModelAsset {
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<string, Promise<ModelAsset | null>>();
+/** The loaded (not still loading) models in the cache. */
+const loaded = new Map<string, ModelAsset>();
 /** What each requested model turned out to be (for the test hooks and reports). */
 export const modelStatus: Record<string, 'real' | 'placeholder'> = {};
 
@@ -172,7 +175,9 @@ async function load(name: string): Promise<ModelAsset | null> {
   prepare(gltf.scene);
   const sidecar = await loadJson<Sidecar>(`${name}.json`);
   modelStatus[name] = 'real';
-  return { name, scene: gltf.scene, animations: gltf.animations, sidecar };
+  const asset = { name, scene: gltf.scene, animations: gltf.animations, sidecar };
+  loaded.set(name, asset);
+  return asset;
 }
 
 /** Load (once) a model by name; null means "use the placeholder". */
@@ -187,6 +192,46 @@ export function loadModel(name: string): Promise<ModelAsset | null> {
     cache.set(name, p);
   }
   return p;
+}
+
+/**
+ * Models that stay in the cache when she leaves a place: the home, the cast that is in every scene, the
+ * family and the clip pack (the next scene or the next time she is home needs them at once).
+ * Every other model belongs to a place and is forgotten when she leaves it (forgetUnused); a model that is
+ * missing here is only fetched again next time, never wrong.
+ */
+export const RESIDENT_MODELS: ReadonlySet<string> = new Set([
+  'house', 'room_decor', 'wardrobe_items', 'anim_people',
+  'arianna', 'gumdrop', 'baxter', 'mom', 'dad', 'lilah', 'djadju', 'babcia',
+]);
+
+/**
+ * Take a model out of the cache and release its GPU copy (geometry, materials, textures; the clones
+ * that places made share them and upload again if they are drawn). Whatever `keep` holds is left alone.
+ * A model that is still loading is left to finish. Asking for it again loads it afresh.
+ */
+export function forgetModel(name: string, keep: Resources | null = null): boolean {
+  const asset = loaded.get(name);
+  if (!asset) return false;
+  loaded.delete(name);
+  cache.delete(name);
+  jsonCache.delete(`${name}.json`);
+  release(collect(asset.scene), keep);
+  return true;
+}
+
+/**
+ * Leaving a place: forget every cached model that is not resident and that the scene she is going to does
+ * not use (`keep` is what that scene holds, from core/release.ts releaseScene). Returns the names.
+ */
+export function forgetUnused(keep: Resources): string[] {
+  const out: string[] = [];
+  for (const [name, asset] of [...loaded]) {
+    if (RESIDENT_MODELS.has(name)) continue;
+    if (sharesAny(collect(asset.scene), keep)) continue;   // the next scene is built from it
+    if (forgetModel(name, keep)) out.push(name);
+  }
+  return out;
 }
 
 /** A fresh copy (skeletons included) that can be animated on its own. */
