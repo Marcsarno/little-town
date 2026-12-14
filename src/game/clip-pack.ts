@@ -17,7 +17,8 @@
 //   packEvent('tennis_forehand', 'contact')  // seconds into the clip where the racket meets the ball
 import * as THREE from 'three';
 import { loadModel } from '../core/models';
-import type { Actor } from './actor';
+import { params } from '../core/params';
+import { Actor } from './actor';
 
 export interface PackClipInfo {
   loop: boolean;
@@ -534,4 +535,24 @@ export function packFit(actor: Actor, clip: string): PackFit | null {
 /** Everything the json says about a pack clip (needs the pack loaded). */
 export function packInfo(clip: string): PackClipInfo | undefined {
   return loaded?.info(clip);
+}
+
+// ------------------------------------------------------------------------------------ test hook
+// `?audit=1` (tools/tests/anatomy.mjs and the contact sheets): window.__pack hands out real Actors with
+// the pack fitted, so a test measures the poses the game shows. Not installed otherwise.
+if (params.raw.has('audit')) {
+  (window as unknown as { __pack: unknown }).__pack = {
+    THREE,
+    load: loadClipPack,
+    fit: packFit,
+    info: packInfo,
+    /** A person model as an Actor (at the origin, facing +Z) with pack clips added; null if the model is missing. */
+    async actor(model: string, names?: string[]) {
+      const asset = await loadModel(model);
+      if (!asset) return null;
+      const a = await Actor.create(model, asset.sidecar?.height ?? 1.2, () => { throw new Error('no model ' + model); }, {});
+      await addPackClips(a, names);
+      return a;
+    },
+  };
 }

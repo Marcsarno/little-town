@@ -449,7 +449,7 @@ if (only.includes('f')) {
           if (!n2 || !n2.visible) { hid += ` hidden in ${clip}`; continue; }
           worst = Math.max(worst, Math.abs(rel(w2) - idleD));
         }
-        check(`f: hat "${c.id}" stays on her head through walk, cheer, tennis_serve, jump`, worst < 0.02 && !hid && idleD < 0.35, `drift ${worst.toFixed(4)} m, distance to head ${idleD.toFixed(3)} m${hid}`);
+        check(`f: hat "${c.id}" stays on her head through walk, cheer, tennis_serve, jump`, worst < 0.02 && !hid && idleD < 0.15, `drift ${worst.toFixed(4)} m, distance to her head socket ${idleD.toFixed(3)} m${hid}`);
         await page.evaluate(() => { __viewer.play('idle'); });
         await tap(page, '#t-outfit');
       }

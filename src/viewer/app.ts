@@ -808,7 +808,7 @@ class Viewer {
             box: { x0: Math.min(sp[0].x, sp[1].x), x1: Math.max(sp[0].x, sp[1].x), y0: Math.min(sp[0].y, sp[1].y), y1: Math.max(sp[0].y, sp[1].y) },
           };
         });
-        const head = a.model.getObjectByName('head')!.getWorldPosition(new THREE.Vector3());
+        const head = (a.model.getObjectByName('socket_head') ?? a.model.getObjectByName('head'))!.getWorldPosition(new THREE.Vector3());   // the head socket: where a hat is hung
         let hash = 0;
         a.model.traverse((o) => {
           const m = o as THREE.Mesh;
