@@ -78,8 +78,9 @@ Progress is saved. Stripes still come one per class.
 
 ## 6. The class as a whole
 Bow in -> warm-up (two of: break-fall, forward roll, shrimp, bridge) -> Bag time (the main event)
--> bow out -> end card. The partner grappling drills stay in the game only if their redone
-animation looks human; otherwise they are cut and Bag time carries the class.
+-> bow out -> end card. **The partner grappling drills are cut** (the user, Dec 14: "cut the
+grappling drills, bag time carries the class"): grip and pull, the sweep and the escape leave the
+class, and their pair clips (`jj_grip_pull_a/b`, `jj_sweep_a/b`, `jj_escape_a/b`) leave the pack.
 
 ## 7. Build order
 1. Fable helper: remove the belt clips and ceremony; author the clips of section 2; build `dojo_bag`
