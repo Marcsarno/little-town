@@ -106,8 +106,9 @@ pass at 600 x 800. About 4 minutes.
 - town.glb (park, next rebuild): empties `park_kayla` (bench seat), `park_chris`, `park_harper_0..2`,
   `park_fetch_ball`, `park_catch_a/b`, `park_tag`, `park_duck_stand` with yaw, so `park-data.ts`
   stops hard-coding them; the pond as an empty `pond` with its radii (`extras: rx, rz, water_y`);
-  a small open lawn west of the tree plaza for tag (the tree collider r 2.6 eats much of the green);
-  the gate posts as colliders. Separate `duck_*` nodes are already there (kept).
+  the park trees as separate nodes (`tree_*`) so their crowns can fade when she walks behind
+  them (now `HIDDEN` in park-data.ts keeps Harper out of the hidden ground, but Arianna can still
+  vanish under a crown); a small open lawn for tag; the gate posts as colliders. Separate `duck_*` nodes are already there (kept).
 - town.json: optional `"areas": [{ "id": "park", "rect": [x0, z0, x1, z1] }]` = the green she may
   walk on (fallback: the built-in rect, or a rect behind the park door).
 - town.json pickups may carry `"kind": "star" | "squishy"` (fallback: every third is a squishy).

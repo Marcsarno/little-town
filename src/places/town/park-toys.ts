@@ -14,7 +14,7 @@ import { packEvent, packFit } from '../../game/clip-pack';
 import type { P2, World } from '../../game/collision';
 import type { Fx } from '../../game/fx';
 import type { Player } from '../../game/player';
-import { FETCH, LEAVE, LINES, TAG, type FriendId, type ToyId } from './park-data';
+import { FETCH, HIDDEN, LEAVE, LINES, TAG, type FriendId, type ToyId } from './park-data';
 import type { Park } from './park';
 
 export interface ToyCtx {
@@ -637,7 +637,7 @@ class Catch extends Base {
 
   focus() {
     const p = this.chris.object.position;
-    return [p.clone(), p.clone().setY(1.72), this.ball.getWorldPosition(new THREE.Vector3())];
+    return [p.clone(), p.clone().setY(2.2), this.ball.getWorldPosition(new THREE.Vector3())];   // his head and the bubble over it
   }
 
   hint() {
@@ -717,6 +717,11 @@ class Tag extends Base {
           const k = Math.min(1.6, (od - TAG.r * 0.6) / (TAG.r * 0.4));
           ax -= (ox / od) * k;
           az -= (oz / od) * k;
+        }
+        // and out from under the trees, where the camera cannot see her
+        if (c.park.d.real) for (const z of HIDDEN) {
+          const hx = hp.x - z.x, hz = hp.z - z.z, hd = Math.hypot(hx, hz) || 1e-3;
+          if (hd < z.r + 0.5) { const k = 1.8 * (1 - hd / (z.r + 0.5)) + 0.3; ax += (hx / hd) * k; az += (hz / hd) * k; }
         }
         const al = Math.hypot(ax, az) || 1;
         const want = dist < 2.3 ? 0.85 : dist < 3 ? 0.35 : 0;
@@ -822,7 +827,7 @@ class Tag extends Base {
 
   focus() {
     const p = this.harper.object.position;
-    return [p.clone(), p.clone().setY(1.0)];
+    return [p.clone(), p.clone().setY(1.45)];   // her head and the bubble over it
   }
 
   hint() {

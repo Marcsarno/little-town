@@ -502,6 +502,8 @@ export class Park {
       this.v.set(a.object.position.x, a.object.position.y + h + 0.05, a.object.position.z).project(cam);
       if (this.v.z > 1) { b.el.hidden = true; continue; }
       const hx = ((this.v.x + 1) / 2) * st.width, hy = ((1 - this.v.y) / 2) * st.height;
+      // a friend off the picture keeps quiet (no bubble stuck to the edge)
+      if (hx < 0 || hx > st.width || hy < play.y - 40 || hy > play.y + play.h) { b.el.hidden = true; continue; }
       let side = false;
       let x = hx - b.w / 2, y = hy - b.h - 14;
       if (y < play.y + 4) {

@@ -58,19 +58,28 @@ export const CHRIS_HOME: Spot = { x: 14.57, z: -20.1, yaw: 1.1 };
 export const BLANKET: Spot = { x: 18.45, z: -17.95, yaw: 0.25 };
 export const BASKET_ON_BLANKET = { x: 0.45, z: -0.15 };
 
-/** Harper's play spots on the east lawn (she toddles between them, jumps and claps). */
+/** Harper's play spots on the east lawn (she toddles between them, jumps and claps); kept out of HIDDEN. */
 export const HARPER_STOPS: Spot[] = [
-  { x: 19.4, z: -15.5, yaw: -0.3 },
-  { x: 18.9, z: -14.0, yaw: 0.2 },
-  { x: 20.0, z: -16.5, yaw: -0.6 },
+  { x: 18.2, z: -15.4, yaw: -0.3 },
+  { x: 17.5, z: -13.9, yaw: 0.3 },
+  { x: 19.2, z: -16.6, yaw: -0.6 },
 ];
 
-/** Fetch: the ball rests on the lawn inside the gate; she stands just south of it and throws north. */
-export const FETCH = { ball: { x: 12.9, z: -8.3 }, stand: { x: 12.9, z: -7.9, yaw: Math.PI }, reach: 1.8, minThrow: 2.2, maxThrow: 4.0 };
+/** Ground the camera cannot see: just north of the park's trees their crowns hide a person (the town
+ *  model has its trees merged, so they cannot fade). Harper keeps out of these while she plays tag. */
+export const HIDDEN = [
+  { x: 20.3, z: -14.3, r: 1.7 },
+  { x: 18.5, z: -9.3, r: 1.6 },
+  { x: 6.8, z: -9.8, r: 1.6 },
+  { x: 6.8, z: -15.8, r: 1.6 },
+];
+
+/** Fetch: the ball rests on the lawn inside the gate (north of the flower border); she stands just south of it and throws north. */
+export const FETCH = { ball: { x: 13.2, z: -9.4 }, stand: { x: 13.2, z: -9.0, yaw: Math.PI }, reach: 1.8, minThrow: 2.2, maxThrow: 4.0 };
 /** Catch: Chris north, Arianna south, facing each other 2.4 m apart (both fit the play rect). */
 export const CATCH = { chris: { x: 17.6, z: -16.6, yaw: 0 }, her: { x: 17.6, z: -14.2, yaw: Math.PI }, reach: 2.2 };
 /** Tag: Harper runs about this circle; walking (running) farther than `leave` from its centre ends the game. */
-export const TAG = { x: 18.9, z: -15.2, r: 2.2, leave: 6.0, reach: 2.2, tagAt: 0.6 };
+export const TAG = { x: 18.0, z: -15.6, r: 2.1, leave: 6.0, reach: 2.2, tagAt: 0.6 };
 /** The pond: an ellipse of water (centre, radii, water height) and where she stands to feed the ducks. */
 export const POND = { x: 15.5, z: -24.6, rx: 3.6, rz: 2.2, y: 0.165 };
 export const DUCKS = { reach: 1.8, count: 4, bag: { x: 16.35, z: -21.55 } };

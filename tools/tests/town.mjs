@@ -470,6 +470,7 @@ if (only.includes('p')) {
   }
   let tapNote = '';
   const tapButton = async (page, lay, name) => {
+    await tick(page, 0.15);   // the buttons follow her position on the next frame
     const q = await pk(page);
     const b = q.buttons.find((x) => x.name === name);
     tapNote = `[${name}: near ${q.near}, buttons ${q.buttons.map((x) => x.name)}, her ${q.her.x},${q.her.z}, activity ${q.activity?.id}]`;
@@ -511,8 +512,10 @@ if (only.includes('p')) {
     const loadS = (Date.now() - t0) / 1000;
     check(`(p ${name}) the park's people load only once she is out (not while driving), all three in`, !loadedWhileDriving && p && p.mode === 'foot' && p.loaded.length === 3 && p.friends.every((f) => f.real),
       `while driving: ${JSON.stringify(notLoaded)}; after ${loadS.toFixed(1)} s: ${p && JSON.stringify(p.friends.map((f) => [f.id, f.real, f.clip]))}`);
-    await tick(page, 0.6);
+    await tick(page, 2.5);   // the camera eases in
     await shot(page, `park-arrive-${name}`);
+    const pa = await pk(page);
+    check(`(p ${name}) getting out: she is 90 px+ tall and inside the play rect`, herOk(pa), herTxt(pa));
     const pend0 = (await page.evaluate(() => __town.parkGone())).pending;
     const starsGot0 = (await page.evaluate(() => __town.data().pickupsUsed)).filter((q) => q.got && q.kind !== 'squishy').length;
 
@@ -643,7 +646,7 @@ if (only.includes('p')) {
         await f.move((dx / l) * 70, (dz / l) * 70);
         await tick(page, 0.1);
         worst = Math.min(worst, p.her.px);
-        if (!shotTag && t > 1.2) { shotTag = true; await shot(page, 'tag-mid'); }
+        if (!shotTag && t > 0.5) { shotTag = true; await shot(page, 'tag-mid'); }
       }
       await f.up();
       const tagged = p.activity?.tags >= 1;
