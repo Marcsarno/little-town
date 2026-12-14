@@ -311,3 +311,23 @@
 }
 .pl-school-hand[data-kind='swipe'] .emo { animation: hand-swipe 1.2s ease-in-out infinite; }
 .pl-school-hand[data-kind='swipe']::before { animation: none; opacity: 0; }
+
+/* signs at the screen edge pointing at toys off screen (never taps) */
+.pl-school-marks { position: absolute; inset: 0; pointer-events: none; }
+.pl-school-mark {
+  position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%;
+  background: rgba(255, 253, 245, 0.92); box-shadow: 0 4px 10px rgba(74, 47, 60, 0.25);
+  display: flex; align-items: center; justify-content: center; pointer-events: none;
+}
+.pl-school-mark .emo { font-style: normal; font-size: 32px; line-height: 1; }
+.pl-school-mark .arrow {
+  position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -9px 0 0 -7px;
+  border-top: 9px solid transparent; border-bottom: 9px solid transparent; border-left: 14px solid #ff8fb1;
+  transform-origin: 7px 9px;
+}
+.pl-school-mark s {
+  display: none; position: absolute; right: -6px; bottom: -6px; width: 24px; height: 24px; border-radius: 50%;
+  background: #7cc96a; color: white; font-size: 16px; font-weight: 900; text-decoration: none; line-height: 24px; text-align: center;
+}
+.pl-school-mark.done { opacity: 0.75; }
+.pl-school-mark.done s { display: block; }

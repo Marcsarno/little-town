@@ -19,6 +19,7 @@ export class RecessUi {
   private go: HTMLButtonElement;
   private hand: HTMLDivElement;
   private goId: string | null = null;
+  private marks: HTMLDivElement;
   private bubbleT = 0;
   onButton: (id: RecessButton) => void = () => {};
 
@@ -32,7 +33,8 @@ export class RecessUi {
       <button class="pl-school-beat" data-b="beat" hidden><div class="ring"></div><i class="emo">🌈</i><span>Tap!</span></button>
       <div class="pl-school-acts" hidden></div>
       <button class="pl-school-go" data-b="go" hidden></button>
-      <div class="pl-school-hand" hidden><i class="emo">👆</i></div>`;
+      <div class="pl-school-hand" hidden><i class="emo">👆</i></div>
+      <div class="pl-school-marks"></div>`;
     const hud = container.querySelector('.hud');
     container.insertBefore(r, hud);
     const q = <T extends HTMLElement>(s: string) => r.querySelector(s) as T;
@@ -44,6 +46,7 @@ export class RecessUi {
     this.acts = q('.pl-school-acts');
     this.go = q('.pl-school-go');
     this.hand = q('.pl-school-hand');
+    this.marks = q('.pl-school-marks');
     r.addEventListener('pointerdown', (e) => {
       const b = (e.target as HTMLElement).closest('button');
       if (!b || b.disabled) return;
@@ -149,6 +152,30 @@ export class RecessUi {
     return !this.hand.hidden;
   }
 
+  /**
+   * Signs at the edge of the play rect pointing at toys that are off screen (icon + arrow; a tick
+   * once played). Never taps: they let the joystick through.
+   */
+  setMarks(list: { id: string; icon: string; x: number; y: number; ang: number; done: boolean }[]) {
+    const have = new Map([...this.marks.children].map((e) => [(e as HTMLElement).dataset.id!, e as HTMLElement]));
+    for (const m of list) {
+      let e = have.get(m.id);
+      if (!e) {
+        e = document.createElement('div');
+        e.className = 'pl-school-mark';
+        e.dataset.id = m.id;
+        e.innerHTML = `<b class="arrow"></b><i class="emo">${m.icon}</i><s>✓</s>`;
+        this.marks.appendChild(e);
+      }
+      have.delete(m.id);
+      e.style.left = m.x.toFixed(1) + 'px';
+      e.style.top = m.y.toFixed(1) + 'px';
+      (e.querySelector('.arrow') as HTMLElement).style.transform = `rotate(${m.ang.toFixed(3)}rad) translateX(34px)`;
+      e.classList.toggle('done', m.done);
+    }
+    for (const e of have.values()) e.remove();
+  }
+
   /** The activity's buttons (thumb zone): any of 'again', 'done'. */
   setActs(list: { id: 'again' | 'done'; label: string; icon: string }[]) {
     const key = list.map((b) => b.id + b.label).join('|');
@@ -171,6 +198,7 @@ export class RecessUi {
     this.setActs([]);
     this.setGo(null);
     this.setHand(null);
+    this.setMarks([]);
     this.bubble.hidden = true;
     this.bubbleT = 0;
   }
@@ -190,6 +218,7 @@ export class RecessUi {
     add('bubble', this.bubble);
     add('go', this.go);
     add('hand', this.hand);
+    for (const m of this.marks.children) add('mark_' + (m as HTMLElement).dataset.id, m);
     for (const b of this.acts.querySelectorAll('button')) add((b as HTMLElement).dataset.b!, b);
     return out;
   }

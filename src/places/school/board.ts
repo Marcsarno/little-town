@@ -28,9 +28,12 @@ export function boardFor(q: Question, answered = false): BoardText {
   const caps = p.match(/\b[A-Z][A-Z'’]+(?:\s[A-Z][A-Z'’]+)*\b/);
   const quoted = p.match(/"([^"]{1,18})"/);
   const seq = p.match(/:\s*([\d_ ,]+)$/);
+  // a sentence with a blank: the word before it, the blank and the word after ("Arianna ___ rope")
+  const blank = p.match(/([A-Za-z'’]+[ ,]+)?_{2,}([ ,]+[A-Za-z'’]+)?/);
   if (expr) big = expr[1].replace(/\s+/g, ' ').trim();
   else if (box) big = box[1];
   else if (seq) big = seq[1].trim();
+  else if (blank) big = blank[0].replace(/,/g, '').replace(/_{2,}/, '___').replace(/\s+/g, ' ').trim();
   else if (caps && caps[0].length >= 2 && caps[0] !== 'I') big = caps[0];
   else if (quoted) big = `"${quoted[1]}"`;
   else if (p.length <= 22) big = p;

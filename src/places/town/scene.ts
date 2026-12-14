@@ -554,8 +554,13 @@ export class TownScene implements GameScene {
     void this.park.load();
   }
 
+  /** What the last park visit freed (tests). */
+  parkGone: Record<string, unknown> | null = null;
   private freePark() {
-    this.park?.dispose();
+    if (!this.park) return;
+    this.park.dispose();
+    const d = this.park.describe();
+    this.parkGone = { freed: d.freed, loaded: d.loaded, starsThisVisit: d.starsThisVisit };
     this.park = null;
   }
 
@@ -847,6 +852,8 @@ export class TownScene implements GameScene {
         const a = THREE.MathUtils.clamp(dir, -1, 1) * 0.8;
         return !!self.park && self.park.swipe(Math.sin(a), Math.cos(a), power);
       },
+      /** What driving away from the park freed, and the stars waiting to be counted at home. */
+      parkGone: () => ({ ...(self.parkGone ?? {}), pending: self.slice.pending }),
       /** Press "Done". */
       parkDone: () => !!self.park && self.park.end('done'),
       /** Where she is going: walk her (teleport) to a spot on foot (tests). */

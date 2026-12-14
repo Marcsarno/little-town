@@ -733,7 +733,7 @@ export class Kick implements Activity {
       c.ui.say('Swipe to kick!', q.x, q.y, 2.2);
     });
     c.friendTo(c.jo, m.x - 0.25, 0, V(s.x, 0, s.z));
-    c.friendTo(c.maya, s.x - 0.2, s.z + 1.5, V(m.x, 0, 0));
+    c.friendTo(c.maya, s.x + 0.5, s.z - 1.35, V(m.x, 0, 0));   // to the side, behind the kick line: never in front of her
   }
 
   update(dt: number) {

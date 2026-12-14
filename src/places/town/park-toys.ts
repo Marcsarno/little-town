@@ -404,6 +404,7 @@ class Catch extends Base {
   private catchT = 0.5;
   /** Her catch: when the clip starts (s into the flight) and whether she tapped. */
   private tapped = false;
+  private early = false;
   private catchStarted = false;
   private caughtBall = false;
   private sinceCaught = 0;
@@ -484,7 +485,8 @@ class Catch extends Base {
           const to = her.object.position.clone().add(facing(her, 0.25)).setY(0.72);
           this.fl = new Flight(this.ball.position.clone(), to, 1.05, 0.75);
           this.phase = 'toHer';
-          this.tapped = false;
+          this.tapped = this.early;   // a tap during his wind-up counts (a very wide window)
+          this.early = false;
           this.catchStarted = false;
           this.caughtBall = false;
           audio.whoosh(1.1);
@@ -607,6 +609,7 @@ class Catch extends Base {
       return;
     }
     if (this.phase === 'herTurn') { this.swipe(); return; }
+    if (this.phase === 'chrisThrow') { this.early = true; return; }
     if (!c.her.busy && this.phase !== 'toHer') void c.park.once(c.her, 'jump');
   }
 

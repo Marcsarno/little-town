@@ -77,6 +77,8 @@ export class SchoolScene implements GameScene {
   private idleT = 0;
   private bellT = 9;
   private teacherClap = 0;
+  /** What the people did on the last right answer (for the tests: the clips are short). */
+  private lastReact: { girl: string; teacher: string } | null = null;
   private kidT: number[] = [2.5, 5];
   private handUp: Person | null = null;
   private seats: Record<string, { x: number; z: number; top: number }> = {};
@@ -234,8 +236,10 @@ export class SchoolScene implements GameScene {
       // Ms. Nora nods, then claps
       const t = this.teacher.actor;
       t.rest = 'idle';
+      if (this.lastReact) this.lastReact.teacher = t.has('nod') ? 'nod' : 'wave';
       void t.playOnce(t.has('nod') ? 'nod' : 'wave').then(() => {
         if (this.stage !== 'answered' || !t.has('clap')) return;
+        if (this.lastReact) this.lastReact.teacher += '>clap';
         t.play('clap');
         this.teacherClap = 1.2;
       });
@@ -345,6 +349,7 @@ export class SchoolScene implements GameScene {
     const g = this.girl;
     if (g.seatTop !== null && g.actor.has('hand_up')) void seatedClip(g, 'hand_up', true);
     else if (g.seatTop === null || !g.real) void g.actor.playOnce(g.actor.has('cheer') ? 'cheer' : 'wave');
+    this.lastReact = { girl: g.actor.current ?? '', teacher: '' };
     const p = girlPos(g);
     this.fx.burst(new THREE.Vector3(p.x, 1.1, p.z), 0xfff2a8, big ? 40 : 14);
   }
@@ -396,13 +401,15 @@ export class SchoolScene implements GameScene {
     const top = this.viewTop;
     const rh = bottom - top;
     const cy = top + rh / 2;
-    const s = Math.min(W / 4.6, rh / 3.6);          // px per metre at the target
+    const s = Math.min(W / 4.5, rh / 3.4);          // px per metre at the target
     const dist = 26;
     const cam = this.classCam;
     cam.aspect = W / H;
     cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(H / (2 * s * dist)));
-    const target = new THREE.Vector3(-0.5, 0.6, -2.35);
-    const pitch = THREE.MathUtils.degToRad(52);
+    // between Ms. Nora and Arianna's desk, a little up so the board shows over the kids; 40 degrees
+    // down (not steeper) so a seated girl is still tall enough on a phone
+    const target = new THREE.Vector3(-0.6, 0.75, -2.0);
+    const pitch = THREE.MathUtils.degToRad(40);
     cam.position.set(target.x, target.y + Math.sin(pitch) * dist, target.z + Math.cos(pitch) * dist);
     cam.lookAt(target);
     // slide the picture so the target is in the middle of the visible band
@@ -539,7 +546,7 @@ export class SchoolScene implements GameScene {
       /** The people: real model or not, clip, and (seated) how far the seat of the clip is from the chair (m). */
       people() {
         const one = (p: Person) => ({ id: p.id, real: p.real, pack: p.pack, clip: p.actor.current, seatTop: p.seatTop, seatErr: seatErr(p), y: +p.actor.object.position.y.toFixed(4) });
-        return { girl: one(self.girl), teacher: one(self.teacher), maya: one(self.maya), jo: one(self.jo), cut: self.room.cut, hiddenCut: self.room.cut.every((n) => !self.room.root.getObjectByName(n)!.visible) };
+        return { girl: one(self.girl), teacher: one(self.teacher), maya: one(self.maya), jo: one(self.jo), lastReact: self.lastReact, cut: self.room.cut, hiddenCut: self.room.cut.every((n) => !self.room.root.getObjectByName(n)!.visible) };
       },
       /** Phase (lesson / recess / done), recess time left, the toy she is on, what she has played. */
       state: () => self.recessState(),

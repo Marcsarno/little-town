@@ -192,7 +192,7 @@ def renders():
     RV.look_at(cam, (0.3, -4.6, 3.1), (0.1, 0.0, 0.15), fov_v=30)
     RV.shot(cam, os.path.join(REV, 'park_props.png'), (1280, 720))
     # close-up of the duck and the balls
-    RV.look_at(cam, (-0.9, -2.6, 1.1), (-0.9, -0.4, 0.1), fov_v=30)
+    RV.look_at(cam, (-0.95, -3.5, 1.45), (-0.95, -0.45, 0.12), fov_v=30)
     RV.shot(cam, os.path.join(REV, 'park_props_close.png'), (960, 720))
 
 

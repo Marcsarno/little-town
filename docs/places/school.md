@@ -115,7 +115,43 @@ Files: `index.ts`, `scene.ts` (flow, camera, Arianna on `sit`, `cheer` on right 
 `ui.ts` + `style.css` (card on the right, story questions use a wide card), `lesson.ts` (picker, stars, levels).
 Test: `tools/tests/school.mjs` (landscape and upright, real taps, hint, stars, leave, save slice).
 
-**Next steps:** picture questions (clocks, coins, shapes, shares, graphs, arrays: needs `pictures.ts` SVG
-drawing) and order / coins questions; recess after the lesson (playground, jump rope); real `school.glb`;
-teacher and classmate models; read-aloud (speech) for the story; a parent's sticker page of skills.
+**Real classroom + recess (Dec 14).** The lesson now runs in the real `school.glb` (its `cut_*` walls hidden;
+`room.ts`), the grey-box room stays as the fallback. The board's `board_face` gets a canvas (`board.ts`): the key bit
+of the question (the sum, the CAPS word, the sequence, the words around a blank), and on a right tap the answer
+written in. People are the real models with the clip pack (`people.ts`): Arianna, Maya (`seat_0_1`) and Jo
+(`seat_1_1`, reading with a book) sit ON the chairs (chair top found by a ray down, `y = chairTop - clip seat`,
+per clip); Ms. Nora stands at `teacher_spot` and `talk`s while a question is up, `nod` then `clap` on a right
+answer, `nod` on a wrong one. Classmates change seated loops now and then and put a hand up sometimes; Arianna's
+right-answer cheer is a seated `hand_up` with sparkles. Class camera: 40 degrees down, between Ms. Nora and her desk.
+After the last question: the bell swings and rings, "Recess!", a fade, the playground (`recess.ts`).
+Recess: about 2 minutes (the clock in the top band waits while she is on a toy, up to 30 s, so a toy is never cut
+short), "Back to class" (top band) or the clock rings the bell and the end card shows; playing two or more toys
+gives +1 star (never past 3). Joystick walking (home's `Player` with the playground colliders), Maya and Jo play
+tag (`tag_run`) and wave when she comes near. Near a toy a big button (bottom right; the HUD's own action button is
+hidden while a place is open, so recess has its own, `recess-ui.ts`); signs at the screen edge point at toys off
+screen. The camera (`camera.ts`) fits each shot into the play rect and keeps her 90 px+ tall. After each toy a
+friend comes for a high five. Toys (`activities.ts`), one input each, Done always there, no score to lose:
+- Swings: sits on swing 0 (parented to its pivot, `swing_sit`), a ring closes on the big Tap button as she passes
+  the bottom; taps in time pump higher, "Wheee!" at the top; Maya swings next to her. About 25 s.
+- Slide: walks round to the ladder, climbs to `slide_top`, sits (`slide_sit`, tilted to the slope); swipe down
+  (or tap) slides her down, she hops off at `slide_bottom`; Again / Done.
+- Hopscotch: a number badge floats over the next square; tap 1-10 in order, she jumps (`jump`, takeoff/land
+  events) square to square; a wrong tap only wiggles the right one. Later recesses count by 2s (labels drawn in
+  code over the model's squares). The camera moves along the course.
+- Kick: swipe to aim, `kick_ball` (the ball leaves at the contact event), Jo in goal dives a moment late (`catch`)
+  and cheers; every kick is a GOAL; five kicks.
+Save slice gains `recesses` (visit count). Test hook `window.__school`: `state()` (phase lesson/recess/done, recess
+time left, activity, played), `boxes()`, `startRecess()`, `doActivity(id)`, `tap()`, `swipe(dir)`,
+`fastForward(s)`, `endRecess()`. Tests (a)-(i) in `tools/tests/school.mjs` (real room and people, seats within
+3 cm, grey-box fallback; full recess with real touches at 390x844 and 600x800; no-input recess).
 
+**What `school.glb` should gain** (the game works around each today): a ladder anchor pair for the slide
+(`slide_ladder_foot`, `slide_ladder_top`; she walks round the west side to the ladder now); goal mouth empties
+(`goal_mouth_l/_r`, `keeper_spot`; read from the goal's box now); hopscotch square labels as separate planes (so
+"count by 2s" can swap them instead of drawing over); a seat empty on each swing seat's top (`seat_swing_*` is
+used); a jump rope (`rope_end_l/_r` exist, no rope) for a fifth toy; the board face with UVs matching a 16:7
+canvas (fine now).
+
+**Next steps:** picture questions (clocks, coins, shapes, shares, graphs, arrays: needs `pictures.ts` SVG
+drawing) and order / coins questions; jump rope at recess; read-aloud (speech) for the story; a parent's sticker
+page of skills.

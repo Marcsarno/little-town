@@ -177,7 +177,8 @@ async function playLesson(g, label, { wrongAt = 1, saveShots = false, shotTag = 
     const s2 = await st(page);
     if (s2.stage !== 'answered' || s2.ui.noteKind !== 'why') bad.push(`q${i}: right tap did not give feedback (${s2.stage})`);
     const pp = await page.evaluate(() => __school.people());
-    reacts.push({ teacher: pp.teacher.clip, girl: pp.girl.clip, board: s2.board.done === true, seat: pp.girl.seatErr });
+    // what was started on the tap (the clips are short; sampling the current clip races them)
+    reacts.push({ teacher: pp.lastReact?.teacher, girl: pp.lastReact?.girl, now: pp.teacher.clip, board: s2.board.done === true, seat: pp.girl.seatErr });
     const nx = await checkUi(page, `${label} q${i} next`, { buttons: false });
     bad.push(...nx.bad.map((m) => `q${i} answered: ${m}`));
     const nb = await page.evaluate(() => { const col = __lt.layout().column; const r = document.querySelector('[data-act="next"]').getBoundingClientRect(); return { x: r.left - col.x, y: r.top - col.y, w: r.width, h: r.height, name: 'Next' }; });
@@ -189,8 +190,8 @@ async function playLesson(g, label, { wrongAt = 1, saveShots = false, shotTag = 
   }
   check(`${label} every question: answers reachable, 56px+, 12px gaps, text sizes, question text not clipped`, bad.length === 0, bad.slice(0, 3).join(' | '));
   if (tried) check(`${label} a wrong tap shows the gentle hint and she can try again`, sawHint);
-  const okR = reacts.filter((r) => ['nod', 'clap'].includes(r.teacher) && r.girl === 'hand_up' && r.board && Math.abs(r.seat) < 0.03).length;
-  check(`${label} every right answer: Ms. Nora nods/claps, Arianna cheers in her seat, the board shows the answer`, okR === reacts.length, JSON.stringify(reacts.filter((r) => !(['nod', 'clap'].includes(r.teacher) && r.girl === 'hand_up' && r.board))[0] ?? {}));
+  const okR = reacts.filter((r) => /^nod/.test(r.teacher ?? '') && ['nod', 'clap'].includes(r.now) && r.girl === 'hand_up' && r.board && Math.abs(r.seat) < 0.03).length;
+  check(`${label} every right answer: Ms. Nora nods/claps, Arianna cheers in her seat, the board shows the answer`, okR === reacts.length, JSON.stringify(reacts.filter((r) => !(/^nod/.test(r.teacher ?? '') && ['nod', 'clap'].includes(r.now) && r.girl === 'hand_up' && r.board))[0] ?? {}));
   const s = await st(page);
   check(`${label} lesson ended with stars banked (1-3) and the bell rings for recess`, s.stage === 'end' && s.stars >= 1 && s.stars <= 3 && s.step === 'toRecess', `stage ${s.stage}, stars ${s.stars}, ${s.step}`);
   check(`${label} the save slice changed (lessons, stars, seen questions)`, s.slice.lessons === 1 && s.slice.stars === s.stars && s.slice.seen === 6, JSON.stringify(s.slice));

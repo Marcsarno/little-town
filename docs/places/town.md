@@ -39,6 +39,42 @@ Tests: `tools/tests/town.mjs`.
   `opts.pickCar = true` opens the car picker (home's garage door). Otherwise the saved parked
   spot, else `home_driveway`. The picker also opens if no car was chosen yet.
 
+## The park on foot (`park.ts`, `park-toys.ts`, `park-ui.ts`, `park-data.ts`, `park.css`)
+When she gets out at the park, `scene.startFoot()` makes a `Park`; it loads `park_props.glb` and
+then Harper, Kayla and Chris one by one in the background (soft pop-in; never while driving).
+`hopIn()` / `forceDrive()` / `dispose()` call `freePark()`: people and props leave the scene and
+their GPU memory is freed (the JS model cache in `core/models` keeps the parsed GLBs: see requests).
+- **Friends** (`park-data.ts`: spots, lines, timings in one place): Kayla sits on the bench that
+  faces the tree (seat height from the sidecar), Chris stands in front of it, they talk / nod;
+  Harper toddles between three spots by the blanket (jump, clap, look around). Within 2.5 m a
+  friend turns, waves and says one short line (one bubble at a time, 30 s cooldown each); Harper
+  says "Doggy!" to Baxter. No hard collision with friends; the camera keeps the friend she is next
+  to inside the play rect (bubble included).
+- **Things to do** (one input each, nothing to fail, "Done" always there; buttons bottom-right,
+  up to two stacked, "Car" bottom-left): Fetch (by the ball near the gate: flick up to throw, a tap
+  is a gentle throw; Baxter runs, brings it back, jumps; unlimited), Catch with Chris (tap any time
+  while the ball comes = catch; a miss rolls to her feet; flick or tap to throw back; streak), Tag
+  with Harper (steer to catch her, high-five jump, then Harper chases gently; the stick is slowed
+  while she is "it"), Ducks (by the pond: tap the water to toss crumbs, ducks paddle over and
+  quack), Pet Baxter (anywhere he is close and she stands still; taps = hearts, wag, bark).
+  Walking out of reach (2.2 m; tag 6 m from its field) or "Car" ends it cleanly. The first two
+  different things per visit give one star each (`slice.pending`).
+- **Input**: the park listens to the same pointers as the joystick: a quick push up (> 46 px in
+  under 0.45 s) is a throw; down / sideways or slow is walking (her legs wait while a finger is
+  being told apart, only in swipe games); a short touch is a tap.
+- **Camera**: she stays 92-104 px tall at 390 x 844 (`HER_PX`); during a thing to do the view fits
+  her, the friend, the ball / Baxter / ducks into the play rect.
+- **Props**: `blender/places/park/props.py` -> `public/models/park_props.{glb,json}` (ball,
+  soft_ball, blanket, picnic_basket, duck + child `duck_head`, crumb_bag; vertex colours, ~170 KB).
+  `nice -n 10 blender42 -b --factory-startup -t 2 -P blender/places/park/props.py [-- --no-renders]`;
+  review pictures `art/review/places/park_props*.png`. Four clay ducks replace the town's `duck_*`
+  while she is in the park (the town's come back when she leaves).
+- **Hooks** (`__town`): `park()` (loaded people, positions, clips, bubbles + boxes, activity state,
+  streaks, stars this visit, her / Baxter / ball / duck screen boxes, buttons, spots, freed counts,
+  play rect, thumb zone), `parkDo(id, force)`, `parkTap(x?, y?)`, `parkSwipe(dir, power)`,
+  `parkDone()`, `parkPut(x, z, yaw)` (tests: put her somewhere on foot), `fastForward(s)`,
+  `parkGone()` (what the last visit freed, pending stars).
+
 ## URL switches
 `?place=town&nosave=1` (play alone), `townpitch=<deg>`, `towndist=<m>` (camera tuning).
 
@@ -59,8 +95,19 @@ the roads with "where to?" picked, hop out, real tap on "Go in", leave, reopen a
 park on foot and back; c 2.5 s at every collider (independent overlap check) and 8 s pushing out
 at the edge; d pickups; e real joystick drags, landscape and upright phone; f whatever models
 exist. About 4 minutes.
+`--only p` (real art, run on its own): the park on foot at 390 x 844 with real touches (Playwright
+touchscreen taps, CDP touch moves for flicks and the joystick): people load only once she is out,
+stand in the park (not in colliders or the pond), each greets with a bubble on screen, Fetch + Pet
+at one spot (buttons 56 px+, reachable, 12 px apart), each thing to do from its button with real
+input, Done, walking away, "Car" mid-activity, stars two at most, freeing on driving off; a shorter
+pass at 600 x 800. About 4 minutes.
 
 ## Wanted from the models (beyond docs/PLACES.md)
+- town.glb (park, next rebuild): empties `park_kayla` (bench seat), `park_chris`, `park_harper_0..2`,
+  `park_fetch_ball`, `park_catch_a/b`, `park_tag`, `park_duck_stand` with yaw, so `park-data.ts`
+  stops hard-coding them; the pond as an empty `pond` with its radii (`extras: rx, rz, water_y`);
+  a small open lawn west of the tree plaza for tag (the tree collider r 2.6 eats much of the green);
+  the gate posts as colliders. Separate `duck_*` nodes are already there (kept).
 - town.json: optional `"areas": [{ "id": "park", "rect": [x0, z0, x1, z1] }]` = the green she may
   walk on (fallback: the built-in rect, or a rect behind the park door).
 - town.json pickups may carry `"kind": "star" | "squishy"` (fallback: every third is a squishy).
@@ -71,11 +118,15 @@ exist. About 4 minutes.
 - `src/ui/style.css` hides `.action` when `#game[data-place]` is set; the town uses its own button.
 - `src/core/audio.ts`: the town reaches the private `tone()` for the horn and the boing (a cast);
   please make `tone`/`noise` public or add `horn()` and `boing()`.
+- `src/core/models.ts`: a `forgetModel(name)` so the park can drop the parsed people GLBs from the
+  cache when she drives away (now only their GPU memory is freed).
+- The park shows up to three buttons in the thumb zone at one spot (Car + Fetch + Pet), one more
+  than docs/PORTRAIT.md's "two at most": the boss decides.
 - SwiftShader logs "GPU stall due to ReadPixels" warnings when the car pictures are drawn for the
   picker (canvas `toDataURL`); harmless, filtered in the town test.
 
 ## Weak / not done
-- No ducks, neighbours, engine sound yet (the mail truck is part of the grey-box).
+- No neighbours or engine sound yet (the mail truck is part of the grey-box). The park has friends, ducks and five things to do.
 - Untested: a real `town.glb` / `town.json` (none exists); real car GLBs (none exist).
 - The car World builds a 0.2 m walk grid over the whole map at load (unused by the car): some load
   time on the phone; measure.

@@ -9,6 +9,8 @@
 // f: loads with whatever models exist (art warnings are reported, never errors)
 // g: portrait framing with the real art: the picker, the driving view (car in the lower third, the road
 //    ahead on screen), the buttons and the where-to sheet are reachable at 390 x 844 and 600 x 800
+// p: the park on foot with the real art (run it with --only p): the friends load once she is out, greet her,
+//    the five things to do by real touches, walking away, "Car" mid-activity, the stars, freeing on driving off
 // Portrait contract: docs/PORTRAIT.md. `--art` runs section b with the real models (pictures get an art- prefix).
 import fs from 'node:fs';
 import { launch, openGame, realErrors, serveDist } from '../lib.mjs';
@@ -436,6 +438,291 @@ if (only.includes('g')) {
     }
     const errs = errorsOf(log);
     check(`(g) no console errors (${name})`, errs.length === 0, errs.slice(0, 3).join(' | '));
+    await page.close();
+  }
+}
+
+// ------------------------------------------------------------------ (p) the park on foot: friends and things to do
+// Real art, real touches (Playwright touchscreen + CDP touch moves), 390 x 844 and one pass at 600 x 800.
+if (only.includes('p')) {
+  const LINES = { harper: ['Hi! Hi!', 'Play with me!', 'Doggy!', 'Hi, doggy!'], kayla: ['Hi, Arianna!', 'Hello there!'], chris: ['Hey, Arianna!', 'Nice day for it!'] };
+  const pk = (page) => page.evaluate(() => __town.park());
+  const cdpTouch = (cdp, type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p) => ({ x: p.x, y: p.y, id: 1, radiusX: 4, radiusY: 4, force: 1 })) });
+  /** A real finger tap at column px. */
+  const touchTap = async (page, lay, x, y) => { const c = toClient(lay, x, y); await page.touchscreen.tap(c.x, c.y); await page.waitForTimeout(30); };
+  /** A real flick from (x0, y0) to (x1, y1) column px over `ms`. */
+  async function flick(page, cdp, lay, x0, y0, x1, y1, ms = 140) {
+    const a = toClient(lay, x0, y0), b = toClient(lay, x1, y1);
+    await cdpTouch(cdp, 'touchStart', [a]);
+    for (let k = 1; k <= 5; k++) { await page.waitForTimeout(ms / 5); await cdpTouch(cdp, 'touchMove', [{ x: a.x + ((b.x - a.x) * k) / 5, y: a.y + ((b.y - a.y) * k) / 5 }]); }
+    await cdpTouch(cdp, 'touchEnd', []);
+    await page.waitForTimeout(40);
+  }
+  /** A finger held down on the joystick; move(dx, dy) in px from where it went down; up() lifts it. */
+  async function hold(page, cdp, lay) {
+    const o = toClient(lay, lay.column.w / 2, lay.thumbZone.y + lay.thumbZone.h * 0.45);
+    await cdpTouch(cdp, 'touchStart', [o]);
+    await page.waitForTimeout(40);
+    return {
+      move: async (dx, dy) => { await cdpTouch(cdp, 'touchMove', [{ x: o.x + dx, y: o.y + dy }]); await page.waitForTimeout(40); },
+      up: () => cdpTouch(cdp, 'touchEnd', []),
+    };
+  }
+  let tapNote = '';
+  const tapButton = async (page, lay, name) => {
+    const q = await pk(page);
+    const b = q.buttons.find((x) => x.name === name);
+    tapNote = `[${name}: near ${q.near}, buttons ${q.buttons.map((x) => x.name)}, her ${q.her.x},${q.her.z}, activity ${q.activity?.id}]`;
+    if (!b) return false;
+    await touchTap(page, lay, b.x + b.w / 2, b.y + b.h / 2);
+    await page.waitForTimeout(30);
+    return true;
+  };
+  /** Tick until f(park) is true (or `s` seconds of game time). */
+  async function until(page, f, s = 8, step = 0.1) {
+    let p = await pk(page);
+    for (let t = 0; t < s && !(p && f(p)); t += step) { await tick(page, step); p = await pk(page); }
+    return p;
+  }
+  const herOk = (p) => p.her.px >= 90 && rectIn(p.her.box, p.playRect, -2);
+  const herTxt = (p) => `her ${p.her.px} px at ${JSON.stringify(p.her.box)}`;
+  const centreIn = (b, r) => !!b && b.x + b.w / 2 > r.x && b.x + b.w / 2 < r.x + r.w && b.y + b.h / 2 > r.y && b.y + b.h / 2 < r.y + r.h;
+
+  for (const [vp, name] of [[PHONE, 'phone'], [WIDE, 'wide']]) {
+    const full = vp === PHONE;
+    const { page, log } = await open(withArt, { size: vp });
+    const cdp = await page.context().newCDPSession(page);
+    const lay = await layout(page);
+    const data = await page.evaluate(() => __town.data());
+    const area = data.parkArea.rect;
+    const notLoaded = await pk(page);
+    const r = await driveTo(page, 'park');
+    const loadedWhileDriving = r.mode === 'drive' ? true : notLoaded !== null;
+    await tick(page, 1.5);
+    // the people load in the background once she is out: real event-loop turns
+    let p = null;
+    const t0 = Date.now();
+    for (let i = 0; i < 120; i++) {
+      p = await pk(page);
+      if (p && p.loaded.length === 3 && p.friends.every((f) => f.visible) && p.ready.props) break;
+      await page.waitForTimeout(100);
+      await tick(page, 0.1);
+    }
+    const loadS = (Date.now() - t0) / 1000;
+    check(`(p ${name}) the park's people load only once she is out (not while driving), all three in`, !loadedWhileDriving && p && p.mode === 'foot' && p.loaded.length === 3 && p.friends.every((f) => f.real),
+      `while driving: ${JSON.stringify(notLoaded)}; after ${loadS.toFixed(1)} s: ${p && JSON.stringify(p.friends.map((f) => [f.id, f.real, f.clip]))}`);
+    await tick(page, 0.6);
+    await shot(page, `park-arrive-${name}`);
+    const pend0 = (await page.evaluate(() => __town.parkGone())).pending;
+    const starsGot0 = (await page.evaluate(() => __town.data().pickupsUsed)).filter((q) => q.got && q.kind !== 'squishy').length;
+
+    if (full) {
+      // where everyone is: in the park, not in a collider (Kayla sits on a bench), not in the pond
+      const inCollider = (x, z, rad) => data.colliders.some((c) => {
+        if (c.t === 'circle') return Math.hypot(x - c.x, z - c.z) < c.r + rad - 0.05;
+        const cs = Math.cos(c.rot ?? 0), sn = Math.sin(c.rot ?? 0), dx = x - c.x, dz = z - c.z;
+        const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
+        return Math.abs(lx) < c.w / 2 + rad - 0.05 && Math.abs(lz) < c.d / 2 + rad - 0.05;
+      });
+      const pond = p.spots.pond;
+      const inPond = (x, z) => pond && ((x - pond.x) / pond.rx) ** 2 + ((z - pond.z) / pond.rz) ** 2 < 1;
+      const bad = p.friends.filter((f) => !(f.x > area[0] && f.x < area[2] && f.z > area[1] && f.z < area[3]) || inPond(f.x, f.z) || (f.id !== 'kayla' && inCollider(f.x, f.z, 0.2)));
+      check('(p) Harper, Kayla and Chris stand in the park, out of trees, benches and the pond', bad.length === 0, p.friends.map((f) => `${f.id} ${f.x},${f.z}`).join('; '));
+
+      // greetings: walk up to each (put her 1.5 m off); each says one short line in a bubble on screen
+      const seen = {};
+      const harper = p.friends.find((f) => f.id === 'harper');
+      await page.evaluate(([x, z]) => __town.parkPut(x, z, Math.PI), [harper.x - 0.3, harper.z + 1.6]);
+      for (let t = 0; t < 4 && !seen.harper; t += 0.2) {
+        await tick(page, 0.2);
+        const q = await pk(page);
+        for (const f of q.friends) if (f.bubble && !seen[f.id]) { seen[f.id] = { text: f.bubble, box: f.bubbleBox }; await shot(page, `greet-${f.id}`); }
+      }
+      await page.evaluate(() => __town.parkPut(15.0, -18.0, 0.3));
+      for (let t = 0; t < 8 && !(seen.kayla && seen.chris); t += 0.2) {
+        await tick(page, 0.2);
+        const q = await pk(page);
+        for (const f of q.friends) if (f.bubble && !seen[f.id]) { seen[f.id] = { text: f.bubble, box: f.bubbleBox }; await shot(page, `greet-${f.id}`); }
+      }
+      for (const id of ['harper', 'kayla', 'chris']) {
+        const s = seen[id];
+        check(`(p) ${id} notices her: one short line in a bubble, on screen`, !!s && LINES[id].includes(s.text) && rectIn(s.box, { x: 0, y: 0, w: lay.column.w, h: lay.column.h }),
+          s ? `"${s.text}" at ${JSON.stringify(s.box)}` : 'no bubble');
+      }
+      const q0 = await pk(page);
+      check('(p) on foot in the park she is 90 px+ tall and inside the play rect', herOk(q0), herTxt(q0));
+    }
+
+    // ---- fetch with Baxter: two buttons at one spot (Fetch + Pet), a real tap, a real flick
+    const fs0 = p.spots.fetchStand;
+    await page.evaluate(([x, z]) => __town.parkPut(x + 0.2, z - 0.1, Math.PI), [fs0.x, fs0.z]);
+    p = await until(page, (q) => q.near.includes('fetch') && q.near.includes('pet'), 5);
+    await tick(page, 0.3);
+    p = await pk(page);
+    await shot(page, `two-buttons-${name}`);
+    const b2 = await buttonsOk(page, `(p) fetch spot ${name}`);
+    const bigEnough = p.buttons.every((b) => b.h >= 56 && b.w >= 56);
+    check(`(p ${name}) at the ball: Fetch and Pet buttons (plus Car), 56 px+, reachable in the thumb zone, 12 px apart`, p.buttons.length === 2 && p.near[0] === 'fetch' && b2.problems.length === 0 && bigEnough && b2.names.includes('action'),
+      `near ${p.near}, buttons ${JSON.stringify(p.buttons.map((b) => [b.name, Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h)]))} ${b2.problems.join('; ')}`);
+    await tapButton(page, lay, 'fetch');
+    p = await until(page, (q) => q.activity?.phase === 'ready', 6);
+    const done1 = p.buttons.find((b) => b.name === 'done');
+    check(`(p ${name}) fetch starts from its button; the ball hops into her hand; "Done" shows`, p.activity?.id === 'fetch' && p.activity.phase === 'ready' && !!done1, `${JSON.stringify(p.activity)} buttons ${p.buttons.map((b) => b.name)}`);
+    const sx = lay.column.w / 2, sy = lay.thumbZone.y + 70;
+    await flick(page, cdp, lay, sx, sy, sx + 25, sy - 170, 130);
+    p = await until(page, (q) => q.activity?.phase === 'flying', 1.5, 1 / 30);
+    await tick(page, 0.25);
+    p = await pk(page);
+    await shot(page, `fetch-mid-${name}`);
+    check(`(p ${name}) fetch: a real flick throws the ball; ball and Baxter stay in the play rect; she is 90 px+`, (p.activity?.throws ?? 0) >= 1 && centreIn(p.ball.box, p.playRect) && centreIn(p.baxter.box, p.playRect) && herOk(p),
+      `${JSON.stringify(p.activity)}, ball ${JSON.stringify(p.ball.box)}, Baxter ${JSON.stringify(p.baxter.box)}, ${herTxt(p)}`);
+    let maxOut = 0;
+    for (let t = 0; t < 7 && !((p.activity?.fetched ?? 0) >= 1 && p.activity.phase === 'ready'); t += 0.1) {
+      await tick(page, 0.1);
+      p = await pk(page);
+      if (!centreIn(p.ball.box, p.playRect) || !centreIn(p.baxter.box, p.playRect)) maxOut++;
+    }
+    check(`(p ${name}) fetch: Baxter brings the ball back to her hand, the happy number and a star`, p.activity?.fetched >= 1 && p.activity.phase === 'ready' && p.starsThisVisit === 1 && maxOut <= 3,
+      `${JSON.stringify(p.activity)}, stars ${p.starsThisVisit}, ball or Baxter off the play rect in ${maxOut} samples`);
+    await tapButton(page, lay, 'done');
+    await tick(page, 0.3);
+    p = await pk(page);
+    const atDone = p.her;
+    let f = await hold(page, cdp, lay);
+    await f.move(0, 20); await page.waitForTimeout(300); await f.move(70, 0);
+    await tick(page, 1.2);
+    await f.up();
+    p = await pk(page);
+    check(`(p ${name}) "Done" ends it and she walks again with the joystick`, !p.activity && p.lastEnd?.why === 'done' && !p.her.scripted && p.her.x - atDone.x > 0.6,
+      `last ${JSON.stringify(p.lastEnd)}, moved ${(p.her.x - atDone.x).toFixed(2)} m`);
+
+    if (full) {
+      // ---- catch with Chris: tap to catch, a flick to throw back, a miss rolls to her feet
+      const ch = p.friends.find((q) => q.id === 'chris');
+      await page.evaluate(([x, z]) => __town.parkPut(x - 0.1, z - 1.5, 0), [ch.x, ch.z]);
+      p = await until(page, (q) => q.near.includes('catch'), 4);
+      await tapButton(page, lay, 'catch');
+      const noteCatch = tapNote;
+      p = await until(page, (q) => q.activity?.phase === 'toHer', 12);
+      const started = p.activity?.id === 'catch' && p.activity.phase === 'toHer';
+      await tick(page, 0.25);
+      await shot(page, 'catch-mid');
+      const cm = await pk(page);
+      const chrisIn = rectIn(cm.friends.find((q) => q.id === 'chris').box, cm.playRect, -4);
+      await touchTap(page, lay, lay.column.w / 2, lay.playRect.y + lay.playRect.h * 0.6);
+      p = await until(page, (q) => q.activity?.caught >= 1, 3, 1 / 30);
+      check('(p) catch starts from its button; Chris throws; a real tap catches (happy number); Chris fully in the play rect',
+        started && p.activity?.caught >= 1 && p.activity.streak >= 1 && chrisIn && herOk(cm), `${JSON.stringify(p.activity)}, Chris ${JSON.stringify(cm.friends.find((q) => q.id === 'chris').box)}, ${herTxt(cm)} ${noteCatch}`);
+      p = await until(page, (q) => q.activity?.phase === 'herTurn', 5);
+      await flick(page, cdp, lay, sx, sy, sx, sy - 160, 120);
+      p = await until(page, (q) => q.activity?.passes >= 1 && q.activity.phase !== 'toHim', 5);
+      const passed = p.activity?.passes >= 1;
+      // no tap this time: the ball rolls to her feet, no fail, the game goes on
+      p = await until(page, (q) => q.activity?.misses >= 1, 10);
+      const missed = p.activity?.misses >= 1;
+      p = await until(page, (q) => q.activity?.phase === 'herTurn' || q.activity?.phase === 'toHer', 6);
+      check('(p) catch: a real flick throws it back; a missed ball rolls to her feet and play goes on; stars: 2', passed && missed && !!p.activity && p.starsThisVisit === 2,
+        `${JSON.stringify(p.activity)}, stars ${p.starsThisVisit}`);
+      await tapButton(page, lay, 'done');
+      p = await until(page, (q) => !q.activity, 1);
+
+      // ---- tag with Harper: steer with a real joystick to catch her, then she chases
+      const hp = p.friends.find((q) => q.id === 'harper');
+      await page.evaluate(([x, z]) => __town.parkPut(x - 0.6, z + 1.4, Math.PI), [hp.x, hp.z]);
+      p = await until(page, (q) => q.near.includes('tag'), 4);
+      await tapButton(page, lay, 'tag');
+      const noteTag = tapNote;
+      await tick(page, 0.5);
+      f = await hold(page, cdp, lay);
+      await f.move(0, 10); await page.waitForTimeout(280);
+      let shotTag = false, worst = 999;
+      for (let t = 0; t < 25; t += 0.1) {
+        p = await pk(page);
+        if (!p.activity || p.activity.tags >= 1) break;
+        const h = p.activity.harper, dx = h.x - p.her.x, dz = h.z - p.her.z, l = Math.hypot(dx, dz) || 1;
+        await f.move((dx / l) * 70, (dz / l) * 70);
+        await tick(page, 0.1);
+        worst = Math.min(worst, p.her.px);
+        if (!shotTag && t > 1.2) { shotTag = true; await shot(page, 'tag-mid'); }
+      }
+      await f.up();
+      const tagged = p.activity?.tags >= 1;
+      p = await until(page, (q) => q.activity?.gots >= 1, 12);
+      check('(p) tag starts from its button; a real joystick catches Harper; then she chases and gets her; no third star', tagged && p.activity?.gots >= 1 && p.starsThisVisit === 2 && worst >= 90,
+        `${JSON.stringify(p.activity)}, stars ${p.starsThisVisit}, smallest ${worst} px ${noteTag}`);
+      await tapButton(page, lay, 'done');
+      await tick(page, 0.5);
+
+      // ---- feed the ducks: real taps on the water
+      const ds = p.spots.duckStand;
+      await page.evaluate(([x, z]) => __town.parkPut(x, z + 0.3, Math.PI), [ds.x, ds.z]);
+      p = await until(page, (q) => q.near.includes('ducks'), 3);
+      await tapButton(page, lay, 'ducks');
+      const noteDucks = tapNote;
+      p = await until(page, (q) => q.activity?.ready, 6);
+      for (let i = 0; i < 3; i++) {
+        const w = await page.evaluate(([x, y, z]) => __town.project(x, y, z), [p.spots.pond.x - 0.6 + i * 0.6, p.spots.pond.y, p.spots.pond.z + 0.9]);
+        await touchTap(page, lay, w.x, w.y);
+        await tick(page, 0.5);
+        if (i === 1) await shot(page, 'ducks-mid');
+      }
+      p = await until(page, (q) => q.activity?.eaten >= 2, 8);
+      const dk = p.ducks.filter((d) => centreIn(d.box, p.playRect)).length;
+      check('(p) ducks: real taps toss crumbs onto the water, the ducks paddle over and eat; ducks in view', p.activity?.tosses >= 3 && p.activity.eaten >= 2 && dk >= 2 && herOk(p),
+        `${JSON.stringify(p.activity)}, ${dk} ducks in the play rect, ${herTxt(p)} ${noteDucks}`);
+      await tapButton(page, lay, 'done');
+      await tick(page, 0.3);
+
+      // ---- pet Baxter anywhere: stand still, Pet, real taps
+      await page.evaluate(() => __town.parkPut(9.0, -11.0, Math.PI));
+      p = await until(page, (q) => q.near.includes('pet'), 6);
+      const petBtn = p.near.includes('pet');
+      await tapButton(page, lay, 'pet');
+      p = await until(page, (q) => q.activity?.ready, 4);
+      for (let i = 0; i < 3; i++) { await touchTap(page, lay, lay.column.w / 2, lay.playRect.y + lay.playRect.h * 0.5); await tick(page, 0.45); }
+      await shot(page, 'pet-mid');
+      p = await pk(page);
+      check('(p) pet Baxter: the button shows when she stands still by him; real taps give pats and hearts', petBtn && p.activity?.id === 'pet' && p.activity.pats >= 2 && herOk(p) && centreIn(p.baxter.box, p.playRect),
+        `near ${petBtn}, ${JSON.stringify(p.activity)}, ${herTxt(p)}`);
+      await tapButton(page, lay, 'done');
+      await tick(page, 0.3);
+
+      // ---- walking away mid-activity ends it
+      await page.evaluate(([x, z]) => __town.parkPut(x, z, Math.PI), [fs0.x + 0.2, fs0.z - 0.1]);
+      p = await until(page, (q) => q.near.includes('fetch'), 3);
+      await tapButton(page, lay, 'fetch');
+      const noteWalk = tapNote;
+      p = await until(page, (q) => q.activity?.phase === 'ready', 6);
+      const walkFrom = p.activity?.id;
+      f = await hold(page, cdp, lay);
+      await f.move(40, 0); await f.move(75, 5);
+      await tick(page, 3.5);
+      await f.up();
+      p = await pk(page);
+      check('(p) walking away (a real joystick drag) ends the thing to do cleanly', walkFrom === 'fetch' && !p.activity && p.lastEnd?.why === 'walked away' && !p.her.scripted && p.baxter.follow && p.buttons.every((b) => b.name !== 'done'),
+        `last ${JSON.stringify(p.lastEnd)}, her ${p.her.x},${p.her.z} ${noteWalk}`);
+    }
+
+    // ---- "Car" in the middle of a thing to do; driving away frees the people
+    await page.evaluate(([x, z]) => __town.parkPut(x, z, Math.PI), [fs0.x + 0.2, fs0.z - 0.1]);
+    p = await until(page, (q) => q.near.includes('fetch'), 3);
+    await tapButton(page, lay, 'fetch');
+    const noteCar = tapNote;
+    p = await until(page, (q) => q.activity?.phase === 'ready', 6);
+    const mid = p.activity?.id;
+    const at0 = await page.evaluate(() => __town.actionAt());
+    await touchTap(page, lay, at0.x, at0.y);
+    await tick(page, 6);
+    const s9 = await st(page);
+    const gone = await page.evaluate(() => __town.parkGone());
+    check(`(p ${name}) "Car" works in the middle of a thing to do; driving away frees all three people and the props`,
+      mid === 'fetch' && s9.mode === 'drive' && s9.girl.inCar && (await pk(page)) === null && gone.freed?.people === 3 && gone.freed?.props >= 4 && gone.loaded?.length === 0,
+      `mid ${mid}, mode ${s9.mode}, gone ${JSON.stringify(gone)} ${noteCar}`);
+    const starsGot = (await page.evaluate(() => __town.data().pickupsUsed)).filter((q) => q.got && q.kind !== 'squishy').length;
+    if (full) check('(p) stars: the first two different things give one each (two at most), waiting to count at home', gone.starsThisVisit === 2 && gone.pending === pend0 + 2 + starsGot - starsGot0,
+      `${JSON.stringify(gone)}, pending before ${pend0}, star pickups ${starsGot0} -> ${starsGot}`);
+    const errs = errorsOf(log);
+    check(`(p ${name}) no console errors`, errs.length === 0, errs.slice(0, 3).join(' | '));
     await page.close();
   }
 }

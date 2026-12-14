@@ -449,20 +449,44 @@ export class Recess {
     const st = d.stage;
     this.cam.update(dt, this.shot(), st.width, st.height, st.playRect(), this.snap);
     this.snap = false;
+    d.ui.setMarks(this.phase === 'free' ? this.marks() : []);
     d.ui.update(dt);
+  }
+
+  /** Toys off screen: a sign at the play rect's edge, on the line from the middle toward the toy. */
+  private marks() {
+    const pr = this.d.stage.playRect();
+    const inset = 40;
+    const cx = pr.x + pr.w / 2, cy = pr.y + pr.h / 2;
+    const out: { id: string; icon: string; x: number; y: number; ang: number; done: boolean }[] = [];
+    for (const id of ACT_IDS) {
+      const sp = this.spotOf(id);
+      const q = this.project(V(sp.x, 0.5, sp.z));
+      const v = V(sp.x, 0.5, sp.z).project(this.cam.camera);
+      const behind = v.z > 1;
+      if (!behind && q.x > pr.x + 10 && q.x < pr.x + pr.w - 10 && q.y > pr.y + 10 && q.y < pr.y + pr.h - 10) continue;
+      let dx = q.x - cx, dy = q.y - cy;
+      if (behind) { dx = -dx; dy = -dy; }
+      const kx = Math.abs(dx) > 1e-3 ? (pr.w / 2 - inset) / Math.abs(dx) : Infinity;
+      const ky = Math.abs(dy) > 1e-3 ? (pr.h / 2 - inset - 50) / Math.abs(dy) : Infinity;
+      const k = Math.min(kx, ky);
+      out.push({ id, icon: LOOK[id].icon, x: cx + dx * k, y: cy + dy * k, ang: Math.atan2(dy, dx), done: this.played.includes(id) });
+    }
+    return out;
   }
 
   private shot(): Shot {
     const g = this.d.girl;
     const st = this.d.stage;
     const f = st.height / (2 * Math.tan(THREE.MathUtils.degToRad(15)));
-    const minDist = (g.height * Math.cos(THREE.MathUtils.degToRad(52)) * f) / 118;   // about 118 px tall in free play
+    const minDist = (g.height * Math.cos(THREE.MathUtils.degToRad(52)) * f) / 104;   // about 104 px tall in free play
     if (this.act) return this.act.shot();
     const pts = girlPoints(g);
     const n = this.nearest();
     if (n) return { points: [...pts, ...this.gearPoints(n)], pitch: 52, girl: girlPos(g), girlH: g.height, minDist };
     const p = girlPos(g);
-    return { points: [...pts, V(p.x, 0, p.z - 2.2)], pitch: 52, girl: p, girlH: g.height, minDist, spotY: 0.55 };
+    // some playground round her (more ahead than behind), so there is something to walk to
+    return { points: [...pts, V(p.x - 2.2, 0, p.z - 3.2), V(p.x + 2.2, 0, p.z - 3.2), V(p.x, 0, p.z + 1.2)], pitch: 52, girl: p, girlH: g.height, minDist, spotY: 0.55 };
   }
 
   project(p: THREE.Vector3) {

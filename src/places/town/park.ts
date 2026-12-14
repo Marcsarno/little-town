@@ -564,10 +564,12 @@ export class Park {
     f.y = g.y;
     if (f.kind !== 'wait') return;
     const dx = g.x - f.x0, dy = f.y0 - g.y, d = Math.hypot(dx, dy), age = performance.now() - f.t0;
-    if ((dy > 46 || d > 80) && age < 450) {
+    // a quick push up the screen is a throw; down or sideways (or slow) is walking
+    const upward = dy > Math.abs(dx) * 0.5;
+    if (upward && dy > 46 && age < 450) {
       f.kind = 'flick';
       this.swipe(dx / (d || 1), dy / (d || 1), Math.min(1, Math.max(0, (d / Math.max(age, 16)) / 2.2)));
-    } else if (age > 260 && d > 14) f.kind = 'drag';
+    } else if ((!upward && d > 24) || (age > 260 && d > 14)) f.kind = 'drag';
   };
 
   private up = (e: PointerEvent) => {
@@ -813,6 +815,24 @@ export class Park {
     });
   }
 
+  /** The friend she is next to (talking, or within notice range) stays in the picture, bubble and all. */
+  private focusFriend: Friend | null = null;
+  private friendFocus(): THREE.Vector3[] {
+    const p = this.her.object.position;
+    const dist = (f: Friend) => (f.actor ? Math.hypot(f.actor.object.position.x - p.x, f.actor.object.position.z - p.z) : Infinity);
+    let f = this.focusFriend;
+    if (f && (!f.actor || dist(f) > NOTICE + 1.2)) f = null;
+    if (!f) {
+      let best = NOTICE + 0.3;
+      for (const g of this.friends) if (g.actor && g.appear >= 1 && dist(g) < best) { best = dist(g); f = g; }
+    }
+    this.focusFriend = f;
+    if (!f || !f.actor) return [];
+    const o = f.actor.object.position;
+    const top = o.y + FRIEND_HEIGHT[f.id] * (f.id === 'kayla' && o.y > 0.05 ? 0.78 : 1) + 0.45;
+    return [new THREE.Vector3(o.x, 0, o.z), new THREE.Vector3(o.x, top, o.z)];
+  }
+
   /** Where the camera looks and how close, so she is big enough and what she is doing fits the play rect. */
   view(): { x: number; z: number; zoom: number } {
     const st = this.d.stage, W = st.width, H = st.height, play = st.playRect();
@@ -822,7 +842,7 @@ export class Park {
     const herPerp = HER_H * Math.cos(PITCH);
     const zFree = HER_PX / (k * herPerp), zMin = HER_PX_MIN / (k * herPerp);
     const p = this.her.object.position;
-    const pts = this.toy?.focus() ?? [];
+    const pts = this.toy?.focus() ?? this.friendFocus();
     if (!pts.length) return { x: p.x, z: p.z, zoom: zFree };
     pts.push(new THREE.Vector3(p.x, 0, p.z), new THREE.Vector3(p.x, HER_H, p.z));
     const cp = Math.cos(PITCH), sp = Math.sin(PITCH);
@@ -915,6 +935,7 @@ export class Park {
           id: f.id, name: FRIEND_NAME[f.id], loaded: !!a, real: !!a && a.has(FRIEND_PACK[f.id][0]),
           visible: !!a && f.appear >= 1, state: f.state, clip: a?.current ?? '', x: a ? r3(a.object.position.x) : 0, y: a ? r3(a.object.position.y) : 0, z: a ? r3(a.object.position.z) : 0,
           box: a ? this.screenBox(a.object) : null, bubble: f.bubble && !f.bubble.el.hidden ? f.bubble.text : null,
+          bubbleBox: f.bubble && !f.bubble.el.hidden ? this.ui.boxOf(f.bubble.el) : null,
         };
       }),
       activity: this.toy ? { id: this.toy.id, ...this.toy.state() } : null,
