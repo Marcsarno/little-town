@@ -1,6 +1,21 @@
 // Every sound is synthesised in code. iOS only starts audio inside a user gesture, so the
 // title screen's Play tap calls unlock(); before that every call is silently ignored.
+// The first touch anywhere also unlocks it (so the title music can start), and the music, its
+// scene finder and the ambience live in music.ts (they need no calls from the game).
+// Sound setting (title screen switch): 'all' | 'fx' (music off, effects stay) | 'off', kept in
+// localStorage under 'little-town-sound', not in the game save.
+import { installMusicHooks, Music, type SoundMode } from './music';
 
+export type { SoundMode };
+const SOUND_KEY = 'little-town-sound';
+const readMode = (): SoundMode => {
+  try {
+    const v = localStorage.getItem(SOUND_KEY);
+    return v === 'fx' || v === 'off' ? v : 'all';
+  } catch { return 'all'; }
+};
+
+const FIRST = ['pointerdown', 'touchend', 'pointerup', 'click'];
 const PENTA = [0, 2, 4, 7, 9];
 /** i-th note of a major pentatonic scale above `base` Hz. */
 const penta = (i: number, base = 523.25) => base * Math.pow(2, (PENTA[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5)) / 12);
@@ -24,46 +39,84 @@ export interface NoiseOpts {
   when?: number;
 }
 
-class Audio {
-  private ctx: AudioContext | null = null;
+export class Audio {
+  private ctx: BaseAudioContext | null = null;
   private out!: GainNode;
   private noiseBuf!: AudioBuffer;
   private stepFlip = false;
+  /** the background music and ambience (music.ts) */
+  readonly music = new Music();
+  mode: SoundMode = readMode();
+
+  constructor() {
+    this.music.mode = this.mode;
+  }
+
+  /** The first touch anywhere unlocks the sound (iOS wants a gesture): the title music starts then. */
+  armFirstTouch() {
+    if (typeof window === 'undefined') return;
+    const first = () => {
+      this.unlock();
+      if (this.ctx) for (const ev of FIRST) window.removeEventListener(ev, first, true);
+    };
+    for (const ev of FIRST) window.addEventListener(ev, first, true);
+  }
 
   unlock() {
     if (!this.ctx) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
-      const ctx = new AC();
-      this.ctx = ctx;
-      const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -14;
-      comp.ratio.value = 5;
-      this.out = ctx.createGain();
-      this.out.gain.value = 0.8;
-      this.out.connect(comp).connect(ctx.destination);
-      this.noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-      const d = this.noiseBuf.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      this.attach(new AC(), true);
     }
     this.resume();
   }
 
+  /**
+   * Build the sound graph on a context: effects (out) and music both go through one master and the
+   * compressor the effects always had. `realtime` false = an OfflineAudioContext (the tests render with it).
+   */
+  attach(ctx: BaseAudioContext, realtime = true) {
+    this.ctx = ctx;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.ratio.value = 5;
+    const master = ctx.createGain();
+    master.connect(comp).connect(ctx.destination);
+    this.out = ctx.createGain();
+    this.out.gain.value = this.mode === 'off' ? 0 : 0.8;
+    this.out.connect(master);
+    this.noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = this.noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    this.music.attach(ctx, master, this.noiseBuf, realtime);
+  }
+
+  /** Change the sound setting (the title switch): saved, applied to effects and music. */
+  setMode(m: SoundMode) {
+    this.mode = m;
+    try { localStorage.setItem(SOUND_KEY, m); } catch { /* private mode: it just will not be remembered */ }
+    if (this.ctx) this.out.gain.setTargetAtTime(m === 'off' ? 0 : 0.8, this.ctx.currentTime, 0.02);
+    this.music.setMode(m);
+  }
+
   /** Wake the context after the browser suspended it (app switch, screen lock). */
   resume() {
-    if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    const c = this.ctx as AudioContext | null;
+    if (c && c.state !== 'running') c.resume().catch(() => {});
   }
   suspend() {
-    if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+    const c = this.ctx as AudioContext | null;
+    if (c && c.state === 'running') c.suspend().catch(() => {});
   }
 
   /** One synth voice (public so places can make their own sounds). */
   tone(o: ToneOpts) {
     const ctx = this.ctx;
-    if (!ctx) return;
+    if (!ctx || this.mode === 'off') return;
     const t0 = ctx.currentTime + (o.when ?? 0);
     const dur = o.dur ?? 0.15;
     const vol = o.vol ?? 0.3;
+    if (vol >= 0.15 && !o.when) this.music.duck();   // a loud effect: the music steps back a little
     const osc = ctx.createOscillator();
     osc.type = o.type ?? 'sine';
     osc.frequency.setValueAtTime(o.freq, t0);
@@ -88,7 +141,7 @@ class Audio {
   /** Filtered noise (public so places can make their own sounds). */
   noise(o: NoiseOpts) {
     const ctx = this.ctx;
-    if (!ctx) return;
+    if (!ctx || this.mode === 'off') return;
     const t0 = ctx.currentTime + (o.when ?? 0);
     const dur = o.dur ?? 0.1;
     const vol = o.vol ?? 0.2;
@@ -227,3 +280,9 @@ class Audio {
 }
 
 export const audio = new Audio();
+audio.armFirstTouch();
+export const music = audio.music;
+installMusicHooks(music, Audio);
+
+// the speaker switch on the title screen is its own module (loaded after this one, so it can import audio)
+void import('../ui/sound-toggle');

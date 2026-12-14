@@ -20,7 +20,8 @@ const DEFAULT_STALL = 12000; // ms without a byte before "Try again" appears
 const BYTES_SHARE = 0.92;
 /** Home family and the clip pack are not needed for the first frame: they load after it. */
 const LATER_AT_HOME = new Set(['mom', 'dad', 'lilah', 'djadju', 'babcia', 'anim_people']);
-const LATER_MAX_WAIT = 6000;
+const LATER_MAX_WAIT = 20000;
+const LATER_GRACE = 300;     // ms with every counted file fetched before the family may start
 
 const CAPTION: Record<string, string> = {
   start: 'Getting the house ready',
@@ -132,6 +133,23 @@ function fraction(files: FileState[]): number {
   return all > 0 ? have / all : 0;
 }
 
+/** The family waits for the bytes of the first frame, not for its scene building (that is CPU time, the network is idle then). */
+let laterTimer = 0;
+function releaseLater(force = false) {
+  window.clearTimeout(laterTimer);
+  const w = laterWaiters;
+  if (!w.length) return;
+  const idle = !!run && run.files.length > 0 && run.files.every((f) => f.fetched);
+  if (!force && !idle) return;
+  laterTimer = window.setTimeout(() => {
+    if (force || (run && run.files.every((f) => f.fetched))) {
+      const now = laterWaiters;
+      laterWaiters = [];
+      for (const f of now) f();
+    }
+  }, force ? 0 : LATER_GRACE);
+}
+
 function update() {
   if (!run || run.error) return;
   const v = Math.max(run.value, BYTES_SHARE * fraction(run.files));
@@ -217,9 +235,7 @@ export const loading = {
           stopWatchdog();
           if (r.shown) hide();
           // whatever waited for "after the first frame" may start now
-          const w = laterWaiters;
-          laterWaiters = [];
-          for (const f of w) f();
+          releaseLater(true);
         }
         resolve();
       }, wait);
@@ -259,14 +275,15 @@ export const loading = {
     return {
       total: (n) => { f.total = n; update(); },
       bytes: (n) => { f.loaded = n; update(); },
-      fetched: () => { f.fetched = true; f.loaded = f.total || f.loaded; update(); },
+      fetched: () => { f.fetched = true; f.loaded = f.total || f.loaded; update(); releaseLater(); },
       parsed: () => { f.parsed = true; update(); },
     };
   },
 
   /**
-   * Home family and the clip pack are not part of the first frame: while the home loads they wait for
-   * it (so the house and Arianna get all the bandwidth), at most LATER_MAX_WAIT ms.
+   * Home family and the clip pack are not part of the first frame: while the home loads they wait until
+   * the bytes of the first frame are in (so the house and Arianna get all the bandwidth; the scene is then
+   * built while these download), at most LATER_MAX_WAIT ms.
    */
   later(file: string): Promise<void> {
     const name = file.replace(/\.(glb|json)$/, '');
@@ -275,6 +292,7 @@ export const loading = {
       const go = () => { window.clearTimeout(t); resolve(); };
       const t = window.setTimeout(go, LATER_MAX_WAIT);
       laterWaiters.push(go);
+      releaseLater();
     });
   },
 

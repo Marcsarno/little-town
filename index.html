@@ -34,6 +34,17 @@
         </div>
       </div>
     </div>
+    <script>
+      // if the game's own script never arrives (no internet), the cover must not hang: offer a reload
+      setTimeout(function () {
+        if (window.__lt) return;
+        var b = document.querySelector('#loading .loading-retry'), n = document.querySelector('#loading .loading-note');
+        if (!b) return;
+        b.hidden = false;
+        if (n) n.textContent = 'Cannot reach the internet';
+        b.onclick = function () { location.reload(); };
+      }, 30000);
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

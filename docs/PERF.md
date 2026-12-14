@@ -1,0 +1,245 @@
+# Load speed and the loading screen
+
+Measured and built on Dec 14, 2026. Everything here is reproducible with the commands in each section.
+The first player is an 8-year-old on a phone: the models were 82 MB, the home screen alone fetched 26 MB
+before the first frame. Now the same game is 24 MB in all (11.4 MB as brotli over the wire), the home
+fetches 6.9 MB before the first frame, and a loading cover with a real progress bar covers the wait.
+
+## 1. Where the bytes were (the 35 GLBs in `public/models`, 80.9 MB)
+
+Raw array sizes inside each file (MB), measured with a small `@gltf-transform/core` script (the same numbers
+`gltf-transform inspect` gives). "Skin" = JOINTS + WEIGHTS. "Rest" = JSON, padding, inverse bind matrices.
+
+| file | file MB | positions | normals | colours | indices | skin | animation | rest |
+|---|---|---|---|---|---|---|---|---|
+| house.glb | 13.75 | 3.87 | 3.87 | 3.87 | 1.82 | - | - | 0.32 |
+| town.glb | 9.23 | 4.34 | 1.09 | 1.45 | 1.96 | - | - | 0.39 |
+| school.glb | 3.22 | 1.53 | 0.38 | 0.51 | 0.58 | - | - | 0.21 |
+| dojo.glb | 3.16 | 0.89 | 0.89 | 0.89 | 0.45 | - | - | 0.03 |
+| tennis_court.glb | 2.56 | 1.25 | 0.31 | 0.42 | 0.45 | - | - | 0.13 |
+| 20 people (about 2.1 MB each) | 41.29 | 4.76 | 4.76 | 4.76 | 4.71 | 7.93 | 11.41 | 2.94 |
+| anim_people.glb (41 clips) | 0.59 | - | - | - | - | - | 0.35 | 0.24 |
+| cars, baxter, gumdrop, squishies, props, decor (13 files) | 7.10 | 1.87 | 1.27 | 1.33 | 1.20 | 0.35 | 1.28 | - |
+| all 35 | 80.89 | 18.51 | 12.57 | 13.23 | 11.17 | 8.28 | 13.04 | 4.07 |
+
+What this says: every vertex is stored as 12 B position + 12 B normal + 12 B float colour (+ 16 B float skin
+weights), and every person carries its own 10 clips as 660 float tracks (0.6 MB). The geometry is not
+unusual; it is just stored as plain floats. Town, school, tennis and the two newest props already use 8-bit
+colours and 8-bit normals (the Blender scripts do it), so they shrank less.
+
+## 2. The post-build step: `tools/optimize-models.mjs`
+
+`npm run build` is now `tsc --noEmit && vite build && node tools/optimize-models.mjs --dir dist/models`.
+It writes optimized copies **into the build output only**; `public/models/` (owned by the Blender scripts) is
+never touched. `npm run optimize` and `npm run compare-models` run the step / the checker on `dist/`.
+
+What it does to each GLB (`@gltf-transform/core|extensions|functions` and `meshoptimizer`, devDependencies):
+
+| data | before | after |
+|---|---|---|
+| indices | 32-bit/16-bit | `EXT_meshopt_compression` triangle codec, vertices reordered for the vertex cache (`reorder`) |
+| POSITION | FLOAT32 | **still FLOAT32**, snapped to a 2^-13 m grid (0.12 mm) so the vertex codec can pack it (3x smaller) |
+| NORMAL | FLOAT32 | meshopt octahedral filter, 8 bit (decoded as normalised BYTE, error under 1.7 %) |
+| COLOR_0 | FLOAT32 | **still FLOAT32**, snapped to 1/1024 (a quarter of one 8-bit step), meshopt packed; files that were already 8-bit stay 8-bit |
+| WEIGHTS_0 | FLOAT32 | normalised USHORT that still sums to exactly 65535 |
+| animation | float keys | same keys (no resampling), meshopt filters: rotation 16-bit quaternions (0.005 degrees), translation / scale 12-bit mantissas |
+
+Never done: join, flatten, prune of nodes, dedup, instancing, simplify, weld, renaming, re-parenting, texture
+work. Nodes, bones, empties, materials, extras (Blender custom properties), clip names and clip keys are
+exactly as exported. Idempotent: an optimized file carries `extras.optimizedBy` and is skipped on the next
+run; a file that would come out larger is kept as it is (nothing is, today). It prints a before/after table
+and leaves `models/optimized.json` (sizes; `tools/lib.mjs` uses its presence to serve a build folder's own
+models in the test suites) and the cache keys in `index.html` (section 5).
+
+### Why not plain quantization (the hazard)
+
+`KHR_mesh_quantization` stores positions as 16-bit integers and moves a scale and offset into the mesh node's
+transform. gltf-transform's `quantize` (and `meshopt`, which calls it) also **splits mesh nodes that have
+children and renames them**. Tried on `house.glb` for the record: node name set changed
+(`st_dishes_plate_0` -> an `Object3D` plus a new `st_dishes_plate_0_1` mesh), world positions moved by
+2.3 m, mesh bounding box by 15 m. The game finds those nodes by name and reads their `position`, so that
+would break stations, anchors and the "hide these" logic. The step above keeps every node transform as
+exported. What it costs: positions stay 4 bytes before packing (about 1.7 B per component after) instead of
+about 1.1 B. See "What is left" for the one further option.
+
+### Result
+
+Sizes in KB (file / brotli at quality 9, what a CDN would send if it compresses `model/gltf-binary`):
+
+| | before | after | % | brotli before -> after |
+|---|---|---|---|---|
+| **all 35 files** | **80.89 MB** | **24.04 MB** | **30 %** | **28.66 -> 11.43 MB** |
+| house.glb | 14,079 | 4,631 | 33 % | 3,898 -> 2,147 |
+| town.glb | 9,451 | 3,862 | 41 % | 2,570 -> 1,851 |
+| a person (arianna.glb) | 2,084 | 485 | 23 % | 828 -> 234 |
+| the 20 people together | 42,277 | 9,875 | 23 % | 17,465 -> 4,785 |
+| school.glb | 3,295 | 1,355 | 41 % | 812 -> 608 |
+| dojo.glb | 3,237 | 927 | 29 % | 781 -> 388 |
+| tennis_court.glb | 2,618 | 1,059 | 40 % | 709 -> 591 |
+| anim_people.glb | 603 | 351 | 58 % | 197 -> 123 |
+| baxter / gumdrop | 1,252 / 1,677 | 350 / 446 | 28 / 27 % | |
+| cars (3) | about 790 each | about 250 | 32 % | |
+| room_decor / wardrobe_items (already meshopt) | 538 / 298 | 420 / 233 | 78 % | |
+
+Full per-file table: run `node tools/optimize-models.mjs --dir <copy of public/models>`.
+
+Where the remaining 24 MB is: house 4.6 + town 3.9 (together 35 %, mostly positions 1.75 + 2.07 MB and the
+338k / 379k vertices themselves), then 20 people at 0.45 to 0.53 MB each (about 10 MB; each is 20k vertices
+plus 660 animation tracks plus about 150 KB of JSON for them), school 1.4, tennis 1.1, dojo 0.9.
+A person's JSON (nodes, accessors, 660 channels) is a third of the file and compresses well under brotli.
+
+### `tools/compare-models.mjs` (all 35 files pass)
+
+Loads the original and the optimized file with three.js in Node (same `GLTFLoader` + `MeshoptDecoder` as the
+game) and asserts: identical node names and counts, parents, types, visibility and custom properties;
+every node's local transform equal (1e-4) and world position within 1 mm; same material names per mesh and
+same colour / roughness / emissive; same attribute sets, vertex colours present where they were; same vertex
+and index counts; sorted position / colour / normal / skin-weight distributions per mesh within tolerance
+(vertex order may change, values may not); same bone names, order and inverse bind matrices; same clip names,
+durations and track names, and 60 sampled values per track (translation 1 mm, rotation 0.2 degrees);
+bounding boxes (each mesh and the whole model) within 2 mm. Worst values over all 35 files: world node
+position 1.8e-6 m, mesh bounding box 0.1 mm, vertex position 0.06 mm, colour 5e-4, normal component 0.017,
+skin weight 2e-5, clip translation 0.46 mm, clip rotation 0.005 degrees.
+`node tools/compare-models.mjs --opt <outDir>/models` (originals from `public/models`).
+
+On the optimized build the suites pass: tennis 52/52, clips 19/19, the new load test 28/28, the home suite (see the
+report for its count). Dojo is 69/70: the one failure, "(e) 600x800 no shot shows past the room's floor and
+walls (0 shots checked)", is the same on a build with the original models and the original `main.ts` /
+`models.ts` (`__dojo.edges()` returns nothing at 600 x 800), so it comes from the current dojo work, not from this.
+Screenshots of the same views on the original and the optimized build (Arianna, Mom, the kitchen) differ by
+0.04 / 255 on average: the same pictures.
+
+## 3. Cache policy (`vercel.json`)
+
+Before: `/models/*` was `max-age=300`, so every visit after 5 minutes re-asked for up to 24 MB (it gets a 304
+at best, a full download after a deploy).
+
+Now: `/models/*` is `public, max-age=31536000, immutable`, and the models are asked for **with a per-file
+content hash**: `models/house.glb?v=0603f251`. `tools/optimize-models.mjs` writes
+`<script type="application/json" id="model-versions">{"house.glb":"0603f251", ...}</script>` into the build's
+`index.html` (a sha1 of each file's final bytes, 8 hex); `src/core/models.ts` reads it. Vercel ignores the query
+string when it looks the file up, and browsers cache by full URL. A deploy that changes one model changes
+only its key, so only that model is downloaded again; `index.html` keeps `max-age=300`, so a new deploy shows
+new art within five minutes, and models, their `.json` sidecars and the code always come from the same deploy.
+Dev server and unbuilt runs have no keys and no query string. Not done: a service worker (not wanted).
+A visit during the five minutes after a deploy that still has the old `index.html` asks for old keys and
+gets the new files cached under them; the next `index.html` refresh fixes it (the same skew exists for the JS).
+
+Vercel normally sends brotli for compressible types; check once on the live site that `model/gltf-binary` is
+among them: `curl -sI -H 'accept-encoding: br' https://<site>/models/house.glb?v=x | grep -i content-encoding`.
+The loading bar works either way (section 6).
+
+## 4. What each screen fetches (Playwright request log on a built copy)
+
+`?place=<id>&nosave=1` or the home, 390 x 844, nothing cached. Models only (MB); "before" = the original build
+(HEAD), "after" = optimized build with this round's code. Files: count in brackets.
+
+| screen | before | after | what is in it |
+|---|---|---|---|
+| home | 23.6 (16) + 2.0 later | 6.9 (13) + 0.35 later | house, arianna, baxter, gumdrop, room_decor, wardrobe_items; then mom, dad, anim_people |
+| town | 15.1 (14) | 5.6 (14) | town, arianna, baxter, 3 cars, wardrobe_items |
+| school | 12.2 (14) | 3.8 (14) | school, teacher, 2 classmates, arianna, wardrobe_items, anim_people |
+| tennis | 7.7 (10) | 2.6 (10) | tennis_court, coach_tennis, arianna, wardrobe_items, anim_people |
+| dojo | 15.9 (16) | 4.2 (16) | dojo, 6 people (gi copies), anim_people |
+| squishy_shop | 3.7 (6) | 1.2 (6) | squishies, clerk, anim_people |
+
+JS and CSS on top: the main bundle 0.90 MB (gzip about 250 KB), and at the home every place chunk (about
+0.46 MB JS) too, see proposal 1.
+
+**Deferred (done, in `src/core/**` only).** The home used to download Mom, Dad and the 41-clip pack
+(`anim_people`) in parallel with the house, although they are not in the first frame: 4.7 MB of the 24 MB
+(1.3 MB now). `loading.later()` (called from `models.ts`) holds them, only while the home is the first screen
+loading, until the bytes of every counted file (house, Arianna, Baxter, Gumdrop, decor) are in plus 300 ms
+(at most 20 s); they download while the scene is being built, and `HomeScene.load()` never waits for them
+(it starts the family with `void this.family.start()`), so there is no deadlock and nothing pops in worse
+than before: the family already appears "when their models are ready". Places, and every later visit
+home, do not defer anything (a place awaits its people).
+
+**Time to the first playable frame** (this test machine is shared and has no GPU, software WebGL needs 5 s of CPU for
+the home, so the CPU part dominates and is the same for both builds; the network part is what changed):
+
+| network | before (orig, 22.9 MB) | after (optimized, 6.9 MB) |
+|---|---|---|
+| none (localhost) | 5.6 s | about 5.7 s (CPU only) |
+| 16 Mbit/s + 60 ms | 16.7 s | 11.1 s |
+
+At 8 Mbit/s (a poor 4G) the download alone is 24 s before and 7 s after. Numbers wobble by 2 s with other
+helpers' tests running.
+
+## 5. The loading cover
+
+`index.html` has a static `#loading` cover (so it paints before any script) styled by `src/ui/loading.css`
+(linked in the head): the cream-to-pink ground of the title screen, a little house drawn with CSS that
+bounces with a star over its roof, "Little Town / starring Arianna" in the title's lettering, a candy-striped
+progress bar, one line of text, and a "Try again" button (hidden). `src/core/loading.ts` drives it; `main.ts`
+calls `loading.begin('start', place)` before the first scene and `loading.finish()` when it is ready, and every
+scene switch (`ctx.switchTo`: going out, a place, home) goes through `begin('place', id)` / `finish()`.
+
+* The bar is real bytes: `models.ts` reads each response with a `ReadableStream` and reports bytes against
+  `Content-Length` for every file of the screen being opened (the sidecar JSON too). A file's share is
+  85 % download, 15 % parsing the GLB. When the transfer is compressed (`Content-Encoding` present) the length
+  would be the compressed one, so such a file counts by its place in the list instead. The bar never goes
+  back, stops at 92 % while the scene is built, and jumps to 100 % when the scene reports ready.
+* First start: the cover is up from the first paint and fades out (0.38 s) when the first scene is ready,
+  revealing the title and Play. A place being entered: the cover appears after 250 ms of loading (a place that
+  loads at once never flashes it), stays at least 0.5 s, says where she is going ("Driving into town", "Off to
+  school", "Off to tennis", ...), and fades out when the place is ready.
+* If a download fails (network error or 5xx) it is retried twice (0.4 s, 1.6 s); then, while the cover is up,
+  "Try again" (66 x 191 px at 390 x 844, 24 px text) waits for a tap and retries the file. A download that
+  stalls (no byte for 12 s; `?stall=2` for tests) shows the same button, and pressing it restarts the stalled
+  request. If the whole scene fails to build, the cover says so with a "Try again" that reloads the page. A 404
+  still means "model not made yet: use the placeholder" as before (and `--no-art` runs are unchanged). After
+  the first frame nothing waits: a failed background file becomes a placeholder like before.
+* 390 x 844 and 844 x 390 (house on the left, the rest on the right) both fit with safe areas
+  (`env(safe-area-inset-*)`, `?safe=` honoured). Text under the bar is at least 16 px.
+* Test hooks / automation: with `navigator.webdriver` the cover disappears at once instead of fading (the existing
+  suites screenshot right after `ready`).
+
+`tools/tests/load.mjs --dist <dir>` (28 checks, about 3 minutes): the cover shows with the title, the bar moves
+and never goes back, goes away, Play works; layout at both phone sizes; entering the town and
+`?place=school`; a blocked `house.glb` (aborted request) and one that never answers both give a 56 px+ button
+that is inside the screen and not covered, and pressing it with the block lifted loads the real house; gzip
+transfers; and the home download budget (8.3 MB in all before the first frame, models 6.9 MB; the test fails
+above 10.5 / 8.5 MB; skipped on a build that was not optimized).
+
+## 6. Home-screen app (iOS / Android)
+
+* `public/manifest.webmanifest`: "Little Town", `display: standalone`, `orientation: portrait`, theme
+  `#f6d6c8` (same as the `theme-color` meta), background `#fbe6da`, icons 192 and 512 (`any maskable`), linked
+  from `index.html`. No service worker.
+* `apple-touch-icon.png` is 180 x 180, too small for 512, so `tools/make-icon.py` (PIL) redraws the same
+  picture (the house with the heart window on the pink ground, same colours as `tools/make-icon.mjs`) as
+  `public/icon-192.png` and `public/icon-512.png`; the house sits in the middle 80 %, so the maskable crop is safe.
+* Already right in `index.html`: `viewport-fit=cover`, `apple-mobile-web-app-capable`, `mobile-web-app-capable`,
+  `apple-mobile-web-app-title`, `black-translucent` status bar. `src/ui/style.css` and `stage.ts` use
+  `env(safe-area-inset-*)` for the HUD, the title, the joystick and the buttons; the new cover does too.
+  Nothing changed there. One observation: `black-translucent` draws the clock and battery in white over the
+  game; on the cream loading cover and the pale title screen they are hard to read. Fixing it means
+  `apple-mobile-web-app-status-bar-style: default` (dark text, but the page then starts below the bar), a
+  decision for the director, not done. iOS ignores `orientation` in the manifest; the game already draws an
+  upright column when the phone is turned.
+
+## 7. What is left, and proposals that need edits outside `src/core`
+
+Left in the models (not done, because each has a cost): (a) position filter: meshopt's EXPONENTIAL filter
+on the float positions (16-bit mantissa) is about 40 % smaller than the grid snap (town 2.07 -> 1.2 MB, house
+1.75 -> 1.1 MB, about 2 MB overall) but its error is relative to the coordinate (1.5 mm at 100 m from the
+origin), and gltf-transform does not offer it for positions, so it needs a post-pass over the written GLB;
+(b) the vertices of house / town are not welded (338k / 379k vertices for flat-shaded rooms): a weld or
+smaller meshes in the Blender export would cut the geometry itself; (c) each person embeds 10 clips (about
+60 KB packed, 1.2 MB over 20 people) that `anim_people` may replace: if nothing uses the embedded ones, the
+Blender person script could stop exporting them (not touched: clip names and durations must stay).
+
+Proposals for `src/game/**` and `src/places/**` (other helpers are editing them, so not applied):
+
+1. `src/game/home-scene.ts` `planOuting()` awaits `this.router.available()`, which `import()`s **every** place
+   (town 129 KB, school 149, tennis 67, dojo 58, squishy_shop 47, clips 11: about 460 KB of JS and 43 KB of CSS,
+   parsed before the home is ready). It only needs the place ids and titles. Use `placeIds()` and a static
+   title table (or `loadPlace` for the one place it picks), and `void router.available()` after the first frame.
+2. `src/game/look.ts` (`wearSavedLook`, called from `makeArianna`) loads `wardrobe_items.glb` (233 KB) in every
+   place, although most visits wear no accessory. Skip the fetch when `save.look` has none, load it when the
+   wardrobe opens.
+3. `src/game/family.ts` `start()` could `await loading.later`-style idle (`requestIdleCallback`) before loading
+   Mom / Dad, so it also works after a return home (today the deferral is only for the very first start).
+4. `src/game/clip-pack.ts` loads the 41-clip pack (0.35 MB) at home start for the family; the home could load
+   it when the first family member needs a pack clip.

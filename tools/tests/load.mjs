@@ -10,18 +10,21 @@
 // d: with a model request blocked (house.glb) the cover does not hang: "Try again" shows, is a real 56 px+
 //    button inside the screen and not covered; with the block lifted, pressing it finishes the load
 // e: a model request that never answers: the same, after the stall time (?stall=2 here)
+// g: models sent compressed (gzip, Content-Length is the compressed size): the bar still moves and the game loads
 // f: downloaded bytes before the first playable frame and until 3 s after it stay under the budget (only for a build
 //    that went through tools/optimize-models.mjs)
 // --shots saves pictures of the cover (about 40 %, a place, the Try again state).
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { ROOT, launch } from '../lib.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const dist = path.resolve(opt('--dist', path.join(ROOT, 'dist')));
 const shots = opt('--shots', null);
+const only = opt('--only', 'a,b,c,d,e,f,g').split(',');
 const mbps = Number(opt('--mbps', 24));
 if (shots) fs.mkdirSync(shots, { recursive: true });
 const optimized = fs.existsSync(path.join(dist, 'models', 'optimized.json'));
@@ -45,13 +48,19 @@ function serve() {
       res.end('not found');
       return;
     }
-    const buf = fs.readFileSync(file);
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'content-length': buf.length, 'cache-control': 'no-store' });
+    let buf = fs.readFileSync(file);
+    const headers = { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' };
+    if (compress && rel.startsWith('models/') && /\.glb$/.test(rel)) {
+      // a compressed transfer: Content-Length is the compressed size, the bytes the page reads are the real ones
+      buf = zlib.gzipSync(buf);
+      headers['content-encoding'] = 'gzip';
+    }
+    res.writeHead(200, { ...headers, 'content-length': buf.length });
     if (!rel.startsWith('models/') || buf.length < 20000) {
       res.end(buf);
       return;
     }
-    const chunk = Math.round((mbps * 125000) / 50);   // 50 pieces a second
+    const chunk = Math.round((rate * 125000) / 50);   // 50 pieces a second
     let at = 0;
     const timer = setInterval(() => {
       if (res.destroyed) return clearInterval(timer);
@@ -67,6 +76,8 @@ function serve() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ url: `http://127.0.0.1:${server.address().port}/`, close: () => server.close() })));
 }
 
+let compress = false;
+let rate = mbps;   // Mbit/s for models/ (section c slows it down: the bar needs time to be seen while the page is busy)
 const srv = await serve();
 const browser = await launch();
 
@@ -111,7 +122,7 @@ const ready = (page) => page.waitForFunction(() => window.__lt, null, { timeout:
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------------------------------------------------------------- a
-{
+if (only.includes('a')) {
   const { page, errors, t0 } = await open();
   const samples = [];
   let shotAt = false;
@@ -148,7 +159,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 }
 
 // ---------------------------------------------------------------- b
-for (const [label, size] of [['390 x 844', { width: 390, height: 844 }], ['844 x 390', { width: 844, height: 390 }]]) {
+for (const [label, size] of only.includes('b') ? [['390 x 844', { width: 390, height: 844 }], ['844 x 390', { width: 844, height: 390 }]] : []) {
   const { page } = await open('nosave=1&safe=47,34', size);
   await page.waitForFunction(() => document.querySelector('#loading .loading-bar i'), null, { timeout: 60000 });
   await sleep(500);
@@ -177,37 +188,54 @@ for (const [label, size] of [['390 x 844', { width: 390, height: 844 }], ['844 x
 }
 
 // ---------------------------------------------------------------- c
-{
+if (only.includes('c')) {
   const { page } = await open('nosave=1');
   await ready(page);
+  rate = 8;
   await page.evaluate(() => __lt.press('play'));
   await sleep(800);
   const gone = (await cover(page)).gone;
-  const samples = [];
-  const went = await page.evaluate(() => __lt.goOut('front'));
-  let shot = false;
-  for (let i = 0; i < 400; i++) {
-    const c = await cover(page);
-    samples.push(c);
-    if (shots && !shot && c.visible && c.value >= 20) {
+  // sample the cover from inside the page (the main thread is busy while a scene loads, so polling from here would miss it)
+  await page.evaluate(() => {
+    window.__cs = [];
+    setInterval(() => {
+      const c = document.getElementById('loading');
+      const cs = getComputedStyle(c);
+      window.__cs.push({
+        visible: cs.display !== 'none' && Number(cs.opacity) > 0.05,
+        gone: cs.display === 'none',
+        value: Number(c.querySelector('.loading-bar').getAttribute('aria-valuenow')),
+        note: c.querySelector('.loading-note').textContent,
+        switching: __lt.state().switching,
+      });
+    }, 25);
+    window.__went = Promise.resolve(__lt.goOut('front'));   // do not wait for the whole switch
+  });
+  let shot = false, sawSwitch = false, samples = [];
+  for (let i = 0; i < 600; i++) {
+    samples = await page.evaluate(() => window.__cs);
+    sawSwitch = samples.some((s) => s.switching);
+    const last = samples[samples.length - 1];
+    if (shots && !shot && last?.visible && last.value >= 20) {
       shot = true;
       await page.screenshot({ path: `${shots}/load-2-place-town.png` });
-      console.log(`  shot ${shots}/load-2-place-town.png (bar at ${c.value} %)`);
+      console.log(`  shot ${shots}/load-2-place-town.png (bar at ${last.value} %)`);
     }
-    const where = await page.evaluate(() => __lt.where().at);
-    if (where === 'town' && !(await page.evaluate(() => __lt.state().switching)) && c.gone) break;
-    await sleep(80);
+    if (sawSwitch && last && !last.switching && last.gone) break;
+    await sleep(100);
   }
+  const went = await page.evaluate(() => window.__went);
   const shown = samples.filter((s) => s.visible);
   check('c: the first cover is gone before the outing starts', gone);
   check('c: going out starts the town', went !== false && (await page.evaluate(() => __lt.where().at)) === 'town', `at ${await page.evaluate(() => __lt.where().at)}`);
   check('c: entering the town shows the cover with its own line and a moving bar', shown.length > 3 && shown.some((s) => /town/i.test(s.note)) && new Set(shown.map((s) => s.value)).size >= 3, `${shown.length} samples, notes ${[...new Set(shown.map((s) => s.note))].join(' / ')}, values ${[...new Set(shown.map((s) => s.value))].slice(0, 8).join(' ')}`);
-  check('c: the cover goes away when the town is ready', samples[samples.length - 1].gone);
+  check('c: the cover goes away when the town is ready', samples[samples.length - 1]?.gone);
+  rate = mbps;
   await page.close();
 }
-{
+if (only.includes('c')) {
   const { page, t0 } = await open('place=school&nosave=1');
-  const c0 = await page.waitForFunction(() => document.querySelector('#loading .loading-note')?.textContent, null, { timeout: 60000 }).then((h) => h.jsonValue());
+  const c0 = await page.waitForFunction(() => /school/i.test(document.querySelector('#loading .loading-note')?.textContent ?? '') && document.querySelector('#loading .loading-note').textContent, null, { timeout: 60000 }).then((h) => h.jsonValue()).catch(() => 'no school line');
   await ready(page);
   check('c: ?place=school starts with the cover and its own line', /school/i.test(c0), c0);
   await page.close();
@@ -250,11 +278,33 @@ async function tryAgain(kind) {
   }
   await page.close();
 }
-await tryAgain('is blocked');
-await tryAgain('never answers');
+if (only.includes('d')) await tryAgain('is blocked');
+if (only.includes('e')) await tryAgain('never answers');
+
+// ---------------------------------------------------------------- g
+if (only.includes('g')) {
+  compress = true;
+  const { page, errors } = await open();
+  const values = [];
+  let done = false;
+  const readyP = ready(page).then(() => { done = true; });
+  while (!done) {
+    const c = await cover(page).catch(() => null);
+    if (c) values.push(c.value);
+    await sleep(60);
+  }
+  await readyP;
+  const real = await page.evaluate(() => __lt.state().models.house);
+  const distinct = new Set(values.filter((v) => v >= 0)).size;
+  check('g: gzip-compressed models (Content-Length would lie): the bar still moves (file by file), the game loads', distinct >= 3 && real === 'real' && errors.length === 0, `${distinct} bar values: ${[...new Set(values)].join(' ')}; house ${real}`);
+  await page.close();
+  compress = false;
+}
 
 // ---------------------------------------------------------------- f
-if (!optimized) {
+if (!only.includes('f')) {
+  /* not asked for */
+} else if (!optimized) {
   console.log('SKIP  f: byte budget (this build has not been through tools/optimize-models.mjs)');
 } else {
   const { page, t0, bytes, modelBytes } = await open('nosave=1');

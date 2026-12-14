@@ -253,7 +253,7 @@
 
 /* ---- a phone held sideways (or any short, wide window): the house on the left, the rest on the right */
 @media (min-aspect-ratio: 6/5) {
-  #loading { --lu: min(0.9vh, 0.55vw); }
+  #loading { --lu: min(1.1vh, 0.6vw); }
   #loading .loading-inner {
     flex-direction: row;
     width: calc(var(--lu) * 128);

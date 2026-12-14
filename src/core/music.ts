@@ -147,19 +147,19 @@ function swell(c: Cx, parts: { type: OscillatorType; r: number; a: number; detun
 
 const INST: Record<InstId, Inst> = {
   box: {
-    gain: 0.5, life: (f) => clamp(1.7 * Math.pow(600 / f, 0.35), 0.7, 2.2) + 0.05,
-    make: (c) => { const d = clamp(1.7 * Math.pow(600 / c.f, 0.35), 0.7, 2.2); partials(c, [{ r: 1, a: 1, d }, { r: 4, a: 0.16, d: d * 0.22 }], 0.003); },
+    gain: 0.45, life: (f) => clamp(1.3 * Math.pow(600 / f, 0.35), 0.6, 1.8) + 0.05,
+    make: (c) => { const d = clamp(1.3 * Math.pow(600 / c.f, 0.35), 0.6, 1.8); partials(c, [{ r: 1, a: 1, d }, { r: 4, a: 0.16, d: d * 0.22 }], 0.003); },
   },
   celesta: {
     gain: 0.42, life: (f) => clamp(1.2 * Math.pow(600 / f, 0.3), 0.6, 1.5) + 0.05,
     make: (c) => { const d = clamp(1.2 * Math.pow(600 / c.f, 0.3), 0.6, 1.5); partials(c, [{ type: 'triangle', r: 1, a: 1, d }, { r: 4, a: 0.14, d: 0.2 }], 0.004); },
   },
   marimba: {
-    gain: 0.8, life: (f) => clamp(0.55 * Math.pow(440 / f, 0.6), 0.15, 0.9) + 0.05,
+    gain: 0.65, life: (f) => clamp(0.55 * Math.pow(440 / f, 0.6), 0.15, 0.9) + 0.05,
     make: (c) => { const d = clamp(0.55 * Math.pow(440 / c.f, 0.6), 0.15, 0.9); partials(c, [{ r: 1, a: 1, d }, { r: 3.9, a: 0.3, d: d * 0.2 }], 0.003); },
   },
   uke: {
-    gain: 0.26, life: () => 0.5,
+    gain: 0.2, life: () => 0.5,
     make: (c) => partials(c, [{ type: 'sawtooth', r: 1, a: 0.5, d: 0.45 }, { type: 'triangle', r: 1, a: 0.6, d: 0.35 }], 0.004, [2600, 450, 0.3]),
   },
   pluck: {
@@ -167,7 +167,7 @@ const INST: Record<InstId, Inst> = {
     make: (c) => partials(c, [{ type: 'triangle', r: 1, a: 1, d: 1.0, slide: 1.012 }, { r: 2, a: 0.25, d: 0.35 }, { r: 3, a: 0.08, d: 0.15 }], 0.004, [3500, 900, 0.4]),
   },
   toy: {
-    gain: 0.5, life: () => 0.3,
+    gain: 0.4, life: () => 0.3,
     make: (c) => partials(c, [{ type: 'triangle', r: 1, a: 1, d: 0.22, slide: 0.97 }, { r: 2, a: 0.4, d: 0.12 }], 0.003, [4200, 1500, 0.2]),
   },
   bubble: {
@@ -175,15 +175,15 @@ const INST: Record<InstId, Inst> = {
     make: (c) => partials(c, [{ r: 1, a: 1, d: 0.16, slide: 0.65 }], 0.006),
   },
   bass: {
-    gain: 0.55, life: () => 0.6,
+    gain: 0.45, life: () => 0.6,
     make: (c) => partials(c, [{ type: 'triangle', r: 1, a: 1, d: 0.5 }, { r: 2, a: 0.3, d: 0.25 }], 0.006),
   },
   kick: {
-    gain: 0.8, life: () => 0.28,
+    gain: 0.45, life: () => 0.28,
     make: (c) => partials(c, [{ r: 1, a: 1, d: 0.2, slide: 2.4 }, { type: 'triangle', r: 2, a: 0.3, d: 0.1, slide: 2 }], 0.004),
   },
   block: {
-    gain: 0.6, life: () => 0.12,
+    gain: 0.4, life: () => 0.12,
     make: (c) => partials(c, [{ r: 1, a: 1, d: 0.07 }, { type: 'triangle', r: 2.4, a: 0.3, d: 0.04 }], 0.002),
   },
   shaker: {
@@ -304,6 +304,11 @@ export class Music {
   private duckUntil = 0;
   private duckDepth = 1;
   private lastLullaby = -99;
+  private played = 0;
+  private ambPlayed = 0;
+  private droppedBy: Partial<Record<InstId, number>> = {};
+  private fanfares = 0;
+  private lullabies = 0;
   private finShown = false;
   private dayText: string | null = null;
   mode: SoundMode = 'all';
@@ -318,11 +323,11 @@ export class Music {
     this.nb = nb;
     this.realtime = realtime;
     this.limiter = ctx.createDynamicsCompressor();
-    this.limiter.threshold.value = -20;
-    this.limiter.knee.value = 12;
-    this.limiter.ratio.value = 4;
-    this.limiter.attack.value = 0.01;
-    this.limiter.release.value = 0.25;
+    this.limiter.threshold.value = -26;
+    this.limiter.knee.value = 6;
+    this.limiter.ratio.value = 12;
+    this.limiter.attack.value = 0.001;
+    this.limiter.release.value = 0.15;
     this.bus = ctx.createGain();
     this.bus.gain.value = 0.5;
     this.duckNode = ctx.createGain();
@@ -386,7 +391,8 @@ export class Music {
     if (!L || !L.gain || !this.ctx) return;
     const g = L.gain;
     const t = this.ctx.currentTime;
-    g.gain.cancelScheduledValues(t);
+    const hold = (g.gain as AudioParam & { cancelAndHoldAtTime?: (t: number) => void }).cancelAndHoldAtTime;
+    if (hold) hold.call(g.gain, t); else g.gain.cancelScheduledValues(t);
     g.gain.setTargetAtTime(0, t, sec / 4);
     L.gain = null;
     setTimeout(() => g.disconnect(), sec * 1000 * 1.6 + 60);
@@ -439,7 +445,9 @@ export class Music {
     const I = INST[ev.inst];
     const f = freqOf(ev.m);
     const amb = AMBIENT.has(ev.inst);
-    if (!this.budget.reserve(t, t + I.life(f, ev.d), amb ? MAX_VOICES - 3 : MAX_VOICES)) return;
+    if (!this.budget.reserve(t, t + I.life(f, ev.d), amb ? MAX_VOICES - 3 : MAX_VOICES)) { this.droppedBy[ev.inst] = (this.droppedBy[ev.inst] ?? 0) + 1; return; }
+    this.played++;
+    if (amb) this.ambPlayed++;
     if (!this.ctx || !L.gain || !this.nb) return;
     I.make({ ctx: this.ctx, dst: L.gain, nb: this.nb, t, f, v: ev.v * I.gain, d: ev.d });
   }
@@ -460,9 +468,10 @@ export class Music {
   }
 
   /** Play a few notes on top of the music (the music ducks under them). */
-  private oneShot(evs: Ev[], level: number, duckTo: number, duckFor: number) {
+  private oneShot(evs: Ev[], level: number, duckTo: number, duckFor: number, count: 'fanfares' | 'lullabies') {
     const ctx = this.ctx;
     if (!ctx || !this.duckNode || !this.limiter || !this.nb || !this.realtime || !this.enabled || document.hidden || ctx.state !== 'running') return;
+    this[count]++;
     const g = ctx.createGain();
     g.gain.value = level;
     g.connect(this.limiter);
@@ -479,19 +488,21 @@ export class Music {
     setTimeout(() => g.disconnect(), (end - ctx.currentTime) * 1000 + 200);
   }
   /** A short happy fanfare (finish cards). */
-  fanfare() { this.oneShot(fanfareEvents(), 1.4, 0.3, 1.6); }
+  fanfare() { this.oneShot(fanfareEvents(), 1.4, 0.3, 1.6, 'fanfares'); }
   /** A soft falling flourish (bedtime). */
   lullaby() {
     const now = this.ctx?.currentTime ?? 0;
     if (now - this.lastLullaby < 6) return;
     this.lastLullaby = now;
-    this.oneShot(lullabyEvents(), 1.2, 0.25, 2.6);
+    this.oneShot(lullabyEvents(), 1.2, 0.25, 2.6, 'lullabies');
   }
 
   // ---------------------------------------------------------------- finding the scene from the page
   private startWatching() {
     if (this.watch || typeof document === 'undefined') return;
     document.addEventListener('visibilitychange', () => {
+      // back in the tab: wake the context (main.ts suspends it on hide; a browser may refuse until the next touch, which is fine)
+      if (!document.hidden && this.ctx && this.ctx.state !== 'running' && this.enabled) (this.ctx as AudioContext).resume?.().catch(() => {});
       this.sync();
       if (!document.hidden) this.poll();
     });
@@ -539,6 +550,8 @@ export class Music {
       voices: ctx && this.realtime ? this.budget.active(ctx.currentTime) : 0,
       peakVoices: this.budget.peak,
       dropped: this.budget.dropped,
+      fanfares: this.fanfares,
+      lullabies: this.lullabies,
       setting: this.mode,
       scheduling: this.timer !== 0,
       loop: this.cur?.loop ?? null,
@@ -563,11 +576,8 @@ export class Music {
   static simulate(id: TuneId, seconds: number, loop = 0) {
     const m = new Music();
     const L = new Layer(id, loop, 0);
-    let events = 0;
-    const play = m.play.bind(m);
-    m.play = (l, ev, t) => { events++; play(l, ev, t); };
     for (let t = 0; t < seconds; t += 0.25) m.pump(L, t + AHEAD, t);
-    return { tune: id, seconds, maxVoices: m.budget.peak, dropped: m.budget.dropped, events, loops: L.loop - loop + 1 };
+    return { tune: id, seconds, maxVoices: m.budget.peak, dropped: m.budget.dropped, events: m.played, ambient: m.ambPlayed, droppedBy: m.droppedBy, loops: L.loop - loop + 1 };
   }
 }
 
@@ -618,7 +628,8 @@ function isEvening(sc: Record<string, unknown> | null): boolean {
 }
 
 /** The test hooks (window.__music): used by tools/tests/sound.mjs. */
-export function installMusicHooks(music: Music, audioCtor: new () => { attach(ctx: BaseAudioContext, realtime?: boolean): void; mode: SoundMode; [k: string]: unknown }) {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function installMusicHooks(music: Music, audioCtor: new () => any) {
   const w = window as unknown as Record<string, unknown>;
   w.__music = {
     state: () => music.state(),
@@ -628,16 +639,20 @@ export function installMusicHooks(music: Music, audioCtor: new () => { attach(ct
     lullaby: () => music.lullaby(),
     simulate: (id: TuneId, seconds: number, loop = 0) => Music.simulate(id, seconds, loop),
     tunes: () => Object.keys(TUNES),
+    level: (id: TuneId, v?: number) => { if (v !== undefined) TUNES[id].level = v; return TUNES[id].level; },
     rng,
     /** Render a tune ('tune:<id>') or a sound effect ('fx:pop') to mono float samples (base64 of Float32), through the same master chain. */
-    async render(what: string, seconds = 30, sampleRate = 22050, loop = 0) {
+    async render(what: string, seconds = 30, sampleRate = 22050, loop = 0, under: string | null = null) {
       const off = new OfflineAudioContext(1, Math.ceil(seconds * sampleRate), sampleRate);
       const a = new audioCtor();
       a.attach(off, false);
       const [kind, name] = what.split(':');
-      if (kind === 'tune') (a as unknown as { music: Music }).music.renderTune(name as TuneId, seconds, loop);
-      else if (kind === 'fx') (a[name] as (...x: unknown[]) => void).call(a);
-      else if (kind === 'fanfare') { /* (one-shots need a live clock) */ }
+      if (kind === 'tune') a.music.renderTune(name as TuneId, seconds, loop);
+      else if (kind === 'fx') {
+        // the effect fires at 1.0 s, after a second of silence (or of the tune `under` it): its level in the real chain
+        if (under) a.music.renderTune(under as TuneId, seconds, loop);
+        void off.suspend(1.0).then(() => { a[name](); void off.resume(); });
+      }
       const buf = await off.startRendering();
       const data = buf.getChannelData(0);
       const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);

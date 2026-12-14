@@ -62,7 +62,7 @@ function chord(name: string, tr = 0): Chord {
 const inWindow = (pc: number, lo: number) => lo + (((pc - lo) % 12) + 12) % 12;
 /** Chord notes for a pad or a strum, kept between lo and lo + 11. */
 const voicing = (c: Chord, lo = 55) => c.tones.map((p) => inWindow(p, lo)).sort((a, b) => a - b);
-const bassOf = (c: Chord) => inWindow(c.root, 43);   // G2..F#3: low, but a phone speaker can still show it
+const bassOf = (c: Chord) => inWindow(c.root, 48);   // C3..B3: low, but a phone speaker can still show it
 
 /** Collects the events of one loop. Times are written in beats and stored in seconds. */
 class Score {
@@ -108,7 +108,7 @@ function eachChord(sc: Score, chords: string[], tr: number, f: (c: Chord, beat: 
 function padLayer(sc: Score, chords: string[], tr: number, v: number, n = 2, lo = 57) {
   eachChord(sc, chords, tr, (c, beat, len) => {
     const vo = voicing(c, lo);
-    const pick = n >= vo.length ? vo : n === 2 ? [vo[1], vo[2]] : vo.slice(0, n);
+    const pick = n >= vo.length ? vo : n === 1 ? [vo[1]] : n === 2 ? [vo[1], vo[2]] : vo.slice(0, n);
     for (const m of pick) sc.note(beat, 'pad', m, len, v);
   });
 }
@@ -161,10 +161,10 @@ function title(loop: number): Built {
   sc.line(32, B, 'box', 0.75, { tr });
   sc.line(48, A2, second ? 'celesta' : 'box', 0.8, { tr });
   const chords = ['C', 'Am', 'F', 'G', 'C', 'Am', 'F/G', 'C', 'F', 'C', 'Dm', 'G', 'C', 'Am', 'F/G', 'C'];
-  padLayer(sc, chords, tr, 0.55, 3);
+  padLayer(sc, chords, tr, 0.55, 2);
   // a twinkle of the chord, high up, every other loop
-  if (second) eachChord(sc, chords, tr, (c, b, len, bar) => { if (bar % 2 === 0) voicing(c, 79).forEach((m, k) => sc.note(b + 2.5 + k * 0.25, 'celesta', m, 0.5, 0.28)); });
-  eachChord(sc, chords, tr, (c, b, len, bar) => { if (bar % 4 === 0) sc.note(b, 'bass', bassOf(c), 3, 0.4); });
+  if (second) eachChord(sc, chords, tr, (c, b, _len, bar) => { if (bar % 2 === 0) voicing(c, 79).forEach((m, k) => sc.note(b + 2.5 + k * 0.25, 'celesta', m, 0.5, 0.28)); });
+  eachChord(sc, chords, tr, (c, b, _len, bar) => { if (bar % 4 === 0) sc.note(b, 'bass', bassOf(c), 3, 0.4); });
   return sc.finish();
 }
 
@@ -188,8 +188,8 @@ function home(loop: number): Built {
     sc.line(32, B, 'celesta', 0.3, { tr: 12, keep: (i) => i % 2 === 1 });
   }
   const chords = ['C', 'F', 'C', 'G', 'C', 'Am', 'F', 'G/C', 'Am', 'Dm', 'G', 'C', 'Am', 'F', 'G7', 'C'];
-  padLayer(sc, chords, 0, 0.55, 3);
-  eachChord(sc, chords, 0, (c, b, len, bar) => { if (bar % 2 === 0) sc.note(b, 'bass', bassOf(c), 3.5, 0.38); });
+  padLayer(sc, chords, 0, 0.55, 2);
+  eachChord(sc, chords, 0, (c, b, _len, bar) => { if (bar % 2 === 0) sc.note(b, 'bass', bassOf(c), 3.5, 0.38); });
   return sc.finish();
 }
 
@@ -222,7 +222,7 @@ function homeNight(loop: number): Built {
   const sc = new Score(54, 2, 24);   // a beat is a dotted quarter
   if (loop % 2 === 0) {
     sc.line(0, SILENT, 'box', 0.7, { tr: 12 });
-    padLayer(sc, SILENT_CHORDS, 0, 0.5, 3);
+    padLayer(sc, SILENT_CHORDS, 0, 0.5, 2);
     SILENT_CHORDS.forEach((cn, bar) => { if (bar % 2 === 0) sc.note(bar * 2, 'bass', bassOf(chord(cn)), 3.5, 0.28); });
     const tail = ['C', 'Am', 'F', 'C'];
     tail.forEach((cn, k) => {
@@ -230,14 +230,14 @@ function homeNight(loop: number): Built {
       const bar = 20 + k;
       sc.note(bar * 2, 'pad', vo[0], 2.2, 0.45);
       sc.note(bar * 2, 'pad', vo[2], 2.2, 0.45);
-      [0, 1, 2, 1, 2, 1].forEach((ix, j) => { if (k % 2 === 0 || j < 3) sc.note(bar * 2 + j / 3, 'celesta', vo[ix] + 12, 0.5, 0.22); });
+      [0, 1, 2].forEach((ix, j) => sc.note(bar * 2 + (j * 2) / 3, 'celesta', vo[ix] + 12, 0.5, 0.22));
     });
   } else {
     // the lullaby: rocking arpeggios over C Am F G, a pentatonic tune on top
     const chords = ['C', 'Am', 'F', 'G', 'C', 'Am', 'F', 'G', 'Am', 'F', 'C', 'G', 'F', 'C', 'G', 'C', 'C', 'Am', 'F', 'G', 'C', 'F', 'G', 'C'];
     chords.forEach((cn, bar) => {
       const vo = voicing(chord(cn), 60);
-      [0, 1, 2, 1, 2, 1].forEach((ix, j) => sc.note(bar * 2 + j / 3, 'celesta', vo[ix] + 12, 0.5, 0.32));
+      [0, 1, 2].forEach((ix, j) => sc.note(bar * 2 + (j * 2) / 3, 'celesta', vo[ix] + 12, 0.5, 0.32));
       sc.note(bar * 2, 'pad', vo[1], 2.2, 0.4);
       sc.note(bar * 2, 'pad', vo[2], 2.2, 0.4);
     });
@@ -259,18 +259,18 @@ function townBuild(loop: number, o: TownOpts): Built {
   const sc = new Score(o.bpm, 4, 16), r = rng(o.seed + loop * 7);
   const mel = (i: number) => (o.thin >= 1 || i % 4 === 0 || r() < o.thin);
   const second = loop % 2 === 1;
-  sc.line(0, TOWN_A, 'marimba', 0.85, { tr: o.tr, keep: mel });
-  sc.line(16, TOWN_A2, 'marimba', 0.85, { tr: o.tr, keep: mel });
-  sc.line(32, TOWN_B, 'marimba', 0.85, { tr: o.tr, keep: mel });
+  sc.line(0, TOWN_A, 'marimba', 0.62, { tr: o.tr, keep: mel });
+  sc.line(16, TOWN_A2, 'marimba', 0.62, { tr: o.tr, keep: mel });
+  sc.line(32, TOWN_B, 'marimba', 0.62, { tr: o.tr, keep: mel });
   if (second || o.bright) sc.line(32, TOWN_B, o.bright ? 'toy' : 'celesta', 0.22, { tr: o.tr + 12, keep: (i) => i % 2 === 0 });
   eachChord(sc, TOWN_CHORDS, o.tr, (c, b, len, bar) => {
     if (o.thin >= 1) {
       // bouncy: chuck on 2 and 4, a little up-strum after 2
-      strum(sc, b + 1, c, 0.5);
-      if (len === 4) { strum(sc, b + 3, c, 0.5); if (bar % 2 === 1) strum(sc, b + 1.5, c, 0.28, true); }
+      strum(sc, b + 1, c, 0.55);
+      if (len === 4) { strum(sc, b + 3, c, 0.55); if (bar % 2 === 1) strum(sc, b + 1.5, c, 0.28, true); }
       sc.note(b, 'bass', bassOf(c), 0.9, 0.55);
-      if (len === 4) sc.note(b + 2, 'bass', inWindow((c.root + 7) % 12, 43), 0.9, 0.45);
-      if (o.kick && len === 4) { sc.note(b, 'kick', 36, 0.3, 0.5); sc.note(b + 2, 'kick', 36, 0.3, 0.38); }
+      if (len === 4) sc.note(b + 2, 'bass', inWindow((c.root + 7) % 12, 48), 0.9, 0.45);
+      if (o.kick && len === 4) { sc.note(b, 'kick', 36, 0.3, 0.34); sc.note(b + 2, 'kick', 36, 0.3, 0.25); }
       if (o.shaker && len === 4) for (let k = 0; k < 8; k++) if (k % 2 === 1 || bar % 4 === 3) sc.note(b + k * 0.5, 'shaker', 90, 0.1, k % 2 === 1 ? 0.5 : 0.28);
       if (!o.shaker && len === 4 && bar % 4 === 3) sc.note(b + 3.5, 'bells', 90, 0.2, 0.3);
     } else {
@@ -279,7 +279,7 @@ function townBuild(loop: number, o: TownOpts): Built {
       if (len === 4 && bar % 2 === 0) sc.note(b, 'bass', bassOf(c), 1.2, 0.4);
     }
   });
-  if (o.thin < 1) padLayer(sc, TOWN_CHORDS, o.tr, 0.45, 2);
+  padLayer(sc, TOWN_CHORDS, o.tr, o.thin < 1 ? 0.45 : 0.4, o.thin < 1 ? 2 : 1);
   return sc.finish();
 }
 
@@ -317,9 +317,9 @@ function squishy(loop: number): Built {
   sc.line(32, loop % 2 ? H3 : H1, 'toy', 0.8, {});
   sc.line(48, H4, 'toy', 0.8, {});
   const chords = ['D', 'D', 'Bm', 'Bm', 'G', 'A', 'D', 'A', 'D', 'G', 'Bm', 'A', 'G', 'A', 'D', 'D'];
-  eachChord(sc, chords, 0, (c, b, len, bar) => {
+  eachChord(sc, chords, 0, (c, b, _len, bar) => {
     sc.note(b, 'bass', bassOf(c), 0.8, 0.5);
-    sc.note(b + 2.5, 'bass', inWindow((c.root + 7) % 12, 43), 0.6, 0.38);
+    sc.note(b + 2.5, 'bass', inWindow((c.root + 7) % 12, 48), 0.6, 0.38);
     sc.note(b + 1, 'shaker', 90, 0.1, 0.3);
     sc.note(b + 3, 'shaker', 90, 0.1, 0.3);
     if (bar % 4 === 3) sc.note(b + 3.5, 'bells', 90, 0.2, 0.35);
@@ -340,7 +340,7 @@ function tennis(loop: number): Built {
   chords.forEach((cn, bar) => {
     const c = chord(cn), b = bar * 4;
     sc.note(b, 'bass', bassOf(c), 1, 0.5);
-    sc.note(b + 2, 'bass', inWindow((c.root + 7) % 12, 43), 1, 0.42);
+    sc.note(b + 2, 'bass', inWindow((c.root + 7) % 12, 48), 1, 0.42);
     sc.note(b, 'kick', 36, 0.3, 0.38);
     sc.note(b + 1, 'block', 70, 0.1, 0.14);
     sc.note(b + 3, 'block', 66, 0.1, 0.12);
@@ -366,8 +366,8 @@ function dojo(loop: number): Built {
     if (ph % 2 === 1) sc.line(ph * 16 + 8, s.slice(2).join(' '), 'pluck', 0.5, {});
   }
   for (let bar = 0; bar < 16; bar += 4) {
-    sc.note(bar * 4, 'drone', 50, 16, 0.5);   // D3 and its fifth
-    sc.note(bar * 4, 'drone', 57, 16, 0.3);
+    sc.note(bar * 4, 'drone', 50, 16, 0.07);   // D3 and its fifth
+    sc.note(bar * 4, 'drone', 57, 16, 0.15);
   }
   for (let bar = 0; bar < 16; bar++) {
     if (bar % 2 === 0) sc.note(bar * 4, 'block', 70, 0.1, 0.28);
@@ -399,14 +399,14 @@ export function lullabyEvents(): Ev[] {
 }
 
 export const TUNES: Record<TuneId, TuneDef> = {
-  title: { id: 'title', bpm: 72, level: 1, ambience: null, build: title },
-  home: { id: 'home', bpm: 76, level: 1, ambience: 'home', build: home },
-  home_night: { id: 'home_night', bpm: 54, level: 1, ambience: 'home', build: homeNight },
-  town: { id: 'town', bpm: 104, level: 1, ambience: 'outdoor', build: (l) => townBuild(l, { bpm: 104, tr: 0, thin: 1, shaker: false, kick: true, bright: false, seed: 5 }) },
-  park: { id: 'park', bpm: 96, level: 1, ambience: 'park', build: (l) => townBuild(l, { bpm: 96, tr: 0, thin: 0.55, shaker: false, kick: false, bright: false, seed: 9 }) },
-  school: { id: 'school', bpm: 92, level: 1, ambience: null, build: school },
-  recess: { id: 'recess', bpm: 108, level: 1, ambience: 'outdoor', build: (l) => townBuild(l, { bpm: 108, tr: 2, thin: 1, shaker: true, kick: true, bright: true, seed: 21 }) },
-  squishy_shop: { id: 'squishy_shop', bpm: 100, level: 1, ambience: null, build: squishy },
-  tennis: { id: 'tennis', bpm: 100, level: 1, ambience: 'outdoor', build: tennis },
-  dojo: { id: 'dojo', bpm: 70, level: 1, ambience: null, build: dojo },
+  title: { id: 'title', bpm: 72, level: 0.121, ambience: null, build: title },
+  home: { id: 'home', bpm: 76, level: 0.125, ambience: 'home', build: home },
+  home_night: { id: 'home_night', bpm: 54, level: 0.144, ambience: 'home', build: homeNight },
+  town: { id: 'town', bpm: 104, level: 0.202, ambience: 'outdoor', build: (l) => townBuild(l, { bpm: 104, tr: 0, thin: 1, shaker: false, kick: true, bright: false, seed: 5 }) },
+  park: { id: 'park', bpm: 96, level: 0.16, ambience: 'park', build: (l) => townBuild(l, { bpm: 96, tr: 0, thin: 0.55, shaker: false, kick: false, bright: false, seed: 9 }) },
+  school: { id: 'school', bpm: 92, level: 0.164, ambience: null, build: school },
+  recess: { id: 'recess', bpm: 108, level: 0.209, ambience: 'outdoor', build: (l) => townBuild(l, { bpm: 108, tr: 2, thin: 1, shaker: true, kick: true, bright: true, seed: 21 }) },
+  squishy_shop: { id: 'squishy_shop', bpm: 100, level: 0.249, ambience: null, build: squishy },
+  tennis: { id: 'tennis', bpm: 100, level: 0.262, ambience: 'outdoor', build: tennis },
+  dojo: { id: 'dojo', bpm: 70, level: 0.248, ambience: null, build: dojo },
 };

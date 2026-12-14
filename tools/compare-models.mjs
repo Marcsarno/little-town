@@ -83,10 +83,9 @@ function compare(a, b) {
   const ma = meshes(a), mb = meshes(b);
   if (ma.length !== mb.length) fail(`mesh count ${ma.length} vs ${mb.length}`);
   let worstBox = 0, worstCol = 0, worstNrm = 0, worstPosD = 0, worstW = 0, verts = 0;
-  const key = (m) => `${m.name}#${[...na.get(m.name)].indexOf(m)}`;
-  const byName = new Map(mb.map((m) => [key({ name: m.name, ...{} }) && m.name + '#' + nb.get(m.name).indexOf(m), m]));
+  const byName = new Map(mb.map((m) => [`${m.name}#${(nb.get(m.name) ?? []).indexOf(m)}`, m]));
   for (const x of ma) {
-    const y = byName.get(x.name + '#' + na.get(x.name).indexOf(x));
+    const y = byName.get(`${x.name}#${(na.get(x.name) ?? []).indexOf(x)}`);
     if (!y) { fail(`mesh "${x.name}" missing`); continue; }
     const mat = (m) => (Array.isArray(m.material) ? m.material : [m.material]);
     const mx = mat(x), my = mat(y);

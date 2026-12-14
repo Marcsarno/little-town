@@ -1,0 +1,25 @@
+/* The one sound switch: a round speaker button in the top-right corner of the title screen. */
+.lt-sound {
+  position: absolute;
+  top: calc(var(--safe-t, 0px) + 2px);
+  right: calc(var(--safe-r, 0px) + 10px);
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 3px solid #e36d8f;
+  border-radius: 50%;
+  background: #fff8ee;
+  color: #4a2f3c;
+  box-shadow: 0 4px 0 #c9577a, 0 6px 12px rgba(140, 60, 70, 0.25);
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  z-index: 3;
+}
+.lt-sound:active { transform: translateY(2px); box-shadow: 0 2px 0 #c9577a, 0 3px 8px rgba(140, 60, 70, 0.25); }
+.lt-sound svg { width: 34px; height: 34px; display: block; pointer-events: none; }
+.lt-sound[data-mode='off'] { color: #9a8790; background: #f4ece6; border-color: #cdb7bd; box-shadow: 0 4px 0 #b8a1a8, 0 6px 12px rgba(140, 60, 70, 0.15); }
+.lt-sound[data-mode='fx'] .note { color: #e36d8f; }
