@@ -18,16 +18,20 @@ const TYPES = {
 };
 
 /**
- * Serve dist/ (models come from public/models so new art shows up without a rebuild).
+ * Serve dist/ (models come from public/models so new art shows up without a rebuild; an optimized
+ * build folder given by --dist serves its own models/).
  * With art = false every models/ request is a 404: the game runs on its built-in placeholders.
  */
 export function serveDist({ art = true, dir = null } = {}) {
   dir = dir ?? distArg();
+  // a build folder whose models/ went through tools/optimize-models.mjs (it leaves optimized.json there)
+  // serves its own models; otherwise they come from public/models so new art shows up without a rebuild
+  const ownModels = !!dir && fs.existsSync(path.join(path.resolve(dir), 'models', 'optimized.json'));
   const dist = dir ? path.resolve(dir) : path.join(ROOT, 'dist');
   if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error('no dist/ build: run `npm run build` first');
   const server = http.createServer((req, res) => {
     const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html';
-    const roots = rel.startsWith('models/') ? (art ? [path.join(ROOT, 'public')] : []) : [dist];
+    const roots = rel.startsWith('models/') ? (art ? [ownModels ? dist : path.join(ROOT, 'public')] : []) : [dist];
     for (const r of roots) {
       const file = path.join(r, rel);
       if (file.startsWith(r) && fs.existsSync(file) && fs.statSync(file).isFile()) {

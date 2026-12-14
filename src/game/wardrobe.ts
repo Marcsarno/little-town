@@ -13,7 +13,7 @@ export const TABS: { id: Tab; icon: string; label: string }[] = [
 
 export interface Choice { id: string; tab: Tab; stars: number; label: string; icon: string }
 
-const NONE = (tab: Tab): Choice => ({ id: 'none', tab, stars: 0, label: 'Nothing', icon: '⭕' });
+const NONE = (tab: Tab): Choice => ({ id: 'none', tab, stars: 0, label: 'Just me', icon: '👧' });
 
 /** Every choice of every tab, in the order they are shown (unlock order within a tab). */
 export async function catalogue(): Promise<Choice[]> {

@@ -1,0 +1,276 @@
+// The loading cover and what the game downloads, at 390 x 844, in headless Chromium. Exit code 1 on any failure.
+//   npx vite build --outDir <dir> --emptyOutDir && node tools/optimize-models.mjs --dir <dir>/models
+//   node tools/tests/load.mjs --dist <dir> [--shots <folder>] [--mbps 24]
+// The page is served by this file's own server (real Content-Length, a bandwidth limit, so the bar has
+// time to move). Checks:
+// a: at start the cover shows (title, bar, no spinner-only screen), the bar moves up (never down) while the
+//    models arrive, the cover goes away, and the first playable frame is there (Play works)
+// b: the cover looks right and nothing sticks out at 390 x 844 and 844 x 390 (inside the screen, text readable)
+// c: entering a place from home shows the cover (the place's name, a bar that moves) and it goes away
+// d: with a model request blocked (house.glb) the cover does not hang: "Try again" shows, is a real 56 px+
+//    button inside the screen and not covered; with the block lifted, pressing it finishes the load
+// e: a model request that never answers: the same, after the stall time (?stall=2 here)
+// f: downloaded bytes before the first playable frame and until 3 s after it stay under the budget (only for a build
+//    that went through tools/optimize-models.mjs)
+// --shots saves pictures of the cover (about 40 %, a place, the Try again state).
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { ROOT, launch } from '../lib.mjs';
+
+const args = process.argv.slice(2);
+const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
+const dist = path.resolve(opt('--dist', path.join(ROOT, 'dist')));
+const shots = opt('--shots', null);
+const mbps = Number(opt('--mbps', 24));
+if (shots) fs.mkdirSync(shots, { recursive: true });
+const optimized = fs.existsSync(path.join(dist, 'models', 'optimized.json'));
+/** Budgets, MB (measured on the optimized build: ~8.6 MB in all for the home, models ~7.3 MB). */
+const BUDGET = { homeAll: 10.5, homeModels: 8.5 };
+
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push({ name, ok, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  -- ' + detail : ''}`);
+};
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+/** dist/ with a bandwidth limit on models/ and a Content-Length on everything. */
+function serve() {
+  const server = http.createServer((req, res) => {
+    const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html';
+    const file = path.join(dist, rel);
+    if (!file.startsWith(dist) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+      res.writeHead(404, { 'content-type': 'text/plain' });
+      res.end('not found');
+      return;
+    }
+    const buf = fs.readFileSync(file);
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'content-length': buf.length, 'cache-control': 'no-store' });
+    if (!rel.startsWith('models/') || buf.length < 20000) {
+      res.end(buf);
+      return;
+    }
+    const chunk = Math.round((mbps * 125000) / 50);   // 50 pieces a second
+    let at = 0;
+    const timer = setInterval(() => {
+      if (res.destroyed) return clearInterval(timer);
+      res.write(buf.subarray(at, at + chunk));
+      at += chunk;
+      if (at >= buf.length) {
+        clearInterval(timer);
+        res.end();
+      }
+    }, 20);
+    res.on('close', () => clearInterval(timer));
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ url: `http://127.0.0.1:${server.address().port}/`, close: () => server.close() })));
+}
+
+const srv = await serve();
+const browser = await launch();
+
+async function open(query = 'nosave=1', size = { width: 390, height: 844 }, setup = null) {
+  const page = await browser.newPage({ viewport: size, deviceScaleFactor: 2, hasTouch: true });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  let bytes = 0, modelBytes = 0;
+  page.on('requestfinished', async (r) => {
+    try {
+      const n = (await r.sizes()).responseBodySize;
+      bytes += n;
+      if (r.url().includes('/models/')) modelBytes += n;
+    } catch { /* page closed */ }
+  });
+  if (setup) await setup(page);
+  const t0 = Date.now();
+  await page.goto(srv.url + '?' + query, { waitUntil: 'commit', timeout: 120000 });
+  return { page, errors, t0, bytes: () => bytes, modelBytes: () => modelBytes };
+}
+
+/** What the cover looks like right now. */
+const cover = (page) => page.evaluate(() => {
+  const c = document.getElementById('loading');
+  const cs = c ? getComputedStyle(c) : null;
+  const bar = c?.querySelector('.loading-bar');
+  const r = (e) => { const b = e?.getBoundingClientRect(); return b ? { x: b.x, y: b.y, w: b.width, h: b.height } : null; };
+  return {
+    exists: !!c,
+    visible: !!c && cs.display !== 'none' && Number(cs.opacity) > 0.05,
+    gone: !c || cs.display === 'none' || (c.classList.contains('fade') && Number(cs.opacity) < 0.05),
+    value: Number(bar?.getAttribute('aria-valuenow') ?? -1),
+    note: c?.querySelector('.loading-note')?.textContent ?? '',
+    title: c?.querySelector('h1')?.textContent ?? '',
+    sub: c?.querySelector('.loading-sub')?.textContent ?? '',
+    retry: (() => { const b = c?.querySelector('.loading-retry'); return b && !b.hidden ? r(b) : null; })(),
+    box: r(c), barBox: r(bar), win: { w: innerWidth, h: innerHeight },
+  };
+});
+
+const ready = (page) => page.waitForFunction(() => window.__lt, null, { timeout: 120000 }).then(() => page.evaluate(() => window.__lt.ready));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------------------------------------------------------------- a
+{
+  const { page, errors, t0 } = await open();
+  const samples = [];
+  let shotAt = false;
+  let done = false;
+  const readyP = ready(page).then(() => { done = true; });
+  while (!done) {
+    const c = await cover(page).catch(() => null);
+    if (c) {
+      samples.push(c);
+      if (shots && !shotAt && c.value >= 30 && c.value <= 55) {
+        shotAt = true;
+        await page.screenshot({ path: `${shots}/load-1-start-about-40-percent.png` });
+        console.log(`  shot ${shots}/load-1-start-about-40-percent.png (bar at ${c.value} %)`);
+      }
+    }
+    await sleep(60);
+  }
+  await readyP;
+  const tReady = Date.now() - t0;
+  const first = samples[0];
+  check('a: the cover is up from the first moment, with the name and a bar', !!first && first.visible && /Little\s*Town/.test(first.title) && /Arianna/.test(first.sub) && first.value >= 0, JSON.stringify({ title: first?.title, sub: first?.sub, value: first?.value }));
+  const values = samples.map((s) => s.value).filter((v) => v >= 0);
+  const distinct = new Set(values).size;
+  const monotone = values.every((v, i) => i === 0 || v >= values[i - 1]);
+  check('a: the bar moves up (>= 4 steps) and never goes back', distinct >= 4 && monotone, `${distinct} values, ${values.filter((v, i) => i % Math.ceil(values.length / 12) === 0).join(' ')}`);
+  check('a: the bar is not full before the scene is ready', Math.max(...values.slice(0, -1)) < 100, `max before ready ${Math.max(...values.slice(0, -1))}`);
+  await sleep(700);
+  const after = await cover(page);
+  check('a: the cover goes away when the game is ready', after.gone, `gone ${after.gone}, ready after ${tReady} ms`);
+  const playable = await page.evaluate(() => { const had = __lt.state().title; const ok = __lt.press('play'); return { had, ok, now: __lt.state().title, scene: __lt.state().id ?? null }; });
+  check('a: the first playable frame: Play works and the title goes', playable.had && playable.ok && !playable.now, JSON.stringify(playable));
+  check('a: no script errors', errors.length === 0, errors.join(' | '));
+  await page.close();
+}
+
+// ---------------------------------------------------------------- b
+for (const [label, size] of [['390 x 844', { width: 390, height: 844 }], ['844 x 390', { width: 844, height: 390 }]]) {
+  const { page } = await open('nosave=1&safe=47,34', size);
+  await page.waitForFunction(() => document.querySelector('#loading .loading-bar i'), null, { timeout: 60000 });
+  await sleep(500);
+  const c = await cover(page);
+  const geo = await page.evaluate(() => {
+    const c = document.getElementById('loading');
+    const out = [];
+    for (const e of c.querySelectorAll('h1, .loading-sub, .loading-bar, .loading-note, .loading-art')) {
+      const b = e.getBoundingClientRect();
+      out.push({ n: e.className || e.tagName, x: b.x, y: b.y, r: b.right, b: b.bottom, fs: parseFloat(getComputedStyle(e).fontSize) });
+    }
+    return out;
+  });
+  const W = c.win.w, H = c.win.h;
+  const outside = geo.filter((g) => g.x < -0.5 || g.y < -0.5 || g.r > W + 0.5 || g.b > H + 0.5);
+  check(`b: ${label}: everything is inside the screen`, outside.length === 0, outside.map((o) => `${o.n} ${o.x.toFixed(0)},${o.y.toFixed(0)}..${o.r.toFixed(0)},${o.b.toFixed(0)}`).join('; '));
+  const note = geo.find((g) => g.n === 'loading-note');
+  check(`b: ${label}: the line under the bar is at least 16 px`, note.fs >= 16, `${note.fs.toFixed(1)} px`);
+  const bar = geo.find((g) => g.n === 'loading-bar');
+  check(`b: ${label}: the bar is wide and tall enough to read`, bar.r - bar.x >= Math.min(W, H) * 0.5 && bar.b - bar.y >= 12, `${(bar.r - bar.x).toFixed(0)} x ${(bar.b - bar.y).toFixed(0)}`);
+  if (shots) {
+    await page.screenshot({ path: `${shots}/load-b-${size.width}x${size.height}.png` });
+    console.log(`  shot ${shots}/load-b-${size.width}x${size.height}.png`);
+  }
+  await page.close();
+}
+
+// ---------------------------------------------------------------- c
+{
+  const { page } = await open('nosave=1');
+  await ready(page);
+  await page.evaluate(() => __lt.press('play'));
+  await sleep(800);
+  const gone = (await cover(page)).gone;
+  const samples = [];
+  const went = await page.evaluate(() => __lt.goOut('front'));
+  let shot = false;
+  for (let i = 0; i < 400; i++) {
+    const c = await cover(page);
+    samples.push(c);
+    if (shots && !shot && c.visible && c.value >= 20) {
+      shot = true;
+      await page.screenshot({ path: `${shots}/load-2-place-town.png` });
+      console.log(`  shot ${shots}/load-2-place-town.png (bar at ${c.value} %)`);
+    }
+    const where = await page.evaluate(() => __lt.where().at);
+    if (where === 'town' && !(await page.evaluate(() => __lt.state().switching)) && c.gone) break;
+    await sleep(80);
+  }
+  const shown = samples.filter((s) => s.visible);
+  check('c: the first cover is gone before the outing starts', gone);
+  check('c: going out starts the town', went !== false && (await page.evaluate(() => __lt.where().at)) === 'town', `at ${await page.evaluate(() => __lt.where().at)}`);
+  check('c: entering the town shows the cover with its own line and a moving bar', shown.length > 3 && shown.some((s) => /town/i.test(s.note)) && new Set(shown.map((s) => s.value)).size >= 3, `${shown.length} samples, notes ${[...new Set(shown.map((s) => s.note))].join(' / ')}, values ${[...new Set(shown.map((s) => s.value))].slice(0, 8).join(' ')}`);
+  check('c: the cover goes away when the town is ready', samples[samples.length - 1].gone);
+  await page.close();
+}
+{
+  const { page, t0 } = await open('place=school&nosave=1');
+  const c0 = await page.waitForFunction(() => document.querySelector('#loading .loading-note')?.textContent, null, { timeout: 60000 }).then((h) => h.jsonValue());
+  await ready(page);
+  check('c: ?place=school starts with the cover and its own line', /school/i.test(c0), c0);
+  await page.close();
+}
+
+// ---------------------------------------------------------------- d, e
+async function tryAgain(kind) {
+  const stall = kind === 'never answers';
+  let blocked = true;
+  const { page } = await open(stall ? 'nosave=1&stall=2' : 'nosave=1', { width: 390, height: 844 }, async (p) => {
+    await p.route('**/models/house.glb*', (route) => (blocked ? (stall ? null : route.abort('failed')) : route.continue()));
+  });
+  let c = null;
+  for (let i = 0; i < 300; i++) {
+    c = await cover(page).catch(() => null);
+    if (c?.retry) break;
+    await sleep(100);
+  }
+  const btn = c?.retry;
+  check(`${kind === 'never answers' ? 'e' : 'd'}: a model that ${kind}: "Try again" shows instead of hanging`, !!btn && c.visible, `note "${c?.note}"`);
+  if (btn) {
+    const reach = await page.evaluate(({ x, y, w, h }) => {
+      const el = document.elementFromPoint(x + w / 2, y + h / 2);
+      return { onButton: !!el?.closest('.loading-retry'), inside: x >= 0 && y >= 0 && x + w <= innerWidth && y + h <= innerHeight };
+    }, btn);
+    check(`${kind === 'never answers' ? 'e' : 'd'}: the button is at least 56 px tall, inside the screen, and not covered`, btn.h >= 56 && btn.w >= 56 && reach.inside && reach.onButton, `${btn.w.toFixed(0)} x ${btn.h.toFixed(0)} at ${btn.x.toFixed(0)},${btn.y.toFixed(0)}`);
+    if (shots && !stall) {
+      await page.screenshot({ path: `${shots}/load-3-try-again.png` });
+      console.log(`  shot ${shots}/load-3-try-again.png`);
+    }
+    blocked = false;
+    await page.mouse.click(btn.x + btn.w / 2, btn.y + btn.h / 2);
+    const done = await Promise.race([ready(page).then(() => true), sleep(60000).then(() => false)]);
+    check(`${kind === 'never answers' ? 'e' : 'd'}: pressing it with the block lifted finishes loading`, done);
+    if (done) {
+      await sleep(700);
+      const modelOk = await page.evaluate(() => __lt.state().models.house);
+      check(`${kind === 'never answers' ? 'e' : 'd'}: and the real house is in (not the grey box)`, modelOk === 'real', String(modelOk));
+    }
+  }
+  await page.close();
+}
+await tryAgain('is blocked');
+await tryAgain('never answers');
+
+// ---------------------------------------------------------------- f
+if (!optimized) {
+  console.log('SKIP  f: byte budget (this build has not been through tools/optimize-models.mjs)');
+} else {
+  const { page, t0, bytes, modelBytes } = await open('nosave=1');
+  await ready(page);
+  const tReady = Date.now() - t0;
+  const atReady = bytes(), modelsAtReady = modelBytes();
+  await sleep(3000);
+  const all = bytes(), models = modelBytes();
+  const mb = (n) => (n / 1048576).toFixed(2);
+  check(`f: home, before the first playable frame: ${mb(atReady)} MB (models ${mb(modelsAtReady)} MB) in ${tReady} ms at ${mbps} Mbit/s`, atReady / 1048576 <= BUDGET.homeAll, `budget ${BUDGET.homeAll} MB`);
+  check(`f: home, until 3 s after: ${mb(all)} MB, models ${mb(models)} MB`, all / 1048576 <= BUDGET.homeAll && models / 1048576 <= BUDGET.homeModels, `budget ${BUDGET.homeAll} / ${BUDGET.homeModels} MB`);
+  await page.close();
+}
+
+await browser.close();
+srv.close();
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+process.exit(failed.length ? 1 : 0);

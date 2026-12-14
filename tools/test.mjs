@@ -1,5 +1,5 @@
 // Logic tests through window.__lt, in headless Chromium. Exit code 1 on any failure.
-//   npx vite build --outDir <dir> --emptyOutDir && node tools/test.mjs --dist <dir> [--url http://localhost:5190/] [--only a,b,...] [--no-art]
+//   npx vite build --outDir <dir> --emptyOutDir && node tools/test.mjs --dist <dir> [--url http://localhost:5190/] [--only a,b,...] [--no-art] [--shots <dir>]
 // Every page is the reference phone (390 x 844 at 2x, upright, docs/PORTRAIT.md) unless a test says
 // otherwise; (p) checks the portrait layout on the phone, on 600 x 800 and on a phone held sideways.
 // --dist serves another build folder than dist/ (helpers build to their own folder).
@@ -10,7 +10,7 @@ import { PHONE, SIDEWAYS, WIDE, assertReachable, layout, toClient } from './layo
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const only = opt('--only', 'a,b,c,d,e,f,g,m,p,h,i,j,k,l,n').split(',');
+const only = opt('--only', 'a,b,c,d,e,f,g,m,p,h,i,j,k,l,n,w').split(',');
 const shots = opt('--shots', null);   // a folder: (n) saves its pictures there
 const R = 0.25;            // walker radius
 const TOL = 0.02;          // allowed overlap (m)
@@ -1188,6 +1188,266 @@ if (only.includes('n')) {
     check('(n) no hard collision: she walks straight up to and past Mom and Lilah', !problems.length, problems.join(' | ') || 'moved freely');
     await page.close();
   }
+}
+
+// ------------------------------------------------------------------ (w) wardrobe and decorations
+if (only.includes('w')) {
+  // "make it yours" in her bedroom (docs/WARDROBE.md), with real touches on the reference phone:
+  // the wardrobe and the easel open from the station button at their spot, every tab, swatch and
+  // slot button is in the thumb zone and 56 px or more, a free thing goes on and stays after a
+  // reload, a locked one does not and says how many stars are missing, stars unlock everything,
+  // every decoration slot changes the room and survives a reload, leaving gives the home buttons
+  // back, and with a hat on she still sleeps and sits in the car
+  const fs = await import('node:fs');
+  if (shots) fs.mkdirSync(shots, { recursive: true });
+  const pic = async (page, name) => {
+    if (!shots) return;
+    await page.evaluate(() => __lt.tick(0, true));
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${shots}/${name}.png` });
+  };
+  const { page, log } = await fresh('');   // saving on (each page has its own storage)
+  const views = () => page.evaluate(() => __lt.views());
+  const lay = await layout(page);
+  const touch = async (b) => {
+    const c = toClient(lay, b.x + b.w / 2, b.y + b.h / 2);
+    await page.touchscreen.tap(c.x, c.y);
+    await play(page, 0.1);
+  };
+  const find = (v, id, tab) => v.buttons.find((b) => b.id === id && (!tab || b.tab === tab));
+  const reach = async (bs, label) => (await assertReachable(page, bs.map((b) => ({ ...b, name: `${b.tab}/${b.id}` })), label, { button: true, el: '.wr-panel', min: 56, throws: false })).problems;
+  const calm = () => page.evaluate(() => document.querySelector('.hud').classList.contains('calm'));
+  const reload = async () => {
+    await page.reload();
+    await page.waitForFunction(() => window.__lt);
+    await page.evaluate(() => __lt.ready);
+    await page.evaluate(() => { __lt.setManual(true); __lt.press('play'); __lt.tick(0.5, false); });
+    await play(page, 0.5);
+  };
+  /** Walk to a spot, tap the station button for real; returns the problems. */
+  const openAt = async (id) => {
+    const v = await views();
+    const spot = v.spots.find((s) => s.id === id);
+    if (!spot) return [`no ${id} spot`];
+    await page.evaluate(([x, z]) => __lt.teleport(x, z), spot.pos);
+    await play(page, 0.4);
+    const s = await st(page);
+    const sel = s.action === 'station' ? '.action:not(.station2)' : s.action2 === 'station' ? '.station2' : null;
+    if (!sel) return [`at the ${id} spot the buttons are ${s.action} + ${s.action2}, no station button`];
+    const b = await elBox(page, sel);
+    const r = await assertReachable(page, [b], `${id} button`, { button: true, el: sel, min: 56, throws: false });
+    await touch(b);
+    await play(page, 3);
+    const v2 = await views();
+    return [...r.problems, ...(v2.phase === 'open' && v2.view === id ? [] : [`the ${id} view did not open (${v2.phase} ${v2.view})`])];
+  };
+  /** Tap the view's own back button; the normal home buttons must come back. */
+  const leave = async (id) => {
+    const v = await views();
+    const back = find(v, 'back');
+    if (!back) return ['no back button'];
+    await touch(back);
+    await play(page, 1.2);
+    const v2 = await views();
+    const s = await st(page);
+    const problems = [];
+    if (v2.phase !== 'closed') problems.push(`still ${v2.phase}`);
+    if (await calm()) problems.push('the counters are still hidden');
+    if (await page.evaluate(() => !!document.querySelector('.wr-panel'))) problems.push('the panel is still up');
+    if (s.action !== 'station' && s.action2 !== 'station') problems.push(`the ${id} button did not come back (${s.action} + ${s.action2})`);
+    // the joystick works again
+    const p0 = s.player;
+    await page.evaluate(() => __lt.stick(1, 0));
+    await play(page, 0.6);
+    await page.evaluate(() => __lt.stick(0, 0));
+    const p1 = (await st(page)).player;
+    if (Math.hypot(p1.x - p0.x, p1.z - p0.z) < 0.3) problems.push('the joystick does not move her');
+    return problems;
+  };
+
+  // ---- the wardrobe opens from the bedroom
+  let problems = await openAt('wardrobe');
+  const opened = !problems.length;
+  check('(w) the wardrobe opens from the bedroom with the station button, tapped for real', opened, problems.join(' | ') || 'Dress up -> open');
+
+  // ---- every tab and swatch on screen, 56 px or more; a picture of each tab
+  problems = [];
+  let count = 0;
+  for (const tab of ['outfit', 'head', 'extra']) {
+    let v = await views();
+    const t = find(v, 'tab-' + tab);
+    if (!t) { problems.push(`no ${tab} tab`); continue; }
+    await touch(t);
+    v = await views();
+    if (v.tab !== tab) problems.push(`the ${tab} tab did not open`);
+    problems.push(...(await reach(v.buttons, `wardrobe ${tab}`)));
+    count += v.buttons.length;
+    await pic(page, `w-wardrobe-${tab}`);
+  }
+  check('(w) every wardrobe tab and swatch is in the thumb zone, not covered, 56 px or more', opened && !problems.length, problems.slice(0, 4).join(' | ') || `${count} buttons over 3 tabs`);
+
+  // ---- a free item goes on (and an outfit), and they stay on after a reload
+  problems = [];
+  {
+    let v = await views();
+    await touch(find(v, 'tab-head'));
+    v = await views();
+    const bow = find(v, 'head_bow', 'head');
+    if (!bow || bow.locked) problems.push('the bow is not free');
+    else await touch(bow);
+    await touch(find(await views(), 'tab-outfit'));
+    const xmas = find(await views(), 'christmas', 'outfit');
+    if (!xmas || xmas.locked) problems.push('the Christmas outfit is not free');
+    else await touch(xmas);
+    await play(page, 1);
+    v = await views();
+    if (v.look.head !== 'head_bow' || v.saved.head !== 'head_bow') problems.push(`bow not on (${JSON.stringify(v.look)})`);
+    if (v.look.outfit !== 'christmas' || v.saved.outfit !== 'christmas') problems.push(`outfit not christmas (${JSON.stringify(v.look)})`);
+    if (v.shown.head !== true) problems.push('the bow is not showing');
+    await reload();
+    const w = await page.evaluate(() => __lt.wearing());
+    if (w?.look?.head !== 'head_bow' || w?.look?.outfit !== 'christmas' || w?.shown?.head !== true) problems.push(`after a reload she wears ${JSON.stringify(w)}`);
+  }
+  check('(w) a free hat and outfit go on with a tap and are still on after a reload', !problems.length, problems.join(' | ') || 'bow + Christmas set, kept');
+
+  // ---- a locked item does not go on and says how many stars are missing
+  problems = [];
+  {
+    problems.push(...(await openAt('wardrobe')));
+    await touch(find(await views(), 'tab-head'));
+    let v = await views();
+    const locked = v.buttons.find((b) => b.locked && b.tab === 'head');
+    const stars = (await st(page)).stars;
+    if (!locked) problems.push('nothing is locked at 0 stars');
+    else {
+      await touch(locked);
+      v = await views();
+      const want = await page.evaluate((id) => fetch('models/wardrobe_items.json').then((r) => r.json()).then((j) => j.items.find((i) => i.id === id).stars), locked.id);
+      const n = want - stars;
+      if (v.look.head === locked.id) problems.push(`${locked.id} went on while locked`);
+      if (v.said !== (n === 1 ? '1 more star!' : `${n} more stars!`)) problems.push(`it said ${JSON.stringify(v.said)}, wanted ${n} more stars`);
+      await play(page, 0.15);
+      await pic(page, 'w-locked');
+    }
+  }
+  check('(w) a locked item wiggles, stays off and says how many stars are missing', !problems.length, problems.join(' | ') || (await views()).said);
+
+  // ---- with stars set high everything unlocks; dragging turns her
+  problems = [];
+  {
+    await page.evaluate(() => __lt.setStars(60));
+    problems.push(...(await leave('wardrobe')));
+    problems.push(...(await openAt('wardrobe')));
+    let locked = 0, news = 0;
+    for (const tab of ['outfit', 'head', 'extra']) {
+      await touch(find(await views(), 'tab-' + tab));
+      const v = await views();
+      locked += v.buttons.filter((b) => b.locked).length;
+      news += v.buttons.filter((b) => b.isNew).length;
+    }
+    if (locked) problems.push(`${locked} still locked at 60 stars`);
+    if (!news) problems.push('no "New!" tags on what just opened');
+    const cap = find(await views(), 'back_wings', 'extra');
+    if (cap) await touch(cap);
+    await play(page, 1);
+    if ((await views()).look.extra !== 'back_wings') problems.push('the wings did not go on');
+    // a drag across her turns her
+    const t0 = (await views()).turn;
+    const y = lay.playRect.y + lay.playRect.h * 0.5;
+    const a = toClient(lay, lay.width * 0.3, y), b = toClient(lay, lay.width * 0.7, y);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 8; i++) { await page.mouse.move(a.x + ((b.x - a.x) * i) / 8, a.y); await play(page, 0.03); }
+    await page.mouse.up();
+    const t1 = (await views()).turn;
+    if (Math.abs(t1 - t0) < 0.5) problems.push(`a drag turned her only ${(t1 - t0).toFixed(2)} rad`);
+  }
+  check('(w) with 60 stars everything is open (with "New!" tags) and a drag turns her', !problems.length, problems.join(' | ') || 'all open, wings on, she turns');
+
+  // ---- leaving the wardrobe gives the home buttons back
+  problems = await leave('wardrobe');
+  check('(w) leaving the wardrobe gives the normal home buttons and the joystick back', !problems.length, problems.join(' | ') || 'buttons back, she walks');
+
+  // ---- the decorate view: every slot changes the room and survives a reload
+  problems = [];
+  const decorFirst = await page.evaluate(() => __lt.decor());
+  if (!decorFirst) problems.push('no decorations loaded');
+  problems.push(...(await openAt('decorate')));
+  await pic(page, 'w-decorate-before');
+  const picks = {};
+  if (decorFirst) {
+    let reachProblems = [];
+    for (const slot of decorFirst.map((d) => d.slot)) {
+      let v = await views();
+      const sb = find(v, 'slot-' + slot);
+      if (!sb) { problems.push(`no ${slot} slot button`); continue; }
+      await touch(sb);
+      v = await views();
+      reachProblems.push(...(await reach(v.buttons, `decorate ${slot}`)));
+      const choices = v.buttons.filter((b) => b.tab === slot && b.id !== 'back' && !b.id.startsWith('slot-'));
+      const pick = choices[choices.length - 1];
+      if (!pick || pick.locked) { problems.push(`${slot}: nothing open to pick`); continue; }
+      await touch(pick);
+      await play(page, 0.5);
+      const d = (await page.evaluate(() => __lt.decor())).find((x) => x.slot === slot);
+      picks[slot] = pick.id;
+      if (d.choice !== pick.id) problems.push(`${slot}: ${d.choice} is up, wanted ${pick.id}`);
+      if (d.shown.some((x) => !x)) problems.push(`${slot}: ${pick.id} is not showing`);
+      if (d.hidden.some((x) => !x)) problems.push(`${slot}: what ${pick.id} replaces is still showing`);
+      if (d.tinted === false) problems.push(`${slot}: the bed cover is not recoloured`);
+    }
+    problems.push(...reachProblems);
+    await play(page, 0.6);
+    await pic(page, 'w-decorate-after');
+    problems.push(...(await leave('decorate')));
+    await reload();
+    const after = await page.evaluate(() => __lt.decor());
+    for (const d of after) {
+      if (picks[d.slot] && d.choice !== picks[d.slot]) problems.push(`after a reload ${d.slot} is ${d.choice}, not ${picks[d.slot]}`);
+      if (d.shown.some((x) => !x) || d.hidden.some((x) => !x)) problems.push(`after a reload ${d.slot} is not fully up`);
+    }
+  }
+  check('(w) each decoration slot changes the room with a tap (buttons reachable) and survives a reload', !problems.length, problems.slice(0, 5).join(' | ') || JSON.stringify(picks));
+
+  // ---- with a hat on she still sleeps and sits in the car seat pose (the hat comes off lying down)
+  problems = [];
+  {
+    const w0 = await page.evaluate(() => __lt.wearing());
+    if (w0?.look?.head !== 'head_bow') problems.push(`she is not wearing the bow (${JSON.stringify(w0?.look)})`);
+    for (const [clip, head, back] of [['sleep', false, false], ['drive', true, false], ['sit', true, false], ['walk', true, true]]) {
+      const r = await page.evaluate((clip) => {
+        const a = __lt.scene.player.actor;
+        a.rest = clip;
+        a.play(clip, 1, 0);
+        for (let i = 0; i < 10; i++) __lt.tick(1 / 30, false);
+        const w = __lt.wearing();
+        a.rest = 'idle';
+        a.play('idle', 1, 0);
+        return { clip: a.has(clip), shown: w.shown };
+      }, clip);
+      if (!r.clip) continue;
+      if (r.shown.head !== head) problems.push(`${clip}: hat ${r.shown.head ? 'shows' : 'hidden'}`);
+      if (r.shown.back !== null && r.shown.back !== back) problems.push(`${clip}: back item ${r.shown.back ? 'shows' : 'hidden'}`);
+    }
+    // good night still works with the hat on
+    const s0 = await st(page);
+    const bed = await page.evaluate(() => __lt.house().spawns.bed);
+    await page.evaluate(() => { __lt.scene.findElf(); });
+    await play(page, 2);
+    await page.evaluate(([x, z]) => __lt.teleport(x, z), [bed[0], bed[2]]);
+    await play(page, 0.3);
+    const night = await page.evaluate(() => __lt.press('goodnight'));
+    await waitSwitch(page);
+    const s1 = await st(page);
+    if (!night || s1.day !== s0.day + 1) problems.push(`good night with a hat: pressed ${night}, day ${s0.day} -> ${s1.day}`);
+    const w1 = await page.evaluate(() => __lt.wearing());
+    if (w1?.look?.head !== 'head_bow') problems.push('the next morning the hat is gone');
+  }
+  check('(w) with a hat on she still sleeps (hat off lying down) and sits in the car seat pose', !problems.length, problems.join(' | ') || 'sleep: off, drive/sit: on, good night ok');
+
+  const errs = realErrors(log).filter((e) => !/GL Driver|GPU stall/.test(e) && !e.includes('[art]'));
+  check('(w) no console errors in the wardrobe and decorate views', !errs.length, errs.slice(0, 3).join(' | '));
+  await page.close();
 }
 
 await browser.close();

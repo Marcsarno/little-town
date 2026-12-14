@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { loading, type FileTrack } from './loading';
 
 export interface ClipInfo {
   loop?: boolean;
@@ -30,17 +31,90 @@ const cache = new Map<string, Promise<ModelAsset | null>>();
 /** What each requested model turned out to be (for the test hooks and reports). */
 export const modelStatus: Record<string, 'real' | 'placeholder'> = {};
 
-const url = (file: string) => new URL(`models/${file}`, document.baseURI).href;
-
-/** Fetch bytes, or null if the file is not there (404, or a dev server's HTML fallback). */
-async function fetchFile(file: string): Promise<ArrayBuffer | null> {
+/**
+ * Per-file cache keys for a build: tools/optimize-models.mjs writes `{ "house.glb": "ab12cd34", ... }` into
+ * <script type="application/json" id="model-versions"> in index.html. A file is then fetched as
+ * models/house.glb?v=ab12cd34 and can be cached for a year (vercel.json); a changed model has a new key
+ * in the new index.html, so a deploy shows new art without any cache dance. Unbuilt / dev: no key.
+ */
+const versions: Record<string, string> = (() => {
   try {
-    const r = await fetch(url(file));
-    if (!r.ok) return null;
-    if ((r.headers.get('content-type') ?? '').includes('text/html')) return null;
-    return await r.arrayBuffer();
+    return JSON.parse(document.getElementById('model-versions')?.textContent || '{}');
   } catch {
-    return null;
+    return {};
+  }
+})();
+
+const url = (file: string) => new URL(`models/${file}${versions[file] ? `?v=${versions[file]}` : ''}`, document.baseURI).href;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The body of a response, counting bytes for the loading bar; throws if it is cut short. */
+async function readBody(r: Response, t: FileTrack | null, touch: () => void): Promise<ArrayBuffer> {
+  // a compressed transfer reports the compressed length: only trust Content-Length when it is plain
+  const enc = r.headers.get('content-encoding');
+  const len = !enc || enc === 'identity' ? Number(r.headers.get('content-length')) || 0 : 0;
+  t?.total(len);
+  if (!r.body) {
+    const b = await r.arrayBuffer();
+    t?.bytes(b.byteLength);
+    return b;
+  }
+  const reader = r.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    n += value.length;
+    t?.bytes(n);
+    touch();
+  }
+  if (len && n !== len) throw new Error(`cut short (${n} of ${len} bytes)`);
+  const out = new Uint8Array(n);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.length;
+  }
+  return out.buffer;
+}
+
+/**
+ * Fetch bytes, or null if the file is not there (404, or a dev server's HTML fallback). A network
+ * failure or a 5xx is retried twice; then, while the loading cover is up, it waits for the "Try again"
+ * button (and a download that stalls gets the same button). After the first frame it gives up: null.
+ */
+async function fetchFile(file: string, t: FileTrack | null = null): Promise<ArrayBuffer | null> {
+  let failures = 0;
+  for (;;) {
+    const ctl = new AbortController();
+    const flight = loading.flight(file, () => ctl.abort());
+    try {
+      const r = await fetch(url(file), { signal: ctl.signal });
+      if (r.status >= 500) throw new Error(`HTTP ${r.status}`);
+      if (!r.ok) return null;
+      if ((r.headers.get('content-type') ?? '').includes('text/html')) return null;
+      const bytes = await readBody(r, t, flight.touch);
+      t?.fetched();
+      return bytes;
+    } catch (e) {
+      if (ctl.signal.aborted) continue;            // the "Try again" button on a stalled download
+      failures++;
+      if (failures <= 2) {
+        await sleep(400 * failures * failures);
+        continue;
+      }
+      if (await loading.waitRetry()) {
+        failures = 0;
+        continue;
+      }
+      console.warn(`[art] models/${file} could not be fetched`, e);
+      return null;
+    } finally {
+      flight.done();
+    }
   }
 }
 
@@ -57,7 +131,8 @@ export function loadJson<T>(file: string): Promise<T | null> {
 }
 
 async function readJson(file: string): Promise<unknown> {
-  const bytes = await fetchFile(file);
+  await loading.later(file);
+  const bytes = await fetchFile(file, loading.track(file));
   if (!bytes) return null;
   try {
     return JSON.parse(new TextDecoder().decode(bytes));
@@ -85,12 +160,15 @@ function prepare(root: THREE.Object3D) {
 }
 
 async function load(name: string): Promise<ModelAsset | null> {
-  const bytes = await fetchFile(`${name}.glb`);
+  await loading.later(`${name}.glb`);
+  const track = loading.track(`${name}.glb`);
+  const bytes = await fetchFile(`${name}.glb`, track);
   if (!bytes || !isGlb(bytes)) {
     modelStatus[name] = 'placeholder';
     return null;
   }
-  const gltf = await loader.parseAsync(bytes, url(''));
+  const gltf = await loader.parseAsync(bytes, new URL('models/', document.baseURI).href);
+  track?.parsed();
   prepare(gltf.scene);
   const sidecar = await loadJson<Sidecar>(`${name}.json`);
   modelStatus[name] = 'real';

@@ -9,12 +9,31 @@
     <meta name="apple-mobile-web-app-title" content="Little Town" />
     <meta name="application-name" content="Little Town" />
     <meta name="theme-color" content="#f6d6c8" />
+    <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="icon" type="image/png" href="apple-touch-icon.png" />
+    <link rel="stylesheet" href="/src/ui/loading.css" />
     <title>Little Town, starring Arianna</title>
   </head>
   <body>
     <div id="game"></div>
+    <!-- The loading cover: static, so it paints before any script runs (src/core/loading.ts drives it) -->
+    <div id="loading" class="first" role="status" aria-live="polite">
+      <div class="loading-inner">
+        <div class="loading-art" aria-hidden="true">
+          <div class="star"></div>
+          <div class="house"><div class="shadow"></div><div class="roof"></div><div class="wall"></div><div class="door"></div><div class="heart"></div></div>
+        </div>
+        <div class="loading-main">
+          <h1><span>Little</span><span>Town</span></h1>
+          <p class="loading-sub">starring Arianna</p>
+          <div class="loading-bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+          <p class="loading-note">Getting the house ready</p>
+          <p class="loading-detail"></p>
+          <button class="loading-retry" type="button" hidden>Try again</button>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

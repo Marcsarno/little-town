@@ -2,6 +2,7 @@
 // steps of at most 50 ms, so a slow frame never makes anyone walk through a wall.
 import { audio } from './core/audio';
 import { Input } from './core/input';
+import { loading } from './core/loading';
 import { params } from './core/params';
 import { Stage } from './core/stage';
 import { clock } from './core/tween';
@@ -18,7 +19,19 @@ const stage = new Stage(container);
 const input = new Input(stage);
 const hud = new Hud(container);
 const manager = new SceneManager((k) => hud.setFade(k));
-const ctx: SceneContext = { stage, input, hud, switchTo: (next) => manager.go(next) };
+/** Every scene switch (entering a place, coming home) goes through the loading cover: it shows if loading takes a moment. */
+async function switchTo(next: Parameters<SceneManager['go']>[0]) {
+  if (manager.busy) return;   // the manager ignores a second switch while one is running
+  loading.begin('place', next.id);
+  try {
+    await manager.go(next);
+  } catch (e) {
+    loading.fail(String((e as Error)?.message ?? e));
+    throw e;
+  }
+  void loading.finish();
+}
+const ctx: SceneContext = { stage, input, hud, switchTo };
 
 hud.on('play', () => {
   audio.unlock();
@@ -58,13 +71,16 @@ function frame(now: number) {
 /** Home and the places: one router for the normal game and for ?place=<id> on its own. */
 const router = new Router(ctx, container);
 
+// the first screen: the loading cover (index.html) is already up; it fades out when the scene is ready
+loading.begin('start', params.place ?? 'home');
 const ready = router.first().then((s) => manager.go(s)).then(() => {
   hud.ready();
   draw();
+  void loading.finish();
 });
 ready.catch((e) => {
   console.error(e);
-  document.body.insertAdjacentHTML('beforeend', `<pre style="position:fixed;inset:0;margin:0;padding:16px;background:#fff4e0;color:#4a2f3c;z-index:99;white-space:pre-wrap">Little Town could not start: ${String(e?.message ?? e)}</pre>`);
+  loading.fail(`Little Town could not start: ${String(e?.message ?? e)}`);
 });
 requestAnimationFrame(frame);
 

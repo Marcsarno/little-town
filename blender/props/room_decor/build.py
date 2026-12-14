@@ -36,7 +36,7 @@ PI = math.pi
 NORTH_Y = 5.925
 WEST_X = -7.925
 EASEL = (-7.6, 2.1)          # Blender x, y (game x -7.6, z -2.1)
-CORNER = (-7.4, 5.02)        # the corner friend's spot (game x -7.4, z -5.02)
+CORNER = (-7.36, 4.75)       # the corner friend's spot on the west wall between the squishy shelf and the desk (game x -7.36, z -4.75)
 RUG = (-5.3, 2.55)
 
 
@@ -417,7 +417,7 @@ def mini_tree():
 def tent():
     """A little A-frame play tent: striped canvas, an open front with tied-back flaps, flags on top."""
     pcs = []
-    W, D, H = 0.8, 0.8, 0.95
+    W, D, H = 0.72, 0.72, 0.9
     # two sloping sides
     for sx in (-1, 1):
         side = sh.box(0.025, D, math.hypot(W / 2, H), r=0.01, seg=1, cell=0.08, col='#FFFDF8')
@@ -443,7 +443,7 @@ def tent():
 
 def corners():
     x, y = CORNER
-    yaw = Matrix.Rotation(math.radians(-38), 3, 'Z')      # turned toward the room (south-east)
+    yaw = Matrix.Rotation(math.radians(70), 3, 'Z')       # turned toward the room (east, a little south)
     for name, make in (('decor_corner_teddy', teddy), ('decor_corner_beanbag', beanbag), ('decor_corner_tree', mini_tree), ('decor_corner_tent', tent)):
         pcs = make()
         for p in pcs:
@@ -473,7 +473,7 @@ def sidecar():
         'bulb_materials': SLOTS6,
         'slots': [
             {'id': 'wall', 'label': 'Wall', 'icon': '🖼️', 'choices': [
-                {'id': 'plain', 'label': 'As it was', 'icon': '⭕', 'stars': 0, 'show': [], 'hide': []},
+                {'id': 'plain', 'label': 'As it was', 'icon': '🏠', 'stars': 0, 'show': [], 'hide': []},
                 {'id': 'rainbow', 'label': 'Rainbows', 'icon': '🌈', 'stars': 0, 'show': ['decor_wall_rainbow'], 'hide': walls_hide},
                 {'id': 'stars', 'label': 'Stars', 'icon': '⭐', 'stars': 5, 'show': ['decor_wall_stars'], 'hide': walls_hide},
                 {'id': 'tennis', 'label': 'Tennis', 'icon': '🎾', 'stars': 16, 'show': ['decor_wall_tennis'], 'hide': walls_hide},
@@ -491,14 +491,14 @@ def sidecar():
                  'recolour': {'nodes': ['st_bed_duvet_messy', 'st_bed_duvet_neat'], 'from': '#F49AB8', 'to': '#B79BEA'}},
             ]},
             {'id': 'rug', 'label': 'Rug', 'icon': '🟣', 'choices': [
-                {'id': 'plain', 'label': 'As it was', 'icon': '⭕', 'stars': 0, 'show': [], 'hide': []},
+                {'id': 'plain', 'label': 'As it was', 'icon': '🏠', 'stars': 0, 'show': [], 'hide': []},
                 {'id': 'rainbow', 'label': 'Rainbow rug', 'icon': '🌈', 'stars': 0, 'show': ['decor_rug_rainbow'], 'hide': ['rug_bedroom']},
                 {'id': 'star', 'label': 'Star rug', 'icon': '⭐', 'stars': 7, 'show': ['decor_rug_star'], 'hide': ['rug_bedroom']},
                 {'id': 'xmas', 'label': 'Snowflake rug', 'icon': '❄️', 'stars': 9, 'show': ['decor_rug_xmas'], 'hide': ['rug_bedroom']},
                 {'id': 'heart', 'label': 'Heart rug', 'icon': '💗', 'stars': 20, 'show': ['decor_rug_heart'], 'hide': ['rug_bedroom']},
             ]},
             {'id': 'lights', 'label': 'Lights', 'icon': '💡', 'choices': [
-                {'id': 'plain', 'label': 'As it was', 'icon': '⭕', 'stars': 0, 'show': [], 'hide': []},
+                {'id': 'plain', 'label': 'As it was', 'icon': '🏠', 'stars': 0, 'show': [], 'hide': []},
                 {'id': 'off', 'label': 'Off', 'icon': '🌙', 'stars': 0, 'show': [], 'hide': lights_hide},
                 {'id': 'warm', 'label': 'Warm white', 'icon': '💡', 'stars': 0, 'show': ['decor_lights'], 'hide': lights_hide,
                  'bulbs': ['#FFD98A'] * 6},
@@ -508,7 +508,7 @@ def sidecar():
                  'bulbs': ['#FF5A5A', '#FF9A3A', '#FFE45A', '#6CFF8A', '#6FB0FF', '#D28CFF']},
             ]},
             {'id': 'corner', 'label': 'Corner friend', 'icon': '🧸', 'choices': [
-                {'id': 'plain', 'label': 'Nothing', 'icon': '⭕', 'stars': 0, 'show': [], 'hide': []},
+                {'id': 'plain', 'label': 'Nothing', 'icon': '🏠', 'stars': 0, 'show': [], 'hide': []},
                 {'id': 'teddy', 'label': 'Big teddy', 'icon': '🧸', 'stars': 0, 'show': ['decor_corner_teddy'], 'hide': []},
                 {'id': 'tree', 'label': 'Little tree', 'icon': '🎄', 'stars': 2, 'show': ['decor_corner_tree'], 'hide': []},
                 {'id': 'beanbag', 'label': 'Bean bag', 'icon': '🛋️', 'stars': 10, 'show': ['decor_corner_beanbag'], 'hide': []},

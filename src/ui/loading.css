@@ -1,0 +1,271 @@
+/* The loading cover (markup in index.html, behaviour in src/core/loading.ts). Linked from index.html so
+   it paints before any script runs. Cream and pink like the title screen. One unit --lu is 1 % of the
+   shorter side, so it is the same picture at 390 x 844 and at 844 x 390. */
+#loading {
+  --lu: min(1vw, 0.5vh);
+  --pink: #e36d8f;
+  --ink: #4a2f3c;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    var(--safe-t, env(safe-area-inset-top, 0px))
+    var(--safe-r, env(safe-area-inset-right, 0px))
+    var(--safe-b, env(safe-area-inset-bottom, 0px))
+    var(--safe-l, env(safe-area-inset-left, 0px));
+  background: radial-gradient(ellipse 90% 60% at 50% 34%, #fff6ea 0%, #fde3d6 52%, #f6c4c6 100%);
+  color: var(--ink);
+  font-family: ui-rounded, 'SF Pro Rounded', 'Arial Rounded MT Bold', 'Nunito', system-ui, -apple-system, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  opacity: 1;
+  transition: opacity 0.38s ease;
+}
+#loading.fade { opacity: 0; pointer-events: none; }
+#loading.gone { display: none; }
+/* a place being entered: the cover comes up softly */
+#loading.showing:not(.first) { animation: loading-in 0.22s ease both; }
+@keyframes loading-in { from { opacity: 0; } to { opacity: 1; } }
+
+#loading .loading-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--lu) * 4);
+  width: calc(var(--lu) * 80);
+  max-width: 100%;
+  margin-top: calc(var(--lu) * -6);
+}
+#loading .loading-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  gap: calc(var(--lu) * 2);
+}
+
+/* ---- the little house (CSS only) with a bouncing star over its roof */
+#loading .loading-art {
+  position: relative;
+  width: calc(var(--lu) * 34);
+  height: calc(var(--lu) * 36);
+  flex: none;
+}
+#loading .house {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: calc(var(--lu) * 28);
+  height: calc(var(--lu) * 24);
+  transform: translateX(-50%);
+  transform-origin: 50% 100%;
+  animation: house-bounce 1.2s ease-in-out infinite;
+}
+#loading .house .shadow {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--lu) * -2.6);
+  width: 112%;
+  height: calc(var(--lu) * 3.4);
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: rgba(150, 70, 90, 0.2);
+  animation: shadow-pulse 1.2s ease-in-out infinite;
+}
+#loading .house .wall {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  bottom: 0;
+  height: 58%;
+  border-radius: calc(var(--lu) * 1.6);
+  background: #fff6ea;
+  border: calc(var(--lu) * 0.7) solid #e8b48f;
+  box-sizing: border-box;
+}
+#loading .house .roof {
+  position: absolute;
+  left: -2%;
+  right: -2%;
+  top: 0;
+  height: 48%;
+  background: #e8546f;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  filter: drop-shadow(0 calc(var(--lu) * 0.5) 0 #c93c5a);
+}
+#loading .house .roof::after {
+  content: '';
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: 0;
+  top: 38%;
+  background: rgba(255, 255, 255, 0.28);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+#loading .house .door {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 20%;
+  height: 34%;
+  transform: translateX(-10%);
+  border-radius: calc(var(--lu) * 2) calc(var(--lu) * 2) 0 0;
+  background: #7cc6b2;
+}
+#loading .house .heart {
+  position: absolute;
+  left: 22%;
+  bottom: 22%;
+  width: calc(var(--lu) * 5);
+  height: calc(var(--lu) * 4.4);
+}
+#loading .house .heart::before, #loading .house .heart::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 52%;
+  height: 80%;
+  border-radius: 999px 999px 0 0;
+  background: #ff7a9a;
+  transform-origin: 0 100%;
+  transform: rotate(-45deg);
+}
+#loading .house .heart::after { left: 0; transform-origin: 100% 100%; transform: rotate(45deg); }
+#loading .star {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: calc(var(--lu) * 9);
+  height: calc(var(--lu) * 9);
+  margin-left: calc(var(--lu) * -4.5);
+  background: linear-gradient(#ffe27a, #ffbf3d);
+  clip-path: polygon(50% 0, 62% 35%, 98% 36%, 69% 57%, 80% 92%, 50% 71%, 20% 92%, 31% 57%, 2% 36%, 38% 35%);
+  filter: drop-shadow(0 calc(var(--lu) * 0.5) 0 #e29a1f);
+  animation: star-bounce 1.2s cubic-bezier(0.3, 0, 0.3, 1) infinite;
+}
+@keyframes house-bounce {
+  0%, 100% { transform: translateX(-50%) scale(1.04, 0.95); }
+  45% { transform: translateX(-50%) translateY(calc(var(--lu) * -3)) scale(0.97, 1.04); }
+  70% { transform: translateX(-50%) translateY(calc(var(--lu) * -1)) scale(1, 1); }
+}
+@keyframes shadow-pulse { 0%, 100% { transform: translateX(-50%) scale(1); opacity: 1; } 45% { transform: translateX(-50%) scale(0.82); opacity: 0.6; } }
+@keyframes star-bounce {
+  0%, 100% { transform: translateY(calc(var(--lu) * 3)) rotate(-8deg) scale(1.05, 0.92); }
+  45% { transform: translateY(calc(var(--lu) * -2)) rotate(10deg) scale(0.96, 1.06); }
+}
+
+/* ---- the name, as on the title screen */
+#loading h1 {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0.92;
+  font-size: calc(var(--lu) * 21);
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  color: #fff7ee;
+  -webkit-text-stroke: calc(var(--lu) * 0.6) var(--pink);
+  paint-order: stroke fill;
+  text-shadow: 0 calc(var(--lu) * 1.1) 0 var(--pink), 0 calc(var(--lu) * 2.4) calc(var(--lu) * 3) rgba(140, 60, 70, 0.3);
+  text-align: center;
+}
+#loading .loading-sub {
+  margin: calc(var(--lu) * 0.4) 0 calc(var(--lu) * 1.5);
+  font-size: calc(var(--lu) * 6);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #8a4b5c;
+  text-shadow: 0 calc(var(--lu) * 0.5) 0 rgba(255, 255, 255, 0.9);
+}
+
+/* ---- the bar: real bytes */
+#loading .loading-bar {
+  position: relative;
+  width: 100%;
+  height: calc(var(--lu) * 5.4);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  border: calc(var(--lu) * 0.7) solid #f2a0b8;
+  box-sizing: border-box;
+  overflow: hidden;
+  box-shadow: 0 calc(var(--lu) * 0.8) 0 rgba(150, 70, 90, 0.15);
+}
+#loading .loading-bar i {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  border-radius: 999px;
+  background:
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.28) 0 calc(var(--lu) * 2.2), transparent calc(var(--lu) * 2.2) calc(var(--lu) * 4.4)),
+    linear-gradient(#ff9bb6, #e8546f);
+  background-size: calc(var(--lu) * 8.8) 100%, 100% 100%;
+  animation: bar-slide 1s linear infinite;
+  transition: transform 0.3s ease-out;
+}
+@keyframes bar-slide { to { background-position: calc(var(--lu) * 8.8) 0, 0 0; } }
+#loading .loading-note {
+  margin: 0;
+  min-height: calc(var(--lu) * 5);
+  font-size: max(17px, calc(var(--lu) * 4.4));
+  font-weight: 800;
+  color: #8a4b5c;
+  text-align: center;
+}
+#loading .loading-detail {
+  margin: 0;
+  max-width: 100%;
+  font-size: max(13px, calc(var(--lu) * 3));
+  font-weight: 600;
+  color: #a77687;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#loading .loading-detail:empty { display: none; }
+
+/* ---- Try again: at least 56 px, in the thumb zone side of the screen */
+#loading .loading-retry {
+  min-width: calc(var(--lu) * 46);
+  min-height: max(64px, calc(var(--lu) * 17));
+  padding: 0 calc(var(--lu) * 8);
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(#7fe0a0, #44c27a);
+  color: #fff;
+  font-family: inherit;
+  font-weight: 900;
+  font-size: max(24px, calc(var(--lu) * 7));
+  line-height: 1;
+  text-shadow: 0 3px 0 rgba(20, 110, 60, 0.45);
+  box-shadow: 0 calc(var(--lu) * 1.1) 0 #2c9a5c, 0 calc(var(--lu) * 2.2) calc(var(--lu) * 3) rgba(40, 90, 60, 0.35);
+  touch-action: manipulation;
+  cursor: pointer;
+}
+#loading .loading-retry[hidden] { display: none; }
+#loading.stuck .loading-bar i { animation: none; }
+
+/* ---- a phone held sideways (or any short, wide window): the house on the left, the rest on the right */
+@media (min-aspect-ratio: 6/5) {
+  #loading { --lu: min(0.9vh, 0.55vw); }
+  #loading .loading-inner {
+    flex-direction: row;
+    width: calc(var(--lu) * 128);
+    gap: calc(var(--lu) * 9);
+    margin-top: 0;
+  }
+  #loading .loading-art { width: calc(var(--lu) * 32); height: calc(var(--lu) * 34); }
+  #loading .loading-main { align-items: flex-start; flex: 1; gap: calc(var(--lu) * 2); }
+  #loading h1 { flex-direction: row; gap: 0.28em; font-size: calc(var(--lu) * 12); align-items: baseline; }
+  #loading .loading-sub { margin-bottom: calc(var(--lu) * 0.5); font-size: calc(var(--lu) * 5); }
+  #loading .loading-note, #loading .loading-detail { text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #loading .house, #loading .star, #loading .house .shadow, #loading .loading-bar i { animation: none; }
+}

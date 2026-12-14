@@ -19,6 +19,7 @@ import type { World } from './collision';
 import type { RoomDecor } from './decor';
 import { DecorView } from './decor-ui';
 import type { FollowCamera } from './follow-camera';
+import type { CloseUp } from './occluders';
 import { starTexture } from './fx';
 import type { HouseData } from './house-data';
 import { lookOf, savedLook, shownOf, swatchOf, wearLook } from './look';
@@ -68,6 +69,8 @@ export interface RoomView {
   /** Where she stands and faces while it is open (world xz, yaw). */
   stand(): { x: number; z: number; yaw: number };
   describe(): Record<string, unknown>;
+  /** Points that must stay in sight (what stands in front of them is hidden). */
+  work(): THREE.Vector3[];
   capture: { down(id: number, x: number, y: number): void; move(id: number, x: number, y: number): void; up(id: number, x: number, y: number): void } | null;
 }
 
@@ -177,7 +180,6 @@ export class RoomViews {
     v.leave();
     d.input.capture = null;
     d.hud.setCalm(false);
-    if (v.id === 'wardrobe') save.look.seen = Math.max(save.look.seen, 0);
     const from = d.follow.shotBlend;
     await clock.tween(EASE, (k) => (d.follow.shotBlend = from * (1 - k)));
     d.follow.shotBlend = 0;
@@ -188,6 +190,39 @@ export class RoomViews {
     this.view = null;
     this.phase = 'closed';
     void this.refreshMarkers();
+  }
+
+  /** Hide the house in front of the view while it is open (as a station's close-up does). */
+  closeUp(): CloseUp | null {
+    const v = this.view;
+    if (!v || this.d.follow.shotBlend < 0.5) return null;
+    const cam = this.d.follow.camera;
+    cam.updateMatrixWorld();
+    const eye = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
+    const s = this.d.stage;
+    const top = s.safe.top + 8, bottom = panelTop(s);
+    const rays: THREE.Vector3[] = [];
+    for (let i = 0; i <= 6; i++) for (let j = 0; j <= 9; j++) {
+      const x = (s.width * i) / 6, y = top + ((bottom - top) * j) / 9;
+      rays.push(new THREE.Vector3((x / s.width) * 2 - 1, 1 - (y / s.height) * 2, 0.5).unproject(cam).sub(eye).normalize());
+    }
+    const work = v.work();
+    for (const p of work) rays.push(p.clone().sub(eye).normalize());
+    return { cam: eye, forward, rays, work };
+  }
+
+  /** The scene is going away: take the panel down at once. */
+  abort() {
+    const v = this.view;
+    if (!v) return;
+    v.leave();
+    this.d.input.capture = null;
+    this.d.hud.setCalm(false);
+    this.d.follow.shotBlend = 0;
+    this.d.player.scripted = false;
+    this.view = null;
+    this.phase = 'closed';
   }
 
   private want = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 40 };
@@ -284,15 +319,15 @@ export class Panel {
     el.dataset.view = kind;
     el.innerHTML = `<div class="wr-stars"><i class="emo">⭐</i><b>${save.stars}</b></div>
       <div class="wr-bubble" hidden></div>
-      <div class="wr-row wr-r3"></div><div class="wr-row wr-r2"></div>
-      <div class="wr-row wr-r1"><button class="wr-btn wr-back" data-id="back" aria-label="Back"><i class="emo">↩️</i></button></div>`;
+      <div class="wr-dock"><div class="wr-row wr-r3"></div><div class="wr-row wr-r2"></div>
+      <div class="wr-row wr-r1"><button class="wr-btn wr-back" data-id="back" aria-label="Back"><i class="emo">↩️</i></button></div></div>`;
     stage.container.appendChild(el);
     this.bubble = el.querySelector('.wr-bubble')!;
     this.starPill = el.querySelector('.wr-stars')!;
     const back = el.querySelector('.wr-back') as HTMLButtonElement;
     tapOn(back, onBack);
-    // no touch on the panel reaches the joystick or the 3D view
-    for (const e of ['pointerdown', 'pointermove', 'pointerup'] as const) el.addEventListener(e, (ev) => ev.stopPropagation());
+    // no touch on the panel's buttons reaches the 3D view
+    el.addEventListener('pointerdown', (ev) => ev.stopPropagation());
   }
 
   row(n: 1 | 2 | 3) {
@@ -374,7 +409,7 @@ class WardrobeView implements RoomView {
   private faceYaw: number;
   private standAt: THREE.Vector3;
 
-  constructor(private d: ViewDeps, private spot: Spot, private list: Choice[]) {
+  constructor(private d: ViewDeps, spot: Spot, private list: Choice[]) {
     this.news = new Set(newSince(list, save.look.seen));
     // she stands at her spot facing out into the room (toward the camera), the wardrobe behind her
     this.faceYaw = spot.yaw + Math.PI;
@@ -520,6 +555,11 @@ class WardrobeView implements RoomView {
   leave() {
     this.panel?.remove();
     this.panel = null;
+  }
+
+  work() {
+    const p = this.standAt;
+    return [0.1, 0.7, 1.3].map((y) => new THREE.Vector3(p.x, y, p.z));
   }
 
   describe() {

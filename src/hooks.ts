@@ -7,6 +7,8 @@ import type { FamilyId } from './game/family-data';
 import { HomeScene } from './game/home-scene';
 import type { SceneManager } from './game/scene-manager';
 import type { HomeDoor, Router } from './game/router';
+import { save, writeSave } from './core/save';
+import { dressedLast, lookOf, savedLook, shownOf, wearLook } from './game/look';
 import type { PlaceResult } from './places/registry';
 import type { Hud } from './ui/hud';
 
@@ -125,6 +127,36 @@ export function installHooks(d: Deps) {
     family: (box = true) => home().family?.describe(box) ?? [],
     /** Do the together-action (Hug, High five, Play) with one of them now; false if it cannot start. */
     familyDo: (id: string) => home().family?.act(id as FamilyId, true) ?? false,
+    /** Set her star total (saved); the home's counters and "New!" marks follow. */
+    setStars(n: number) {
+      save.stars = n;
+      writeSave();
+      const s = d.manager.current;
+      if (s instanceof HomeScene) {
+        s.refreshHud();
+        void s.views.refreshMarkers();
+      }
+      return save.stars;
+    },
+    /** The wardrobe and easel views: phase, open view, spots, her look, buttons on screen (column px). */
+    views: () => home().views.describe(),
+    /** Open the dress-up ('wardrobe') or decorate view as the button does (she walks there first). */
+    openView: (id: 'wardrobe' | 'decorate') => home().views.open(id),
+    /** Her room's decorations: slot -> choice, shown / hidden / tinted state. */
+    decor: () => home().decor?.describe() ?? null,
+    /** Save a look ({ outfit, head, extra } ids) and dress the Arianna on screen in it. */
+    async wear(look: { outfit?: string; head?: string; extra?: string }) {
+      Object.assign(save.look, look);
+      writeSave();
+      const a = dressedLast();
+      if (a) await wearLook(a, savedLook());
+      return a ? lookOf(a) : null;
+    },
+    /** What the Arianna on screen wears (any place) and which accessories show now. */
+    wearing() {
+      const a = dressedLast();
+      return a ? { look: lookOf(a), shown: shownOf(a), clip: a.current, saved: { ...save.look } } : null;
+    },
     /** Measured heights of the characters (bounding box, current pose). */
     heights() {
       const h = home();

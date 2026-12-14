@@ -4,11 +4,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node tools/optimize-models.mjs --dir dist/models",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "node tools/test.mjs",
-    "shots": "node tools/shot.mjs .work/shots"
+    "shots": "node tools/shot.mjs .work/shots",
+    "optimize": "node tools/optimize-models.mjs --dir dist/models",
+    "compare-models": "node tools/compare-models.mjs --opt dist/models"
   },
   "dependencies": {
     "three": "0.170.0"

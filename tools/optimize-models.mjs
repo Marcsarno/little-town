@@ -12,14 +12,15 @@
 //     WEIGHTS become normalised ushort, animation rotation/translation/scale use meshopt filters.
 //   * Nothing is renamed, merged, pruned, de-duplicated, re-parented, joined or simplified. Clip names,
 //     durations, bone names, rest poses, materials and custom properties (extras) are untouched.
-//   * Idempotent: an optimized file is marked in the glTF asset and skipped on the next run; a file that
+//   * Idempotent: an optimized file is marked in the glTF root extras and skipped on the next run; a file that
 //     does not come out smaller is left as it is.
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import zlib from 'node:zlib';
-import { NodeIO } from '@gltf-transform/core';
+import { Logger, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
-import { reorder, resample } from '@gltf-transform/functions';
+import { reorder } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 
 export const MARK = 'little-town-optimize-v1';
@@ -27,7 +28,7 @@ const args = process.argv.slice(2);
 const opt = (k, d = null) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 
 const POS_GRID = 1 / 8192;     // metres
-const COLOUR_GRID = 1 / 4096;
+const COLOUR_GRID = 1 / 1024;
 
 const kb = (n) => (n / 1024).toFixed(0).padStart(7);
 const mb = (n) => (n / 1048576).toFixed(2);
@@ -35,7 +36,7 @@ const gz = (buf) => zlib.brotliCompressSync(buf, { params: { [zlib.constants.BRO
 
 export async function makeIO() {
   await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
-  return new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
+  return new NodeIO().setLogger(new Logger(Logger.Verbosity.ERROR)).registerExtensions(ALL_EXTENSIONS).registerDependencies({
     'meshopt.decoder': MeshoptDecoder,
     'meshopt.encoder': MeshoptEncoder,
   });
@@ -82,13 +83,35 @@ export async function optimizeDocument(doc) {
   for (const a of pos) snap(a, POS_GRID);
   for (const a of col) snap(a, COLOUR_GRID);
   for (const a of wgt) packWeights(a);
-  // animation: drop keys that a straight line between their neighbours already gives (first and last key stay)
-  if (root.listAnimations().length) await doc.transform(resample({ tolerance: 1e-4 }));
+  // animation keys are NOT resampled or dropped (clips stay key for key); the meshopt filters below only
+  // pack the values (rotation 16 bit quaternions: about 0.005 degrees, translation / scale 12 bit mantissas)
   // vertex cache order: smaller indices and tighter vertex streams
   await doc.transform(reorder({ encoder: MeshoptEncoder, target: 'size' }));
   if (!root.listExtensionsUsed().some((e) => e.extensionName === 'KHR_mesh_quantization')) doc.createExtension(KHRMeshQuantization).setRequired(true);
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
-  root.getAsset().generator = `${root.getAsset().generator ?? ''} ${MARK}`.trim();
+  root.setExtras({ ...root.getExtras(), optimizedBy: MARK });
+}
+
+/**
+ * Cache keys: a short content hash of every file in the models folder, written into the build's
+ * index.html as <script type="application/json" id="model-versions">. src/core/models.ts then asks for
+ * models/house.glb?v=<hash>, which vercel.json caches for a year; a changed file gets a new key.
+ */
+function writeVersions(dir) {
+  const html = path.join(dir, '..', 'index.html');
+  if (!fs.existsSync(html)) return null;
+  const versions = {};
+  for (const f of fs.readdirSync(dir).sort()) {
+    if (f === 'optimized.json' || f.startsWith('.')) continue;
+    versions[f] = crypto.createHash('sha1').update(fs.readFileSync(path.join(dir, f))).digest('hex').slice(0, 8);
+  }
+  const tag = `<script type="application/json" id="model-versions">${JSON.stringify(versions)}</script>`;
+  let src = fs.readFileSync(html, 'utf8');
+  src = /<script type="application\/json" id="model-versions">[\s\S]*?<\/script>/.test(src)
+    ? src.replace(/<script type="application\/json" id="model-versions">[\s\S]*?<\/script>/, () => tag)
+    : src.replace('</head>', () => `    ${tag}\n  </head>`);
+  fs.writeFileSync(html, src);
+  return Object.keys(versions).length;
 }
 
 async function main() {
@@ -97,14 +120,16 @@ async function main() {
   const only = opt('--only')?.split(',') ?? null;
   const quiet = args.includes('--quiet');
   const io = await makeIO();
+  const logFile = path.join(dir, 'optimized.json');
+  const prev = fs.existsSync(logFile) ? JSON.parse(fs.readFileSync(logFile, 'utf8')).files ?? {} : {};
   const rows = [];
   for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.glb')).sort()) {
     if (only && !only.includes(f.replace(/\.glb$/, ''))) continue;
     const file = path.join(dir, f);
     const before = fs.readFileSync(file);
     const doc = await io.readBinary(before);
-    if ((doc.getRoot().getAsset().generator ?? '').includes(MARK)) {
-      rows.push({ f, before: before.length, after: before.length, bz: gz(before), az: gz(before), note: 'already optimized' });
+    if (doc.getRoot().getExtras()?.optimizedBy === MARK) {
+      rows.push({ f, before: prev[f]?.before ?? before.length, after: before.length, bz: gz(before), az: gz(before), note: 'already optimized' });
       continue;
     }
     await optimizeDocument(doc);
@@ -120,8 +145,12 @@ async function main() {
     console.log('model'.padEnd(22) + '   before KB    after KB   brotli before -> after (KB)');
     for (const r of rows) console.log(`${r.f.padEnd(22)}${kb(r.before)}${kb(r.after)}   ${kb(r.bz)} ->${kb(r.az)}  ${(100 * r.after / r.before).toFixed(0).padStart(3)}%  ${r.note}`);
   }
+  // optimized.json: what the build folder's models went through (tools/lib.mjs serves such a folder's own models)
+  fs.writeFileSync(logFile, JSON.stringify({ tool: MARK, files: { ...prev, ...Object.fromEntries(rows.map((r) => [r.f, { before: prev[r.f]?.before ?? r.before, after: r.after }])) } }));
+  const stamped = args.includes('--no-html') ? null : writeVersions(dir);
   const sum = (k) => rows.reduce((n, r) => n + r[k], 0);
-  console.log(`TOTAL ${rows.length} files: ${mb(sum('before'))} MB -> ${mb(sum('after'))} MB (${(100 * sum('after') / sum('before')).toFixed(0)}%), brotli ${mb(sum('bz'))} MB -> ${mb(sum('az'))} MB`);
+  console.log(`TOTAL ${rows.length} files: ${mb(sum('before'))} MB -> ${mb(sum('after'))} MB (${(100 * sum('after') / sum('before')).toFixed(0)}%), brotli ${mb(sum('bz'))} MB -> ${mb(sum('az'))} MB`
+    + (stamped ? `; ${stamped} cache keys written into ${path.join(dir, '..', 'index.html')}` : ''));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.error(e); process.exit(1); });

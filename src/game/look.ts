@@ -179,6 +179,10 @@ export function wardrobeKit(): Promise<Kit | null> {
   return kitPromise;
 }
 
+/** The Arianna dressed last (the one on screen), for the tests. */
+let lastDressed: Actor | null = null;
+export const dressedLast = () => lastDressed;
+
 interface Worn { head: THREE.Object3D | null; back: THREE.Object3D | null; wand: THREE.Object3D | null; look: Look; patched: boolean }
 const worn = new WeakMap<THREE.Object3D, Worn>();
 
@@ -200,6 +204,7 @@ export async function wearLook(actor: Actor, look: Look) {
     w[k] = null;
   }
   w.look = { ...look };
+  lastDressed = actor;
   if (kit) {
     for (const id of [look.head, look.extra]) {
       const it = kit.items.find((i) => i.id === id);

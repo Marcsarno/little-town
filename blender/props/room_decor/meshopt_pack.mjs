@@ -10,7 +10,13 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const require = createRequire(path.join(ROOT, 'package.json'));
-const { MeshoptEncoder } = await import(require.resolve('meshoptimizer/meshopt_encoder.module.js'));
+// meshoptimizer 1.x exports the encoder as 'meshoptimizer/encoder'; 0.x had meshopt_encoder.module.js
+const { MeshoptEncoder } = await (async () => {
+  for (const sub of ['meshoptimizer/encoder', 'meshoptimizer/meshopt_encoder.module.js', 'meshoptimizer']) {
+    try { const m = await import(require.resolve(sub)); return m.MeshoptEncoder ? m : m.default; } catch { /* next */ }
+  }
+  throw new Error('meshoptimizer is not installed (npm install)');
+})();
 await MeshoptEncoder.ready;
 
 const [src, dst = src] = process.argv.slice(2);

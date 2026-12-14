@@ -61,8 +61,10 @@ export class RoomDecor {
   private constructor(readonly json: DecorJson, model: THREE.Object3D, private house: THREE.Object3D) {
     this.root = model;
     this.root.name = 'room_decor';
+    // only the objects the sidecar names (a multi-material object's parts are named decor_x_1, _2...)
+    const named = new Set([...json.always, ...json.slots.flatMap((s) => s.choices.flatMap((c) => c.show))]);
     model.traverse((o) => {
-      if (o.name.startsWith('decor_')) this.nodes.set(o.name, o);
+      if (named.has(o.name) && !this.nodes.has(o.name)) this.nodes.set(o.name, o);
     });
     for (const n of this.nodes.values()) n.visible = json.always.includes(n.name);
     // each slot of bulbs gets its own material (they are coloured per choice and twinkle in turn)
@@ -211,12 +213,21 @@ export class RoomDecor {
       const c = chosen(s);
       return {
         slot: s.id, choice: c.id,
-        shown: c.show.map((n) => !!this.nodes.get(n)?.visible),
+        shown: c.show.map((n) => allVisible(this.nodes.get(n))),
         hidden: c.hide.map((n) => this.house.getObjectByName(n)?.visible === false),
         tinted: c.recolour ? c.recolour.nodes.every((n) => hasTint(this.house.getObjectByName(n), this.tintSrc)) : null,
       };
     });
   }
+}
+
+/** The object and everything in it shows (and it is in the scene). */
+function allVisible(o: THREE.Object3D | undefined) {
+  if (!o) return false;
+  let ok = true;
+  o.traverse((x) => { if (!x.visible) ok = false; });
+  for (let p = o.parent; p; p = p.parent) if (!p.visible) ok = false;
+  return ok;
 }
 
 function hasTint(o: THREE.Object3D | undefined, map: Map<THREE.Mesh, unknown>) {
