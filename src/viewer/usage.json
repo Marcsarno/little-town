@@ -1,0 +1,1467 @@
+{
+ "note": "Made by tools/clip-usage.mjs: do not edit by hand (re-run the tool). \"source: hand\" entries are fixed by the table HAND in the tool.",
+ "handFixed": [
+  {
+   "clip": "idle",
+   "why": "the default rest clip in src/game/actor.ts"
+  },
+  {
+   "clip": "jj_escape_a",
+   "why": "the dojo plays data.ts clip \"jj_escape\" + \"_a\" / \"_b\""
+  },
+  {
+   "clip": "jj_escape_b",
+   "why": "as jj_escape_a"
+  },
+  {
+   "clip": "jj_grip_pull_a",
+   "why": "the dojo plays data.ts clip \"jj_grip_pull\" + \"_a\" / \"_b\" (src/places/dojo/scene.ts, d.clip + \"_a\")"
+  },
+  {
+   "clip": "jj_grip_pull_b",
+   "why": "as jj_grip_pull_a"
+  },
+  {
+   "clip": "jj_sweep_a",
+   "why": "the dojo plays data.ts clip \"jj_sweep\" + \"_a\" / \"_b\""
+  },
+  {
+   "clip": "jj_sweep_b",
+   "why": "as jj_sweep_a"
+  },
+  {
+   "clip": "pose_handstand",
+   "why": "as pose_sit"
+  },
+  {
+   "clip": "pose_hang",
+   "why": "as pose_sit"
+  },
+  {
+   "clip": "pose_lie",
+   "why": "as pose_sit"
+  },
+  {
+   "clip": "pose_peek",
+   "why": "as pose_sit"
+  },
+  {
+   "clip": "pose_sit",
+   "why": "the pose name comes from house.json elfSpots[].pose and is set as the elf rest clip (home-scene.ts)"
+  },
+  {
+   "clip": "run",
+   "why": "chosen by speed in src/game/actor.ts locomote"
+  },
+  {
+   "clip": "sit_idle",
+   "why": "name built as rest + \"_idle\" in src/game/actor.ts"
+  },
+  {
+   "clip": "walk",
+   "why": "chosen by speed in src/game/actor.ts locomote"
+  }
+ ],
+ "clips": {
+  "bark": {
+   "used": true,
+   "where": [
+    "home Baxter: update"
+   ],
+   "places": [
+    "home Baxter"
+   ],
+   "sites": [
+    "src/game/baxter.ts:97"
+   ],
+   "source": "scan"
+  },
+  "belt_receive": {
+   "used": true,
+   "where": [
+    "jiu-jitsu: tie belt"
+   ],
+   "places": [
+    "jiu-jitsu"
+   ],
+   "sites": [
+    "src/places/dojo/scene.ts:597"
+   ],
+   "source": "scan"
+  },
+  "belt_tie": {
+   "used": true,
+   "where": [
+    "jiu-jitsu: tie belt"
+   ],
+   "places": [
+    "jiu-jitsu"
+   ],
+   "sites": [
+    "src/places/dojo/scene.ts:596"
+   ],
+   "source": "scan"
+  },
+  "bow": {
+   "used": true,
+   "where": [
+    "jiu-jitsu: roll"
+   ],
+   "places": [
+    "jiu-jitsu"
+   ],
+   "sites": [
+    "src/places/dojo/scene.ts:1066",
+    "src/places/dojo/scene.ts:1067"
+   ],
+   "source": "scan"
+  },
+  "breakfall_back": {
+   "used": true,
+   "where": [
+    "jiu-jitsu: head"
+   ],
+   "places": [
+    "jiu-jitsu"
+   ],
+   "sites": [
+    "src/places/dojo/data.ts:68"
+   ],
+   "source": "scan"
+  },
+  "bridge": {
+   "used": true,
+   "where": [
+    "jiu-jitsu: head"
+   ],
+   "places": [
+    "jiu-jitsu"
+   ],
+   "sites": [
+    "src/places/dojo/data.ts:71"
+   ],
+   "source": "scan"
+  },
+  "carry": {
+   "used": false,
+   "where": [],
+   "places": [],
+   "sites": [],
+   "source": "scan"
+  },
+  "catch": {
+   "used": true,
+   "where": [
+    "school: kick",
+    "school: people",
+    "park: park-data"
+   ],
+   "places": [
+    "school",
+    "park"
+   ],
+   "sites": [
+    "src/places/school/activities.ts:773",
+    "src/places/school/people.ts:15",
+    "src/places/town/park-data.ts:23"
+   ],
+   "source": "scan"
+  },
+  "caught": {
+   "used": true,
+   "where": [
+    "home: find elf",
+    "home: tap"
+   ],
+   "places": [
+    "home"
+   ],
+   "sites": [
+    "src/game/home-scene.ts:281",
+    "src/game/home-scene.ts:391"
+   ],
+   "source": "scan"
+  },
+  "cheer": {
+   "used": true,
+   "where": [
+    "home dress-up: pick",
+    "home family: play game",
+    "home: find elf",
+    "home job: steps",
+    "home job: celebrate",
+    "home dress-up: cheer",
+    "jiu-jitsu: tie belt",
+    "jiu-jitsu: roll",
+    "jiu-jitsu: belt ceremony",
+    "jiu-jitsu: finish",
+    "school: finish",
+    "school: kick",
+    "school: cheer",
+    "tennis: end step",
+    "tennis: target hit",
+    "tennis: point to",
+    "tennis: high five update"
+   ],
+   "places": [
+    "home dress-up",
+    "home family",
+    "home",
+    "home job",
+    "jiu-jitsu",
+    "school",
+    "tennis"
+   ],
+   "sites": [
+    "src/game/decor-ui.ts:137",
+    "src/game/family.ts:912",
+    "src/game/home-scene.ts:285",
+    "src/game/stations/rooms.ts:326",
+    "src/game/stations/system.ts:572",
+    "src/game/wardrobe-ui.ts:516",
+    "src/places/dojo/scene.ts:621",
+    "src/places/dojo/scene.ts:1072",
+    "src/places/dojo/scene.ts:1073",
+    "src/places/dojo/scene.ts:1120",
+    "src/places/dojo/scene.ts:1154",
+    "src/places/school/activities.ts:600",
+    "src/places/school/activities.ts:789",
+    "src/places/school/activities.ts:804",
+    "src/places/school/scene.ts:354",
+    "src/places/tennis/scene.ts:381",
+    "src/places/tennis/scene.ts:589",
+    "src/places/tennis/scene.ts:768",
+    "src/places/tennis/scene.ts:1107"
+   ],
+   "source": "scan"
+  },
+  "clap": {
+   "used": true,
+   "where": [
+    "home family: family",
+    "home family: can act",
+    "home family: lilah stop",
+    "home family: play game",
+    "jiu-jitsu: people",
+    "jiu-jitsu: add seated",
+    "jiu-jitsu: bow out",
+    "jiu-jitsu: belt ceremony",
+    "jiu-jitsu: family cheer",
+    "school: land",
+    "school: set timeout game",
+    "school: finish",
+    "school: kick",
+    "school: people",
+    "school: choose",
+    "school: back to class",
+    "school: update",
+    "squishy shop: pippa",
+    "squishy shop: clap",
+    "squishy shop: update",
+    "tennis: people",
+    "tennis: end step",
+    "tennis: serve in",
+    "park: run clip",
+    "park: update",
+    "park: routine",
+    "park: greeting",
+    "park: celebrate"
+   ],
+   "places": [
+    "home family",
+    "jiu-jitsu",
+    "school",
+    "squishy shop",
+    "tennis",
+    "park"
+   ],
+   "sites": [
+    "src/game/family.ts:37",
+    "src/game/family.ts:324",
+    "src/game/family.ts:463",
+    "src/game/family.ts:899",
+    "src/game/family.ts:900",
+    "src/game/family.ts:901",
+    "src/places/dojo/people.ts:22",
+    "src/places/dojo/people.ts:260",
+    "src/places/dojo/scene.ts:561",
+    "src/places/dojo/scene.ts:572",
+    "src/places/dojo/scene.ts:1100",
+    "src/places/dojo/scene.ts:1133",
+    "src/places/school/activities.ts:388",
+    "src/places/school/activities.ts:438",
+    "src/places/school/activities.ts:605",
+    "src/places/school/activities.ts:790",
+    "src/places/school/people.ts:15",
+    "src/places/school/people.ts:16",
+    "src/places/school/scene.ts:242",
+    "src/places/school/scene.ts:244",
+    "src/places/school/scene.ts:338",
+    "src/places/school/scene.ts:443",
+    "src/places/squishy_shop/pippa.ts:18",
+    "src/places/squishy_shop/pippa.ts:272",
+    "src/places/squishy_shop/pippa.ts:273",
+    "src/places/squishy_shop/pippa.ts:275",
+    "src/places/squishy_shop/pippa.ts:276",
+    "src/places/squishy_shop/pippa.ts:277",
+    "src/places/squishy_shop/pippa.ts:306",
+    "src/places/tennis/people.ts:17",
+    "src/places/tennis/scene.ts:382",
+    "src/places/tennis/scene.ts:662",
+    "src/places/town/park-toys.ts:701",
+    "src/places/town/park-toys.ts:761",
+    "src/places/town/park.ts:413",
+    "src/places/town/park.ts:484",
+    "src/places/town/park.ts:508"
+   ],
+   "source": "scan"
+  },
+  "drive": {
+   "used": true,
+   "where": [
+    "town: seat people"
+   ],
+   "places": [
+    "town"
+   ],
+   "sites": [
+    "src/places/town/scene.ts:344",
+    "src/places/town/scene.ts:345"
+   ],
+   "source": "scan"
+  },
+  "hand_up": {
+   "used": true,
+   "where": [
+    "home family: target y",
+    "home family: greeting",
+    "school: people",
+    "school: to recess",
+    "school: cheer",
+    "school: kids",
+    "park: cheer",
+    "park: greeting",
+    "park: celebrate",
+    "park: update"
+   ],
+   "places": [
+    "home family",
+    "school",
+    "park"
+   ],
+   "sites": [
+    "src/game/family.ts:612",
+    "src/game/family.ts:616",
+    "src/game/family.ts:670",
+    "src/places/school/people.ts:15",
+    "src/places/school/scene.ts:299",
+    "src/places/school/scene.ts:353",
+    "src/places/school/scene.ts:375",
+    "src/places/school/scene.ts:378",
+    "src/places/town/park-toys.ts:588",
+    "src/places/town/park.ts:482",
+    "src/places/town/park.ts:508",
+    "src/places/town/park.ts:795"
+   ],
+   "source": "scan"
+  },
+  "high_five": {
+   "used": true,
+   "where": [
+    "home family: family",
+    "home family: can act",
+    "home family: high five",
+    "jiu-jitsu: high five",
+    "school: people",
+    "school: high five",
+    "tennis: people",
+    "tennis: dress",
+    "tennis: high five update",
+    "park: park-data"
+   ],
+   "places": [
+    "home family",
+    "jiu-jitsu",
+    "school",
+    "tennis",
+    "park"
+   ],
+   "sites": [
+    "src/game/family.ts:37",
+    "src/game/family.ts:325",
+    "src/game/family.ts:865",
+    "src/game/family.ts:866",
+    "src/places/dojo/scene.ts:950",
+    "src/places/dojo/scene.ts:951",
+    "src/places/school/people.ts:15",
+    "src/places/school/recess.ts:288",
+    "src/places/tennis/people.ts:17",
+    "src/places/tennis/people.ts:111",
+    "src/places/tennis/scene.ts:1092",
+    "src/places/tennis/scene.ts:1093",
+    "src/places/town/park-data.ts:23"
+   ],
+   "source": "scan"
+  },
+  "hug": {
+   "used": true,
+   "where": [
+    "home family: family",
+    "home family: can act",
+    "home family: hug",
+    "jiu-jitsu: people",
+    "jiu-jitsu: belt ceremony"
+   ],
+   "places": [
+    "home family",
+    "jiu-jitsu"
+   ],
+   "sites": [
+    "src/game/family.ts:37",
+    "src/game/family.ts:326",
+    "src/game/family.ts:830",
+    "src/game/family.ts:831",
+    "src/places/dojo/people.ts:22",
+    "src/places/dojo/scene.ts:1116",
+    "src/places/dojo/scene.ts:1117"
+   ],
+   "source": "scan"
+  },
+  "idle": {
+   "used": true,
+   "where": [
+    "everywhere people stand still (Actor.locomote rest clip)",
+    "home Baxter: update",
+    "home family: bend waist",
+    "home family: set base",
+    "home family: lilah stop",
+    "home family: routine",
+    "home family: lilah routine",
+    "home family: finish",
+    "home family: high five",
+    "home family: play game",
+    "home job: steps",
+    "home job: after",
+    "home job: dog out",
+    "home job: leave",
+    "home dress-up: close",
+    "jiu-jitsu: restart",
+    "jiu-jitsu: extents",
+    "jiu-jitsu: measure",
+    "jiu-jitsu: load person",
+    "jiu-jitsu: bow out",
+    "jiu-jitsu: tie belt",
+    "jiu-jitsu: to warm spots",
+    "jiu-jitsu: frame warm",
+    "jiu-jitsu: after rep",
+    "jiu-jitsu: high five",
+    "jiu-jitsu: send watch",
+    "jiu-jitsu: drill",
+    "jiu-jitsu: roll",
+    "jiu-jitsu: belt ceremony",
+    "jiu-jitsu: finish",
+    "school: playable",
+    "school: stand up",
+    "school: update friends",
+    "school: to classroom",
+    "school: teacher say",
+    "school: choose",
+    "squishy shop: defaults",
+    "squishy shop: load",
+    "squishy shop: once",
+    "squishy shop: update",
+    "tennis: dress",
+    "park: end",
+    "park: start",
+    "park: run clip",
+    "park: together",
+    "park: free object",
+    "park: set base",
+    "park: release",
+    "park: routine",
+    "park: once",
+    "park: update",
+    "town: hop out"
+   ],
+   "places": [
+    "everywhere",
+    "home Baxter",
+    "home family",
+    "home job",
+    "home dress-up",
+    "jiu-jitsu",
+    "school",
+    "squishy shop",
+    "tennis",
+    "park",
+    "town"
+   ],
+   "sites": [
+    "src/game/baxter.ts:89",
+    "src/game/family.ts:215",
+    "src/game/family.ts:449",
+    "src/game/family.ts:463",
+    "src/game/family.ts:482",
+    "src/game/family.ts:483",
+    "src/game/family.ts:508",
+    "src/game/family.ts:742",
+    "src/game/family.ts:855",
+    "src/game/family.ts:857",
+    "src/game/family.ts:858",
+    "src/game/family.ts:894",
+    "src/game/family.ts:895",
+    "src/game/family.ts:910",
+    "src/game/stations/fun.ts:307",
+    "src/game/stations/kitchen.ts:527",
+    "src/game/stations/rooms.ts:519",
+    "src/game/stations/rooms.ts:639",
+    "src/game/stations/rooms.ts:640",
+    "src/game/stations/system.ts:541",
+    "src/game/stations/system.ts:545",
+    "src/game/wardrobe-ui.ts:190",
+    "src/places/dojo/people.ts:153",
+    "src/places/dojo/people.ts:170",
+    "src/places/dojo/people.ts:196",
+    "src/places/dojo/people.ts:233",
+    "src/places/dojo/scene.ts:549",
+    "src/places/dojo/scene.ts:567",
+    "src/places/dojo/scene.ts:568",
+    "src/places/dojo/scene.ts:615",
+    "src/places/dojo/scene.ts:623",
+    "src/places/dojo/scene.ts:624",
+    "src/places/dojo/scene.ts:685",
+    "src/places/dojo/scene.ts:707",
+    "src/places/dojo/scene.ts:737",
+    "src/places/dojo/scene.ts:947",
+    "src/places/dojo/scene.ts:948",
+    "src/places/dojo/scene.ts:968",
+    "src/places/dojo/scene.ts:969",
+    "src/places/dojo/scene.ts:989",
+    "src/places/dojo/scene.ts:1005",
+    "src/places/dojo/scene.ts:1010",
+    "src/places/dojo/scene.ts:1063",
+    "src/places/dojo/scene.ts:1064",
+    "src/places/dojo/scene.ts:1093",
+    "src/places/dojo/scene.ts:1110",
+    "src/places/dojo/scene.ts:1111",
+    "src/places/dojo/scene.ts:1119",
+    "src/places/dojo/scene.ts:1153",
+    "src/places/school/people.ts:72",
+    "src/places/school/people.ts:111",
+    "src/places/school/people.ts:112",
+    "src/places/school/recess.ts:360",
+    "src/places/school/scene.ts:164",
+    "src/places/school/scene.ts:165",
+    "src/places/school/scene.ts:215",
+    "src/places/school/scene.ts:217",
+    "src/places/school/scene.ts:239",
+    "src/places/squishy_shop/pippa.ts:67",
+    "src/places/squishy_shop/pippa.ts:72",
+    "src/places/squishy_shop/pippa.ts:121",
+    "src/places/squishy_shop/pippa.ts:185",
+    "src/places/squishy_shop/pippa.ts:304",
+    "src/places/squishy_shop/pippa.ts:305",
+    "src/places/squishy_shop/pippa.ts:307",
+    "src/places/tennis/people.ts:84",
+    "src/places/town/park-toys.ts:371",
+    "src/places/town/park-toys.ts:435",
+    "src/places/town/park-toys.ts:436",
+    "src/places/town/park-toys.ts:701",
+    "src/places/town/park-toys.ts:810",
+    "src/places/town/park-toys.ts:1094",
+    "src/places/town/park-toys.ts:1131",
+    "src/places/town/park-toys.ts:1132",
+    "src/places/town/park.ts:192",
+    "src/places/town/park.ts:349",
+    "src/places/town/park.ts:352",
+    "src/places/town/park.ts:369",
+    "src/places/town/park.ts:402",
+    "src/places/town/park.ts:403",
+    "src/places/town/park.ts:409",
+    "src/places/town/park.ts:414",
+    "src/places/town/park.ts:424",
+    "src/places/town/park.ts:719",
+    "src/places/town/park.ts:720",
+    "src/places/town/park.ts:722",
+    "src/places/town/park.ts:723",
+    "src/places/town/park.ts:795",
+    "src/places/town/park.ts:796",
+    "src/places/town/scene.ts:510",
+    "src/places/town/scene.ts:511",
+    "src/places/town/scene.ts:512"
+   ],
+   "source": "hand"
+  },
+  "jj_escape_a": {
+   "used": true,
+   "where": [
+    "jiu-jitsu: pair move \"Bear hug escape\" (her side)"
+   ],
+   "places": [
+    "jiu-jitsu"
+   ],
+   "sites": [],
+   "source": "hand"
+  },
+  "jj_escape_b": {
+   "used": true,
+   "where": [
+    "jiu-jitsu: pair move \"Bear hug escape\" (partner side)"
+   ],
+   "places": [
+    "jiu-jitsu"
+   ],
+   "sites": [],
+   "source": "hand"
+  },
+  "jj_grip_pull_a": {
+   "used": true,
+   "where": [
+    "jiu-jitsu: pair move \"Grip and pull\" (her side)"
+   ],
+   "places": [
+    "jiu-jitsu"
+   ],
+   "sites": [],
+   "source": "hand"
+  },
+  "jj_grip_pull_b": {
+   "used": true,
+   "where": [
+    "jiu-jitsu: pair move \"Grip and pull\" (partner side)"
+   ],
+   "places": [
+    "jiu-jitsu"
+   ],
+   "sites": [],
+   "source": "hand"
+  },
+  "jj_stance": {
+   "used": true,
+   "where": [
+    "jiu-jitsu: restart",
+    "jiu-jitsu: to warm spots",
+    "jiu-jitsu: warmup",
+    "jiu-jitsu: frame warm",
+    "jiu-jitsu: after rep",
+    "jiu-jitsu: warm move",
+    "jiu-jitsu: pair rep",
+    "jiu-jitsu: high five"
+   ],
+   "places": [
+    "jiu-jitsu"
+   ],
+   "sites": [
+    "src/places/dojo/people.ts:153",
+    "src/places/dojo/scene.ts:685",
+    "src/places/dojo/scene.ts:687",
+    "src/places/dojo/scene.ts:695",
+    "src/places/dojo/scene.ts:705",
+    "src/places/dojo/scene.ts:742",
+    "src/places/dojo/scene.ts:753",
+    "src/places/dojo/scene.ts:761",
+    "src/places/dojo/scene.ts:831",
+    "src/places/dojo/scene.ts:897",
+    "src/places/dojo/scene.ts:898",
+    "src/places/dojo/scene.ts:902",
+    "src/places/dojo/scene.ts:903",
+    "src/places/dojo/scene.ts:959",
+    "src/places/dojo/scene.ts:960"
+   ],
+   "source": "scan"
+  },
+  "jj_sweep_a": {
+   "used": true,
+   "where": [
+    "jiu-jitsu: pair move \"Sweep\" (her side)"
+   ],
+   "places": [
+    "jiu-jitsu"
+   ],
+   "sites": [],
+   "source": "hand"
+  },
+  "jj_sweep_b": {
+   "used": true,
+   "where": [
+    "jiu-jitsu: pair move \"Sweep\" (partner side)"
+   ],
+   "places": [
+    "jiu-jitsu"
+   ],
+   "sites": [],
+   "source": "hand"
+  },
+  "jump": {
+   "used": true,
+   "where": [
+    "home Baxter: celebrate",
+    "home family: can act",
+    "home family: play game",
+    "home job: steps",
+    "home job: dog in",
+    "school: land",
+    "school: update",
+    "school: people",
+    "tennis: people",
+    "park: park-data",
+    "park: routine",
+    "park: greeting",
+    "town: hop out"
+   ],
+   "places": [
+    "home Baxter",
+    "home family",
+    "home job",
+    "school",
+    "tennis",
+    "park",
+    "town"
+   ],
+   "sites": [
+    "src/game/baxter.ts:40",
+    "src/game/family.ts:324",
+    "src/game/family.ts:911",
+    "src/game/stations/fun.ts:450",
+    "src/game/stations/rooms.ts:586",
+    "src/game/stations/rooms.ts:609",
+    "src/game/stations/rooms.ts:625",
+    "src/places/school/activities.ts:379",
+    "src/places/school/activities.ts:580",
+    "src/places/school/activities.ts:582",
+    "src/places/school/people.ts:15",
+    "src/places/tennis/people.ts:17",
+    "src/places/town/park-data.ts:23",
+    "src/places/town/park.ts:412",
+    "src/places/town/park.ts:484",
+    "src/places/town/scene.ts:513"
+   ],
+   "source": "scan"
+  },
+  "jump_rope": {
+   "used": false,
+   "where": [],
+   "places": [],
+   "sites": [],
+   "source": "scan"
+  },
+  "kick_ball": {
+   "used": true,
+   "where": [
+    "school: kick",
+    "school: people"
+   ],
+   "places": [
+    "school"
+   ],
+   "sites": [
+    "src/places/school/activities.ts:763",
+    "src/places/school/activities.ts:764",
+    "src/places/school/people.ts:15"
+   ],
+   "source": "scan"
+  },
+  "kneel_pet": {
+   "used": true,
+   "where": [
+    "park: park-data",
+    "park: start"
+   ],
+   "places": [
+    "park"
+   ],
+   "sites": [
+    "src/places/town/park-data.ts:23",
+    "src/places/town/park-toys.ts:1094"
+   ],
+   "source": "scan"
+  },
+  "look_around": {
+   "used": true,
+   "where": [
+    "home family: routine",
+    "squishy shop: update",
+    "park: routine"
+   ],
+   "places": [
+    "home family",
+    "squishy shop",
+    "park"
+   ],
+   "sites": [
+    "src/game/family.ts:474",
+    "src/places/squishy_shop/pippa.ts:304",
+    "src/places/town/park.ts:414"
+   ],
+   "source": "scan"
+  },
+  "nod": {
+   "used": true,
+   "where": [
+    "home family: routine",
+    "school: people",
+    "school: choose",
+    "squishy shop: pippa",
+    "tennis: people",
+    "park: routine"
+   ],
+   "places": [
+    "home family",
+    "school",
+    "squishy shop",
+    "tennis",
+    "park"
+   ],
+   "sites": [
+    "src/game/family.ts:487",
+    "src/places/school/people.ts:15",
+    "src/places/school/people.ts:16",
+    "src/places/school/scene.ts:240",
+    "src/places/school/scene.ts:241",
+    "src/places/school/scene.ts:256",
+    "src/places/squishy_shop/pippa.ts:18",
+    "src/places/tennis/people.ts:17",
+    "src/places/town/park.ts:402"
+   ],
+   "source": "scan"
+  },
+  "pickup": {
+   "used": false,
+   "where": [],
+   "places": [],
+   "sites": [],
+   "source": "scan"
+  },
+  "pose_handstand": {
+   "used": true,
+   "where": [
+    "home: the elf hides in a \"handstand\" spot (house.json elfSpots)"
+   ],
+   "places": [
+    "home"
+   ],
+   "sites": [],
+   "source": "hand"
+  },
+  "pose_hang": {
+   "used": true,
+   "where": [
+    "home: the elf hides in a \"hang\" spot (house.json elfSpots)"
+   ],
+   "places": [
+    "home"
+   ],
+   "sites": [],
+   "source": "hand"
+  },
+  "pose_lie": {
+   "used": true,
+   "where": [
+    "home: the elf hides in a \"lie\" spot (house.json elfSpots)"
+   ],
+   "places": [
+    "home"
+   ],
+   "sites": [],
+   "source": "hand"
+  },
+  "pose_peek": {
+   "used": true,
+   "where": [
+    "home: the elf hides in a \"peek\" spot (house.json elfSpots)"
+   ],
+   "places": [
+    "home"
+   ],
+   "sites": [],
+   "source": "hand"
+  },
+  "pose_sit": {
+   "used": true,
+   "where": [
+    "home: the elf hides in a \"sit\" spot (house.json elfSpots)"
+   ],
+   "places": [
+    "home"
+   ],
+   "sites": [],
+   "source": "hand"
+  },
+  "pose_wave": {
+   "used": true,
+   "where": [
+    "home: set up day",
+    "home: find elf"
+   ],
+   "places": [
+    "home"
+   ],
+   "sites": [
+    "src/game/home-scene.ts:214",
+    "src/game/home-scene.ts:280"
+   ],
+   "source": "scan"
+  },
+  "read_sit": {
+   "used": true,
+   "where": [
+    "home family: can act",
+    "home family: set base",
+    "home family: target y",
+    "school: people",
+    "school: seated clip",
+    "school: to classroom",
+    "school: kids"
+   ],
+   "places": [
+    "home family",
+    "school"
+   ],
+   "sites": [
+    "src/game/family.ts:325",
+    "src/game/family.ts:447",
+    "src/game/family.ts:612",
+    "src/places/school/people.ts:15",
+    "src/places/school/people.ts:98",
+    "src/places/school/scene.ts:159",
+    "src/places/school/scene.ts:381"
+   ],
+   "source": "scan"
+  },
+  "roll_forward": {
+   "used": true,
+   "where": [
+    "jiu-jitsu: head"
+   ],
+   "places": [
+    "jiu-jitsu"
+   ],
+   "sites": [
+    "src/places/dojo/data.ts:69"
+   ],
+   "source": "scan"
+  },
+  "run": {
+   "used": true,
+   "where": [
+    "everywhere people run (Actor.locomote picks walk or run from the speed)",
+    "home Baxter: update",
+    "home: run speed",
+    "school: update friends",
+    "tennis: footwork",
+    "park: run clip"
+   ],
+   "places": [
+    "everywhere",
+    "home Baxter",
+    "home",
+    "school",
+    "tennis",
+    "park"
+   ],
+   "sites": [
+    "src/game/baxter.ts:57",
+    "src/game/player.ts:40",
+    "src/places/school/recess.ts:357",
+    "src/places/tennis/scene.ts:1134",
+    "src/places/tennis/scene.ts:1153",
+    "src/places/tennis/scene.ts:1156",
+    "src/places/town/park-toys.ts:698",
+    "src/places/town/park-toys.ts:699"
+   ],
+   "source": "hand"
+  },
+  "seiza": {
+   "used": true,
+   "where": [
+    "jiu-jitsu: line up",
+    "jiu-jitsu: bow in",
+    "jiu-jitsu: bow out",
+    "jiu-jitsu: to warm spots",
+    "jiu-jitsu: send watch",
+    "jiu-jitsu: drill",
+    "jiu-jitsu: belt ceremony",
+    "jiu-jitsu: finish",
+    "jiu-jitsu: update"
+   ],
+   "places": [
+    "jiu-jitsu"
+   ],
+   "sites": [
+    "src/places/dojo/scene.ts:461",
+    "src/places/dojo/scene.ts:462",
+    "src/places/dojo/scene.ts:526",
+    "src/places/dojo/scene.ts:539",
+    "src/places/dojo/scene.ts:551",
+    "src/places/dojo/scene.ts:685",
+    "src/places/dojo/scene.ts:967",
+    "src/places/dojo/scene.ts:989",
+    "src/places/dojo/scene.ts:1093",
+    "src/places/dojo/scene.ts:1153",
+    "src/places/dojo/scene.ts:1201",
+    "src/places/dojo/scene.ts:1202"
+   ],
+   "source": "scan"
+  },
+  "shrimp": {
+   "used": true,
+   "where": [
+    "jiu-jitsu: head"
+   ],
+   "places": [
+    "jiu-jitsu"
+   ],
+   "sites": [
+    "src/places/dojo/data.ts:70"
+   ],
+   "source": "scan"
+  },
+  "sit": {
+   "used": true,
+   "where": [
+    "home Baxter: update",
+    "home dress-up: enter",
+    "home family: seat of",
+    "home family: set base",
+    "home family: lilah stop",
+    "home family: target y",
+    "home job: steps",
+    "home job: dog in",
+    "home job: park dog",
+    "jiu-jitsu: load family",
+    "jiu-jitsu: family cheer",
+    "school: sit on",
+    "school: sit",
+    "school: seat of",
+    "school: playable",
+    "school: to classroom",
+    "school: hand down",
+    "school: kids",
+    "park: dog sit",
+    "park: update",
+    "park: cheer",
+    "park: start",
+    "park: seat of",
+    "park: set base",
+    "park: greeting",
+    "town: seat people"
+   ],
+   "places": [
+    "home Baxter",
+    "home dress-up",
+    "home family",
+    "home job",
+    "jiu-jitsu",
+    "school",
+    "park",
+    "town"
+   ],
+   "sites": [
+    "src/game/baxter.ts:89",
+    "src/game/decor-ui.ts:62",
+    "src/game/family.ts:432",
+    "src/game/family.ts:447",
+    "src/game/family.ts:463",
+    "src/game/family.ts:612",
+    "src/game/family.ts:616",
+    "src/game/stations/fun.ts:356",
+    "src/game/stations/rooms.ts:631",
+    "src/game/stations/rooms.ts:632",
+    "src/game/stations/system.ts:762",
+    "src/game/stations/system.ts:763",
+    "src/game/wardrobe-ui.ts:449",
+    "src/places/dojo/scene.ts:248",
+    "src/places/dojo/scene.ts:249",
+    "src/places/dojo/scene.ts:1132",
+    "src/places/dojo/scene.ts:1134",
+    "src/places/dojo/scene.ts:1135",
+    "src/places/school/activities.ts:159",
+    "src/places/school/activities.ts:336",
+    "src/places/school/people.ts:67",
+    "src/places/school/people.ts:72",
+    "src/places/school/people.ts:78",
+    "src/places/school/scene.ts:157",
+    "src/places/school/scene.ts:158",
+    "src/places/school/scene.ts:363",
+    "src/places/school/scene.ts:381",
+    "src/places/town/park-toys.ts:220",
+    "src/places/town/park-toys.ts:305",
+    "src/places/town/park-toys.ts:588",
+    "src/places/town/park-toys.ts:1092",
+    "src/places/town/park.ts:337",
+    "src/places/town/park.ts:345",
+    "src/places/town/park.ts:493",
+    "src/places/town/park.ts:795",
+    "src/places/town/park.ts:796",
+    "src/places/town/scene.ts:354",
+    "src/places/town/scene.ts:355"
+   ],
+   "source": "scan"
+  },
+  "sit_idle": {
+   "used": true,
+   "where": [
+    "home Baxter: sits, then the loop (Actor.restClip adds \"_idle\" to the rest clip)"
+   ],
+   "places": [
+    "home Baxter"
+   ],
+   "sites": [],
+   "source": "hand"
+  },
+  "sleep": {
+   "used": false,
+   "where": [],
+   "places": [],
+   "sites": [],
+   "source": "scan"
+  },
+  "slide_sit": {
+   "used": true,
+   "where": [
+    "school: sit",
+    "school: people"
+   ],
+   "places": [
+    "school"
+   ],
+   "sites": [
+    "src/places/school/activities.ts:336",
+    "src/places/school/people.ts:15"
+   ],
+   "source": "scan"
+  },
+  "sniff": {
+   "used": true,
+   "where": [
+    "home job: steps",
+    "home job: after"
+   ],
+   "places": [
+    "home job"
+   ],
+   "sites": [
+    "src/game/stations/fun.ts:432",
+    "src/game/stations/kitchen.ts:519"
+   ],
+   "source": "scan"
+  },
+  "stir": {
+   "used": true,
+   "where": [
+    "home family: set base",
+    "home family: routine"
+   ],
+   "places": [
+    "home family"
+   ],
+   "sites": [
+    "src/game/family.ts:446",
+    "src/game/family.ts:474",
+    "src/game/family.ts:475"
+   ],
+   "source": "scan"
+  },
+  "sweep_mop": {
+   "used": false,
+   "where": [],
+   "places": [],
+   "sites": [],
+   "source": "scan"
+  },
+  "swing_sit": {
+   "used": true,
+   "where": [
+    "school: start",
+    "school: people"
+   ],
+   "places": [
+    "school"
+   ],
+   "sites": [
+    "src/places/school/activities.ts:142",
+    "src/places/school/activities.ts:148",
+    "src/places/school/people.ts:15"
+   ],
+   "source": "scan"
+  },
+  "tag_run": {
+   "used": true,
+   "where": [
+    "school: people",
+    "school: update friends",
+    "park: park-data",
+    "park: run clip"
+   ],
+   "places": [
+    "school",
+    "park"
+   ],
+   "sites": [
+    "src/places/school/people.ts:15",
+    "src/places/school/recess.ts:357",
+    "src/places/town/park-data.ts:23",
+    "src/places/town/park-toys.ts:698",
+    "src/places/town/park-toys.ts:699"
+   ],
+   "source": "scan"
+  },
+  "talk": {
+   "used": true,
+   "where": [
+    "home family: set base",
+    "home family: routine",
+    "jiu-jitsu: people",
+    "jiu-jitsu: bow in",
+    "school: people",
+    "school: teacher say",
+    "squishy shop: pippa",
+    "tennis: people",
+    "tennis: start step",
+    "park: set base",
+    "park: routine"
+   ],
+   "places": [
+    "home family",
+    "jiu-jitsu",
+    "school",
+    "squishy shop",
+    "tennis",
+    "park"
+   ],
+   "sites": [
+    "src/game/family.ts:449",
+    "src/game/family.ts:482",
+    "src/places/dojo/people.ts:22",
+    "src/places/dojo/scene.ts:536",
+    "src/places/school/people.ts:16",
+    "src/places/school/scene.ts:215",
+    "src/places/squishy_shop/pippa.ts:18",
+    "src/places/tennis/people.ts:17",
+    "src/places/tennis/scene.ts:364",
+    "src/places/town/park.ts:349",
+    "src/places/town/park.ts:402",
+    "src/places/town/park.ts:403"
+   ],
+   "source": "scan"
+  },
+  "technical_standup": {
+   "used": true,
+   "where": [
+    "jiu-jitsu: head",
+    "jiu-jitsu: pair rep"
+   ],
+   "places": [
+    "jiu-jitsu"
+   ],
+   "sites": [
+    "src/places/dojo/data.ts:72",
+    "src/places/dojo/scene.ts:900"
+   ],
+   "source": "scan"
+  },
+  "tennis_backhand": {
+   "used": true,
+   "where": [
+    "tennis: people",
+    "tennis: plan her",
+    "tennis: coach respond"
+   ],
+   "places": [
+    "tennis"
+   ],
+   "sites": [
+    "src/places/tennis/people.ts:15",
+    "src/places/tennis/scene.ts:447",
+    "src/places/tennis/scene.ts:700"
+   ],
+   "source": "scan"
+  },
+  "tennis_forehand": {
+   "used": true,
+   "where": [
+    "tennis: people",
+    "tennis: dress",
+    "tennis: shadow swing",
+    "tennis: plan her",
+    "tennis: coach start point",
+    "tennis: coach respond",
+    "tennis: missed"
+   ],
+   "places": [
+    "tennis"
+   ],
+   "sites": [
+    "src/places/tennis/people.ts:15",
+    "src/places/tennis/people.ts:82",
+    "src/places/tennis/scene.ts:294",
+    "src/places/tennis/scene.ts:447",
+    "src/places/tennis/scene.ts:675",
+    "src/places/tennis/scene.ts:700",
+    "src/places/tennis/scene.ts:1055"
+   ],
+   "source": "scan"
+  },
+  "tennis_ready": {
+   "used": true,
+   "where": [
+    "tennis: people",
+    "tennis: dress"
+   ],
+   "places": [
+    "tennis"
+   ],
+   "sites": [
+    "src/places/tennis/people.ts:17",
+    "src/places/tennis/people.ts:84"
+   ],
+   "source": "scan"
+  },
+  "tennis_serve": {
+   "used": true,
+   "where": [
+    "tennis: people",
+    "tennis: serve",
+    "tennis: update"
+   ],
+   "places": [
+    "tennis"
+   ],
+   "sites": [
+    "src/places/tennis/people.ts:15",
+    "src/places/tennis/scene.ts:607",
+    "src/places/tennis/scene.ts:610",
+    "src/places/tennis/scene.ts:887",
+    "src/places/tennis/scene.ts:890",
+    "src/places/tennis/scene.ts:894"
+   ],
+   "source": "scan"
+  },
+  "tennis_shuffle": {
+   "used": true,
+   "where": [
+    "tennis: people",
+    "tennis: footwork"
+   ],
+   "places": [
+    "tennis"
+   ],
+   "sites": [
+    "src/places/tennis/people.ts:17",
+    "src/places/tennis/scene.ts:1134",
+    "src/places/tennis/scene.ts:1146",
+    "src/places/tennis/scene.ts:1150"
+   ],
+   "source": "scan"
+  },
+  "tennis_volley": {
+   "used": true,
+   "where": [
+    "tennis: people",
+    "tennis: plan her"
+   ],
+   "places": [
+    "tennis"
+   ],
+   "sites": [
+    "src/places/tennis/people.ts:15",
+    "src/places/tennis/scene.ts:447"
+   ],
+   "source": "scan"
+  },
+  "throw": {
+   "used": true,
+   "where": [
+    "tennis: people",
+    "tennis: start feed",
+    "park: park-data",
+    "park: swipe",
+    "park: update",
+    "park: tap"
+   ],
+   "places": [
+    "tennis",
+    "park"
+   ],
+   "sites": [
+    "src/places/tennis/people.ts:17",
+    "src/places/tennis/scene.ts:425",
+    "src/places/town/park-data.ts:23",
+    "src/places/town/park-toys.ts:343",
+    "src/places/town/park-toys.ts:486",
+    "src/places/town/park-toys.ts:527",
+    "src/places/town/park-toys.ts:938"
+   ],
+   "source": "scan"
+  },
+  "walk": {
+   "used": true,
+   "where": [
+    "everywhere people walk (Actor.locomote picks walk or run from the speed)",
+    "home Baxter: update",
+    "home family: finish",
+    "home: walk speed",
+    "school: climb",
+    "tennis: footwork"
+   ],
+   "places": [
+    "everywhere",
+    "home Baxter",
+    "home family",
+    "home",
+    "school",
+    "tennis"
+   ],
+   "sites": [
+    "src/game/baxter.ts:57",
+    "src/game/family.ts:742",
+    "src/game/player.ts:37",
+    "src/places/school/activities.ts:319",
+    "src/places/tennis/scene.ts:1134",
+    "src/places/tennis/scene.ts:1154",
+    "src/places/tennis/scene.ts:1155"
+   ],
+   "source": "hand"
+  },
+  "wave": {
+   "used": true,
+   "where": [
+    "home family: greeting",
+    "home job: steps",
+    "school: high five",
+    "school: update friends",
+    "school: choose",
+    "school: to recess",
+    "school: back to class",
+    "school: cheer",
+    "squishy shop: load",
+    "park: greeting",
+    "town: hop out"
+   ],
+   "places": [
+    "home family",
+    "home job",
+    "school",
+    "squishy shop",
+    "park",
+    "town"
+   ],
+   "sites": [
+    "src/game/family.ts:670",
+    "src/game/stations/fun.ts:415",
+    "src/game/stations/rooms.ts:478",
+    "src/places/school/recess.ts:288",
+    "src/places/school/recess.ts:364",
+    "src/places/school/scene.ts:240",
+    "src/places/school/scene.ts:241",
+    "src/places/school/scene.ts:296",
+    "src/places/school/scene.ts:338",
+    "src/places/school/scene.ts:354",
+    "src/places/squishy_shop/pippa.ts:115",
+    "src/places/town/park.ts:484",
+    "src/places/town/scene.ts:528"
+   ],
+   "source": "scan"
+  }
+ }
+}

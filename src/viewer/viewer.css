@@ -1,0 +1,99 @@
+/* The viewer page: plain tool look, system font, 44 px tap targets, nothing under 13 px, safe areas respected. */
+:root {
+  --st: max(env(safe-area-inset-top, 0px), var(--sim-t, 0px));
+  --sb: max(env(safe-area-inset-bottom, 0px), var(--sim-b, 0px));
+  --sl: env(safe-area-inset-left, 0px);
+  --sr: env(safe-area-inset-right, 0px);
+  --ink: #1d2330;
+  --muted: #566074;
+  --line: #d5dae3;
+  --accent: #1f5fbf;
+  --soft: #eef3fb;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: #fff; color: var(--ink); overscroll-behavior: none; }
+body { font: 15px/1.35 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; -webkit-text-size-adjust: 100%; }
+button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+
+#app {
+  height: 100vh; height: 100dvh;
+  padding: var(--st) var(--sr) var(--sb) var(--sl);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 46vh auto auto auto minmax(0, 1fr);
+  overflow: hidden;
+}
+#who { grid-row: 1; } #view { grid-row: 2; } #now { grid-row: 3; } #bar { grid-row: 4; } #tabs { grid-row: 5; }
+#list, #outfits { grid-row: 6; }
+
+@supports (height: 1dvh) { #app { grid-template-rows: auto 46dvh auto auto auto minmax(0, 1fr); } }
+
+/* picker strip */
+#who {
+  display: flex; align-items: center; gap: 4px; padding: 4px 8px;
+  overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; border-bottom: 1px solid var(--line); background: #fafbfd;
+  scrollbar-width: thin;
+}
+#who .group { flex: none; font-size: 13px; color: var(--muted); padding: 0 6px 0 10px; writing-mode: horizontal-tb; white-space: nowrap; }
+#who .group:first-child { padding-left: 2px; }
+.chip {
+  flex: none; width: 72px; min-height: 64px; padding: 4px 2px; border: 2px solid transparent; border-radius: 12px; background: transparent;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.chip .badge { width: 36px; height: 36px; border-radius: 50%; border: 2px solid; display: grid; place-items: center; font-weight: 700; font-size: 14px; color: #223; }
+.chip .nm { font-size: 13px; line-height: 1.1; max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip[aria-pressed='true'] { border-color: var(--accent); background: var(--soft); }
+.chip[aria-pressed='true'] .nm { font-weight: 700; }
+
+/* the 3D view */
+#view { position: relative; min-height: 0; background: #f6e7da; }
+#gl { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+#msg { position: absolute; left: 12px; right: 12px; top: 50%; transform: translateY(-50%); text-align: center; font-size: 15px; background: rgba(255,255,255,.88); border-radius: 10px; padding: 10px 12px; pointer-events: none; }
+#msg.error { background: #fde8e8; color: #8a1c1c; border: 1px solid #e3a5a5; }
+
+#now { padding: 6px 12px 4px; min-height: 48px; border-bottom: 1px solid var(--line); min-width: 0; }
+#now .l1 { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+#now-name { flex: none; max-width: 60%; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#now-info, #now-use { display: block; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+#bar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 6px 8px; }
+#bar button, #tabs button { min-height: 44px; padding: 4px 4px; font-size: 13px; font-weight: 600; line-height: 1.15; border: 1px solid #b8c0cf; border-radius: 10px; background: #fff; }
+#bar button[aria-pressed='true'] { background: var(--soft); border-color: var(--accent); color: #0f3f8a; }
+#tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0 8px 6px; }
+#tabs button[aria-selected='true'] { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+#list, #outfits { scroll-padding-top: 40px; overflow-y: auto; -webkit-overflow-scrolling: touch; border-top: 1px solid var(--line); min-height: 0; padding-bottom: 8px; }
+h3 { margin: 0; padding: 8px 12px 4px; font-size: 14px; background: #f3f5f9; color: var(--ink); position: sticky; top: 0; z-index: 1; border-bottom: 1px solid var(--line); }
+h3.code { background: #fff4e0; }
+.note { margin: 0; padding: 6px 12px; font-size: 13px; color: var(--muted); }
+.note.error { color: #8a1c1c; }
+.row { display: grid; gap: 1px; width: 100%; min-height: 52px; padding: 6px 12px; text-align: left; border: 0; border-bottom: 1px solid #e6e9f0; background: #fff; }
+.row.info { background: #fcfcfd; }
+.row.info b { font-size: 14px; }
+.row .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.row .top b { font-size: 15px; overflow-wrap: anywhere; }
+.row .len { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.row .sub { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.row .unused { color: #a24a00; font-weight: 700; }
+.row .detail { font-size: 13px; color: var(--ink); overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.row.on { background: var(--soft); box-shadow: inset 4px 0 0 var(--accent); }
+.row:not(.on) .detail { display: none; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
+.opt { min-height: 44px; min-width: 72px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; border: 1px solid #b8c0cf; border-radius: 10px; background: #fff; }
+.opt[aria-pressed='true'] { background: var(--soft); border-color: var(--accent); font-weight: 700; }
+.opt .sw { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(0,0,0,.25); flex: none; }
+.opt .ic { font-size: 18px; line-height: 1; }
+
+/* wide window: the 3D view on the left, everything else on the right */
+@media (min-width: 820px) {
+  #app { grid-template-columns: minmax(0, 1fr) 440px; grid-template-rows: auto auto auto auto minmax(0, 1fr); }
+  #who { grid-column: 1 / -1; grid-row: 1; }
+  #view { grid-column: 1; grid-row: 2 / 6; }
+  #now, #bar, #tabs, #list, #outfits { grid-column: 2; }
+  #now { grid-row: 2; } #bar { grid-row: 3; } #tabs { grid-row: 4; } #list, #outfits { grid-row: 5; }
+  #app:has(#tabs[hidden]) #list, #app:has(#tabs[hidden]) #outfits { grid-row: 5; }
+}

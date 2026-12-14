@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Little Town: character and animation viewer</title>
+  </head>
+  <body>
+    <div id="app">
+      <nav id="who" aria-label="Characters"></nav>
+      <div id="view">
+        <canvas id="gl" aria-label="3D view of the chosen character"></canvas>
+        <div id="msg" role="status" aria-live="polite">Loading...</div>
+      </div>
+      <div id="now" aria-live="polite"><div class="l1"><b id="now-name">Pick a character</b><span id="now-info"></span></div><span id="now-use"></span></div>
+      <div id="bar">
+        <button id="b-loop" type="button" aria-pressed="true">Loop: on</button>
+        <button id="b-half" type="button" aria-pressed="false">Half speed</button>
+        <button id="b-pause" type="button" aria-pressed="false">Pause</button>
+        <button id="b-all" type="button">Play all</button>
+        <button id="b-reset" type="button">Reset view</button>
+      </div>
+      <div id="tabs" role="tablist" hidden>
+        <button id="t-anim" type="button" role="tab" aria-selected="true">Animations</button>
+        <button id="t-outfit" type="button" role="tab" aria-selected="false">Outfits</button>
+      </div>
+      <div id="list" role="list"></div>
+      <div id="outfits" hidden></div>
+    </div>
+    <script type="module" src="/src/viewer/main.ts"></script>
+  </body>
+</html>
