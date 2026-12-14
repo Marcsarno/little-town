@@ -69,6 +69,8 @@ def text(s, size, col='ink', depth=0.0, res=1, flat=False, align='CENTER', bold=
     cu.align_x = align
     cu.align_y = 'CENTER'
     cu.resolution_u = res
+    cu.space_character = 1.12
+    cu.space_word = 1.3
     if bold:
         cu.offset = 0.012 * size / 0.1
     ob = bpy.data.objects.new('_txt', cu)
@@ -312,3 +314,11 @@ def ribbons(segs, nrm, w=0.012, col='steel'):
         if f.normal.dot(n) < 0:
             f.normal_flip()
     return sh.S(bm).paint(col)
+
+
+def smooth(ob):
+    """Plain smooth vertex normals (no split corners): far fewer exported vertices for small round
+    things (bulbs, balls, leafy lumps) that do not need crisp edges."""
+    me = ob.data
+    me.normals_split_custom_set_from_vertices([v.normal.copy() for v in me.vertices])
+    return ob

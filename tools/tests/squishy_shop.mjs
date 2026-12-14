@@ -1,5 +1,7 @@
 // Tests for the place `squishy_shop` (docs/places/squishy_shop.md), in headless Chromium. Exit code 1 on any failure.
 //   npx vite build --outDir <dir> --emptyOutDir && node tools/tests/squishy_shop.mjs --dist <dir> [--shots <dir>]
+// Pippa (the clerk, docs/places/squishy_shop.md): her model loads, she stands at her spot in the corner right of the machine,
+//    covers no shelf cell / button / count card / hero, greets on entry, claps after a buy, cheers at a new find, nods at the shelf
 // a: the pure rules: 60 days of one free go a day (with the trade-in) always finish all 24
 // b: 390x844 phone, real pointer events: shop on entry, the free go, reveal, squeeze (squash then spring back),
 //    put on the shelf, a second go the same day is not free (bubbles pay), tapping shelf squishies, leave + save
@@ -49,14 +51,17 @@ async function open({ vp = PHONE, scale = vp.scale ?? 2 } = {}) {
   await g.page.evaluate(() => { __lt.setManual(true); __lt.press('play'); __lt.tick(0.3, false); });
   await g.page.evaluate(async () => { for (let i = 0; i < 40 && !window.__squishy_shop; i++) { __lt.tick(1 / 30, false); await new Promise((r) => setTimeout(r, 10)); } });
   await tick(g.page, 0.5);
+  // Pippa's model loads in the background (real event-loop turns); she greets once it is there
+  await g.page.evaluate(async () => { for (let i = 0; i < 300 && !__lt.state().pippa?.loaded; i++) { __lt.tick(1 / 60, false); await new Promise((r) => setTimeout(r, 10)); } });
   return g;
 }
 
 /** One go on the machine by a real tap; returns the state when the squishy is in her hands. */
-async function takeGo(page) {
+async function takeGo(page, shotName = null) {
   await page.evaluate(() => __squishy_shop.seed(11));
   await click(page, 'go');
   const s1 = await st(page);
+  if (shotName) { await tick(page, 0.35); await shot(page, shotName); }
   const r = await tickUntil(page, 'hero');
   return { s1, r, s2: await st(page) };
 }
@@ -125,6 +130,22 @@ async function layoutChecks(page, label) {
   return { problems, bxs, lay };
 }
 
+/** Pippa (and her counter and bubble) must cover no tap target and stay in the column. */
+async function pippaChecks(page, label, { hero = false } = {}) {
+  const lay = await layout(page);
+  const bxs = await page.evaluate(() => __squishy_shop.boxes());
+  const problems = [];
+  const col = { x: 0, y: 0, w: lay.column.w, h: lay.column.h };
+  const targets = [...bxs.slots, bx(bxs.go, 'machine button'), bx(bxs.leave, 'Bye'), bx(bxs.count, 'count card'), ...(hero ? [bx(bxs.done, 'Done'), bx(bxs.hero, 'hero')] : [])];
+  for (const [n, b] of [['Pippa', bxs.pippa], ['her counter', bxs.counter], ['her bubble', bxs.bubble]]) {
+    if (!b) continue;
+    if (!inRect(b, col)) problems.push(`${n} ${px(b)} is outside the column`);
+    for (const t of targets) if (overlap(b, t)) problems.push(`${n} ${px(b)} covers ${t.name ?? 'a target'} ${px(t)}`);
+    for (const h of Object.entries(lay.hud)) if (overlap(b, h[1])) problems.push(`${n} overlaps hud ${h[0]}`);
+  }
+  return { problems, bxs, lay };
+}
+
 /** Hero state: the squishy in her hands is inside the play rect, about 200+ px, nothing on it. */
 async function heroChecks(page, label, minPx = 190) {
   const lay = await layout(page);
@@ -166,6 +187,19 @@ async function heroChecks(page, label, minPx = 190) {
   const glbFile = new URL('../../public/models/squishies.glb', import.meta.url);
   check('(b) real models in use: public/models/squishies.glb exists, the served build includes it and the shop uses it (not the shapes.ts placeholders)',
     fs.existsSync(glbFile) && s0.usingGlb === true && !log.missing.some((m) => m.includes('squishies.glb')), `file ${fs.existsSync(glbFile)}, usingGlb ${s0.usingGlb}, 404s ${JSON.stringify(log.missing)}`);
+  // ---- Pippa
+  const pg = await st(page);
+  const P0 = await pippaChecks(page, '(b)');
+  const pb = P0.bxs.pippa, lay0 = P0.lay;
+  check('(b) Pippa loads (the real clerk model, her own clips) and stands in the bottom-right corner beside the machine with a counter',
+    pg.pippa.loaded && pg.pippa.real && pg.pippa.visible && !!pb && !!P0.bxs.counter && pb.x + pb.w / 2 > lay0.column.w * 0.6 && pb.y + pb.h > lay0.playRect.y + lay0.playRect.h * 0.7 && pb.h >= 100,
+    `${JSON.stringify(pg.pippa)}, box ${pb ? px(pb) : '-'}, counter ${P0.bxs.counter ? px(P0.bxs.counter) : '-'}`);
+  check('(b) Pippa, her counter and her bubble cover no shelf cell, machine button, Bye, count card or HUD pill, and stay in the column',
+    P0.problems.length === 0, P0.problems.slice(0, 3).join(' | '));
+  check('(b) on entry she waves and says "Hi, Arianna! New squishies today!" in a bubble below the shelf',
+    pg.pippa.last.line === 'Hi, Arianna! New squishies today!' && !!P0.bxs.bubble && P0.bxs.bubble.text === 'Hi, Arianna! New squishies today!' && P0.bxs.bubble.y >= Math.max(...P0.bxs.slots.map((q) => q.y + q.h)) - 2,
+    `last ${JSON.stringify(pg.pippa.last)}, bubble ${P0.bxs.bubble ? `${px(P0.bxs.bubble)} "${P0.bxs.bubble.text}"` : 'none'}`);
+  await shot(page, 'pippa-greets');
   const sz = await page.evaluate(() => __squishy_shop.slotSize());
   const L = await layoutChecks(page, '(b)');
   check('(b) portrait layout at 390x844: all 24 shelf cells, the machine button, Bye and the count card are reachable, >= 56 px, in their zones, and nothing is under the HUD pills',
@@ -176,13 +210,17 @@ async function heroChecks(page, label, minPx = 190) {
     `shelf ${highest.toFixed(0)}..${lowest.toFixed(0)}, play rect ${JSON.stringify(L.lay.playRect)}`);
 
   // the free go by a real tap
-  const { s1, r, s2 } = await takeGo(page);
+  const { s1, r, s2 } = await takeGo(page, 'pippa-claps');
+  check('(b) buying (the free go): Pippa claps and says "Yay, a squishy!"; at the new find she cheers "A new one! Wow!"',
+    s1.pippa.last.line === 'Yay, a squishy!' && s1.pippa.last.clip === 'clap' && s2.pippa.last.line === 'A new one! Wow!' && s2.pippa.last.clip === 'cheer', `${JSON.stringify(s1.pippa.last)} -> ${JSON.stringify(s2.pippa.last)}`);
   check('(b) the free go: a real tap starts the machine; a squishy arrives in her hands',
     s1.mode === 'rattle' && r.mode === 'hero' && s2.hero && s2.lastGo.id === s2.hero.id && s2.owned === 1 && s2.lastGo.isNew && s2.reveal.kind === 'new' && !s2.freeToday,
     `mode ${s1.mode} -> ${r.mode} after ${r.t.toFixed(1)} s, got ${s2.hero?.id} (${s2.lastGo?.reason}), banner "${s2.banner}"`);
   await tick(page, 0.15);
   await shot(page, 'machine-reveal');
   const H1 = await heroChecks(page, '(b)');
+  const PH = await pippaChecks(page, '(b)', { hero: true });
+  check('(b) in the reveal Pippa covers neither the squishy in her hands, Done, nor the banner area', PH.problems.length === 0, PH.problems.slice(0, 3).join(' | '));
   check('(b) the reveal: the new squishy is big (>= 190 px), inside the play rect, with Done in the thumb zone and the banner clear of the HUD', H1.problems.length === 0, `hero ${H1.bxs.hero ? px(H1.bxs.hero) : '-'}; ${H1.problems.slice(0, 3).join(' | ')}`);
 
   // squeeze: press and hold squashes, release springs back with a wobble
@@ -234,6 +272,7 @@ async function heroChecks(page, label, minPx = 190) {
   await click(page, 'slot', 'mochi_cat');
   await tickUntil(page, 'hero');
   const sPick = await st(page);
+  check('(b) picking one from the collection shelf: Pippa nods "Ooh, pretty!"', sPick.pippa.last.line === 'Ooh, pretty!' && sPick.pippa.last.clip === 'nod', JSON.stringify(sPick.pippa.last));
   check('(b) tapping an owned squishy on the shelf picks it up (no gacha banner), its shelf spot is empty', sPick.hero?.id === 'mochi_cat' && !sPick.reveal && sPick.shelf.find((q) => q.id === 'mochi_cat').shown === false, `hero ${sPick.hero?.id}`);
   const sq2 = await squeeze(page, 1.2);
   await shot(page, 'squeeze-pick');
@@ -283,6 +322,8 @@ for (const [tag, vp] of [['c', WIDE], ['d', SIDEWAYS]]) {
   } else {
     check(`(d) ${name}: the column is centred (plain sides) and the shop is up`, lay.column.x > 100 && Math.abs(lay.column.x * 2 + lay.width - 844) <= 2 && s0.mode === 'shop', `column x ${lay.column.x}, width ${lay.width}`);
   }
+  const PP = await pippaChecks(page, `(${tag})`);
+  check(`(${tag}) ${name}: Pippa (loaded, greeted) covers no shelf cell, button, count card or HUD pill`, (await st(page)).pippa.loaded && PP.problems.length === 0, `${PP.bxs.pippa ? px(PP.bxs.pippa) : 'hidden for lack of room'}; ${PP.problems.slice(0, 3).join(' | ')}`);
   const { s1, r, s2 } = await takeGo(page);
   check(`(${tag}) ${name}: the free go by a real tap works (a tap on the machine button lands when the column is centred)`, r.mode === 'hero' && s2.owned === 1 && s1.mode === 'rattle', `mode ${r.mode}`);
   await tick(page, 0.2);

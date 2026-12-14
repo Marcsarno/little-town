@@ -42,12 +42,12 @@ LINE = '#FFFCF2'
 NET = '#26304C'
 POST = '#2E5B48'
 FENCE = '#356A53'
-CHAIN = '#43785F'
+CHAIN = '#4E8669'
 WIND = ('#285A44', '#2E644C')
 HEM = '#3F7D60'
-KERB = '#E4DACA'
+KERB = '#D6CCB8'
 PAVER = ('#EFE3CC', '#E5D6BC')
-GRASS = ('#86C25A', '#74B44C')
+GRASS = ('#8DC468', '#79B45A')
 NAVY = '#3A4F7A'
 CREAM = '#FFF4E0'
 CORAL = '#F07A63'
@@ -78,16 +78,16 @@ def palm(h=5.0, lean=0.8, seed=0, fronds=8):
         L = 1.55 + 0.45 * hsh(k, seed + 2)
         droop = 0.65 + 0.35 * hsh(k, seed + 4)
         fp = []
-        for j in range(7):
-            t = j / 6
+        for j in range(6):
+            t = j / 5
             rr = L * t
             fp.append(Vector((math.cos(a) * rr, math.sin(a) * rr, 0.3 * math.sin(t * PI * 0.8) - droop * t * t)))
         col = '#4E9E4A' if k % 2 else '#6DB85A'
-        for j in range(6):
+        for j in range(5):
             p0, p1 = fp[j], fp[j + 1]
             mid = (p0 + p1) / 2
             d = p1 - p0
-            w = 0.36 * math.sin((j + 0.6) / 6 * PI) + 0.06
+            w = 0.38 * math.sin((j + 0.6) / 5 * PI) + 0.06
             lf = sh.box(d.length * 1.12, w, 0.035, r=0.0, col=col)
             lf.shade(lambda c, nn, col=col: P.mix(col, '#2F7A44', 0.35 if nn.z < 0 else 0.0))
             yaw = math.degrees(math.atan2(d.y, d.x))
@@ -145,13 +145,21 @@ def wire_basket(h, r, col, bars=12, rings=(0.03, 0.5, 1.0), bottom=True):
     return pcs
 
 
-def ball_heap(r_in, z_top, seed=0, sub=1, layers=3):
-    """A basket filled to z_top: a lumpy ball-coloured fill (hidden by the wires and the dome) and a
-    dome of tennis balls on top (local, centred)."""
+def ball_heap(r_in, z_top, seed=0, sub=1, layers=3, walls=0):
+    """A basket filled to z_top: a dark olive core, `walls` rings of low-poly balls against the
+    wires below the top (what shows through them) and a dome of balls on top (local, centred)."""
     br = 0.034
-    fill = sh.cyl(r_in - 0.02, max(0.02, z_top - 0.02), bevel=0.0, segs=14, col='#C9E03A').at(0, 0, 0.012)
-    pcs = [fill]
+    pcs = [sh.cyl(r_in - 0.05, max(0.02, z_top - 0.02), bevel=0.0, segs=12, col='#8FA02A').at(0, 0, 0.012)]
     k = 0
+    rr = r_in - br - 0.004
+    ring_n = max(3, int(2 * PI * rr / (br * 2.05)))
+    for L in range(walls):
+        zc = z_top - br * 0.7 - (L + 1) * 0.062
+        if zc < br:
+            break
+        for i in range(ring_n):
+            a = 2 * PI * (i + 0.5 * (L % 2)) / ring_n
+            pcs.append(sh.ball(br, sub=0, col=BALL if (i + L) % 5 else '#E6F86A').at(math.cos(a) * rr, math.sin(a) * rr, zc))
     for L in range(layers):
         rr = r_in - br - 0.004 - L * 0.062
         if rr < 0.03:
@@ -195,14 +203,14 @@ def ground():
     def ro(c):
         n = 0.5 + 0.5 * sh.noise.noise(Vector((c.x * 0.8, c.y * 0.8, 2.3)))
         return P.mix(RUNOFF[0], RUNOFF[1], n)
-    r = sh.grid(RX * 2, RZ * 2, cell=0.4).at(0, 0, Y_RUN).shade(lambda c, n: ro(c))
+    r = sh.grid(RX * 2, RZ * 2, cell=0.56).at(0, 0, Y_RUN).shade(lambda c, n: ro(c))
     C.make('runoff', [r], origin=(0, 0, 0))
 
     # court surface (soft blue, inside the lines' outer edge)
     def ct(c):
         n = 0.5 + 0.5 * sh.noise.noise(Vector((c.x * 1.3, c.y * 1.3, 5.1)))
         return P.mix(COURT[0], COURT[1], n * 0.8)
-    s = sh.grid(HW * 2, HL * 2, cell=0.25).at(0, 0, Y_COURT).shade(lambda c, n: ct(c))
+    s = sh.grid(HW * 2, HL * 2, cell=0.3).at(0, 0, Y_COURT).shade(lambda c, n: ct(c))
     C.make('court_surface', [s], origin=(0, 0, 0))
 
     # lines: one mesh, 2 mm above the surface, inside the court size, no overlaps
@@ -224,23 +232,18 @@ def line_rects():
 
 
 def logo():
-    """The club's painted badge on the run-off behind her baseline (quiet: pale greens), reading
-    from the south: LITTLE TOWN ( star + rackets ) TENNIS CLUB."""
-    cz = 7.85
+    """The club's painted name on the run-off behind her baseline, in front of the near fence as the
+    camera sees it, quiet (pale green on green), reading from the south:
+    LITTLE TOWN  *  TENNIS CLUB."""
+    cz = 7.3
     y = Y_RUN
-    pale, mid, txt = '#7DBE8F', '#6CB382', '#CBE6C5'
-    pcs = [tc.ring_flat(0.62, 0.7, segs=48, col=pale, h=0.003).at(0, -cz, y),
-           tc.disc(0.62, h=0.002, segs=48, col=mid).at(0, -cz, y)]
-    pcs.append(sh.star(0.3, 0.13, depth=0.003, col=txt, bevel=0.0).at(0, -cz + 0.02, y + 0.0015))
-    for s in (-1, 1):
-        rk = sh.S(C.merge(racket_flat(0.62, col=pale, strings=pale))).scale(1.0, 1.0, 0.14)
-        rk.rot(0, 0, 90 + s * 32).at(s * 0.17, -cz - 0.33, y + 0.0005)
-        pcs.append(rk)
+    txt, pale = '#92CA9D', '#86C395'
+    pcs = [sh.star(0.16, 0.07, depth=0.003, col=pale, bevel=0.0).at(0, -cz, y + 0.0015)]
     for s, word in ((-1, 'LITTLE TOWN'), (1, 'TENNIS CLUB')):
-        t = tc.text(word, 0.27, col=txt, flat=True, bold=True).at(s * 1.75, -cz, y + 0.003)
-        pcs.append(t)
+        pcs.append(tc.text(word, 0.26, col=txt, flat=True).at(s * 1.45, -cz, y + 0.003))
     for s in (-1, 1):
-        pcs.append(tc.ring_flat(0.0, 0.05, segs=12, col=pale, h=0.003).at(s * 3.0, -cz, y))
+        pcs.append(tc.disc(0.035, h=0.003, segs=10, col=pale).at(s * 2.75, -cz, y))
+        pcs.append(tc.disc(0.035, h=0.003, segs=10, col=pale).at(s * 0.3, -cz, y))
     ob = C.make('ground_paint', pcs, origin=(0, 0, 0))
     ob['_nocast'] = 1
     return ob
@@ -264,11 +267,11 @@ def net():
     xs = POST_X - POST_T / 2 - 0.005
     z0, z1 = 0.035, NET_H - 0.05
     segs = []
-    nv = int(2 * xs / 0.08)
+    nv = int(2 * xs / 0.065)
     for k in range(nv + 1):
         x = -xs + 2 * xs * k / nv
         segs.append(((x, 0, z0), (x, 0, z1)))
-    nh = int((z1 - z0) / 0.08)
+    nh = int((z1 - z0) / 0.065)
     for k in range(nh + 1):
         z = z0 + (z1 - z0) * k / nh
         segs.append(((-xs, 0, z), (xs, 0, z)))
@@ -351,7 +354,7 @@ def banner(word, w, h, col, txt, size, stars=None):
     """A cloth banner (local, XZ plane facing -Y, centred at the origin) with cream text, grommets
     and optional little stars at the ends."""
     pcs = [sh.box(w, 0.012, h, r=0.01, seg=1, col=col).at(0, 0, 0)]
-    pcs.append(tc.text(word, size, col=txt, bold=True).at(0, -0.008, -0.01))
+    pcs.append(tc.text(word, size, col=txt).at(0, -0.008, -0.01))
     for sx in (-1, 1):
         for sz in (-1, 1):
             pcs.append(sh.ball(0.018, sub=0, col='steel').at(sx * (w / 2 - 0.05), -0.008, sz * (h / 2 - 0.05)))
@@ -471,7 +474,7 @@ def basket_coach():
     col = '#7E93C6'
     pcs = []
     h0, h1, r = 0.55, 0.9, 0.24
-    pcs += [p.at(0, 0, h0) for p in wire_basket(h1 - h0, r, col, bars=12, rings=(0.03, 0.5, 1.0))]
+    pcs += [p.at(0, 0, h0) for p in wire_basket(h1 - h0, r, col, bars=16, rings=(0.03, 0.35, 0.68, 1.0))]
     for s in (-1, 1):
         for t in (-1, 1):
             pcs.append(sh.tube([(s * 0.19, t * 0.19, 0.0), (-s * 0.1, -t * 0.1, h0 + 0.02)], r=0.014, segs=6, col=col))
@@ -480,7 +483,7 @@ def basket_coach():
     # the handles up top
     for s in (-1, 1):
         pcs.append(sh.tube([(0, s * r, h1), (0, s * (r + 0.05), h1 + 0.04), (0, s * (r + 0.05), h1 + 0.1)], r=0.012, segs=6, col=col))
-    pcs += [p.at(0, 0, h0) for p in ball_heap(r, h1 - h0 - 0.02, layers=3)]
+    pcs += [p.at(0, 0, h0) for p in ball_heap(r, h1 - h0 - 0.02, layers=3, walls=5)]
     return pcs
 
 
@@ -586,15 +589,6 @@ def gear_bag():
     return pcs
 
 
-def ball_bucket():
-    """A little bucket of spare balls (0.3 high with the heap), three loose ones beside it."""
-    pcs = wire_basket(0.2, 0.15, '#5FB8B0', bars=10, rings=(0.03, 1.0))
-    pcs += ball_heap(0.15, 0.19, layers=3)
-    for k, (x, y) in enumerate(((0.28, -0.08), (0.36, 0.1), (-0.25, -0.12))):
-        pcs += [p.at(x, y, 0.034) for p in tc.tennis_ball(0.034)]
-    return pcs
-
-
 def pine(h=1.6, r=0.6, seed=0):
     """Small toy Christmas tree in a pot with a star; returns (vc pieces, bulb pieces)."""
     pcs = [sh.lathe([(0, 0), (0.2, 0), (0.24, 0.28), (0.0, 0.28)], segs=14, col='#C8434B', r=0.02),
@@ -625,7 +619,7 @@ def clubhouse():
     white striped awning with lights, a TENNIS CLUB sign and a racket. Returns (vc, glass, wires, bulbs)."""
     Wd, D, H = 5.6, 3.6, 2.6
     pcs, glass, wires, bulbs = [], [], [], []
-    walls = sh.box(Wd, D, H, r=0.04, seg=2, cell=0.4, col=CREAM).at(0, D / 2, H / 2)
+    walls = sh.box(Wd, D, H, r=0.04, seg=2, cell=0.7, col=CREAM).at(0, D / 2, H / 2)
     walls.shade(lambda c, n: P.lin('#BFE6CF') if c.z < 0.62 else P.lin(CREAM))
     pcs.append(walls)
     pcs.append(sh.box(Wd + 0.1, D + 0.1, 0.12, r=0.03, col='#E6C9A6').at(0, D / 2, 0.06))
@@ -684,7 +678,7 @@ def clubhouse():
     # sign on the roof
     sign = sh.box(2.9, 0.08, 0.55, r=0.04, col=NAVY).at(0.25, 0.3, H + 0.55)
     pcs.append(sign)
-    pcs.append(tc.text('TENNIS CLUB', 0.3, col='#FFF1D6', bold=True).at(0.4, 0.25, H + 0.54))
+    pcs.append(tc.text('TENNIS CLUB', 0.3, col='#FFF1D6').at(0.4, 0.25, H + 0.54))
     rk = [p.rot(90, 0, 0).rot(0, -60, 0) for p in racket_flat(0.9, col=CORAL)]
     pcs += [p.at(-1.42, 0.2, H + 0.32) for p in rk]
     pcs.append(sh.star(0.16, 0.07, depth=0.04, col='gold').rot(90, 0, 0).at(1.85, 0.3, H + 0.98))
@@ -714,7 +708,7 @@ PALMS = [  # spec x, z, height, lean (m), lean direction (deg), lights?
 ]
 
 
-def greenery():
+def greenery(extra=()):
     """palms (merged), bushes (hedges with hibiscus, merged). Returns (wires, bulbs) of palm lights."""
     pcs, wires, bulbs = [], [], []
     for i, (x, z, h, lean, d, lit) in enumerate(PALMS):
@@ -748,32 +742,55 @@ def greenery():
         hb += put(hedge(3.0, 0.8, 0.8, col='#4F9A48', seed=int(x * 10), flowers=hib), x, 9.9)
     # round bushes along the outside of the side fences (low, by the court)
     for i, (x, z) in enumerate(((-6.35, -7.8), (-6.4, 4.2), (6.35, -7.6), (6.35, 0.4), (6.35, 5.3), (-6.35, 7.8), (6.4, 8.6))):
-        b = sh.ball(0.48, sub=2, col='#5DA84E', sz=0.78).noise(0.04, 2.0, i).at(0, 0, 0.32)
+        b = sh.ball(0.48, sub=1, col='#5DA84E', sz=0.78).noise(0.04, 2.0, i).at(0, 0, 0.32)
         b.shade(lambda c, n: P.mix('#4F9A48', '#8DCB62', clamp(c.z / 0.7) * 0.5))
         hb += put([b] + [sh.ball(0.045, sub=0, col=hib[k % 4]).at(0.42 * math.cos(k * 1.3), 0.42 * math.sin(k * 1.3), 0.35 + 0.15 * hsh(k, i)) for k in range(7)], x, z)
-    C.make('bushes', hb)
+    tc.smooth(C.make('bushes', hb + list(extra)))
     return wires, bulbs
 
 
 def south_strip():
-    """Between the near fence and the camera: a low flower bed, her gear bag, a bucket of spare
-    balls and potted poinsettias; nothing over 0.4 m within the camera's view of her."""
-    pcs = []
-    z0, z1 = 9.28, 9.92
-    bed = sh.box(11.6, z1 - z0, 0.08, r=0.035, seg=2, cell=0.4, col='#9A6A48').at(0, -(z0 + z1) / 2, 0.02)
-    bed.shade(lambda c, n: P.mix('#8C5A3C', '#A87452', 0.5 + 0.5 * sh.noise.noise(c * 3.0)))
-    pcs.append(bed)
-    cols = ('#E8484E', '#FFFDF8', '#F49AB8', '#D9474B', '#F6D58E')
-    for (a, b, sd) in ((-5.6, -2.65, 1), (-1.1, 1.0, 2), (2.65, 5.6, 3)):
-        pcs += tc.flowers(a, z0 + 0.12, b, z1 - 0.12, int((b - a) * 2.3), cols, seed=sd, hmax=0.24)
-    pcs += put(gear_bag(), -1.88, 9.6, -8)
-    pcs += put(ball_bucket(), 1.83, 9.58, 20)
-    for x in (-3.55, 3.55):
-        pcs += put(tc.poinsettia(1.0, pot='#C98B5A', seed=int(x)), x, 9.6)
+    """Between the near fence and the camera (the bottom of the phone, under the swipe zone): a low
+    flowering border in three runs, her gear bag and a can of spare balls in the gaps, potted
+    poinsettias, little bows on the fence posts; nothing over 0.4 m within the camera's view of her."""
+    pcs, lumps = [], []
+    z0, z1 = 9.3, 9.86
+    cols = ('#E8484E', '#FFFDF8', '#F49AB8', '#FFFDF8', '#D9474B', '#F6D58E')
+    k = 0
+    for i, (a, b) in enumerate(((-5.75, -2.2), (-1.0, 1.75), (2.9, 5.75))):
+        n = int((b - a) / 0.36)
+        for j in range(n + 1):
+            x = a + (b - a) * j / n
+            z = (z0 + z1) / 2 + (0.07 if j % 2 else -0.07)
+            r = 0.25 + 0.05 * hsh(i, j, 1)
+            lump = sh.ball(r, sub=1, col='#4E9E5E', sz=0.62 * 0.3 / r * 1.0).noise(0.02, 5.0, i * 13 + j).at(x, -z, 0.1)
+            lump.shade(lambda c, nn: P.mix('#3F8A50', '#7DBE66', clamp((c.z - 0.02) / 0.26) * 0.8))
+            lumps.append(lump)
+            for f in range(3):
+                a2 = 2 * PI * hsh(i, j, f + 3)
+                rr = r * 0.55 * hsh(j, f, i)
+                pcs_f = sh.ball(0.036, sub=0, col=cols[k % len(cols)], sz=0.75)
+                k += 1
+                lumps.append(pcs_f.at(x + math.cos(a2) * rr, -z + math.sin(a2) * rr * 0.7, 0.1 + 0.18 * (1 - (rr / r) ** 2) ** 0.5 + 0.01))
+    pcs += put(gear_bag(), -1.6, 9.58, -6)
+    pcs += put(ball_can(), 2.3, 9.56, 0)
+    for x in (-3.9, 4.1):
+        pcs += put(tc.poinsettia(1.0, pot='#C98B5A', seed=int(x)), x, 9.98)
     # little bows on the near fence posts, facing the camera
     for k in range(5):
         x = -RX + 2.8 * k
         pcs += put([tc.bow_lite('#D9474B', 0.9)], x, RZ + 0.05, 0, 0.82)
+    return pcs, lumps
+
+
+def ball_can():
+    """A can of spare balls lying on the grass (white with a teal label and a clear end) and two
+    loose balls; about 0.15 m high."""
+    pcs = [sh.cyl(0.042, 0.24, bevel=0.01, segs=14, col='white').rot(0, 90, 0).at(-0.12, 0, 0.043)]
+    pcs.append(sh.cyl(0.0435, 0.12, bevel=0.0, segs=14, col='#5FB8B0').rot(0, 90, 0).at(-0.06, 0, 0.043))
+    pcs.append(sh.cyl(0.046, 0.02, bevel=0.006, segs=14, col='#3A4F7A').rot(0, 90, 0).at(0.12, 0, 0.043))
+    for (x, y) in ((0.22, -0.06), (0.3, 0.07)):
+        pcs += [p.at(x, y, 0.034) for p in tc.tennis_ball(0.034)]
     return pcs
 
 
@@ -790,7 +807,7 @@ def build():
     bx, _, bz, byaw = SPOTS['bench']
     mk('bench', bench(), bx, bz, math.degrees(byaw))
     kx, _, kz, _ = SPOTS['basket']
-    mk('basket', basket_coach(), kx, kz)
+    tc.smooth(mk('basket', basket_coach(), kx, kz))
     hx, _, hz, _ = SPOTS['basket_home']
     mk('basket_home', basket_home(), hx, hz)
     for i, (tid, (x, z), kind) in enumerate(TARGETS):
@@ -819,7 +836,8 @@ def build():
     props += put(cooler(), 5.15, 0.42, -90.0)
     props += put(dog_bowl(), 5.0, 3.25)
     props += put(bleachers(3.6), -7.25, -2.0, 90.0)
-    props += south_strip()
+    ss, lumps = south_strip()
+    props += ss
     # the open gate leaf (hinged on the north gate post, swung out to the east)
     leaf = [sh.box(1.15, 0.04, 0.04, r=0.012, col=FENCE).at(0.6, 0, y) for y in (0.08, 0.94)]
     leaf += [sh.box(0.04, 0.04, 0.9, r=0.012, col=FENCE).at(x, 0, 0.51) for x in (0.04, 1.16)]
@@ -841,14 +859,14 @@ def build():
     bulbs += put(b, chx, chz)
     sign = [sh.box(0.07, 0.07, 1.25, r=0.02, col='white').at(s * 0.5, 0, 0.62) for s in (-1, 1)]
     sign.append(sh.box(1.25, 0.06, 0.48, r=0.04, col=NAVY).at(0, 0, 1.15))
-    sign.append(tc.text('WELCOME!', 0.18, col='#FFF1D6', bold=True).at(0, -0.04, 1.15))
+    sign.append(tc.text('WELCOME!', 0.18, col='#FFF1D6').at(0, -0.04, 1.15))
     sign += [p.scale(0.55).at(0.0, -0.05, 1.52) for p in tc.wreath(R=0.2, r=0.06)]
     props += put(sign, 6.2, 6.0, 90.0 + 25)
-    pw, pb = greenery()
+    pw, pb = greenery(lumps)
     wires += pw
     bulbs += pb
     C.make('club_props', props + wires)
-    C.make('club_lights', bulbs, bake=False)
+    tc.smooth(C.make('club_lights', bulbs, bake=False))
 
     # empties (the spots; bench / basket / basket_home / net / scoreboard are the objects themselves)
     for n, (x, y, z, yaw) in SPOTS.items():

@@ -31,7 +31,7 @@ b = data['bounds']
 a, c = px(b['minX'], b['minZ']), px(b['maxX'], b['maxZ'])
 d.rectangle([a[0], a[1], c[0], c[1]], outline=(255, 255, 255, 200), width=2)
 for co in data['colliders']:
-    w, dd, rot = co['w'] / 2, co.get('d', 0) / 2, co.get('rot', 0)
+    w, dd, rot = co.get('w', 0) / 2, co.get('d', 0) / 2, co.get('rot', 0)
     if co['t'] == 'circle':
         x, y = px(co['x'], co['z'])
         r = co['r'] * ppm

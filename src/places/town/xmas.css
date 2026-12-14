@@ -1,0 +1,105 @@
+/* Christmas in the town (xmas-ui.ts): the present counter chip in the top band, the "Thank you" bubble over
+   a doorstep, and the finish card with its big button in the thumb zone. Everything is placed in column px by
+   xmas-ui.ts (the bubble) or by the stage's own zones (the chip, the card). Buttons act on pointerdown. */
+.pl-xmas { position: absolute; inset: 0; pointer-events: none; font-family: var(--font); }
+.pl-xmas [hidden] { display: none !important; }
+.pl-xmas button { pointer-events: auto; border: none; cursor: pointer; font-family: inherit; }
+
+.pl-xmas-chip {
+  position: absolute;
+  right: max(12px, var(--safe-r));
+  top: calc(var(--band-top) + (var(--band-h) - 48px) / 2);
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0 16px 0 12px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(#ff6b78, #d8404f);
+  color: #fff;
+  font: 900 26px / 1 var(--font);
+  text-shadow: 0 2px 0 rgba(120, 20, 40, 0.4);
+  box-shadow: 0 4px 0 #a82a3a, 0 8px 14px rgba(74, 47, 60, 0.25);
+}
+.pl-xmas-chip i { font-style: normal; font-size: 28px; line-height: 1; }
+.pl-xmas-chip.pop { animation: pl-xmas-pop 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
+@keyframes pl-xmas-pop { from { transform: scale(0.6); } to { transform: scale(1); } }
+
+.pl-xmas-say {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  box-sizing: border-box;
+  padding: 8px 15px 9px;
+  border-radius: 20px;
+  background: #fffdf4;
+  color: var(--ink);
+  font: 800 22px / 1.1 var(--font);
+  box-shadow: 0 3px 0 rgba(74, 47, 60, 0.16), 0 8px 16px rgba(74, 47, 60, 0.18);
+  --tail: 50%;
+  isolation: isolate;
+}
+.pl-xmas-say::after {
+  content: '';
+  position: absolute;
+  left: var(--tail);
+  bottom: -8px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  background: #fffdf4;
+  border-radius: 3px;
+  transform: rotate(45deg);
+  z-index: -1;
+}
+.pl-xmas-say.in { animation: pl-xmas-bub 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.pl-xmas-say.out { opacity: 0; transition: opacity 0.25s; }
+@keyframes pl-xmas-bub { from { opacity: 0; scale: 0.5; } to { opacity: 1; scale: 1; } }
+
+.pl-xmas-card {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--play-top) + 36px);
+  transform: translateX(-50%);
+  width: min(calc(100% - 40px), 340px);
+  box-sizing: border-box;
+  padding: 18px 16px 20px;
+  border-radius: 32px;
+  background: #fffdf4;
+  border: 6px dashed #e8505b;
+  text-align: center;
+  color: var(--ink);
+  box-shadow: 0 6px 0 rgba(74, 47, 60, 0.16), 0 14px 28px rgba(74, 47, 60, 0.28);
+  animation: pl-xmas-card 0.55s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.pl-xmas-card .gifts { font-size: 44px; line-height: 1.1; letter-spacing: 6px; }
+.pl-xmas-card h2 { margin: 6px 0 4px; font-size: 30px; line-height: 1.1; color: #d8404f; }
+.pl-xmas-card p { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.2; }
+.pl-xmas-card .stars { margin-top: 8px; font: 900 48px / 1.1 var(--font); color: #e0a21a; }
+@keyframes pl-xmas-card { from { opacity: 0; transform: translateX(-50%) scale(0.5); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
+
+.pl-xmas-ok {
+  position: absolute;
+  right: max(16px, var(--safe-r));
+  bottom: calc(var(--safe-b) + 16px);
+  height: 72px;
+  min-width: 170px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 28px 0 22px;
+  border-radius: 999px;
+  background: linear-gradient(#9fe6a8, #4fbf6a);
+  color: #fff;
+  font-size: 28px;
+  font-weight: 900;
+  text-shadow: 0 2px 0 rgba(30, 100, 50, 0.35);
+  box-shadow: 0 calc(var(--u) * 0.8) 0 #2f9450, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(40, 70, 50, 0.3);
+  animation: pl-xmas-wig 1.3s ease-in-out infinite;
+}
+.pl-xmas-ok i { font-style: normal; font-size: 32px; line-height: 1; }
+@keyframes pl-xmas-wig { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }

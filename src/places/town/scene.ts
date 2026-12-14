@@ -24,8 +24,11 @@ import { buildGreybox } from './greybox';
 import { glowTexture, lookOf, signTexture } from './look';
 import { Park } from './park';
 import { TownUi } from './ui';
+import { readXmas, Xmas, type XmasSave } from './xmas';
+import { XmasUi } from './xmas-ui';
+import { greyTree, REAL_TREE, TreeLights } from './xmas-tree';
 
-type Mode = 'pick' | 'drive' | 'arrive' | 'hop' | 'out' | 'enter' | 'foot' | 'board';
+type Mode = 'pick' | 'drive' | 'arrive' | 'hop' | 'out' | 'enter' | 'foot' | 'board' | 'gift';
 
 export const CAR_R = 0.8;
 const RING_R = 1.9;
@@ -55,7 +58,7 @@ const sfx = {
 
 interface Ring { place: PlaceSpot; group: THREE.Group; sign: THREE.Sprite; armed: boolean; glow: THREE.Mesh }
 interface PickupView { p: Pickup; obj: THREE.Group; squishy: Squishy | null; got: boolean; t: number }
-interface Slice extends Record<string, unknown> { car: string; day: number; got: string[]; parked: [number, number, number] | null; pending: number }
+interface Slice extends Record<string, unknown> { car: string; day: number; got: string[]; parked: [number, number, number] | null; pending: number; xmas?: XmasSave }
 
 /** Where the hips are, in the actor object's own frame (her current pose). */
 function hipOffset(a: Actor) {
@@ -102,6 +105,10 @@ export class TownScene implements GameScene {
   private warnings: string[] = [];
   private hipOff = new THREE.Vector3(0, 0.08, 0);
   private stickFree = false;
+  /** Christmas: the presents job, its DOM, and the town tree overlay (xmas.ts, xmas-ui.ts, xmas-tree.ts). */
+  xmas!: Xmas;
+  private xmasUi!: XmasUi;
+  tree: TreeLights | null = null;
 
   constructor(private ctx: PlaceContext) {}
 
@@ -172,6 +179,7 @@ export class TownScene implements GameScene {
     this.ui.on('pick', (id) => this.pickCar(id));
     this.ui.on('horn', () => this.horn());
     this.ui.on('where', (id) => { this.routeTimer = 0; if (!id) this.route = []; });
+    this.buildXmas();
 
     // where the car starts
     const from = typeof this.ctx.opts.from === 'string' ? this.data.places.find((p) => p.id === this.ctx.opts.from) : undefined;
@@ -186,6 +194,42 @@ export class TownScene implements GameScene {
     this.useCar(chosen ?? 'jeep');
     this.mode = chosen && !this.ctx.opts.pickCar ? 'drive' : 'pick';
     this.syncCar();
+  }
+
+  /** Christmas: the present stand and job, and the town tree's lights (the "Lights" game is in the park). */
+  private buildXmas() {
+    const st = this.slice;
+    st.xmas = readXmas(st.xmas, save.day);
+    this.xmasUi = new XmasUi(this.ui.root, this.ctx.stage.container);
+    this.xmas = new Xmas({
+      scene: this.scene, data: this.data, world: this.world, graph: this.graph, fx: this.fx, ui: this.xmasUi, driver: this.driver,
+      car: () => this.car, save: st.xmas, write: () => writeSave(),
+      addStars: (n) => { this.slice.pending += n; writeSave(); this.refreshHud(); },
+      playRect: () => this.ctx.stage.playRect(), width: () => this.ctx.stage.width,
+      project: (x, y, z) => this.projectPoint(x, y, z),
+    });
+    const spec = this.usingModel ? REAL_TREE : this.parkArea ? greyTree(this.parkArea.rect) : null;
+    if (spec) {
+      this.tree = new TreeLights(this.scene, spec, {
+        isLit: () => st.xmas!.treeDay === save.day,
+        onLit: () => {
+          const first = st.xmas!.treeDay !== save.day;
+          st.xmas!.treeDay = save.day;
+          if (first) { st.pending++; this.refreshHud(); }
+          writeSave();
+          return first;
+        },
+      });
+    }
+  }
+
+  /** A world point on the screen, column px (null when behind the camera). */
+  private projectPoint(x: number, y: number, z: number) {
+    const st = this.ctx.stage;
+    this.cam.camera.updateMatrixWorld();
+    const v = new THREE.Vector3(x, y, z).project(this.cam.camera);
+    if (v.z > 1) return null;
+    return { x: ((v.x + 1) / 2) * st.width, y: ((1 - v.y) / 2) * st.height };
   }
 
   /** The green she may walk on when town.json has no `areas`. */
@@ -287,6 +331,7 @@ export class TownScene implements GameScene {
   private useCar(id: CarId) {
     for (const c of CAR_IDS) this.rigs[c].root.visible = c === id;
     this.car = this.rigs[id];
+    this.xmas?.mount(this.car);
     this.seatPeople();
   }
 
@@ -328,6 +373,8 @@ export class TownScene implements GameScene {
     this.driver.hold = m !== 'drive';
     if (m === 'drive') this.driver.pull = null;
     this.ui.setAction(null);
+    this.ui.hideHorn(false);
+    if (this.xmas) this.xmas.offered = false;
   }
 
   horn() {
@@ -354,7 +401,7 @@ export class TownScene implements GameScene {
     this.renderCarPictures();
     if (this.mode === 'pick') this.ui.showPicker(true, (this.slice.car as CarId) || null);
     else this.setMode('drive');
-    this.ui.on('action', (id) => void (id === 'goin' ? this.goIn() : this.backToCar()));
+    this.ui.on('action', (id) => void (id === 'goin' ? this.goIn() : id === 'xmaspick' ? this.pickPresents() : this.backToCar()));
     this.frameCam();
     this.cam.snap(this.driver.x, this.driver.z);
     this.light.follow(this.cam.target);
@@ -414,6 +461,9 @@ export class TownScene implements GameScene {
 
   dispose() {
     this.freePark();
+    this.xmas?.dispose();
+    this.xmasUi?.dispose();
+    this.tree?.dispose();
     this.ui.dispose();
     this.fx.dispose();
     for (const pk of this.pickups) pk.squishy?.dispose();
@@ -550,6 +600,7 @@ export class TownScene implements GameScene {
       scene: this.scene, stage: this.ctx.stage, camera: () => this.cam.camera, player: this.player, baxter: this.baxter, world: this.footWorld,
       fx: this.fx, town: this.town, uiRoot: this.ui.root, real: this.usingModel, area: [...a] as [number, number, number, number],
       addStar: () => { this.slice.pending++; writeSave(); this.refreshHud(); },
+      tree: this.tree,
     });
     void this.park.load();
   }
@@ -588,7 +639,10 @@ export class TownScene implements GameScene {
     for (const l of this.car.lights) l.visible = true;
 
     switch (this.mode) {
-      case 'drive':
+      case 'drive': {
+        // Christmas: a ring of the present job catches her first (the car stops gently, a present hops out)
+        const gift = this.xmas.stopAt(d.x, d.z);
+        if (gift) { this.setMode('gift'); this.xmas.begin(gift); break; }
         for (const r of this.rings) {
           const dist = Math.hypot(r.place.park[0] - d.x, r.place.park[1] - d.z);
           if (!r.armed && dist > RING_R + 1) r.armed = true;
@@ -599,6 +653,10 @@ export class TownScene implements GameScene {
           const inRing = dist < RING_R * 0.85, slow = Math.abs(d.v) < 3;
           if (r.armed && inRing && (target || slow || (!other && dist < 1.0))) { this.arrive(r); break; }
         }
+        break;
+      }
+      case 'gift':
+        if (!this.xmas.busy) this.setMode('drive');
         break;
       case 'arrive': {
         const r = this.atRing!;
@@ -630,6 +688,7 @@ export class TownScene implements GameScene {
 
     this.updatePickups(dt);
     this.updateRings(dt);
+    this.updateXmas(dt);
     this.updateGuide(dt);
     this.fx.update(dt);
 
@@ -662,6 +721,28 @@ export class TownScene implements GameScene {
   private frameCam() {
     const st = this.ctx.stage;
     this.cam.frame(st.width, st.height, st.playRect());
+  }
+
+  /** Christmas every frame: the stand, the rings, the sack, the tree; the "Presents" button near the stand. */
+  private updateXmas(dt: number) {
+    this.xmas.update(dt);
+    this.tree?.update(dt);
+    const offer = this.mode === 'drive' && this.xmas.canPick(this.driver.x, this.driver.z);
+    if (offer !== this.xmas.offered) {
+      this.xmas.offered = offer;
+      if (offer) { this.ui.setAction('xmaspick', '\u{1F381}', 'Presents'); this.ui.hideHorn(true); }
+      else { if (this.ui.actionId === 'xmaspick') this.ui.setAction(null); this.ui.hideHorn(false); }
+    }
+  }
+
+  /** The "Presents" button: take the sack. */
+  private pickPresents() {
+    if (this.mode !== 'drive' || this.left || !this.xmas.canPick(this.driver.x, this.driver.z)) return false;
+    this.xmas.pick();
+    this.xmas.offered = false;
+    this.ui.setAction(null);
+    this.ui.hideHorn(false);
+    return true;
   }
 
   private updateRings(dt: number) {
@@ -725,7 +806,10 @@ export class TownScene implements GameScene {
 
   private updateGuide(dt: number) {
     const id = this.ui.selected;
-    const target = id ? this.data.places.find((p) => p.id === id) : null;
+    const place = id ? this.data.places.find((p) => p.id === id) : null;
+    // with no place picked, the arrows lead to the next present of the Christmas job
+    const gift = !place && this.mode === 'drive' ? this.xmas.target(this.driver.x, this.driver.z) : null;
+    const target = place ? { x: place.park[0], z: place.park[1], color: lookOf(place.id, place.name).color } : gift ? { x: gift.x, z: gift.z, color: gift.color } : null;
     if (!target || this.mode !== 'drive') {
       this.arrows.count = 0;
       return;
@@ -733,7 +817,7 @@ export class TownScene implements GameScene {
     this.routeTimer -= dt;
     if (this.routeTimer <= 0 || !this.route.length) {
       this.routeTimer = 0.7;
-      this.route = [{ x: this.driver.x, z: this.driver.z }, ...this.graph.route({ x: this.driver.x, z: this.driver.z }, { x: target.park[0], z: target.park[1] })];
+      this.route = [{ x: this.driver.x, z: this.driver.z }, ...this.graph.route({ x: this.driver.x, z: this.driver.z }, { x: target.x, z: target.z })];
     }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
     let n = 0;
@@ -753,8 +837,7 @@ export class TownScene implements GameScene {
     }
     this.arrows.count = n;
     this.arrows.instanceMatrix.needsUpdate = true;
-    const look = lookOf(target.id, target.name);
-    (this.arrows.material as THREE.MeshBasicMaterial).color.set(look.color);
+    (this.arrows.material as THREE.MeshBasicMaterial).color.set(target.color);
   }
 
   // ------------------------------------------------------------------ test hooks + snapshot
@@ -782,6 +865,8 @@ export class TownScene implements GameScene {
       arrows: this.arrows.count,
       driving: this.ui.driving,
       action: this.ui.actionId,
+      xmas: this.xmas.describe(),
+      tree: this.tree ? { lit: this.tree.lit, bulbs: this.tree.count, shown: this.tree.shown } : null,
       warnings: this.warnings.length,
     };
   }
@@ -837,6 +922,21 @@ export class TownScene implements GameScene {
         return Math.min(...self.data.roads.map((r) => projectOnRoad(r, x, z).d - r.width / 2));
       },
       warnings: () => [...self.warnings],
+      // ---- Christmas (xmas.ts, xmas-tree.ts)
+      /** The presents job (state, stand, stops, delivered...), its DOM boxes (column px) and the tree. */
+      xmas: () => ({ ...self.xmas.describe(), ui: self.xmasUi.boxes(), tree: self.tree ? { lit: self.tree.lit, bulbs: self.tree.count, spec: self.tree.spec, stand: self.tree.stand } : null, pending: self.slice.pending }),
+      /** Press the finish card's button. */
+      xmasCard: () => self.xmasUi.press(),
+      /** Tests: start the next game day's Christmas (the save slice resets like a new morning). */
+      xmasNextDay() {
+        save.day++;
+        self.slice.xmas = readXmas(self.slice.xmas, save.day);
+        Object.assign(self.xmas.save, self.slice.xmas);
+        self.xmas.restore();
+        return self.xmas.describe();
+      },
+      /** Light bulb i of the tree game directly (tests; the real input is a tap on the bulb). */
+      lightBulb: (i: number) => { const t = self.park?.toy as unknown as { lightBulb?(i: number): boolean } | null; return !!t?.lightBulb?.(i); },
       // ---- the park on foot (park.ts): friends and things to do
       /** Loaded people, where they are, the thing going on, streaks, stars this visit, screen boxes (column px), buttons. */
       park: () => (self.park ? { ...self.park.describe(), mode: self.mode, playRect: self.ctx.stage.playRect(), thumbZone: self.ctx.stage.thumbZone() } : null),

@@ -10,7 +10,10 @@
 // g: portrait framing with the real art: the picker, the driving view (car in the lower third, the road
 //    ahead on screen), the buttons and the where-to sheet are reachable at 390 x 844 and 600 x 800
 // p: the park on foot with the real art (run it with --only p): the friends load once she is out, greet her,
-//    the five things to do by real touches, walking away, "Car" mid-activity, the stars, freeing on driving off
+//    the five things to do by real touches, walking away, "Car" mid-activity, the stars, freeing on driving off;
+//    never more than two buttons in the thumb zone anywhere in the park (Car + one thing to do; Pet only alone)
+// x: Christmas in town with the real art: Pippa-free; the presents job (stand, sack, three rings, hops, finish card,
+//    +2 stars, once a day) and the tree lights (five bulbs by real touches, +1 star once a day, tree stays lit)
 // Portrait contract: docs/PORTRAIT.md. `--art` runs section b with the real models (pictures get an art- prefix).
 import fs from 'node:fs';
 import { launch, openGame, realErrors, serveDist } from '../lib.mjs';
@@ -18,7 +21,7 @@ import { PHONE, WIDE, SIDEWAYS, assertReachable, layout, toClient } from '../lay
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const only = opt('--only', 'a,b,c,d,e,f,g').split(',');
+const only = opt('--only', 'a,b,c,d,e,f,g,p,x').split(',');
 const dist = opt('--dist', null);
 const shots = opt('--shots', null);
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -554,18 +557,44 @@ if (only.includes('p')) {
       }
       const q0 = await pk(page);
       check('(p) on foot in the park she is 90 px+ tall and inside the play rect', herOk(q0), herTxt(q0));
+
+      // never more than two buttons in the thumb zone, anywhere in the park (also standing still, when Pet may show)
+      const thumbN = async () => (await page.evaluate(() => __town.buttons())).filter((b) => b.y + b.h / 2 > lay.thumbZone.y).length;
+      let worstN = 0, worstAt = '', spots = 0, withPet = 0, withAct = 0;
+      const gx = [area[0] + 1.5, area[0] + 5.5, area[0] + 9.5, area[0] + 13.5, area[2] - 1.5];
+      const gz = [area[1] + 1.5, area[1] + 6, area[1] + 10.5, area[1] + 15, area[3] - 1.5];
+      for (const x of gx) for (const z of gz) {
+        await page.evaluate(([x, z]) => __town.parkPut(x, z, Math.PI), [x, z]);
+        await tick(page, 0.3);
+        let q = await pk(page);
+        if (q.activity) continue;
+        for (const wait of [0, 3]) {
+          if (wait) await tick(page, wait);
+          q = await pk(page);
+          if (q.activity) break;
+          const n = await thumbN();
+          spots++;
+          if (q.near.includes('pet')) withPet++;
+          if (q.near.some((id) => id !== 'pet')) withAct++;
+          if (q.near.includes('pet') && q.near.length > 1) { worstN = 99; worstAt = `Pet beside ${q.near} at ${x},${z}`; }
+          if (n > worstN) { worstN = n; worstAt = `${n} at ${x},${z} near ${q.near}`; }
+        }
+      }
+      // the things to do themselves: while one runs, the thumb zone holds Car/Done only
+      check('(p) never more than two buttons in the thumb zone anywhere in the park (Pet only when nothing else is offered)', spots >= 30 && worstN <= 2 && withPet >= 1 && withAct >= 1,
+        `${spots} spots, ${withPet} with Pet, ${withAct} with another thing to do, worst ${worstN} ${worstAt}`);
     }
 
-    // ---- fetch with Baxter: two buttons at one spot (Fetch + Pet), a real tap, a real flick
+    // ---- fetch with Baxter: Car + Fetch only (Pet is not offered beside another thing to do), a real tap, a real flick
     const fs0 = p.spots.fetchStand;
     await page.evaluate(([x, z]) => __town.parkPut(x + 0.2, z - 0.1, Math.PI), [fs0.x, fs0.z]);
-    p = await until(page, (q) => q.near.includes('fetch') && q.near.includes('pet'), 5);
-    await tick(page, 0.3);
+    p = await until(page, (q) => q.near.includes('fetch'), 5);
+    await tick(page, 3);   // standing still long enough for Pet to show, if it were allowed to
     p = await pk(page);
     await shot(page, `two-buttons-${name}`);
     const b2 = await buttonsOk(page, `(p) fetch spot ${name}`);
     const bigEnough = p.buttons.every((b) => b.h >= 56 && b.w >= 56);
-    check(`(p ${name}) at the ball: Fetch and Pet buttons (plus Car), 56 px+, reachable in the thumb zone, 12 px apart`, p.buttons.length === 2 && p.near[0] === 'fetch' && b2.problems.length === 0 && bigEnough && b2.names.includes('action'),
+    check(`(p ${name}) at the ball: Fetch alone beside Car (no Pet), 56 px+, reachable in the thumb zone, 12 px apart`, p.buttons.length === 1 && p.near.length === 1 && p.near[0] === 'fetch' && !p.near.includes('pet') && b2.n === 2 && b2.problems.length === 0 && bigEnough && b2.names.includes('action'),
       `near ${p.near}, buttons ${JSON.stringify(p.buttons.map((b) => [b.name, Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h)]))} ${b2.problems.join('; ')}`);
     await tapButton(page, lay, 'fetch');
     p = await until(page, (q) => q.activity?.phase === 'ready', 6);
@@ -728,6 +757,185 @@ if (only.includes('p')) {
     check(`(p ${name}) no console errors`, errs.length === 0, errs.slice(0, 3).join(' | '));
     await page.close();
   }
+}
+
+// ------------------------------------------------------------------ (x) Christmas: presents and the tree lights
+if (only.includes('x')) {
+  const { page, log } = await open(withArt);
+  const lay = await layout(page);
+  const touchTap = async (x, y) => { const c = toClient(lay, x, y); await page.touchscreen.tap(c.x, c.y); await page.waitForTimeout(30); };
+  const xm = () => page.evaluate(() => __town.xmas());
+  const pk = () => page.evaluate(() => __town.park());
+  const inThumb = (b) => b.y + b.h / 2 > lay.thumbZone.y;
+  const thumbN = async () => (await page.evaluate(() => __town.buttons())).filter(inThumb).length;
+  const starPickups = async () => (await page.evaluate(() => __town.data().pickupsUsed)).filter((q) => q.got && q.kind !== 'squishy').length;
+  const pend = async () => (await xm()).pending;
+  const pickups0 = await starPickups(), pend0 = await pend();
+  const bad = [];
+  let maxThumb = 0;
+
+  // ---- the stand and the sack
+  let x = await xm();
+  const near = [x.stand.x + 0.5, x.stand.z + 2.2];
+  check('(x) a present stand with a ring is near home / the square, nothing picked up yet, no chip',
+    x.state === 'idle' && x.standRing && Math.hypot(x.stand.x + 14, x.stand.z + 4.6) < 12 && !x.sack && x.ui.chipText === null && x.allStops.length >= 5,
+    `state ${x.state}, stand ${JSON.stringify(x.stand)}, stops ${x.allStops.map((q) => q.id)}`);
+  await page.evaluate(([a, b]) => __town.teleport(a, b, 0), near);
+  await tick(page, 1);
+  x = await xm();
+  const act = await page.evaluate(() => __town.actionAt());
+  const btns0 = await page.evaluate(() => __town.buttons());
+  const pickBtn = btns0.find((b) => b.name === 'action');
+  await shot(page, 'present-stand');
+  const r0 = await assertReachable(page, btns0.filter((b) => !b.play), '(x) stand', { button: true, throws: false, el: '.pl-town' });
+  check('(x) near the stand the "Presents" button shows (reachable, 56 px+, at most two buttons in the thumb zone)', x.offered && !!pickBtn && r0.ok && (await thumbN()) <= 2,
+    `offered ${x.offered}, buttons ${btns0.map((b) => b.name)} ${r0.problems.join('; ')}`);
+  await touchTap(act.x, act.y);
+  await tick(page, 0.8);
+  x = await xm();
+  check('(x) a real tap on it loads the sack: three rings, sack on the car, chip "0/3", the button goes',
+    x.state === 'carrying' && x.stops.length === 3 && x.stops.every((q) => q.ring && !q.delivered) && x.sack && /0\s*\/\s*3/.test(x.ui.chipText ?? '') && !x.offered,
+    `state ${x.state}, chip ${x.ui.chipText}, stops ${JSON.stringify(x.stops.map((q) => q.id))}`);
+  const chip = x.ui.chip, hud = await page.evaluate(() => [...document.querySelectorAll('#game .pill, #game .hud .counters > *')].filter((e) => e.offsetParent).map((e) => {
+    const b = e.getBoundingClientRect(), c = document.getElementById('game').getBoundingClientRect();
+    return { x: b.left - c.left, y: b.top - c.top, w: b.width, h: b.height };
+  }));
+  check('(x) the "0/3" counter chip sits in the top band, in the column, clear of the HUD pills',
+    chip && chip.y >= 0 && chip.y + chip.h <= lay.playRect.y + 6 && chip.x >= 0 && chip.x + chip.w <= lay.column.w && !hud.some((h) => overlap(h, chip)),
+    `chip ${JSON.stringify(chip)}, playRect ${JSON.stringify(lay.playRect)}`);
+
+  // ---- three deliveries, each by driving into the ring
+  const places = x.stops.map((q) => q.id);
+  let gotThanks = 0, hopShot = false, thanksShot = false, hopSeen = 0, sparkSeen = 0;
+  for (let i = 0; i < 3; i++) {
+    x = await xm();
+    const st = x.stops.find((q) => !q.delivered);
+    await page.evaluate(([a, b]) => __town.teleport(a, b, 0), [st.x, st.z]);
+    let q = x;
+    for (let t = 0; t < 14; t += 0.1) {
+      await tick(page, 0.1);
+      q = await xm();
+      maxThumb = Math.max(maxThumb, await thumbN());
+      if (q.phase === 'hop') { hopSeen++; if (!hopShot && i === 0) { hopShot = true; await shot(page, 'present-hop'); } }
+      if (q.ui.bubbleText === 'Thank you, Arianna!') {
+        gotThanks++;
+        if (!thanksShot) { thanksShot = true; await shot(page, 'present-thanks'); }
+        if (!rectIn(q.ui.bubble, { x: 0, y: 0, w: lay.column.w, h: lay.column.h })) bad.push(`bubble off screen ${JSON.stringify(q.ui.bubble)}`);
+      }
+      if (q.delivered === i + 1 && (q.phase === null || q.phase === 'card')) break;
+    }
+    const ok = q.delivered === i + 1 && q.landed.includes(st.id);
+    if (!ok) bad.push(`stop ${i} (${st.id}): delivered ${q.delivered}, landed ${q.landed}, phase ${q.phase}`);
+    if (i < 2) {
+      await tick(page, 0.5);
+      q = await xm();
+      if (new RegExp(`${q.delivered}\\s*/\\s*3`).test(q.ui.chipText ?? '') === false) bad.push(`chip ${q.ui.chipText} after ${q.delivered}`);
+    }
+  }
+  x = await xm();
+  check('(x) driving into each of the three rings stops the car, the present hops to the doorstep, "Thank you, Arianna!" on screen, chip counts up',
+    bad.length === 0 && hopSeen > 3 && gotThanks >= 3 && x.delivered === 3 && x.landed.length === 3, `${bad.join('; ')} hop frames ${hopSeen}, thanks frames ${gotThanks}, landed ${x.landed}, places ${places}`);
+  check('(x) while the job runs there are never more than two buttons in the thumb zone', maxThumb <= 2, `max ${maxThumb}`);
+
+  // ---- finish card, +2 stars, back to driving
+  for (let t = 0; t < 6 && !x.cardShown; t += 0.2) { await tick(page, 0.2); x = await xm(); }
+  await tick(page, 0.6);
+  x = await xm();
+  await shot(page, 'present-card');
+  const okBtn = x.ui.ok;
+  const cardOk = x.cardShown && okBtn && inThumb(okBtn) && Math.min(okBtn.w, okBtn.h) >= 56 && rectIn(okBtn, { x: 0, y: 0, w: lay.column.w, h: lay.column.h });
+  const gainedStars = (await pend()) - pend0 - ((await starPickups()) - pickups0);
+  check('(x) after the third present a finish card shows with a big "Hooray!" button in the thumb zone, and the job gave +2 stars (waiting to count at home)', cardOk && gainedStars === 2,
+    `card ${x.cardShown}, ok ${JSON.stringify(okBtn)}, stars +${gainedStars}`);
+  await touchTap(okBtn.x + okBtn.w / 2, okBtn.y + okBtn.h / 2);
+  await tick(page, 0.8);
+  x = await xm();
+  let s = await st(page);
+  check('(x) a real tap on "Hooray!" closes the card and she drives again; the job is done for the day', !x.cardShown && x.state === 'done' && s.mode === 'drive' && x.ui.chipText === null && !x.sack, `state ${x.state}, mode ${s.mode}, chip ${x.ui.chipText}`);
+  await page.evaluate(([a, b]) => __town.teleport(a, b, 0), near);
+  await tick(page, 1.5);
+  x = await xm();
+  const again = (await page.evaluate(() => __town.buttons())).some((b) => b.name === 'action');
+  check('(x) the sack is not offered again the same day (no button at the stand)', !x.offered && !again && x.state === 'done', `offered ${x.offered}, action button ${again}`);
+  const d2 = await page.evaluate(() => __town.xmasNextDay());
+  await tick(page, 1.5);
+  x = await xm();
+  check('(x) a new game day offers the presents again', d2.state === 'idle' && x.offered, `state ${d2.state}, offered ${x.offered}`);
+
+  // ---- the town tree lights, on foot in the park
+  await page.evaluate(() => { const p = __town.data().places.find((q) => q.id === 'park'); __town.teleport(p.park[0], p.park[1] + 3, 0); });
+  await tick(page, 0.3);
+  await page.evaluate(() => { const p = __town.data().places.find((q) => q.id === 'park'); __town.teleport(p.park[0], p.park[1], 0); });
+  await tick(page, 4);
+  let p = null;
+  for (let i = 0; i < 80; i++) {
+    p = await pk();
+    if (p && p.loaded.length === 3 && p.ready.props) break;
+    await page.waitForTimeout(100);
+    await tick(page, 0.1);
+  }
+  x = await xm();
+  const stand = x.tree.stand;
+  await page.evaluate(([a, b]) => __town.parkPut(a, b, Math.PI), [stand.x, stand.z]);
+  await tick(page, 2.5);
+  p = await pk();
+  const lightsBtn = p.buttons.find((b) => b.name === 'lights');
+  const bn = await page.evaluate(() => __town.buttons());
+  check('(x) by the park tree the "Lights" button shows (Car + Lights, nothing else); the tree is not lit yet',
+    !!lightsBtn && p.near.length === 1 && p.near[0] === 'lights' && bn.filter(inThumb).length <= 2 && x.tree && !x.tree.lit, `near ${p.near}, buttons ${p.buttons.map((b) => b.name)}, tree ${JSON.stringify(x.tree && { lit: x.tree.lit, bulbs: x.tree.bulbs })}`);
+  await shot(page, 'tree-button');
+  const starsBefore = (await pend()), pickBefore = await starPickups();
+  await touchTap(lightsBtn.x + lightsBtn.w / 2, lightsBtn.y + lightsBtn.h / 2);
+  for (let t = 0; t < 6; t += 0.2) { await tick(page, 0.2); p = await pk(); if (p.activity?.ready) break; }
+  await tick(page, 2.5);   // the camera eases out to the bulbs
+  p = await pk();
+  const bulbsOf = (q) => q.activity.bulbs;
+  let bulbs = bulbsOf(p);
+  const rr = await assertReachable(page, bulbs.map((b) => ({ name: 'bulb' + b.i, x: b.x, y: b.y, w: b.w, h: b.h })), '(x) bulbs', { throws: false });
+  check('(x) the Lights game starts from its button: five big bulbs, all inside the play rect, 56 px+, not covered by buttons or pills, she stays 60 px+ (the camera backs off for the big tree)', p.activity?.id === 'lights' && bulbs.length === 5 && rr.ok && p.her.px >= 60,
+    `${bulbs.map((b) => `${Math.round(b.cx)},${Math.round(b.cy)}`).join(' ')} ${rr.problems.join('; ')}, her ${p.her.px}`);
+  await shot(page, 'tree-bulbs');
+  // real taps, one bulb at a time, in any order: the pulsing one first, then the rest
+  let lit = 0, pulseOk = true;
+  for (let n = 0; n < 5; n++) {
+    p = await pk();
+    bulbs = bulbsOf(p);
+    const pulsing = bulbs.find((b) => b.pulsing && !b.on);
+    if (!pulsing) pulseOk = false;
+    const target = pulsing ?? bulbs.find((b) => !b.on);
+    await touchTap(target.cx, target.cy);
+    await tick(page, 0.45);
+    p = await pk();
+    if (p.activity?.lit > lit) lit = p.activity.lit;
+    if (n === 2) await shot(page, 'tree-mid');
+    if (n === 4) break;
+  }
+  await tick(page, 0.7);
+  p = await pk();
+  const celebrating = p.activity?.celebrating;
+  await shot(page, 'tree-lit');
+  for (let t = 0; t < 6 && p.activity; t += 0.2) { await tick(page, 0.2); p = await pk(); }
+  x = await xm();
+  s = await st(page);
+  const gained = (await pend()) - starsBefore - ((await starPickups()) - pickBefore);
+  check('(x) real taps light the five bulbs one by one (the pulsing one first); all on: the tree twinkles and lights stay on, +1 star', lit === 5 && pulseOk && celebrating && x.tree.lit && x.tree.bulbs === 5 && gained === 1,
+    `lit ${lit}, pulse ${pulseOk}, celebrating ${celebrating}, tree ${JSON.stringify(x.tree && { lit: x.tree.lit, bulbs: x.tree.bulbs })}, stars +${gained}`);
+  await tick(page, 3.5);
+  await shot(page, 'tree-stays-lit');
+  p = await pk();
+  const offerAgain = p.near.includes('lights');
+  // leave and come back: still lit, no second star
+  await page.evaluate(([a, b]) => __town.parkPut(a, b + 3, Math.PI), [stand.x, stand.z]);
+  await tick(page, 1);
+  await page.evaluate(([a, b]) => __town.parkPut(a, b, Math.PI), [stand.x, stand.z]);
+  await tick(page, 1.5);
+  p = await pk();
+  x = await xm();
+  check('(x) the tree stays lit for the rest of the day: no "Lights" button again, no second star', !offerAgain && !p.near.includes('lights') && x.tree.lit && (await pend()) - starsBefore - ((await starPickups()) - pickBefore) === 1,
+    `near ${p.near}, lit ${x.tree.lit}`);
+  const errs = errorsOf(log);
+  check('(x) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
+  await page.close();
 }
 
 await browser.close();

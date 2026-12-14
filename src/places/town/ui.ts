@@ -17,6 +17,8 @@ export class TownUi {
   private whereBtn: HTMLButtonElement;
   private horn: HTMLButtonElement;
   private action: HTMLButtonElement;
+  private driveOn = false;
+  private hornOff = false;
   /** id of the big action button ('goin', 'backcar') or null when hidden */
   actionId: string | null = null;
   private handlers: { pick?: (id: CarId) => void; where?: (id: string | null) => void; horn?: () => void; action?: (id: string) => void } = {};
@@ -101,12 +103,19 @@ export class TownUi {
 
   /** Driving controls on (horn, where-to button) or off (picker open, out of the car). */
   setDriving(on: boolean) {
-    this.horn.hidden = !on;
+    this.driveOn = on;
+    this.horn.hidden = !on || this.hornOff;
     this.whereBtn.hidden = !on;
     if (!on) this.openWhere(false);
   }
   get driving() {
-    return !this.horn.hidden;
+    return this.driveOn;
+  }
+
+  /** The horn gives way while the big button is up in its place (two buttons at most in the thumb zone). */
+  hideHorn(off: boolean) {
+    this.hornOff = off;
+    this.horn.hidden = !this.driveOn || off;
   }
 
   /** The big button (the HUD's own one is hidden while a place is open). */

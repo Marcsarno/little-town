@@ -58,15 +58,15 @@
   OK   her_start     ( 2.50,  7.80) nearest 1.20 m (fence_near)
   OK   her walk door (5.6, 7.3) -> (2.5, 7.8) -> player_spot: nearest 0.50 m (club_props)
 == south of the near fence (z > 9.25, |x| < 6.5, the bottom of the phone): nothing over 0.4 m
-  OK   tallest there: {'club_props': 0.344}
+  OK   tallest there: {'bushes': 0.317, 'club_props': 0.335}
 == scoreboard
   OK   scoreboard_face one quad 3.0 x 1.4 facing +Z at (0.00, 2.00, -9.790), uv [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)], material scoreboard_face
   scoreboard frame x -1.70..1.70, y 1.07..2.90
 == the exported GLB (re-imported)
   OK   every required name survives export, missing: -
-  OK   size 3038188 bytes (< 3 MB)
+  OK   size 2680364 bytes (< 3 MB = 3,000,000 bytes)
   OK   31 draw calls (< 40)
-  OK   86171 triangles (about 60-120k)
+  OK   80721 triangles (about 60-120k)
   OK   scoreboard_face: 4 vertices, child of scoreboard
   26 meshes, materials ['glass', 'glow_blue', 'glow_green', 'glow_red', 'glow_warm', 'scoreboard_face', 'vc']
 ALL CHECKS PASS

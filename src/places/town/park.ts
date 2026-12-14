@@ -898,7 +898,7 @@ export class Park {
     }
     const M = 30;
     const fit = Math.min((play.h - 2 * M) / (k * Math.max(0.5, s1 - s0)), (W - 2 * M) / (k * Math.max(0.5, x1 - x0))) * 0.94;
-    const zoom = THREE.MathUtils.clamp(fit, zMin, zFree);
+    const zoom = THREE.MathUtils.clamp(fit, zMin * (this.toy?.herScale ?? 1), zFree);
     const px = k * zoom;
     const spotY = play.y + play.h * SPOT_FOOT;
     const sc = (s0 + s1) / 2;

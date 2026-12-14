@@ -55,6 +55,8 @@ export interface Toy {
   readonly ownsDog: boolean;
   /** Her stick is scaled down to this (Harper's turn to chase). */
   stickScale?: number;
+  /** The camera may zoom out until she is this share of her usual least height (a big thing, the tree). */
+  readonly herScale?: number;
   /** Walking farther than this from anchor() ends it. */
   readonly leave: number;
   finished: boolean;

@@ -492,9 +492,12 @@ export class ShopScene implements GameScene {
     const mRight = w / 2 + 1.55 * this.ms * k * zf;
     const space = w - mRight - 8;
     this.pippa.setMinBubbleY(shelfTop + shelfH + 6);
-    if (space >= 56) {
+    const floorY = bottomPx - 8 * f;
+    const headRoom = floorY - (shelfTop + shelfH + 4);   // she never reaches up into the shelf (a short column: she is smaller, or not there)
+    const pippaPx = Math.min(180 * f, space * 2, headRoom);
+    if (space >= 56 && pippaPx >= 96) {
       const counterW = Math.min(space - 14, 110 * f + 10);
-      this.pippa.layout({ cx: mRight + 6 + 4 + counterW / 2, floorY: bottomPx - 8 * f, heightPx: Math.min(180 * f, space * 2), counterW }, (x, y, z) => new THREE.Vector3(this.wx(x, z), this.wy(y, z), z));
+      this.pippa.layout({ cx: mRight + 6 + 4 + counterW / 2, floorY, heightPx: pippaPx, counterW }, (x, y, z) => new THREE.Vector3(this.wx(x, z), this.wy(y, z), z));
       this.pippa.group.visible = true;
     } else this.pippa.group.visible = false;
 

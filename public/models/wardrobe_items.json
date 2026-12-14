@@ -1,0 +1,140 @@
+{
+ "version": 1,
+ "note": "Wardrobe accessories (blender/props/wardrobe/build.py). Each object is modelled in Arianna's model space: attach it to `socket` with the inverse of that socket's rest matrix (relative to her model root).",
+ "sockets_rest": {
+  "socket_head": [
+   0.0,
+   -0.01,
+   1.195
+  ],
+  "socket_back": [
+   0.0,
+   0.1,
+   0.598
+  ],
+  "socket_hand_R": [
+   -0.264,
+   0.045,
+   0.434
+  ]
+ },
+ "items": [
+  {
+   "id": "head_bow",
+   "node": "head_bow",
+   "tab": "head",
+   "socket": "socket_head",
+   "stars": 0,
+   "label": "Hair bow",
+   "icon": "🎀"
+  },
+  {
+   "id": "head_santa",
+   "node": "head_santa",
+   "tab": "head",
+   "socket": "socket_head",
+   "stars": 0,
+   "label": "Santa hat",
+   "icon": "🎅"
+  },
+  {
+   "id": "head_cat_ears",
+   "node": "head_cat_ears",
+   "tab": "head",
+   "socket": "socket_head",
+   "stars": 2,
+   "label": "Cat ears",
+   "icon": "🐱"
+  },
+  {
+   "id": "head_antlers",
+   "node": "head_antlers",
+   "tab": "head",
+   "socket": "socket_head",
+   "stars": 6,
+   "label": "Reindeer antlers",
+   "icon": "🦌"
+  },
+  {
+   "id": "head_tiara",
+   "node": "head_tiara",
+   "tab": "head",
+   "socket": "socket_head",
+   "stars": 10,
+   "label": "Tiara",
+   "icon": "👑"
+  },
+  {
+   "id": "head_flowers",
+   "node": "head_flowers",
+   "tab": "head",
+   "socket": "socket_head",
+   "stars": 22,
+   "label": "Flower crown",
+   "icon": "🌸"
+  },
+  {
+   "id": "head_sun_hat",
+   "node": "head_sun_hat",
+   "tab": "head",
+   "socket": "socket_head",
+   "stars": 34,
+   "label": "Sun hat",
+   "icon": "👒"
+  },
+  {
+   "id": "head_cap",
+   "node": "head_cap",
+   "tab": "head",
+   "socket": "socket_head",
+   "stars": 46,
+   "label": "Cap",
+   "icon": "🧢"
+  },
+  {
+   "id": "back_pack",
+   "node": "back_pack",
+   "tab": "extra",
+   "socket": "socket_back",
+   "stars": 0,
+   "label": "Backpack",
+   "icon": "🎒"
+  },
+  {
+   "id": "back_scarf",
+   "node": "back_scarf",
+   "tab": "extra",
+   "socket": "socket_back",
+   "stars": 18,
+   "label": "Scarf",
+   "icon": "🧣"
+  },
+  {
+   "id": "back_cape",
+   "node": "back_cape",
+   "tab": "extra",
+   "socket": "socket_back",
+   "stars": 30,
+   "label": "Cape",
+   "icon": "🦸"
+  },
+  {
+   "id": "back_wings",
+   "node": "back_wings",
+   "tab": "extra",
+   "socket": "socket_back",
+   "stars": 42,
+   "label": "Fairy wings",
+   "icon": "🧚"
+  },
+  {
+   "id": "hand_wand",
+   "node": "hand_wand",
+   "tab": "extra",
+   "socket": "socket_hand_R",
+   "stars": 8,
+   "label": "Star wand",
+   "icon": "🪄"
+  }
+ ]
+}

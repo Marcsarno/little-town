@@ -27,19 +27,23 @@ export interface TreeSpec {
 }
 
 /** blender/town/block_ne.py: xmas_tree(7.5) on the plaza. */
-export const REAL_TREE: TreeSpec = { x: 12.5, z: -17, R0: 2.3, y0: 0.9, span: 5.9, top: 7.5, collider: 2.6, bulbR: 0.3 };
+export const REAL_TREE: TreeSpec = { x: 12.5, z: -17, R0: 2.3, y0: 0.9, span: 5.9, top: 7.5, collider: 2.6, bulbR: 0.34 };
 /** greybox.ts christmasTree(): at the north-east corner of the green. */
 export function greyTree(area: [number, number, number, number]): TreeSpec {
-  return { x: area[2] - 4, z: area[3] - 7.5, R0: 1.8, y0: 1.0, span: 4.6, top: 5.8, collider: 1.4, bulbR: 0.27 };
+  return { x: area[2] - 4, z: area[3] - 7.5, R0: 1.8, y0: 1.0, span: 4.6, top: 5.8, collider: 1.4, bulbR: 0.28 };
 }
 
-/** The five big bulbs: how far up the lights' span, and the angle round the tree (0 = facing the camera, + east). */
+/**
+ * The five big bulbs, low on the front of the tree so she, the bulbs and their room fit the play rect at once
+ * (a zig-zag up the lower tiers): f = how far up the lights' span, u = sideways as a share of the lowest tier's
+ * radius (+ east). Each one sits on the tree's surface at that height, facing the camera.
+ */
 const BULBS = [
-  { f: 0.14, a: -0.5, color: 0xff4d5e },
-  { f: 0.3, a: 0.42, color: 0xffc83d },
-  { f: 0.47, a: -0.34, color: 0x4db8ff },
-  { f: 0.63, a: 0.26, color: 0x5bd66a },
-  { f: 0.79, a: -0.05, color: 0xff7ad9 },
+  { f: 0.076, u: -0.46, color: 0xff4d5e },
+  { f: 0.144, u: 0.43, color: 0xffc83d },
+  { f: 0.263, u: -0.26, color: 0x4db8ff },
+  { f: 0.33, u: 0.24, color: 0x5bd66a },
+  { f: 0.44, u: 0, color: 0xff7ad9 },
 ];
 const TWINKLE_COLORS = [0xff4d5e, 0xffe27a, 0x4db8ff, 0x7be08a, 0xff9be8].map((c) => new THREE.Color(c));
 const TWINKLES = 84;
@@ -67,14 +71,13 @@ export class TreeLights {
   private topGlow: THREE.Sprite;
   private glowTex: THREE.Texture;
   private time = 0;
-  private current = 0;
   private lastLit = false;
   private bits: { dispose(): void }[] = [];
   /** The star for today was given in this visit (tests). */
   starGiven = false;
 
   constructor(private scene: THREE.Scene, readonly spec: TreeSpec, private opts: TreeOpts) {
-    this.stand = { x: spec.x, z: spec.z + spec.collider + 0.5, yaw: Math.PI };
+    this.stand = { x: spec.x, z: spec.z + spec.collider + 0.4, yaw: Math.PI };
     this.glowTex = starTexture();
     this.bits.push(this.glowTex);
     const R = (y: number) => this.surface(y);
@@ -83,9 +86,9 @@ export class TreeLights {
     const capMat = new THREE.MeshStandardMaterial({ color: 0xffd34d, roughness: 0.3, metalness: 0.5 });
     this.bits.push(glassGeo, capGeo, capMat);
     BULBS.forEach((b) => {
-      const y = spec.y0 + b.f * spec.span;
-      const r = R(y) + spec.bulbR * 0.4;
-      const pos = V(spec.x + Math.sin(b.a) * r, y, spec.z + Math.cos(b.a) * r);
+      const y = spec.y0 + b.f * spec.span, x = b.u * spec.R0;
+      const depth = Math.sqrt(Math.max(0.05, R(y) ** 2 - x * x)) + spec.bulbR * 0.3;
+      const pos = V(spec.x + x, y, spec.z + depth);
       const color = new THREE.Color(b.color);
       const mat = new THREE.MeshStandardMaterial({ color: 0xd9d4e6, roughness: 0.15, metalness: 0.1, emissive: color, emissiveIntensity: 0, transparent: true, opacity: 0.95 });
       const glass = new THREE.Mesh(glassGeo, mat);
@@ -251,6 +254,8 @@ export class Lights implements Toy {
   readonly swipes = false;
   readonly ownsDog = false;
   readonly leave = 3.2;
+  /** The camera may zoom out until she is only this share of her usual least height (the tree is big). */
+  readonly herScale = 0.7;
   finished = false;
   private t = 0;
   private ready = false;
