@@ -1,11 +1,17 @@
-// Contact sheets of pack clips, drawn by the game itself (three.js, the game's light and skinning,
-// the runtime retargeting of src/game/clip-pack.ts) in the clip viewer place.
+// Contact sheets of pack clips, drawn by the game itself (three.js, the game's light and skinning, the
+// run-time fitting of src/game/clip-pack.ts, played through Actor) on ANY person model: the gi kids and
+// the coach too, and both people of a pair clip placed as the gym places them.
 //
-//   node blender/people/anim/sheet.mjs --url http://127.0.0.1:5199/ | --dist DIR
-//        [--clips a,b,...] [--people arianna,dad] [--views side,q] [--n 10] [--out art/review/anim]
-//        [--game a,b,...]   (also a game-camera strip of these clips on Arianna: art/review/anim/game_<clip>.png)
+//   node blender/people/anim/sheet.mjs --dist DIR | --url http://127.0.0.1:5199/
+//        [--clips a,b,...|all] [--people arianna_gi,sam_gi,coach_dojo] [--views front,side,dojo] [--n 10]
+//        [--out art/review/anim] [--partner maya_gi] [--tile 300] [--suffix _after] [--per-person]
 //
-// One PNG per clip: rows = person x view, columns = n frames over the clip (event frames marked).
+// One PNG per clip: rows = person x view, columns = n frames spread evenly over the whole clip (the json's
+// event times replace the nearest frame and are named). Views: front, side (her left side), back, q
+// (three-quarter), dojo (the gym's warm-up camera: 44 degrees off her front, 26 degrees up), top.
+// A pair clip (json `pair`) shows the person with a partner (--partner, default the same model) doing the
+// partner clip. --per-person writes <clip>_<person>.png instead of one sheet with every person.
+// Needs a build opened with ?audit=1 (window.__pack) and the clip viewer place.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -21,84 +27,138 @@ const { serveDist, GL_ARGS } = await import(path.join(ROOT, 'tools', 'lib.mjs'))
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const out = path.resolve(opt('--out', path.join(ROOT, 'art', 'review', 'anim')));
-const people = opt('--people', 'arianna,dad').split(',');
-const views = opt('--views', 'side,q').split(',');
+const people = opt('--people', 'arianna_gi,sam_gi,coach_dojo').split(',');
+const views = opt('--views', 'front,side,dojo').split(',');
 const n = Number(opt('--n', 10));
-const tmp = '/tmp/claude-0/s/015063221998/scratchpad/anim/frames';
+const tile = Number(opt('--tile', 300));
+const suffix = opt('--suffix', '');
+const partnerOpt = opt('--partner', null);
+const perPerson = args.includes('--per-person');
+const tmp = opt('--tmp', '/tmp/claude-0/s/015063221998/scratchpad/anim/frames');
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(tmp, { recursive: true });
 
 let url = opt('--url', null), srv = null;
 if (!url) { srv = await serveDist({ dir: opt('--dist', null) }); url = srv.url; }
 const browser = await chromium.launch({ args: GL_ARGS });
-const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+const page = await browser.newPage({ viewport: { width: tile, height: Math.round(tile * 2.2) }, deviceScaleFactor: 1 });
 page.on('pageerror', (e) => console.log('pageerror', e.message));
 page.on('console', (m) => { if (m.type() === 'error') console.log('console', m.text()); });
-await page.goto(url + '?place=clips&nosave=1&scale=1', { waitUntil: 'domcontentloaded' });
+await page.goto(url + '?place=clips&nosave=1&scale=1&audit=1', { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => window.__lt, null, { timeout: 120000 });
 await page.evaluate(() => window.__lt.ready);
 await page.evaluate(() => { __lt.setManual(true); __lt.press('play'); for (let i = 0; i < 40; i++) __lt.tick(1 / 30, false); });
-await page.waitForFunction(() => window.__clips, null, { timeout: 120000 });
-// hide the DOM so only the 3D view is in the picture
-await page.addStyleTag({ content: '.pl-clips, .hud { display: none !important; }' });
-const list = await page.evaluate(() => __clips.list());
-const clips = opt('--clips', 'all') === 'all' ? list.pack : opt('--clips').split(',');
-const lay = await page.evaluate(() => __lt.layout());
-const pr = lay.playRect;
+await page.waitForFunction(() => window.__clips && window.__pack, null, { timeout: 120000 });
+// only the 3D view is in the picture; the viewer's own person steps aside
+await page.addStyleTag({ content: '.pl-clips, .hud, .sound-toggle { display: none !important; }' });
+const info = await page.evaluate(async () => (await __pack.load()).json.clips);
+const clips = opt('--clips', 'all') === 'all' ? Object.keys(info) : opt('--clips').split(',');
 
-async function frame(person, clip, t, view, file, clipRect = pr) {
-  await page.evaluate(([p, c, t, v]) => __clips.pose(p, c, t, v), [person, clip, t, view]);
-  await page.screenshot({ path: file, clip: { x: lay.column.x + clipRect.x, y: lay.column.y + clipRect.y, width: clipRect.w, height: clipRect.h } });
+/** In the page: pose `model` (and a partner) at time t of a clip, frame the whole clip for a view, draw. */
+async function draw([model, partner, clip, t, view, first]) {
+  const P = window.__pack, T = P.THREE, sc = window.__clips.scene;
+  const S = (window.__sheet ??= { actors: {}, frames: {} });
+  const get = async (m, slot) => (S.actors[m + slot] ??= await P.actor(m));
+  const a = await get(model, 'a');
+  const inf = P.info(clip);
+  const b = inf.pair ? await get(partner ?? model, 'b') : null;
+  sc.paused = true;
+  for (const o of [...sc.scene.children]) if (o.name?.startsWith('actor_')) o.removeFromParent();
+  sc.scene.add(a.object);
+  a.object.position.set(0, 0, 0);
+  a.yaw = 0;
+  let bc = null;
+  if (b) {
+    // as the gym places a pair (src/places/dojo/scene.ts pairSpots): the two fitted offsets averaged
+    bc = inf.pair.partner;
+    const oa = P.fit(a, clip).offset, ob = P.fit(b, bc).offset;
+    const off = oa.clone().setLength((oa.length() + ob.length()) / 2);
+    a.object.position.copy(off).multiplyScalar(-0.5);
+    b.object.position.copy(off).multiplyScalar(0.5);
+    b.yaw = inf.pair.yaw;
+    sc.scene.add(b.object);
+  }
+  const pose = (tt) => {
+    for (const [x, c] of [[a, clip], [b, bc]]) {
+      if (!x) continue;
+      x.play('idle', 1, 0); x.play(c, 1, 0); x.update(Math.min(tt, inf.length - 1e-4)); x.object.updateMatrixWorld(true);
+    }
+  };
+  const DIR = {
+    front: [0, 0.14, 1], side: [1, 0.14, 0], back: [0, 0.14, -1], q: [0.75, 0.14, 1], top: [0, 1, 0.001],
+    dojo: [Math.sin(0.77) * Math.cos(0.46), Math.sin(0.46), Math.cos(0.77) * Math.cos(0.46)],
+  };
+  const back = new T.Vector3(...DIR[view]).normalize();
+  const right = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), back).normalize();
+  const up = new T.Vector3().crossVectors(back, right).normalize();
+  const key = [model, partner, clip, view].join('|');
+  if (first || !S.frames[key]) {
+    // everything the clip reaches (all bones, 16 moments), padded for the head, hands and shoes
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    const v = new T.Vector3();
+    const h = a.sidecar.height ?? 1.2;
+    for (let i = 0; i <= 16; i++) {
+      pose((inf.length * i) / 16);
+      for (const x of [a, b]) x?.model.traverse((o) => {
+        if (!o.isBone) return;
+        o.getWorldPosition(v);
+        const pad = (o.name === 'head' ? 0.3 : 0.12) * h;
+        const px = v.dot(right), py = v.dot(up) + (o.name === 'head' ? 0.16 * h : 0);
+        x0 = Math.min(x0, px - pad); x1 = Math.max(x1, px + pad); y0 = Math.min(y0, py - pad); y1 = Math.max(y1, py + pad);
+      });
+    }
+    S.frames[key] = { x0, x1, y0, y1 };
+  }
+  const f = S.frames[key];
+  const cam = sc.camera;
+  const st = sc.ctx.stage;
+  cam.clearViewOffset();
+  cam.fov = 24;
+  cam.aspect = st.width / st.height;
+  const half = Math.tan((cam.fov / 2) * Math.PI / 180);
+  // the clip's box must fit a square the width of the picture, in its middle
+  const size = Math.max(f.x1 - f.x0, f.y1 - f.y0) * 1.04;
+  const dist = size / (2 * half * cam.aspect);
+  const target = right.clone().multiplyScalar((f.x0 + f.x1) / 2).addScaledVector(up, (f.y0 + f.y1) / 2);
+  cam.position.copy(target).addScaledVector(back, dist);
+  cam.up.set(0, 1, 0);
+  cam.lookAt(target);
+  cam.updateProjectionMatrix();
+  pose(t);
+  st.render(sc.scene, cam);
+  return { w: st.width, h: st.height };
 }
 
 for (const clip of clips) {
-  const info = list.info[clip];
-  if (!info) { console.log('no clip', clip); continue; }
-  const dur = info.length;
-  const ts = [...Array(n).keys()].map((i) => (info.loop ? (dur * i) / n : (dur * i) / (n - 1)));
-  // put the events on the strip too (replacing the nearest frame)
+  const i = info[clip];
+  if (!i) { console.log('no clip', clip); continue; }
+  const dur = i.length;
+  const ts = [...Array(n).keys()].map((k) => (i.loop ? (dur * k) / n : (dur * k) / (n - 1)));
   const marks = {};
-  for (const [k, t] of Object.entries(info.events ?? {})) {
+  for (const [k, t] of Object.entries(i.events ?? {})) {
     let best = 0;
-    ts.forEach((x, i) => { if (Math.abs(x - t) < Math.abs(ts[best] - t)) best = i; });
+    ts.forEach((x, j) => { if (Math.abs(x - t) < Math.abs(ts[best] - t)) best = j; });
     ts[best] = t; marks[best] = k;
   }
-  const cells = [];
+  const rowsBy = {};
   for (const person of people) {
+    const cells = (rowsBy[person] = []);
     for (const view of views) {
       const row = [];
-      for (const [i, t] of ts.entries()) {
-        const f = `${tmp}/${clip}_${person}_${view}_${i}.png`;
-        await frame(person, clip, t, view, f);
-        row.push(`${t.toFixed(2)}s${marks[i] ? ' ' + marks[i] : ''}`, f);
+      for (const [j, t] of ts.entries()) {
+        const f = `${tmp}/${clip}_${person}_${view}_${j}.png`;
+        const size = await page.evaluate(draw, [person, partnerOpt, clip, t, view, j === 0]);
+        const col = await page.evaluate(() => { const r = __lt.layout().column; return { x: r.x, y: r.y }; });
+        await page.screenshot({ path: f, clip: { x: col.x, y: col.y + (size.h - size.w) / 2, width: size.w, height: size.w } });
+        row.push(`${t.toFixed(2)}s${marks[j] ? ' ' + marks[j] : ''}`, f);
       }
       cells.push(`${person} ${view}`, ...row);
     }
   }
-  const file = path.join(out, `${clip}.png`);
-  execFileSync('python3', [path.join(HERE, 'compose_sheet.py'), file, `${clip}  (${dur}s, ${info.loop ? 'loop' : 'once'})`, String(n), ...cells], { stdio: 'inherit' });
-}
-
-const game = opt('--game', '');
-if (game) {
-  for (const clip of game.split(',')) {
-    const info = list.info[clip];
-    const dur = info.length;
-    const ts = [...Array(6).keys()].map((i) => (dur * i) / (info.loop ? 6 : 5));
-    for (const t of Object.values(info.events ?? {})) ts[3] = t;
-    ts.sort((x, y) => x - y);
-    const cells = [];
-    // the game camera's picture, cropped round her (about 110 px tall, as in the house)
-    const box = { x: Math.round(pr.w / 2 - 95), y: Math.round(pr.y + pr.h / 2 - 110), w: 190, h: 190 };
-    const row = [];
-    for (const [i, t] of ts.entries()) {
-      const f = `${tmp}/game_${clip}_${i}.png`;
-      await frame('arianna', clip, t, 'game', f, box);
-      row.push(`${t.toFixed(2)}s`, f);
-    }
-    cells.push('game cam', ...row);
-    execFileSync('python3', [path.join(HERE, 'compose_sheet.py'), path.join(out, `game_${clip}.png`), `${clip} from the game camera (Arianna, about 110 px tall)`, '6', ...cells], { stdio: 'inherit' });
-  }
+  const title = `${clip}${suffix ? ' ' + suffix.replace(/^_/, '') : ''}  (${dur}s, ${i.loop ? 'loop' : 'once'}${i.pair ? ', with ' + i.pair.partner : ''})`;
+  const compose = (file, cells) => execFileSync('python3', [path.join(HERE, 'compose_sheet.py'), file, title, String(n), ...cells], { stdio: 'inherit' });
+  if (perPerson) for (const person of people) compose(path.join(out, `${clip}_${person}${suffix}.png`), rowsBy[person]);
+  else compose(path.join(out, `${clip}${suffix}.png`), people.flatMap((p) => rowsBy[p]));
 }
 await browser.close();
 srv?.close();

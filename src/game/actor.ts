@@ -35,6 +35,8 @@ export class Actor {
   private move: Move | null = null;
   /** Speed the actor is moving at (set by locomote). */
   speed = 0;
+  /** A clip that replaces walk, run and standing still while something is carried in both arms (quests: `carry`); null = the usual clips. */
+  carry: string | null = null;
   /** The head bone of a person, tipped chin-up a little so the face shows from the high camera. */
   private head: THREE.Object3D | null = null;
   private headRest = new THREE.Quaternion();
@@ -131,6 +133,11 @@ export class Actor {
     if (this.oneShot && speed < 0.05) return;
     if (this.oneShot) { this.oneShot.resolve(); this.oneShot = null; }
     const walk = this.clip('walk').speed ?? 1;
+    if (this.carry && this.anim.has(this.carry)) {
+      // carrying: the carry walk at the speed she moves, held still when she stops
+      this.play(this.carry, speed < 0.05 ? 0 : Math.min(MAX_RATE, Math.max(0.5, speed / walk)));
+      return;
+    }
     const run = this.clip('run').speed ?? walk * 2.2;
     if (speed < 0.05) this.play(this.restClip());
     else if (speed < (walk + run) / 2) this.play('walk', Math.min(MAX_RATE, Math.max(0.5, speed / walk)));

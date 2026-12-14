@@ -34,6 +34,8 @@ export interface PackClipInfo {
   ik?: { R?: 'chest' | 'hips' | 'root'; L?: 'chest' | 'hips' | 'root' };
   /** Lies or rolls on the floor (no chin-up tip, no foot-on-floor rule). */
   lying?: boolean;
+  /** Kneels or sits on the floor: like `lying`, this body's lowest point is put where the baked body's was. */
+  mat?: boolean;
   /** 'hip': root travel scales by hip height (lying clips); default: by leg length. */
   root?: 'L' | 'hip';
   /** false: the head stays as animated (Actor skips its chin-up tip). */
@@ -73,6 +75,8 @@ interface PackJson {
   height: number;
   /** Extremes of the reference person's shoes, metres from each ankle (glTF axes, rest pose). */
   foot?: { L: [number, number, number][]; R: [number, number, number][] };
+  /** Extremes of the reference person's body parts, metres from each bone's head (glTF axes, rest pose). */
+  body?: Record<string, [number, number, number][]>;
   clips: Record<string, PackClipInfo>;
 }
 
@@ -98,42 +102,50 @@ interface Rig {
   hipY: number;            // hips joint height
   height: number;
   foot: { L: THREE.Vector3[]; R: THREE.Vector3[] } | null;   // shoe extremes from each ankle, rest pose
+  body: (THREE.Vector3[] | null)[] | null;                   // the same for every bone's part of the skin
 }
 
-function makeRig(rest: THREE.Vector3[], height: number, foot: Rig['foot'] = null): Rig {
+function makeRig(rest: THREE.Vector3[], height: number, body: Rig['body'] = null): Rig {
   const off = rest.map((p, i) => (PARENT[i] < 0 ? p.clone() : p.clone().sub(rest[PARENT[i]])));
-  return { off, rest, L: rest[I('thighL')].y - rest[I('footL')].y, hipY: rest[I('hips')].y, height, foot };
+  const fL = body?.[I('footL')], fR = body?.[I('footR')];
+  return { off, rest, L: rest[I('thighL')].y - rest[I('footL')].y, hipY: rest[I('hips')].y, height, foot: fL && fR ? { L: fL, R: fR } : null, body };
 }
 
 const DIRS: THREE.Vector3[] = [];
 for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) DIRS.push(new THREE.Vector3(x, y, z).normalize());
 
-/** The shoes' extreme points (26 directions) from each ankle, in the skin's bind pose. */
-function footOfSkin(model: THREE.Object3D): Rig['foot'] {
-  const out: { L: THREE.Vector3[]; R: THREE.Vector3[] } = { L: [], R: [] };
-  for (const s of ['L', 'R'] as const) {
-    const best = DIRS.map(() => ({ d: -Infinity, p: null as THREE.Vector3 | null }));
-    model.traverse((o) => {
-      const m = o as THREE.SkinnedMesh;
-      if (!m.isSkinnedMesh) return;
-      const sk = m.skeleton;
-      const bi = sk.bones.findIndex((b) => b.name === 'foot' + s);
-      if (bi < 0) return;
-      const ank = new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[bi].clone().invert());
-      const pos = m.geometry.getAttribute('position'), si = m.geometry.getAttribute('skinIndex'), sw = m.geometry.getAttribute('skinWeight');
-      if (!pos || !si || !sw) return;
-      const v = new THREE.Vector3();
-      for (let i = 0; i < pos.count; i++) {
+/**
+ * Each bone's part of the skin (vertices it holds by half or more): its extreme points in 26 directions
+ * from the bone's head, in the bind pose. The shoes are the foot bones' parts.
+ */
+function bodyOfSkin(model: THREE.Object3D): Rig['body'] {
+  const best = BONES.map(() => DIRS.map(() => ({ d: -Infinity, p: null as THREE.Vector3 | null })));
+  model.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh) return;
+    const sk = m.skeleton;
+    const pos = m.geometry.getAttribute('position'), si = m.geometry.getAttribute('skinIndex'), sw = m.geometry.getAttribute('skinWeight');
+    if (!pos || !si || !sw) return;
+    const head = sk.bones.map((_, i) => new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[i].clone().invert()));
+    const which = sk.bones.map((b) => IDX[b.name] ?? -1);
+    const v = new THREE.Vector3(), r = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(m.bindMatrix);
+      for (let c = 0; c < 4; c++) {
+        const bi = si.getComponent(i, c);
+        if (which[bi] < 0) continue;
         let w = 0;
-        for (let c = 0; c < 4; c++) if (si.getComponent(i, c) === bi) w += sw.getComponent(i, c);
+        for (let e = 0; e < 4; e++) if (si.getComponent(i, e) === bi) w += sw.getComponent(i, e);
         if (w < 0.5) continue;
-        v.fromBufferAttribute(pos, i).applyMatrix4(m.bindMatrix).sub(ank);
-        DIRS.forEach((d, j) => { const x = v.dot(d); if (x > best[j].d) best[j] = { d: x, p: v.clone() }; });
+        r.copy(v).sub(head[bi]);
+        const bb = best[which[bi]];
+        for (let j = 0; j < DIRS.length; j++) { const x = r.dot(DIRS[j]); if (x > bb[j].d) bb[j] = { d: x, p: r.clone() }; }
+        break;
       }
-    });
-    out[s] = best.filter((b) => b.p).map((b) => b.p!);
-  }
-  return out.L.length && out.R.length ? out : null;
+    }
+  });
+  const out = best.map((bb) => { const pts = bb.filter((e) => e.p).map((e) => e.p!); return pts.length ? pts : null; });
+  return out.some((p) => p) ? out : null;
 }
 
 /** Lowest point (y) of a shoe turned by q, relative to its ankle. */
@@ -167,7 +179,7 @@ function rigOfModel(model: THREE.Object3D, height: number): Rig | null {
     }
   }
   if (rest.some((v) => !v)) return null;
-  return makeRig(rest, height, s ? footOfSkin(model) : null);
+  return makeRig(rest, height, s ? bodyOfSkin(model) : null);
 }
 
 // ------------------------------------------------------------------------------------ the maths
@@ -201,6 +213,18 @@ function twoBone(S: THREE.Vector3, T: THREE.Vector3, l1: number, l2: number, pol
   return [mid, S.clone().addScaledVector(n, dist)] as const;
 }
 
+// the parts that may rest on the mat (shoes have their own rule)
+const MAT_PARTS = ['hips', 'spine', 'chest', 'head', 'upper_armL', 'forearmL', 'handL', 'upper_armR', 'forearmR', 'handR', 'thighL', 'shinL', 'thighR', 'shinR'].map(I);
+/** Height of the lowest point of the body (not the shoes) in a pose. */
+function bodyLow(rig: Rig, W: THREE.Quaternion[], Pw: THREE.Vector3[]) {
+  let low = Infinity;
+  for (const b of MAT_PARTS) {
+    const pts = rig.body![b];
+    if (pts) low = Math.min(low, Pw[b].y + footLow(pts, W[b]));
+  }
+  return low;
+}
+
 const UP = new THREE.Vector3(0, 1, 0);
 // The Blender pipeline's ponytail directions while lying (head frame, glTF axes; heroes/arianna.py LYING_HAIR)
 const LYING_HAIR = [new THREE.Vector3(0.8, -0.58, 0.12).normalize(), new THREE.Vector3(0.9, -0.35, 0.25).normalize()];
@@ -227,6 +251,7 @@ function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: R
   const k = dst.L / ref.L;
   const kRoot = info.root === 'hip' ? dst.hipY / ref.hipY : k;
   const kHand = dst.height / ref.height;
+  const onMat = !!(info.lying || info.mat) && !!ref.body && !!dst.body;
   const qOut = BONES.map(() => new Float32Array(n * 4));
   const rootOut = new Float32Array(n * 3);
   const headW: THREE.Quaternion[] = [];
@@ -264,7 +289,18 @@ function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: R
       for (const s of ['L', 'R'] as const) {
         const th = I('thigh' + s), sh = I('shin' + s), ft = I('foot' + s);
         const H = Pc[th];
-        const pole = Pr[sh].clone().sub(Pr[th]);
+        // The knee is a hinge: it keeps the axis it was baked with, so it folds the same (human) way
+        // wherever this body's hip ends up over the foot. A baked leg that is nearly straight has no
+        // axis to speak of: there the knee goes where the baked thigh pointed.
+        const tr = Pr[sh].clone().sub(Pr[th]), sr = Pr[ft].clone().sub(Pr[sh]);
+        const hinge = tr.clone().cross(sr);
+        const bent = hinge.length() / (tr.length() * sr.length() + 1e-9);
+        let pole = tr;
+        if (bent > 0.05) {
+          const hp = A[s].clone().sub(H).normalize().cross(hinge.normalize());
+          const wh = smooth(0.05, 0.3, bent);
+          if (hp.lengthSq() > 1e-6) pole = hp.normalize().multiplyScalar(wh).addScaledVector(tr.clone().normalize(), 1 - wh);
+        }
         const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(Wc[0]);
         const [K, A2] = twoBone(H, A[s], dst.off[sh].length(), dst.off[ft].length(), pole, fwd);
         const Wh = Wc[I('hips')];
@@ -276,13 +312,14 @@ function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: R
         qc[sh].copy(qsh);
         qc[ft].copy(tmpQ.copy(Wsh).invert().multiply(Wr[ft]));
         const kneeRef = Pr[sh].y;
-        if (!info.lying && kneeRef < 0.3 * ref.L) {
+        if (!onMat && kneeRef < 0.3 * ref.L) {
           const w = 1 - smooth(0.15 * ref.L, 0.3 * ref.L, kneeRef);
           need = Math.max(need, w * (kneeRef * k - K.y));
         }
       }
       return need;
     };
+    const solveLegs = () => {
     for (const s of ['L', 'R'] as const) {
       const ft = I('foot' + s);
       const footRestR = ref.rest[ft].clone().sub(ref.rest[0]).applyQuaternion(Wc[0]);
@@ -303,8 +340,10 @@ function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: R
       lift = legs();
     }
     fk(dst, qc, Tc, Wc, Pc);
+    };
 
     // ---- arms
+    const solveArms = () => {
     const chest = I('chest');
     const ikR = info.ik?.R, ikL = info.ik?.L;
     const targets: Partial<Record<'L' | 'R', THREE.Vector3>> = {};
@@ -346,7 +385,21 @@ function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: R
     for (const s of ['L', 'R'] as const) {
       const ua = I('upper_arm' + s), fa = I('forearm' + s), hd = I('hand' + s);
       const Wch = Wc[chest];
-      const T = targets[s];
+      let T = targets[s];
+      // a hand the clip has on the mat (posted behind her, slapping in a breakfall) stays on it
+      const hr = ref.body?.[hd], hc = dst.body?.[hd];
+      if (hr && hc) {
+        const refLow = Pr[hd].y + footLow(hr, Wr[hd]);
+        const w = 1 - smooth(0.01, 0.05, refLow);
+        if (w > 0) {
+          if (!T) {
+            T = Pc[ua].clone()
+              .addScaledVector(ref.off[fa].clone().applyQuaternion(Wr[ua]).normalize(), dst.off[fa].length())
+              .addScaledVector(ref.off[hd].clone().applyQuaternion(Wr[fa]).normalize(), dst.off[hd].length());
+          }
+          T.y += w * (refLow - (T.y + footLow(hc, Wr[hd])));
+        }
+      }
       if (T) {
         const S = Pc[ua];
         const pole = Pr[fa].clone().sub(Pr[ua]);
@@ -366,6 +419,29 @@ function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: R
       }
       const C = handConj[s === 'L' ? 0 : 1];
       qc[hd].copy(C).multiply(qr[hd]).multiply(tmpQ.copy(C).invert());
+    }
+    fk(dst, qc, Tc, Wc, Pc);
+    };
+    solveLegs();
+    solveArms();
+    // ---- on the mat: where the clip rests her back, side, seat or knees on the floor, this body's
+    // lowest point goes where the baked body's was (bodies are not in proportion: a long-backed adult
+    // would sink in or float), then the limbs are fitted again from there
+    if (onMat) {
+      // (never under the mat, whatever the baked body does: a gi skirt comes down before the seat does)
+      const refLow = bodyLow(ref, Wr, Pr);
+      const w = 1 - smooth(0.02, 0.08, refLow);
+      let want = 0;
+      for (let pass = 0; pass < 3; pass++) {
+        const low = bodyLow(dst, Wc, Pc);
+        if (pass === 0) want = low + w * (refLow - low) + (1 - w) * Math.max(0, -low);
+        const dy = want - low;
+        if (Math.abs(dy) < 0.0015) break;
+        Tc.y += dy;
+        fk(dst, qc, Tc, Wc, Pc);
+        solveLegs();
+        solveArms();
+      }
     }
 
     headW.push(Wc[I('head')].clone());
@@ -426,6 +502,7 @@ export class ClipPack {
     const ref = rigOfModel(scene, json.height);
     if (!ref) throw new Error('anim_people.glb: skeleton is incomplete');
     if (json.foot) ref.foot = { L: json.foot.L.map((p) => new THREE.Vector3(...p)), R: json.foot.R.map((p) => new THREE.Vector3(...p)) };
+    if (json.body) ref.body = BONES.map(([b]) => json.body![b]?.map((p) => new THREE.Vector3(...p)) ?? null);
     this.ref = ref;
     for (const a of animations) this.src.set(a.name.split('|').pop()!, a);
   }
@@ -544,6 +621,12 @@ if (params.raw.has('audit')) {
   (window as unknown as { __pack: unknown }).__pack = {
     THREE,
     load: loadClipPack,
+    /** A model's body-part extremes, as written to the pack json's `body` for the reference person. */
+    async body(model: string) {
+      const asset = await loadModel(model);
+      const b = asset ? bodyOfSkin(asset.scene) : null;
+      return b ? Object.fromEntries(BONES.map(([n], i) => [n, b[i]?.map((p) => p.toArray().map((x) => Math.round(x * 1e4) / 1e4)) ?? null]).filter(([, v]) => v)) : null;
+    },
     fit: packFit,
     info: packInfo,
     /** A person model as an Actor (at the origin, facing +Z) with pack clips added; null if the model is missing. */

@@ -28,6 +28,24 @@ const HOLD = new Set(ELF_POSES);
 const FOUR = 4;         // seconds a looping clip plays in "Play all"
 const HOLD_AFTER = 0.5; // seconds a finished clip is held in "Play all"
 
+/** The clips the game really plays on a character whose clips are known one by one (the usage scan below is per clip
+ *  name, not per character). Gumdrop: home-scene.ts sets the elf's rest clip to its hiding pose (house.json elfSpots,
+ *  ELF_POSES), to pose_wave once he is found, and plays "caught" once; nothing else is ever played on him. */
+const PLAYED_ON: Record<string, { clips: Set<string>; why: string }> = {
+  gumdrop: { clips: new Set([...ELF_POSES, 'caught']), why: 'the elf hunt: home-scene.ts sets his hiding pose, pose_wave once he is found, and plays "caught" once' },
+};
+
+/** Plain place names for the row line: every home room is "home", the dojo is the dojo; each name once. */
+const plainPlaces = (places: string[]) => {
+  if (places.includes('everywhere')) return ['everywhere'];
+  const out: string[] = [];
+  for (const p of places) {
+    const n = p.startsWith('home') ? 'home' : p === 'jiu-jitsu' ? 'dojo' : p;
+    if (!out.includes(n)) out.push(n);
+  }
+  return out;
+};
+
 interface Row {
   kind: 'clip' | 'code';
   /** Clip name, or the code motion's id. */
@@ -41,6 +59,12 @@ interface Row {
   /** A still pose by design (the elf's hiding poses). */
   hold: boolean;
   motion?: CodeMotion;
+  /** Known per character (PLAYED_ON): does the game play it on this character? undefined = use the scan. */
+  here?: boolean;
+  /** Left out of "Play all" (the closed group of shared clips the game never plays on this character). */
+  skipAll?: boolean;
+  /** Section it is listed in. */
+  section: string;
 }
 
 interface Loaded {
@@ -91,7 +115,11 @@ class Viewer {
 
   // camera
   readonly view = { az: -0.5, el: 0.2, mul: 1, zoomed: false };
+  /** The framing: `center` and `R` are relative to the hips' spot on the floor, which the camera follows (smoothed). */
   private fit = { center: new THREE.Vector3(0, 0.6, 0), R: 0.9 };
+  private follow = new THREE.Vector3();
+  private target = new THREE.Vector3();
+  private partnerShown = true;
   private ptrs = new Map<number, { x: number; y: number }>();
 
   // outfits
@@ -111,13 +139,16 @@ class Viewer {
 
     this.scene.background = new THREE.Color(0xf6e7da);
     this.light = new Daylight(this.scene, 4);
-    this.floor = new THREE.Mesh(new THREE.CircleGeometry(3.2, 64), new THREE.MeshStandardMaterial({ color: 0xe9c9a6, roughness: 0.85 }));
+    this.floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64), new THREE.MeshStandardMaterial({ color: 0xe9c9a6, roughness: 0.85 }));
     this.floor.rotation.x = -Math.PI / 2;
     this.floor.receiveShadow = true;
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.32, 48), new THREE.MeshBasicMaterial({ color: 0xd8a98a }));
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.002;
-    this.scene.add(this.floor, ring, this.rig);
+    // a grid (half a metre a square) and the ring where the clip starts: so travelling shows against the floor
+    const grid = new THREE.GridHelper(8, 16, 0xd3a785, 0xdfbc9d);
+    grid.position.y = 0.003;
+    this.scene.add(this.floor, grid, ring, this.rig);
     setWandAllowed(true);   // as at home, free to walk about: the wand shows for the clips that allow it
 
     new ResizeObserver(() => this.resize()).observe($('view'));
@@ -157,6 +188,8 @@ class Viewer {
       L.actor.update(dt);
       L.partner?.update(dt);
       this.wobbler.update(dt);
+      // the camera follows the hips on the floor, smoothed
+      this.follow.lerp(this.hipsFloor(L, new THREE.Vector3()), 1 - Math.exp(-dt * 8));
       if (row?.motion?.run?.kind === 'poke') {
         this.pokeIn -= dt;
         if (this.pokeIn <= 0) { this.wobbler.poke(L.actor.object); this.pokeIn = 2; }
@@ -171,9 +204,10 @@ class Viewer {
 
   draw() {
     const L = this.cur;
-    if (L) this.light.follow(this.fit.center);
     this.updateCamera();
+    if (L) this.light.follow(this.target);
     this.renderer.render(this.scene, this.camera);
+    this.placeTag();
   }
 
   private resize() {
@@ -193,8 +227,9 @@ class Viewer {
     const dist = (this.fit.R / Math.sin(half)) * this.view.mul;
     const { az, el } = this.view;
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-    cam.position.copy(this.fit.center).addScaledVector(dir, dist);
-    cam.lookAt(this.fit.center);
+    this.target.copy(this.fit.center).add(this.follow);
+    cam.position.copy(this.target).addScaledVector(dir, dist);
+    cam.lookAt(this.target);
     cam.updateMatrixWorld();
   }
 
@@ -239,28 +274,76 @@ class Viewer {
   private fitCamera() {
     const L = this.cur;
     if (!L) return;
-    const actors = [L.actor, this.pairClip && L.partner ? L.partner : null].filter((a): a is Actor => !!a);
+    const actors = [L.actor, this.pairClip && L.partner && this.partnerShown ? L.partner : null].filter((a): a is Actor => !!a);
     const box = new THREE.Box3();
     const p = new THREE.Vector3();
+    const hp = new THREE.Vector3();
     const row = this.row;
     const n = row?.kind === 'clip' && row.length > 0 ? 12 : 0;
     const keep = this.t;
+    const pts: THREE.Vector3[] = [];
     for (let i = 0; i <= n; i++) {
       if (n) this.poseAt((row!.length * i) / n);
+      // measured from the hips' spot on the floor: a clip that travels (a roll, a slide) is framed as the body it is,
+      // and the camera then follows the hips
+      this.hipsFloor(L, hp);
       for (const a of actors) {
         a.object.updateMatrixWorld(true);
         a.model.traverse((o) => {
-          if ((o as THREE.Bone).isBone || o.name.startsWith('socket_')) box.expandByPoint(o.getWorldPosition(p));
+          if ((o as THREE.Bone).isBone || o.name.startsWith('socket_')) { const q = o.getWorldPosition(p).sub(hp); box.expandByPoint(q); pts.push(q.clone()); }
         });
       }
     }
     if (n) this.poseAt(keep);
+    this.hipsFloor(L, this.follow);
     const H = L.height;
     box.min.y = Math.min(box.min.y, 0);
     box.expandByVector(new THREE.Vector3(0.1 * H, 0.06 * H, 0.1 * H));
     box.max.y += 0.06 * H;      // the bones stop at the neck: room for the head
     box.getCenter(this.fit.center);
-    this.fit.R = Math.max(0.3, box.getSize(new THREE.Vector3()).length() / 2);
+    // the framing sphere: the farthest bone from the middle (not the box's corner, which a rolling body never reaches), with
+    // room for the head and hands beyond the bones; never less than half the box's height
+    let far = 0;
+    for (const q of pts) far = Math.max(far, q.distanceTo(this.fit.center));
+    this.fit.R = Math.max(0.3, far + 0.2 * H, (box.max.y - box.min.y) / 2);
+  }
+
+  /** Where the hips are on the floor (x, 0, z), at the pose the character is in now. */
+  private hipsFloor(L: Loaded, out: THREE.Vector3) {
+    L.actor.object.updateMatrixWorld(true);
+    const hips = L.actor.model.getObjectByName('hips') ?? L.actor.model.getObjectByName('body') ?? L.actor.object;
+    hips.getWorldPosition(out);
+    out.y = 0;
+    return out;
+  }
+
+  /** The tag "partner: a copy of ..." over the partner's head, kept inside the view. */
+  private placeTag() {
+    const tag = $('tag'), L = this.cur;
+    const on = !!(L && this.pairClip && L.partner && this.partnerShown && L.partner.object.parent);
+    tag.hidden = !on;
+    if (!on) return;
+    const head = L!.partner!.model.getObjectByName('socket_head') ?? L!.partner!.model.getObjectByName('head');
+    const v = (head ?? L!.partner!.object).getWorldPosition(new THREE.Vector3());
+    v.y += 0.14 * L!.height;
+    const q = v.project(this.camera);
+    const c = this.renderer.domElement;
+    const w = c.clientWidth, h = c.clientHeight;
+    const x = THREE.MathUtils.clamp((q.x * 0.5 + 0.5) * w, tag.offsetWidth / 2 + 6, w - tag.offsetWidth / 2 - 6);
+    const y = THREE.MathUtils.clamp((-q.y * 0.5 + 0.5) * h, tag.offsetHeight + 6, h - 6);
+    tag.style.left = `${x}px`;
+    tag.style.top = `${y}px`;
+  }
+
+  setPartnerShown(on: boolean) {
+    this.partnerShown = on;
+    const b = $('b-partner');
+    b.textContent = on ? 'Hide partner' : 'Show partner';
+    b.setAttribute('aria-pressed', String(on));
+    const L = this.cur;
+    if (L?.partner) L.partner.object.visible = on;
+    this.fitCamera();
+    this.draw();
   }
 
   // ------------------------------------------------------------------ the picker
@@ -298,6 +381,7 @@ class Viewer {
     $('b-pause').addEventListener('click', () => this.setPaused(!this.paused));
     $('b-all').addEventListener('click', () => (this.all ? this.stopAll() : this.startAll()));
     $('b-reset').addEventListener('click', () => this.resetView());
+    $('b-partner').addEventListener('click', () => this.setPartnerShown(!this.partnerShown));
     $('t-anim').addEventListener('click', () => this.tab('anim'));
     $('t-outfit').addEventListener('click', () => this.tab('outfit'));
   }
@@ -327,6 +411,9 @@ class Viewer {
     $('t-outfit').setAttribute('aria-selected', String(which === 'outfit'));
     $('list').hidden = which !== 'anim';
     $('outfits').hidden = which !== 'outfit';
+    // each panel opens at its top (the heads are the first thing under "On her head")
+    $('outfits').scrollTop = 0;
+    if (which === 'anim') this.buildListSelection();
   }
 
   // ------------------------------------------------------------------ messages
@@ -348,7 +435,6 @@ class Viewer {
     this.say(`Loading ${char.name}...`);
     $('now-name').textContent = char.name;
     $('now-info').textContent = '';
-    $('now-use').textContent = '';
     $('list').replaceChildren(el('p', 'note', 'Loading...'));
     $('tabs').hidden = id !== 'arianna';
     this.tab('anim');
@@ -374,6 +460,7 @@ class Viewer {
     this.say(L.packOk || char.dog ? '' : 'The shared clip pack could not be loaded: only this model\'s own clips are listed.', !L.packOk && !char.dog);
     this.play('idle');
     this.resetView();
+    this.draw();     // the picture always shows the chosen character (also while the tests hold the clock)
   }
 
   private async load(char: Character): Promise<Loaded> {
@@ -386,7 +473,7 @@ class Viewer {
     const actor = await Actor.create(char.id, height, () => { throw new Error('no placeholder in the viewer'); }, defaults);
     const rows: Row[] = names.map((n) => ({
       kind: 'clip', name: n, title: n, source: 'model', length: length(n),
-      loop: clipLoops(n, actor.clip(n)), hold: HOLD.has(n),
+      loop: clipLoops(n, actor.clip(n)), hold: HOLD.has(n), section: 'model',
     }));
     let packOk = false;
     if (!char.dog) {
@@ -395,10 +482,22 @@ class Viewer {
       packOk = added.length > 0;
       for (const n of added) {
         const i = packInfo(n)!;
-        rows.push({ kind: 'clip', name: n, title: n, source: 'pack', length: i.length, loop: i.loop, hold: false });
+        rows.push({ kind: 'clip', name: n, title: n, source: 'pack', length: i.length, loop: i.loop, hold: false, section: 'pack' });
       }
     }
+    // a character whose clips are known one by one: the ones the game plays first, the shared pack in its own closed group
+    const known = PLAYED_ON[char.id];
+    if (known) {
+      for (const r of rows) {
+        r.here = known.clips.has(r.name);
+        r.section = r.source === 'pack' ? 'shared' : r.here ? 'played' : 'rest';
+        r.skipAll = r.source === 'pack';
+      }
+      const rank = (r: Row) => (r.section === 'played' ? 0 : r.section === 'rest' ? 1 : 2);
+      rows.sort((a, b) => rank(a) - rank(b));
+    }
     if (char.id === 'arianna') await wearLook(actor, this.look);
+    actor.object.userData.charId = char.id;
     return { char, asset, actor, height, rows, partner: null, packOk };
   }
 
@@ -415,6 +514,8 @@ class Viewer {
   /** Give back everything the character put on the graphics card. */
   private dispose() {
     this.clearExtras();
+    $('b-partner').hidden = true;
+    $('tag').hidden = true;
     if (this.cur) this.releaseLoaded(this.cur);
     this.cur = null;
     this.row = null;
@@ -480,6 +581,8 @@ class Viewer {
     a.object.position.set(0, 0, 0);
     a.yaw = 0;
     this.pairClip = null;
+    $('b-partner').hidden = true;
+    $('tag').hidden = true;
     if (row.kind === 'code') {
       const run = row.motion!.run!;
       if (run.kind === 'locomote') {
@@ -503,6 +606,7 @@ class Viewer {
     const pair = info?.pair;
     if (pair) {
       this.pairClip = pair.partner;
+      $('b-partner').hidden = false;
       void this.makePartner(L).then((p) => {
         if (this.cur !== L || this.row !== row) return;
         this.setLoopFlag(p, pair.partner, loop);
@@ -510,6 +614,8 @@ class Viewer {
         a.object.position.copy(off).multiplyScalar(-0.5);
         p.object.position.copy(off).multiplyScalar(0.5);
         p.yaw = pair.yaw;
+        p.object.visible = this.partnerShown;
+        $('tag').textContent = `partner: a copy of ${L.char.name}`;
         this.rig.add(p.object);
         this.props.push(...attachProps(p.model, packInfo(pair.partner)?.props, L.height));
         this.poseAt(0);
@@ -554,7 +660,7 @@ class Viewer {
   private nextAll() {
     const L = this.cur;
     if (!L || !this.all) return;
-    const clips = L.rows.filter((r) => r.kind === 'clip');
+    const clips = L.rows.filter((r) => r.kind === 'clip' && !r.skipAll);
     this.all.i++;
     if (this.all.i >= clips.length) { this.stopAll(); return; }
     const r = clips[this.all.i];
@@ -576,95 +682,161 @@ class Viewer {
     const L = this.cur!;
     const list = $('list');
     list.replaceChildren();
-    const section = (title: string, rows: Row[]) => {
+    const rowsOf = (key: string) => L.rows.filter((r) => r.kind === 'clip' && r.section === key);
+    const name = L.char.name;
+    const section = (key: string, title: string, closed = false) => {
+      const rows = rowsOf(key);
       if (!rows.length) return;
-      list.appendChild(el('h3', '', title));
-      for (const r of rows) list.appendChild(this.rowEl(r));
+      const t = `${title} (${rows.length})`;
+      if (!closed) {
+        list.appendChild(el('h3', '', t));
+        for (const r of rows) list.appendChild(this.rowEl(r));
+        return;
+      }
+      // a closed group: one tap opens it (and a clip chosen by the tests or "Play all" opens its own group)
+      const grp = el('div', 'grp');
+      const head = el('button', 'grp-head');
+      head.type = 'button';
+      head.setAttribute('aria-expanded', 'false');
+      const chev = el('span', 'chev', '▸');
+      chev.setAttribute('aria-hidden', 'true');
+      head.append(chev, el('span', '', t));
+      const body = el('div', 'grp-body');
+      body.hidden = true;
+      for (const r of rows) body.appendChild(this.rowEl(r));
+      head.addEventListener('click', () => this.openGroup(grp, body.hidden));
+      grp.append(head, body);
+      list.appendChild(grp);
     };
-    section(`Clips in ${L.char.name}'s own model (${L.rows.filter((r) => r.source === 'model').length})`, L.rows.filter((r) => r.source === 'model'));
-    if (!L.char.dog) section(`Shared clip pack (${L.rows.filter((r) => r.source === 'pack').length})`, L.rows.filter((r) => r.source === 'pack'));
-    else list.appendChild(el('p', 'note', 'The shared pack is for people. Baxter has his own clips above.'));
+    if (PLAYED_ON[L.char.id]) {
+      section('played', `Played on ${name} in the game`);
+      section('rest', `Rest of ${name}'s own model, not played on him`);
+      section('shared', `Shared clips (the game does not use these on ${name})`, true);
+    } else {
+      section('model', `Clips in ${name}'s own model`);
+      if (!L.char.dog) section('pack', 'Shared clip pack');
+      else list.appendChild(el('p', 'note', 'The shared pack is for people. Baxter has his own clips above.'));
+    }
     // motion made by code
     list.appendChild(el('h3', 'code', 'Made by code'));
     list.appendChild(el('p', 'note', 'Movement the game makes in code, not in a stored clip. Tap the ones marked "play" to run the game\'s own code on this character. The others are described with where to see them in the game.'));
     for (const m of CODE_MOTIONS) {
       if (m.mode === 'play') {
-        const row: Row = { kind: 'code', name: m.id, title: m.name, source: 'code', length: 0, loop: true, hold: false, motion: m };
+        const row: Row = { kind: 'code', name: m.id, title: m.name, source: 'code', length: 0, loop: true, hold: false, motion: m, section: 'code' };
         L.rows.push(row);
         list.appendChild(this.rowEl(row));
       } else {
         const d = el('div', 'row info');
         d.dataset.kind = 'code-list';
         d.dataset.id = m.id;
-        d.append(el('b', '', m.name), el('span', 'sub', m.mode === 'always'
-          ? `Always on here. ${m.what}`
-          : `Made by code, see it in the game at ${m.where}. ${m.what}`));
+        const body = el('div', 'body');
+        body.append(el('b', '', m.name), el('span', 'sub', m.mode === 'always' ? 'Always on here' : `Made by code, see it in the game at ${m.where}`));
+        d.append(body);
+        this.addMore(d, m.name, m.what);
         list.appendChild(d);
       }
     }
     this.buildListSelection();
   }
 
-  private usageLine(r: Row) {
-    const u = USAGE[r.name];
-    if (r.kind === 'code') return r.motion!.where;
-    if (!u || !u.used) return 'not used in the game';
-    return 'used in: ' + this.short(u.places);
+  private openGroup(grp: HTMLElement, open: boolean) {
+    const body = grp.querySelector<HTMLElement>('.grp-body')!;
+    body.hidden = !open;
+    grp.querySelector('.grp-head')!.setAttribute('aria-expanded', String(open));
+    grp.querySelector('.chev')!.textContent = open ? '▾' : '▸';
   }
 
-  /** At most three names, then "+N more". */
-  private short(list: string[]) {
-    return list.length > 3 ? `${list.slice(0, 3).join(', ')} +${list.length - 3} more` : list.join(', ');
+  /** The one line under a clip's name: plain place names only, cut with an ellipsis when it is long. */
+  private usageLine(r: Row) {
+    if (r.kind === 'code') return r.motion!.where;
+    if (r.here !== undefined) return r.here ? 'used in: home' : `not played on ${this.cur!.char.name} in the game`;
+    const u = USAGE[r.name];
+    if (!u || !u.used) return 'not used in the game';
+    return 'used in: ' + plainPlaces(u.places).join(', ');
+  }
+
+  /** The long text behind a row's "more": functions and files, not shown until it is asked for. */
+  private moreText(r: Row): string {
+    if (r.kind === 'code') return `${r.motion!.what} Where: ${r.motion!.where}.`;
+    const L = this.cur!;
+    const u = USAGE[r.name];
+    const known = PLAYED_ON[L.char.id];
+    if (known && r.here) return `Played on ${L.char.name}: ${known.why}.`;
+    const elsewhere = u?.used ? ` Elsewhere in the game it is used in: ${plainPlaces(u.places).join(', ')} (${u.where.slice(0, 8).join('; ')}${u.where.length > 8 ? `; +${u.where.length - 8} more, see src/viewer/usage.json` : ''}).` : '';
+    if (known) return `The game never plays this clip on ${L.char.name}: ${known.why}.${elsewhere}`;
+    if (!u || !u.used) return `No file in src/ plays this clip: it is in ${r.source === 'pack' ? 'the shared pack' : 'the model'} but the game never uses it.`;
+    const shown = u.where.slice(0, 10);
+    return `Played by: ${shown.join('; ')}${u.where.length > shown.length ? `; +${u.where.length - shown.length} more (see src/viewer/usage.json)` : ''}.${u.source === 'hand' ? ' (Named in the code at run time, found by reading the source.)' : ''}`;
+  }
+
+  /** "more" button at the right of a row and the long text it opens under the row. */
+  private addMore(row: HTMLElement, title: string, text: string) {
+    const more = el('button', 'more', 'more');
+    more.type = 'button';
+    more.setAttribute('aria-expanded', 'false');
+    more.setAttribute('aria-label', `More about ${title}`);
+    const det = el('div', 'detail', text);
+    det.hidden = true;
+    more.addEventListener('click', () => {
+      det.hidden = !det.hidden;
+      more.setAttribute('aria-expanded', String(!det.hidden));
+      more.textContent = det.hidden ? 'more' : 'less';
+    });
+    row.append(more, det);
   }
 
   private rowEl(r: Row) {
-    const b = el('button', 'row');
-    b.type = 'button';
-    b.dataset.kind = r.kind === 'clip' ? 'clip' : 'code-play';
-    b.dataset.name = r.name;
+    const row = el('div', 'row');
+    row.dataset.kind = r.kind === 'clip' ? 'clip' : 'code-play';
+    row.dataset.name = r.name;
+    const pick = el('button', 'pick');
+    pick.type = 'button';
     const top = el('span', 'top');
     top.append(el('b', '', r.title), el('span', 'len', r.kind === 'clip' ? `${r.length.toFixed(2)} s` : 'play'));
     const u = USAGE[r.name];
     const sub = el('span', 'sub');
     const kind = r.kind === 'code' ? 'made by code' : r.hold ? 'still pose' : r.loop ? 'loops' : 'plays once';
     sub.append(document.createTextNode(kind + ' · '));
-    const used = el('span', r.kind === 'clip' && !u?.used ? 'unused' : 'where', this.usageLine(r));
-    used.dataset.usage = r.kind === 'clip' ? (u?.used ? 'used' : 'unused') : 'code';
+    const none = r.kind === 'clip' && (r.here === false || !u?.used) && r.here !== true;
+    const used = el('span', none ? 'unused' : 'where', this.usageLine(r));
+    used.dataset.usage = r.kind !== 'clip' ? 'code' : r.here === false ? 'unplayed' : r.here || u?.used ? 'used' : 'unused';
     sub.append(used);
-    b.append(top, sub);
-    if (r.kind === 'clip' && u?.used) {
-      const shown = u.where.slice(0, 6);
-      const det = el('span', 'detail', shown.join('; ') + (u.where.length > shown.length ? `; +${u.where.length - shown.length} more (see src/viewer/usage.json)` : '') + (u.source === 'hand' ? ' (named in the code at run time)' : ''));
-      b.append(det);
-    }
-    b.addEventListener('click', () => { this.stopAll(); this.play(r.name); });
-    return b;
+    pick.append(top, sub);
+    pick.addEventListener('click', () => { this.stopAll(); this.play(r.name); });
+    row.append(pick);
+    this.addMore(row, r.title, this.moreText(r));
+    return row;
   }
 
   private buildListSelection() {
-    for (const b of document.querySelectorAll<HTMLButtonElement>('#list .row[data-name]')) {
+    for (const b of document.querySelectorAll<HTMLElement>('#list .row[data-name]')) {
       const on = b.dataset.name === this.row?.name;
       b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', String(on));
-      if (on && !this.all) b.scrollIntoView({ block: 'nearest' });
+      b.querySelector('.pick')?.setAttribute('aria-pressed', String(on));
+      if (on) {
+        const g = b.closest<HTMLElement>('.grp');
+        if (g && g.querySelector<HTMLElement>('.grp-body')!.hidden) this.openGroup(g, true);
+        if (!this.all) b.scrollIntoView({ block: 'nearest' });
+      }
     }
+  }
+
+  openGroups() {
+    for (const g of document.querySelectorAll<HTMLElement>('#list .grp')) this.openGroup(g, true);
   }
 
   private refreshNow() {
     const L = this.cur, row = this.row;
     if (!L || !row) return;
-    const name = $('now-name'), info = $('now-info'), use = $('now-use');
-    const u = USAGE[row.name];
-    const n = L.rows.filter((r) => r.kind === 'clip');
+    const name = $('now-name'), info = $('now-info');
+    const n = L.rows.filter((r) => r.kind === 'clip' && !r.skipAll);
     const idx = n.indexOf(row) + 1;
     name.textContent = this.all ? `Playing ${idx} of ${n.length}: ${row.title}` : row.title;
     if (row.kind === 'code') {
-      info.textContent = `${L.char.name} \u00b7 made by code`;
-      use.textContent = row.motion!.where;
+      info.textContent = `${L.char.name} · made by code`;
     } else {
       const t = Math.min(this.t, row.length);
-      info.textContent = `${L.char.name} \u00b7 ${row.length.toFixed(2)} s \u00b7 ${t.toFixed(1)} s in \u00b7 ${this.effectiveLoop() ? 'looping' : 'once'}${row.hold ? ' \u00b7 still pose' : ''}`;
-      use.textContent = u?.used ? 'Used in: ' + u.places.join(', ') : 'Not used in the game';
+      info.textContent = `${L.char.name} · ${row.length.toFixed(2)} s · ${t.toFixed(1)} s in · ${this.effectiveLoop() ? 'looping' : 'once'}${row.hold ? ' · still pose' : ''}`;
     }
   }
 
@@ -761,8 +933,14 @@ class Viewer {
         stool: !!self.stool,
         props: self.props.filter((p) => p.name !== 'stool').map((p) => p.name),
         pair: self.pairClip,
+        partnerShown: self.partnerShown,
+        partnerVisible: !!(self.cur?.partner && self.cur.partner.object.parent && self.cur.partner.object.visible),
+        shown: self.rig.children.map((c) => c.userData.charId as string),
+        follow: self.follow.toArray(),
       }),
-      rows: () => (self.cur?.rows ?? []).map((r) => ({ kind: r.kind, name: r.name, source: r.source, length: r.length, loop: r.loop, hold: r.hold })),
+      rows: () => (self.cur?.rows ?? []).map((r) => ({ kind: r.kind, name: r.name, source: r.source, length: r.length, loop: r.loop, hold: r.hold, section: r.section, skipAll: !!r.skipAll, here: r.here })),
+      openGroups: () => self.openGroups(),
+      setPartnerShown: (on: boolean) => self.setPartnerShown(on),
       manual: (on: boolean) => { self.manual = on; },
       step: (dt: number, render = true) => { self.advance(dt); if (render) self.draw(); else self.updateCamera(); },
       draw: () => self.draw(),

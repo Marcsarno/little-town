@@ -60,6 +60,28 @@ export const cook: Activity = {
       p.scale.setScalar(1);
     }
   },
+  variant(c, name) {
+    // a quest bakes cookies or cooks pierogi: the three pancakes look like that for this run only
+    const look = VARIANTS[name];
+    if (!look) return;
+    for (let i = 0; i < 3; i++) {
+      const cake = c.part(`pancake_${i}`);
+      const swapped: { m: THREE.Mesh; g: THREE.BufferGeometry; mat: THREE.Material | THREE.Material[] }[] = [];
+      cake.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        swapped.push({ m, g: m.geometry, mat: m.material });
+        m.geometry = look.geo;
+        m.material = look.mat;
+      });
+      const extra = look.extra(i);
+      cake.add(extra);
+      c.cleanup(() => {
+        for (const w of swapped) { w.m.geometry = w.g; w.m.material = w.mat; }
+        cake.remove(extra);
+      });
+    }
+  },
   steps(c) {
     const pan = c.part('pan'), bowl = c.part('bowl'), ladle = c.part('ladle'), plate = c.part('plate');
     const panTop = () => at(worldPos(pan), worldPos(pan).y + 0.035);
@@ -110,6 +132,38 @@ export const cook: Activity = {
       });
     }
     return out;
+  },
+};
+
+/** Quest versions of the pancakes (src/game/quests): made once, shared by the three. */
+const VARIANTS: Record<string, { geo: THREE.BufferGeometry; mat: THREE.Material; extra: (i: number) => THREE.Object3D }> = {
+  cookies: {
+    geo: new THREE.CylinderGeometry(0.068, 0.072, 0.024, 22).translate(0, 0.012, 0),
+    mat: new THREE.MeshStandardMaterial({ color: 0xdca060, roughness: 0.85 }),
+    extra: (i) => {
+      const g = new THREE.Group();
+      const chip = new THREE.MeshStandardMaterial({ color: 0x5b3420, roughness: 0.7 });
+      for (let k = 0; k < 6; k++) {
+        const a = k * 2.1 + i, r = 0.018 + ((k * 7 + i) % 4) * 0.011;
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 6), chip);
+        m.position.set(Math.cos(a) * r, 0.025, Math.sin(a) * r);
+        g.add(m);
+      }
+      return g;
+    },
+  },
+  pierogi: {
+    // a plump dumpling lying flat, with a pinched edge along one side
+    geo: new THREE.SphereGeometry(0.072, 22, 12).scale(1, 0.32, 0.62).translate(0, 0.023, 0),
+    mat: new THREE.MeshStandardMaterial({ color: 0xf7e6bd, roughness: 0.8 }),
+    extra: () => {
+      // the pinched edge
+      const m = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.007, 6, 20, Math.PI), new THREE.MeshStandardMaterial({ color: 0xeed49a, roughness: 0.8 }));
+      m.rotation.x = Math.PI / 2;
+      m.scale.set(1, 0.62, 1);
+      m.position.set(0, 0.03, 0);
+      return m;
+    },
   },
 };
 

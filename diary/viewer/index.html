@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Little Town character viewer</title>
+    <meta name="claude:search" content="A viewer for the 3D characters and animations of Little Town, a cozy life-sim game for kids. Pick one of the 22 characters, play each of its animations (loop, half speed, pause, or play them all), turn and zoom the camera, and try the outfits, hats and held items on Arianna. A note under every animation says where the game uses it.">
+    <link rel="stylesheet" href="./viewer.css" />
+  </head>
+  <body>
+    <div id="app">
+      <nav id="who" aria-label="Characters"></nav>
+      <div id="view">
+        <canvas id="gl" aria-label="3D view of the chosen character"></canvas>
+        <div id="msg" role="status" aria-live="polite">Loading...</div>
+        <div id="tag" hidden></div>
+        <button id="b-partner" type="button" aria-pressed="true" hidden>Hide partner</button>
+      </div>
+      <div id="now" aria-live="polite"><b id="now-name">Pick a character</b><span id="now-info"></span></div>
+      <div id="bar">
+        <button id="b-loop" type="button" aria-pressed="true">Loop: on</button>
+        <button id="b-half" type="button" aria-pressed="false">Half speed</button>
+        <button id="b-pause" type="button" aria-pressed="false">Pause</button>
+        <button id="b-all" type="button">Play all</button>
+        <button id="b-reset" type="button">Reset view</button>
+      </div>
+      <div id="tabs" role="tablist" hidden>
+        <button id="t-anim" type="button" role="tab" aria-selected="true">Animations</button>
+        <button id="t-outfit" type="button" role="tab" aria-selected="false">Outfits</button>
+      </div>
+      <div id="list" role="list"></div>
+      <div id="outfits" hidden></div>
+    </div>
+    <script>
+      // Load the viewer. The models are packed with meshopt, which needs WebAssembly: where the page cannot run it, say so here
+      // instead of showing a blank view.
+      (function () {
+        var needWasm = true;
+        if (needWasm) {
+          try { new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); }
+          catch (e) {
+            var m = document.getElementById('msg');
+            m.textContent = 'This page could not unpack its models here: WebAssembly is blocked. The owner can publish the plain version of this viewer, which needs no WebAssembly.';
+            m.className = 'error';
+            m.hidden = false;
+            return;
+          }
+        }
+        var s = document.createElement('script');
+        s.src = './viewer.js';
+        document.body.appendChild(s);
+      })();
+    </script>
+  </body>
+</html>

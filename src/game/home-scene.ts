@@ -34,6 +34,8 @@ import { StationSystem } from './stations/system';
 import type { GameScene } from './scene-manager';
 import { Squishy } from './squishy';
 import { Wobbler } from './wobble';
+import { HomeQuests } from './quests/home';
+import { quests } from './quests/manager';
 
 const FIND_RADIUS = 1.3;
 const BED_RADIUS = 1.6;
@@ -91,6 +93,8 @@ export class HomeScene implements GameScene {
   private townOk = false;
   private outing: { id: string; icon: string; label: string } | null = null;
   private doorNear: HomeDoor | null = null;
+  /** The quests at home (the "!", the strip, the arrow, the keepsake shelf): src/game/quests/home.ts. */
+  quest: HomeQuests | null = null;
 
   constructor(private ctx: SceneContext, opts: { router?: Router | null; arriveAt?: HomeDoor | null } = {}) {
     this.router = opts.router ?? null;
@@ -150,9 +154,23 @@ export class HomeScene implements GameScene {
       this.family = new Family({
         scene: this.scene, world: this.world, data: this.data, player: this.player, stage: this.ctx.stage,
         camera: () => this.camera, burst: (at, color, n) => this.fx.burst(at, color, n),
+        // the grandparents come over on a day their quest is offered or on (docs/QUESTS.md, quest 4)
+        visit: quests.castToday().some((w) => w === 'djadju' || w === 'babcia'),
       });
       void this.family.start();
     }
+    this.quest = new HomeQuests({
+      scene: this.scene, house: this.house, data: this.data, world: this.world, fx: this.fx, player: this.player, baxter: this.baxter,
+      elf: this.elf, family: this.family, stations: this.stations, stage: this.ctx.stage, hud: this.ctx.hud,
+      camera: () => this.camera,
+      busy: () => this.stations.busy || this.views.busy || !!this.family?.busy || this.leaving || this.ctx.hud.titleOpen,
+      poke: (o) => this.wobbler.poke(o, 0.6),
+      elfFound: () => this.found,
+      findElf: () => {
+        if (!this.found) this.findElf();
+        else { void this.elf.playOnce('caught'); audio.pop(1.4); this.quest?.onElf(); }
+      },
+    });
     if (params.debug) this.scene.add(buildDebugOverlay(this.data));
     if (params.top) this.topRect = bounds;
     this.setUpDay();
@@ -234,16 +252,18 @@ export class HomeScene implements GameScene {
       if (this.leaving || this.family?.busy) return;
       if (this.secondIs === 'family') { this.family?.act(); return; }
       const st = this.stations.nearStation(this.player.pos);
-      if (st) void this.stations.start(st.id);
+      if (st) void this.stations.start(st.id, this.quest?.stationQuest(st.id) ?? {});
       else if (this.viewSpot && !this.stations.busy) void this.views.open(this.viewSpot.id);
     });
     this.ctx.hud.on('family', () => { if (!this.leaving && !this.stations.busy && !this.views.busy) this.family?.act(); });
     this.ctx.hud.on('back', () => this.stations.back());
+    this.ctx.hud.on('quest', () => { if (!this.leaving) this.quest?.pressButton(); });
     this.ctx.hud.on('out', () => { if (this.doorNear) void this.goOut(this.doorNear); });
     this.frameCamera();
     this.follow.snap(this.player.pos);
     this.light.follow(this.follow.target);
     this.refreshHud();
+    if (this.quest) quests.attach(this.quest);
   }
 
   refreshHud() {
@@ -284,6 +304,7 @@ export class HomeScene implements GameScene {
     this.player.actor.yaw = Math.atan2(e.x - this.player.pos.x, e.z - this.player.pos.z);
     void this.player.actor.playOnce('cheer').then(() => (this.player.locked = false));
     this.ctx.hud.showNote(this.spot.hint);
+    this.quest?.onElf();
   }
 
   private updateHint(dt: number) {
@@ -377,6 +398,7 @@ export class HomeScene implements GameScene {
   // ------------------------------------------------------------------ taps
   private tap(x: number, y: number) {
     if (this.leaving || this.family?.busy || this.views.busy) return;
+    if (this.quest?.tap(x, y)) return;   // a quest line, the "!", a hidden sock, the keepsake shelf
     const st = this.ctx.stage;
     this.ray.setFromCamera(new THREE.Vector2((x / st.width) * 2 - 1, -(y / st.height) * 2 + 1), this.camera);
     const targets: THREE.Object3D[] = [this.elf.object, this.baxter.actor.object, this.house, ...this.squishies.map((s) => s.object)];
@@ -388,7 +410,7 @@ export class HomeScene implements GameScene {
     };
     if (owner(this.elf.object)) {
       if (!this.found) this.findElf();
-      else { void this.elf.playOnce('caught'); audio.pop(1.4); }
+      else { void this.elf.playOnce('caught'); audio.pop(1.4); this.quest?.onElf(); }
       return;
     }
     if (owner(this.baxter.actor.object)) {
@@ -425,6 +447,7 @@ export class HomeScene implements GameScene {
     this.fx.update(dt);
 
     this.stations.update(dt);
+    this.quest?.update(dt);
     const busy = this.stations.busy || this.views.busy;
     const work = this.stations.busy ? this.stations.run?.st.focus ?? null : this.views.focus();
     this.family?.update(dt, busy || this.leaving || this.ctx.hud.titleOpen, work);   // a close-up: family near the work steps out of the picture
@@ -448,7 +471,9 @@ export class HomeScene implements GameScene {
       second = stLook ?? famLook;
       this.secondIs = stLook ? 'station' : famLook ? 'family' : null;
     };
+    const questLook = this.leaving || busy ? null : this.quest?.questButton() ?? null;
     if (this.leaving || busy || this.family?.busy) hud.setAction(null);
+    else if (questLook) { hud.setAction('quest', questLook); beside(); }
     else if (!this.found && this.elfDistance() < FIND_RADIUS) { hud.setAction('found'); beside(); }
     else if ((this.found || save.outingDoneToday) && this.nearBed()) { hud.setAction('goodnight'); beside(); }
     else if ((this.doorNear = this.nearDoor())) {
@@ -482,6 +507,8 @@ export class HomeScene implements GameScene {
   }
 
   exit() {
+    if (this.quest) quests.detach(this.quest);
+    this.quest = null;
     setWandAllowed(false);
     this.views.abort();
     this.ctx.input.onTap = () => {};
@@ -592,6 +619,7 @@ export class HomeScene implements GameScene {
       faded: this.occluders.faded,
       hidden: this.occluders.hidden,
       note: this.ctx.hud.noteText,
+      quest: save.quests.active ? { id: save.quests.active.id, step: save.quests.active.step } : null,
     };
   }
 }

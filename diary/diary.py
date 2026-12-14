@@ -3,16 +3,14 @@
 
   python3 diary/diary.py add --stream baxter --kind render --title "..." --text "..." [--text "..."]
         [--list "a" --list "b"] [--img PATH::caption::lapse-subject ...] [--at 2026-12-10T17:06:00Z]
-  python3 diary/diary.py model NAME "Label" "note"    # copy public/models/NAME.glb into the diary
   python3 diary/diary.py build                         # diary.json + template.html -> index.html
 
 Pictures are copied (snapshotted) into diary/img/ at add time, because the review renders
 in art/review/ are overwritten by later passes. The whole diary/ folder is the site:
-index.html, img/, models/. diary.json is the source of truth; edit it by hand for streams,
+index.html, img/, viewer/ (the character and animation viewer: node tools/build-viewer-artifact.mjs --out diary/viewer). diary.json is the source of truth; edit it by hand for streams,
 asks and wording.
 """
 import argparse
-import base64
 import datetime
 import json
 import pathlib
@@ -76,19 +74,6 @@ def add(a):
     print(f"added #{n}: {a.title}")
 
 
-def model(a):
-    d = load()
-    src = HERE.parent / "public" / "models" / f"{a.name}.glb"
-    (HERE / "models").mkdir(exist_ok=True)
-    # the artifact host serves no .glb files, so the model travels as base64 inside a .json file
-    (HERE / "models" / f"{a.name}.json").write_text(json.dumps({"glb": base64.b64encode(src.read_bytes()).decode()}))
-    d["models"] = [m for m in d["models"] if m["id"] != a.name] + [
-        {"id": a.name, "name": a.label, "note": a.note, "src": f"models/{a.name}.json"}]
-    save(d)
-    build(d)
-    print(f"model {a.name}: {src.stat().st_size // 1024} KB")
-
-
 p = argparse.ArgumentParser()
 sub = p.add_subparsers(dest="cmd", required=True)
 pa = sub.add_parser("add")
@@ -99,10 +84,6 @@ pa.add_argument("--text", action="append")
 pa.add_argument("--list", action="append")
 pa.add_argument("--img", action="append")
 pa.add_argument("--at")
-pm = sub.add_parser("model")
-pm.add_argument("name")
-pm.add_argument("label")
-pm.add_argument("note")
 sub.add_parser("build")
 args = p.parse_args()
-{"add": add, "model": model, "build": lambda a: build()}[args.cmd](args)
+{"add": add, "build": lambda a: build()}[args.cmd](args)

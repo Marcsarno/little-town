@@ -1,0 +1,117 @@
+// The keepsake shelf (docs/QUESTS.md 2): the white cubby shelf in her bedroom (house `squishy_shelf`, its
+// 24 cubbies are the empties `squishy_slot_00..23`). Each quest's keepsake has its own cubby
+// (defs.ts KEEPSAKE_SLOT); a keepsake wobbles and squeaks when tapped. The shelf is how she sees which
+// quests she has done.
+import * as THREE from 'three';
+import { audio } from '../../core/audio';
+import { save } from '../../core/save';
+import type { ModelAsset } from '../../core/models';
+import { KEEPSAKE_SLOT } from './defs';
+import { makeProp } from './props';
+
+const MIN_BOX = 64;   // px: a keepsake's touch box (the cubbies are small from the room camera)
+
+interface Item { id: string; o: THREE.Object3D; base: THREE.Vector3; wob: number; pop: number }
+
+export class KeepsakeShelf {
+  readonly group = new THREE.Group();
+  readonly items: Item[] = [];
+  /** World point of each cubby's floor (front middle), by slot number; empty on the grey-box house. */
+  private slots = new Map<number, THREE.Vector3>();
+
+  constructor(house: THREE.Object3D, scene: THREE.Scene) {
+    this.group.name = 'keepsakes';
+    scene.add(this.group);
+    house.updateMatrixWorld(true);
+    for (let i = 0; i < 24; i++) {
+      const e = house.getObjectByName(`squishy_slot_${String(i).padStart(2, '0')}`);
+      if (e) this.slots.set(i, e.getWorldPosition(new THREE.Vector3()));
+    }
+  }
+
+  get ok() {
+    return this.slots.size > 0;
+  }
+
+  /** Where a keepsake sits (null: no shelf). */
+  slotOf(id: string) {
+    const n = KEEPSAKE_SLOT[id];
+    const p = n === undefined ? null : this.slots.get(n);
+    return p ? p.clone() : null;
+  }
+
+  /** Put every keepsake in the save on the shelf (the ones not there yet). */
+  fill(asset: ModelAsset | null) {
+    for (const id of save.quests.keepsakes) if (!this.items.some((i) => i.id === id)) this.add(id, asset, false);
+  }
+
+  /** Put one keepsake in its cubby (pop: with a little bounce). */
+  add(id: string, asset: ModelAsset | null, pop = true) {
+    const at = this.slotOf(id);
+    if (!at) return null;
+    const o = makeProp(asset, id, true);
+    // a little bigger than life, so it reads from the room camera; facing the room (south, +Z)
+    o.scale.multiplyScalar(1.25);
+    o.position.copy(at);
+    this.group.add(o);
+    const it: Item = { id, o, base: o.scale.clone(), wob: 0, pop: pop ? 1 : 0 };
+    this.items.push(it);
+    return it;
+  }
+
+  /** A keepsake's touch box on screen (column px, at least 64 px). */
+  box(it: Item, cam: THREE.Camera, w: number, h: number) {
+    const b = new THREE.Box3().setFromObject(it.o);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < 8; i++) {
+      v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).project(cam);
+      const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const bw = Math.max(MIN_BOX, x1 - x0), bh = Math.max(MIN_BOX, y1 - y0);
+    return { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh, name: it.id };
+  }
+
+  /** A tap at column px: the nearest keepsake whose box holds it wobbles. True if one did. */
+  tap(x: number, y: number, cam: THREE.Camera, w: number, h: number) {
+    let best: Item | null = null, bd = Infinity;
+    for (const it of this.items) {
+      const b = this.box(it, cam, w, h);
+      if (x < b.x || x > b.x + b.w || y < b.y || y > b.y + b.h) continue;
+      const d = Math.hypot(x - (b.x + b.w / 2), y - (b.y + b.h / 2));
+      if (d < bd) { bd = d; best = it; }
+    }
+    if (!best) return false;
+    this.poke(best);
+    return true;
+  }
+
+  poke(it: Item) {
+    it.wob = 1;
+    audio.squeak(1.1 + Math.random() * 0.3);
+    audio.pop(1.6, 0.12);
+  }
+
+  update(dt: number) {
+    for (const it of this.items) {
+      if (it.pop > 0) {
+        it.pop = Math.max(0, it.pop - dt / 0.6);
+        const k = 1 - it.pop;
+        it.o.scale.copy(it.base).multiplyScalar(Math.max(0.01, 1 + Math.sin(k * Math.PI) * 0.35 - (1 - k) * 0.6 * (1 - k)));
+      }
+      if (it.wob > 0) {
+        it.wob = Math.max(0, it.wob - dt / 0.7);
+        const t = (1 - it.wob) * 14;
+        it.o.rotation.z = Math.sin(t) * 0.35 * it.wob;
+        it.o.scale.set(it.base.x * (1 + 0.12 * it.wob * Math.sin(t * 1.3)), it.base.y * (1 - 0.1 * it.wob * Math.sin(t * 1.3)), it.base.z);
+      } else if (it.pop === 0) it.o.rotation.z = 0;
+    }
+  }
+
+  /** For the tests: each keepsake, its cubby and whether it is wobbling. */
+  describe(cam: THREE.Camera, w: number, h: number) {
+    return this.items.map((it) => ({ id: it.id, slot: KEEPSAKE_SLOT[it.id], wobbling: it.wob > 0, box: this.box(it, cam, w, h) }));
+  }
+}

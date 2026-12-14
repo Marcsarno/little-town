@@ -2,6 +2,7 @@
 
     python3 compose_sheet.py OUT.png "TITLE" N  ROWLABEL  CAP1 IMG1 ... CAPN IMGN  [ROWLABEL ...]
 """
+import os
 import sys
 
 from PIL import Image, ImageDraw, ImageFont
@@ -21,7 +22,7 @@ def main():
     font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 15)
     small = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 12)
     first = Image.open(rows[0][1][0][1])
-    scale = min(1.0, 170 / first.width)
+    scale = min(1.0, float(os.environ.get("SHEET_CELL", "170")) / first.width)
     cw, ch = int(first.width * scale), int(first.height * scale)
     W = 110 + n * (cw + 4)
     H = 34 + len(rows) * (ch + 20)

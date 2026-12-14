@@ -1,0 +1,60 @@
+// The ten quests of docs/QUESTS.md section 3. A quest with no steps yet is not built: it is skipped when
+// the next quest is chosen (so the order goes on with the next built one) and never offered as a replay.
+// Words live in text.ts; this file says what happens.
+import { TEXT } from './text';
+import type { QuestDef } from './types';
+
+const T = TEXT;
+
+export const QUESTS: QuestDef[] = [
+  { id: 'shoe', n: 1, title: T.shoe.title, giver: 'babcia', stars: 3, bubbles: 6, keepsake: 'keep_shoe', keepName: T.shoe.keepsake, keepIcon: '👟', intro: [], steps: [] },
+  {
+    id: 'cookies', n: 2, title: T.cookies.title, giver: 'dad', stars: 2, bubbles: 5, keepsake: 'keep_cookie', keepName: T.cookies.keepsake, keepIcon: '🍪',
+    intro: T.cookies.intro,
+    steps: [
+      { id: 'crumbs', kind: 'custom', custom: 'crumbs', icon: '🍪', strip: T.cookies.crumbs.strip, after: T.cookies.crumbs.after },
+      { id: 'thief', kind: 'custom', custom: 'thief', to: { person: 'gumdrop' }, icon: '🔍', strip: T.cookies.thief.strip, after: T.cookies.thief.after },
+      { id: 'bake', kind: 'station', station: 'cook', variant: 'cookies', button: T.cookies.bake.button, icon: '🍪', strip: T.cookies.bake.strip, after: T.cookies.bake.after },
+      { id: 'give', kind: 'give', to: { person: 'dad' }, carry: 'cookie', custom: 'cookie_burp', icon: '👨', strip: T.cookies.give.strip, after: T.cookies.give.after },
+    ],
+  },
+  {
+    id: 'socks', n: 3, title: T.socks.title, giver: 'mom', stars: 2, bubbles: 5, keepsake: 'keep_sock', keepName: T.socks.keepsake, keepIcon: '🧦',
+    intro: T.socks.intro,
+    steps: [
+      { id: 'find', kind: 'find', find: 'socks', count: 5, icon: '🧦', strip: T.socks.find.strip },
+      { id: 'give', kind: 'give', to: { person: 'mom' }, carry: 'sock_pile', custom: 'sock_hat', icon: '👩', strip: T.socks.give.strip, after: T.socks.give.after },
+    ],
+  },
+  {
+    id: 'snore', n: 4, title: T.snore.title, giver: 'babcia', stars: 2, bubbles: 5, keepsake: 'keep_pierogi', keepName: T.snore.keepsake, keepIcon: '🥟',
+    cast: ['djadju', 'babcia'],
+    intro: T.snore.intro,
+    steps: [
+      { id: 'piano', kind: 'station', station: 'piano', icon: '🎹', strip: T.snore.piano.strip, after: T.snore.piano.after },
+      { id: 'baxter', kind: 'act', to: { person: 'djadju' }, radius: 1.9, custom: 'lick', button: T.snore.baxter.button, icon: '🐶', strip: T.snore.baxter.strip, after: T.snore.baxter.after },
+      { id: 'cook', kind: 'station', station: 'cook', variant: 'pierogi', button: T.snore.cook.button, icon: '🥟', strip: T.snore.cook.strip, say: T.snore.cook.say },
+      { id: 'give', kind: 'give', to: { person: 'djadju' }, carry: 'pierogi_plate', custom: 'wake', icon: '👴', strip: T.snore.give.strip, after: T.snore.give.after },
+    ],
+  },
+  { id: 'art', n: 5, title: T.art.title, giver: 'lilah', stars: 3, bubbles: 5, keepsake: 'keep_frame', keepName: T.art.keepsake, keepIcon: '🖼️', intro: [], steps: [] },
+  { id: 'ducks', n: 6, title: T.ducks.title, giver: 'arianna', stars: 3, bubbles: 6, keepsake: 'keep_duck', keepName: T.ducks.keepsake, keepIcon: '🦆', intro: [], steps: [] },
+  { id: 'balls', n: 7, title: T.balls.title, giver: 'arianna', stars: 3, bubbles: 6, keepsake: 'keep_ball', keepName: T.balls.keepsake, keepIcon: '🎾', intro: [], steps: [] },
+  { id: 'gi', n: 8, title: T.gi.title, giver: 'mom', stars: 3, bubbles: 6, keepsake: 'keep_soap', keepName: T.gi.keepsake, keepIcon: '🧼', intro: [], steps: [] },
+  { id: 'hamster', n: 9, title: T.hamster.title, giver: 'arianna', stars: 3, bubbles: 6, keepsake: 'keep_hamster', keepName: T.hamster.keepsake, keepIcon: '🐹', intro: [], steps: [] },
+  { id: 'surprise', n: 10, title: T.surprise.title, giver: 'dad', stars: 3, bubbles: 8, keepsake: 'keep_hat', keepName: T.surprise.keepsake, keepIcon: '🥳', intro: [], steps: [] },
+];
+
+export const questById = (id: string) => QUESTS.find((q) => q.id === id) ?? null;
+
+/** Built quests (with steps), in order. */
+export const builtQuests = () => QUESTS.filter((q) => q.steps.length > 0);
+
+/** Replay reward (docs/QUESTS.md section 2). */
+export const REPLAY = { stars: 1, bubbles: 2 };
+
+/** Keepsake cubby on the white cubby shelf (house `squishy_slot_NN`): quest n -> slot. The top row first. */
+export const KEEPSAKE_SLOT: Record<string, number> = {
+  keep_shoe: 18, keep_cookie: 19, keep_sock: 20, keep_pierogi: 21, keep_frame: 22, keep_duck: 23,
+  keep_ball: 13, keep_soap: 14, keep_hamster: 15, keep_hat: 16,
+};

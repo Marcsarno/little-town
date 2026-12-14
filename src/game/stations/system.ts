@@ -197,6 +197,8 @@ export class StationSystem {
   outing: { id: string; icon: string; label: string } | null = null;
   /** Set while the jobs bonus is being shown (tests). */
   bonusGiven = false;
+  /** Told when an activity is finished (its celebration), first time today or a replay (quests listen). */
+  onDone: ((id: string) => void) | null = null;
 
   constructor(private d: Deps) {
     for (const id of STATION_IDS) {
@@ -396,7 +398,11 @@ export class StationSystem {
   }
 
   // ------------------------------------------------------------------ running an activity
-  async start(id: string): Promise<boolean> {
+  /**
+   * Run a station. `opts` (quests): a quest version of the activity (`variant`, see Activity.variant) and the
+   * words and picture its label shows while it runs. Done today or not, it runs the same way.
+   */
+  async start(id: string, opts: { variant?: string; label?: string; icon?: string } = {}): Promise<boolean> {
     const st = this.get(id);
     if (!st || this.run) return false;
     const d = this.d;
@@ -417,6 +423,7 @@ export class StationSystem {
       points: [], girl: [], frameObjs: [], rest: new THREE.Vector3(), fitKey: '', cleanups: [], fov,
     };
     this.run = r;
+    if (opts.variant) act.variant?.(ctx, opts.variant);
     const stand = this.standOf(st, ctx, act);
     const area = this.workArea(st, ctx, stand.at, act);
     r.points = framePoints(area);
@@ -449,7 +456,7 @@ export class StationSystem {
     a.yaw = stand.yaw;
     if (!live.on) return false;
     d.hud.showBack(true);
-    d.hud.setTask(st.activity.label, st.activity.icon);
+    d.hud.setTask(opts.label ?? st.activity.label, opts.icon ?? st.activity.icon);
 
     r.steps = st.activity.steps(ctx);
     const free = st.activity.freePlay ? r.steps.pop() ?? null : null;
@@ -589,6 +596,7 @@ export class StationSystem {
     }
     writeSave();
     this.refreshJobs();
+    this.onDone?.(st.id);
   }
 
   /** Counters in the HUD (stars are added a moment later, when the flying star lands). */

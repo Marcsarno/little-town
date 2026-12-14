@@ -1,0 +1,206 @@
+// The quests' props (docs/QUESTS.md section 4): `public/models/quest_props.glb`, one object per prop with
+// exactly the contract name, origin at the base centre (hand-held things at the grip), facing +Z, metres.
+// Until that file exists every prop is a simple stand-in drawn here with the same name and about the same
+// size, so the real file drops in without code changes.
+//
+// Memory: the file is a home resident only while a quest is on (setResident in core/models.ts). Keepsakes
+// on the shelf are deep copies (their own geometry), so the file can be forgotten when no quest needs it.
+import * as THREE from 'three';
+import { cloneModel, forgetModel, loadModel, setResident, type ModelAsset } from '../../core/models';
+import { collect } from '../../core/release';
+
+const FILE = 'quest_props';
+
+/** Contract sizes (m): the longest side of each prop (the stand-ins are drawn to it). */
+export const PROP_SIZE: Record<string, number> = {
+  crumb: 0.035, cookie: 0.12, cookie_plate: 0.26, sock: 0.22, sock_pile: 0.3, pierogi_plate: 0.28,
+  keep_shoe: 0.14, keep_cookie: 0.12, keep_sock: 0.16, keep_pierogi: 0.13, keep_frame: 0.15, keep_duck: 0.12,
+  keep_ball: 0.1, keep_soap: 0.12, keep_hamster: 0.11, keep_hat: 0.14,
+};
+
+/** Is the file in this build's list of models (tools/optimize-models.mjs writes it into index.html)? null: no list (dev). */
+function listed(): boolean | null {
+  try {
+    const v = JSON.parse(document.getElementById('model-versions')?.textContent || '{}') as Record<string, string>;
+    return Object.keys(v).length ? `${FILE}.glb` in v : null;
+  } catch {
+    return null;
+  }
+}
+
+let asset: Promise<ModelAsset | null> | null = null;
+
+/** Load the props file if this build has it (once). A build without it never asks for it (no 404). */
+export function loadQuestProps(): Promise<ModelAsset | null> {
+  if (!asset) asset = listed() === false ? Promise.resolve(null) : loadModel(FILE);
+  return asset;
+}
+
+/** A quest is on (or not): keep the file in memory while it is. Off: forget it, keeping what `scene` still uses. */
+export function propsNeeded(on: boolean, scene: THREE.Object3D | null = null) {
+  setResident(FILE, on);
+  if (!on && asset) {
+    forgetModel(FILE, scene ? collect(scene) : null);
+    asset = null;
+  }
+}
+
+/**
+ * A prop by its contract name: a copy of the real one, or the stand-in. `own` (keepsakes): its own
+ * geometry and materials, so nothing ties it to the file.
+ */
+export function makeProp(a: ModelAsset | null, name: string, own = false): THREE.Object3D {
+  const real = a?.scene.getObjectByName(name);
+  let o: THREE.Object3D;
+  if (real) {
+    o = cloneModel({ ...a!, scene: real });
+    o.position.set(0, 0, 0);
+    o.rotation.set(0, 0, 0);
+    if (own) o.traverse((x) => {
+      const m = x as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.geometry = m.geometry.clone();
+      m.material = Array.isArray(m.material) ? m.material.map((q) => q.clone()) : m.material.clone();
+    });
+  } else o = standIn(name);
+  o.name = name;
+  o.traverse((x) => {
+    const m = x as THREE.Mesh;
+    if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; }
+  });
+  return o;
+}
+
+// ------------------------------------------------------------------ stand-ins (drawn in code)
+const mats = new Map<number, THREE.MeshStandardMaterial>();
+const mat = (c: number, rough = 0.7) => {
+  let m = mats.get(c);
+  if (!m) mats.set(c, (m = new THREE.MeshStandardMaterial({ color: c, roughness: rough })));
+  return m;
+};
+const mesh = (g: THREE.BufferGeometry, c: number, x = 0, y = 0, z = 0) => {
+  const m = new THREE.Mesh(g, mat(c));
+  m.position.set(x, y, z);
+  return m;
+};
+const grp = (...k: THREE.Object3D[]) => {
+  const g = new THREE.Group();
+  g.add(...k);
+  return g;
+};
+
+/** The sock colours (vertex tint in the real file; five objects here). */
+export const SOCK_COLORS = [0xff7aa8, 0x7cc8ff, 0xffd34d, 0x8fe08a, 0xc79bff, 0xff9b5e];
+
+/** A sock lying on its side, toe to +Z, 0.22 m long; `c` its colour, white heel and toe. */
+export function sock(c = SOCK_COLORS[0]) {
+  const leg = mesh(new THREE.CapsuleGeometry(0.032, 0.1, 6, 12).rotateX(Math.PI / 2), c, 0, 0.034, -0.03);
+  leg.rotation.x = -0.5;
+  leg.position.y = 0.06;
+  const foot = mesh(new THREE.CapsuleGeometry(0.03, 0.08, 6, 12).rotateX(Math.PI / 2), c, 0, 0.03, 0.05);
+  const toe = mesh(new THREE.SphereGeometry(0.031, 12, 8), 0xffffff, 0, 0.03, 0.1);
+  const heel = mesh(new THREE.SphereGeometry(0.03, 12, 8), 0xffffff, 0, 0.026, -0.0);
+  const cuff = mesh(new THREE.TorusGeometry(0.03, 0.008, 6, 14).rotateX(Math.PI / 2 - 0.5), 0xffffff, 0, 0.11, -0.085);
+  return grp(leg, foot, toe, heel, cuff);
+}
+
+function cookie(bite = false) {
+  const g = grp(mesh(new THREE.CylinderGeometry(0.058, 0.06, 0.018, 22).translate(0, 0.009, 0), 0xdca060));
+  for (let k = 0; k < 6; k++) {
+    const a = k * 2.1, r = 0.015 + (k % 3) * 0.013;
+    g.add(mesh(new THREE.SphereGeometry(0.008, 8, 6), 0x5b3420, Math.cos(a) * r, 0.019, Math.sin(a) * r));
+  }
+  if (bite) {
+    // a bite: a cream-coloured notch in the edge (the shelf's background colour shows through)
+    for (const [x, z] of [[0.05, 0.02], [0.056, -0.012], [0.04, 0.042]] as const) g.add(mesh(new THREE.SphereGeometry(0.019, 10, 8), 0xfff8ee, x, 0.01, z));
+  }
+  return g;
+}
+
+function plate(r: number) {
+  return grp(
+    mesh(new THREE.CylinderGeometry(r, r * 0.82, 0.016, 28).translate(0, 0.008, 0), 0xffffff),
+    mesh(new THREE.CylinderGeometry(r * 0.78, r * 0.78, 0.004, 28).translate(0, 0.017, 0), 0xf3e6ff),
+  );
+}
+
+function pierogi(face = false) {
+  const g = grp(mesh(new THREE.SphereGeometry(0.06, 20, 12).scale(1, 0.4, 0.62).translate(0, 0.024, 0), 0xf7e6bd));
+  const edge = mesh(new THREE.TorusGeometry(0.058, 0.007, 6, 18, Math.PI), 0xeed49a, 0, 0.03, 0);
+  edge.rotation.x = Math.PI / 2;
+  edge.scale.set(1, 0.62, 1);
+  g.add(edge);
+  if (face) {
+    for (const x of [-0.016, 0.016]) g.add(mesh(new THREE.SphereGeometry(0.006, 8, 6), 0x3a2630, x, 0.04, 0.03));
+    const smile = mesh(new THREE.TorusGeometry(0.012, 0.0025, 4, 10, Math.PI), 0x3a2630, 0, 0.034, 0.036);
+    smile.rotation.set(Math.PI, 0, 0);
+    g.add(smile, mesh(new THREE.SphereGeometry(0.007, 8, 6), 0xff8fa3, -0.03, 0.032, 0.026), mesh(new THREE.SphereGeometry(0.007, 8, 6), 0xff8fa3, 0.03, 0.032, 0.026));
+  }
+  return g;
+}
+
+function standIn(name: string): THREE.Object3D {
+  switch (name) {
+    case 'crumb': return mesh(new THREE.DodecahedronGeometry(0.016, 0).scale(1, 0.55, 1).translate(0, 0.008, 0), 0xc98b45);
+    case 'cookie': return cookie();
+    case 'cookie_plate': return plate(0.13);
+    case 'sock': return sock();
+    case 'sock_pile': {
+      const g = new THREE.Group();
+      for (let i = 0; i < 5; i++) {
+        const s = sock(SOCK_COLORS[i]);
+        s.position.set((i - 2) * 0.03, i * 0.035, (i % 2) * 0.03 - 0.03);
+        s.rotation.y = i * 1.3;
+        g.add(s);
+      }
+      return g;
+    }
+    case 'pierogi_plate': {
+      const g = plate(0.14);
+      for (let i = 0; i < 4; i++) {
+        const p = pierogi();
+        p.position.set(Math.cos(i * 1.6) * 0.055, 0.018 + (i === 3 ? 0.02 : 0), Math.sin(i * 1.6) * 0.055);
+        p.rotation.y = i * 0.9;
+        p.scale.setScalar(0.8);
+        g.add(p);
+      }
+      return g;
+    }
+    // keepsakes: small, funny, a little oversized for the cubby so they read from the room camera
+    case 'keep_cookie': return wrapUp(cookie(true), 1.15);
+    case 'keep_sock': {
+      // a sock puppet: the sock standing up, two button eyes and a little red mouth
+      const s = sock(SOCK_COLORS[4]);
+      s.rotation.x = -Math.PI / 2;
+      s.position.set(0, 0.1, 0.035);
+      const out = grp(s);
+      for (const x of [-0.016, 0.016]) out.add(mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.006, 12).rotateX(Math.PI / 2), 0x3a2630, x, 0.175, 0.07));
+      out.add(mesh(new THREE.SphereGeometry(0.012, 10, 8).scale(1.4, 0.6, 1), 0xe0405a, 0, 0.148, 0.07));
+      return out;
+    }
+    case 'keep_pierogi': return wrapUp(pierogi(true), 1.2);
+    case 'keep_shoe': {
+      const gold = 0xffc93c;
+      return grp(mesh(new THREE.CapsuleGeometry(0.032, 0.07, 6, 12).rotateX(Math.PI / 2).scale(1, 0.7, 1), gold, 0, 0.025, 0.01), mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.05, 14), gold, 0, 0.05, -0.035));
+    }
+    case 'keep_frame': return grp(mesh(new THREE.BoxGeometry(0.14, 0.12, 0.015), 0xffc46b, 0, 0.07, 0), mesh(new THREE.BoxGeometry(0.11, 0.09, 0.016), 0xfffdf4, 0, 0.07, 0.002));
+    case 'keep_duck': return grp(mesh(new THREE.SphereGeometry(0.05, 14, 10).scale(1.2, 0.85, 1), 0xffd34d, 0, 0.045, 0), mesh(new THREE.SphereGeometry(0.03, 12, 8), 0xffd34d, 0, 0.1, 0.03), mesh(new THREE.ConeGeometry(0.012, 0.03, 8).rotateX(Math.PI / 2), 0xff8a3c, 0, 0.1, 0.065));
+    case 'keep_ball': return mesh(new THREE.SphereGeometry(0.045, 16, 12).translate(0, 0.045, 0), 0xd8f05a);
+    case 'keep_soap': return mesh(new THREE.BoxGeometry(0.1, 0.04, 0.06).translate(0, 0.02, 0), 0xa8e0ff);
+    case 'keep_hamster': return grp(mesh(new THREE.SphereGeometry(0.045, 14, 10).scale(1.2, 0.9, 1), 0xf2b880, 0, 0.04, 0), mesh(new THREE.SphereGeometry(0.012, 8, 6), 0xffc0cb, -0.035, 0.08, 0), mesh(new THREE.SphereGeometry(0.012, 8, 6), 0xffc0cb, 0.035, 0.08, 0));
+    case 'keep_hat': return grp(mesh(new THREE.ConeGeometry(0.05, 0.13, 16).translate(0, 0.065, 0), 0xff7aa8), mesh(new THREE.SphereGeometry(0.014, 8, 6), 0xfff2a8, 0, 0.135, 0));
+    default: {
+      const s = PROP_SIZE[name] ?? 0.15;
+      return mesh(new THREE.BoxGeometry(s, s, s).translate(0, s / 2, 0), 0xff9ec4);
+    }
+  }
+}
+/** A keepsake stood up and turned a little toward the camera, scaled. */
+function wrapUp(o: THREE.Object3D, k: number) {
+  const g = new THREE.Group();
+  o.rotation.x = -1.05;     // tipped up to face the room
+  o.position.set(0, 0.06, 0);
+  g.add(o);
+  g.scale.setScalar(k);
+  return g;
+}

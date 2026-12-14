@@ -4,10 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Little Town build diary</title>
-<meta name="claude:search" content="A build diary for Little Town, a 3D life-sim game for a child. It shows the work in order as numbered entries with ideas, decisions, renders and screenshots, a time-lapse flipbook for each character and place, and 3D models you can turn with a finger. Use it to follow progress and to point at an entry number when asking for a change. Also called a devlog, progress log or making-of.">
+<meta name="claude:search" content="A build diary for Little Town, a 3D life-sim game for a child. It shows the work in order as numbered entries with ideas, decisions, renders and screenshots, a time-lapse flipbook for each character and place, and a viewer for every 3D character and animation of the game. Use it to follow progress and to point at an entry number when asking for a change. Also called a devlog, progress log or making-of.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <style>
 /* Layout idea: one reading column like a scrapbook; a status strip on top, then numbered entries on a thread. Colours come from the concept sheet. */
 :root{
@@ -71,15 +70,17 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .lapse input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
 .play{border:0;background:var(--accent);color:#fff;border-radius:99px;padding:8px 16px;flex:none}
 
-.models{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
-.model{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow);min-width:0}
-.model .view{aspect-ratio:1/1;border-radius:10px;background:var(--bg);display:grid;place-items:center;overflow:hidden;position:relative}
-.model canvas{width:100%;height:100%;display:block;touch-action:none}
-.model .open{border:0;background:var(--navy);color:var(--bg);border-radius:99px;padding:9px 16px}
-.model .clips{display:flex;gap:6px;flex-wrap:wrap}
-.model .clips button{border:1.5px solid var(--line);background:transparent;border-radius:99px;padding:4px 10px;font-size:13px}
-.model .clips button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.model small{color:var(--muted)}
+.vcard{background:var(--surface);border:2px solid var(--accent);border-radius:18px;padding:18px 16px;box-shadow:var(--shadow)}
+.vcard h2{margin:0 0 6px}
+.vcard p{margin:0 0 12px}
+.vbtns{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.vopen{border:0;background:var(--accent);color:#fff;border-radius:99px;padding:14px 26px;font:600 19px var(--display);min-height:52px}
+.vlink{color:var(--navy)}
+.vbox{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column}
+.vbar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 12px;border-bottom:1px solid var(--line);min-height:52px}
+.vbar b{font:600 18px var(--display)}
+.vx{border:0;background:var(--ink);color:var(--bg);border-radius:99px;padding:10px 20px;min-height:44px;font-weight:700}
+.vbox iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:#fff}
 
 .order{border:1.5px solid var(--line);background:transparent;border-radius:99px;padding:6px 13px}
 .feed{display:flex;flex-direction:column;gap:18px;border-left:3px dotted var(--line);padding-left:16px;margin-left:6px}
@@ -116,6 +117,12 @@ footer{color:var(--muted);font-size:14px}
     <p class="lede" id="lede"></p>
     <p id="playwrap" hidden><a class="playlink" id="playlink" target="_blank" rel="noopener">Play the latest build</a> <small id="playnote"></small></p>
   </header>
+  <section class="sec vcard" id="viewer-sec" aria-labelledby="h-viewer">
+    <h2 id="h-viewer">Characters and animations</h2>
+    <p>See all 22 characters of the game: pick one, play each of its animations, turn the camera with a finger, and try Arianna's outfits. A note under every animation says where the game uses it.</p>
+    <div class="vbtns"><button class="vopen" id="viewer-open" type="button">Open the viewer</button><a class="vlink" id="viewer-link" href="viewer/index.html">or open it as its own page</a></div>
+  </section>
+
   <p class="how"><b>To ask for a change,</b> tell me the entry number in our chat, like "#6: make the sofa pink". You can also leave a comment on this page and send it to Claude.</p>
 
   <section class="sec" aria-labelledby="h-now">
@@ -143,11 +150,6 @@ footer{color:var(--muted);font-size:14px}
     </div>
   </section>
 
-  <section class="sec" id="models-sec" aria-labelledby="h-models">
-    <div class="sechead"><h2 id="h-models">3D models</h2><small>Drag to turn, pinch to zoom</small></div>
-    <div class="models" id="models"></div>
-  </section>
-
   <section class="sec" aria-labelledby="h-feed">
     <div class="sechead"><h2 id="h-feed">The build, step by step</h2><button class="order" id="order" type="button"></button></div>
     <div class="feed" id="feed"></div>
@@ -155,6 +157,10 @@ footer{color:var(--muted);font-size:14px}
   <footer id="foot"></footer>
 </main>
 <div class="box" id="box" role="dialog" aria-label="Picture"><button class="z" id="box-z" type="button">Zoom</button><button class="x" id="box-x" type="button">Close</button><img id="box-img" alt=""></div>
+<div class="vbox" id="vbox" role="dialog" aria-label="Characters and animations" hidden>
+  <div class="vbar"><b>Characters and animations</b><button class="vx" id="vbox-x" type="button">Close</button></div>
+  <iframe id="vframe" title="Characters and animations viewer"></iframe>
+</div>
 
 <script id="data" type="application/json">/*DATA*/</script>
 <script>
@@ -237,53 +243,15 @@ if (!subjects.length) $('lapse-sec').hidden = true; else {
   pick(cur);
 }
 
-// 3D models: loaded only when opened
-if (!D.models.length) $('models-sec').hidden = true;
-for (const m of D.models) {
-  const card = el('div', 'model'), view = el('div', 'view'), open = el('button', 'open', 'Open in 3D'); open.type = 'button';
-  const clips = el('div', 'clips');
-  view.append(open); card.append(view, el('b', '', m.name), el('small', '', m.note || ''), clips); $('models').append(card);
-  open.onclick = async () => {
-    open.textContent = 'Loading…'; open.disabled = true;
-    try {
-      const THREE = await import('three');
-      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-      const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
-      const b64 = (await (await fetch(m.src)).json()).glb, bin = atob(b64), bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const gltf = await new GLTFLoader().parseAsync(bytes.buffer, '');
-      const canvas = el('canvas'); view.replaceChildren(canvas);
-      const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-      r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-      const scene = new THREE.Scene();
-      scene.add(new THREE.HemisphereLight(0xfff4e6, 0xb8a090, 1.5));
-      const sun = new THREE.DirectionalLight(0xfff1dc, 2.4); sun.position.set(-2, 4, 3); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); scene.add(sun);
-      const root = gltf.scene; scene.add(root);
-      root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } if (/^cut_/.test(o.name)) o.visible = false; });
-      root.updateMatrixWorld(true);
-      // a skinned model's box is taken from its bones (the mesh box is unreliable before the first frame)
-      const bones = []; root.traverse((o) => { if (o.isBone) bones.push(o); });
-      const bb = new THREE.Box3(), v = new THREE.Vector3();
-      if (bones.length) { for (const o of bones) bb.expandByPoint(o.getWorldPosition(v)); bb.expandByScalar(bb.getSize(v).length() * .18); bb.min.y = Math.min(0, bb.min.y + bb.getSize(v).length() * .1); }
-      else bb.setFromObject(root);
-      const size = bb.getSize(new THREE.Vector3()), mid = bb.getCenter(new THREE.Vector3());
-      const span = Math.max(size.x, size.y, size.z);
-      const floor = new THREE.Mesh(new THREE.CircleGeometry(span * 1.2, 48), new THREE.ShadowMaterial({ opacity: .18 })); floor.rotation.x = -Math.PI / 2; floor.position.y = bb.min.y; floor.receiveShadow = true; scene.add(floor);
-      const sc = sun.shadow.camera; sc.left = sc.bottom = -span; sc.right = sc.top = span; sc.far = span * 10; sc.updateProjectionMatrix(); sun.position.set(mid.x - span, mid.y + span * 2, mid.z + span * 1.5); sun.target.position.copy(mid); scene.add(sun.target);
-      const cam = new THREE.PerspectiveCamera(30, 1, span / 50, span * 50); cam.position.set(mid.x + span * .9, mid.y + span * .7, mid.z + span * 2.3);
-      const oc = new OrbitControls(cam, canvas); oc.target.copy(mid); oc.enablePan = false; oc.enableDamping = true; oc.autoRotate = true; oc.autoRotateSpeed = 1.2;
-      canvas.addEventListener('pointerdown', () => { oc.autoRotate = false; });
-      const mixer = new THREE.AnimationMixer(root); let action = null;
-      const play = (clip, b) => { if (action) action.stop(); action = mixer.clipAction(clip); action.reset().play(); for (const x of clips.children) x.setAttribute('aria-pressed', x === b); };
-      for (const c of gltf.animations) { const b = el('button', '', c.name); b.type = 'button'; b.onclick = () => play(c, b); clips.append(b); }
-      const first = gltf.animations.find((c) => c.name === 'idle') || gltf.animations[0];
-      if (first) play(first, [...clips.children].find((b) => b.textContent === first.name));
-      const clock = new THREE.Clock(); let seen = true;
-      new IntersectionObserver((es) => { seen = es[0].isIntersecting; }).observe(canvas);
-      const loop = () => { requestAnimationFrame(loop); if (!seen) { clock.getDelta(); return; } const w = view.clientWidth, h = view.clientHeight; if (canvas.width !== Math.floor(w * r.getPixelRatio())) { r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } mixer.update(Math.min(clock.getDelta(), .05)); oc.update(); r.render(scene, cam); };
-      loop();
-    } catch (err) { view.replaceChildren(el('small', '', 'Could not load the 3D view here. The pictures above show the same model.')); }
-  };
+// Characters and animations: the viewer (viewer/index.html, built by tools/build-viewer-artifact.mjs) opens full screen in a frame
+// on top of the page. Its models are only fetched when it is opened; closing it frees them. The plain link next to the button is the
+// fallback if frames are refused.
+{
+  const box = $('vbox'), frame = $('vframe');
+  const close = () => { box.hidden = true; frame.src = 'about:blank'; document.body.style.overflow = ''; $('viewer-open').focus(); };
+  $('viewer-open').onclick = () => { frame.src = 'viewer/index.html'; box.hidden = false; document.body.style.overflow = 'hidden'; };
+  $('vbox-x').onclick = close;
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !box.hidden) close(); });
 }
 </script>
 </body>

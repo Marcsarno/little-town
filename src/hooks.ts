@@ -7,7 +7,8 @@ import type { FamilyId } from './game/family-data';
 import { HomeScene } from './game/home-scene';
 import type { SceneManager } from './game/scene-manager';
 import type { HomeDoor, Router } from './game/router';
-import { save, writeSave } from './core/save';
+import { freshQuests, save, writeSave, type QuestSave } from './core/save';
+import { quests } from './game/quests/manager';
 import { dressedLast, lookOf, savedLook, shownOf, wearLook } from './game/look';
 import type { PlaceResult } from './places/registry';
 import type { Hud } from './ui/hud';
@@ -110,7 +111,7 @@ export function installHooks(d: Deps) {
       const st = h.stations.get(id);
       if (!st || h.stations.busy) return false;
       h.teleport(st.entry.pos[0] - st.forward.x * 0.3, st.entry.pos[1] - st.forward.z * 0.3);
-      void h.stations.start(id);
+      void h.stations.start(id, h.quest?.stationQuest(id) ?? {});   // a quest's cook step bakes its own thing
       return true;
     },
     /** Complete the current step as if the right gesture was made; returns the step state or null. */
@@ -156,6 +157,24 @@ export function installHooks(d: Deps) {
     wearing() {
       const a = dressedLast();
       return a ? { look: lookOf(a), shown: shownOf(a), clip: a.current, saved: { ...save.look } } : null;
+    },
+    /**
+     * The quests (docs/QUESTS_CODE.md): the save slice, what the "!" offers, the step log, and at home the strip,
+     * "!", speech bubble, arrow / edge pointer, hidden things, crumbs, card and keepsake shelf (column px).
+     */
+    quests() {
+      const s = d.manager.current;
+      return { ...quests.describe(), home: s instanceof HomeScene ? s.quest?.describe() ?? null : null };
+    },
+    /** Move the speech on to the next line (as a tap does); false if no line is waiting for a tap. */
+    questNext: () => home().quest?.next() ?? false,
+    /** Replace the quests part of the save (tests: start mid-way, or as an old save without it). */
+    setQuests(slice: Partial<QuestSave> | null) {
+      if (slice === null) {
+        save.quests = freshQuests();
+      } else Object.assign(save.quests, slice);
+      writeSave();
+      return quests.describe();
     },
     /** Measured heights of the characters (bounding box, current pose). */
     heights() {

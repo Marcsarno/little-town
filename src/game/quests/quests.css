@@ -1,0 +1,156 @@
+/* Quests (src/game/quests/ui.ts): the strip under the top band, the "!" over a giver, speech bubbles, the
+   way pointer and the reward card. Nothing here is a button except the card (a tap anywhere closes it);
+   the rest never takes a touch (pointer-events: none), so it can never cover a thing to tap. Text 18 px+. */
+
+.q-strip {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--play-top) + 2px);
+  transform: translateX(-50%);
+  z-index: 3;
+  max-width: calc(100% - 20px);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 16px 6px 10px;
+  border-radius: 999px;
+  background: rgba(255, 246, 214, 0.95);
+  border: 3px solid #ffc84d;
+  box-shadow: 0 3px 0 rgba(74, 47, 60, 0.16);
+  color: var(--ink);
+  font: 800 22px / 1.1 var(--font);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.q-strip[hidden] { display: none; }
+.q-strip .emo { font-size: 26px; }
+.q-strip .count { margin-left: 4px; padding: 1px 9px; border-radius: 999px; background: #ff8fb1; color: #fff; font-size: 20px; }
+.q-strip.new { animation: q-strip-in 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes q-strip-in { from { transform: translateX(-50%) scale(0.5); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+
+/* the "!" over the head of whoever has a quest */
+.q-bang {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: 58px;
+  height: 58px;
+  margin: -58px 0 0 -29px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff7b8, #ffd23f 60%, #f5a623);
+  border: 4px solid #fff;
+  box-shadow: 0 4px 0 #d98a1c, 0 8px 16px rgba(74, 47, 60, 0.3);
+  color: #b4441d;
+  font: 900 40px / 50px var(--font);
+  text-align: center;
+  pointer-events: none;
+  animation: q-bounce 0.9s ease-in-out infinite;
+}
+.q-bang[hidden] { display: none; }
+@keyframes q-bounce { 0%, 100% { translate: 0 0; } 50% { translate: 0 -12px; } }
+
+/* a quest line: one tap anywhere to go on (the little hand says so) */
+.q-say {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  box-sizing: border-box;
+  max-width: calc(100% - 16px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 44px 11px 12px;
+  border-radius: 22px;
+  background: #fffdf4;
+  border: 3px solid #ffb3cf;
+  color: var(--ink);
+  font: 800 22px / 1.15 var(--font);
+  box-shadow: 0 4px 0 rgba(74, 47, 60, 0.16), 0 10px 18px rgba(74, 47, 60, 0.2);
+  pointer-events: none;
+  --tail: 50%;
+}
+.q-say[hidden] { display: none; }
+.q-say .emo { font-size: 28px; flex: none; }
+.q-say .go { position: absolute; right: 8px; bottom: 4px; font-size: 26px; animation: q-tap 0.9s ease-in-out infinite; }
+.q-say.quip { padding-right: 14px; border-color: #ffe08a; }
+.q-say.quip .go { display: none; }
+.q-say::after {
+  content: '';
+  position: absolute;
+  left: var(--tail);
+  bottom: -10px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  background: #fffdf4;
+  border-right: 3px solid #ffb3cf;
+  border-bottom: 3px solid #ffb3cf;
+  transform: rotate(45deg);
+}
+.q-say.quip::after { border-color: #ffe08a; }
+.q-say.notail::after { display: none; }
+.q-say.in { animation: fam-pop 0.3s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes q-tap { 0%, 100% { transform: translateY(3px); } 50% { transform: translateY(-3px); } }
+
+/* the way to go: a big arrow next to her, or at the edge when the way is off the screen */
+.q-pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.q-pointer[hidden] { display: none; }
+.q-pointer svg {
+  position: absolute;
+  left: -32px;
+  top: -32px;
+  width: 64px;
+  height: 64px;
+  filter: drop-shadow(0 3px 2px rgba(74, 47, 60, 0.35));
+  animation: q-nudge 0.8s ease-in-out infinite;
+}
+@keyframes q-nudge { 0%, 100% { transform: translateX(-5px); } 50% { transform: translateX(7px); } }
+
+/* the reward card: the stations' card style, in the middle of the play rect; a tap anywhere closes it */
+.q-card {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--play-top) + 40px);
+  z-index: 6;
+  width: min(calc(100% - 40px), 380px);
+  box-sizing: border-box;
+  transform: translateX(-50%) rotate(-1deg);
+  padding: 16px 20px 14px;
+  border-radius: 22px;
+  background: #fffdf4;
+  border: 4px dashed #f5b46b;
+  box-shadow: 0 6px 0 rgba(74, 47, 60, 0.16), 0 14px 28px rgba(74, 47, 60, 0.25);
+  color: var(--ink);
+  text-align: center;
+  pointer-events: auto;
+  animation: q-card-in 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.q-card[hidden] { display: none; }
+@keyframes q-card-in { from { transform: translateX(-50%) scale(0.3) rotate(-8deg); opacity: 0; } to { transform: translateX(-50%) rotate(-1deg); } }
+.q-card h2 { margin: 0; font: 900 30px / 1.1 var(--font); color: #e0607e; }
+.q-card .name { margin: 4px 0 10px; font: 800 20px / 1.2 var(--font); color: #8a6170; }
+.q-card .gains { display: flex; justify-content: center; gap: 14px; margin: 6px 0; }
+.q-card .gain { display: flex; align-items: center; gap: 6px; padding: 6px 14px 6px 8px; border-radius: 999px; background: #fff2c4; font: 900 30px / 1 var(--font); }
+.q-card .gain.b { background: #ffe0ec; }
+.q-card .gain svg { width: 38px; height: 38px; }
+.q-card .keep { margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 10px; font: 800 22px / 1.2 var(--font); }
+.q-card .keep .emo { font-size: 46px; animation: q-bounce 0.9s ease-in-out infinite; }
+.q-card .tap { margin-top: 10px; font: 700 18px / 1 var(--font); color: #a58a94; }
+
+/* the quest's own thumb button (Baxter, go!): the quest yellow, like the "!" */
+.action[data-kind='quest'] {
+  background: linear-gradient(#ffe36b, #ffc02e);
+  box-shadow: 0 calc(var(--u) * 0.8) 0 #d0901a, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(74, 47, 60, 0.3);
+  text-shadow: 0 2px 0 rgba(150, 90, 10, 0.45);
+}

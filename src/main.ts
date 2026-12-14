@@ -14,6 +14,8 @@ import { prefetchPlaces } from './places/registry';
 import { SceneManager, type GameScene } from './game/scene-manager';
 import { installHooks } from './hooks';
 import { Hud } from './ui/hud';
+import { questSceneFor } from './game/quests/adapters';
+import { quests } from './game/quests/manager';
 
 const MAX_STEP = 0.05;
 
@@ -33,10 +35,19 @@ function coverOffWhenEntered(scene: GameScene) {
   const enter = scene.enter.bind(scene);
   scene.enter = () => {
     enter();
+    questsIn(scene);
     fadeUnderCover = loading.covering;
     if (fadeUnderCover) hud.setFade(0);
     void loading.finish();
   };
+}
+/** The town and the places run the active quest through their adapter (the home attaches its own). */
+function questsIn(scene: GameScene) {
+  if (scene.id === 'home') return;
+  const sc = questSceneFor(scene);
+  quests.attach(sc);
+  const exit = scene.exit.bind(scene);
+  scene.exit = () => { quests.detach(sc); exit(); };
 }
 /**
  * She has left a place (its own dispose() ran): give back what it put on the graphics card, and forget the

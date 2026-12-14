@@ -101,7 +101,12 @@ export interface FamilyDeps {
   camera: () => THREE.Camera;
   /** Hug and high-five effects use the home's spark burst. */
   burst: (at: THREE.Vector3, color: number, n: number) => void;
+  /** The grandparents come today even if it is not a visit day (a quest needs them: src/game/quests). */
+  visit?: boolean;
 }
+
+/** A quest keeps a person still somewhere (Djadju asleep in the armchair): spot, clip, seat height, asleep. */
+export interface QuestPose { x: number; z: number; yaw: number; clip: string; seat?: number; asleep?: boolean }
 
 const mat = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.65 });
 
@@ -199,6 +204,12 @@ export class Family {
   private sayLater: { m: Member; text: string; t: number } | null = null;
   /** True once the grandparents were asked for (visit day). */
   readonly visiting: boolean;
+  /** While true nobody says hello (a quest's speech bubble is up). */
+  quiet = false;
+  /** People a quest holds in a pose (no routine, no hello, no together-button), see questPose(). */
+  private posed = new Map<FamilyId, QuestPose>();
+  /** People who turn to face her while a quest talks to her. */
+  private facing = new Set<FamilyId>();
   /** Lets a test shorten or lengthen the hug and high-five distances (metres added to the fitted gap). */
   gapTweak = 0;
   /** Solved at load: how Dad bends and stands so his high five meets hers (null: use the plain fitted gap). */
@@ -207,7 +218,7 @@ export class Family {
   lastHit: { id: FamilyId; hands: number; hisY: number; herY: number } | null = null;
 
   constructor(private d: FamilyDeps) {
-    this.visiting = visitDay(save.day);
+    this.visiting = visitDay(save.day) || !!d.visit;
     for (const id of FAMILY_IDS) {
       if ((id === 'djadju' || id === 'babcia') && !this.visiting) continue;
       const home: Spot = id === 'lilah' ? SPOTS.lilah[0] : (SPOTS[id] as Spot);
@@ -556,8 +567,11 @@ export class Family {
         a.object.visible = k > 0.01;
         if (m.shown < 1 && m.bubble) m.bubble.el.hidden = true;
       }
-      if (this.run?.m !== m) this.everyday(m, dt, calm);
+      const pose = this.posed.get(m.id);
+      if (pose && this.run?.m !== m) this.holdPose(m, pose, dt);
+      else if (this.run?.m !== m) this.everyday(m, dt, calm);
       this.stepActor(m, dt);
+      if (pose?.asleep) this.droop(m);
       // eased height (a seat) and, for a seated person, the seat clip's own height
       const y = a.object.position.y;
       a.object.position.y = y + (this.targetY(m) - y) * damp(12, dt);
@@ -608,6 +622,8 @@ export class Family {
 
   private targetY(m: Member) {
     const a = m.actor!;
+    const pose = this.posed.get(m.id);
+    if (pose && m.state !== 'act') return this.seatY(m, pose.clip, pose.seat);
     if (m.state === 'act') return m.y;
     const seatedClip = a.current === 'hand_up' || a.current === 'sit' || a.current === 'read_sit' ? a.current : m.want;
     if (m.id === 'dad') return this.seatY(m, seatedClip, m.home.seat);
@@ -640,9 +656,15 @@ export class Family {
     } else if (!a.busy) a.rest = m.want;
     // turn back to the way they face at home (not Lilah while she toddles)
     if (!a.moving && m.id !== 'lilah' && m.phase !== 'walk') a.turnTo(m.home.yaw, dt, 3);
+    // a quest talking to her: the person turns to her (a seated one only as far as the seat lets them)
+    if (this.facing.has(m.id) && m.state === 'base') {
+      const p = this.her(), want = Math.atan2(p.x - a.object.position.x, p.z - a.object.position.z);
+      const lim = this.seated(m) ? 0.95 : Math.PI;
+      a.turnTo(m.home.yaw + Math.max(-lim, Math.min(lim, angleDelta(m.home.yaw, want))), dt, 9);
+    }
     // one hello at a time: a second person waits until the first one's line is gone
     const talking = this.members.some((o) => o !== m && o.bubble && !o.bubble.el.hidden);
-    if (m.appear >= 1 && !calm && !talking && m.cooldown <= 0 && this.dist(m) < NOTICE && this.run === null && !this.d.player.scripted) this.startGreeting(m);
+    if (m.appear >= 1 && !calm && !this.quiet && !talking && m.cooldown <= 0 && this.dist(m) < NOTICE && this.run === null && !this.d.player.scripted) this.startGreeting(m);
   }
 
   private startGreeting(m: Member) {
@@ -698,7 +720,7 @@ export class Family {
     const p = this.her();
     let best: Member | null = null, bd = Infinity;
     for (const m of this.members) {
-      if (!m.actor || !m.can || m.appear < 1) continue;
+      if (!m.actor || !m.can || m.appear < 1 || this.posed.has(m.id)) continue;
       const a = m.actor.object.position, d = Math.hypot(a.x - p.x, a.z - p.z);
       if (d < REACH[m.id] && d < bd) { best = m; bd = d; }
     }
@@ -710,7 +732,7 @@ export class Family {
     if (this.run) return false;
     const view = id ? null : this.near();
     const m = this.members.find((x) => x.id === (id ?? view?.id));
-    if (!m || !m.actor || !m.can || (!force && m.appear < 1)) return false;
+    if (!m || !m.actor || !m.can || (!force && m.appear < 1) || this.posed.has(m.id)) return false;
     this.d.player.scripted = true;
     m.state = 'act';
     const a = m.actor;
@@ -916,6 +938,81 @@ export class Family {
     this.say(m, LINES.lilah.done, 1.8);
     yield* this.until(() => !a.busy, 2);   // her cheer may run on a moment after she has control again
     a.stop();
+  }
+
+  // ------------------------------------------------------------------ quests (src/game/quests)
+  /** A person's model, once loaded (null before, or when they are not at home today). */
+  actorOf(id: FamilyId): Actor | null {
+    return this.members.find((m) => m.id === id)?.actor ?? null;
+  }
+
+  /** Shown in the house now (loaded, popped in, not stepped out of a close-up). */
+  shownNow(id: FamilyId) {
+    const m = this.members.find((x) => x.id === id);
+    return !!m?.actor && m.appear >= 1 && m.shown > 0.5 && m.actor.object.visible;
+  }
+
+  /** The top of a person's head (world), sitting or standing. */
+  headOf(id: FamilyId, out = new THREE.Vector3()): THREE.Vector3 | null {
+    const m = this.members.find((x) => x.id === id);
+    if (!m?.actor) return null;
+    const p = m.actor.object.position, pose = this.posed.get(id);
+    const h = (m.actor.sidecar.height ?? FAMILY_HEIGHT[id]) * (this.seated(m) || (pose && pose.seat !== undefined) ? 0.76 : 1);
+    return out.set(p.x, p.y + h, p.z);
+  }
+
+  /** Hold a person in a pose for a quest (null: back to their own day, at their own place). */
+  questPose(id: FamilyId, pose: QuestPose | null) {
+    const m = this.members.find((x) => x.id === id);
+    if (pose) this.posed.set(id, pose);
+    else if (this.posed.delete(id) && m?.actor) {
+      // back home with a soft pop, as if they had walked there
+      m.actor.object.position.set(m.home.x, 0, m.home.z);
+      m.actor.yaw = m.home.yaw;
+      m.appear = 0.5;
+      m.state = 'base';
+      this.setBase(m);
+    }
+    if (pose && m?.actor) {
+      if (m.bubble) m.bubble.el.hidden = true;
+      m.state = 'base';
+      m.actor.object.position.set(pose.x, this.seatY(m, pose.clip, pose.seat), pose.z);
+      m.actor.yaw = pose.yaw;
+    }
+  }
+
+  /** People who turn to her while a quest talks (an empty list: nobody). */
+  faceHer(ids: FamilyId[]) {
+    this.facing = new Set(ids);
+  }
+
+  /** A quick one-shot clip on a person (wave, cheer, nod...), if their model has it. */
+  playOnce(id: FamilyId, clip: string) {
+    const a = this.actorOf(id);
+    if (a?.has(clip)) return a.playOnce(clip);
+    return Promise.resolve();
+  }
+
+  private holdPose(m: Member, pose: QuestPose, dt: number) {
+    const a = m.actor!;
+    if (m.bubble && !m.bubble.el.hidden) m.bubble.el.hidden = true;
+    a.object.position.x = pose.x;
+    a.object.position.z = pose.z;
+    if (this.facing.has(m.id) && !pose.asleep) a.faceToward(this.her().x, this.her().z, dt, 6);
+    else a.turnTo(pose.yaw, dt, 6);
+    if (!a.busy && !a.moving && a.current !== pose.clip) {
+      a.rest = pose.clip;
+      a.play(pose.clip);
+    } else if (!a.busy) a.rest = pose.clip;
+  }
+
+  /** Asleep in a chair: the head drops forward and to one side (put back by Actor.update before the next clip frame). */
+  private droop(m: Member) {
+    const head = m.actor!.model.getObjectByName('head');
+    if (head) {
+      head.rotateX(0.5);
+      head.rotateZ(0.22);
+    }
   }
 
   // ------------------------------------------------------------------ test hooks

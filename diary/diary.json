@@ -86,56 +86,6 @@
   "family": "The family",
   "townmodel": "The town model"
  },
- "models": [
-  {
-   "id": "baxter",
-   "name": "Baxter (version 1)",
-   "note": "Tap a button to play his animations",
-   "src": "models/baxter.json"
-  },
-  {
-   "id": "gumdrop",
-   "name": "Gumdrop (version 1)",
-   "note": "Try his hiding poses",
-   "src": "models/gumdrop.json"
-  },
-  {
-   "id": "arianna",
-   "name": "Arianna",
-   "note": "From your sheet, polished for the game camera. Drag to turn; the buttons play her movements.",
-   "src": "models/arianna.json"
-  },
-  {
-   "id": "lilah",
-   "name": "Lilah",
-   "note": "From your sheet. Drag to turn; the buttons play her movements.",
-   "src": "models/lilah.json"
-  },
-  {
-   "id": "dad",
-   "name": "Marc (Dad)",
-   "note": "From your sheet.",
-   "src": "models/dad.json"
-  },
-  {
-   "id": "mom",
-   "name": "Yola (Mom)",
-   "note": "From your sheet.",
-   "src": "models/mom.json"
-  },
-  {
-   "id": "djadju",
-   "name": "Djadju",
-   "note": "From your sheet.",
-   "src": "models/djadju.json"
-  },
-  {
-   "id": "babcia",
-   "name": "Babcia",
-   "note": "From your sheet.",
-   "src": "models/babcia.json"
-  }
- ],
  "entries": [
   {
    "n": 1,

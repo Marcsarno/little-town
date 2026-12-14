@@ -1,0 +1,690 @@
+// Tests for the quests (docs/QUESTS.md, docs/QUESTS_CODE.md) in headless Chromium. Exit code 1 on any failure.
+//   npx vite build --outDir <dir> --emptyOutDir && node tools/tests/quests.mjs --dist <dir> [--shots <dir>] [--only a,b,...]
+// a: 390x844, real pointer taps, a fresh save: quest 2 (cookies), 3 (socks), then a night's sleep and quest 4
+//    (snore), each from the "!" to the reward card. Every step: the strip says the step, the arrow / edge pointer
+//    shows the right thing (and walking the pointer's way gets her closer), every tap target is in the play rect
+//    and >= 56 px, two thumb buttons at most, text >= 18 px. The card: stars and bubbles added once, the keepsake
+//    on the shelf, and a tap on it wobbles it.
+// b: reload mid-quest (socks, 2 of 5 found) resumes at the same step with the same socks found
+// c: bedtime with a quest on: still on (same step) the next day
+// d: daily jobs card and bonus work with a quest on, and after the quest ran a station (the cook)
+// e: an old save without the quests part loads as before (cookies offered, nothing else changed)
+// f: replays: once all built quests are done one comes back a day (seeded), 1 star + 2 bubbles, no keepsake
+// g: 600x800: the three quests once more, layout checks only
+import fs from 'node:fs';
+import { launch, serveDist } from '../lib.mjs';
+import { PHONE, WIDE, assertReachable, layout, toClient } from '../layout.mjs';
+import { openFlowGame, reloadGame, savedGame, thumbButtons, hudNumbers } from './flow-lib.mjs';
+
+const args = process.argv.slice(2);
+const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
+const dist = opt('--dist', null);
+const shots = opt('--shots', null);
+const only = opt('--only', null)?.split(',') ?? null;
+const run = (k) => !only || only.includes(k);
+if (shots) fs.mkdirSync(shots, { recursive: true });
+
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push({ name, ok, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail && !ok ? '  -- ' + detail : detail ? '  (' + detail + ')' : ''}`);
+  return ok;
+};
+const realErr = (log) => log.errors.filter((e) => !e.includes('GL Driver Message') && !e.includes('[art]') && !/status of 404/.test(e));
+
+const srv = await serveDist({ art: true, dir: dist });
+const browser = await launch();
+
+// ------------------------------------------------------------------ one game page
+class Game {
+  constructor(page, log, ctx, tag) {
+    this.page = page; this.log = log; this.ctx = ctx; this.tag = tag; this.n = 0;
+    this.thumbMax = 0; this.thumbWorst = null; this.fontMin = 99; this.fontWorst = null;
+  }
+  static async open(tag, vp = PHONE, query = '') {
+    const { page, log, ctx } = await openFlowGame(browser, srv.url, { width: vp.width, height: vp.height, scale: vp.scale ?? 2, query });
+    const g = new Game(page, log, ctx, tag);
+    await g.start();
+    return g;
+  }
+  async start() {
+    await this.page.evaluate(() => { __lt.setManual(true); __lt.press('play'); });
+    await this.waitFamily();
+  }
+  async reload() {
+    await reloadGame(this.page);
+    await this.start();
+  }
+  /** The family's models load in the background (real event-loop turns). */
+  async waitFamily() {
+    return this.page.evaluate(async () => {
+      for (let i = 0; i < 900; i++) {
+        __lt.tick(1 / 30, false);
+        await new Promise((r) => setTimeout(r, 10));
+        const f = __lt.state().scene === 'home' ? __lt.family(false) : [];
+        if (f.length >= 3 && f.every((m) => m.loaded)) { for (let k = 0; k < 20; k++) { __lt.tick(1 / 30, false); await null; } return true; }
+      }
+      return false;
+    });
+  }
+  tick(s) {
+    return this.page.evaluate(async (s) => { for (let t = 0; t < s - 1e-9; t += 1 / 30) { __lt.tick(1 / 30, false); await null; } }, s);
+  }
+  st() { return this.page.evaluate(() => __lt.state()); }
+  q() { return this.page.evaluate(() => __lt.quests()); }
+  async h() { return (await this.q()).home; }
+  lay() { return layout(this.page); }
+  async tap(x, y) {
+    const c = toClient(await this.lay(), x, y);
+    await this.page.mouse.click(c.x, c.y);
+  }
+  async tapBox(b) { await this.tap(b.x + b.w / 2, b.y + b.h / 2); }
+  async shot(name) {
+    if (!shots) return null;
+    await this.page.evaluate(() => __lt.tick(0, true));
+    const file = `${shots}/${this.tag}-${String(++this.n).padStart(2, '0')}-${name}.png`;
+    await this.page.screenshot({ path: file });
+    console.log('  shot ' + file);
+    return file;
+  }
+  teleport(x, z) { return this.page.evaluate(([x, z]) => __lt.teleport(x, z), [x, z]); }
+  /** Ticks until fn(quests()) is true (checked every 0.2 s of game time). */
+  async until(fn, maxS = 10) {
+    for (let t = 0; t < maxS; t += 0.2) {
+      const q = await this.q();
+      if (fn(q)) return q;
+      await this.tick(0.2);
+    }
+    return null;
+  }
+  /** Samples the thumb zone and the text sizes (kept for one check per run). */
+  async sample(label) {
+    const tb = await thumbButtons(this.page);
+    if (tb.length > this.thumbMax) { this.thumbMax = tb.length; this.thumbWorst = `${label}: ${tb.map((b) => b.name).join(', ')}`; }
+    const f = await this.page.evaluate(() => {
+      let min = 99, what = '';
+      for (const e of document.querySelectorAll('.q-strip span, .q-say span, .q-card h2, .q-card .name, .q-card .tap, .q-card .keep span')) {
+        if (e.closest('[hidden]')) continue;
+        const px = parseFloat(getComputedStyle(e).fontSize);
+        if (px < min) { min = px; what = e.className || e.parentElement?.className; }
+      }
+      return { min, what };
+    });
+    if (f.min < this.fontMin) { this.fontMin = f.min; this.fontWorst = `${label}: ${f.what}`; }
+  }
+  /** A neutral spot to tap while a line shows (any tap goes on). */
+  async neutral() {
+    const l = await this.lay();
+    return { x: l.width / 2, y: l.playRect.y + l.playRect.h * 0.3 };
+  }
+  /** Taps through the lines on show; returns them. Checks each bubble's place. */
+  async talk(label, { first = 3 } = {}) {
+    const lines = [];
+    const probs = [];
+    const lay = await this.lay();
+    // wait for the first line
+    for (let t = 0; t < first; t += 0.2) { if ((await this.h())?.talking) break; await this.tick(0.2); }
+    for (let n = 0; n < 30; n++) {
+      const h = await this.h();
+      if (!h?.talking) {
+        // a line may follow after a moment (a joke's next beat)
+        let again = false;
+        for (let t = 0; t < 2.6; t += 0.2) { await this.tick(0.2); if ((await this.h())?.talking) { again = true; break; } }
+        if (!again) break;
+        continue;
+      }
+      await this.tick(0.45);
+      await this.page.waitForTimeout(450);   // the bubble's pop-in is a CSS animation (real time)
+      const h2 = await this.h();
+      if (h2.say && (!lines.length || lines[lines.length - 1].text !== h2.say.text || lines[lines.length - 1].who !== h2.say.who)) {
+        lines.push({ who: h2.say.who, text: h2.say.text });
+        const b = h2.say.box, pr = lay.playRect;
+        if (!(b && b.x >= -0.5 && b.x + b.w <= lay.width + 0.5 && b.y >= pr.y - 0.5 && b.y + b.h <= pr.y + pr.h + 0.5)) probs.push(`"${h2.say.text}" bubble ${JSON.stringify(b)} not in the play rect`);
+        if (h2.stripBox && b && b.y < h2.stripBox.y + h2.stripBox.h - 0.5) probs.push(`"${h2.say.text}" bubble over the strip`);
+        if (lines.length === 1) await this.sample(`${label} talk`);
+      }
+      const p = await this.neutral();
+      await this.tap(p.x, p.y);
+      await this.tick(0.15);
+    }
+    if (probs.length) check(`${this.tag} ${label}: speech bubbles in the play rect, under the strip`, false, probs.join(' | '));
+    return lines;
+  }
+  /** Strip check: shows and says `text`, directly under the top band, inside the column. */
+  async stripIs(label, text) {
+    await this.tick(0.3);
+    const h = await this.h(), lay = await this.lay();
+    const s = h.strip ?? '', b = h.stripBox;
+    const under = b && Math.abs(b.y - (lay.topBand.y + lay.topBand.h)) < 8 && b.x >= 0 && b.x + b.w <= lay.width;
+    await this.sample(`${label} strip`);
+    return check(`${this.tag} ${label}: the strip says "${text}" just under the top band`, s.includes(text) && !!under, `strip "${s}" box ${JSON.stringify(b)} band ${JSON.stringify(lay.topBand)}`);
+  }
+  /** Tap targets reachable (play rect, >= 56 px, not covered). */
+  async reach(label, boxes, opts = {}) {
+    const r = await assertReachable(this.page, boxes, label, { throws: false, ...opts });
+    return check(`${this.tag} ${label}: tap target(s) in the play rect, >= 56 px`, r.ok, r.problems.join(' | '));
+  }
+  /**
+   * The way: from somewhere far, the edge pointer shows (or the arrow is over the thing in view); following the
+   * pointer with the stick for a bit gets her closer to the target.
+   */
+  async way(label, name, far) {
+    if (far) await this.teleport(far[0], far[1]);
+    await this.tick(0.5);
+    let h = await this.h();
+    const gname = h.guide?.name ?? null;
+    check(`${this.tag} ${label}: the guide points at ${name}`, !!gname && gname.startsWith(name), `guide ${gname}`);
+    if (!h.guide) return;
+    if (h.pointer) {
+      const lay = await this.lay(), pr = lay.playRect;
+      const inPlay = h.pointer.x >= 0 && h.pointer.x <= lay.width && h.pointer.y >= (h.stripBox ? h.stripBox.y + h.stripBox.h : pr.y) && h.pointer.y <= pr.y + pr.h;
+      const d0 = await this.pathLen(h.guide.floor);
+      await this.page.evaluate((a) => __lt.stick(Math.cos(a), -Math.sin(a)), h.pointer.angle);
+      await this.tick(1.2);
+      await this.page.evaluate(() => __lt.stick(0, 0));
+      await this.tick(0.2);
+      const d1 = await this.pathLen(h.guide.floor);
+      check(`${this.tag} ${label}: the edge pointer is in the play rect and its way gets her closer`, inPlay && d1 < d0 - 0.4, `pointer ${JSON.stringify(h.pointer)} path ${d0.toFixed(2)} -> ${d1.toFixed(2)}`);
+    } else {
+      check(`${this.tag} ${label}: in view, the arrow is over the target`, !!h.arrow && Math.hypot(h.arrow.x - h.guide.screen.x, h.arrow.y - h.guide.screen.y) < 120, `arrow ${JSON.stringify(h.arrow)} target ${JSON.stringify(h.guide.screen)}`);
+    }
+  }
+  /** Walking distance (m) from her to a floor point (straight line when clear). */
+  pathLen(to) {
+    return this.page.evaluate((to) => {
+      const s = __lt.scene, p = s.player.pos, w = s.world;
+      if (w.clearLine(p, to)) return Math.hypot(to.x - p.x, to.z - p.z);
+      let len = 0, a = { x: p.x, z: p.z };
+      for (const q of [...w.path(p, to), to]) { len += Math.hypot(q.x - a.x, q.z - a.z); a = q; }
+      return len;
+    }, to);
+  }
+  /** Walk up to a floor point (teleport near it, then a few stick steps toward it). */
+  async walkTo(x, z, stop = 0.8) {
+    await this.teleport(x, z);
+    await this.tick(0.4);
+    const d = await this.page.evaluate(([x, z]) => { const p = __lt.scene.player.pos; return Math.hypot(p.x - x, p.z - z); }, [x, z]);
+    return d < stop + 0.6;
+  }
+  /** Runs the station on now to its end (real taps where it asks for a tap, the hook otherwise). */
+  async runStation(label) {
+    let a = (await this.st()).stations.active, taps = 0, hooks = 0, n = 0;
+    const probs = [];
+    for (; a && a.phase !== 'free' && n < 300; n++) {
+      if (a.phase === 'steps') {
+        const t = await this.page.evaluate(() => __lt.stationTarget());
+        if (t && t.kind === 'tap' && t.boxes.length) {
+          if (taps < 6) { const r = await assertReachable(this.page, t.boxes, label, { throws: false }); probs.push(...r.problems); }
+          await this.tapBox(t.boxes[0]);
+          taps++;
+          await this.tick(0.5);
+          const t2 = await this.page.evaluate(() => __lt.stationTarget());
+          if (t2 && t2.index === t.index && (await this.st()).stations.active?.phase === 'steps') { await this.page.evaluate(() => __lt.stationStep()); hooks++; }
+        } else { await this.page.evaluate(() => __lt.stationStep()); hooks++; }
+        if (n === 1) await this.sample(`${label} station`);
+      }
+      await this.tick(0.4);
+      a = (await this.st()).stations.active;
+    }
+    if (a?.phase === 'free') {
+      const b = (await this.lay()).hud.back;
+      if (b) await this.tapBox(b); else await this.page.evaluate(() => __lt.press('back'));
+    }
+    for (let t = 0; t < 6 && (await this.st()).stations.active; t += 0.3) await this.tick(0.3);
+    const left = (await this.st()).stations.active;
+    check(`${this.tag} ${label}: the station ran to its end (${taps} taps, ${hooks} hook steps)`, !left && !probs.length, probs.slice(0, 3).join(' | ') + (left ? ` still ${JSON.stringify(left)}` : ''));
+  }
+  /** Press a station / quest button as a finger: the thumb-zone box, real tap. */
+  async pressButton(kind, label) {
+    await this.tick(0.5);
+    const s = await this.st(), lay = await this.lay();
+    const which = s.action === kind ? ['action', '.action'] : s.action2 === kind ? ['station2', '.station2'] : null;
+    await this.sample(`${label} button`);
+    if (!check(`${this.tag} ${label}: the "${kind}" button shows`, !!which, `action ${s.action}, action2 ${s.action2}`)) return false;
+    const box = lay.hud[which[0]];
+    const r = await assertReachable(this.page, [{ name: kind, ...box }], label, { button: true, el: which[1], throws: false });
+    check(`${this.tag} ${label}: the button is in the thumb zone, >= 56 px`, r.ok, r.problems.join(' | '));
+    await this.tapBox(box);
+    return true;
+  }
+  async close() { await this.ctx.close(); }
+}
+
+// ------------------------------------------------------------------ the quests, step by step
+const T = {
+  cookies: { strips: ['Follow the crumbs', 'Find the cookie thief', 'Bake new cookies', 'Give Dad a cookie'] },
+  socks: { strips: ['Find 5 socks', 'Bring them to Mom'] },
+  snore: { strips: ['Play him a song', 'Ask Baxter to help', 'Cook pierogi', 'Tell Djadju lunch is ready'] },
+};
+
+/** Walk up to the giver and tap the "!" (a real tap); then the intro. */
+async function startFromBang(g, id, giverAt, opts) {
+  const q0 = await g.q();
+  check(`${g.tag} ${id}: the "!" offers ${id}`, q0.offered?.id === id, JSON.stringify(q0.offered));
+  // from far away the "!" is over the giver's head once she is in view
+  await g.teleport(giverAt[0], giverAt[1]);
+  await g.tick(1.2);
+  let h = await g.h();
+  if (!h.bang) { await g.tick(1.5); h = await g.h(); }
+  if (!check(`${g.tag} ${id}: the "!" shows over the giver`, !!h.bang, JSON.stringify({ offering: h.offering, bang: h.bang }))) return false;
+  await g.reach(`${id} "!"`, [{ name: '!', ...h.bang }]);
+  await g.sample(`${id} bang`);
+  if (opts.pics) await g.shot('bang');
+  await g.tapBox(h.bang);
+  const lines = await g.talk(`${id} intro`, { first: 8 });
+  if (opts.pics && lines.length) { /* the intro shot is taken in the middle of talk() below */ }
+  check(`${g.tag} ${id}: the tap starts it, the intro is said (${lines.length} lines)`, lines.length >= 2 && (await g.q()).active?.id === id, lines.map((l) => `${l.who}: ${l.text}`).join(' / '));
+  return lines;
+}
+
+/** Shoot the first line of a talk that is about to start (before tapping it away). */
+async function shotLine(g, name, maxS = 4) {
+  for (let t = 0; t < maxS; t += 0.2) { const h = await g.h(); if (h?.say) { await g.tick(0.5); await g.shot(name); return true; } await g.tick(0.2); }
+  return false;
+}
+
+/** The reward card: text, place, totals, then a tap closes it and the keepsake goes on the shelf. */
+async function rewardCard(g, id, before, want, opts) {
+  const h = await g.until((q) => q.home?.card, 12);
+  if (!check(`${g.tag} ${id}: the reward card shows`, !!h, '')) return;
+  const c = h.home;
+  const okText = c.card.includes(want.replay ? 'Done again!' : 'Quest done!') && c.card.includes(`+${want.stars}`) && c.card.includes(`+${want.bubbles}`) && (want.keepsake ? c.card.includes('New on your shelf!') : !c.card.includes('New on your shelf!'));
+  check(`${g.tag} ${id}: the card says ${want.replay ? 'Done again' : 'Quest done'}, +${want.stars} stars, +${want.bubbles} bubbles${want.keepsake ? ', a keepsake' : ''}`, okText, c.card);
+  await g.reach(`${id} card`, [{ name: 'card', ...c.cardBox }], { el: '.q-card' });
+  await g.sample(`${id} card`);
+  const s1 = await g.st(), sv = await savedGame(g.page);
+  check(`${g.tag} ${id}: stars +${want.stars} and bubbles +${want.bubbles} (saved before the card)`, s1.stars === before.stars + want.stars && s1.squishies === before.squishies + want.bubbles && sv.stars === s1.stars && sv.squishies === s1.squishies,
+    `stars ${before.stars} -> ${s1.stars}, bubbles ${before.squishies} -> ${s1.squishies}, saved ${sv.stars}/${sv.squishies}`);
+  if (opts.pics) { await g.tick(0.6); await g.shot('reward-card'); }
+  await g.tapBox(c.cardBox);
+  await g.tick(2.5);
+  await g.page.waitForTimeout(1600);
+  const q = await g.q();
+  check(`${g.tag} ${id}: a tap closes the card; the quest is done, nothing on`, !q.home.card && !q.active && q.done.includes(id) && !q.home.strip, JSON.stringify({ card: q.home.card, active: q.active, strip: q.home.strip }));
+  const hud = await hudNumbers(g.page);
+  check(`${g.tag} ${id}: the top band counters show the new totals`, hud.stars === s1.stars + (s1.townPending ?? 0) || hud.stars >= s1.stars, `hud ${JSON.stringify(hud)} state ${s1.stars}`);
+  if (want.keepsake) {
+    const k = q.home.shelf.find((x) => x.id === want.keepsake);
+    check(`${g.tag} ${id}: ${want.keepsake} is on the shelf (cubby ${k?.slot}) and saved`, !!k && q.keepsakes.includes(want.keepsake), JSON.stringify(q.home.shelf.map((x) => x.id)));
+    // go and look at it, tap it: it wobbles
+    await g.teleport(-7.0, -4.2);
+    await g.tick(0.8);
+    const k2 = (await g.h()).shelf.find((x) => x.id === want.keepsake);
+    if (k2) {
+      await g.reach(`${id} keepsake on the shelf`, [{ name: want.keepsake, ...k2.box }]);
+      await g.tapBox(k2.box);
+      await g.tick(0.15);
+      const k3 = (await g.h()).shelf.find((x) => x.id === want.keepsake);
+      if (opts.pics) await g.shot('keepsake-shelf');
+      check(`${g.tag} ${id}: a tap on the keepsake wobbles it`, !!k3?.wobbling, JSON.stringify(k3));
+    }
+  }
+}
+
+async function cookies(g, opts = {}) {
+  const id = 'cookies';
+  const before = await g.st();
+  if (!(await startFromBang(g, id, [1.0, -0.6], opts))) return;
+  // 1 crumbs
+  await g.stripIs('cookies 1', T.cookies.strips[0]);
+  let h = await g.h();
+  check(`${g.tag} cookies 1: a crumb trail is laid (${h.crumbs.total} crumbs)`, h.crumbs.total >= 6, JSON.stringify(h.crumbs.end));
+  await g.way('cookies 1', 'crumbs', null);
+  if (opts.pics) await g.shot('crumbs');
+  let quip = false, eaten = 0;
+  for (const p of h.crumbs.pts) {
+    await g.teleport(p.x, p.z);
+    await g.tick(0.7);
+    const hh = await g.h();
+    eaten = Math.max(eaten, hh.crumbs.eaten);
+    if (hh.say?.text?.includes('eating the clues')) { if (!quip && opts.pics) await g.shot('baxter-eats-the-clues'); quip = true; }
+    if ((await g.q()).active?.stepId !== 'crumbs') break;
+  }
+  await g.walkTo(h.crumbs.end.x, h.crumbs.end.z);
+  const l1 = await g.talk('cookies 1 after');
+  h = await g.h();
+  check(`${g.tag} cookies 1: Baxter eats the trail behind her ("eating the clues")`, eaten > 0 && quip, `eaten ${eaten}, quip ${quip}`);
+  check(`${g.tag} cookies 1: at the end of the trail "The crumbs stop here!"`, l1.some((l) => l.text.includes('stop here')), JSON.stringify(l1));
+  // 2 thief
+  await g.stripIs('cookies 2', T.cookies.strips[1]);
+  h = await g.h();
+  check(`${g.tag} cookies 2: Gumdrop has a round belly`, h.belly > 0.5, `belly ${h.belly}`);
+  await g.way('cookies 2', 'gumdrop', [-5.5, -2.5]);
+  const e = (await g.st()).elf;
+  await g.walkTo(e.x, e.z + 1.6);
+  await g.tick(0.6);
+  h = await g.h();
+  if (opts.pics) await g.shot('gumdrop-round-belly');
+  if (h.elfBox) {
+    await g.reach('cookies 2 Gumdrop', [h.elfBox]);
+    await g.tapBox(h.elfBox);
+  }
+  await g.tick(0.4);
+  if ((await g.q()).active?.stepId === 'thief') {
+    // the tap missed his little body: the Found button does the same
+    await g.pressButton('found', 'cookies 2 found');
+  }
+  const l2 = await g.talk('cookies 2 after', { first: 4 });
+  check(`${g.tag} cookies 2: finding Gumdrop finds the thief (the jokes: ${l2.length} lines)`, (await g.q()).active?.stepId === 'bake' && l2.some((l) => l.who === 'gumdrop'), l2.map((l) => `${l.who}: ${l.text}`).join(' / '));
+  // 3 bake
+  await g.stripIs('cookies 3', T.cookies.strips[2]);
+  await g.way('cookies 3', 'station:cook', [-1.5, 3.0]);
+  await g.walkTo(6.7, -3.9);
+  const s3 = await g.st();
+  const stB = s3.stars;
+  if (await g.pressButton('station', 'cookies 3 cook')) {
+    await g.tick(3);
+    if (opts.pics) await g.shot('baking-cookies');
+    await g.runStation('cookies 3 cook');
+  } else return;
+  const l3 = await g.talk('cookies 3 after', { first: 4 });
+  check(`${g.tag} cookies 3: the cook station counts for the quest ("Warm cookies!")`, (await g.q()).active?.stepId === 'give' && l3.some((l) => l.text.includes('Warm cookies')), JSON.stringify(l3));
+  // 4 give
+  await g.stripIs('cookies 4', T.cookies.strips[3]);
+  h = await g.h();
+  check(`${g.tag} cookies 4: she carries a cookie`, h.carry === 'cookie', `carry ${h.carry}`);
+  await g.way('cookies 4', 'dad', [5.0, -2.0]);
+  if (opts.pics) await g.shot('carry-cookie');
+  const dad = (await g.page.evaluate(() => __lt.family(false))).find((m) => m.id === 'dad');
+  await g.walkTo(dad.x ?? 1.2, (dad.z ?? -2.3) + 0.9);
+  const l4 = await g.talk('cookies 4 after', { first: 6 });
+  check(`${g.tag} cookies 4: Dad gets it, Gumdrop burps ("Elf? What elf?")`, l4.some((l) => l.text.includes('BURRRP')) && l4.some((l) => l.text.includes('What elf')), l4.map((l) => `${l.who}: ${l.text}`).join(' / '));
+  const before2 = await g.st();
+  await rewardCard(g, id, { stars: before2.stars - 0, squishies: before2.squishies }, { stars: 2, bubbles: 5, keepsake: 'keep_cookie' }, opts);
+  void before; void stB;
+}
+
+async function socks(g, opts = {}) {
+  const id = 'socks';
+  if (!(await startFromBang(g, id, [6.6, -3.2], opts))) return;
+  await g.stripIs('socks 1', T.socks.strips[0]);
+  let h = await g.h();
+  check(`${g.tag} socks 1: five socks hidden, the strip counts 0/5`, h.finds.length === 5 && (h.strip ?? '').includes('0/5'), `${h.finds.length} socks, strip ${h.strip}`);
+  await g.way('socks 1', 'sock:', [-6.0, -1.0]);
+  for (let n = 0; n < 5; n++) {
+    h = await g.h();
+    const f = h.finds.find((x) => !x.got && x.id === (opts.order?.[n] ?? x.id)) ?? h.finds.find((x) => !x.got);
+    if (!f) break;
+    // stand back a little and tap it (a real tap); if it does not show, walk into it
+    await g.teleport(f.at.x, f.at.z + 1.7);
+    await g.tick(0.6);
+    h = await g.h();
+    const f2 = h.finds.find((x) => x.id === f.id);
+    if (!f2.got && opts.pics) await g.shot(`sock-${f.id}`);
+    if (!f2.got && f2.box) {
+      await g.reach(`socks 1 sock ${f.id}`, [{ name: f.id, ...f2.box }]);
+      await g.tapBox(f2.box);
+      await g.tick(0.3);
+    }
+    if (!(await g.h()).finds.find((x) => x.id === f.id).got) { await g.teleport(f.at.x, f.at.z + 0.6); await g.tick(0.6); }
+    await g.tick(0.8);
+    h = await g.h();
+    const got = h.finds.filter((x) => x.got).length;
+    check(`${g.tag} socks 1: ${f.id} sock found (${got}/5)`, h.finds.find((x) => x.id === f.id).got && (n === 4 || (h.strip ?? '').includes(`${got}/5`)), `strip ${h.strip}, say ${h.say?.text}`);
+    if (opts.reloadAfter === n + 1) return 'reload';
+  }
+  await g.tick(1.0);
+  await g.stripIs('socks 2', T.socks.strips[1]);
+  h = await g.h();
+  check(`${g.tag} socks 2: she carries the pile of socks`, h.carry === 'sock_pile', `carry ${h.carry}, clip ${h.clip}`);
+  await g.way('socks 2', 'mom', [-5.5, -2.0]);
+  if (opts.pics) await g.shot('carry-socks');
+  const mom = (await g.page.evaluate(() => __lt.family(false))).find((m) => m.id === 'mom');
+  const before = await g.st();
+  await g.walkTo(mom.x ?? 7.0, (mom.z ?? -4.9) + 1.0);
+  const l = await g.talk('socks 2 after', { first: 6 });
+  check(`${g.tag} socks 2: Mom gets them, Baxter steals one ("That sock is MINE!")`, l.some((x) => x.text.includes('MINE')), l.map((x) => `${x.who}: ${x.text}`).join(' / '));
+  if (opts.pics) await g.shot('baxter-sock-hat');
+  await rewardCard(g, id, { stars: before.stars, squishies: before.squishies }, { stars: 2, bubbles: 5, keepsake: 'keep_sock' }, opts);
+}
+
+async function snore(g, opts = {}) {
+  const id = 'snore';
+  const fam = await g.page.evaluate(() => __lt.family(false));
+  check(`${g.tag} snore: Djadju and Babcia are over for it`, fam.some((m) => m.id === 'djadju') && fam.some((m) => m.id === 'babcia'), fam.map((m) => m.id).join(','));
+  const bab = fam.find((m) => m.id === 'babcia');
+  if (!(await startFromBang(g, id, [bab?.x ?? -0.5, (bab?.z ?? -4.4) + 1.6], opts))) return;
+  let h = await g.h();
+  check(`${g.tag} snore: Djadju snores in the armchair`, h.snoring, `snoring ${h.snoring}`);
+  // 1 piano
+  await g.stripIs('snore 1', T.snore.strips[0]);
+  await g.teleport(1.2, -0.6);
+  await g.tick(1.0);
+  if (opts.pics) await g.shot('djadju-snoring');
+  await g.way('snore 1', 'station:piano', [6.0, -2.0]);
+  await g.walkTo(2.35, 2.3);
+  if (await g.pressButton('station', 'snore 1 piano')) await g.runStation('snore 1 piano');
+  const l1 = await g.talk('snore 1 after', { first: 4 });
+  check(`${g.tag} snore 1: "He snores in tune!"`, l1.some((l) => l.text.includes('in tune')), JSON.stringify(l1));
+  // 2 baxter
+  await g.stripIs('snore 2', T.snore.strips[1]);
+  await g.way('snore 2', 'djadju', [5.5, 2.5]);
+  await g.walkTo(1.3, -1.2);
+  if (await g.pressButton('quest', 'snore 2 Baxter, go!')) {
+    await g.tick(1.4);
+    if (opts.pics) await g.shot('baxter-licks');
+  }
+  const l2 = await g.talk('snore 2 after', { first: 6 });
+  check(`${g.tag} snore 2: Baxter licks him, still asleep`, l2.some((l) => l.text.includes('tickles')), JSON.stringify(l2));
+  // 3 cook
+  await g.stripIs('snore 3', T.snore.strips[2]);
+  const l3a = await g.talk('snore 3 say', { first: 2 });
+  await g.way('snore 3', 'station:cook', [-1.5, 3.0]);
+  await g.walkTo(6.7, -3.9);
+  if (await g.pressButton('station', 'snore 3 cook')) {
+    await g.tick(3);
+    if (opts.pics) await g.shot('cooking-pierogi');
+    await g.runStation('snore 3 cook');
+  }
+  void l3a;
+  // 4 give
+  await g.tick(1);
+  await g.stripIs('snore 4', T.snore.strips[3]);
+  h = await g.h();
+  check(`${g.tag} snore 4: she carries a plate of pierogi`, h.carry === 'pierogi_plate', `carry ${h.carry}`);
+  await g.way('snore 4', 'djadju', [6.0, -2.0]);
+  if (opts.pics) await g.shot('carry-pierogi');
+  const before = await g.st();
+  await g.walkTo(1.3, -1.3);
+  const l4 = await g.talk('snore 4 after', { first: 6 });
+  check(`${g.tag} snore 4: "PIEROGI?!" he wakes up`, l4.some((l) => l.text.includes('PIEROGI')), l4.map((l) => `${l.who}: ${l.text}`).join(' / '));
+  await rewardCard(g, id, { stars: before.stars, squishies: before.squishies }, { stars: 2, bubbles: 5, keepsake: 'keep_pierogi' }, opts);
+  h = await g.h();
+  check(`${g.tag} snore: after the quest Djadju is awake (no snoring)`, !h.snoring, `snoring ${h.snoring}`);
+}
+
+/** Find Gumdrop (so bedtime is open) and go to bed: the next day starts. */
+async function sleep(g) {
+  const s = await g.st();
+  if (!s.elf.found) {
+    await g.teleport(s.elf.x, s.elf.z + 0.9);
+    await g.tick(0.5);
+    await g.page.evaluate(() => __lt.press('found'));
+    await g.tick(3);
+  }
+  const bed = await g.page.evaluate(() => __lt.house().spawns.bed);
+  await g.teleport(bed[0] + 0.6, bed[2] + 0.6);
+  await g.tick(0.6);
+  const ok = await g.page.evaluate(() => __lt.press('goodnight'));
+  await g.page.evaluate(async () => { for (let i = 0; i < 400; i++) { __lt.tick(1 / 30, false); await new Promise((r) => setTimeout(r, 5)); if (!__lt.state().switching && __lt.state().scene === 'home') break; } });
+  await g.waitFamily();
+  return ok;
+}
+
+const finishAll = async (g) => {
+  check(`${g.tag}: two thumb buttons at most, sampled through the quests`, g.thumbMax <= 2, g.thumbWorst ?? '');
+  check(`${g.tag}: quest text is 18 px or more`, g.fontMin >= 18, `${g.fontMin}px ${g.fontWorst}`);
+  const errs = realErr(g.log);
+  check(`${g.tag}: no errors in the console, no missing files`, !errs.length && !g.log.missing.length, [...errs.slice(0, 4), ...g.log.missing.slice(0, 4)].join(' | '));
+};
+
+// ------------------------------------------------------------------ a: the three quests at 390x844
+try {
+  if (run('a')) {
+    const g = await Game.open('a');
+    const q0 = await g.q();
+    check('a: a fresh save has the quests part, nothing on, cookies offered first (quest 1 is not built yet)', !q0.active && q0.offered?.id === 'cookies' && q0.done.length === 0, JSON.stringify(q0.offered));
+    await cookies(g, { pics: true });
+    await socks(g, { pics: true, order: ['piano', 'fridge', 'tree', 'plant', 'head'] });
+    const q1 = await g.q();
+    check('a: after socks, snore is offered next', q1.offered?.id === 'snore', JSON.stringify(q1.offered));
+    await sleep(g);
+    await snore(g, { pics: true });
+    // the shelf: all three keepsakes in their cubbies
+    await g.teleport(-7.0, -4.2);
+    await g.tick(1);
+    const sh = (await g.h()).shelf;
+    check('a: the shelf holds the three keepsakes, each in its own cubby', sh.length === 3 && new Set(sh.map((x) => x.slot)).size === 3, JSON.stringify(sh.map((x) => [x.id, x.slot])));
+    await g.shot('shelf-three');
+    const q2 = await g.q();
+    check('a: all three built quests done, times counted once each', ['cookies', 'socks', 'snore'].every((x) => q2.done.includes(x) && q2.times[x] === 1), JSON.stringify(q2.times));
+    await finishAll(g);
+    await g.close();
+  }
+
+  // ------------------------------------------------------------------ b: reload mid-quest
+  if (run('b')) {
+    const g = await Game.open('b');
+    await g.page.evaluate(() => __lt.setQuests({ done: ['cookies'], keepsakes: ['keep_cookie'] }));
+    await g.reload();
+    const r = await socks(g, { reloadAfter: 2 });
+    const q1 = await g.q();
+    const got = q1.active?.got ?? [];
+    await g.reload();
+    await g.tick(1.5);
+    const q2 = await g.q();
+    const h = q2.home;
+    check('b: a reload mid-quest resumes the same step with the same socks found', r === 'reload' && q2.active?.stepId === 'find' && JSON.stringify(q2.active.got) === JSON.stringify(got) && h.finds.filter((f) => f.got).length === got.length && (h.strip ?? '').includes(`${got.length}/5`),
+      `before ${JSON.stringify(q1.active)}; after ${JSON.stringify(q2.active)} strip ${h.strip}`);
+    check('b: the keepsake from before is on the shelf after the reload', h.shelf.some((x) => x.id === 'keep_cookie'), JSON.stringify(h.shelf.map((x) => x.id)));
+    // and on to the end from there
+    for (const f of h.finds.filter((x) => !x.got)) { await g.teleport(f.at.x, f.at.z + 0.6); await g.tick(1.2); }
+    await g.tick(1);
+    check('b: after the reload the rest of the socks finish the step', (await g.q()).active?.stepId === 'give', JSON.stringify((await g.q()).active));
+    await finishAll(g);
+    await g.close();
+  }
+
+  // ------------------------------------------------------------------ c: bedtime with a quest on
+  if (run('c')) {
+    const g = await Game.open('c');
+    const day0 = (await g.st()).day;
+    await g.page.evaluate(() => __lt.setQuests({ done: ['cookies'], active: { id: 'socks', step: 0, got: ['piano'], replay: false, day: 1 } }));
+    await g.reload();
+    await g.tick(1);
+    const ok = await sleep(g);
+    await g.tick(1);
+    const q = await g.q(), s = await g.st();
+    check('c: bedtime with a quest on: the next day it is still on, same step, same socks found', ok && s.day === day0 + 1 && q.active?.id === 'socks' && q.active.step === 0 && q.active.got.join() === 'piano' && q.home.finds.length === 5 && q.home.finds.filter((f) => f.got).length === 1,
+      `day ${day0} -> ${s.day}, active ${JSON.stringify(q.active)}`);
+    await g.stripIs('c day 2', 'Find 5 socks');
+    await finishAll(g);
+    await g.close();
+  }
+
+  // ------------------------------------------------------------------ d: daily jobs with a quest on
+  if (run('d')) {
+    const g = await Game.open('d');
+    await g.page.evaluate(() => __lt.setQuests({ done: ['cookies', 'socks'], active: { id: 'snore', step: 2, got: [], replay: false, day: 1 } }));
+    await g.reload();
+    await g.talk('d snore say', { first: 3 });
+    const j0 = await g.page.evaluate(() => __lt.jobs());
+    const stars0 = (await g.st()).stars;
+    // the quest's cook step: started by the station button, the cook counts for the quest and as a station
+    await g.walkTo(6.7, -3.9);
+    await g.pressButton('station', 'd cook (quest)');
+    await g.tick(2);
+    const label = await g.page.evaluate(() => document.querySelector('.hud .task')?.textContent ?? '');
+    await g.runStation('d cook');
+    await g.tick(1);
+    const s1 = await g.st(), q1 = await g.q();
+    const cookJob = j0.jobs.some((j) => j.id === 'cook');
+    check('d: the quest ran the cook station: the quest moved on, the station counts today (its star once)', q1.active?.stepId === 'give' && s1.stations.jobs !== undefined && (await savedGame(g.page)).stationsToday.includes('cook') && s1.stars === stars0 + 1 + (cookJob && j0.jobs.length === 1 ? 2 : 0),
+      `active ${JSON.stringify(q1.active)} stars ${stars0} -> ${s1.stars} task "${label}"`);
+    // today's jobs, with the quest still on: each runs, the bonus comes once all are done
+    for (const j of j0.jobs) {
+      if ((await savedGame(g.page)).stationsToday.includes(j.id)) continue;
+      await g.page.evaluate((id) => __lt.startStation(id), j.id);
+      await g.tick(2.5);
+      await g.runStation(`d job ${j.id}`);
+      await g.tick(1);
+    }
+    await g.page.waitForTimeout(1600);
+    const sv = await savedGame(g.page), j1 = await g.page.evaluate(() => __lt.jobs());
+    const chip = await g.page.evaluate(() => document.querySelector('.hud .jobs-btn span')?.textContent ?? null);
+    check('d: with a quest on, the jobs card fills and the bonus is given', sv.jobsBonusToday === true && j1.jobs.every((j) => j.done) && chip === `${j1.jobs.length}/${j1.jobs.length}`, `bonus ${sv.jobsBonusToday}, chip ${chip}, jobs ${JSON.stringify(j1.jobs.map((j) => [j.id, j.done]))}`);
+    check('d: the quest is still on at the same step after the jobs', (await g.q()).active?.stepId === 'give', JSON.stringify((await g.q()).active));
+    const n = j0.jobs.filter((j) => j.id !== 'cook').length;
+    check('d: stars: one per station the first time today, 2 for the bonus, nothing extra from the quest step', sv.stars === stars0 + 1 + n + 2, `stars ${stars0} -> ${sv.stars} (${n} other jobs)`);
+    await finishAll(g);
+    await g.close();
+  }
+
+  // ------------------------------------------------------------------ e: an old save
+  if (run('e')) {
+    const g = await Game.open('e');
+    const sv = await savedGame(g.page);
+    delete sv.quests;
+    sv.stars = 7; sv.squishies = 4; sv.day = 3;
+    await g.page.evaluate((s) => localStorage.setItem('little-town-save-v1', JSON.stringify(s)), sv);
+    await g.reload();
+    await g.tick(1);
+    const s = await g.st(), q = await g.q();
+    check('e: an old save without the quests part loads unchanged (day, stars, bubbles kept), cookies offered', s.day === 3 && s.stars === 7 && s.squishies === 4 && !q.active && q.offered?.id === 'cookies' && q.done.length === 0, `day ${s.day} stars ${s.stars} bubbles ${s.squishies} ${JSON.stringify(q.offered)}`);
+    await finishAll(g);
+    await g.close();
+  }
+
+  // ------------------------------------------------------------------ f: replays
+  if (run('f')) {
+    const g = await Game.open('f');
+    await g.page.evaluate(() => __lt.setQuests({ done: ['cookies', 'socks', 'snore'], keepsakes: ['keep_cookie', 'keep_sock', 'keep_pierogi'], times: { cookies: 1, socks: 1, snore: 1 } }));
+    await g.reload();
+    await g.tick(1);
+    const q = await g.q();
+    check('f: all built quests done: one comes back as a replay (seeded by the day)', q.offered?.replay === true && ['cookies', 'socks', 'snore'].includes(q.offered.id), JSON.stringify(q.offered));
+    const again = await g.page.evaluate(() => __lt.quests().offered);
+    check('f: the same replay all day (asked twice)', again?.id === q.offered?.id, `${again?.id} vs ${q.offered?.id}`);
+    // play the replay's last step: set it on mid-way, so the card comes quickly
+    const id = q.offered.id;
+    const last = { cookies: 3, socks: 1, snore: 3 }[id];
+    await g.page.evaluate(([id, last]) => __lt.setQuests({ active: { id, step: last, got: [], replay: true, day: 1 } }), [id, last]);
+    await g.reload();
+    await g.tick(1);
+    const before = await g.st();
+    const who = { cookies: 'dad', socks: 'mom', snore: 'djadju' }[id];
+    const m = (await g.page.evaluate(() => __lt.family(false))).find((x) => x.id === who);
+    await g.walkTo(m.x, m.z + 1.0);
+    await g.talk('f replay after', { first: 6 });
+    await rewardCard(g, id, { stars: before.stars, squishies: before.squishies }, { stars: 1, bubbles: 2, keepsake: null, replay: true }, {});
+    const q2 = await g.q();
+    check('f: after a replay: no new keepsake, counted, no second replay today', q2.keepsakes.length === 3 && q2.times[id] === 2 && !q2.offered, JSON.stringify({ keepsakes: q2.keepsakes, times: q2.times, offered: q2.offered }));
+    await sleep(g);
+    const q3 = await g.q();
+    check('f: the next day a replay is offered again', q3.offered?.replay === true, JSON.stringify(q3.offered));
+    await finishAll(g);
+    await g.close();
+  }
+
+  // ------------------------------------------------------------------ g: 600x800
+  if (run('g')) {
+    const g = await Game.open('g', WIDE);
+    await cookies(g, {});
+    await socks(g, {});
+    await sleep(g);
+    await snore(g, {});
+    const q = await g.q();
+    check('g: 600x800: the three quests ran to the end', ['cookies', 'socks', 'snore'].every((x) => q.done.includes(x)), JSON.stringify(q.done));
+    await finishAll(g);
+    await g.close();
+  }
+} catch (e) {
+  check('the run finished without a script error', false, String(e?.stack ?? e).split('\n').slice(0, 4).join(' | '));
+}
+
+await browser.close();
+srv.close?.();
+const fails = results.filter((r) => !r.ok);
+console.log(`\n${results.length - fails.length}/${results.length} passed`);
+for (const f of fails) console.log(`FAIL  ${f.name}  -- ${f.detail}`);
+process.exit(fails.length ? 1 : 0);

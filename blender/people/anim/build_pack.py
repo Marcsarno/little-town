@@ -33,7 +33,12 @@ REPO = os.path.abspath(os.path.join(PEOPLE, "..", ".."))
 def load_ref():
     ref = json.load(open(os.path.join(HERE, "ref_skeleton.json")))
     joints = {k: tuple(v) for k, v in ref["joints"].items()}
-    return ref["name"], joints, dict(ref["meta"]), ref.get("foot_points")
+    return ref["name"], joints, dict(ref["meta"]), ref.get("foot_points"), ref.get("body_points")
+
+
+def blender_name(b):
+    """three.js bone name (dots dropped) -> the armature's."""
+    return b if b in rig.BONE_NAMES else b[:-1] + "." + b[-1]
 
 
 def export(arm, path):
@@ -56,11 +61,13 @@ def main():
     a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d
     out_dir = opt("--out", os.path.join(REPO, "public", "models"))
-    ref, joints, meta, foot_pts = load_ref()
+    ref, joints, meta, foot_pts, body_pts = load_ref()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = clips.FPS
     arm = rig.make_armature(joints, name="anim_people")
     g = clips.Geo(joints, meta)
+    # the reference skin's extremes per bone (glTF axes -> Blender's): what rests on the mat
+    g.body = {blender_name(b): [Vector((p[0], -p[2], p[1])) for p in pts] for b, pts in (body_pts or {}).items()}
     solve.install()
     clipset = {name: (c["secs"], c["fn"], c["loop"]) for name, c in moves.CLIPS.items()}
     table = clips.bake(arm, g, clipset)
@@ -73,12 +80,13 @@ def main():
                  "blender/people/anim/build_pack.py; played through src/game/clip-pack.ts." % ref,
         "version": 1, "fps": clips.FPS, "ref": ref, "height": meta["height"],
         "foot": foot_pts,
+        "body": body_pts,
         "clips": {},
     }
     for name, c in moves.CLIPS.items():
         e = table[name]
         entry = {"loop": c["loop"], "length": e["length"], "events": c.get("events", {})}
-        for k in ("ik", "lying", "root", "pair", "travel", "end_yaw", "props", "seat", "note"):
+        for k in ("ik", "lying", "root", "pair", "travel", "end_yaw", "props", "seat", "note", "plant", "touch", "mat"):
             if c.get(k) is not None:
                 entry[k] = c[k]
         sp = c.get("speed")

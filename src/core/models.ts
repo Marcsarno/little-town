@@ -206,6 +206,16 @@ export const RESIDENT_MODELS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Models that are resident only while something asks for them: `quest_props` while a quest at home needs
+ * its props (src/game/quests/props.ts). setResident(name, false) lets forgetUnused drop it again.
+ */
+const residentNow = new Set<string>();
+export function setResident(name: string, on: boolean) {
+  if (on) residentNow.add(name);
+  else residentNow.delete(name);
+}
+
+/**
  * The town is the hub: every place leads back to it, so its models stay parsed in memory while she is out
  * (town <-> any place) and are forgotten only when she goes home (forgetUnused with toHome).
  */
@@ -234,7 +244,7 @@ export function forgetModel(name: string, keep: Resources | null = null): boolea
 export function forgetUnused(keep: Resources, toHome = false): string[] {
   const out: string[] = [];
   for (const [name, asset] of [...loaded]) {
-    if (RESIDENT_MODELS.has(name)) continue;
+    if (RESIDENT_MODELS.has(name) || residentNow.has(name)) continue;
     if (!toHome && TOWN_MODELS.has(name)) continue;
     if (sharesAny(collect(asset.scene), keep)) continue;   // the next scene is built from it
     if (forgetModel(name, keep)) out.push(name);

@@ -172,4 +172,9 @@ export interface Activity {
   finish?(c: ActivityCtx): Promise<void>;
   /** Once control is back (Baxter goes to eat). */
   after?(c: ActivityCtx): void;
+  /**
+   * A quest version of the activity (src/game/quests: the cook station bakes 'cookies' or 'pierogi'):
+   * change how parts look for this run only, undoing it with c.cleanup().
+   */
+  variant?(c: ActivityCtx, name: string): void;
 }

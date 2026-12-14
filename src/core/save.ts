@@ -24,12 +24,28 @@ export interface SaveData {
   look: { outfit: string; head: string; extra: string; seen: number };
   /** Her room's decorations: slot id -> choice id (src/game/decor.ts), and the star total at the last visit. */
   decor: { choices: Record<string, string>; seen: number };
+  /** Quests (src/game/quests, docs/QUESTS.md): added Dec 14, 2026; an older save starts with none done. */
+  quests: QuestSave;
 }
+
+/** The active quest: its id, the step she is on, the things found in that step, and whether it is a replay. */
+export interface ActiveQuest { id: string; step: number; got: string[]; replay: boolean; day: number }
+
+export interface QuestSave {
+  done: string[];                 // quest ids finished at least once, in the order she did them
+  times: Record<string, number>;  // times each quest was finished (replays included)
+  active: ActiveQuest | null;
+  keepsakes: string[];            // keepsake ids on her shelf
+  replayDay: number;              // the day a replay was last finished (one replay a day; 0 = never)
+}
+
+export const freshQuests = (): QuestSave => ({ done: [], times: {}, active: null, keepsakes: [], replayDay: 0 });
 
 const fresh = (): SaveData => ({
   day: 1, stars: 0, squishies: 0, elfFoundToday: false, squishiesToday: [],
   stationsToday: [], stationTotals: {}, plants: new Array(PLANTS).fill(0), wateredDay: 0, jobsBonusToday: false, visitedToday: [], outingDoneToday: false, places: {},
   look: { outfit: 'original', head: 'none', extra: 'none', seen: 0 }, decor: { choices: {}, seen: 0 },
+  quests: freshQuests(),
 });
 
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []);
@@ -66,10 +82,26 @@ function read(): SaveData {
         for (const [k, v] of Object.entries(raw.decor.choices)) if (typeof v === 'string' && v.length < 40) d.decor.choices[k] = v;
       d.decor.seen = count(raw.decor.seen) ?? 0;
     }
+    if (raw.quests && typeof raw.quests === 'object' && !Array.isArray(raw.quests)) d.quests = readQuests(raw.quests);
     return d;
   } catch {
     return fresh();
   }
+}
+
+/** The quests slice, checked (ids are checked against the quest list when used). */
+function readQuests(q: Record<string, unknown>): QuestSave {
+  const out = freshQuests();
+  const id = (v: unknown) => typeof v === 'string' && v.length > 0 && v.length < 40;
+  out.done = strings(q.done).filter(id);
+  out.keepsakes = strings(q.keepsakes).filter(id);
+  if (q.times && typeof q.times === 'object' && !Array.isArray(q.times))
+    for (const [k, v] of Object.entries(q.times)) if (count(v) !== null) out.times[k] = v as number;
+  out.replayDay = count(q.replayDay) ?? 0;
+  const a = q.active as Record<string, unknown> | null;
+  if (a && typeof a === 'object' && id(a.id) && count(a.step) !== null)
+    out.active = { id: a.id as string, step: a.step as number, got: strings(a.got), replay: a.replay === true, day: count(a.day) ?? 0 };
+  return out;
 }
 
 export const save: SaveData = read();

@@ -1,10 +1,15 @@
-"""Two additions to the shared pose solver (lib/clips.py), used only by the clip pack.
+"""The clip pack's pose solver: lib/clips.py's, with more ways to say a pose. Used only by the pack.
 
-lib/clips.py is not edited: `install()` wraps `clips.solve` for this Blender process, so the
-ten contract clips still bake exactly as before (the wrapper changes nothing unless a pose
-table uses one of the new keys).
+lib/clips.py is not edited: `install()` wraps `clips.solve` for this Blender process (the person
+models' own ten clips still bake exactly as before).
 
-New pose keys (all optional):
+Legs (every pack clip): the knee is a hinge. Its axis is the pelvis' side-to-side axis turned with
+the foot, so the knee points where the toes point and can only fold the human way, wherever the
+foot is (behind the hip when kneeling: knee forward and down on the mat; in front when sitting:
+knee up). lib/clips.py aims the knee "forward and a little up" instead, which turns it backwards
+as soon as the foot is behind the hip.
+
+Extra pose keys (all optional):
   wR wL     (r, f, u) metres: put the wrist (the hand bone's head) here, measured from the chest
             joint in the chest's frame (her right, forward, up). Arm solved by two-bone IK, so
             hands meet exactly (clap, two-handed backhand, a box held in both hands).
@@ -22,6 +27,22 @@ New pose keys (all optional):
   root_pre  (turn, fwd, right) degrees: one more whole-body turn, in world axes, after root_rot,
             about the hips joint. Lying on her back (root_rot fwd -90) the `right` part rolls her
             onto her side, which root_rot alone cannot (gimbal lock).
+
+Mat poses (a pose table with `pelvis` is solved this way; all metres are world floor-frame, her
+right / forward / up at the start of the clip):
+  pelvis    (r, f, u) where the hips joint is. root_rot then root_pre turn the whole body about it.
+  legR legL (flex, out, knee, spread, ankle) degrees, the leg by its joints: thigh swung forward
+            (flex) and sideways (out) from hanging, knee bend (0 = straight, only ever folds back),
+            `spread` turns a raised thigh outward (knees apart), `ankle` lifts the toes.
+  ftRw ftLw (r, f, u) where the foot is planted: u = 0 is on the mat (the ankle at its standing
+            height, raised as the foot rolls onto its toes or heel), u > 0 lifted;
+  frRw frLw (turn_right, toes_down, roll) degrees of the planted foot, world.
+  plR plL   0..1 how far the leg is taken from the joint angles (0) to the planted foot (1). The
+            joint angles still say which way the knee points.
+  ground    0..1: 1 = the body's lowest point rests on the mat (it is always lifted out of the
+            mat, whatever this says). Uses the reference skin's body points (ref_skeleton.json).
+  pwR pwL   0..1 with wRw / wLw: how far the wrist is taken from its own place (wR / wL, or
+            where the arm angles put it) to the world place (a hand posted on the mat, then free).
 The arm angles (armR / armL) still give the rest of the pose and are used when no wrist key
 is set. Hand keys (handR / handL) apply either way.
 """
@@ -29,7 +50,7 @@ import math
 
 from mathutils import Matrix, Vector
 
-from lib import clips
+from lib import clips, rig
 
 _orig = None
 
@@ -77,16 +98,8 @@ def _frame(a, n):
     return Matrix((a, n, a.cross(n))).transposed()
 
 
-def solve(g, P):
-    out, root, head, blink = _orig(g, P)
+def _arms(g, P, out, root):
     J = g.J
-    pre = P.get("root_pre")
-    if pre is not None and any(abs(x) > 1e-6 for x in pre):
-        Rp = clips.E(pre)
-        c = root + out["root"] @ J["hips"]
-        out["root"] = Rp @ out["root"]
-        root = c + Rp @ (root - c)
-        head = Rp @ head
     Rch, pch = _chest_world(out, root, J)
     wrist = {}
     for s, sign in (("R", 1), ("L", -1)):
@@ -95,7 +108,16 @@ def solve(g, P):
         fa0 = J["hand." + s] - J["forearm." + s]
         w, wh, ww = P.get("w" + s), P.get("w" + s + "h"), P.get("w" + s + "w")
         T = None
-        if w is not None:
+        pw = P.get("pw" + s)
+        if pw is not None:
+            # mat poses: the wrist goes from its own place (wR, or where the arm angles put it)
+            # to the world place wRw by the weight pwR
+            base = _V(w) if w is not None else S + out["upper_arm." + s] @ ua0 + out["upper_arm." + s] @ out["forearm." + s] @ fa0
+            if ww is not None and pw > 1e-4:
+                T = base.lerp(Rch.inverted() @ (_V(ww) - pch), min(1.0, pw))
+            elif w is not None:
+                T = base
+        elif w is not None:
             T = _V(w)
         elif ww is not None:
             T = Rch.inverted() @ (_V(ww) - pch)
@@ -111,12 +133,25 @@ def solve(g, P):
         if T is not None:
             el = P.get("el" + s, (1.0, -0.35, -0.4))
             pole = _V((el[0] * sign, el[1], el[2]))
+            if pw is not None and w is None and pw < 1:
+                # leaving the arm angles: the elbow starts where they had it
+                pole = (out["upper_arm." + s] @ ua0).normalized().lerp(pole.normalized(), max(0.0, pw))
             E, W = _two_bone(S, T, ua0.length, fa0.length, pole)
             l_ua = _arc(ua0, E - S)
             l_fa = _arc(fa0, l_ua.inverted() @ (W - E))
             out["upper_arm." + s] = l_ua
             out["forearm." + s] = l_fa
         wrist[s] = S + out["upper_arm." + s] @ ua0 + out["upper_arm." + s] @ out["forearm." + s] @ fa0
+        # a hand taken to a world place lies flat there (palm on the mat, on a sleeve): the wrist
+        # bends so the hand is level, by the same weight (flatR / flatL overrides it)
+        flat = P.get("flat" + s, min(1.0, pw) if (pw is not None and ww is not None) else 0.0)
+        if flat > 1e-4:
+            W_fa = Rch @ out["upper_arm." + s] @ out["forearm." + s]
+            d = (W_fa @ fa0).normalized()
+            a = Vector((d.x, d.y, 0.0))
+            if a.length > 0.05:
+                Rh = _arc(d, a) @ W_fa
+                out["hand." + s] = W_fa.inverted() @ _mix(W_fa @ out["hand." + s], Rh, flat)
         aim = P.get("aim" + s)
         if aim is not None:
             W_fa = Rch @ out["upper_arm." + s] @ out["forearm." + s]
@@ -127,7 +162,222 @@ def solve(g, P):
             else:
                 q = _frame(A, _V(face)) @ _frame(AXIS, FACE).inverted()
             out["hand." + s] = W_fa.inverted() @ q
+
+
+X = Vector((1.0, 0.0, 0.0))
+
+
+def _knee(H, A, l1, l2, hinge, hint=None, hw=1.0):
+    """Knee and reachable ankle for hip H and ankle A. The knee folds about `hinge` (the leg's
+    side-to-side axis, pointing to her left); `hint` (where the joint angles put the knee, from
+    the hip) wins by the weight hw where it says something (it is not along the leg)."""
+    d = A - H
+    dist = max(1e-5, min(d.length, (l1 + l2) * 0.9995))
+    n = d.normalized()
+    a_ = (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist)
+    h = math.sqrt(max(0.0, l1 * l1 - a_ * a_))
+    pole = n.cross(hinge)
+    if pole.length < 1e-4:
+        pole = Vector((0, -1, 0)) - n * (-n.y)
+    pole.normalize()
+    if hint is not None:
+        hp = hint.normalized()
+        hp = hp - n * hp.dot(n)
+        w = _smooth(0.08, 0.35, hp.length) * hw
+        if w > 0:
+            pole = pole.lerp(hp.normalized(), w)
+            if pole.length < 1e-4:
+                pole = hp
+            pole.normalize()
+    return H + n * a_ + pole * h, H + n * dist
+
+
+def _set_leg(out, s, J, R_hips, H, K, A, R_foot):
+    t0 = J["shin." + s] - J["thigh." + s]
+    s0 = J["foot." + s] - J["shin." + s]
+    l_th = _arc(t0, R_hips.inverted() @ (K - H))
+    R_th = R_hips @ l_th
+    l_sh = _arc(s0, R_th.inverted() @ (A - K))
+    out["thigh." + s] = l_th
+    out["shin." + s] = l_sh
+    out["foot." + s] = (R_th @ l_sh).inverted() @ R_foot
+
+
+def _legs_classic(g, P, out):
+    """The legs of a lib/clips.py pose table again, with the hinge rule for the knee."""
+    J, L = g.J, g.L
+    R_root = clips.E(P.get("root_rot", (0, 0, 0)))
+    p_root = _V(P.get("root", (0, 0, 0))) * L + _V(P.get("root_abs", (0, 0, 0)))
+    hip = _V(P.get("hip", (0, 0, 0))) * L + Vector((0, 0, -P.get("drop", 0.0) * L))
+    p_hips = p_root + R_root @ (J["hips"] + hip)
+    R_hips = R_root @ out["hips"]
+    for s in ("R", "L"):
+        H = p_hips + R_hips @ (J["thigh." + s] - J["hips"])
+        l1 = (J["shin." + s] - J["thigh." + s]).length
+        l2 = (J["foot." + s] - J["shin." + s]).length
+        fr = P.get("fr" + s, (0, 0))
+        ft = _V(P.get("ft" + s, (0, 0, 0))) * L
+        lift = math.sin(math.radians(abs(fr[1]))) * (g.toe if fr[1] > 0 else g.heel)
+        A = p_root + R_root @ (J["foot." + s] + ft + Vector((0, 0, lift)))
+        R_foot = R_root @ clips.E((fr[0], fr[1], 0))
+        kn = P.get("kn" + s)
+        hinge = R_root @ clips.E((fr[0] if kn is None else kn, 0, 0)) @ X
+        K, A2 = _knee(H, A, l1, l2, hinge)
+        _set_leg(out, s, J, R_hips, H, K, A2, R_foot)
+
+
+def _smooth(a, b, x):
+    k = min(1.0, max(0.0, (x - a) / (b - a)))
+    return k * k * (3 - 2 * k)
+
+
+def _mix(Ra, Rb, w):
+    if w <= 0:
+        return Ra
+    if w >= 1:
+        return Rb
+    return Ra.to_quaternion().slerp(Rb.to_quaternion(), w).to_matrix()
+
+
+def fk(g, out, root):
+    """World rotation and head position of every bone for local rotations `out`."""
+    J = g.J
+    Rw, pw = {"root": out["root"]}, {"root": root}
+    for b in rig.BONE_NAMES:
+        if b == "root":
+            continue
+        par = rig.PARENT[b]
+        pw[b] = pw[par] + Rw[par] @ (J[b] - J[par])
+        Rw[b] = Rw[par] @ out.get(b, Matrix.Identity(3))
+    return Rw, pw
+
+
+GROUND_BONES = ("hips", "spine", "chest", "head", "upper_arm.L", "forearm.L", "hand.L", "upper_arm.R", "forearm.R",
+                "hand.R", "thigh.L", "shin.L", "thigh.R", "shin.R", "foot.L", "foot.R")
+
+
+def lowest(g, out, root, skip=None):
+    """Height of the body's lowest point. skip: {bone: 0..1}, parts the pose plants itself (they
+    count less and less as the weight goes to 1, so nothing jumps when a hand is put down)."""
+    Rw, pw = fk(g, out, root)
+    low = 1e9
+    for b in GROUND_BONES:
+        if b not in g.body:
+            continue
+        add = 0.6 * (skip or {}).get(b, 0.0)
+        for p in g.body[b]:
+            z = pw[b].z + (Rw[b] @ p).z + add
+            if z < low:
+                low = z
+    return low
+
+
+def _solve_mat(g, P, dz):
+    J = g.J
+    out = {}
+    R_root = clips.E(P.get("root_pre", (0, 0, 0))) @ clips.E(P.get("root_rot", (0, 0, 0)))
+    out["root"] = R_root
+    p_hips = _V(P["pelvis"]) + Vector((0, 0, dz))
+    root = p_hips - R_root @ J["hips"]
+    Rw = R_root
+    for bone in ("hips", "spine", "chest", "neck", "head"):
+        out[bone] = clips.E(P.get(bone, (0, 0, 0)))
+        Rw = Rw @ out[bone]
+    head = Rw
+    for s, sign in (("R", 1), ("L", -1)):
+        ua0 = J["forearm." + s] - J["upper_arm." + s]
+        fa0 = J["hand." + s] - J["forearm." + s]
+        a = P.get("arm" + s)
+        if a is None:
+            l_ua = Matrix.Identity(3)
+            l_fa = Matrix.Identity(3)
+        else:
+            l_ua = _arc(ua0, _V(clips.adir(a[0], a[1], sign)))
+            l_fa = _arc(fa0, l_ua.inverted() @ _V(clips.adir(a[2], a[3], sign)))
+        out["upper_arm." + s] = l_ua
+        out["forearm." + s] = l_fa
+        hd = P.get("hand" + s, (0, 0))
+        fdir = fa0.normalized()
+        side = fdir.cross(Vector((0, -1, 0)))
+        if side.length < 1e-4:
+            side = Vector((1, 0, 0))
+        side.normalize()
+        out["hand." + s] = Matrix.Rotation(math.radians(hd[0]) * sign, 3, side) @ Matrix.Rotation(math.radians(hd[1]), 3, fdir)
+    _arms(g, P, out, root)
+    R_hips = R_root @ out["hips"]
+    # hands and feet the pose plants are where it says: they do not lift the body
+    planted = {"hand." + s: min(1.0, max(0.0, P.get("pw" + s, 1.0))) for s in "RL" if P.get("w" + s + "w") is not None}
+    for s, sign in (("R", 1), ("L", -1)):
+        H = p_hips + R_hips @ (J["thigh." + s] - J["hips"])
+        l1 = (J["shin." + s] - J["thigh." + s]).length
+        l2 = (J["foot." + s] - J["shin." + s]).length
+        leg = tuple(P.get("leg" + s, (0, 0, 0, 0, 0))) + (0, 0, 0, 0, 0)
+        flex, outw, knee, spread, ank = (math.radians(x) for x in leg[:5])
+        Rt = Matrix.Rotation(-sign * spread, 3, "Z") @ Matrix.Rotation(sign * outw, 3, "Y") @ Matrix.Rotation(-flex, 3, "X")
+        Rs = Rt @ Matrix.Rotation(max(0.0, knee), 3, "X")
+        down = Vector((0, 0, -1))
+        K = H + R_hips @ (Rt @ down) * l1
+        A = K + R_hips @ (Rs @ down) * l2
+        R_foot = R_hips @ Rs @ Matrix.Rotation(-ank, 3, "X")
+        w = P.get("pl" + s, 1.0 if P.get("ft" + s + "w") is not None else 0.0)
+        ft = P.get("ft" + s + "w")
+        if ft is not None and w > 1e-4:
+            fr = tuple(P.get("fr" + s + "w", (0, 0, 0))) + (0, 0, 0)
+            lift = math.sin(math.radians(abs(fr[1]))) * (g.toe if fr[1] > 0 else g.heel)
+            Aw = _V((ft[0], ft[1], ft[2] + J["foot." + s].z + lift))
+            Rf = clips.E(fr[:3])
+            T = A.lerp(Aw, w)
+            up = (R_hips @ Vector((0, 0, 1))).z
+            hinge = (R_hips @ X).lerp(Rf @ X, _smooth(0.3, 0.7, up)).normalized()
+            # a planted foot: the knee goes over the toes; on the way there from the joint angles
+            # it starts where they had it
+            K, A = _knee(H, T, l1, l2, hinge, hint=K - H, hw=1.0 - w)
+            R_foot = _mix(R_foot, Rf, w)
+            planted["foot." + s] = min(1.0, w)
+        _set_leg(out, s, J, R_hips, H, K, A, R_foot)
+    return out, root, head, planted
+
+
+def solve_mat(g, P):
+    dz = 0.0
+    gw = min(1.0, max(0.0, P.get("ground", 0.0)))
+    want = None
+    for _ in range(6):
+        out, root, head, planted = _solve_mat(g, P, dz)
+        if not getattr(g, "body", None):
+            break
+        low = lowest(g, out, root, skip=planted)
+        if want is None:
+            want = max(0.0, low) * (1.0 - gw)
+        if abs(low - want) < 2e-4:
+            break
+        dz += want - low
+    return out, root, head, P.get("blink", 0.0)
+
+
+def solve(g, P):
+    if P.get("pelvis") is not None:
+        return solve_mat(g, P)
+    out, root, head, blink = _orig(g, P)
+    _legs_classic(g, P, out)
+    J = g.J
+    pre = P.get("root_pre")
+    if pre is not None and any(abs(x) > 1e-6 for x in pre):
+        Rp = clips.E(pre)
+        c = root + out["root"] @ J["hips"]
+        out["root"] = Rp @ out["root"]
+        root = c + Rp @ (root - c)
+        head = Rp @ head
+    _arms(g, P, out, root)
     return out, root, head, blink
+
+
+def joints(g, P):
+    """World place of every joint of a pose (metres; her right, forward, up): for pair clips, where
+    one child's hands go to the other's sleeve."""
+    out, root, _h, _b = solve(g, P)
+    _Rw, pw = fk(g, out, root)
+    return {b: (-p.x, -p.y, p.z) for b, p in pw.items()}
 
 
 def install():
