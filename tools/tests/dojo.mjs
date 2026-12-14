@@ -333,6 +333,7 @@ if (only.includes('d')) {
       const b = await page.evaluate(() => __dojo.boxes());
       famIn = b.family.every((f) => inside(f, { x: 0, y: lay.playRect.y, w: lay.width, h: lay.thumbZone.y + lay.thumbZone.h - lay.playRect.y }, 2));
       seated = await page.evaluate(() => __dojo.scene.family.filter((p) => /sit|seated/.test(p.actor.current)).length);
+      await tick(page, 1.5); // the camera glides in from the room view first
       if (shots) await shot(page, 'grad-1-family-bench', 250);
     }
     if (s.knotAt > 0 && !knotSeen) {

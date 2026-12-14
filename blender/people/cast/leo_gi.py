@@ -47,7 +47,7 @@ class Leo(KB.Kid):
         # the front combed across from a part on his left: grooves that run over to his right
         for off in (-12, 0, 12, 24, 36):
             pts = []
-            for t in np.linspace(0.0, 1.0, 8):
+            for t in np.linspace(0.0, 0.86, 8):      # stop short of the hairline (a pit where a groove ended there)
                 az = 52 - 118 * t + off * (1 - t) * 0.3
                 el = 74 - off * 0.55 - (40 - off * 0.2) * t ** 1.3
                 p, ok = sdf.ray_surface(f, np.asarray(self.HC, np.float64)[None], B.head_dir(az, el)[None], 0.45)

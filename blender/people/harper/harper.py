@@ -27,8 +27,8 @@ F32 = np.float32
 # the game's light and tone mapping lands on the sheet's colours (pass 4).
 COL = {
     "skin": bl.lin("#FFC08A"), "face": bl.lin("#FFC68E"), "blush": bl.lin("#FA8A6A"), "nose": bl.lin("#FA9A6C"),
-    "hair": bl.lin("#C47E48"), "hair_light": bl.lin("#D08C4C"), "dress": bl.lin("#4C6A60"), "cream": bl.lin("#FBE0BE"),
-    "sock": bl.lin("#FBE7CF"), "shoe": bl.lin("#FFC55C"), "sole": bl.lin("#F6D6AE"), "brow": bl.lin("#A0603A"),
+    "hair": bl.lin("#C8844A"), "hair_light": bl.lin("#E4AA64"), "dress": bl.lin("#4C6A60"), "cream": bl.lin("#FBE0BE"),
+    "sock": bl.lin("#FFEBD0"), "shoe": bl.lin("#FFC55C"), "sole": bl.lin("#F6D6AE"), "brow": bl.lin("#A0603A"),
     "mouth": bl.lin("#7A2A22"), "teeth": bl.lin("#FFF7EC"), "tongue": bl.lin("#EE8676"), "iris": bl.lin("#4C6C72"),
 }
 
@@ -36,27 +36,30 @@ COL = {
 # ---------------------------------------------------------------------------------- head
 
 def skull():
-    cranium = ellipsoid((0, 0.000, 0.800), (0.118, 0.128, 0.124))
-    face = ellipsoid((0, -0.038, 0.748), (0.094, 0.104, 0.098))
-    cheeks = mirror_x(ellipsoid((0.050, -0.097, 0.711), (0.048, 0.054, 0.045)))
-    chin = ellipsoid((0, -0.090, 0.668), (0.050, 0.056, 0.026))
+    # a round toddler face: narrow at the temples (the hair frames it), widest at the full low
+    # cheeks, a small round chin
+    cranium = ellipsoid((0, 0.006, 0.800), (0.092, 0.124, 0.122))
+    face = ellipsoid((0, -0.036, 0.744), (0.086, 0.104, 0.096))
+    cheeks = mirror_x(ellipsoid((0.054, -0.092, 0.708), (0.050, 0.056, 0.046)))
+    chin = ellipsoid((0, -0.088, 0.668), (0.044, 0.052, 0.026))
     # the flatter mask round the eyes and brows (the Kayla/Chris lesson): eyes that wrap round
     # a round head tilt down to the nose, and look cross, from the 50-degree game camera
-    plate = ellipsoid((0, -0.088, 0.780), (0.098, 0.058, 0.056), power=4.5)
-    return union(cranium, face, cheeks, chin, plate, k=0.035)
+    plate = ellipsoid((0, -0.086, 0.772), (0.092, 0.058, 0.054), power=4.0)
+    brow_dome = ellipsoid((0, -0.040, 0.815), (0.080, 0.100, 0.070))      # the tall round forehead
+    return union(cranium, face, cheeks, chin, plate, brow_dome, k=0.035)
 
 
-NOSE = (0.0, -0.158, 0.731)
+NOSE = (0.0, -0.151, 0.732)          # a small button
 
 
 def head_skin():
-    nose = ellipsoid(NOSE, (0.0205, 0.0185, 0.0170))
+    nose = ellipsoid(NOSE, (0.0175, 0.0150, 0.0150))
     return union(skull(), nose, k=0.008)
 
 
 def ear():
     R = sdf.rot_matrix((0, 0, 30))
-    c = V(0.113, 0.008, 0.722)
+    c = V(0.104, 0.010, 0.720)
     outer = ellipsoid(c, (0.030, 0.016, 0.037), R)
     dish = ellipsoid(c + R @ V(0.006, -0.016, 0.0), (0.018, 0.011, 0.024), R)
     return cut(outer, dish, k=0.008)
@@ -126,9 +129,9 @@ def edge_path(keys, side=1.0, frac=0.9, m=6):
 
 # the deep side part sits on her left; the big swoop goes from it across the forehead, down to
 # her right temple and back over her right ear. (az, el, half width, half thickness, proud)
-SWOOP = [(32, 76, 0.026, 0.016, 0.003), (14, 64, 0.044, 0.020, 0.008), (-6, 54, 0.052, 0.022, 0.010),
-         (-30, 44, 0.054, 0.022, 0.011), (-56, 36, 0.052, 0.022, 0.011), (-82, 30, 0.048, 0.021, 0.010),
-         (-108, 25, 0.044, 0.020, 0.009), (-134, 18, 0.038, 0.018, 0.006), (-160, 10, 0.026, 0.015, 0.002)]
+SWOOP = [(32, 76, 0.026, 0.017, 0.004), (14, 64, 0.046, 0.022, 0.012), (-6, 54, 0.054, 0.024, 0.016),
+         (-30, 44, 0.056, 0.024, 0.017), (-56, 36, 0.054, 0.024, 0.016), (-82, 30, 0.050, 0.023, 0.014),
+         (-108, 25, 0.044, 0.021, 0.011), (-134, 18, 0.038, 0.018, 0.007), (-160, 10, 0.026, 0.015, 0.002)]
 SWOOP2 = [(26, 60, 0.020, 0.014, 0.002), (8, 46, 0.032, 0.017, 0.008), (-16, 38, 0.036, 0.018, 0.010),
           (-42, 28, 0.036, 0.018, 0.010), (-66, 18, 0.032, 0.017, 0.008), (-90, 12, 0.026, 0.015, 0.005),
           (-114, 8, 0.020, 0.013, 0.002)]
@@ -138,8 +141,8 @@ LEFT = [(36, 70, 0.026, 0.018, 0.004), (52, 50, 0.040, 0.024, 0.012), (70, 30, 0
 
 
 def hair_cap(detail=True):
-    line = hairline([(0, 35), (20, 35), (40, 30), (55, 20), (66, 8), (74, -4), (84, -8), (100, -8), (112, -20),
-                     (130, -42), (180, -60)])
+    line = hairline([(0, 35), (20, 35), (40, 30), (55, 14), (66, 2), (74, -6), (84, -8), (100, -8), (112, -22),
+                     (130, -55), (180, -70)])
     cap = lambda P: smax(_DOME(P), line(P), 0.012)
     s1, s2, lf = pillow(SWOOP), pillow(SWOOP2), pillow(LEFT)
     hair = union(cap, s1, k=0.008)
@@ -150,16 +153,19 @@ def hair_cap(detail=True):
         part = [on_dome(30, e) for e in np.linspace(84, 58, 6)]
         hair = S.groove(hair, part, r=0.0050, lift=0.0030, k=0.006, fade=2, up=radial_up)
         hair = S.groove(hair, edge_path(SWOOP2[1:-1], 1.0, 0.95), r=0.0035, lift=0.0024, k=0.005, fade=2, up=radial_up)
+        # the big fringe lock reads as one lock: a soft crease along both its edges
+        for side in (1.0,):          # its lower (front) edge only; the top edge creased the crown from above
+            hair = S.groove(hair, edge_path(SWOOP[1:-2], side, 0.97), r=0.0035, lift=0.0022, k=0.005, fade=2, up=radial_up)
     return hair
 
 
 # the long hair down her back: one thick mass (z, half width, half depth, centre y) that runs
 # on from the back of the dome, with big S-wave locks lying on it (no grooves: the creases are
 # where the locks meet)
-FALL_KEYS = [(0.440, 0.080, 0.030, 0.108),
-             (0.470, 0.132, 0.050, 0.110),
-             (0.520, 0.158, 0.064, 0.106),
-             (0.580, 0.166, 0.068, 0.096),
+FALL_KEYS = [(0.440, 0.095, 0.030, 0.108),
+             (0.470, 0.150, 0.050, 0.110),
+             (0.520, 0.172, 0.064, 0.106),
+             (0.580, 0.172, 0.068, 0.096),
              (0.650, 0.164, 0.072, 0.088),
              (0.720, 0.158, 0.074, 0.086),
              (0.780, 0.140, 0.088, 0.078),
@@ -171,9 +177,9 @@ def fall_mass():
 
 
 # (x at the top, bottom z, wave phase, half width) for the back locks; side locks by (y, ...)
-BACK_LOCKS = ((-0.118, 0.462, 0.0, 0.031), (-0.060, 0.448, 0.6, 0.033), (0.000, 0.440, 1.1, 0.033),
-              (0.060, 0.446, 1.7, 0.033), (0.118, 0.460, 2.3, 0.031))
-SIDE_LOCKS = ((0.050, 0.472, 0.5, 0.028), (0.105, 0.464, 1.4, 0.028))
+BACK_LOCKS = ((-0.114, 0.458, 0.0, 0.042), (-0.038, 0.442, 0.7, 0.044), (0.038, 0.444, 1.4, 0.044),
+              (0.114, 0.456, 2.1, 0.042))
+SIDE_LOCKS = ((0.045, 0.468, 0.5, 0.034), (0.100, 0.460, 1.5, 0.032))
 
 
 def fall_locks():
@@ -196,8 +202,11 @@ def fall_locks():
             grow_in = min(1.0, 0.25 + t * 3.0) if axis == "back" else min(1.0, 0.08 + t * 3.5)   # starts thin at the crown
             a = wd * (1.0 - 0.55 * t ** 2.5) * (0.3 + 0.7 * grow_in)
             b = 0.024 * (1.0 - 0.40 * t ** 2.5) * grow_in
-            sink = 0.016 * max(0.0, 1.0 - t * 3.2) if axis == "back" else 0.0   # emerges from under the crown
-            keys.append((p - out_dir * (b * 0.35 + sink), a, b))
+            sink = 0.016 * max(0.0, 1.0 - t * 3.2) if axis == "back" else 0.014 * max(0.0, 1.0 - t * 4.0)   # emerges from under the hair above
+            # big S-waves: the lock also swells out and back, so the ridges catch the light and
+            # the outline seen from the front is wavy
+            bulge = (0.010 if axis == "back" else 0.008) * min(1.0, t * 3.0) * math.sin(ph + 1.3 + t * 2.0 * math.pi * 1.6)
+            keys.append((p - out_dir * (b * 0.35 + sink - bulge), a, b))
         # the tip curls in a little under the mass
         keys.append((P[-1] - out_dir * 0.016 + V(0, 0, -0.012), wd * 0.38, 0.010))
         up = tuple(out_dir)
@@ -213,12 +222,12 @@ def hair_fall(detail=True):
 
 # face ------------------------------------------------------------------------------------
 
-EYE = {"c": (0.0455, 0.766), "white_r": (0.0262, 0.0262), "iris_off": (-0.0030, -0.0020), "iris_r": (0.0195, 0.0205),
-       "pupil_r": (0.0108, 0.0114), "pupil_dz": 0.0, "shine_off": (0.0050, 0.0085), "shine_r": 0.0040,
+EYE = {"c": (0.0490, 0.759), "white_r": (0.0305, 0.0315), "iris_off": (-0.0022, -0.0024), "iris_r": (0.0248, 0.0266),
+       "pupil_r": (0.0142, 0.0152), "pupil_dz": 0.0, "shine_off": (0.0068, 0.0108), "shine_r": 0.0052,
        "lash_grow": 0.0040, "lash_drop": 0.0036, "lash_side": 0.006, "iris": COL["iris"]}
-BROW_PTS = [(0.026, 0.8255), (0.038, 0.8300), (0.053, 0.8310), (0.067, 0.8270), (0.077, 0.8190)]
+BROW_PTS = [(0.028, 0.8270), (0.040, 0.8300), (0.055, 0.8300), (0.069, 0.8255), (0.079, 0.8170)]
 BROW_R = [0.0040, 0.0047, 0.0047, 0.0040, 0.0022]
-MOUTH = {"hw": 0.045, "z_top": 0.7045, "z_cor": 0.7110, "z_bot": 0.6770}
+MOUTH = {"hw": 0.036, "z_top": 0.6995, "z_cor": 0.7065, "z_bot": 0.6755}
 
 
 def mouth_region(more=0.0):
@@ -245,8 +254,8 @@ def face_parts(skin, h=0.0008):
     m = mouth_region()
     out.append(("mouth", common.decal("mouth", skin, m, 0.0010, lo, hi, h, tris=400), COL["mouth"], False))
     top = MOUTH["z_top"]
-    teeth = lambda P: smax(smax(m(P), (top - 0.0105 + 0.003 * (P[:, 0] / MOUTH["hw"]) ** 2 - P[:, 2]).astype(F32), 0.0012),
-                           (np.abs(P[:, 0]) - 0.78 * MOUTH["hw"]).astype(F32), 0.002)
+    # one even band of upper teeth right across the top of the mouth
+    teeth = lambda P: smax(m(P), (top - 0.0070 + 0.0045 * (P[:, 0] / MOUTH["hw"]) ** 2 - P[:, 2]).astype(F32), 0.0010)
     out.append(("teeth", common.decal("teeth", skin, teeth, 0.0017, lo, hi, h, tris=300), COL["teeth"], False))
     bot = MOUTH["z_bot"]
     tongue = lambda P: smax(m(P), (P[:, 2] - (bot + 0.0075) - 0.006 * (P[:, 0] / MOUTH["hw"]) ** 2).astype(F32), 0.002)
@@ -383,9 +392,9 @@ def _shoe(f):
 
 
 def shoe_hull():
-    heel = ellipsoid((0, 0.058, 0.040), (0.050, 0.034, 0.038))
-    mid = ellipsoid((0, 0.000, 0.036), (0.058, 0.078, 0.038))
-    toe = ellipsoid((0, -0.054, 0.032), (0.058, 0.044, 0.032), power=2.2)
+    heel = ellipsoid((0, 0.052, 0.040), (0.050, 0.034, 0.039))
+    mid = ellipsoid((0, -0.004, 0.038), (0.058, 0.068, 0.040))
+    toe = ellipsoid((0, -0.046, 0.034), (0.058, 0.042, 0.035), power=2.2)
     return union(heel, mid, toe, k=0.03)
 
 
@@ -431,9 +440,9 @@ _SHEEN = sdf.norm((-0.45, -0.55, 1.0))
 
 
 def hair_paint(P, N):
-    t = rigkit.smooth(0.40, 0.97, N.astype(np.float64) @ _SHEEN)[:, None]
+    t = rigkit.smooth(0.25, 0.95, N.astype(np.float64) @ _SHEEN)[:, None]
     # the long hair is a little darker low down and at the back
-    low = rigkit.smooth(0.70, 0.46, P[:, 2].astype(np.float64))[:, None] * 0.10
+    low = rigkit.smooth(0.70, 0.46, P[:, 2].astype(np.float64))[:, None] * 0.04
     c = np.asarray(COL["hair"]) * (1 - t) + np.asarray(COL["hair_light"]) * t
     return c * (1.0 - low)
 
@@ -454,8 +463,8 @@ def face_paint(P, N):
             w = np.maximum(w, np.exp(-d2 * 1.4))
         w = (w * strength)[:, None]
         c = c * (1 - w) + np.asarray(col, np.float64) * w
-    spot(COL["blush"], 0.064, -0.125, 0.722, 0.030, 0.050, 0.025, 0.85)
-    spot(COL["nose"], 0.0, -0.170, 0.731, 0.020, 0.025, 0.018, 0.70)
+    spot(COL["blush"], 0.064, -0.118, 0.712, 0.030, 0.050, 0.025, 0.85)
+    spot(COL["nose"], 0.0, -0.163, 0.732, 0.017, 0.020, 0.016, 0.70)
     z = P[:, 2]
     w = rigkit.smooth(-0.05, -0.75, n[:, 2]) * 0.45 + rigkit.smooth(0.84, 0.87, z) * 0.20
     lift = 1.0 + rigkit.smooth(0.745, 0.700, z) * rigkit.smooth(0.2, -0.4, n[:, 1]) * 0.18
@@ -474,7 +483,7 @@ PAINT.update(hair=hair_paint, face=face_paint, dress=dress_paint, faceskin=COL["
              white=common.FACE["white"], pupil=common.FACE["pupil"], lash=common.FACE["lash"], shine=common.FACE["shine"])
 FACE_PAINT = {"eye_white": "white", "eye_iris": "iris", "eye_pupil": "pupil", "eye_shine": "shine", "eye_shine2": "shine",
               "eye_lash": "lash", "brow": "brow", "mouth": "mouth", "teeth": "teeth", "tongue": "tongue"}
-AO_GAIN = {"head": 0.25, "ears": 0.6, "hair": 0.8, "fall": 0.8, "body": 0.8, "arm": 0.9, "legs": 0.45, "socks": 0.5, "dress": 0.7}
+AO_GAIN = {"head": 0.25, "ears": 0.6, "hair": 0.8, "fall": 0.8, "body": 0.8, "arm": 0.9, "legs": 0.45, "socks": 0.25, "dress": 0.7}
 
 
 def build_parts(h=H_FINAL, only=None, lod=1.0, detail=True, names=None):

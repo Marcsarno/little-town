@@ -75,12 +75,12 @@ shared with `maya_gi.py`), `classmate_jo.py`, `maya_gi.py`, `leo_gi.py`, `zoe_gi
 
 | id | name | height | tris | GLB bytes | walk / run m/s | seat | materials |
 |---|---|---|---|---|---|---|---|
-| classmate_maya | Maya | 1.18 | 37,928 | 2,050,484 | 0.417 / 1.295 | 0.240 | body_matte, body_gloss |
-| classmate_jo | Jo | 1.22 | 37,767 | 2,045,112 | 0.424 / 1.314 | 0.243 | body_matte, body_gloss |
-| maya_gi | Maya in her gi | 1.18 | 39,198 | 2,098,632 | 0.418 / 1.295 | 0.239 | + belt |
-| leo_gi | Leo | 1.30 | 37,259 | 2,034,864 | 0.480 / 1.489 | 0.275 | + belt |
-| zoe_gi | Zoe | 1.22 | 39,029 | 2,092,696 | 0.422 / 1.309 | 0.242 | + belt |
-| sam_gi | Sam | 1.18 | 38,129 | 2,062,328 | 0.425 / 1.318 | 0.243 | + belt |
+| classmate_maya | Maya | 1.18 | 37,918 | 2,050,060 | 0.417 / 1.293 | 0.239 | body_matte, body_gloss |
+| classmate_jo | Jo | 1.22 | 38,617 | 2,074,008 | 0.424 / 1.314 | 0.243 | body_matte, body_gloss |
+| maya_gi | Maya in her gi | 1.18 | 39,388 | 2,105,068 | 0.417 / 1.294 | 0.239 | + belt |
+| leo_gi | Leo | 1.30 | 37,517 | 2,043,720 | 0.480 / 1.489 | 0.275 | + belt |
+| zoe_gi | Zoe | 1.22 | 39,269 | 2,100,632 | 0.422 / 1.309 | 0.242 | + belt |
+| sam_gi | Sam | 1.18 | 38,349 | 2,069,768 | 0.425 / 1.318 | 0.243 | + belt |
 
 All six: 22 bones, all ten clips, the four sockets, lowest point 0 in every standing clip (in sleep the
 casual two dip a little: Maya's puffs 1.2 cm, Jo 0.7 cm; the gi kids 0); the belt material holds the belt's faces only (about 2,000
@@ -103,4 +103,20 @@ triangles). Arianna for comparison: 0.425 / 1.318 m/s, seat 0.244.
   ended at the hairline: the lines start higher.
 - Sam: the smile disappeared on deep skin from the game camera: lighter, thicker mouth line.
 - Left as is: a thin dark line on Maya's tee front in the turnaround sheet only (a shadow-map artefact of
-  that render size; absent in close and game-camera renders); a few dark AO specks on the gi in side views.
+  that render size; absent in close and game-camera renders).
+
+## Round 2 (director's review of the line-up)
+- Gi trousers read as shorts (hem at mid-shin): `GI_HEM` 0.150 -> 0.098, just above the ankle like Coach
+  Rafa's; hem checked in sit, run and pickup.
+- Brows slanted inward from the game camera (Leo, both Mayas, Jo): the face wrapped round a very round head,
+  so the inner brow ends sat 3.2 cm in front of the outer ends. `Kid.MASK`, a flatter ellipsoid round the eyes
+  and brows in `skull()` (and in `hair_cap()` so the hair still covers the forehead), brings that to 1.1 cm
+  (eyes 2.8 -> 1.7 cm). Brows 0.8 cm higher, arched, inner ends higher than the outer. Jo's and Leo's front
+  hairlines raised so the brows show.
+- Jo's shins looked ghosted: painted socks smeared into the skin between sparse vertices. Socks are now a
+  separate thin layer with a crisp top; the legs are plain skin.
+- Dark specks on the gi: the trousers' top came within 4 mm of the jacket's skin inside, so occlusion rays
+  started inside the trousers. Trouser hips narrowed (0.146 -> 0.134 half-width); most specks gone, a few
+  faint ones remain on the back of the sleeves. Leo: a pit where a hair groove ended at the hairline, fixed.
+- GLBs exported to a scratch folder and moved over the live files one at a time (ids, heights, skeleton,
+  clips, json keys and the `belt` material unchanged).

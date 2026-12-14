@@ -98,8 +98,8 @@ Arianna's own proportions at 1.20 m (head with hair about 40 % of the height, sh
 chunky toy hands and feet), her eye, brow and mouth layout, so they stand beside her as classmates, not
 shrunken grown-ups. Each kid differs in face shape (cheeks, jaw, nose), hair silhouette from above, skin
 and eye colour. Two outfits in the base class: `casual` (tee with rib hem and collar, trousers or shorts,
-sneakers) and `gi` (white kids' gi: jacket with lapels, side slits and three-quarter sleeves, trousers to
-mid-shin, belt with knot and tails, bare feet). Gi cloth is `#EFEBE4` with `#E4DED4` lapels: white with a
+sneakers) and `gi` (white kids' gi: jacket with lapels, side slits and three-quarter sleeves, trousers to just
+above the ankle, belt with knot and tails, bare feet). Gi cloth is `#EFEBE4` with `#E4DED4` lapels: white with a
 warm grey cast, so it keeps its folds after tone mapping.
 
 **The belt** of every gi kid is its own material named exactly `belt` (base colour white, roughness as the
