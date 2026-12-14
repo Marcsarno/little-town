@@ -20,6 +20,8 @@ export interface Shot {
   spotY?: number;
   /** An establishing shot: everything fits, she may be small (no minimum height, no keep-in). */
   wide?: boolean;
+  /** Her shortest height in px for this shot (default the camera's `minGirl`). */
+  minGirl?: number;
   /** Heads to keep below the play rect's top (friends near her) as long as she still fits. */
   keepTop?: THREE.Vector3[];
 }
@@ -73,7 +75,7 @@ export class PlayCamera {
     c.multiplyScalar(1 / Math.max(1, shot.points.length));
     const target = c.clone();
     // a standing person seen from `pitch` degrees down is about h x cos(pitch) tall on screen
-    const maxD = shot.wide ? Infinity : this.distFor(this.minGirl, shot.girlH * Math.cos(THREE.MathUtils.degToRad(shot.pitch)), h);
+    const maxD = shot.wide ? Infinity : this.distFor(shot.minGirl ?? this.minGirl, shot.girlH * Math.cos(THREE.MathUtils.degToRad(shot.pitch)), h);
     let dist = Math.max(shot.minDist ?? 4, 4);
     for (let iter = 0; iter < 3; iter++) {
       // the shortest distance at which everything fits (binary search)

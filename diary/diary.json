@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T16:02:02Z",
+ "updated": "2026-12-14T16:07:21Z",
  "streams": [
   {
    "id": "plan",
@@ -2056,6 +2056,30 @@
      "w": 1600,
      "h": 900,
      "caption": "The club from the side"
+    }
+   ]
+  },
+  {
+   "n": 61,
+   "at": "2026-12-14T16:07:21Z",
+   "stream": "town",
+   "kind": "screenshot",
+   "title": "Pippa in the shop, presents to deliver, a tree to light",
+   "text": [
+    "Pippa now stands beside the surprise machine in the squishy shop; she waves hello and claps when a squishy comes out. In town, once a day Arianna can pick up a sack of three presents at a red stand and drive them to three doorsteps for two stars. In the park she can switch on five big bulbs on the Christmas tree; when all five are lit the tree twinkles, the friends clap, she gets a star and the tree stays lit for the day. The helper's runs report 43 of 43 shop checks, 31 of 31 park checks and 15 of 15 Christmas checks; the whole town run still has to be repeated in one go."
+   ],
+   "images": [
+    {
+     "src": "img/061-pippa-in-the-shop-presents-to-de-1.jpg",
+     "w": 1690,
+     "h": 900,
+     "caption": "Pippa greets and claps; the present stand; a delivery"
+    },
+    {
+     "src": "img/061-pippa-in-the-shop-presents-to-de-2.jpg",
+     "w": 1265,
+     "h": 900,
+     "caption": "Presents delivered; the tree half lit and fully lit"
     }
    ]
   }

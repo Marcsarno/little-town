@@ -128,7 +128,7 @@ export class Recess {
     this.left = RECESS_SECONDS;
     this.phase = 'free';
     this.snap = true;
-    this.intro = INTRO_SECONDS;
+    this.intro = INTRO_SECONDS + 0.35;   // + the fade in
     this.easeT = 0;
     this.freeT = 0;
     this.moved = false;
@@ -586,10 +586,10 @@ export class Recess {
     const keepTop = fr.filter((q) => q.y > 0.5);
     const pts = [...girlPoints(g), ...fr];
     const n = this.nearest();
-    if (n) return { points: [...pts, ...this.gearPoints(n)], pitch: 52, girl: girlPos(g), girlH: g.height, minDist, keepTop };
+    if (n) return { points: [...pts, ...this.gearPoints(n)], pitch: 52, girl: girlPos(g), girlH: g.height, minDist, keepTop, minGirl: 104 };
     const p = girlPos(g);
     // some playground round her (more ahead than behind), so there is something to walk to
-    return { points: [...pts, V(p.x - 2.2, 0, p.z - 3.2), V(p.x + 2.2, 0, p.z - 3.2), V(p.x, 0, p.z + 1.2)], pitch: 52, girl: p, girlH: g.height, minDist, spotY: 0.55, keepTop };
+    return { points: [...pts, V(p.x - 2.2, 0, p.z - 3.2), V(p.x + 2.2, 0, p.z - 3.2), V(p.x, 0, p.z + 1.2)], pitch: 52, girl: p, girlH: g.height, minDist, spotY: 0.55, keepTop, minGirl: 104 };
   }
 
   /** Heads and feet of friends within a few metres (in at 4 m, out past 5.5 m): never under the top chips. */

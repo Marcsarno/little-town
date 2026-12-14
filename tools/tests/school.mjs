@@ -659,7 +659,9 @@ if (only.includes('j')) {
   const lay = await colLayout(page);
   const pr = lay.playRect;
   await page.evaluate(() => __school.startRecess());
-  const w = await until(page, (r) => r.step === 'recess' && r.camMode === 'wide', 6, 0.05);
+  await until(page, (r) => r.step === 'recess' && r.camMode === 'wide', 6, 0.05);
+  await tick(page, 0.6);   // past the fade in
+  const w = await sch(page);
   const wb = await bx(page);
   const gearIn = ['swings', 'slide', 'hopscotch', 'kick'].map((id) => [id, wb.gear?.[id]]).filter(([, b]) => !b || b.x < pr.x - 1 || b.y < pr.y - 1 || b.x + b.w > pr.x + pr.w + 1 || b.y + b.h > pr.y + pr.h + 1);
   check('(j) recess opens on a wide shot of the whole playground (all four toys in the play rect)', w.camMode === 'wide' && gearIn.length === 0, gearIn.map(([id, b]) => `${id} ${JSON.stringify(b)}`).join(' | ') + ` intro ${w.intro}`);
