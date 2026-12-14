@@ -291,8 +291,18 @@ Numbers (full game, optimized build, `flow.mjs` check (m), geometries / textures
 tennis 260/19, dojo 258/19, shop 260/19; inside: school 275/22, tennis 237/18, dojo 254/30, shop 239/15); the
 second-visit pictures look the same as the first.
 
-Known small remainder: `src/places/squishy_shop/mesh.ts` keeps `squishies.glb` in a module variable, so its CPU
-copy stays after the cache forgot it (its GPU copy is released; one file, not growing).
+The squishy shop's own module variable for `squishies.glb` is let go on leaving (`releaseSquishyModels()` in
+`src/places/squishy_shop/mesh.ts`, called from the scene's `dispose()`); the geometries already taken from it stay.
+
+**The town stays parsed while she is out** (Dec 14, release round): `src/core/models.ts` `forgetUnused(keep, toHome)`
+skips `TOWN_MODELS` (town, the three cars) unless she is going home (`main.ts` passes `next.id === 'home'`), so
+town <-> any place no longer fetches and re-parses `town.glb` (3.9 MB) and the cars on every return; home forgets them.
+The town scene's GPU copy is still released while she is out. Flow timings (`flow-timings.json`, headless
+SwiftShader, same build otherwise): a return to the town fetched 8 model files before and 0 now; the wall time did
+not move measurably (before / after, two runs: squishy shop -> town 1.1 / 0.9, 0.6 s, school Done 1.1 / 1.1, 1.0 s,
+tennis -> town 0.6 / 1.1, 1.1 s, dojo -> town 0.8 / 0.6, 1.5 s), so on this machine the time is dominated by building the scene and the
+fade, not by the parse. Memory check (m) still passes (geometries and textures after each place are at or below
+the level before it).
 
 ### Place code is loaded when it is needed (proposal 1)
 
@@ -321,3 +331,41 @@ JS and CSS fetched before the first playable frame at the home (390 x 844, nothi
 from a place (`begin('place', 'home')`), until that screen's counted files are in, as at the first start. They
 are resident in the model cache, so normally nothing is fetched at all on a return; the deferral only matters
 when she left before they had arrived, or when the game started on a place of its own.
+
+## 9. Release checklist (the commands, in order)
+
+Run from `little-town/`. Every test suite runs on ONE build folder, never on `dist/`.
+
+1. Prove the host's build from a clean copy of the branch (the host does `npm ci`, then `npm run build`, serves `dist/`):
+   ```
+   git clone --depth 1 --branch <branch> file:///home/user/Indie-Games /tmp/clean
+   cd /tmp/clean/little-town && npm ci && npm run build      # tsc --noEmit && vite build && node tools/optimize-models.mjs --dir dist/models
+   du -sh dist dist/models                                    # Dec 14: npm ci 4 s, build 35 s, dist 26.8 MB, models 24 MB
+   cp -r dist <dist-final>
+   ```
+2. After any code change, rebuild the same folder from the real repo (never into the shared `dist/`):
+   ```
+   npx tsc --noEmit && npx vite build --outDir <dist-final> --emptyOutDir && node tools/optimize-models.mjs --dir <dist-final>/models
+   ```
+3. Cache check: load home, town and one place on `<dist-final>` and list every `/models/` request; each GLB and `.json`
+   must carry `?v=<hash>` (it does: `models.ts` `url()` reads the keys `optimize-models.mjs` wrote into `index.html`).
+   `vercel.json` makes only `/assets/*` and `/models/*` immutable; `index.html`, `/`, the manifest and the icons are not.
+4. The suites, one at a time (`D=<dist-final>`, `--shots <folder>` is optional):
+   ```
+   node tools/test.mjs --dist $D                         # home, 104 checks (about 35 min)
+   node tools/tests/town.mjs --dist $D                   # whole default run incl. p and x, 99
+   node tools/tests/town.mjs --dist $D --only b --art    # art tour, 26
+   node tools/tests/school.mjs --dist $D                 # 99
+   node tools/tests/squishy_shop.mjs --dist $D           # 43
+   node tools/tests/flow.mjs --dist $D                   # a whole day, 179
+   node tools/tests/clips.mjs --dist $D                  # 19
+   node tools/tests/tennis.mjs --dist $D                 # 52
+   node tools/tests/dojo.mjs --dist $D                   # 70
+   node tools/tests/load.mjs --dist $D                   # 57 (j = real taps, also at 4x CPU)
+   node tools/tests/sound.mjs --dist $D --out <folder>   # 43
+   ```
+   A check that fails once: rerun that section alone (`--only <letter>`). Passes alone = a timing flake, fix the wait.
+   Fails again = real, fix the game.
+5. Look at 600 x 800 and 844 x 390 (title, home, a task, car picker, town, where-to, park, school, recess, shop,
+   tennis, dojo, wardrobe, decorate) before shipping; the portrait contract is `docs/PORTRAIT.md`.
+6. Commit, push, deploy; then open the live link at 390 x 844 and look.

@@ -15,7 +15,8 @@
 // d: the graduation: setProgress({ stripes: 4 }) before the class starts turns it into the graduation; the family loads
 //    and sits on the bench; the coach ties the yellow belt (it turns yellow at the knot); confetti, a hug; the card says
 //    "Yellow belt!", 3 stars, the save has belt yellow with 0 stripes; three pictures
-// e: a whole class at 600x800 with real touches (the same layout checks, fewer pictures)
+// e: a whole class at 600x800 with real touches (the same layout checks; the room-edge check samples the camera at every
+//    picture moment, with or without --shots)
 // f: skipStep walks every step to the card; taps before the ring has closed far enough wait for the next tap
 // Every picture moment (with or without --shots) also checks that the camera sees the room at the play rect's four
 // corners (floor, wall, mat), never the empty space past the room's edges. The stripe / belt tie: both heads inside
@@ -447,7 +448,7 @@ if (only.includes('d')) {
 // ------------------------------------------------------------------ (e) the widest column
 if (only.includes('e')) {
   const g = await open(WIDE);
-  const s = await playClass(g, '(e) 600x800', { tag: 'wide-', pictures: !!shots, wrongOnce: false });
+  const s = await playClass(g, '(e) 600x800', { tag: 'wide-', pictures: true, wrongOnce: false });
   await endCard(g, '(e) 600x800', s, { stars: 2, title: 'Stripe 1 of 4!', tag: 'wide-' });
   edgeCheck('(e) 600x800');
   const errs = errorsOf(g.log);

@@ -206,6 +206,12 @@ export const RESIDENT_MODELS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The town is the hub: every place leads back to it, so its models stay parsed in memory while she is out
+ * (town <-> any place) and are forgotten only when she goes home (forgetUnused with toHome).
+ */
+const TOWN_MODELS: ReadonlySet<string> = new Set(['town', 'car_jeep', 'car_convertible', 'car_dumpling']);
+
+/**
  * Take a model out of the cache and release its GPU copy (geometry, materials, textures; the clones
  * that places made share them and upload again if they are drawn). Whatever `keep` holds is left alone.
  * A model that is still loading is left to finish. Asking for it again loads it afresh.
@@ -222,12 +228,14 @@ export function forgetModel(name: string, keep: Resources | null = null): boolea
 
 /**
  * Leaving a place: forget every cached model that is not resident and that the scene she is going to does
- * not use (`keep` is what that scene holds, from core/release.ts releaseScene). Returns the names.
+ * not use (`keep` is what that scene holds, from core/release.ts releaseScene). The town's models stay
+ * unless she is going home (`toHome`). Returns the names.
  */
-export function forgetUnused(keep: Resources): string[] {
+export function forgetUnused(keep: Resources, toHome = false): string[] {
   const out: string[] = [];
   for (const [name, asset] of [...loaded]) {
     if (RESIDENT_MODELS.has(name)) continue;
+    if (!toHome && TOWN_MODELS.has(name)) continue;
     if (sharesAny(collect(asset.scene), keep)) continue;   // the next scene is built from it
     if (forgetModel(name, keep)) out.push(name);
   }

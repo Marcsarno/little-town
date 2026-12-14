@@ -15,6 +15,10 @@
 // i: after every transition (home -> town -> school -> town -> home) the loading cover must not be over the screen
 //    once the new scene is the current one: nothing of #loading sits at the centre of the screen or over any button
 //    (also with a slow CPU, where a scene's fade-in takes a second or more)
+// j: real taps, no test hooks for the taps (a touch tap at the button's centre, in real time, the way a phone gets it), once
+//    at full speed and once with the CPU throttled 4x: Play on the title; at the garage door (placed by the hook) the real
+//    "Drive out" tap; a real tap on a car in the picker (nothing of the loading cover is over it, the picker closes, she
+//    drives); a real tap on the where-to button and on one choice in the sheet (the town guides her there)
 // f: downloaded bytes before the first playable frame and until 3 s after it stay under the budget (only for a build
 //    that went through tools/optimize-models.mjs)
 // --shots saves pictures of the cover (about 40 %, a place, the Try again state).
@@ -28,7 +32,7 @@ const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const dist = path.resolve(opt('--dist', path.join(ROOT, 'dist')));
 const shots = opt('--shots', null);
-const only = opt('--only', 'a,b,c,d,e,f,g,h,i').split(',');
+const only = opt('--only', 'a,b,c,d,e,f,g,h,i,j').split(',');
 const mbps = Number(opt('--mbps', 24));
 if (shots) fs.mkdirSync(shots, { recursive: true });
 const optimized = fs.existsSync(path.join(dist, 'models', 'optimized.json'));
@@ -304,6 +308,86 @@ if (only.includes('i')) {
   await hop('town -> home', () => { __lt.leavePlace({ stars: 0, next: 'home' }); }, 'home');
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   await page.close();
+}
+
+// ---------------------------------------------------------------- j
+if (only.includes('j')) {
+  for (const rateCpu of [1, 4]) {
+    const tag = `j (${rateCpu}x CPU)`;
+    const { page, errors } = await open('nosave=1');
+    await ready(page);
+    const cdp = await page.context().newCDPSession(page);
+    if (rateCpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: rateCpu });
+    const lim = rateCpu * 30000;
+    const until = async (fn, arg, ms = lim) => {
+      const t0 = Date.now();
+      for (;;) {
+        const v = await page.evaluate(fn, arg).catch(() => null);
+        if (v) return v;
+        if (Date.now() - t0 > ms) return null;
+        await sleep(100);
+      }
+    };
+    /** A real touch tap at the centre of a box given in column px; says what was under the finger. */
+    const tapColumn = async (b) => {
+      const lay = await page.evaluate(() => __lt.layout());
+      const x = lay.column.x + b.x + b.w / 2, y = lay.column.y + b.y + b.h / 2;
+      const under = await page.evaluate(([x, y]) => {
+        const e = document.elementFromPoint(x, y);
+        return { cover: !!e?.closest('#loading'), tag: e ? `${e.tagName.toLowerCase()}${e.className ? '.' + String(e.className).split(' ').join('.') : ''}` : 'nothing' };
+      }, [x, y]);
+      await page.touchscreen.tap(x, y);
+      return under;
+    };
+    // Play
+    const hud0 = await until(() => { const h = __lt.layout().hud; return h && h.play ? h : null; });
+    const u0 = hud0 ? await tapColumn(hud0.play) : { cover: true, tag: 'no Play button' };
+    const titleGone = await until(() => __lt.state().title === false, null, 10000);
+    check(`${tag}: a real tap on Play closes the title`, !!titleGone && !u0.cover, `under the finger: ${u0.tag}`);
+    // the garage door (hook: only to stand her there)
+    await page.evaluate(() => {
+      const d = __lt.house().doors.find((d) => d.id === 'garage_door' || d.id.startsWith('garage'));
+      __lt.teleport(d.pos[0], d.pos[1]);
+    });
+    const act = await until(() => { const h = __lt.layout().hud; return h && h.action ? h.action : null; });
+    check(`${tag}: at the garage door the "Drive out" button shows`, !!act, 'no action button');
+    if (act) {
+      const u1 = await tapColumn(act);
+      check(`${tag}: the real tap on "Drive out" is not under the loading cover`, !u1.cover, `under the finger: ${u1.tag}`);
+    }
+    // the town and its car picker
+    const picker = await until(() => (__lt.state().scene === 'town' && !__lt.state().switching && document.querySelector('[data-car]')?.offsetParent ? document.querySelectorAll('[data-car]').length : 0));
+    check(`${tag}: the town opens with the car picker (3 cars)`, picker === 3, `cars ${picker}`);
+    const gone = await until(() => { const c = document.getElementById('loading'); return !c || getComputedStyle(c).display === 'none' || Number(getComputedStyle(c).opacity) < 0.05; });
+    check(`${tag}: the loading cover is gone before she picks`, !!gone);
+    if (picker) {
+      const card = await page.evaluate(() => {
+        const lay = __lt.layout();
+        const el = [...document.querySelectorAll('[data-car]')].find((e) => e.dataset.car === 'jeep') ?? document.querySelector('[data-car]');
+        const r = el.getBoundingClientRect();
+        return { x: r.left - lay.column.x, y: r.top - lay.column.y, w: r.width, h: r.height };
+      });
+      const u2 = await tapColumn(card);
+      const picked = await until(() => { const s = __lt.state(); return s.scene === 'town' && s.picker === false && s.mode === 'drive'; }, null, lim);
+      check(`${tag}: a real tap on a car closes the picker and she is driving`, !!picked && !u2.cover, `under the finger: ${u2.tag}, state ${JSON.stringify(await page.evaluate(() => { const s = __lt.state(); return { picker: s.picker, mode: s.mode }; }))}`);
+    }
+    // the where-to sheet
+    const wb = await until(() => (window.__town ? __town.boxes().where : null));
+    if (wb) {
+      await tapColumn(wb);
+      const sheet = await until(() => { const b = __town.boxes(); return b.places && b.places.length ? b.places : null; }, null, lim);
+      check(`${tag}: a real tap on the where-to button opens the sheet`, !!sheet, 'no choices showed');
+      if (sheet) {
+        const pick = sheet.find((p) => p.id === 'school') ?? sheet[0];
+        await tapColumn(pick);
+        const guided = await until((id) => __lt.state().guide === id, pick.id, lim);
+        check(`${tag}: a real tap on "${pick.id}" in the sheet sets the guide to it`, !!guided, `guide ${await page.evaluate(() => __lt.state().guide)}`);
+      }
+    } else check(`${tag}: the where-to button exists`, false);
+    check(`${tag}: no page errors`, errors.length === 0, errors.slice(0, 2).join(' | '));
+    if (rateCpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await page.close();
+  }
 }
 
 // ---------------------------------------------------------------- d, e

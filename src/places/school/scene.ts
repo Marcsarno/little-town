@@ -301,6 +301,7 @@ export class SchoolScene implements GameScene {
     await tween(1.6, () => {});
     await tween(0.35, (k) => this.ctx.hud.setFade(k));
     this.recess.start();
+    this.scene.background = new THREE.Color(0x9bdd55);   // the lawn's green past the fence (the wide shot shows beyond the ground), not the classroom's cream
     this.phase = 'recess';
     this.recess.update(0);
     await tween(0.35, (k) => this.ctx.hud.setFade(1 - k));
@@ -317,6 +318,7 @@ export class SchoolScene implements GameScene {
     await tween(1.3, () => {});
     await tween(0.35, (k) => this.ctx.hud.setFade(k));
     this.recess.stop();
+    this.scene.background = new THREE.Color(0xfff0d6);
     this.toClassroom();
     this.phase = 'done';
     this.slice.recesses++;

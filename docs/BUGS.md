@@ -25,3 +25,18 @@ No console errors, no failed requests (404 etc.), no timers or looping sounds le
 ## Fixed (memory round)
 - **B3** fixed: leaving a place releases what it put on the graphics card and forgets the models only it used (`src/main.ts` `switchTo` / `leftPlace`, `src/core/release.ts`, `src/core/models.ts` `forgetModel` / `forgetUnused`; details and numbers in `docs/PERF.md` section 8). The school's actors' bone textures (8 per visit) were the main leak: the school takes its actors out of the scene in `dispose()`, so the clean-up collects what the scene holds before that. Flow check (m) now passes with the old +25 / +10 limits; repeated visits are flat.
 - **Loading cover over the car picker** fixed: the cover is finished from the scene's `enter()` and takes no taps from that moment (`docs/PERF.md` section 5; `tools/tests/load.mjs` section i).
+
+## Release round (Dec 14, 2026): fixed, and what is still open
+Fixed:
+- **Dojo check (e) "no shot shows past the room's floor and walls (0 shots checked ...)"** was a broken check, not a camera fault: at 600x800 the section only took its room-edge samples when `--shots` was given, so a plain run had 0 samples and the check demanded more than 0. `tools/tests/dojo.mjs` now samples at every picture moment with or without `--shots` (14 shots checked at 600x800, no corner shows past the room). `public/models/dojo.glb` untouched.
+- **Town re-parsed on every return from a place**: the town (and the three cars) now stay in the models cache while she is out and are forgotten only when she goes home (`src/core/models.ts` `forgetUnused`, `src/main.ts` `leftPlace`); numbers in `docs/PERF.md` section 8. Flow check (m) still passes.
+- **`squishies.glb` kept in a module variable after the cache forgot it**: released on leaving the shop (`releaseSquishyModels()`).
+- **Real taps on the car picker** were only proven with a sampler: `tools/tests/load.mjs` section j taps Play, "Drive out", a car, the where-to button and a choice with real touch taps, at full speed and with the CPU throttled 4x (18 checks).
+- **Recess wide shot showed the classroom's cream past the lawn** (a 70 px bar at 600x800, bigger on the phone): the scene background is now lawn green during recess (`src/places/school/scene.ts`).
+- Cache check on a real page load (home, town, school): all 36 `/models/` requests (GLB and `.json`) carry `?v=<hash>`; nothing is stuck for a year.
+
+Still open (cosmetic, nothing blocks play):
+- On the title screen the sound button sits over the jobs chip (the chip is blurred behind the title and cannot be tapped there); at home the sound button is hidden.
+- The school lesson question bubble covers the top of the whiteboard word at 600x800 (the word stays readable); answers cover the desks by design.
+- The "turn me upright" phone hint in the side of a sideways phone shows as a small grey tile in headless Chromium (no colour emoji font there); real phones draw the emoji.
+- Not measured: a real phone (all timings here are software WebGL), the live Vercel host.

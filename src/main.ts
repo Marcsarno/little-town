@@ -45,7 +45,7 @@ function coverOffWhenEntered(scene: GameScene) {
  */
 function leftPlace(old: GameScene, held: Resources, next: GameScene) {
   const keep = releaseScene(held, next.scene);
-  const models = forgetUnused(keep);
+  const models = forgetUnused(keep, next.id === 'home');
   const w = window as unknown as { __released?: unknown[] };
   (w.__released ??= []).push({ from: old.id, to: next.id, models });
 }

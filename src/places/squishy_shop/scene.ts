@@ -18,7 +18,7 @@ import type { GameScene } from '../../game/scene-manager';
 import type { PlaceContext } from '../registry';
 import { byId, collection, FAMILIES, loadCollection, type SquishyDef } from './collection';
 import { RULES, has, missing, type Item } from './fair';
-import { loadSquishyModels, makeSquishyMesh, squishyGeometry, usingGlb } from './mesh';
+import { loadSquishyModels, makeSquishyMesh, releaseSquishyModels, squishyGeometry, usingGlb } from './mesh';
 import { goWithTrade } from './play';
 import { Pippa, PIPPA_Z } from './pippa';
 import { bubbles, freeGoToday, shopSave, spendBubbles, type ShopSlice } from './state';
@@ -199,6 +199,7 @@ export class ShopScene implements GameScene {
   dispose() {
     this.pippa?.dispose();
     this.root.remove();
+    releaseSquishyModels();
     for (const b of this.bits) b.dispose();
     const w = window as unknown as { __squishy_shop?: { scene: unknown } };
     if (w.__squishy_shop?.scene === this) delete w.__squishy_shop;

@@ -10,17 +10,28 @@ import { buildShape, FINISH, type Finish } from './shapes';
 const geos = new Map<string, THREE.BufferGeometry>();
 let glb: ModelAsset | null = null;
 let glbTried = false;
+let glbUsed = false;
 
 /** Look for models/squishies.glb once (null = placeholders). */
 export async function loadSquishyModels() {
   if (!glbTried) {
     glbTried = true;
     glb = await loadModel('squishies');
+    glbUsed = glb !== null;
   }
   return glb;
 }
 
-export const usingGlb = () => glb !== null;
+export const usingGlb = () => glbUsed;
+
+/**
+ * Let go of the parsed squishies.glb when she leaves the shop (the models cache forgets it too). The
+ * geometries already taken from it stay in `geos`; the next visit looks for the file again.
+ */
+export function releaseSquishyModels() {
+  glb = null;
+  glbTried = false;
+}
 
 /** Merge the meshes under `sq_<id>` into one 1.0-tall geometry with vertex colours (null if absent). */
 function fromGlb(id: string): THREE.BufferGeometry | null {
