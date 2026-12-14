@@ -61,7 +61,7 @@
   OK   door empty at (3.5, 0, 4.0) facing +Z
 == the exported GLB (re-imported)
   OK   every required name survives export, missing: -
-  OK   size 3379192 bytes (< 4 MB)
+  OK   size 3374224 bytes (< 4 MB)
   OK   board after import: 4 vertices, 2 triangle(s) (one quad), material board_face, 6 uv corners
-  88 meshes, 94 draw calls, 108280 triangles, materials ['board_face', 'glow_green', 'glow_red', 'glow_warm', 'vc']
+  88 meshes, 94 draw calls, 108172 triangles, materials ['board_face', 'glow_green', 'glow_red', 'glow_warm', 'vc']
 ALL CHECKS PASS

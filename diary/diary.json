@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T03:46:24Z",
+ "updated": "2026-12-14T04:35:58Z",
  "streams": [
   {
    "id": "plan",
@@ -1906,6 +1906,36 @@
      "w": 1800,
      "h": 976,
      "caption": "Between Lilah and Arianna in the game camera"
+    }
+   ]
+  },
+  {
+   "n": 55,
+   "at": "2026-12-14T04:35:58Z",
+   "stream": "town",
+   "kind": "render",
+   "title": "The school gets a real classroom and playground",
+   "text": [
+    "Twelve kid desks, a reading corner with a rainbow rug, cubbies with backpacks, a hamster, a chalkboard with drawings, and outside a playground with swings, a slide, monkey bars, hopscotch to 10, a goal and a sandbox. 3.4 MB. The real people (Ms. Nora, Maya, Jo) now load in class too. Next: recess you can play."
+   ],
+   "images": [
+    {
+     "src": "img/055-the-school-gets-a-real-classroom-1.jpg",
+     "w": 1280,
+     "h": 720,
+     "caption": "The classroom"
+    },
+    {
+     "src": "img/055-the-school-gets-a-real-classroom-2.jpg",
+     "w": 1280,
+     "h": 720,
+     "caption": "The playground"
+    },
+    {
+     "src": "img/055-the-school-gets-a-real-classroom-3.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "In the game on a phone, with Ms. Nora and Maya"
     }
    ]
   }

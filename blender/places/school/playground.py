@@ -45,10 +45,24 @@ def ground():
     # painted dashes round the bubble-game area
     x0, z0, x1, z1 = BUBBLE
     dash, gap = 0.45, 0.35
+
+    def clear(x, z):
+        # paint never overlaps other paint (coplanar pieces flicker in the game and self-shadow in Cycles)
+        if 1.85 < math.hypot(x - 30.0, z + 1.5) < 2.35:          # jump-rope ring
+            return False
+        if 24.3 < x < 25.7 and 0.4 < z < 4.8:                    # hopscotch
+            return False
+        if 36.85 < x < 38.75 and -1.55 < z < 1.55:               # goal-box lines
+            return False
+        return True
     for (a, b, fixed, axis) in ((x0, x1, z0, 'x'), (x0, x1, z1, 'x'), (z0, z1, x0, 'z'), (z0, z1, x1, 'z')):
         t = a + 0.1
         while t + dash <= b - 0.05:
             m = t + dash / 2
+            pts = [(t + k * dash / 4, fixed) if axis == 'x' else (fixed, t + k * dash / 4) for k in range(5)]
+            if not all(clear(px, pz) for px, pz in pts):
+                t += dash + gap
+                continue
             if axis == 'x':
                 pcs.append(sh.box(dash, 0.07, 0.006, r=0.0, seg=1, col='white').at(m, -fixed, 0.003))
             else:
@@ -62,10 +76,10 @@ def ground():
             f = sh.ball(0.07, sub=1, col='white', sx=0.6, sz=0.04).at(0.0, s * 0.09, 0.003)
             pcs += [f.rot(0, 0, rot).at(xx, 1.5, 0.0)]
     # goal-box lines in front of the goal and a kick spot
-    gl = [(37.0, -1.4, 38.62, -1.4), (37.0, 1.4, 38.62, 1.4), (37.0, -1.4, 37.0, 1.4)]
+    gl = [(37.035, -1.4, 38.62, -1.4), (37.035, 1.4, 38.62, 1.4), (37.0, -1.435, 37.0, 1.435)]
     for (a, za, b, zb) in gl:
         if abs(za - zb) < 1e-6:
-            pcs.append(sh.box(b - a + 0.07, 0.07, 0.006, r=0.0, seg=1, col='white').at((a + b) / 2, -za, 0.003))
+            pcs.append(sh.box(b - a, 0.07, 0.006, r=0.0, seg=1, col='white').at((a + b) / 2, -za, 0.003))
         else:
             pcs.append(sh.box(0.07, zb - za, 0.006, r=0.0, seg=1, col='white').at(a, -(za + zb) / 2, 0.003))
     pcs.append(sh.cyl(0.08, 0.006, bevel=0.0, segs=16, col='white').at(36.8, 0.0, 0.0))

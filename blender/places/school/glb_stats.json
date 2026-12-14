@@ -1,9 +1,9 @@
 {
- "bytes": 3379192,
+ "bytes": 3374224,
  "objects": 130,
  "meshes": 88,
  "draw_calls": 94,
- "triangles": 108280,
+ "triangles": 108172,
  "materials": [
   "board_face",
   "glow_green",
