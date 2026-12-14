@@ -120,7 +120,7 @@ async function playLesson(g, label, { tag = '', pictures = true } = {}) {
   const { page } = g;
   const bad = [];
   const stepsSeen = [];
-  let flying = 0, outOfView = 0, swipes = 0, frames = 0, swingShots = 0, lastBall = -1;
+  let sawSlap = false, flying = 0, outOfView = 0, swipes = 0, frames = 0, swingShots = 0, lastBall = -1;
   let s = await st(page);
   const lanes = [-1, 0, 1];
   let laneI = 0;
@@ -135,6 +135,7 @@ async function playLesson(g, label, { tag = '', pictures = true } = {}) {
       if (pictures) await shot(page, `${tag}step${s.step}-${s.stepId}`, 300);
     }
     if (s.ended) break;
+    if (pictures && s.phase === 'highfive' && s.sounds.slap && !sawSlap) { sawSlap = true; await shot(page, `${tag}high-five`); }
     if (s.phase !== 'play' || s.swinging) continue;
     const ballKey = `${s.stepId}-${s.ballsLeft}-${s.score.join(':')}-${s.hits}`;
     let go = false, dir = 0;

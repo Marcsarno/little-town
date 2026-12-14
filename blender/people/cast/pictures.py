@@ -27,9 +27,17 @@ BG = (252, 238, 229)
 INK = (110, 40, 60)
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 HEIGHTS = {"mom": 1.55, "dad": 1.65, "arianna": 1.20, "djadju": 1.58, "babcia": 1.52,
-           "coach_dojo": 1.68, "teacher": 1.55, "coach_tennis": 1.74, "clerk": 1.52}
+           "coach_dojo": 1.68, "teacher": 1.55, "coach_tennis": 1.74, "clerk": 1.52,
+           "classmate_maya": 1.18, "classmate_jo": 1.22, "maya_gi": 1.18, "leo_gi": 1.30, "zoe_gi": 1.22, "sam_gi": 1.18}
 NAMES = {"mom": "Mom", "dad": "Dad", "arianna": "Arianna", "coach_dojo": "Coach Rafa", "teacher": "Ms. Nora",
-         "coach_tennis": "Coach Theo", "clerk": "Pippa"}
+         "coach_tennis": "Coach Theo", "clerk": "Pippa", "classmate_maya": "Maya", "classmate_jo": "Jo", "maya_gi": "Maya in her gi",
+         "leo_gi": "Leo", "zoe_gi": "Zoe", "sam_gi": "Sam"}
+KIDS = ["classmate_maya", "classmate_jo", "maya_gi", "leo_gi", "zoe_gi", "sam_gi"]
+
+
+def pals(who):
+    """Who stands beside WHO in the comparison pictures: the parents for grown-ups, Arianna and Mom for kids."""
+    return ("arianna", "mom") if who in KIDS else ("mom", "dad")
 CAST = ["coach_dojo", "teacher", "coach_tennis", "clerk"]
 
 
@@ -73,7 +81,8 @@ def sheet(rows, title, gap=10, label_h=24):
 
 def lineup(who, g=None, out=None, title=None):
     ppm, size = 300, "300x600"
-    trio = [("mom", glb_of("mom")), (who, glb_of(who, g)), ("dad", glb_of("dad"))]
+    a_, b_ = pals(who)
+    trio = [(a_, glb_of(a_)), (who, glb_of(who, g)), (b_, glb_of(b_))]
     rows = []
     for view in ("front", "side", "back"):
         row = []
@@ -84,7 +93,7 @@ def lineup(who, g=None, out=None, title=None):
         rows.append(row)
     # three rows of three would be tall: lay the views side by side instead
     flat = [[x for r in rows for x in r]]
-    im = sheet(flat, title or "%s between Mom and Dad: front, side, back (three.js, the game's light)" % NAMES.get(who, who))
+    im = sheet(flat, title or "%s between %s and %s: front, side, back (three.js, the game's light)" % (NAMES.get(who, who), NAMES[a_], NAMES[b_]))
     im.save(out or os.path.join(TMP, "%s_lineup.png" % who))
     return im
 
@@ -100,14 +109,15 @@ def face(who, g=None, out=None, title=None):
     rows = []
     for view in ("front", "q", "side"):
         row = []
-        for name, path in (("mom", glb_of("mom")), (who, glb_of(who, g)), ("dad", glb_of("dad"))):
+        a_, b_ = pals(who)
+        for name, path in ((a_, glb_of(a_)), (who, glb_of(who, g)), (b_, glb_of(b_))):
             size, floor = head_frame(HEIGHTS[name], ppm)
             im = shot(os.path.join(TMP, "face_%s_%s.png" % (name if name != who else who + "_x", view)), "--model", path, "--cam", view,
                       "--ppm", ppm, "--size", size, "--floorpx", floor)
             row.append((im, "%s, %s" % (NAMES.get(name, name), view)))
         rows.append(row)
     flat = [rows[0], rows[1] + rows[2]] if False else [r for r in rows]
-    im = sheet([rows[0] + rows[1]], title or "%s's face beside Mom's and Dad's (same scale; front and three-quarter)" % NAMES.get(who, who))
+    im = sheet([rows[0] + rows[1]], title or "%s's face beside %s's and %s's (same scale; front and three-quarter)" % (NAMES.get(who, who), NAMES[a_], NAMES[b_]))
     im.save(out or os.path.join(TMP, "%s_face.png" % who))
     return im
 
@@ -127,8 +137,15 @@ def back(who, g=None, out=None, title=None):
 
 def game(who, g=None, out=None, title=None):
     me = glb_of(who, g)
-    group = ["--model", glb_of("mom") + "@-1.7,0,10", "--model", glb_of("dad") + "@-0.85,0,5", "--model", me + "@0,0,0",
-             "--model", glb_of("arianna") + "@0.85,0,-8"]
+    if who in KIDS:
+        group = ["--model", glb_of("mom") + "@-1.5,0,0", "--model", glb_of("arianna") + "@-0.7,0,0", "--model", me + "@0,0,0"]
+        if who != "classmate_maya" and os.path.exists(glb_of("classmate_maya")):
+            group += ["--model", glb_of("classmate_maya") + "@0.7,0,0"]
+        label = "2x lens, 2x pixels: Mom, Arianna, %s%s" % (NAMES.get(who, who), ", Maya" if len(group) > 6 else "")
+    else:
+        group = ["--model", glb_of("mom") + "@-1.7,0,10", "--model", glb_of("dad") + "@-0.85,0,5", "--model", me + "@0,0,0",
+                 "--model", glb_of("arianna") + "@0.85,0,-8"]
+        label = "2x lens, 2x pixels: Mom, Dad, %s, Arianna" % NAMES.get(who, who)
     gargs = ["--cam", "game", "--headpitch", 15]
     a = shot(os.path.join(TMP, "gc_%s_group.png" % who), *group, *gargs, "--size", "844x390", "--tele", 2.0, "--scale", 2)
     # the real phone (portrait 390 x 844), 1x: the person about 100 px tall
@@ -138,8 +155,8 @@ def game(who, g=None, out=None, title=None):
     c = shot(os.path.join(TMP, "gc_%s_walk.png" % who), "--model", me, *gargs, "--size", "390x390", "--tele", 2.2, "--clip", "walk", "--t", 0.3) \
         if g is None else None
     d = shot(os.path.join(TMP, "gc_%s_face.png" % who), "--model", me, *gargs, "--size", "390x390", "--tele", 9,
-             "--look", round(HEIGHTS[who] - 0.24, 2))
-    rows = [[(a, "2x lens, 2x pixels: Mom, Dad, %s, Arianna" % NAMES.get(who, who))]]
+             "--look", round(HEIGHTS[who] - (0.20 if who in KIDS else 0.24), 2))
+    rows = [[(a, label)]]
     r2 = [(b, "real phone size (390 px wide), 1x"), (d, "face from the game camera")]
     if c is not None:
         r2.insert(1, (c, "walking, 2.2x lens"))
@@ -191,6 +208,29 @@ def all_cast(out=None):
     sheet([lu], "The side cast with the family, front, same scale (three.js, the game's light)").save(os.path.join(OUT, "cast_lineup.png"))
 
 
+def all_kids():
+    order = [("arianna", -2.4), ("classmate_maya", -1.6), ("classmate_jo", -0.8), ("maya_gi", 0.0), ("leo_gi", 0.8), ("zoe_gi", 1.6),
+             ("sam_gi", 2.4)]
+    order = [(n, x) for n, x in order if os.path.exists(glb_of(n))]
+    group = []
+    for name, x in order:
+        group += ["--model", glb_of(name) + "@%g,0,0" % x]
+    gargs = ["--cam", "game", "--headpitch", 15]
+    a = shot(os.path.join(TMP, "kids_tele.png"), *group, *gargs, "--size", "1300x520", "--tele", 1.55, "--scale", 1, "--look", 0.45)
+    a = a.crop((0, 60, 1300, 430))
+    b = shot(os.path.join(TMP, "kids_phone.png"), *group, *gargs, "--size", "390x844", "--scale", 1)
+    b = b.crop((0, 270, 390, 600))
+    names = ", ".join(NAMES.get(n, n) for n, _x in order)
+    im = sheet([[(a, names + " (lens 1.55x)")], [(b, "the same at real phone size, 1x (the middle of the group)")]],
+               "The kid side cast with Arianna, from the game's follow camera")
+    im.save(os.path.join(OUT, "kids_lineup_gamecam.png"))
+    lu = []
+    for name, _x in order + [("coach_dojo", 0)]:
+        lu.append((shot(os.path.join(TMP, "kids_front_%s.png" % name), "--model", glb_of(name), "--cam", "front", "--ppm", 300,
+                        "--size", "200x540", "--floorpx", 20), NAMES.get(name, name)))
+    sheet([lu], "The kid side cast with Arianna (and Coach Rafa for scale), front, same scale").save(os.path.join(OUT, "kids_lineup.png"))
+
+
 def main():
     a = sys.argv[1:]
     cmd = a[0]
@@ -213,6 +253,14 @@ def main():
         clips(who)
     elif cmd == "turn":
         turn(who)
+    elif cmd == "kfinal":
+        lineup(who, None, os.path.join(TMP, who + "_lineup.png"))
+        face(who, None, os.path.join(OUT, who + "_face.png"))
+        game(who, None, os.path.join(OUT, who + "_gamecam.png"))
+        clips(who)
+        turn(who)
+    elif cmd == "kids":
+        all_kids()
     elif cmd == "final":
         lineup(who, None, os.path.join(OUT, who + "_lineup.png"))
         face(who, None, os.path.join(OUT, who + "_face.png"))

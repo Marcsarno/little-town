@@ -23,10 +23,10 @@ F32 = np.float32
 # render with the game's light and tone mapping lands on the sheet's colours).
 COL = {
     "skin": bl.lin("#F4A873"), "face": bl.lin("#F7AE78"), "blush": bl.lin("#F0805A"), "nose": bl.lin("#F08462"),
-    "hair": bl.lin("#8A5038"), "hair_light": bl.lin("#A46448"), "brow": bl.lin("#7A4A30"),
+    "hair": bl.lin("#865A42"), "hair_light": bl.lin("#A47A5C"), "brow": bl.lin("#7A4A30"),
     "shirt": bl.lin("#F4E3D6"), "tie": bl.lin("#272228"), "vest": bl.lin("#4F4A4F"),
-    "button": bl.lin("#484347"), "trousers": bl.lin("#535156"), "shoe": bl.lin("#2C2426"),
-    "sole": bl.lin("#262021"), "mouth": bl.lin("#5A1F18"), "teeth": bl.lin("#FBF3E6"),
+    "button": bl.lin("#484347"), "trousers": bl.lin("#535156"), "shoe": bl.lin("#4A4246"),
+    "sole": bl.lin("#36302F"), "mouth": bl.lin("#5A1F18"), "teeth": bl.lin("#FBF3E6"),
     "iris": bl.lin("#6E3A1C"),
 }
 
@@ -36,11 +36,14 @@ COL = {
 def skull():
     cranium = ellipsoid((0, 0.008, 1.512), (0.150, 0.170, 0.162), power=2.35)
     face = ellipsoid((0, -0.040, 1.405), (0.134, 0.150, 0.130), power=2.5)
-    cheeks = mirror_x(ellipsoid((0.078, -0.126, 1.420), (0.060, 0.066, 0.052)))
+    cheeks = mirror_x(ellipsoid((0.080, -0.120, 1.402), (0.060, 0.064, 0.050)))
     muzzle = ellipsoid((0, -0.140, 1.385), (0.092, 0.062, 0.046))
     chin = ellipsoid((0, -0.150, 1.326), (0.072, 0.058, 0.048))
     brow = ellipsoid((0, -0.092, 1.556), (0.112, 0.062, 0.044))
-    return union(cranium, face, cheeks, muzzle, chin, brow, k=0.04)
+    # a flatter mask round the eyes and brows, so the eyes do not wrap round the head and
+    # tilt (and look cross) when the game camera looks down on him
+    plate = ellipsoid((0, -0.108, 1.528), (0.114, 0.062, 0.070), power=3.6)
+    return union(cranium, face, cheeks, muzzle, chin, brow, plate, k=0.04)
 
 
 MOUTH = {"hw": 0.078, "z_top": 1.387, "z_cor": 1.4065, "z_bot": 1.3546}
@@ -133,24 +136,29 @@ def hairline(table):
 
 # buzz cut: straight across the forehead, receding a little at the temples, a short sideburn
 # in front of each ear, over the ear and down to a straight nape
-HAIRLINE_L = [(0, 33.5), (20, 33.5), (36, 33.5), (47, 34), (58, 38), (68, 42), (73, 36), (75, 15), (76, -6), (77, -13),
-              (81, -13), (84, -4), (96, -1), (108, -4), (118, -16), (130, -34), (146, -50), (163, -54), (180, -54)]
-HAIR_THICK = 0.0085
+HAIRLINE_L = [(0, 33.5), (20, 33.5), (36, 33.5), (47, 34), (58, 35.5), (68, 35), (72, 30), (75, 18), (77, 2), (79, -10),
+              (82, -12), (85, -4), (96, -1), (108, -4), (118, -16), (130, -34), (146, -50), (163, -54), (180, -54)]
+HAIR_THICK = 0.0065
 
 
 def hair():
     sk = skull()
-    sh = lambda P: np.maximum(sk(P) - HAIR_THICK, -(sk(P) + 0.004))
     table = HAIRLINE_L + [(-a, e) for a, e in HAIRLINE_L if 0 < a < 180]
     line = hairline(table)
-    return lambda P: smax(sh(P), line(P), 0.004)
+
+    def f(P):
+        # the cap thins out over the last 1.5 cm to the hairline: a soft edge, not a step
+        d, l = sk(P), line(P)
+        t = HAIR_THICK * (0.25 + 0.75 * rigkit.smooth(0.0, -0.015, l.astype(np.float64))).astype(F32)
+        return smax(np.maximum(d - t, -(d + 0.004)), l, 0.004)
+    return f
 
 
-EYE = {"c": (0.0565, 1.496), "white_r": (0.0360, 0.0335), "iris_off": (-0.0040, -0.0015), "iris_r": (0.0215, 0.0228),
-       "pupil_r": (0.0132, 0.0142), "pupil_dz": 0.0, "shine_off": (0.0045, 0.0118), "shine_r": 0.0048,
-       "lash_grow": 0.0066, "lash_drop": 0.0048, "lash_side": 0.012, "iris": COL["iris"], "ymin": -0.175}
-BROW_PTS = [(0.024, 1.565), (0.050, 1.5795), (0.080, 1.571), (0.103, 1.549)]
-BROW_R = [0.0098, 0.0118, 0.0104, 0.0052]
+EYE = {"c": (0.0570, 1.497), "white_r": (0.0380, 0.0400), "iris_off": (-0.0040, -0.0020), "iris_r": (0.0240, 0.0258),
+       "pupil_r": (0.0148, 0.0160), "pupil_dz": 0.0, "shine_off": (0.0050, 0.0130), "shine_r": 0.0054,
+       "lash_grow": 0.0066, "lash_drop": 0.0048, "lash_side": 0.012, "iris": COL["iris"], "ymin": -0.187}
+BROW_PTS = [(0.026, 1.5745), (0.048, 1.5815), (0.074, 1.5800), (0.098, 1.5665)]
+BROW_R = [0.0072, 0.0088, 0.0082, 0.0044]
 
 
 def face_parts(skin, h=0.0009, lod=1.0):
@@ -360,9 +368,9 @@ def hand():
 
 
 def trousers():
-    hips = K.stack([(0.520, 0.200, 0.132, -0.045),
-                    (0.580, 0.228, 0.160, -0.046),
-                    (0.650, 0.222, 0.168, -0.044),
+    hips = K.stack([(0.540, 0.165, 0.118, -0.045),
+                    (0.600, 0.218, 0.142, -0.046),
+                    (0.650, 0.222, 0.160, -0.044),
                     (0.720, 0.213, 0.176, -0.052),
                     (0.800, 0.211, 0.178, -0.056)], power=2.6, cap=0.4)
     leg = K.limb([((0.120, -0.046, 0.580), 0.110, 0.142),
@@ -371,7 +379,7 @@ def trousers():
                   ((0.149, -0.001, 0.300), 0.114, 0.135),
                   ((0.160, 0.000, 0.200), 0.116, 0.131),
                   ((0.166, 0.000, 0.118), 0.119, 0.132)], power=2.4, cap=0.10)
-    f = union(hips, mirror_x(leg), k=0.030)
+    f = union(hips, mirror_x(leg), k=0.036)
     f = both(f, K.above(0.122), k=0.008)
     return f
 
@@ -462,7 +470,7 @@ def hair_paint(P, N):
     c = np.asarray(COL["hair"]) * (1 - t) + np.asarray(COL["hair_light"]) * t
     q = P.astype(np.float64) * 900.0
     n = np.sin(q[:, 0] * 1.7 + np.sin(q[:, 1] * 1.3)) * np.sin(q[:, 1] * 1.9 + q[:, 2] * 0.7) * np.sin(q[:, 2] * 2.3 + q[:, 0] * 0.5)
-    return c * (1.0 + 0.22 * n)[:, None]
+    return c * (1.0 + 0.14 * n)[:, None]
 
 
 def face_paint(P, N):

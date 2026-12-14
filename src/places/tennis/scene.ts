@@ -432,7 +432,7 @@ export class TennisScene implements GameScene {
         let cost = Math.abs(p.y - off.y) * 4;
         if (!volley) cost += Math.max(0, stand.z - 9.3) * 3 + Math.max(0, 5.4 - stand.z) * 2;
         else cost += Math.abs(stand.z - 2.2) * 1.5;
-        cost += Math.max(0, Math.abs(stand.x) - 3.6) * 4;
+        cost += Math.max(0, Math.abs(stand.x) - 2.0) * 6;
         cost += stand.distanceTo(pos) * 0.35;
         if (s.t < 0.55) cost += 3;
         if (!best || cost < best.cost) best = { s, stroke: st, stand, cost };
@@ -673,7 +673,7 @@ export class TennisScene implements GameScene {
     this.ball.snapTo(at);
     const her = this.her.actor.object.position;
     const ready = this.spot('player_spot');
-    const x = THREE.MathUtils.clamp(ready.x * 0.5 + her.x * 0.5 + 0.55 + rand(-0.6, 0.8), -2.6, 2.6);
+    const x = THREE.MathUtils.clamp(ready.x * 0.6 + her.x * 0.4 + 0.5 + rand(-0.6, 0.7), -1.6, 1.8);
     const target = new THREE.Vector3(x, 0, rand(3.3, 4.1));
     const sol = solve(this.court, vec3(at), vec3(target), this.easy ? 1.4 : 1.25, 6);
     this.ball.launch(vec3(at), sol.vel, sol.spin);
@@ -724,9 +724,10 @@ export class TennisScene implements GameScene {
     if (to) this.ui.flyStar(st.width / 2, pr.y + pr.h * 0.42, to.x, to.y, true);
     setTimeout(() => this.ui.setTrack(this.stars), 1100);
     this.say(this.score[0] >= this.score[1] ? 'You won! High five!' : 'Great game! High five!', 3);
-    this.herGoal.set(0, 0, 0.34);
+    // a little on a diagonal across the net, so the camera behind her sees both hands meet
+    this.herGoal.set(0.42, 0, 0.26);
     this.herBy = this.time + 2.0;
-    this.coachGoal.set(0, 0, -0.42);
+    this.coachGoal.set(-0.22, 0, -0.36);
     this.coachBy = this.time + 2.0;
     moveRacket(this.coach.racket, this.coach.actor.model, 'L');
     this.highFive = { slapped: false, started: false, t: 0 };
@@ -832,9 +833,11 @@ export class TennisScene implements GameScene {
     if (this.bp === 'outgoing' && this.targets.cansHit(this.ball.at)) this.targetHit('cans');
 
     // people
-    const herFace = this.phase === 'highfive' && this.highFive.started ? HER_YAW : HER_YAW;
-    this.footwork(this.her, this.herGoal, this.herBy, dt, herFace, 2.6);
-    this.footwork(this.coach, this.coachGoal, this.coachBy, dt, COACH_YAW, 3.2);
+    // at the high five they turn to each other; otherwise she faces the net and the coach faces her
+    const meet = this.phase === 'highfive' || this.phase === 'end';
+    const dx = this.coachGoal.x - this.herGoal.x, dz = this.coachGoal.z - this.herGoal.z;
+    this.footwork(this.her, this.herGoal, this.herBy, dt, meet ? Math.atan2(dx, dz) : HER_YAW, 2.6);
+    this.footwork(this.coach, this.coachGoal, this.coachBy, dt, meet ? Math.atan2(-dx, -dz) : COACH_YAW, 3.2);
     this.her.actor.update(dt);
     this.coach.actor.update(dt);
     this.targets.update(dt);
@@ -964,8 +967,9 @@ export class TennisScene implements GameScene {
       this.snapTo(this.coach, this.coachGoal);
       hf.started = true;
       hf.t = 0;
-      this.her.actor.yaw = HER_YAW;
-      this.coach.actor.yaw = COACH_YAW;
+      const dx = this.coachGoal.x - this.herGoal.x, dz = this.coachGoal.z - this.herGoal.z;
+      this.her.actor.yaw = Math.atan2(dx, dz);
+      this.coach.actor.yaw = Math.atan2(-dx, -dz);
       void this.her.actor.playOnce('high_five');
       void this.coach.actor.playOnce('high_five');
     }
@@ -975,9 +979,9 @@ export class TennisScene implements GameScene {
       if (!hf.slapped && this.phaseT > 0 && hf.t >= slapAt) {
         hf.slapped = true;
         sfx.slap();
-        const mid = new THREE.Vector3(0, 1.35, 0);
+        const mid = this.herGoal.clone().lerp(this.coachGoal, 0.5).setY(1.35);
         this.fx.burst(mid, 0xfff2a8, 40);
-        this.fx.confettiAt(new THREE.Vector3(0, 1.6, 0), 140);
+        this.fx.confettiAt(mid.clone().setY(1.6), 140);
         const s = this.screen(mid);
         this.ui.popWord('High five!', s.x, s.y - 30, 'gold');
       }
@@ -1078,10 +1082,11 @@ export class TennisScene implements GameScene {
     const her = this.her.actor.object.position;
     // between her and where she will meet the ball, so both (and the racket) stay in the picture
     const midX = this.plan && this.bp === 'incoming' ? (her.x + this.plan.hit.x) / 2 : her.x;
-    const wantX = THREE.MathUtils.clamp(midX, -3, 3) * 0.8;
-    const atNet = (this.def?.id === 'backhand' && this.fed >= 4) || this.phase === 'highfive' || this.phase === 'end' || this.phase === 'left';
-    const wantZ = THREE.MathUtils.clamp(Math.max(her.z + (atNet ? 1.6 : 0), atNet ? 2.2 : 6.6), 1.6, 9.2);
-    const k = snap ? 1 : 0.06;
+    const wantX = THREE.MathUtils.clamp(midX, -3.5, 3.5) * 0.85;
+    const atNet = this.def?.id === 'backhand' && this.fed >= 4;
+    const done = this.phase === 'highfive' || this.phase === 'end' || this.phase === 'left';
+    const wantZ = done ? THREE.MathUtils.clamp(her.z + (this.phase === 'highfive' ? 0.6 : -0.5), -0.5, 9.2) : THREE.MathUtils.clamp(Math.max(her.z + (atNet ? 1.6 : 0), atNet ? 2.2 : 6.6), 1.6, 9.2);
+    const k = snap ? 1 : this.phase === 'end' ? 0.12 : 0.06;
     this.camX += (wantX - this.camX) * k;
     this.camZ += (wantZ - this.camZ) * k;
     const fx = this.camX, fz = this.camZ;
@@ -1091,10 +1096,21 @@ export class TennisScene implements GameScene {
     cam.lookAt(fx * 0.35, 0, fz - ct);
     cam.updateMatrixWorld(true);
     const tan = (p: THREE.Vector3) => { const v = p.applyMatrix4(cam.matrixWorldInverse); return v.y / -v.z; };
-    const t1 = tan(new THREE.Vector3(fx * 0.35, 0, -7.0));
-    const t2 = tan(new THREE.Vector3(fx, 0, fz + 0.4));
-    const y1 = pr.y + Math.min(150, pr.h * 0.3);
-    const y2 = pr.y + pr.h - 14;
+    let t1 = tan(new THREE.Vector3(fx * 0.35, 0, -7.0));
+    let t2 = tan(new THREE.Vector3(fx, 0, fz + 0.4));
+    let y1 = pr.y + Math.min(150, pr.h * 0.3);
+    let y2 = pr.y + pr.h - 14;
+    if (this.phase === 'end') {
+      // the two of them in the gap between the "Great lesson!" card and the big button
+      const b = this.ui.boxes();
+      if (b.endCard && b.back) {
+        const c = this.coach.actor.object.position;
+        t1 = tan(new THREE.Vector3(c.x, this.coach.height * 1.04, c.z));
+        t2 = tan(new THREE.Vector3(her.x, 0, her.z + 0.3));
+        y1 = b.endCard.y + b.endCard.h + 14;
+        y2 = b.back.y - 26;
+      }
+    }
     const T = ((t1 - t2) * H) / (2 * (y2 - y1));
     cam.aspect = W / H;
     cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(T));

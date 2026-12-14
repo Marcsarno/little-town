@@ -39,7 +39,10 @@ def skull():
     face = ellipsoid((0, -0.042, 1.300), (0.109, 0.138, 0.122), power=2.3)
     jaw = ellipsoid((0, -0.084, 1.236), (0.078, 0.104, 0.063), power=2.2)
     cheeks = mirror_x(ellipsoid((0.056, -0.100, 1.262), (0.053, 0.066, 0.055)))
-    return union(cranium, brow, face, jaw, cheeks, k=0.04)
+    # a flatter mask round the eyes and brows, so the eyes do not wrap round the head and
+    # tilt (and look cross) when the game camera looks down on her
+    plate = ellipsoid((0, -0.102, 1.352), (0.106, 0.068, 0.064), power=3.6)
+    return union(cranium, brow, face, jaw, cheeks, plate, k=0.04)
 
 
 def head_skin():
@@ -364,7 +367,7 @@ def hand():
 
 
 def skin_body():
-    core = union(grow(torso(), -0.0045), neck(), k=0.03)
+    core = union(grow(torso(), -0.0060), neck(), k=0.014)
     a = arm()
     return union(core, a, sdf.flip_x(a), k=0.018)
 
@@ -408,13 +411,24 @@ def top_f(detail=True):
         nband, aband = bead(nh, 0.0085, 0.0034), bead(ah, 0.0070, 0.0030)
         f0 = f
         f = lambda P: smin(smin(f0(P), nband(P), 0.0015), aband(P), 0.0015)
-    return both(f, S.above(HEM_Z), k=0.004)
+    return both(both(f, S.above(HEM_Z), k=0.004), collar_cut(), k=0.006)
+
+
+def collar_cut():
+    """(round 2) Keeps the top below a shallow cone round the neck hole, so the neckline
+    lies flat at the base of the neck instead of standing up round it like a collar."""
+    def f(P):
+        q = np.sqrt((P[:, 0] / 0.068) ** 2 + ((P[:, 1] + 0.040) / 0.095) ** 2)
+        r = np.maximum(q - 1.0, 0.0) * 0.068
+        return (P[:, 2] - (1.116 + 2.0 * r)).astype(np.float32)
+    return f
 
 
 def top_solid():
     t = torso()
     nh, ah = neckhole(), mirror_x(armhole())
-    return lambda P: np.maximum(np.maximum(t(P), -nh(P)), -ah(P))
+    cc = collar_cut()
+    return lambda P: np.maximum(np.maximum(np.maximum(t(P), -nh(P)), -ah(P)), cc(P))
 
 
 WAIST_Z = 0.829
@@ -430,8 +444,8 @@ def jeans_base():
     leg = S.limb([((0.094, -0.018, 0.770), 0.082, 0.112),
                   ((0.100, -0.012, 0.690), 0.092, 0.118),
                   ((0.098, -0.014, 0.620), 0.094, 0.118),
-                  ((0.097, -0.012, 0.500), 0.090, 0.108),
-                  ((0.103, 0.003, 0.420), 0.082, 0.092),
+                  ((0.098, -0.008, 0.500), 0.089, 0.104),
+                  ((0.105, 0.008, 0.420), 0.084, 0.096),
                   ((0.114, 0.024, 0.330), 0.083, 0.091),
                   ((0.122, 0.026, 0.250), 0.082, 0.092),
                   ((0.124, 0.026, 0.170), 0.078, 0.088)], power=2.3, cap=0.12)
@@ -462,13 +476,13 @@ def jeans_f(detail=True):
     # back patch pockets: a raised layer on the seat
     for sx in (1, -1):
         reg = lambda P, sx=sx: smax(S.front_rrect(0.080 * sx, 0.690, 0.052, 0.055, 0.014)(P), S.behind(0.03)(P), 0.002)
-        f = union(f, S.layer(jb, reg, 0.0050, sink=0.004, k=0.0015), k=0.0008)
-        st = [(0.080 * sx + 0.040 * math.cos(a), 0.690 + 0.043 * math.sin(a)) for a in np.linspace(0.15 * math.pi, 1.85 * math.pi, 14)]
-        del st
+        del reg
+        # (round 2) the raised patches meshed with ragged edges: now a clean pressed outline
+        out = [(0.080 * sx - 0.050, 0.742), (0.080 * sx - 0.050, 0.668), (0.080 * sx, 0.640), (0.080 * sx + 0.050, 0.668),
+               (0.080 * sx + 0.050, 0.742)]
+        f = S.groove(f, S.surf_pts(jb, out, "back"), r=0.0030, lift=0.0020, k=0.004, fade=1, up=(0, 1, 0))
     # pressed lines
     for sx in (1, -1):
-        pocket = [(0.064 * sx, 0.786), (0.072 * sx, 0.764), (0.090 * sx, 0.748), (0.115 * sx, 0.739), (0.145 * sx, 0.736), (0.170 * sx, 0.740)]
-        f = S.groove(f, S.surf_pts(jb, pocket, "front"), r=0.0036, lift=0.0024, k=0.004, fade=1, up=(0, -1, 0))
         yoke = [(0.185 * sx, 0.765), (0.120 * sx, 0.752), (0.060 * sx, 0.742), (0.0, 0.736)]
         f = S.groove(f, S.surf_pts(jb, yoke, "back"), r=0.0030, lift=0.0024, k=0.004, fade=1, up=(0, 1, 0))
         seam = [(0.005, z) for z in np.linspace(0.745, 0.200, 9)]
@@ -566,7 +580,7 @@ def face_bounce(P, N):
     z = P[:, 2].astype(np.float64)
     w = rigkit.smooth(-0.05, -0.75, n[:, 2]) * 0.45 + rigkit.smooth(1.40, 1.43, z) * 0.25
     # the lower face (cheeks, mouth, chin) sits out of the sun: lift it to the forehead's tone
-    lift = 1.0 + rigkit.smooth(1.315, 1.255, z) * rigkit.smooth(-0.3, -0.75, n[:, 1]) * 0.16
+    lift = 1.0 + rigkit.smooth(1.315, 1.255, z) * rigkit.smooth(0.2, -0.4, n[:, 1]) * 0.20
     return (c * (1 - w[:, None]) + _BOUNCE * w[:, None]) * lift[:, None]
 
 

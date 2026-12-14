@@ -171,7 +171,8 @@
   left: 0;
   right: 0;
   margin: 0 auto;
-  width: 280px;
+  width: 290px;
+  white-space: nowrap;
   bottom: calc(var(--safe-b, 0px) + 40px);
   height: 76px;
   padding: 0 28px;
@@ -184,7 +185,7 @@
   background: linear-gradient(#7fd6e8, #46b3d0);
   color: #fff;
   font-family: inherit;
-  font-size: 28px;
+  font-size: 27px;
   font-weight: 800;
   text-shadow: 0 2px 0 rgba(20, 90, 120, 0.45);
   box-shadow: 0 6px 0 #2c8aa6, 0 10px 18px rgba(30, 70, 90, 0.3);

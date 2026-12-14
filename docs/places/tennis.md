@@ -1,8 +1,9 @@
 # Tennis Club (`tennis`): her tennis lesson
 
 Place id `tennis`, code in `src/places/tennis/`, tests `tools/tests/tennis.mjs`, hook `window.__tennis`.
-Play it alone: `?place=tennis` (`&nosave=1` in tests, `&drills=targets,serve` to pick the day's two
-drills, `&skill=1.2` to start at a difficulty, `&ladder=2` for the green ball).
+Play it alone: `?place=tennis` (`&nosave=1` in tests). Portrait phone, one way to play: no settings,
+no menus, no difficulty picker. Debug only: `&cam=h,back,ahead` overrides the camera (default 4.6,6.0,9).
+The lesson itself is described at the bottom ("The lesson (game side)").
 
 ## The model: `public/models/tennis_court.glb` + `tennis_court.json`
 
@@ -105,8 +106,52 @@ reads the json (the empties are for checking in Blender). `court` must keep the 
 About 60-120k triangles, under 40 draw calls (merge static parts per material); the cones, hoops,
 `net`, `scoreboard_face` and baskets stay separate objects.
 
-## The lesson (game side), short
-Warm-up rally with the coach, two drills of the day (from: hit the targets, forehand-backhand,
-volleys, serves, clean up the balls with Baxter), then the tally (points, 1-3 stars, a sticker on
-her tennis ladder: red ball, orange ball, green ball, yellow ball). See the code header in
-`src/places/tennis/scene.ts` and the report for the rest.
+## The lesson (game side), as built (Dec 14, 2026)
+
+About 3-4 minutes, five steps, one lesson star per step (the 5 stars in the top band, right).
+It cannot be lost and cannot get stuck: a step ends after its balls whatever happens.
+
+| # | step | balls | what happens |
+|---|---|---|---|
+| 1 | Warm-up 🎾 | 8 | the coach tosses easy balls to her forehand/backhand; any hit back counts |
+| 2 | Targets 🎯 | 8 | two bullseye hoops (left, right) and a stack of 6 cans (middle); the swipe's angle picks one, a clean hit lands on it |
+| 3 | Backhands 🔁 then Volleys 🙌 | 4 + 4 | 4 balls to her backhand from the baseline, then she walks to `volley_spot` and the coach feeds through the air |
+| 4 | Serves 🚀 | 5 | from `serve_spot_r` into the box x -3.5..0, z -3.5..0 (toss and contact on the `tennis_serve` events) |
+| 5 | Game to 5 🏆 | to 5 | the coach starts each point; he misses kindly (more often when he leads); score in the strip |
+
+Then a high five at the net (`high_five` on both, slap at the clip's event; confetti), and the
+"Great lesson!" card: 5 stars, best streak, a sticker, one big "Back to town" button in the thumb
+zone, which calls `leave({stars: 5, next: 'town'})`.
+
+**Controls.** Swipe up anywhere in the lower part of the screen. The angle aims (left / middle /
+right), the speed adds power, a tap is a soft hit. She runs to the ball herself (`tennis_shuffle`
+for short sideways steps, `run`/`walk` for longer ones). Timing is forgiving: a swipe from 0.8 s
+before contact to 0.22 s after is clean; up to 0.42 s late still hits (soft); an early swipe is held
+and the stroke clip starts at the right moment; a late one plays faster. In the last 0.16 s the ball
+is pulled to the strings. Serves: swipe any time while she holds the ball.
+
+**If she does nothing.** After 6 s a hand shows the swipe; a missed ball gets "Swipe up when the
+ball bounces!" and the next feed is slower and easier (wider window). A serve she does not make passes after 12 s
+("That's OK! Let's try the next one."). The whole lesson reaches the end card with no touches at all (about 4 minutes).
+
+**People.** Arianna (cast.ts, dressed with the tennis clips from the pack; racket on the right
+hand socket). The coach is `coach_tennis` if `public/models/coach_tennis.glb` loads, else `dad`;
+the choice is logged once as `usingCoachModel`. Event times (contact, toss, release, slap) are read
+from the clip pack with `packEvent`; contact points are measured by posing a copy of the rig.
+
+**Layout differences from the spec above.** The hoops use `target_0`/`target_2` but at least 2.45
+out to the side and at least 5.6 deep (so the coach never stands in one); the cans stand 0.4 in
+front of `target_1`. The coach feeds from (-0.8, -3.4), from (1.25, -1.7) in the targets step, and
+from (-1.9, -6.4) / (0, -6.4) for serves / the game. Cones 3-5 are not used yet.
+
+**Save** (`placeSave('tennis')`): `{lessons, bestStreak, stars, stickers}`; one sticker per lesson.
+
+**Test hook** `window.__tennis`: `state()` (phase, step, ball phase, balls left, stars, streak,
+score, timing window, `usingCoachModel`, sounds, slice, ...), `boxes()` (on-screen boxes of her,
+the coach, the ball and the UI), `contacts()`, `swing(dir, power)`, `skipStep()`,
+`fastForward(seconds)`, `swipeFrom()`.
+
+**Files.** `scene.ts` (lesson, camera, footwork, hooks), `people.ts` (loading and dressing),
+`ball.ts`, `physics.ts` (ball sim), `targets.ts`, `court.ts` (grey-box club / model loader),
+`strokes.ts` (racket), `shots.ts` (swipe reading and timing), `ui.ts` + `style.css`,
+`progress.ts` (save), `sfx.ts`.
