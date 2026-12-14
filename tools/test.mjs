@@ -10,7 +10,8 @@ import { PHONE, SIDEWAYS, WIDE, assertReachable, layout, toClient } from './layo
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const only = opt('--only', 'a,b,c,d,e,f,g,m,p,h,i,j,k,l').split(',');
+const only = opt('--only', 'a,b,c,d,e,f,g,m,p,h,i,j,k,l,n').split(',');
+const shots = opt('--shots', null);   // a folder: (n) saves its pictures there
 const R = 0.25;            // walker radius
 const TOL = 0.02;          // allowed overlap (m)
 
@@ -859,6 +860,334 @@ if (only.includes('p')) {
     await page.close();
   }
   check('(p) portrait layout on the phone, 600 x 800 and sideways: column, zones, HUD, button, joystick, title', ok, res.join(' || '));
+}
+
+// ------------------------------------------------------------------ (n) the family
+if (only.includes('n')) {
+  // Mom, Dad and Lilah live in the house (grandparents on visit days): loaded in the background, each in
+  // their room and out of the way, a greeting and ONE together-action each (Hug, High five, Play,
+  // Hug), control back in 6 s, never taking a station's button or the elf's
+  const fs = await import('node:fs');
+  if (shots) fs.mkdirSync(shots, { recursive: true });
+  const pic = async (page, name) => {
+    if (!shots) return;
+    await page.evaluate(() => __lt.tick(0, true));
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: `${shots}/${name}.png` });
+  };
+  const fam = (page) => page.evaluate(() => __lt.family());
+  const famReady = (page, n) => page.evaluate(async (n) => {
+    for (let i = 0; i < 700; i++) {
+      __lt.tick(1 / 30, false);
+      await new Promise((r) => setTimeout(r, 15));
+      const f = __lt.family();
+      if (f.length >= n && f.every((m) => m.loaded && m.visible && m.can)) return true;
+    }
+    return false;
+  }, n);
+  const open = async (day) => {
+    const g = await fresh(`nosave=1&day=${day}`, PHONE);
+    const ok = await famReady(g.page, day % 3 === 2 ? 5 : 3);
+    return { ...g, ok };
+  };
+  const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const tapEl = async (page, sel) => {
+    const lay = await layout(page);
+    const b = await elBox(page, sel);
+    if (!b) return false;
+    const p = toClient(lay, b.x + b.w / 2, b.y + b.h / 2);
+    await page.mouse.click(p.x, p.y);
+    return true;
+  };
+  const famBtn = async (page) => {
+    const s = await st(page);
+    return s.action === 'family' ? '.action:not(.station2)' : s.action2 === 'family' ? '.station2' : null;
+  };
+  const ROOM = { mom: 'kitchen', dad: 'living', lilah: 'playroom' };
+  const OWN_SEAT = { dad: [[1.58, -2.28]], lilah: [[0.05, 4.75], [2.45, 4.85]] };
+
+  // ---- day 1: who is there, where, not in the way
+  {
+    const { page, log, ok } = await open(1);
+    const f0 = await fam(page);
+    check('(n) day 1: Mom, Dad and Lilah are loaded in the background, no grandparents', ok && f0.map((m) => m.id).join() === 'mom,dad,lilah',
+      f0.map((m) => `${m.id} loaded ${m.loaded} visible ${m.visible} can ${m.can}`).join('; '));
+    const house = await page.evaluate(() => __lt.house());
+    const stationSpots = (await page.evaluate(() => __lt.stations())).map((x) => [x.id, x.pos[0], x.pos[1]]);
+    const elfSpots = house.elfSpots.map((e) => [e.id, e.pos[0], e.pos[2]]);
+    const problems = [], seen = { mom: new Set(), dad: new Set(), lilah: new Set() }, minDist = { mom: 9, dad: 9, lilah: 9 };
+    // 90 s of a day at home: each member's place is sampled every half second
+    for (let i = 0; i < 180; i++) {
+      await tick(page, 0.5);
+      for (const m of await page.evaluate(() => __lt.family(false))) {
+        seen[m.id].add(m.state + '/' + m.clip);
+        if (m.room !== ROOM[m.id]) problems.push(`${m.id} in ${m.room} at ${(i / 2).toFixed(1)} s`);
+        const own = (OWN_SEAT[m.id] ?? []);
+        for (const c of house.colliders) {
+          if (own.some(([x, z]) => Math.hypot(c.x - x, c.z - z) < 1.0)) continue;
+          if (dist(c, m.x, m.z) < 0) problems.push(`${m.id} inside a collider at ${m.x},${m.z}`);
+        }
+        for (const [id, x, z] of [...stationSpots, ...elfSpots]) {
+          const d = Math.hypot(m.x - x, m.z - z);
+          minDist[m.id] = Math.min(minDist[m.id], d);
+          if (d < 0.6) problems.push(`${m.id} ${d.toFixed(2)} m from ${id} at ${m.x},${m.z}`);
+        }
+      }
+    }
+    const uniq = [...new Set(problems.map((p) => p.replace(/ at [-\d.]+ s$/, '')))];
+    check('(n) day 1, 90 s: each in their own room, never inside a collider, 0.6 m from every station spot and elf hiding place', !uniq.length,
+      `closest to a spot: ${Object.entries(minDist).map(([k, v]) => `${k} ${v.toFixed(2)} m`).join(', ')}${uniq.length ? ' | ' + uniq.slice(0, 5).join(' | ') : ''}`);
+    check('(n) day 1: they do their own things (Mom stirs, Dad reads, Lilah sits, claps and toddles)',
+      [...seen.mom].some((s) => /stir/.test(s)) && [...seen.dad].some((s) => /read_sit/.test(s))
+      && [...seen.lilah].some((s) => /sit/.test(s)) && [...seen.lilah].some((s) => /clap/.test(s)) && [...seen.lilah].some((s) => /walk/.test(s)),
+      Object.entries(seen).map(([k, v]) => `${k}: ${[...v].join(' ')}`).join(' | '));
+    const errs = realErrors(log).filter((e) => !/GL Driver/.test(e) && !e.includes('[art]'));
+    check('(n) day 1: no console errors while the family lives its day', !errs.length, errs.slice(0, 3).join(' | '));
+    await page.close();
+  }
+
+  // ---- greeting, button, action, for Mom, Dad, Lilah (day 1) and the grandparents (day 2)
+  const hugs = { mom: 'hug', djadju: 'hug', babcia: 'hug', dad: 'high_five', lilah: 'clap' };
+  const LABEL = { mom: 'Hug', dad: 'High five', lilah: 'Play', djadju: 'Hug', babcia: 'Hug' };
+  for (const [day, ids] of [[1, ['mom', 'dad', 'lilah']], [2, ['djadju', 'babcia']]]) {
+    for (const id of ids) {
+      // a fresh page for each, so another member's hello does not use up this one's
+      const { page, ok } = await open(day);
+      if (!ok) check(`(n) day ${day}: family loaded`, false, JSON.stringify(await fam(page)));
+      const problems = [];
+      let m = (await fam(page)).find((x) => x.id === id);
+      // she walks up from the south, 1.3 m away
+      // (Babcia stands behind the coffee table: she comes round its east end)
+      const [ax, az] = id === 'babcia' ? [1.0, 0.6] : [0, 1.3];
+      await page.evaluate(([x, z]) => __lt.teleport(x, z), [m.x + ax, m.z + az]);
+      let bubble = null, bubbleBox = null, tooSmall = null, onset = -1;
+      for (let i = 0; i < 40 && !bubble; i++) {
+        await play(page, 0.1);
+        m = (await fam(page)).find((x) => x.id === id);
+        if (m.bubble) { bubble = m.bubble; onset = (i + 1) / 10; }
+      }
+      if (!bubble) problems.push('no greeting bubble within 4 s');
+      else {
+        await play(page, 0.5);
+        bubbleBox = await elBox(page, '.fam-bubble:not([hidden])');
+        tooSmall = await page.evaluate(() => { const e = document.querySelector('.fam-bubble:not([hidden])'); return e ? parseFloat(getComputedStyle(e).fontSize) : 0; });
+        m = (await fam(page)).find((x) => x.id === id);
+        const lay = await layout(page);
+        if (!bubbleBox) problems.push('bubble element not visible');
+        else {
+          const r = lay.playRect;
+          if (bubbleBox.x < r.x - 1 || bubbleBox.y < r.y - 1 || bubbleBox.x + bubbleBox.w > r.x + r.w + 1 || bubbleBox.y + bubbleBox.h > r.y + r.h + 1)
+            problems.push(`bubble ${JSON.stringify(bubbleBox)} is outside the play rect ${JSON.stringify(r)}`);
+          const face = { x: m.box.x + m.box.w * 0.3, y: m.box.y + m.box.h * 0.12, w: m.box.w * 0.4, h: m.box.h * 0.18 };   // the head, below the tip of a raised hand
+          if (hit(bubbleBox, face)) problems.push('the bubble covers the face');
+        }
+        if (tooSmall < 18) problems.push(`bubble text ${tooSmall} px`);
+        if (!m.clip) problems.push('no clip');
+        await pic(page, `${day === 1 ? 'd1' : 'd2'}_${id}_greeting`);
+      }
+      // the button
+      const sel = await famBtn(page);
+      const s = await st(page);
+      if (!sel) problems.push(`no family button (action ${s.action}, action2 ${s.action2})`);
+      else {
+        const b = await elBox(page, sel);
+        const r = await assertReachable(page, [b], `${id} button`, { button: true, el: sel, min: 56, throws: false });
+        problems.push(...r.problems);
+        const label = await page.evaluate((sel) => document.querySelector(sel)?.textContent ?? '', sel);
+        if (!label.includes(LABEL[id])) problems.push(`button says "${label.trim()}", wanted ${LABEL[id]}`);
+        if (s.action2 && !(s.action === 'family' || s.action2 === 'family')) problems.push('family button missing');
+      }
+      check(`(n) day ${day} ${id}: notices her, says one warm line (>= 18 px), shows its ${LABEL[id]} button inside the thumb zone (>= 56 px, reachable)`, !problems.length,
+        `"${bubble}" after ${onset} s, ${tooSmall} px, bubble ${JSON.stringify(bubbleBox)}, button ${sel} ${JSON.stringify(sel ? await elBox(page, sel) : null)}${problems.length ? ' | ' + problems.join(' | ') : ''}`);
+
+      // cooldown: stay put 8 s after the line is gone; no second hello
+      {
+        await play(page, 3.5);
+        let again = 0;
+        for (let i = 0; i < 32; i++) {
+          await play(page, 0.25);
+          const mm = (await fam(page)).find((x) => x.id === id);
+          if (mm.bubble) again++;
+        }
+        check(`(n) day ${day} ${id}: does not greet again while she stands there (cooldown)`, again === 0, `${again} samples with a bubble in 8 s`);
+      }
+
+      // the action, pressed like the button (a real tap for the first, the hook for the rest); Lilah may
+      // have toddled off in the 12 s since, so she walks up to whoever it is again
+      for (let n = 0; n < 4 && !(await famBtn(page)); n++) {
+        const mm = (await fam(page)).find((x) => x.id === id);
+        await page.evaluate(([x, z]) => __lt.teleport(x, z), [mm.x + ax, mm.z + az]);
+        await play(page, 0.3);
+      }
+      if (sel && (await famBtn(page))) {
+        const real = id === ids[0];
+        const clips = new Set(), hers = new Set();
+        const before = await st(page);
+        if (real) await tapEl(page, await famBtn(page)); else await page.evaluate((id) => __lt.press('family'), id);
+        let tEnd = null;
+        for (let i = 0; i < 90; i++) {   // 9 s in 0.1 s steps
+          await play(page, 0.1);
+          const mm = (await fam(page)).find((x) => x.id === id);
+          clips.add(mm.clip);
+          hers.add((await st(page)).player.clip);
+          const scripted = await page.evaluate(() => __lt.scene.player.scripted);
+          if (i === 21 || i === 28) await pic(page, `${day === 1 ? 'd1' : 'd2'}_${id}_action${i === 21 ? 'A' : 'B'}`);
+          if (!scripted && i > 2) { tEnd = (i + 1) / 10; break; }
+        }
+        const m2 = (await fam(page)).find((x) => x.id === id);
+        const pb = await page.evaluate(() => __lt.state().player);
+        const p2 = [];
+        if (tEnd === null || tEnd > 6) p2.push(`control back after ${tEnd ?? '> 9'} s (limit 6)`);
+        if (!clips.has(hugs[id])) p2.push(`${id} never played ${hugs[id]} (${[...clips].join(',')})`);
+        if (id === 'lilah' && !clips.has('jump')) p2.push('Lilah never jumped');
+        const hh = m2.hit;
+        if (!hh && id !== 'lilah') p2.push('no contact event recorded');
+        else if (id === 'dad' && hh.hands > 0.25) p2.push(`hands ${hh.hands} m apart at the slap (limit 0.25)`);
+        else if (id === 'lilah') { /* Play has no single contact point: the clap clip and the jump are checked above */ }
+        else if (id !== 'dad' && hh.hands > 0.8) p2.push(`bodies ${hh.hands} m apart at the squeeze`);
+        // control: the stick moves her
+        await play(page, 0.5);
+        const q0 = (await st(page)).player;
+        let walked = 0, qa = q0;
+        for (const dir of [-1, 1]) {   // south, then north (a table or wall may be in one way)
+          await page.evaluate((dir) => __lt.stick(0, dir), dir);
+          await play(page, 0.6);
+          await page.evaluate(() => __lt.stick(0, 0));
+          const q1 = (await st(page)).player;
+          walked = Math.max(walked, Math.hypot(q1.x - qa.x, q1.z - qa.z));
+          qa = q1;
+        }
+        if (walked < 0.15) p2.push('the stick does not move her after the action');
+        if (id === 'dad') {
+          await play(page, 2.5);
+          const d2 = (await fam(page)).find((x) => x.id === 'dad');
+          if (Math.hypot(d2.x - 1.58, d2.z + 2.28) > 0.2 || !/read_sit/.test(d2.clip)) p2.push(`Dad not back in his chair (${d2.x},${d2.z} ${d2.clip})`);
+        }
+        check(`(n) day ${day} ${id}: ${LABEL[id]} ${real ? 'with a real tap' : 'with the button hook'} ends in control within 6 s, plays ${hugs[id]}, and she can walk after`, !p2.length,
+          `ended ${tEnd} s, hers ${[...hers].join(',')}, his ${[...clips].join(',')}, hit ${JSON.stringify(hh)}${p2.length ? ' | ' + p2.join(' | ') : ''}`);
+      } else check(`(n) day ${day} ${id}: action`, false, 'no button to press');
+      // walk away so the next member is not in reach
+      await page.close();
+    }
+  }
+
+  // ---- who is there on which day
+  for (const [day, want] of [[1, 3], [2, 5], [3, 3], [4, 3], [5, 5]]) {
+    const { page, ok } = await open(day);
+    const ids = (await fam(page)).map((m) => m.id);
+    const grand = ids.includes('djadju') && ids.includes('babcia');
+    check(`(n) day ${day}: ${want === 5 ? 'Djadju and Babcia are visiting' : 'no grandparents'}`, ok && ids.length === want && grand === (want === 5), ids.join());
+    if (day === 2) {
+      // the visit picture
+      await page.evaluate(() => __lt.teleport(-1.0, -3.0));
+      await play(page, 2.5);
+      await pic(page, 'd2_visit');
+    }
+    await page.close();
+  }
+
+  // ---- buttons: a station's button and the elf's are never replaced; two at most
+  {
+    const { page, ok } = await open(1);
+    const probs = [];
+    const stations = await page.evaluate(() => __lt.stations());
+    const byId = Object.fromEntries(stations.map((x) => [x.id, x]));
+    const near = { cook: 'mom', tree: 'dad', piano: 'lilah' };
+    for (const [sid, who] of Object.entries(near)) {
+      const stn = byId[sid];
+      if (!stn) { probs.push(`no station ${sid}`); continue; }
+      await page.evaluate(([x, z]) => __lt.teleport(x, z), stn.pos);
+      await play(page, 0.8);
+      const s = await st(page);
+      const m = (await fam(page)).find((x) => x.id === who);
+      const sel = s.action === 'station' ? '.action:not(.station2)' : s.action2 === 'station' ? '.station2' : null;
+      if (!sel) { probs.push(`${sid}: no station button (${s.action} + ${s.action2}), ${who} ${Math.hypot(m.x - stn.pos[0], m.z - stn.pos[1]).toFixed(2)} m away`); continue; }
+      const b = await elBox(page, sel);
+      const r = await assertReachable(page, [b], `${sid} button`, { button: true, el: sel, min: 56, throws: false });
+      probs.push(...r.problems.map((p) => `${sid}: ${p}`));
+      await pic(page, `buttons_${sid}_${who}`);
+      await tapEl(page, sel);
+      await play(page, 2.5);
+      const a = await active(page);
+      if (a?.id !== sid) probs.push(`${sid}: tapping its button started ${a?.id ?? 'nothing'}`);
+      await tapEl(page, '.back');
+      await play(page, 2.5);
+      if ((await active(page)) !== null) probs.push(`${sid}: back did not leave`);
+      await page.evaluate(() => __lt.teleport(-2, -1));
+      await play(page, 0.5);
+    }
+    check('(n) day 1: the cook, tree and piano buttons show next to Mom, Dad and Lilah and start their station', ok && !probs.length, probs.join(' | ') || 'cook / tree / piano ok');
+    await page.close();
+  }
+  {
+    // Gumdrop next to Dad: "Found" and Dad's High five show together; a station with them: the family waits
+    const { page } = await open(1);
+    const problems = [];
+    const dad = (await fam(page)).find((x) => x.id === 'dad');
+    await page.evaluate(([x, z]) => { __lt.scene.elf.object.position.set(x, 0.5, z); __lt.teleport(x, z + 0.2); }, [dad.x - 0.3, dad.z + 1.0]);
+    await play(page, 1);
+    let s = await st(page);
+    const d1 = (await fam(page)).find((x) => x.id === 'dad');
+    if (s.action !== 'found' || s.action2 !== 'family') problems.push(`elf + Dad: buttons ${s.action} + ${s.action2}, wanted found + family (Dad ${d1.button})`);
+    else {
+      const main = await elBox(page, '.action:not(.station2)'), two = await elBox(page, '.station2');
+      for (const [b, el] of [[main, '.action:not(.station2)'], [two, '.station2']]) {
+        const r = await assertReachable(page, [b], `elf+dad ${el}`, { button: true, el, min: 56, throws: false });
+        problems.push(...r.problems);
+      }
+      await pic(page, 'buttons_elf_dad');
+      await tapEl(page, '.station2');
+      await play(page, 6);
+      if ((await page.evaluate(() => __lt.scene.player.scripted))) problems.push('High five did not end next to the elf');
+      s = await st(page);
+      if (s.elf.found) problems.push('High five found the elf');
+      await page.evaluate(([x, z]) => __lt.teleport(x, z), [dad.x - 0.5, dad.z + 0.9]);
+      await play(page, 0.5);
+      await tapEl(page, '.action:not(.station2)');
+      await play(page, 2);
+      if (!(await st(page)).elf.found) problems.push('Found did not find Gumdrop');
+    }
+    check('(n) Gumdrop next to Dad: Found and High five both show, both reachable, both work', !problems.length, problems.join(' | ') || 'ok');
+    await page.close();
+  }
+  {
+    // elf + a station + family: three would show, so the family one waits
+    const { page } = await open(1);
+    const problems = [];
+    const stn = (await page.evaluate(() => __lt.stations())).find((x) => x.id === 'tree');
+    await page.evaluate(([x, z]) => { __lt.scene.elf.object.position.set(x, 0.5, z); __lt.teleport(x, z); }, stn.pos);
+    await play(page, 1);
+    const s = await st(page);
+    if (s.action !== 'found' || s.action2 !== 'station') problems.push(`elf + station + Dad: buttons ${s.action} + ${s.action2}, wanted found + station`);
+    if (s.action === 'family' || s.action2 === 'family') problems.push('the family button shows next to the elf and the station');
+    const count = await page.evaluate(() => [...document.querySelectorAll('.action')].filter((e) => e.offsetParent !== null).length);
+    if (count > 2) problems.push(`${count} buttons showing`);
+    check('(n) elf + station + family in reach: two buttons at most, the family one waits', !problems.length, problems.join(' | ') || `${s.action} + ${s.action2}`);
+    await page.close();
+  }
+
+  // ---- not in her way: walking straight through where each stands is never blocked
+  {
+    const { page } = await open(1);
+    const problems = [];
+    for (const id of ['mom', 'lilah']) {
+      const m = (await fam(page)).find((x) => x.id === id);
+      await page.evaluate(([x, z]) => __lt.teleport(x, z + 2.0), [m.x, m.z]);
+      await play(page, 0.3);
+      await page.evaluate(() => __lt.stick(0, 1));      // north
+      let moved = 0, last = (await st(page)).player;
+      for (let i = 0; i < 30; i++) {
+        await play(page, 0.1);
+        const p = (await st(page)).player;
+        moved += Math.hypot(p.x - last.x, p.z - last.z);
+        last = p;
+      }
+      await page.evaluate(() => __lt.stick(0, 0));
+      if (moved < 1.2) problems.push(`${id}: she moved only ${moved.toFixed(2)} m in 3 s walking up to and past them`);
+    }
+    check('(n) no hard collision: she walks straight up to and past Mom and Lilah', !problems.length, problems.join(' | ') || 'moved freely');
+    await page.close();
+  }
 }
 
 await browser.close();

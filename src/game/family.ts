@@ -10,15 +10,16 @@
 //  - a person whose model is missing is simply not there (no placeholder stand-in, no button);
 //  - her control comes back when the together-action ends, and always within a few seconds (failsafe).
 import * as THREE from 'three';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { audio } from '../core/audio';
 import { save } from '../core/save';
 import type { Stage } from '../core/stage';
 import { angleDelta, damp } from '../core/tween';
 import type { Actor } from './actor';
 import { makeFamily } from './cast';
-import { addPackClips, packEvent, packFit } from './clip-pack';
+import { addPackClips, loadClipPack, packEvent, packFit } from './clip-pack';
 import type { World } from './collision';
-import { ACTIONS, DAD_STEP_OUT, FAMILY_HEIGHT, FAMILY_IDS, FAMILY_NAME, GREET_COOLDOWN, LINES, NOTICE, REACH, SPOTS, visitDay, type FamilyId, type Spot } from './family-data';
+import { ACTIONS, DAD_BEND, DAD_STEP_TO, FAMILY_HEIGHT, FAMILY_IDS, FAMILY_NAME, GREET_COOLDOWN, LINES, NOTICE, REACH, SPOTS, visitDay, type FamilyId, type Spot } from './family-data';
 import { roomAt, type HouseData } from './house-data';
 import type { Player } from './player';
 
@@ -36,7 +37,7 @@ const PACK: Record<FamilyId, string[]> = {
 const HER_PACK = ['hug', 'high_five', 'clap'];
 
 /** A failsafe: no together-action takes her control for longer than this (seconds). */
-const MAX_RUN = 8;
+const MAX_RUN = 9;
 const LILAH_SPEED = 0.33;   // m/s (her short legs' walk clip runs at 1.6x at this speed)
 
 interface Bubble { el: HTMLDivElement; t: number; text: string; w: number; h: number }
@@ -61,6 +62,8 @@ interface Member {
   /** Mom's and Dad's things in their hands. */
   props: THREE.Object3D[];
   bubble: Bubble | null;
+  /** Dad's waist bones, when he has them (for bending to meet a smaller person's hand). */
+  waist: { h: THREE.Object3D; l: THREE.Object3D; r: THREE.Object3D } | null;
   /** Lilah's stops: where she is going and what she does there. */
   stop: number;
   phase: 'walk' | 'do' | 'rise';
@@ -70,6 +73,19 @@ interface Member {
   can: boolean;
   /** Dad stepping back to his chair after the high five. */
   glide: { x: number; z: number; t: number } | null;
+  /** Bending forward at the waist (radians now, 0..1 envelope times the solved angle) to meet a smaller person's hand. */
+  lean: number;
+  /** Bone rotations as the clip left them, to put back before the next frame (see leanBones). */
+  leanSaved: { h: THREE.Quaternion; l: THREE.Quaternion; r: THREE.Quaternion } | null;
+}
+
+/** How a tall person's high-five lines up with Arianna's hand (solved once, from the clips themselves). */
+export interface HighFive {
+  /** Waist bend (radians) that brings his hand to her hand's height at the slap. */
+  theta: number;
+  /** Distance between their feet (m) and his sideways shift in her frame (m) so the two right hands meet. */
+  gap: number;
+  shift: number;
 }
 
 export interface FamilyView { id: FamilyId; icon: string; label: string }
@@ -147,6 +163,24 @@ function heartTexture() {
   return heartTex;
 }
 
+/** The three bones that bend a person forward at the waist with the legs left where they are. */
+function waistBones(root: THREE.Object3D) {
+  const h = root.getObjectByName('hips'), l = root.getObjectByName('thighL'), r = root.getObjectByName('thighR');
+  return h && l && r ? { h, l, r } : null;
+}
+
+const AX = new THREE.Vector3(1, 0, 0);
+/** Bend forward by `a` radians about the hips; the thighs counter-turn so the legs keep their world turn. */
+function bendWaist(b: { h: THREE.Object3D; l: THREE.Object3D; r: THREE.Object3D }, a: number) {
+  if (Math.abs(a) < 1e-4) return;
+  const qh = b.h.quaternion.clone();
+  const fwd = new THREE.Quaternion().setFromAxisAngle(AX, a);
+  const back = qh.clone().invert().multiply(new THREE.Quaternion().setFromAxisAngle(AX, -a)).multiply(qh);
+  b.h.quaternion.premultiply(fwd);
+  b.l.quaternion.premultiply(back);
+  b.r.quaternion.premultiply(back);
+}
+
 interface Heart { s: THREE.Sprite; v: THREE.Vector3; age: number; life: number }
 
 export class Family {
@@ -158,10 +192,17 @@ export class Family {
   private heartMat: THREE.SpriteMaterial | null = null;
   private chat = { speaker: 'djadju' as FamilyId, t: 5 };
   private v = new THREE.Vector3();
+  private v2 = new THREE.Vector3();
+  /** A line to say a moment from now (after the hearts have risen). */
+  private sayLater: { m: Member; text: string; t: number } | null = null;
   /** True once the grandparents were asked for (visit day). */
   readonly visiting: boolean;
   /** Lets a test shorten or lengthen the hug and high-five distances (metres added to the fitted gap). */
   gapTweak = 0;
+  /** Solved at load: how Dad bends and stands so his high five meets hers (null: use the plain fitted gap). */
+  hf: HighFive | null = null;
+  /** The last together-action's contact: who, how far apart the two right hands were (m), their heights. */
+  lastHit: { id: FamilyId; hands: number; hisY: number; herY: number } | null = null;
 
   constructor(private d: FamilyDeps) {
     this.visiting = visitDay(save.day);
@@ -170,7 +211,7 @@ export class Family {
       const home: Spot = id === 'lilah' ? SPOTS.lilah[0] : (SPOTS[id] as Spot);
       this.members.push({
         id, actor: null, home, appear: 0, state: 'base', want: 'idle', timer: 2 + Math.random() * 6, cooldown: 0, line: 0, g: 0, greeted: false,
-        y: 0, props: [], bubble: null, stop: 0, phase: 'do', nod: 2 + Math.random() * 2, can: false, glide: null,
+        y: 0, props: [], bubble: null, stop: 0, phase: 'do', nod: 2 + Math.random() * 2, can: false, glide: null, lean: 0, leanSaved: null, waist: null,
       });
     }
   }
@@ -191,6 +232,55 @@ export class Family {
     if (this.disposed) return;
     await addPackClips(her, HER_PACK);
     for (const m of this.members) if (m.actor) m.can = this.canAct(m);
+    try {
+      await this.solveHighFive();
+    } catch (e) {
+      console.warn('[family] high-five fit failed, using the plain distance', e);
+    }
+  }
+
+  /** Where the right hand is (own frame, metres) at `t` s into a pack clip, for each waist bend in `bends`. */
+  private async handsAt(actor: Actor, clip: string, t: number, bends: number[]) {
+    const pack = await loadClipPack();
+    const c = pack?.clipsFor(actor.model, actor.sidecar.height ?? 1.2, actor.name, [clip])?.[0];
+    if (!c) return null;
+    const holder = new THREE.Group();
+    const copy = SkeletonUtils.clone(actor.model);
+    holder.add(copy);
+    const mixer = new THREE.AnimationMixer(copy);
+    const act = mixer.clipAction(c);
+    act.play();
+    act.time = t;
+    mixer.update(0);
+    const b = waistBones(copy), sock = copy.getObjectByName('socket_hand_R');
+    if (!sock) return null;
+    const keep = b ? { h: b.h.quaternion.clone(), l: b.l.quaternion.clone(), r: b.r.quaternion.clone() } : null;
+    return bends.map((a) => {
+      if (b && keep) { b.h.quaternion.copy(keep.h); b.l.quaternion.copy(keep.l); b.r.quaternion.copy(keep.r); bendWaist(b, a); }
+      holder.updateMatrixWorld(true);
+      return sock.getWorldPosition(new THREE.Vector3());
+    });
+  }
+
+  /**
+   * Dad is a head and a half taller than she is, so at the slap his hand is far above hers. He bends at the
+   * waist (the angle is found here, by measuring both clips) until the two right hands are at one height, and
+   * the gap and sideways shift that put the hands together come out of the same measurement.
+   */
+  private async solveHighFive() {
+    const dad = this.members.find((m) => m.id === 'dad')?.actor;
+    if (!dad) return;
+    const slap = packEvent('high_five', 'slap') ?? 0.58;
+    const hers = (await this.handsAt(this.d.player.actor, 'high_five', slap, [0]))?.[0];
+    const bends = Array.from({ length: 32 }, (_, i) => i * 0.04);
+    const his = await this.handsAt(dad, 'high_five', slap, bends);
+    if (!hers || !his) return;
+    let best = 0;
+    for (let i = 1; i < his.length; i++) if (Math.abs(his[i].y - hers.y) < Math.abs(his[best].y - hers.y)) best = i;
+    // he bends DAD_BEND of the way to her hand's height (a full bow looks silly; the sparkle covers the rest)
+    const at = Math.min(bends.length - 1, Math.round((bends[best] * DAD_BEND) / 0.04));
+    const h = his[at];
+    this.hf = { theta: bends[best], gap: hers.z + h.z, shift: hers.x + h.x };
   }
 
   private async load(m: Member) {
@@ -213,6 +303,7 @@ export class Family {
       m.props.push(book);
     }
     m.actor = actor;
+    if (m.id === 'dad') m.waist = waistBones(actor.model);
     const h = m.home;
     actor.object.position.set(h.x, 0, h.z);
     actor.yaw = h.yaw;
@@ -280,7 +371,8 @@ export class Family {
       }
       x = Math.max(8, Math.min(st.width - 8 - b.w, x));
       y = Math.min(y, play.y + play.h - b.h - 4);
-      b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      b.el.style.left = `${x.toFixed(1)}px`;
+      b.el.style.top = `${y.toFixed(1)}px`;
       b.el.style.setProperty('--tail', `${Math.max(14, Math.min(b.w - 14, hx - x)).toFixed(1)}px`);
       b.el.classList.toggle('side', side);
     }
@@ -291,7 +383,7 @@ export class Family {
     if (!this.heartMat) this.heartMat = new THREE.SpriteMaterial({ map: heartTexture(), transparent: true, depthWrite: false, toneMapped: false });
     for (let i = 0; i < n; i++) {
       const s = new THREE.Sprite(this.heartMat.clone());
-      s.position.copy(at).add(new THREE.Vector3((Math.random() - 0.5) * 0.3, (Math.random() - 0.3) * 0.15, (Math.random() - 0.5) * 0.3));
+      s.position.copy(at).add(new THREE.Vector3((Math.random() - 0.5) * 0.7, Math.random() * 0.2, (Math.random() - 0.5) * 0.3));
       s.scale.setScalar(0.01);
       s.renderOrder = 10;
       this.d.scene.add(s);
@@ -342,7 +434,7 @@ export class Family {
   /** The floor height a person sits at for the clip they play now (0 = standing). */
   private seatY(m: Member, clip: string, seat?: number) {
     if (seat === undefined) return 0;
-    return Math.max(-0.12, Math.min(0.2, seat - this.seatOf(m, clip)));
+    return Math.max(-0.12, Math.min(0.32, seat - this.seatOf(m, clip)));
   }
 
   /** Put a person into the routine's first state (after loading and after an action). */
@@ -455,7 +547,7 @@ export class Family {
         a.object.scale.setScalar(Math.max(0.01, 1 + 2.2 * x * x * x + 1.2 * x * x));
       }
       if (this.run?.m !== m) this.everyday(m, dt, calm);
-      a.update(dt);
+      this.stepActor(m, dt);
       // eased height (a seat) and, for a seated person, the seat clip's own height
       const y = a.object.position.y;
       a.object.position.y = y + (this.targetY(m) - y) * damp(12, dt);
@@ -471,8 +563,28 @@ export class Family {
       }
       if (done) this.finish();
     }
+    if (this.sayLater && (this.sayLater.t -= dt) <= 0) {
+      this.say(this.sayLater.m, this.sayLater.text, 2.2);
+      this.sayLater = null;
+    }
     this.updateHearts(dt);
     this.placeBubbles(dt);
+  }
+
+  /** Actor.update, with Dad's waist bend (if any) put on after the clip and taken off again before the next frame. */
+  private stepActor(m: Member, dt: number) {
+    const a = m.actor!, b = m.waist;
+    if (b && m.leanSaved) {
+      b.h.quaternion.copy(m.leanSaved.h);
+      b.l.quaternion.copy(m.leanSaved.l);
+      b.r.quaternion.copy(m.leanSaved.r);
+      m.leanSaved = null;
+    }
+    a.update(dt);
+    if (b && Math.abs(m.lean) > 1e-3) {
+      m.leanSaved = { h: b.h.quaternion.clone(), l: b.l.quaternion.clone(), r: b.r.quaternion.clone() };
+      bendWaist(b, m.lean);
+    }
   }
 
   private targetY(m: Member) {
@@ -509,7 +621,9 @@ export class Family {
     } else if (!a.busy) a.rest = m.want;
     // turn back to the way they face at home (not Lilah while she toddles)
     if (!a.moving && m.id !== 'lilah' && m.phase !== 'walk') a.turnTo(m.home.yaw, dt, 3);
-    if (m.appear >= 1 && !calm && m.cooldown <= 0 && this.dist(m) < NOTICE && this.run === null && !this.d.player.scripted) this.startGreeting(m);
+    // one hello at a time: a second person waits until the first one's line is gone
+    const talking = this.members.some((o) => o !== m && o.bubble && !o.bubble.el.hidden);
+    if (m.appear >= 1 && !calm && !talking && m.cooldown <= 0 && this.dist(m) < NOTICE && this.run === null && !this.d.player.scripted) this.startGreeting(m);
   }
 
   private startGreeting(m: Member) {
@@ -551,6 +665,14 @@ export class Family {
     return this.run !== null;
   }
 
+  /** While a together-action runs the camera looks between the two of them (null: follow her as usual). */
+  focus(): THREE.Vector3 | null {
+    const r = this.run;
+    if (!r?.m.actor) return null;
+    const a = r.m.actor.object.position, p = this.her();
+    return this.v2.set((a.x + p.x) / 2, 0, (a.z + p.z) / 2);
+  }
+
   /** The person whose together-button should show now (null: none close enough, or something is going on). */
   near(): FamilyView | null {
     if (this.run) return null;
@@ -590,6 +712,7 @@ export class Family {
     m.state = 'base';
     m.cooldown = GREET_COOLDOWN;
     for (const p of m.props) p.visible = true;
+    m.lean = 0;
     // back to what they were doing, at their own place
     if (m.id === 'dad') {
       m.glide = { x: a.object.position.x, z: a.object.position.z, t: 0 };   // steps back to the chair
@@ -623,19 +746,36 @@ export class Family {
   }
 
   /** She walks to the spot `gap` from `at` on her side, while both turn to face each other. */
-  private *meet(m: Member, at: THREE.Vector3, gap: number): Seq {
+  private *meet(m: Member, at: THREE.Vector3, gap: number, shift = 0, side = false): Seq {
     const her = this.d.player.actor, a = m.actor!;
     const hp = her.object.position;
-    let ux = hp.x - at.x, uz = hp.z - at.z;
-    const len = Math.hypot(ux, uz);
-    if (len < 0.01) { ux = 0; uz = 1; } else { ux /= len; uz /= len; }
-    const tx = at.x + ux * gap, tz = at.z + uz * gap;
-    const free = this.d.world.nearestFree(tx, tz);
-    if (Math.hypot(hp.x - free.x, hp.z - free.z) > 0.05) void her.moveTo(free.x, free.z, 1.9, this.d.world);
+    const w = this.d.world;
+    // Where she stands: a spot `gap` away, moved sideways by `shift` (her own frame) so the two right hands meet.
+    // A high five is side-on to the camera (west or east of them, so the hands show in profile); a hug or a game
+    // is from the south when she can get there (so the person's face shows), else the nearest free side.
+    const spotAt = (ux: number, uz: number) => {
+      const psi = Math.atan2(-ux, -uz);
+      const x = at.x + ux * gap - Math.cos(psi) * shift, z = at.z + uz * gap + Math.sin(psi) * shift;
+      return { x, z, free: w.overlap(x, z, 0.25) < 0.03, walk: Math.hypot(hp.x - x, hp.z - z) };
+    };
+    const dirs: [number, number][] = side ? [[-1, 0], [1, 0]] : [[0, 1], [-1, 0], [1, 0], [0, -1]];
+    const cands = dirs.map(([ux, uz]) => spotAt(ux, uz));
+    const roomy = cands.filter((c) => c.free);
+    // the first (south) one if it is not a long way round, else the nearest free one
+    const pick = side || !(roomy[0] === cands[0] && cands[0].walk < 2.6) ? roomy.sort((p, q) => p.walk - q.walk)[0] ?? cands[0] : cands[0];
+    const free = w.nearestFree(pick.x, pick.z);
+    const route = w.clearLine({ x: hp.x, z: hp.z }, free) ? [free] : [...w.path({ x: hp.x, z: hp.z }, free), free];
+    let leg = 0;
+    if (Math.hypot(hp.x - free.x, hp.z - free.z) > 0.05) void her.moveTo(route[0].x, route[0].z, this.d.player.walkSpeed * 1.25, w);
     yield* this.until(() => {
       a.faceToward(hp.x, hp.z, this.dt, 10);
-      return !her.moving;
-    }, 2.2);
+      if (her.moving) return false;
+      // next leg of the way round (a beanbag, a chair)
+      while (++leg < route.length) {
+        if (Math.hypot(hp.x - route[leg].x, hp.z - route[leg].z) > 0.06) { void her.moveTo(route[leg].x, route[leg].z, this.d.player.walkSpeed * 1.25, w); return false; }
+      }
+      return true;
+    }, 3);
     her.stop();
     // both stand facing each other square on
     for (let t = 0; t < 0.22; t += this.dt) {
@@ -677,10 +817,12 @@ export class Family {
       if (!burst && t >= squeeze) {
         burst = true;
         const c = this.midpoint(m, false);
-        this.heartsAt(c.setY(Math.max(c.y, 0.9) + 0.35));
+        const head = (x: Actor) => x.object.position.y + (x.sidecar.height ?? 1) * 0.97;
+        this.lastHit = { id: m.id, hands: Math.round(Math.hypot(a.object.position.x - her.object.position.x, a.object.position.z - her.object.position.z) * 100) / 100, hisY: Math.round(head(a) * 100) / 100, herY: Math.round(head(her) * 100) / 100 };
+        this.heartsAt(c.setY(Math.max(head(a), head(her)) + 0.3), 10);
         audio.sparkle(0.12);
         audio.pop(0.8, 0.2);
-        this.say(m, LINES[m.id].done, 2.2);
+        this.sayLater = { m, text: LINES[m.id].done, t: 0.3 };
       }
       yield;
     }
@@ -688,35 +830,34 @@ export class Family {
 
   private *highFive(m: Member): Seq {
     const a = m.actor!, her = this.d.player.actor;
-    const seat = new THREE.Vector3(m.home.x, 0, m.home.z);
-    // Dad stands up out of the chair and steps out onto the floor in front of it
-    const f = new THREE.Vector3(Math.sin(m.home.yaw), 0, Math.cos(m.home.yaw));
-    const out = this.d.world.nearestFree(seat.x + f.x * DAD_STEP_OUT, seat.z + f.z * DAD_STEP_OUT);
+    // Dad stands up out of the chair and walks out onto the open floor in front of it
+    const out = { x: DAD_STEP_TO.x, z: DAD_STEP_TO.z };
     m.y = 0;
     m.want = 'idle';
     for (const p of m.props) p.visible = false;
     a.rest = 'idle';
     a.play('idle', 1, 0.15);
-    const x0 = a.object.position.x, z0 = a.object.position.z;
-    for (let t = 0; t < 0.45; t += this.dt) {
-      const k = Math.min(1, t / 0.45), e = k * k * (3 - 2 * k);
-      a.object.position.x = x0 + (out.x - x0) * e;
-      a.object.position.z = z0 + (out.z - z0) * e;
-      a.faceToward(this.her().x, this.her().z, this.dt, 10);
-      yield;
-    }
+    void a.moveTo(out.x, out.z, 1.6, null);
+    yield* this.until(() => !a.moving, 2.5);
+    a.stop();
     const at = new THREE.Vector3(out.x, 0, out.z);
-    yield* this.meet(m, at, this.gap(m, 'high_five', 0.6));
+    yield* this.meet(m, at, this.hf ? this.hf.gap + this.gapTweak : this.gap(m, 'high_five', 0.6), this.hf?.shift ?? 0, true);
     const slap = packEvent('high_five', 'slap') ?? 0.58;
     void her.playOnce('high_five');
     void a.playOnce('high_five');
     let t = 0;
     let hit = false;
+    const ss = (e0: number, e1: number, x: number) => { const k = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
     while (her.busy || a.busy) {
       t += this.dt;
+      // he bends down to her (in at the start, held through the slap, out again)
+      m.lean = (this.hf?.theta ?? 0) * DAD_BEND * ss(0.05, 0.4, t) * (1 - ss(0.85, 1.15, t));
       if (!hit && t >= slap) {
         hit = true;
         const c = this.midpoint(m, true);
+        const hh = (x: Actor) => x.model.getObjectByName('socket_hand_R')?.getWorldPosition(new THREE.Vector3()) ?? new THREE.Vector3();
+        const ha = hh(a), hb = hh(her);
+        this.lastHit = { id: m.id, hands: Math.round(ha.distanceTo(hb) * 100) / 100, hisY: Math.round(ha.y * 100) / 100, herY: Math.round(hb.y * 100) / 100 };
         this.d.burst(c, 0xffe27a, 22);
         audio.pop(1.5, 0.3);
         audio.ding(1.3);
@@ -728,8 +869,9 @@ export class Family {
 
   private *playGame(m: Member): Seq {
     const a = m.actor!, her = this.d.player.actor;
-    // she is standing first, wherever she was
-    m.y = 0;
+    // she is standing first (on the beanbag's top if that is where she was: it is soft and fun to bounce on)
+    m.y = SPOTS.lilah[m.stop].seat ?? 0;
+    if (m.phase !== 'do') m.y = 0;
     a.rest = 'idle';
     a.play('idle', 1, 0.15);
     yield* this.wait(0.2);
@@ -739,7 +881,7 @@ export class Family {
     a.play('clap', 1, 0.1);
     her.play('clap', 1, 0.1);
     this.giggle();
-    for (let t = 0, n = 0; t < 1.7; t += this.dt) {
+    for (let t = 0, n = 0; t < 1.3; t += this.dt) {
       if (t >= n * 0.5 + 0.25) { n++; audio.pop(1.9, 0.12); }
       her.faceToward(a.object.position.x, a.object.position.z, this.dt, 10);
       a.faceToward(her.object.position.x, her.object.position.z, this.dt, 10);
@@ -753,23 +895,25 @@ export class Family {
     audio.sparkle(0.1);
     this.giggle();
     this.say(m, LINES.lilah.done, 1.8);
-    yield* this.until(() => !a.busy && !her.busy, 3);
+    yield* this.until(() => !a.busy, 2);   // her cheer may run on a moment after she has control again
     a.stop();
-    her.stop();
   }
 
   // ------------------------------------------------------------------ test hooks
   /** Each person: id, room, place, state, the clip, whether loaded, the screen box (column px) and the bubble. */
-  describe() {
+  describe(withBox = true) {
+    const hit = this.lastHit;
     const st = this.d.stage, cam = this.d.camera();
     const r1 = (n: number) => Math.round(n * 10) / 10;
     const r3 = (n: number) => Math.round(n * 1000) / 1000;
     const near = this.near();
     return this.members.map((m) => {
       const a = m.actor;
-      const base = { id: m.id, name: FAMILY_NAME[m.id], loaded: !!a, visible: !!a && a.object.visible && m.appear >= 1, can: m.can, button: near?.id === m.id };
+      const base = { id: m.id, hf: m.id === 'dad' ? this.hf : null, hit: hit?.id === m.id ? hit : null, name: FAMILY_NAME[m.id], loaded: !!a, visible: !!a && a.object.visible && m.appear >= 1, can: m.can, button: near?.id === m.id };
       if (!a) return { ...base, room: null, x: 0, y: 0, z: 0, yaw: 0, state: 'unloaded', clip: '', box: null, bubble: null };
-      const box = new THREE.Box3().setFromObject(a.object, true);
+      const box = new THREE.Box3();
+      if (withBox) box.setFromObject(a.object, true);
+      else box.set(new THREE.Vector3(), new THREE.Vector3());
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       const v = new THREE.Vector3();
       for (let i = 0; i < 8; i++) {
@@ -784,7 +928,7 @@ export class Family {
         x: r3(p.x), y: r3(p.y), z: r3(p.z), yaw: r3(a.yaw),
         state: this.run?.m === m ? 'action:' + this.run.label : m.state === 'greet' ? 'greeting' : m.id === 'lilah' ? m.phase : 'base',
         clip: a.current,
-        box: { x: r1(x0), y: r1(y0), w: r1(x1 - x0), h: r1(y1 - y0) },
+        box: withBox ? { x: r1(x0), y: r1(y0), w: r1(x1 - x0), h: r1(y1 - y0) } : null,
         bubble: m.bubble && !m.bubble.el.hidden ? m.bubble.text : null,
       };
     });

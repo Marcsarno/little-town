@@ -53,6 +53,7 @@ export class Person {
   kneelBow = 0;
   private beltMats: THREE.MeshStandardMaterial[] = [];
   private stripes: THREE.Object3D[] = [];
+  private stripeMat: THREE.MeshStandardMaterial | null = null;
   private bend: THREE.Object3D[] = [];
   private ext = new Map<string, THREE.Box3>();
 
@@ -102,6 +103,20 @@ export class Person {
 
   setStripes(n: number) {
     this.stripes.forEach((s, i) => (s.visible = i < n));
+  }
+
+  /**
+   * The stripes' colour. The gi model has white stripe bands on the belt itself (no black bar under them),
+   * so on a white belt they would not show: they take the belt's bar colour instead (dark; red on black).
+   */
+  setStripeColor(color: number) {
+    if (!this.stripeMat) {
+      const first = this.stripes.find((s) => (s as THREE.Mesh).isMesh) as THREE.Mesh | undefined;
+      if (!first) return;
+      this.stripeMat = (first.material as THREE.MeshStandardMaterial).clone();
+      for (const s of this.stripes) if ((s as THREE.Mesh).isMesh) (s as THREE.Mesh).material = this.stripeMat;
+    }
+    this.stripeMat.color.setHex(color);
   }
 
   /** Stand here now, facing yaw. */

@@ -17,6 +17,10 @@
 //    "Yellow belt!", 3 stars, the save has belt yellow with 0 stripes; three pictures
 // e: a whole class at 600x800 with real touches (the same layout checks, fewer pictures)
 // f: skipStep walks every step to the card; taps before the ring has closed far enough wait for the next tap
+// Every picture moment (with or without --shots) also checks that the camera sees the room at the play rect's four
+// corners (floor, wall, mat), never the empty space past the room's edges. The stripe / belt tie: both heads inside
+// the play rect and overlapping by under 15% of the smaller, Arianna 250 px+ tall; the hero shot after it: her belt
+// 40 px+ wide on screen.
 import fs from 'node:fs';
 import { launch, openGame, realErrors, serveDist } from '../lib.mjs';
 import { PHONE, WIDE, assertReachable, layout as colLayout, toClient } from '../layout.mjs';
@@ -39,7 +43,15 @@ const giExists = fs.existsSync(new URL('../../public/models/arianna_gi.glb', imp
 const srv = await serveDist({ art: true, dir: dist });
 const browser = await launch();
 let shotN = 0;
+/** Every picture moment: where the play rect's corners show no room. */
+const edgeLog = { checked: 0, misses: [] };
 const shot = async (page, name, wait = 0) => {
+  const e = await page.evaluate(() => (window.__dojo ? __dojo.edges() : null));
+  if (e) {
+    edgeLog.checked++;
+    const miss = e.filter((c) => !c.hit);
+    if (miss.length) edgeLog.misses.push(`${name}: ${miss.map((c) => `(${c.x.toFixed(0)},${c.y.toFixed(0)})`).join(' ')}`);
+  }
   if (!shots) return null;
   if (wait) await page.waitForTimeout(wait);   // CSS animations run on real time, not on manual ticks
   await page.evaluate(() => __lt.tick(0, true));
@@ -93,6 +105,36 @@ async function swipe(g, dir, len = 150) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: p.x, y: p.y, id: 1 }] });
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+/** The room-edge check for the pictures since the last call. */
+function edgeCheck(label) {
+  check(`${label} no shot shows past the room's floor and walls (${edgeLog.checked} shots checked, the play rect's four corners)`, edgeLog.checked > 0 && edgeLog.misses.length === 0, edgeLog.misses.slice(0, 4).join(' | '));
+  edgeLog.checked = 0;
+  edgeLog.misses = [];
+}
+
+/** Overlap of two boxes as a share of the smaller one. */
+const overlapShare = (a, b) => {
+  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return w > 0 && h > 0 ? (w * h) / Math.min(a.w * a.h, b.w * b.h) : 0;
+};
+
+/** At the knot: both faces show (heads inside the play rect, overlapping < 15%), she is 250 px+ tall. */
+async function tieCheck(page, label) {
+  const b = await page.evaluate(() => __dojo.boxes());
+  const share = b.herHead && b.coachHead ? overlapShare(b.herHead, b.coachHead) : 1;
+  check(`${label} at the knot both heads are in the play rect and overlap ${(share * 100).toFixed(0)}% (< 15%); she is ${b.ariannaPose.h.toFixed(0)} px tall (250+)`,
+    inside(b.herHead, b.playRect, 1) && inside(b.coachHead, b.playRect, 1) && share < 0.15 && b.ariannaPose.h >= 250,
+    `her head ${fmt(b.herHead)}, coach head ${fmt(b.coachHead)}, her ${fmt(b.ariannaPose)}`);
+}
+
+/** The hero shot: her belt (and stripes) 40 px+ wide on screen, her whole body in the play rect. */
+async function heroCheck(page, label, usingGi) {
+  const b = await page.evaluate(() => __dojo.boxes());
+  if (usingGi) check(`${label} the hero shot: her belt is ${b.herBelt ? b.herBelt.w.toFixed(0) : 0} px wide (40+) and she is inside the play rect (${b.ariannaPose.h.toFixed(0)} px tall)`,
+    b.herBelt && b.herBelt.w >= 40 && inside(b.ariannaPose, b.playRect, 1), `belt ${fmt(b.herBelt)}, her ${fmt(b.ariannaPose)}`);
+  else check(`${label} the hero shot: she is inside the play rect (no gi: the belt is in the top band)`, inside(b.ariannaPose, b.playRect, 1), fmt(b.ariannaPose));
 }
 
 const inside = (b, r, m = 0.5) => b && b.x >= r.x - m && b.y >= r.y - m && b.x + b.w <= r.x + r.w + m && b.y + b.h <= r.y + r.h + m;
@@ -172,10 +214,26 @@ async function playClass(g, label, { tag = '', pictures = true, wrongOnce = true
         pairShots++;
         await shot(page, `${tag}pair-mid-${pairShots}`);
       }
-      if (s.pairClip === 'belt_tie' && s.knotAt > 0 && !shotKeys.has('stripe')) {
-        shotKeys.add('stripe');
-        await shot(page, `${tag}stripe-tied`);
-      }
+    }
+    if (s.pairClip === 'belt_tie' && s.knotAt > 0 && !shotKeys.has('stripe')) {
+      shotKeys.add('stripe');
+      await tieCheck(page, label);
+      if (pictures) await shot(page, `${tag}stripe-tied`);
+    }
+    if (s.shot === 'hero' && !shotKeys.has('hero')) {
+      shotKeys.add('hero');
+      await tick(page, 1.0);   // the camera eases onto her
+      frames += 60;
+      await heroCheck(page, label, s.usingGi);
+      if (pictures) await shot(page, `${tag}stripe-hero`, 150);
+    }
+    if (s.shot === 'belt' && !shotKeys.has('belt')) {
+      shotKeys.add('belt');
+      await tick(page, 0.4);
+      frames += 24;
+      const b = await page.evaluate(() => __dojo.boxes());
+      if (s.usingGi) check(`${label} the belt close-up: the new stripe (dark on the white belt) is ${b.herStripes ? b.herStripes.w.toFixed(0) : 0} px wide (8+; the model's stripe is 3.5 cm), inside the play rect`, b.herStripes && b.herStripes.w >= 8 && inside(b.herStripes, b.playRect, 1), `stripes ${fmt(b.herStripes)}, belt ${fmt(b.herBelt)}`);
+      if (pictures) await shot(page, `${tag}stripe-closeup`, 150);
     }
     // a child's touches
     if (s.waiting === 'bow') {
@@ -269,6 +327,7 @@ if (only.includes('a')) {
   check('(a) the kids wear their own belts (Leo orange, Zoe and Sam yellow, Maya white), each a material of its own', belts.leo === 'ff8a2a' && belts.zoe === 'ffcf2e' && belts.sam === 'ffcf2e' && belts.maya === 'f7f4ee', JSON.stringify(belts));
   check('(a) the class opens with the bow in, everyone kneeling in seiza in the line', s.step === 'bow_in' && s.clips.her === 'seiza' && s.clips.coach === 'seiza', JSON.stringify(s.clips));
   await shot(page, 'arriving', 300);
+  edgeCheck('(a)');
   const bad = await checkUi(page, '(a) arriving');
   check('(a) arriving: UI inside the column, text sizes, her belt in the top band clear of the HUD pills', bad.length === 0, bad.join(' | '));
   let s2 = s;
@@ -286,6 +345,7 @@ if (only.includes('b')) {
   check('(b) a stripe was tied on at the knot and saved (1 stripe, 1 class, 2 stars), the top band shows it', s.knotAt > 0 && s.slice.stripes === 1 && s.slice.classes === 1 && s.slice.stars === 2 && s.beltShown.stripes === 1 && s.stripes === 1, JSON.stringify(s.slice));
   if (s.usingGi) check('(b) the stripe shows on her gi belt (stripe_1)', s.stripeShown === 1);
   await endCard(g, '(b) 390x844', s, { stars: 2, title: 'Stripe 1 of 4!' });
+  edgeCheck('(b) 390x844');
   const errs = errorsOf(g.log);
   check('(b) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await g.page.close();
@@ -322,40 +382,63 @@ if (only.includes('d')) {
   check('(d) setProgress({ stripes: 4 }) before the class gets going turns it into the graduation', s.graduation && s.steps.join() === 'bow_in,show,belt,bow_out' && s.stripes === 4, s.steps.join());
   for (let i = 0; i < 200 && !s.familyReady; i++) { await page.waitForTimeout(100); s = await step(page, 2); }
   check('(d) the family (mom, dad, Lilah, Djadju, Babcia) is loaded for it and sits on the bench', s.familyReady && s.family.length === 5, s.family.join());
-  let knotSeen = false, pics = 0, colourBefore = s.herBeltColor, colourAtKnot = null, beltAtKnot = null, hugged = false, famIn = true, seated = 0;
-  const lay = await colLayout(page);
+  const famBest = {};
+  let knotSeen = false, heroSeen = false, beltSeen = false, famShots = 0, colourBefore = s.herBeltColor, colourAtKnot = null, beltAtKnot = null, hugged = false, seated = 0, famSize = 0, lastShot = '';
   for (let i = 0; i < 60 * 300 && !s.ended; i++) {
     s = await step(page, 3);
     if (s.waiting === 'bow' || (s.beat && s.beat.toClose < 0.1)) await page.evaluate(() => __dojo.tap());
     if (s.arrow) await page.evaluate((d) => __dojo.swipe(d), s.arrow);
-    if (s.step === 'bow_in' && s.waiting === 'bow' && pics === 0) {
-      pics++;
-      const b = await page.evaluate(() => __dojo.boxes());
-      famIn = b.family.every((f) => inside(f, { x: 0, y: lay.playRect.y, w: lay.width, h: lay.thumbZone.y + lay.thumbZone.h - lay.playRect.y }, 2));
-      seated = await page.evaluate(() => __dojo.scene.family.filter((p) => /sit|seated/.test(p.actor.current)).length);
-      await tick(page, 1.5); // the camera glides in from the room view first
-      if (shots) await shot(page, 'grad-1-family-bench', 250);
+    if (s.shot === 'family' && lastShot !== 'family') {
+      famShots++;
+      await tick(page, 0.9);   // the camera eases onto the bench
+      if (famShots === 1) seated = await page.evaluate(() => __dojo.scene.family.filter((p) => /sit|seated/.test(p.actor.current)).length);
+      await shot(page, famShots === 1 ? 'grad-1-family-bench' : 'grad-4-family-cheers', 200);
     }
+    if (s.shot === 'family' && famShots === 1 && i % 4 === 0) {
+      // the pan along the bench: each of them seen with the face in the play rect, big enough to know
+      const b = await page.evaluate(() => __dojo.boxes());
+      for (const h of b.familyHeads) if (h.w > 0 && inside(h, b.playRect, 1)) famBest[h.id] = Math.max(famBest[h.id] ?? 0, h.w);
+    }
+    lastShot = s.shot;
     if (s.knotAt > 0 && !knotSeen) {
       knotSeen = true;
       colourAtKnot = s.herBeltColor;
       beltAtKnot = s.beltShown;
-      await tick(page, 0.6);
-      if (shots) await shot(page, 'grad-2-belt-tied');
+      await tieCheck(page, '(d) graduation');
+      await shot(page, 'grad-2-belt-tie');
+    }
+    if (s.shot === 'hero' && !heroSeen) {
+      heroSeen = true;
+      await tick(page, 1.0);
+      await heroCheck(page, '(d) graduation', s.usingGi);
+      await shot(page, 'grad-3-yellow-hero', 150);
+    }
+    if (s.shot === 'belt' && !beltSeen) {
+      beltSeen = true;
+      await tick(page, 0.4);
+      const b = await page.evaluate(() => __dojo.boxes());
+      if (s.usingGi) check(`(d) the belt close-up: the yellow belt is ${b.herBelt ? b.herBelt.w.toFixed(0) : 0} px wide (100+), inside the play rect`, b.herBelt && b.herBelt.w >= 100 && inside(b.herBelt, b.playRect, 1), fmt(b.herBelt));
+      await shot(page, 'grad-3b-belt-closeup', 150);
     }
     if (s.clips.her === 'hug' && !hugged) {
       hugged = true;
       await tick(page, 1.0);
-      if (shots) await shot(page, 'grad-3-hug');
+      const b = await page.evaluate(() => __dojo.boxes());
+      const mom = b.family.find((f) => f.id === 'mom');
+      check(`(d) the hug with Mom is close: Mom ${mom ? mom.h.toFixed(0) : 0} px tall (230+), Arianna ${b.ariannaPose.h.toFixed(0)} (180+), both inside the play rect`, mom && mom.h >= 230 && b.ariannaPose.h >= 180 && inside(b.ariannaPose, b.playRect, 1) && inside(mom, b.playRect, 1), `her ${fmt(b.ariannaPose)} mom ${fmt(mom)}`);
+      await shot(page, 'grad-5-hug');
     }
   }
-  check('(d) the family is on screen and seated on the bench at the bow-in', famIn && seated === 5, `in ${famIn}, seated ${seated}`);
+  famSize = Math.min(...['mom', 'dad', 'lilah', 'djadju', 'babcia'].map((id) => famBest[id] ?? 0));
+  check(`(d) the family shot pans along the bench: all five seated, each face seen in the play rect at ${famSize.toFixed(0)} px+ wide (30+)`, seated === 5 && famSize >= 30, `seated ${seated}, best head widths ${JSON.stringify(famBest)}`);
+  check('(d) the family is shown twice (at the bow-in, cheering after the belt)', famShots >= 2, `${famShots}`);
   check('(d) the graduation ran to the card (bow in, show, new belt, bow out)', s.ended && s.stepLog.join() === 'bow_in,show,belt,bow_out', s.stepLog.join());
   check(`(d) at the knot her belt turned yellow (${s.usingGi ? 'on her gi: ' + colourBefore + ' -> ' + colourAtKnot : 'in the top band: ' + JSON.stringify(beltAtKnot)})`,
     s.usingGi ? colourAtKnot === '#ffcf2e' && colourBefore !== colourAtKnot : beltAtKnot?.belt === 'yellow', '');
   check('(d) the yellow belt is saved: belt yellow, 0 stripes, graduations [yellow], 3 stars', s.slice.belt === 'yellow' && s.slice.stripes === 0 && s.slice.graduations.join() === 'yellow' && s.stars === 3, JSON.stringify(s.slice));
   check('(d) confetti, the family cheering and a hug with Mom', s.sounds.fanfare > 0 && s.sounds.family > 0 && hugged);
   await endCard(g, '(d) graduation', s, { stars: 3, title: 'Yellow belt!', tag: 'grad-' });
+  edgeCheck('(d) graduation');
   const errs = errorsOf(g.log);
   check('(d) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await page.close();
@@ -366,6 +449,7 @@ if (only.includes('e')) {
   const g = await open(WIDE);
   const s = await playClass(g, '(e) 600x800', { tag: 'wide-', pictures: !!shots, wrongOnce: false });
   await endCard(g, '(e) 600x800', s, { stars: 2, title: 'Stripe 1 of 4!', tag: 'wide-' });
+  edgeCheck('(e) 600x800');
   const errs = errorsOf(g.log);
   check('(e) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await g.page.close();

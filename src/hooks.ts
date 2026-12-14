@@ -122,7 +122,7 @@ export function installHooks(d: Deps) {
     /** Today's little jobs. */
     jobs: () => home().stations.snapshot(),
     /** The family at home: each person's id, room, place, state, clip, whether loaded, on-screen box and bubble. */
-    family: () => home().family?.describe() ?? [],
+    family: (box = true) => home().family?.describe(box) ?? [],
     /** Do the together-action (Hug, High five, Play) with one of them now; false if it cannot start. */
     familyDo: (id: string) => home().family?.act(id as FamilyId, true) ?? false,
     /** Measured heights of the characters (bounding box, current pose). */

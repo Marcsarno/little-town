@@ -47,7 +47,7 @@ export const ACTIONS: Record<FamilyId, { icon: string; label: string }> = {
   babcia: { icon: '\u{1F917}', label: 'Hug' },
 };
 
-/** A place to stand (or sit): x, z, yaw, and for a seat the height of the seat's top. */
+/** A place to stand (or sit): x, z, yaw, and for a seat (a beanbag) the height of its top, which is also the floor she stands on there. */
 export interface Spot { x: number; z: number; yaw: number; seat?: number }
 
 /**
@@ -62,14 +62,17 @@ export const SPOTS = {
   mom: { x: 7.5, z: -4.95, yaw: Math.PI },
   dad: { x: 1.58, z: -2.28, yaw: -0.72, seat: 0.45 } as Spot,
   lilah: [
-    { x: 0.05, z: 4.75, yaw: 0.35, seat: 0.3 },
+    { x: 0.05, z: 4.75, yaw: 0.35, seat: 0.37 },
     { x: 1.0, z: 4.2, yaw: 0 },
     { x: 1.85, z: 4.05, yaw: -0.2 },
-    { x: 2.45, z: 4.85, yaw: -0.35, seat: 0.3 },
+    { x: 2.45, z: 4.85, yaw: -0.35, seat: 0.37 },
   ] as Spot[],
   djadju: { x: -1.5, z: -4.4, yaw: 1.15 },
   babcia: { x: -0.5, z: -4.4, yaw: -1.15 },
 };
 
-/** Where Dad steps to when he stands up for the high five (metres out along the way his chair faces). */
-export const DAD_STEP_OUT = 0.8;
+/** Where Dad steps to when he stands up for the high five: open floor in front of his chair, clear of the sofa. */
+export const DAD_STEP_TO = { x: 1.15, z: -1.0 };
+
+/** How far down to her hand Dad bends for the high five: 1 = hands at one height (a deep bow), less looks softer. */
+export const DAD_BEND = 0.8;

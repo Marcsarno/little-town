@@ -54,11 +54,15 @@ const AUTO_SWIPE = 9;       // a drill move plays by itself after this
 const UP = new THREE.Vector3(0, 1, 0);
 const WEST = -Math.PI / 2, EAST = Math.PI / 2;
 
-/** Where everyone is in the warm-up (x, z): the class faces west, to the coach. */
+/**
+ * Where everyone is in the warm-up (x, z): the class faces west, to the coach, in two staggered rows laid
+ * across the warm-up camera (VIEWS.warm, from the south-west) so every face is seen three-quarter front:
+ * Arianna in the middle of the front row, Maya and Sam either side, Leo and Zoe behind the gaps.
+ */
 const WARM: Record<string, [number, number]> = {
-  arianna: [0.45, 1.3], maya: [1.25, 0.2], sam: [0.45, -0.9], leo: [2.05, -0.9], zoe: [1.25, -2.0],
+  arianna: [0.6, 0.6], maya: [0.04, 0.03], sam: [1.16, 1.17], leo: [1.15, -0.49], zoe: [1.7, 0.09],
 };
-const COACH_WARM: [number, number] = [-1.1, -0.1];
+const COACH_WARM: [number, number] = [-1.7, -0.9];
 /** The move of the day: the girls' spot (middle of the pair), the coach and Leo's spot, where the others sit. */
 const DRILL_AT: [number, number] = [0.35, 1.0];
 const DEMO_AT: [number, number] = [-0.4, -0.6];
@@ -68,19 +72,25 @@ const WATCH: Record<string, [number, number, number]> = {
 };
 /** The graduation: her place in front of the family bench (she faces east, the coach kneels east of her). */
 const GRAD_AT: [number, number] = [-3.9, 0.5];
-/** At a graduation the class lines up this much further west, near the family bench. */
-const GRAD_LINE_DX = -2.0;
-/** The family members the camera keeps in the picture next to her (the nearest seats). */
-const NEAR_FAMILY = ['dad', 'lilah', 'mom'];
+/** How much further apart than the clip's fit the coach kneels to tie the belt, so their heads stay apart on screen. */
+const TIE_WIDEN = 0.12;
+/** Pop words sit in a band this tall above the people (the camera keeps people below it). */
+const WORD_BAND = 46;
 const VIEWS: Record<string, View> = {
   line: { yaw: 1.0, pitch: 0.5, fov: 34 },
-  warm: { yaw: -0.22, pitch: 0.5, fov: 32 },
-  warmLow: { yaw: -0.18, pitch: 0.3, fov: 32 },
+  demo: { yaw: -0.22, pitch: 0.42, fov: 32 },
+  warm: { yaw: -0.8, pitch: 0.42, fov: 32 },
+  warmLow: { yaw: -0.8, pitch: 0.5, fov: 32 },
   pair: { yaw: 0.12, pitch: 0.32, fov: 32 },
   hug: { yaw: 0.62, pitch: 0.3, fov: 32 },
-  grad: { yaw: 0.12, pitch: 0.36, fov: 34 },
-  gradLine: { yaw: 1.25, pitch: 0.42, fov: 34 },
+  family: { yaw: 1.0, pitch: 0.24, fov: 40 },
 };
+
+/** A view of a person facing `yaw` from her front side, turned `off` radians away from straight on, on the room's open (south) side. */
+function viewOf(yaw: number, off: number, pitch: number, fov = 32): View {
+  const a = yaw + off, b = yaw - off;
+  return { yaw: Math.cos(a) >= Math.cos(b) ? a : b, pitch, fov };
+}
 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const smooth = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
@@ -117,7 +127,17 @@ export class DojoScene implements GameScene {
   private left = false;
   private awarded = false;
   private classNo = 1;
-  private framing: () => { boxes: THREE.Box3[]; view: View } = () => ({ boxes: [new THREE.Box3(new THREE.Vector3(-2, 0, -2), new THREE.Vector3(2, 1.5, 2))], view: VIEWS.line });
+  /** The name of the current camera shot (for the tests). */
+  private shot = 'line';
+  /** Extra pitch per shot found by the room clamp (see clampToRoom). */
+  private pitchBump = new Map<string, number>();
+  /** Extra field of view per shot, when the camera would have to stand behind a wall. */
+  private fovBump = new Map<string, number>();
+  private probe = new THREE.PerspectiveCamera(34, 390 / 844, 0.2, 80);
+  private edgeFrame = 0;
+  /** The next camera move is a cut, not a glide. */
+  private cutNext = false;
+  private framing: () => { boxes: THREE.Box3[]; view: View; margin?: number; noBand?: boolean } = () => ({ boxes: [new THREE.Box3(new THREE.Vector3(-2, 0, -2), new THREE.Vector3(2, 1.5, 2))], view: VIEWS.line });
   private slides: Slide[] = [];
   private thenSit = new Set<Person>();
   private timers: { at: number; fn: () => void }[] = [];
@@ -212,6 +232,7 @@ export class DojoScene implements GameScene {
     const s = this.slice;
     this.her.setBelt(beltColor(s.belt));
     this.her.setStripes(s.stripes);
+    this.her.setStripeColor(beltInfo(s.belt).bar);
     this.stripeShown = s.stripes;
     this.ui?.setBelt(s.belt, s.stripes);
   }
@@ -403,6 +424,7 @@ export class DojoScene implements GameScene {
     this.ui.button(null);
     this.ui.hint(null);
     this.ui.setMeter(null);
+    this.ui.clearWords();
   }
 
   /** The test hook's skip: end this step now and start the next. */
@@ -420,7 +442,7 @@ export class DojoScene implements GameScene {
   // ------------------------------------------------------------------ 1 bow in / 5 bow out: the line
   private lineSpots(): [Person, number, number, number][] {
     const order = ['leo', 'zoe', 'sam', 'maya'];
-    const dx = this.grad ? GRAD_LINE_DX : 0;
+    const dx = 0;
     const out: [Person, number, number, number][] = order.map((id, i) => {
       const s = this.room.spot('line_up_' + (i + 1));
       return [this.kid(id), s.pos.x + dx, s.pos.z, s.yaw];
@@ -439,13 +461,38 @@ export class DojoScene implements GameScene {
       p.play('seiza', 1, snap ? 0 : 0.5);
       p.actor.rest = 'seiza';
     }
-    this.framing = () => this.frameLine();
+    this.shoot('line', () => this.frameLine());
   }
 
   private frameLine() {
     const boxes = this.lineSpots().map(([p]) => this.boxOf(p, 'seiza'));
-    if (this.grad && this.familyReady) boxes.push(...this.family.map((p) => this.boxOf(p, 'idle')));
-    return { boxes, view: this.grad ? VIEWS.gradLine : VIEWS.line };
+    return { boxes, view: VIEWS.line };
+  }
+
+  /** Two of the family on the bench, from the mat side, close enough to see their faces. */
+  private frameFamily(ids: string[]) {
+    return { boxes: this.family.filter((p) => ids.includes(p.id)).map((p) => this.boxOf(p, 'idle')), view: VIEWS.family };
+  }
+
+  /** Show the family clapping (or cheering) on the bench for a moment. */
+  private *familyShot(kind: 'clap' | 'cheer', seconds: number, line: string): Co {
+    if (!this.familyReady) return;
+    const back = this.framing, backShot = this.shot;
+    // a pan along the bench, two at a time (a portrait screen is narrow: all five at once would be tiny)
+    const pairs = [['mom', 'lilah'], ['dad', 'babcia'], ['babcia', 'djadju']];
+    this.familyCheer(kind, seconds + 0.6);
+    this.say(line, seconds + 0.4);
+    for (const ids of pairs) {
+      this.shoot('family', () => this.frameFamily(ids));
+      yield* this.wait(seconds / pairs.length);
+    }
+    this.shoot(backShot, back);
+  }
+
+  private shoot(name: string, f: () => { boxes: THREE.Box3[]; view: View; margin?: number; noBand?: boolean }, cut = false) {
+    this.shot = name;
+    this.framing = f;
+    if (cut) this.cutNext = true;
   }
 
   private kneelAll(k: number) {
@@ -481,7 +528,9 @@ export class DojoScene implements GameScene {
     sfx.bell();
     if (this.grad) {
       yield* this.until(() => this.familyReady, 25);
-      this.familyCheer('clap', 2.5);
+      yield* this.wait(0.4);
+      while (this.ui.bannerShown) yield;   // the step banner would sit over the faces
+      yield* this.familyShot('clap', 3.6, 'Look! Your family came to watch!');
     }
     yield* this.wait(0.8);
     this.coach.play('talk', 1, 0.3);
@@ -500,7 +549,7 @@ export class DojoScene implements GameScene {
     for (const p of this.people()) p.play('idle', 1, 0.4);
     yield* this.gather(this.lineSpots());
     for (const [p] of this.lineSpots()) { p.play('seiza', 1, 0.5); p.actor.rest = 'seiza'; }
-    this.framing = () => this.frameLine();
+    this.shoot('line', () => this.frameLine());
     yield* this.wait(0.8);
     this.say('Bow to say thank you!', 3);
     yield* this.bowButton();
@@ -524,17 +573,26 @@ export class DojoScene implements GameScene {
     yield* this.wait(1.0);
   }
 
-  /** Coach Rafa kneels and ties (a stripe, or the new belt `to`) on her at `at`, she faces `yaw`. */
+  /**
+   * Coach Rafa kneels and ties (a stripe, or the new belt `to`) on her at `at`, she faces `yaw`. The camera
+   * is side-on from her front side so both faces show; after the knot he steps aside and the camera eases
+   * to a hero shot of her alone, front three-quarter, cheering with the belt.
+   */
   private *tieBelt(at: THREE.Vector3, yaw: number, to: string | null): Co {
     const her = this.her, coach = this.coach;
     const cYaw = yaw + Math.PI;
-    const off = packFit(coach.actor, 'belt_tie')?.offset ?? new THREE.Vector3(0, 0, 0.5);
+    const fitOff = packFit(coach.actor, 'belt_tie')?.offset ?? new THREE.Vector3(0, 0, 0.36);
+    const off = fitOff.clone().setLength(fitOff.length() + TIE_WIDEN);
     const cPos = at.clone().sub(rot(off, cYaw));
     yield* this.gather([[her, at.x, at.z, yaw], [coach, cPos.x, cPos.z, cYaw]], 6);
-    this.framing = () => this.frameTie(at, cPos, cYaw, yaw);
-    yield* this.wait(0.3);
+    this.shoot('tie', () => this.frameTie(at, cPos, cYaw, yaw));
+    yield* this.wait(0.5);
     her.place(at.x, at.z, yaw, her.pos.y);
-    coach.place(cPos.x, cPos.z, cYaw, coach.pos.y);
+    // he turns a little toward the camera so his face shows too (his hands stay at her belt)
+    const camYaw = this.tieView(yaw).yaw;
+    const turn = 0.35 * Math.sign(wrap(camYaw - cYaw));
+    coach.place(cPos.x, cPos.z, cYaw + turn, coach.pos.y);
+    coach.goalYaw = cYaw + turn;
     coach.play('belt_tie', 1, 0.3);
     her.play('belt_receive', 1, 0.3);
     this.pairClip = 'belt_tie';
@@ -549,22 +607,56 @@ export class DojoScene implements GameScene {
       this.familyCheer('cheer', 3);
     } else sfx.stripe();
     this.fx.burst(at.clone().add(new THREE.Vector3(0, 0.75, 0)), 0xfff2a8, 30);
-    const s = this.wordAt(at.clone().add(new THREE.Vector3(0, 1.3, 0)));
-    this.ui.popWord(to ? `${beltInfo(to).name} belt!` : `Stripe ${this.slice.stripes}!`, s.x, s.y, 'gold');
-    yield* this.wait(this.len('belt_tie') - knot);
+    this.popOver(to ? `${beltInfo(to).name} belt!` : `Stripe ${this.slice.stripes}!`, 'gold');
+    // the knot is done: he stands up and steps back out of the picture, she cheers alone
+    const done = Math.max(knot, this.ev('belt_tie', 'done', 2.55));
+    yield* this.wait(done - knot);
     this.pairClip = '';
     coach.play('idle', 1, 0.4);
+    const away = at.clone().add(rot(new THREE.Vector3(1.2, 0, 0.5), yaw));   // her left, out of the hero shot
+    this.slide(coach, away.x, away.z, cYaw, 0.8);
+    this.shoot('hero', () => this.frameHero(at, yaw));
+    const rest = this.len('belt_receive') - done;
+    yield* this.wait(Math.max(0.2, rest));
+    her.play('cheer', 1, 0.3);
+    yield* this.wait(1.4);
     her.play('idle', 1, 0.4);
+    coach.play('idle', 1, 0.4);
+    // a close look at the belt (the stripes are small): a cut in, then back out
+    yield* this.wait(0.3);
+    this.shoot('belt', () => this.frameBelt(yaw), true);
+    this.say(to ? `Look! A ${beltInfo(to).name.toLowerCase()} belt!` : `Look! Stripe number ${this.slice.stripes}!`, 1.8);
+    yield* this.wait(1.6);
+    this.shoot('hero', () => this.frameHero(at, yaw), true);
   }
 
+  /** Her belt close: the knot, the tails and the stripes on the bar. */
+  private frameBelt(yaw: number) {
+    // her upper body from a little above, belt to the top of her head, so her face stays in the picture
+    const b = this.partWorldBox(this.her, 'belt') ?? placeBox(this.her.extents('idle'), this.her.pos, yaw);
+    b.expandByVector(new THREE.Vector3(0.06, 0.04, 0.06));
+    b.max.y = Math.max(b.max.y, this.her.pos.y + this.her.height * 1.02);
+    return { boxes: [b], view: viewOf(yaw, 0.4, 0.62, 30), margin: 6, noBand: true };
+  }
+
+  /** The tie: both side-on from her front side, close (she is 250 px+ tall on a phone). */
   private frameTie(at: THREE.Vector3, cPos: THREE.Vector3, cYaw: number, yaw: number) {
-    const boxes = [placeBox(this.her.extents('belt_receive'), at, yaw), placeBox(this.coach.extents('belt_tie'), cPos, cYaw)];
-    if (this.grad && this.familyReady) boxes.push(...this.nearFamily().map((p) => this.boxOf(p, 'idle')));
-    return { boxes, view: VIEWS.grad };
+    // her standing box: the arms-up cheer of belt_receive comes after the knot, in the hero shot
+    const coach = placeBox(this.coach.extents('belt_tie'), cPos, cYaw);
+    coach.max.y = Math.min(coach.max.y, at.y + this.her.height * 1.08);   // he kneels: his standing start is not framed
+    const boxes = [placeBox(this.her.extents('idle'), at, yaw), coach];
+    return { boxes, view: this.tieView(yaw), margin: 4 };
   }
 
-  private nearFamily() {
-    return this.family.filter((p) => NEAR_FAMILY.includes(p.id));
+  /** Side-on to the tie, turned a little toward her front. */
+  private tieView(yaw: number) {
+    return viewOf(yaw, Math.PI / 2 - 0.22, 0.2, 44);
+  }
+
+  /** Her alone, front three-quarter, belt and stripes clear. */
+  private frameHero(at: THREE.Vector3, yaw: number) {
+    const b = placeBox(this.her.extents('belt_receive'), at, yaw).union(placeBox(this.her.extents('cheer'), at, yaw));
+    return { boxes: [b], view: viewOf(yaw, 0.55, 0.16, 44) };
   }
 
   /** Bank the class (once): a stripe, or the new belt at a graduation. */
@@ -577,6 +669,7 @@ export class DojoScene implements GameScene {
     else finishClass(this.slice, r);
     this.her.setBelt(beltColor(this.slice.belt));
     this.her.setStripes(this.slice.stripes);
+    this.her.setStripeColor(beltInfo(this.slice.belt).bar);
     this.stripeShown = this.slice.stripes;
     this.ui.setBelt(this.slice.belt, this.slice.stripes);
   }
@@ -596,18 +689,32 @@ export class DojoScene implements GameScene {
 
   private *warmup(moves: string[], reps: number): Co {
     this.say(LINES.warm + ' Stand up!', 2.4);
-    this.framing = () => this.frameWarm(WARMUPS[moves[0] as keyof typeof WARMUPS], true);
+    this.shoot('warm-demo', () => this.frameWarm(WARMUPS[moves[0] as keyof typeof WARMUPS], true));
     yield* this.toWarmSpots();
     for (let i = 0; i < moves.length; i++) yield* this.warmMove(WARMUPS[moves[i] as keyof typeof WARMUPS], reps, i);
     for (const p of [...this.warmKids(), this.coach]) p.play('jj_stance', 1, 0.5);
     yield* this.wait(0.6);
   }
 
+  /**
+   * The warm-up: while the coach shows a move, the coach and the front row side-on (VIEWS.demo); for the
+   * reps the whole class from the front-left (VIEWS.warm), each kid at their spot, so the group fills the
+   * play rect and the ring sits below them in the thumb zone.
+   */
   private frameWarm(m: WarmMove | null, coach: boolean) {
     const clip = m?.clip ?? 'jj_stance';
-    const boxes = [this.her, this.maya].map((p) => this.boxOf(p, clip, m?.turn ? 'idle' : undefined));
-    if (coach) boxes.push(this.boxOf(this.coach, clip));
-    return { boxes, view: m?.id === 'shrimp' || m?.id === 'bridge' ? VIEWS.warmLow : VIEWS.warm };
+    if (coach) {
+      const boxes = [this.her, this.maya].map((p) => this.boxOf(p, clip, m?.turn ? 'idle' : undefined));
+      boxes.push(this.boxOf(this.coach, clip));
+      return { boxes, view: VIEWS.demo };
+    }
+    const boxes = this.warmKids().map((p) => {
+      const at = new THREE.Vector3(WARM[p.id][0], 0.04, WARM[p.id][1]);
+      const b = placeBox(p.extents('jj_stance'), at, WEST);
+      if (m) b.union(placeBox(p.extents(clip), at, WEST));
+      return b;
+    });
+    return { boxes, view: m?.lying ? VIEWS.warmLow : VIEWS.warm };
   }
 
   /** Hold the first frame of the move (a ready pose); a lying move that just ended starts again at once. */
@@ -640,7 +747,7 @@ export class DojoScene implements GameScene {
     this.move = m.id;
     this.ui.setStrip(m.icon, m.name, this.steps.length, this.stepI);
     // the coach shows it
-    this.framing = () => this.frameWarm(m, true);
+    this.shoot('warm-demo', () => this.frameWarm(m, true));
     this.say(`${index === 0 ? '' : 'Next: '}${m.name}! ${m.show}`, 3.2);
     this.coach.play(m.clip, 0, 0.4);
     for (const k of kids) k.play('jj_stance', 1, 0.3);
@@ -663,7 +770,7 @@ export class DojoScene implements GameScene {
       }
       this.ready(k, m);
     }
-    this.framing = () => this.frameWarm(m, false);
+    this.shoot('warm', () => this.frameWarm(m, false));
     yield* this.wait(0.6);
     for (let rep = 0; rep < reps; rep++) {
       let misses = 0;
@@ -730,7 +837,7 @@ export class DojoScene implements GameScene {
 
   private hintBeat() {
     const b = this.ui.boxes().beat;
-    if (b) this.ui.hint({ x: b.x + b.w * 0.62, y: b.y + b.h * 0.5 }, 'tap');
+    if (b) this.ui.hint({ x: b.x + b.w + 10, y: b.y + b.h * 0.62 }, 'tap');   // beside the label, not on it
   }
 
   /** Thumps on the mat at the clip's slap / top events. */
@@ -768,7 +875,7 @@ export class DojoScene implements GameScene {
   private *pairRep(a: Person, b: Person, d: Drill, at: [number, number], yaw: number, input: boolean, frame = true): Co {
     const s = this.pairSpots(a, b, d, at, yaw);
     const ca = d.clip + '_a', cb = d.clip + '_b';
-    if (frame) this.framing = () => this.framePair(a, b, d, s);
+    if (frame) this.shoot('pair', () => this.framePair(a, b, d, s));
     yield* this.gather([[a, s.pa.x, s.pa.z, s.ya], [b, s.pb.x, s.pb.z, s.yb]], 6);
     a.play(ca, 0, 0.35);
     b.play(cb, 0, 0.35);
@@ -884,7 +991,7 @@ export class DojoScene implements GameScene {
       this.say(`${LINES.drill} ${d.name}!`, 2.4);
       const leo = this.kid(DEMO_KID);
       const s = this.pairSpots(this.coach, leo, d, DEMO_AT, EAST);
-      this.framing = () => this.framePair(this.coach, leo, d, s);
+      this.shoot('pair-demo', () => this.framePair(this.coach, leo, d, s));
       // Arianna and Maya watch from the side, the others sit down at the back
       this.her.go(WATCH.arianna[0], WATCH.arianna[1], WATCH.arianna[2]);
       this.maya.go(WATCH.maya[0], WATCH.maya[1], WATCH.maya[2]);
@@ -971,7 +1078,7 @@ export class DojoScene implements GameScene {
   // ------------------------------------------------------------------ 6 graduation
   private *show(): Co {
     this.say(LINES.gradShow, 2.4);
-    this.framing = () => this.frameWarm(null, false);
+    this.shoot('warm', () => this.frameWarm(null, false));
     yield* this.toWarmSpots();
     const m = warmupsFor(this.classNo - 1)[0];
     yield* this.warmMove(WARMUPS[m], 3, 0);
@@ -989,9 +1096,9 @@ export class DojoScene implements GameScene {
     yield* this.sitWatch();
     this.maya.go(WATCH.maya[0] - 1.2, WATCH.maya[1] - 1.4, WATCH.maya[2] - 0.4);
     yield* this.tieBelt(at, EAST, to);
-    this.familyCheer('cheer', 3);
+    this.coach.go(WATCH.coach[0], WATCH.coach[1], WATCH.coach[2]);
     for (const k of this.kids.values()) k.play('clap', 1, 0.4);
-    yield* this.wait(1.0);
+    yield* this.familyShot('cheer', 3.0, 'Everyone is cheering for you!');
     // a hug: Mom comes over
     const mom = this.family.find((p) => p.id === 'mom');
     if (mom) {
@@ -1005,7 +1112,7 @@ export class DojoScene implements GameScene {
       yield* this.wait(0.5);
       mom.object.position.y = 0;
       yield* this.gather([[mom, mPos.x, mPos.z, hugYaw + Math.PI], [this.her, at.x, at.z, hugYaw]], 6);
-      this.framing = () => ({ boxes: [this.boxOf(this.her, 'hug'), this.boxOf(mom, 'hug'), ...this.nearFamily().filter((p) => p !== mom).map((p) => this.boxOf(p, 'idle'))], view: VIEWS.grad });
+      this.shoot('hug', () => ({ boxes: [this.boxOf(this.her, 'hug'), this.boxOf(mom, 'hug')], view: viewOf(hugYaw, Math.PI / 2 - 0.35, 0.18, 44) }));
       mom.play('hug', 1, 0.3);
       this.her.play('hug', 1, 0.3);
       yield* this.wait(this.len('hug'));
@@ -1045,7 +1152,7 @@ export class DojoScene implements GameScene {
     this.waitSince = this.time;
     for (const p of this.people()) if (p.actor.current !== 'seiza') p.play('idle', 1, 0.4);
     this.her.play('cheer', 1, 0.3);
-    this.framing = () => ({ boxes: [this.boxOf(this.her, 'idle'), this.boxOf(this.coach, 'idle')], view: VIEWS.pair });
+    this.shoot('end', () => ({ boxes: [this.boxOf(this.her, 'idle'), this.boxOf(this.coach, 'idle')], view: VIEWS.pair }));
     setTimeout(() => {
       if (this.left) return;
       sfx.star(3);
@@ -1117,25 +1224,65 @@ export class DojoScene implements GameScene {
     else if (this.waitKind === 'beat') this.hintBeat();
   }
 
-  /** The play rect less the strip and the coach's bubble at its top. */
+  /** Where the strip, the meter and the coach's bubble end (column px). */
+  private uiTop() {
+    const pr = this.ctx.stage.playRect();
+    return pr.y + 104 + (this.ui?.meterShown ? 48 : 0);
+  }
+
+  /** The play rect less the strip, the bubble and the pop-word band at its top. */
   private sceneRect() {
     const pr = this.ctx.stage.playRect();
-    const top = this.ended ? 0 : 104;
-    return { x: pr.x, y: pr.y + top, w: pr.w, h: pr.h - top };
+    if (this.ended) return { ...pr };
+    const top = this.uiTop() + WORD_BAND;
+    return { x: pr.x, y: top, w: pr.w, h: pr.y + pr.h - top };
   }
 
   private updateCamera(dt: number, snap: boolean) {
+    if (this.cutNext) { snap = true; this.cutNext = false; }
     const st = this.ctx.stage;
     const f = this.framing();
     let rect = this.sceneRect();
+    if (f.noBand && !this.ended) rect = { ...rect, y: rect.y - WORD_BAND, h: rect.h + WORD_BAND };
     if (this.ended) {
       const b = this.ui.boxes();
       if (b.endCard && b.back) rect = { x: 0, y: b.endCard.y + b.endCard.h + 6, w: st.width, h: b.back.y - 12 - (b.endCard.y + b.endCard.h + 6) };
     }
     this.camera.aspect = st.width / st.height;
-    const shot = fit(f.boxes, f.view, st.width, st.height, rect, 12);
+    const bump = this.pitchBump.get(this.shot) ?? 0, wide = this.fovBump.get(this.shot) ?? 0;
+    const view = bump || wide ? { ...f.view, pitch: f.view.pitch + bump, fov: f.view.fov + wide } : f.view;
+    const shot = fit(f.boxes, view, st.width, st.height, rect, f.margin ?? 12);
+    if (snap || ++this.edgeFrame % 8 === 0) this.clampToRoom(shot);
     this.glide.set(shot, snap);
     if (!snap) this.glide.update(dt, 3.2);
+  }
+
+  /**
+   * The clamp that keeps the room's edges out of the picture: if a top corner of the play rect would see past
+   * the walls, this shot looks down a little more (a bottom corner past the floor: a little less), a step at a
+   * time, remembered for the shot.
+   */
+  private clampToRoom(shot: { pos: THREE.Vector3; quat: THREE.Quaternion; fov: number }) {
+    const cam = this.probe;
+    cam.aspect = this.camera.aspect;
+    cam.fov = shot.fov;
+    cam.position.copy(shot.pos);
+    cam.quaternion.copy(shot.quat);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld(true);
+    // the camera must not stand behind a wall (above the walls or south of the cut-away south wall is fine)
+    if (this.behindWall(shot.pos)) {
+      this.fovBump.set(this.shot, Math.min(26, (this.fovBump.get(this.shot) ?? 0) + 2));
+      return;
+    }
+    const e = this.edges(cam);
+    const bump = this.pitchBump.get(this.shot) ?? 0;
+    if (!e[0].hit || !e[1].hit) this.pitchBump.set(this.shot, Math.min(0.2, bump + 0.02));
+    else if (!e[2].hit || !e[3].hit) this.pitchBump.set(this.shot, Math.max(-0.2, bump - 0.02));
+  }
+
+  private behindWall(p: THREE.Vector3) {
+    return p.y < 3.0 && (Math.abs(p.x) > 6.85 || p.z < -4.85);
   }
 
   // ------------------------------------------------------------------ boxes
@@ -1146,11 +1293,16 @@ export class DojoScene implements GameScene {
     return b;
   }
 
-  /** A screen point for a pop word: kept below the strip and the bubble, inside the column. */
+  /** A screen point for a pop word: in the band above the people (below the bubble), over `p` sideways. */
   private wordAt(p: THREE.Vector3) {
-    const st = this.ctx.stage, pr = st.playRect();
     const s = this.screen(p);
-    return { x: Math.max(90, Math.min(st.width - 90, s.x)), y: Math.max(pr.y + 130, Math.min(pr.y + pr.h - 30, s.y)) };
+    return { x: s.x, y: this.uiTop() + WORD_BAND / 2 };
+  }
+
+  /** A pop word above her. */
+  private popOver(text: string, kind = '') {
+    const s = this.wordAt(this.her.pos.clone().add(new THREE.Vector3(0, this.her.height, 0)));
+    this.ui.popWord(text, s.x, s.y, kind);
   }
 
   private screen(p: THREE.Vector3) {
@@ -1194,6 +1346,81 @@ export class DojoScene implements GameScene {
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
 
+  /**
+   * The screen box of part of a person: 'head' (vertices skinned mostly to the head bone) or 'belt'
+   * (the meshes drawn with the belt or stripe material). Null when there is no such part.
+   */
+  /** The world box of her belt (and stripe) meshes as posed now. */
+  private partWorldBox(p: Person, part: 'belt'): THREE.Box3 | null {
+    p.object.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    const v = new THREE.Vector3();
+    p.object.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (!m.isSkinnedMesh || !m.visible) return;
+      const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.Material;
+      if (!mat.name.startsWith(part)) return;
+      const pos = m.geometry.getAttribute('position');
+      for (let j = 0; j < pos.count; j += 2) {
+        v.fromBufferAttribute(pos, j);
+        m.applyBoneTransform(j, v);
+        box.expandByPoint(v.applyMatrix4(m.matrixWorld));
+      }
+    });
+    return box.isEmpty() ? null : box;
+  }
+
+  private partBox(p: Person, part: 'head' | 'belt' | 'stripe'): Box | null {
+    p.object.updateMatrixWorld(true);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const v = new THREE.Vector3();
+    p.object.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (!m.isSkinnedMesh || !m.visible) return;
+      const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.Material;
+      let head = -1;
+      if (part === 'belt') { if (!/^belt/.test(mat.name)) return; }
+      else if (part === 'stripe') { if (mat.name !== 'belt_stripe') return; }
+      else {
+        head = m.skeleton.bones.findIndex((b) => b.name === 'head');
+        if (head < 0) return;
+      }
+      const pos = m.geometry.getAttribute('position');
+      const si = m.geometry.getAttribute('skinIndex'), sw = m.geometry.getAttribute('skinWeight');
+      const step = part === 'head' ? 3 : 1;
+      for (let j = 0; j < pos.count; j += step) {
+        if (head >= 0) {
+          let w = 0;
+          for (let k = 0; k < 4; k++) if (si.getComponent(j, k) === head) w += sw.getComponent(j, k);
+          if (w < 0.5) continue;
+        }
+        v.fromBufferAttribute(pos, j);
+        m.applyBoneTransform(j, v);
+        v.applyMatrix4(m.matrixWorld);
+        const s = this.screen(v);
+        x0 = Math.min(x0, s.x); y0 = Math.min(y0, s.y); x1 = Math.max(x1, s.x); y1 = Math.max(y1, s.y);
+      }
+    });
+    return Number.isFinite(x0) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+  }
+
+  /**
+   * What the camera sees at the play rect's four corners (2 px in): the room (floor, wall, mat...) or
+   * nothing (the empty space past the room's edges).
+   */
+  private edges(camera: THREE.PerspectiveCamera = this.camera) {
+    const st = this.ctx.stage, pr = st.playRect();
+    camera.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster();
+    const corners = [[pr.x + 2, pr.y + 2], [pr.x + pr.w - 2, pr.y + 2], [pr.x + 2, pr.y + pr.h - 2], [pr.x + pr.w - 2, pr.y + pr.h - 2]];
+    const shown = (o: THREE.Object3D | null): boolean => !o || (o.visible && shown(o.parent));
+    return corners.map(([x, y]) => {
+      ray.setFromCamera(new THREE.Vector2((x / st.width) * 2 - 1, 1 - (y / st.height) * 2), camera);
+      const hit = ray.intersectObject(this.room.root, true).find((h) => shown(h.object));
+      return { x, y, hit: hit ? hit.object.name || hit.object.parent?.name || 'room' : null };
+    }).concat(camera === this.camera && this.behindWall(camera.position) ? [{ x: -1, y: -1, hit: null }] : []);
+  }
+
   // ------------------------------------------------------------------ state + hooks
   snapshot() {
     const s = this.slice;
@@ -1233,6 +1460,7 @@ export class DojoScene implements GameScene {
       ended: this.ended,
       left: this.left,
       knotAt: this.knotAt,
+      shot: this.shot,
       hint: this.ui?.hintShown ?? false,
       say: this.ui?.sayText ?? '',
       sounds: { ...played },
@@ -1274,8 +1502,14 @@ export class DojoScene implements GameScene {
           family: self.family.map((p) => ({ id: p.id, ...self.poseBox(p) })),
           buttons: self.ui.buttons(), arrow: ui.arrow ?? null, beat: ui.beat ?? null, ui, fonts: self.ui.fonts(),
           playRect: self.ctx.stage.playRect(), thumbZone: self.ctx.stage.thumbZone(), sceneRect: self.sceneRect(),
+          herHead: self.partBox(self.her, 'head'), coachHead: self.partBox(self.coach, 'head'),
+          herBelt: self.partBox(self.her, 'belt'), herStripes: self.partBox(self.her, 'stripe'),
+          familyHeads: self.family.map((p) => ({ id: p.id, ...(self.partBox(p, 'head') ?? { x: 0, y: 0, w: 0, h: 0 }) })),
         };
       },
+      /** The room at the play rect's corners (null = empty space past the room). */
+      edges: () => self.edges(),
+      pitchBump: () => Object.fromEntries(self.pitchBump),
       /** A tap without a finger (the beat, the Bow button). */
       tap() {
         if (self.waitKind === 'bow') self.button('bow');

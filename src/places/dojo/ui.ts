@@ -132,6 +132,10 @@ export class DojoUi {
     this.bannerT = seconds;
   }
 
+  get meterShown() {
+    return !this.meter.hidden;
+  }
+
   get bannerShown() {
     return !this.banner.hidden;
   }
@@ -149,7 +153,7 @@ export class DojoUi {
   beatRing(icon: string | null, d = 1.6) {
     this.beat.hidden = icon === null;
     if (icon === null) return;
-    (this.beat.querySelector('.emo') as HTMLElement).textContent = icon;
+    (this.beat.querySelector('.emo') as HTMLElement).innerHTML = icon;
     this.ringT = 0;
     this.ringD = d;
     this.beat.classList.remove('hit', 'slow');
@@ -199,15 +203,22 @@ export class DojoUi {
   }
 
   // ------------------------------------------------------------------ words that pop
+  clearWords() {
+    this.root.querySelectorAll('.pl-dojo-word').forEach((e) => e.remove());
+  }
+
+  /** A solid, outlined word centred at (x, y), wrapped and kept inside the column. */
   popWord(text: string, x: number, y: number, kind = '') {
     this.root.querySelectorAll('.pl-dojo-word').forEach((e) => e.remove());
     const w = document.createElement('div');
     w.className = 'pl-dojo-word ' + kind;
     w.textContent = text;
-    w.style.left = x + 'px';
     w.style.top = y + 'px';
     this.root.appendChild(w);
-    setTimeout(() => w.remove(), 1000);
+    const W = this.root.clientWidth || window.innerWidth;
+    const half = w.offsetWidth / 2;
+    w.style.left = Math.max(12 + half, Math.min(W - 12 - half, x)) + 'px';
+    setTimeout(() => w.remove(), 1500);
   }
 
   // ------------------------------------------------------------------ the end card

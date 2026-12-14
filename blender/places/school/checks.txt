@@ -1,0 +1,67 @@
+== required names (spec + added anchors)
+  OK   102 names, missing: -
+  OK   poke = 1 on cubby_bag_0, cubby_bag_1, cubby_bag_2, cubby_bag_3, cubby_bag_4, cubby_bag_5, cubby_bag_6, cubby_bag_7, cubby_bag_8, pet, pet_cage, bell, globe, apple, ball
+== every anchor inside its room
+  OK   42 empties, outside: -
+== stand points: >= 0.30 m clear of every collider and reachable (0.25 m person)
+  OK   room classroom  flood from its door: 17511 of 17518 free cells reached
+  OK   room playground flood from its door: 97128 of 97128 free cells reached
+  OK   teacher_spot         ( -2.30, -3.10) clear 0.90 classroom
+  OK   desk_arianna_stand   (  1.60, -0.45) clear 0.45 classroom
+  OK   playground_spawn     ( 30.00,  5.50) clear 1.68 playground
+  OK   jump_spot            ( 30.00, -1.50) clear 4.83 playground
+  OK   rope_end_l           ( 28.20, -1.50) clear 4.09 playground
+  OK   rope_end_r           ( 31.80, -1.50) clear 3.69 playground
+  OK   slide_bottom         ( 24.00, -2.60) clear 0.40 playground
+  OK   kick_spot            ( 36.80, -0.00) clear 1.78 playground
+  OK   monkey_start         ( 33.90,  3.90) clear 0.33 playground
+  OK   monkey_end           ( 37.10,  3.90) clear 0.33 playground
+  OK   sand_spot            ( 37.00,  5.60) clear 0.40 playground
+  OK   reading_spot         (  3.30, -2.50) clear 0.80 classroom
+  OK   pet_spot             (  4.30, -1.55) clear 0.60 classroom
+  OK   cubby_spot           ( -4.00,  1.50) clear 0.55 classroom
+  OK   hop_1                ( 25.00,  4.28) clear 2.75 playground
+  OK   hop_2                ( 25.00,  3.83) clear 3.20 playground
+  OK   hop_3                ( 25.00,  3.38) clear 3.65 playground
+  OK   hop_4                ( 24.77,  2.92) clear 3.95 playground
+  OK   hop_5                ( 25.23,  2.92) clear 4.11 playground
+  OK   hop_6                ( 25.00,  2.47) clear 4.13 playground
+  OK   hop_7                ( 24.77,  2.03) clear 3.90 playground
+  OK   hop_8                ( 25.23,  2.03) clear 4.35 playground
+  OK   hop_9                ( 25.00,  1.58) clear 4.13 playground
+  OK   hop_10               ( 25.00,  1.12) clear 4.13 playground
+  OK   spawn:door           (  3.50,  3.40) clear 0.77 classroom
+== seats: each chair is inside its own desk + chair collider, nothing else covers it
+  OK   seat_0_0       at (-2.40, -0.45): 1 collider(s)
+  OK   seat_0_1       at (-0.80, -0.45): 1 collider(s)
+  OK   seat_0_3       at (2.40, -0.45): 1 collider(s)
+  OK   seat_1_0       at (-2.40, 0.95): 1 collider(s)
+  OK   seat_1_1       at (-0.80, 0.95): 1 collider(s)
+  OK   seat_1_2       at (0.80, 0.95): 1 collider(s)
+  OK   seat_1_3       at (2.40, 0.95): 1 collider(s)
+  OK   seat_2_0       at (-2.40, 2.35): 1 collider(s)
+  OK   seat_2_1       at (-0.80, 2.35): 1 collider(s)
+  OK   seat_2_2       at (0.80, 2.35): 1 collider(s)
+  OK   seat_2_3       at (2.40, 2.35): 1 collider(s)
+  OK   desk_arianna   at (0.80, -0.45): 1 collider(s)
+== desks do not overlap each other or anything else; the aisle to her desk is clear
+  OK   12 desk + chair colliders (0.7 x 0.95)
+  OK   overlapping pairs: -
+  OK   aisle x 1.15-2.05 from z -0.9 to the door has no collider
+== bubble-game area [22, -3, 38, 3] has no collider
+  OK   colliders inside: -
+== board, clock, swings, door
+  OK   board: 1 quad, material board_face, uv [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)]
+  OK   board centre (0.000, 1.450, -3.900) size 3.20 x 1.40, faces +Z
+  OK   clock and both hands have their origin at (0, 2.35, -3.9)
+  OK   bell origin at its top (3.5, 2.3, 3.85)
+  OK   swing_seat_0 pivot at (35.4, 2.0, -4.5)
+  OK   swing_seat_1 pivot at (36.6, 2.0, -4.5)
+  OK   door_leaf hinge at x 3.025
+  OK   door empty at (3.5, 0, 4.0) facing +Z
+== the exported GLB (re-imported)
+  OK   every required name survives export, missing: -
+  OK   size 3379192 bytes (< 4 MB)
+  OK   board after import: 4 vertices, 2 triangle(s) (one quad), material board_face, 6 uv corners
+  88 meshes, 94 draw calls, 108280 triangles, materials ['board_face', 'glow_green', 'glow_red', 'glow_warm', 'vc']
+ALL CHECKS PASS

@@ -46,6 +46,8 @@ export async function loadRoom(): Promise<Room> {
       m.material = new THREE.MeshStandardMaterial({ color: 0xc9dbe8, roughness: 0.12, metalness: 0.35, vertexColors: false });
     }
   });
+  root.add(upperWalls());
+  root.updateMatrixWorld(true);
   const spots = new Map<string, Spot>();
   const spot = (name: string): Spot => {
     let s = spots.get(name);
@@ -65,6 +67,36 @@ export async function loadRoom(): Promise<Room> {
     bell: root.getObjectByName('bell') ?? null,
     flags: ['flag_0', 'flag_1'].map((n) => root.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o),
   };
+}
+
+/**
+ * The walls carried on up above the model's 2.8 m (north, west, east), one-sided and facing into the room:
+ * a camera inside never sees past the top of a wall, and a camera outside (the dollhouse views from the
+ * south-east) looks straight through their backs as before. docs/places/dojo.md asks the model for taller walls.
+ */
+function upperWalls(): THREE.Object3D {
+  const g = new THREE.Group();
+  g.name = 'upper_walls';
+  const mat = new THREE.MeshStandardMaterial({ color: 0xf1dcc2, roughness: 0.95, side: THREE.FrontSide });
+  const trim = new THREE.MeshStandardMaterial({ color: 0xe3c29c, roughness: 0.9, side: THREE.FrontSide });
+  const H0 = 2.8, H1 = 9;
+  const panel = (name: string, w: number, x: number, z: number, ry: number) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, H1 - H0), mat);
+    m.position.set(x, (H0 + H1) / 2, z);
+    m.rotation.y = ry;
+    m.name = name;
+    g.add(m);
+    const t = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.12), trim);
+    t.position.set(x, H0 + 0.06, z);
+    t.rotation.y = ry;
+    t.position.addScaledVector(new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)), 0.005);
+    t.name = name + '_trim';
+    g.add(t);
+  };
+  panel('wall_up_north', 14.4, 0, -5.0, 0);
+  panel('wall_up_west', 10.4, -7.0, 0, Math.PI / 2);
+  panel('wall_up_east', 10.4, 7.0, 0, -Math.PI / 2);
+  return g;
 }
 
 /** The spec's room from boxes: floor, walls, the blue and yellow mat, the bench, the belt rack. */

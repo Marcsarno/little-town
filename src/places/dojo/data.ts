@@ -45,12 +45,31 @@ export interface WarmMove {
   turn: boolean;
 }
 
+/** A small drawn pictogram of a move (side view, a stick child on the mat): the same look for every move. */
+const pic = (body: string, marks = '') =>
+  `<svg class="pic" viewBox="0 0 48 48" aria-hidden="true"><path d="M2 44 H46" stroke="#d9a066" stroke-width="3" stroke-linecap="round"/>` +
+  `<g fill="none" stroke="#4a2f3c" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">${body}</g>` +
+  (marks ? `<g fill="none" stroke="#ff5c8d" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">${marks}</g>` : '') + `</svg>`;
+const head = (x: number, y: number, r = 5) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#4a2f3c" stroke="none"/>`;
+export const MOVE_ICONS: Record<WarmId, string> = {
+  // rocked back, legs up, the arm slaps the mat
+  breakfall: pic(`${head(10, 27)}<path d="M26 38 L16 32 M16 32 L6 42 M26 38 L34 27 L42 31"/>`, `<path d="M2 37 L5 40 M8 35 L9 39"/>`),
+  // curled into a ball, an arrow over the top
+  roll: pic(`<circle cx="23" cy="33" r="9"/>${head(30, 29, 4.5)}`, `<path d="M8 22 A17 17 0 0 1 38 15 M38 15 L37 7 M38 15 L30 16"/>`),
+  // on the back, hips push away
+  shrimp: pic(`${head(8, 37)}<path d="M13 39 Q21 31 28 36 L36 29 L42 38"/>`, `<path d="M22 22 H36 M32 18 L36 22 L32 26"/>`),
+  // shoulders down, hips high
+  bridge: pic(`${head(8, 39, 4.5)}<path d="M13 41 Q17 25 26 26 L34 31 L36 42"/>`, `<path d="M24 19 V6 M19 11 L24 6 L29 11"/>`),
+  // a hand on the mat, getting up
+  standup: pic(`${head(28, 10)}<path d="M28 15 L26 28 M27 18 L15 41 M26 28 L34 34 L35 42 M26 28 L21 36 L27 42"/>`, `<path d="M42 31 V15 M37 20 L42 15 L47 20"/>`),
+};
+
 export const WARMUPS: Record<WarmId, WarmMove> = {
-  breakfall: { id: 'breakfall', clip: 'breakfall_back', name: 'Break-fall', icon: '🛬', show: 'Sit back, hands slap the mat!', praise: ['Big slap!', 'Soft landing!', 'Nice break-fall!'], lying: false, turn: false },
-  roll: { id: 'roll', clip: 'roll_forward', name: 'Forward roll', icon: '🔄', show: 'Tuck your chin and roll!', praise: ['Round like a ball!', 'Nice roll!', 'Wheee!'], lying: false, turn: true },
-  shrimp: { id: 'shrimp', clip: 'shrimp', name: 'Shrimp', icon: '🦐', show: 'Push your hips away!', praise: ['Nice shrimp!', 'Wiggle wiggle!', 'Super shrimp!'], lying: true, turn: false },
-  bridge: { id: 'bridge', clip: 'bridge', name: 'Bridge', icon: '🌉', show: 'Hips up high!', praise: ['Big bridge!', 'So high!', 'Strong hips!'], lying: true, turn: false },
-  standup: { id: 'standup', clip: 'technical_standup', name: 'Stand-up', icon: '🧍', show: 'Post your hand, stand up!', praise: ['Up you go!', 'Great stand-up!', 'Nice and safe!'], lying: false, turn: false },
+  breakfall: { id: 'breakfall', clip: 'breakfall_back', name: 'Break-fall', icon: MOVE_ICONS.breakfall, show: 'Sit back, hands slap the mat!', praise: ['Big slap!', 'Soft landing!', 'Nice break-fall!'], lying: false, turn: false },
+  roll: { id: 'roll', clip: 'roll_forward', name: 'Forward roll', icon: MOVE_ICONS.roll, show: 'Tuck your chin and roll!', praise: ['Round like a ball!', 'Nice roll!', 'Wheee!'], lying: false, turn: true },
+  shrimp: { id: 'shrimp', clip: 'shrimp', name: 'Shrimp', icon: MOVE_ICONS.shrimp, show: 'Push your hips away!', praise: ['Nice shrimp!', 'Wiggle wiggle!', 'Super shrimp!'], lying: true, turn: false },
+  bridge: { id: 'bridge', clip: 'bridge', name: 'Bridge', icon: MOVE_ICONS.bridge, show: 'Hips up high!', praise: ['Big bridge!', 'So high!', 'Strong hips!'], lying: true, turn: false },
+  standup: { id: 'standup', clip: 'technical_standup', name: 'Stand-up', icon: MOVE_ICONS.standup, show: 'Post your hand, stand up!', praise: ['Up you go!', 'Great stand-up!', 'Nice and safe!'], lying: false, turn: false },
 };
 /** The order she meets them across the game. */
 export const WARM_ORDER: WarmId[] = ['breakfall', 'roll', 'shrimp', 'bridge', 'standup'];

@@ -94,7 +94,10 @@ and belt badge, `data.ts` moves/lines/cast, `progress.ts` the save). Test:
 2. **Warm-up**: three moves picked by class number from break-fall, forward roll, shrimp,
    bridge, technical stand-up; coach shows each once, then 4 reps: a ring closes on a big
    round button, tap near the close for Perfect!/Good! A miss: the coach counts again with
-   a slower ring; after two misses the rep plays anyway.
+   a slower ring; after two misses the rep plays anyway. Each move has a small drawn
+   pictogram (`MOVE_ICONS` in `data.ts`) on the strip and the button. The class stands in
+   two staggered rows (Arianna in the middle of the front row) seen from the front-left,
+   so faces read three-quarter front; the coach's demo is seen side-on.
 3. **Move of the day** with Maya: grip-and-pull (swipe down), sweep (swipe sideways),
    escape (swipe up), cycling by class. Coach shows it with Leo, then 3 reps alternating
    who does `_a`; a wrong swipe makes the arrow bigger ("This way!"), none for 9 s plays it.
@@ -102,17 +105,29 @@ and belt badge, `data.ts` moves/lines/cast, `progress.ts` the save). Test:
 4. **Friendly roll**: Arianna and Maya take turns with the three drill moves; each swipe
    fills a shared teamwork meter (6 moves), then they bow to each other. No winner.
 5. **Bow out + stripe**: seiza line, bow, the coach ties a stripe on her belt (`belt_tie` /
-   `belt_receive`, the stripe appears at `knot`), card "Stripe n of 4!", +2 stars, one
-   button back to town.
+   `belt_receive`, the stripe appears at `knot`). The tie is shot side-on from her front
+   side, close (she is 250 px+ tall; the coach kneels 0.12 m further off than the clip's
+   fit so their heads stay apart). After the knot (`done`) he steps aside and the camera
+   eases to a hero shot of her alone, front three-quarter, cheering with the belt, then cuts
+   to a close look at her belt ("Look! Stripe number n!"). Then the card "Stripe n of 4!",
+   +2 stars, one button back to town.
 
 After 4 stripes the next class is the **graduation**: steps 2-4 become a short show (one
-warm-up move, one drill demo), the class lines up further west near the bench, the family
-(Djadju, Babcia, Dad, Lilah, Mom; loaded only then) sits on `bench_seat_0..4` clapping and
-cheering; the coach ties the new belt (her belt and the top-band badge turn yellow at
-`knot`), confetti, a hug with Mom, card "Yellow belt!", +3 stars. Then stripes start again
-toward orange and on through the belts.
+warm-up move, one drill demo). The family (Djadju, Babcia, Dad, Lilah, Mom; loaded only
+then) sits on `bench_seat_0..4`. It is told in close shots: the family clapping on the bench
+(at the bow-in), the tie in front of the bench (same rule as the stripe), the belt turning
+yellow at `knot` in the hero shot (confetti, the family behind her), the family cheering,
+then a close hug with Mom; card "Yellow belt!", +3 stars. Then stripes start again toward
+orange and on through the belts.
 
-Arianna wears `arianna_gi` (its `belt` material is recoloured, `stripe_1..4` shown); without
+Camera rules: every shot is fitted to the people's boxes inside the play rect, below the
+strip, the bubble and a 46 px band where the pop words go (solid, outlined, wrapped in the
+column). A clamp per shot tilts the camera down (or up) when a corner of the play rect would
+see past the room's walls or floor, and widens the lens when the camera would have to stand
+behind a wall; the test checks the four corners at every picture.
+
+Arianna wears `arianna_gi` (its `belt` material is recoloured, `stripe_1..4` shown and painted
+the belt's bar colour); without
 that model she trains in her everyday `arianna` and the belt shows only in the top band.
 
 Save slice `dojo`: classes, stripes, belt, bestStreak, graduations, stars. Test hook
@@ -121,10 +136,15 @@ Save slice `dojo`: classes, stripes, belt, bestStreak, graduations, stars. Test 
 ### What `dojo.glb` should gain or change
 - `bench_dog` is at z 3.0 in the model, the spec says 3.5 (Baxter is not used yet).
 - Named empties for the class so the code needs no hard-coded spots: `warm_0..4` (the
-  warm-up grid, now x 0.45..2.05, z -2..1.3, facing west), `coach_warm` (-1.1, 0.04, -0.1,
+  warm-up rows, now x 0.04..1.7, z -0.5..1.2, facing west), `coach_warm` (-1.7, 0.04, -0.9,
   facing east), `drill_spot` (0.35, 0.04, 1.0), `demo_spot` (-0.4, 0.04, -0.6),
   `watch_0..5` (the kids' sitting spots along the north edge), and `grad_spot`
   (-3.9, 0.04, 0.5, facing east) where the belt is tied in front of the bench.
-- A `grad_line_0..5` row about 2 m west of `line_up_*` (x -4.5..-0.5) so the bench and the
-  line fit one picture, or move the bench 1 m closer to the mat.
+- Taller walls on the north, east and west sides would let
+  the low close shots look up a little without the room clamp tilting them down.
+- `arianna_gi` (not this room, but it matters here): the stripes are white bands 3.5 cm
+  wide on the belt itself, with no black rank bar under them, so on her white belt they
+  cannot show; the game paints them the belt's bar colour (dark). A black bar about 12 cm
+  long on her left belt end with the four stripes on it, each about 2 cm apart, would read
+  on a phone (they are about 9 px wide in the close-up now).
 - Not used by the game yet: belt-rack glow, `door_leaf`, `photo_spot`, `poke` props.

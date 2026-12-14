@@ -244,21 +244,37 @@
 @keyframes pl-dojo-swipe-down { 0% { transform: translateY(-70px); opacity: 0; } 20% { opacity: 1; } 80% { transform: translateY(40px); opacity: 1; } 100% { opacity: 0; } }
 @keyframes pl-dojo-swipe-right { 0% { transform: translateX(-70px); opacity: 0; } 20% { opacity: 1; } 80% { transform: translateX(70px); opacity: 1; } 100% { opacity: 0; } }
 
-/* words that pop */
+/* words that pop: solid colour, a thick plum outline, wrapped inside the column, in the band above the people */
 .pl-dojo-word {
   position: absolute;
+  max-width: calc(100% - 24px);
   transform: translate(-50%, -50%);
   font-size: 34px;
+  line-height: 1.05;
   font-weight: 900;
-  color: #ff4f86;
-  white-space: nowrap;
-  -webkit-text-stroke: 1.5px #fff;
-  text-shadow: 0 3px 0 #fff, 0 0 8px rgba(255, 255, 255, 0.9), 0 6px 10px rgba(74, 47, 60, 0.35);
-  animation: pl-dojo-word 1s ease-out both;
+  text-align: center;
+  color: #ff5c8d;
+  white-space: normal;
+  overflow-wrap: break-word;
+  -webkit-text-stroke: 8px #5b2a48;
+  paint-order: stroke fill;
+  text-shadow: 0 4px 0 #5b2a48;
+  pointer-events: none;
+  animation: pl-dojo-word 1.5s ease-out both;
 }
-.pl-dojo-word.good { font-size: 30px; color: #2c8aa6; }
-.pl-dojo-word.gold { font-size: 38px; color: #f0a400; }
-@keyframes pl-dojo-word { 0% { transform: translate(-50%, -30%) scale(0.5); opacity: 0; } 20% { transform: translate(-50%, -60%) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -160%) scale(1); opacity: 0; } }
+.pl-dojo-word.good { color: #46c3e6; }
+.pl-dojo-word.gold { font-size: 38px; color: #ffd23f; }
+@keyframes pl-dojo-word {
+  0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+  14% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+  24% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  82% { transform: translate(-50%, -62%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -80%) scale(1); opacity: 0; }
+}
+
+/* the drawn move pictograms */
+.pl-dojo .pic { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: middle; }
+.pl-dojo-beat .emo .pic { width: 52px; height: 52px; }
 
 /* the end card */
 .pl-dojo-end { position: absolute; inset: 0; }

@@ -431,7 +431,7 @@ export class HomeScene implements GameScene {
     hud.setStation2(second);
 
     this.frameCamera();
-    this.follow.update(dt, this.player.pos);
+    this.follow.update(dt, this.family?.focus() ?? this.player.pos);   // a hug or high five: between the two of them
     if (!this.topRect) {
       const p = this.player.pos;
       const targets = [{ p: new THREE.Vector3(p.x, 0.3, p.z), keep: 0.1 }, { p: new THREE.Vector3(p.x, 0.6, p.z), keep: 0.1 }, { p: new THREE.Vector3(p.x, 1.05, p.z), keep: 0.1 }];
