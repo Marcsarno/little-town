@@ -215,6 +215,7 @@ export class RecessUi {
     this.setMarks([]);
     this.bubble.hidden = true;
     this.bubbleT = 0;
+    this.root.querySelectorAll('.pl-school-word').forEach((e) => e.remove());   // a pop word never outlives recess (the end card follows)
   }
 
   /** Boxes (column px) of what shows, for the tests. */

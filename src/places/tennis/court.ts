@@ -338,6 +338,6 @@ export async function loadClub(ballColor: number): Promise<Club> {
     targets.set(t.id, o);
   });
   const board = (root.getObjectByName('scoreboard_face') as THREE.Mesh) ?? null;
-  if (board) board.material = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  if (board) board.material = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });   // the scene paints it (scoreboard.ts)
   return { root, layout, real: true, net: root.getObjectByName('net') ?? null, targets, board };
 }

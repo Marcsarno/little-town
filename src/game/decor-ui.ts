@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { audio } from '../core/audio';
 import { save, writeSave } from '../core/save';
+import { totalStars } from './stars';
 import { chosen, isOpen, type DecorChoice, type DecorSlot, type RoomDecor } from './decor';
 import { fitShot, type Rect } from './stations/frame';
 import { Panel, panelTop, restart, swatch, tapOn, type RoomView, type Spot, type ViewDeps } from './wardrobe-ui';
@@ -16,7 +17,7 @@ function roomRect(d: ViewDeps, at: { x: number; z: number }) {
 }
 
 /** Choices that opened since the decorate view was last open. */
-export const newDecor = (slots: DecorSlot[], seen = save.decor.seen, stars = save.stars) =>
+export const newDecor = (slots: DecorSlot[], seen = save.decor.seen, stars = totalStars()) =>
   slots.flatMap((s) => s.choices.filter((c) => c.stars > seen && c.stars <= stars).map((c) => c.id + '@' + s.id));
 
 export class DecorView implements RoomView {
@@ -79,7 +80,7 @@ export class DecorView implements RoomView {
     panel.row(1).appendChild(label);
     this.fill();
     // what was new is seen now (the "New!" tags stay up until she leaves)
-    save.decor.seen = Math.max(save.decor.seen, save.stars);
+    save.decor.seen = Math.max(save.decor.seen, totalStars());
     writeSave();
     audio.sparkle(0.08);
   }
@@ -111,7 +112,7 @@ export class DecorView implements RoomView {
     const p = this.panel!;
     if (!isOpen(c)) {
       restart(b, 'wiggle');
-      const n = c.stars - save.stars;
+      const n = c.stars - totalStars();
       p.say(n === 1 ? '1 more star!' : `${n} more stars!`);
       audio.pop(0.7);
       return;

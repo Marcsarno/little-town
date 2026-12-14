@@ -342,7 +342,7 @@ export class SchoolScene implements GameScene {
     if (this.stage !== 'end' || this.phase !== 'done') return;
     this.stage = 'left';
     writeSave();
-    this.ctx.leave({ stars: this.stars, next: 'home' });
+    this.ctx.leave({ stars: this.stars, next: 'town' });
   }
 
   /** A right answer: a small seated cheer (her hand goes up) and sparkles. */

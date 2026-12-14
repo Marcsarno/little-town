@@ -108,7 +108,7 @@ around the origin and the playground 30 m to the east.
 exists it is used instead, board texture not wired). Six tappable questions: reading, math, reading, math, a short
 story, math (`lesson.ts`), picked from the bank so she does not see a question twice until all are used. Wrong tap:
 the button goes grey and a hint shows, she tries again; right tap: green button, the reason, "Next". No timer.
-Stars 1-3 (nearly all right first time = 3). `leave({ stars, next: 'home' })`. Save slice `places.school`:
+Stars 1-3 (nearly all right first time = 3). `leave({ stars, next: 'town' })` (back in the town at the school parking spot; the evening starts only when she drives home). Save slice `places.school`:
 `lessons`, `stars`, `seen` (ids, last 400), `levelR`, `levelM` (1-3, up after 3 of 3 first-try, down after 0-1).
 Only text-only choice questions are used (reading skills and math skills with plain numbers or words).
 Files: `index.ts`, `scene.ts` (flow, camera, Arianna on `sit`, `cheer` on right answers), `classroom.ts` (room),

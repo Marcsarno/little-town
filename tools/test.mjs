@@ -10,7 +10,7 @@ import { PHONE, SIDEWAYS, WIDE, assertReachable, layout, toClient } from './layo
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const only = opt('--only', 'a,b,c,d,e,f,g,m,p,h,i,j,k,l,n,w').split(',');
+const only = opt('--only', 'a,b,c,d,e,f,g,m,p,h,i,j,k,l,n,w,x').split(',');
 const shots = opt('--shots', null);   // a folder: (n) saves its pictures there
 const R = 0.25;            // walker radius
 const TOL = 0.02;          // allowed overlap (m)
@@ -637,8 +637,8 @@ if (only.includes('l')) {
       }
       const apart = main.y + main.h <= two.y + 1 || two.x + two.w <= main.x + 1 || main.x + main.w <= two.x + 1;
       if (!apart) problems.push('the two buttons overlap');
-      // the station button bottom right: the lowest of the two and right-aligned (the other may pulse a little)
-      if (two.y + two.h < main.y + main.h - 2 || two.x + two.w < main.x + main.w - 10) problems.push('the station button is not at the bottom right');
+      // the station button bottom right: the lowest of the two and right-aligned (the other pulses up to 1.06x: about 8 px past its right edge, so the slack is 18 px)
+      if (two.y + two.h < main.y + main.h - 2 || two.x + two.w < main.x + main.w - 18) problems.push('the station button is not at the bottom right');
     } else problems.push('a button is missing');
     return { problems, boxes: { main, two } };
   };
@@ -1326,6 +1326,20 @@ if (only.includes('w')) {
       const n = want - stars;
       if (v.look.head === locked.id) problems.push(`${locked.id} went on while locked`);
       if (v.said !== (n === 1 ? '1 more star!' : `${n} more stars!`)) problems.push(`it said ${JSON.stringify(v.said)}, wanted ${n} more stars`);
+      // she can see what she is saving up for: the picture of a locked item is at least 65 % opaque and has its star number on top
+      const lk = await page.evaluate(() => {
+        const out = [];
+        for (const b of document.querySelectorAll('#game .wr-sw.locked')) {
+          const pic = b.querySelector('.wr-pic'), badge = b.querySelector('.wr-lock');
+          out.push({ opacity: Number(getComputedStyle(pic).opacity), badge: badge ? badge.textContent.trim() : null });
+        }
+        return out;
+      });
+      if (!lk.length) problems.push('no locked swatch in the DOM');
+      for (const x of lk) {
+        if (x.opacity < 0.65) problems.push(`a locked picture is washed out (opacity ${x.opacity})`);
+        if (!x.badge || !/\d/.test(x.badge)) problems.push('a locked swatch has no star number');
+      }
       await play(page, 0.15);
       await pic(page, 'w-locked');
     }
@@ -1448,6 +1462,29 @@ if (only.includes('w')) {
   const errs = realErrors(log).filter((e) => !/GL Driver|GPU stall/.test(e) && !e.includes('[art]'));
   check('(w) no console errors in the wardrobe and decorate views', !errs.length, errs.slice(0, 3).join(' | '));
   await page.close();
+}
+
+if (only.includes('x')) {
+  // Gumdrop never sits in front of a station's target: for every elf spot (every elf day is one spot) in a station's room within 2.2 m of its work,
+  // that station is run with real touches and every step's target must be in plain view and tappable
+  // (the elf steps out of the picture for a close-up, like the family; the tree on day 2 had the elf's body over step 6)
+  const probe = await fresh('nosave=1');
+  const spots = await probe.page.evaluate(() => __lt.house().elfSpots.map((e) => ({ id: e.id, room: e.room, x: e.pos[0], z: e.pos[2] })));
+  const stations = await probe.page.evaluate(() => __lt.stations().map((s) => ({ id: s.id, room: s.room, x: s.focus[0], z: s.focus[2] })));
+  await probe.page.close();
+  const near = [];
+  for (const sp of spots) for (const stn of stations) if (sp.room === stn.room && Math.hypot(sp.x - stn.x, sp.z - stn.z) < 2.2) near.push([sp.id, stn.id]);
+  check('(x) there are elf spots near stations to test (tree, tidy, piano, ...)', near.length >= 3 && near.some(([, id]) => id === 'tree'), near.map((n) => n.join('@')).join(', '));
+  for (const [spot, id] of near) {
+    const { page, log } = await fresh(`nosave=1&day=2&elf=${spot}`);
+    const here = await st(page);
+    const r = await fingerRun(page, id, 'phone');
+    check(`(x) elf at ${spot}, station ${id}: every step's target is in plain view and tappable`, here.elf.spot === spot && !r.problems.length && r.ended,
+      `${r.steps} steps, ${r.gestures} gestures${r.problems.length ? ' | ' + r.problems.slice(0, 4).join(' | ') : ''}`);
+    const errs = realErrors(log).filter((e) => !/GL Driver|GPU stall/.test(e) && !e.includes('[art]'));
+    if (errs.length) check(`(x) elf at ${spot}, station ${id}: no console errors`, false, errs.slice(0, 3).join(' | '));
+    await page.close();
+  }
 }
 
 await browser.close();

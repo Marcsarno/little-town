@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { audio } from '../../core/audio';
 import type { Capture, Input } from '../../core/input';
 import { save, writeSave } from '../../core/save';
+import { totalStars } from '../stars';
 import type { Stage } from '../../core/stage';
 import { clock, damp } from '../../core/tween';
 import type { HandKind, Hud } from '../../ui/hud';
@@ -591,7 +592,7 @@ export class StationSystem {
   }
 
   /** Counters in the HUD (stars are added a moment later, when the flying star lands). */
-  refreshCounts = () => this.d.hud.setCounts({ stars: save.stars, squishies: save.squishies, day: save.day });
+  refreshCounts = () => this.d.hud.setCounts({ stars: totalStars(), squishies: save.squishies, day: save.day });
 
   refreshJobs() {
     this.d.hud.setJobs(this.jobs.map((id) => {

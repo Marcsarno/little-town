@@ -28,6 +28,7 @@ import { finishLesson, loadProgress, stickerFor, type TennisSave } from './progr
 import { CLEAN_EARLY, CLEAN_LATE, EASY_WIDEN, LATE_MAX, MISSED, PRAISE, SOFT_EARLY, SOFT_LATE, classifySwipe, timingOf, type Swipe, type Timing } from './shots';
 import { played, sfx } from './sfx';
 import { moveRacket } from './strokes';
+import { Scoreboard } from './scoreboard';
 import { Targets, type TargetId } from './targets';
 import { TennisUi } from './ui';
 
@@ -90,6 +91,8 @@ export class TennisScene implements GameScene {
   private usingCoachModel = false;
   private coachModel = 'dad';
   private slice!: TennisSave;
+  private board: Scoreboard | null = null;
+  private boardTitle = '';   // the step's name on the scoreboard (the volleys half of step 3 renames it)
   private herRing!: THREE.Mesh;
   private landRing!: THREE.Mesh;
   private serveBox!: THREE.Mesh;
@@ -158,6 +161,7 @@ export class TennisScene implements GameScene {
     this.coachModel = coach.modelId;
     if (!club.real) modelStatus.tennis_court = 'placeholder';
     this.scene.add(club.root);
+    if (club.board) this.board = new Scoreboard(club.board);
     this.scene.background = new THREE.Color(0xbfe6ff);
     this.scene.fog = new THREE.Fog(0xbfe6ff, 40, 90);
     this.light = new Daylight(this.scene, 12);
@@ -226,6 +230,7 @@ export class TennisScene implements GameScene {
   }
 
   dispose() {
+    this.board?.dispose();
     this.ui.dispose();
     this.fx.dispose();
     this.light.sun.shadow.map?.dispose();
@@ -343,6 +348,7 @@ export class TennisScene implements GameScene {
     this.pending = null;
     this.ball.hide();
     const d = this.def;
+    this.boardTitle = d.title;
     this.targets.show(d.id === 'targets');
     this.serveBox.visible = d.id === 'serve';
     if (d.id === 'rally') { this.score = [0, 0]; this.ui.setScore(d.title, 0, 0); }
@@ -831,12 +837,24 @@ export class TennisScene implements GameScene {
     this.ctx.leave({ stars: this.take, next: 'town' });
   }
 
+  /** The words on the scoreboard: the step and its count, the score in the game, "Great lesson!" at the end (painted only when they change). */
+  private updateBoard() {
+    const b = this.board;
+    if (!b) return;
+    const d = this.def;
+    if (this.phase === 'end' || this.phase === 'left') b.set(['Great lesson!']);
+    else if (!d) b.set(['Tennis!']);
+    else if (d.id === 'rally') b.set([`Arianna ${this.score[0]} - ${this.score[1]} Coach Theo`]);
+    else b.set([this.boardTitle || d.title, `${Math.min(this.fed, d.balls)}/${d.balls}`]);
+  }
+
   // ------------------------------------------------------------------ per frame
   update(dt: number) {
     this.time += dt;
     this.phaseT += dt;
     this.bpT += dt;
     const d = this.def;
+    this.updateBoard();
 
     if (this.phase === 'intro') {
       const facing = Math.abs(Math.atan2(Math.sin(this.her.actor.yaw - HER_YAW), Math.cos(this.her.actor.yaw - HER_YAW))) < 0.25;
@@ -961,6 +979,7 @@ export class TennisScene implements GameScene {
           this.herBy = this.time + 1.2;
           this.say('Now come to the net! Volleys!', 2.4);
           this.ui.setTitle('Volleys', '🙌');
+          this.boardTitle = 'Volleys';
           this.bpT = -0.8;
           break;
         }
@@ -1305,6 +1324,7 @@ export class TennisScene implements GameScene {
       targetsHit: this.targetsHit,
       servesIn: this.servesIn,
       score: [...this.score],
+      board: this.board ? { lines: [...this.board.lines], paints: this.board.paints } : null,
       usingCoachModel: this.usingCoachModel,
       coachModel: this.coachModel,
       packHer: this.her.pack,

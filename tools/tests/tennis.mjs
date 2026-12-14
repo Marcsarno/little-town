@@ -125,6 +125,7 @@ async function playLesson(g, label, { tag = '', pictures = true } = {}) {
   const bad = [];
   const stepsSeen = [];
   const oovAt = [];
+  const boardTexts = new Set(), boardShots = {};
   let sawSlap = false, flying = 0, outOfView = 0, swipes = 0, frames = 0, swingShots = 0, lastBall = -1, words = 0;
   const size = { coach: Infinity, hoop: Infinity, cans: Infinity, herOut: 0, at: {} };
   const hud0 = await page.evaluate(() => Number(document.querySelector('.hud [data-c="stars"] span')?.textContent ?? NaN));
@@ -152,6 +153,7 @@ async function playLesson(g, label, { tag = '', pictures = true } = {}) {
       bad.push(...(await checkUi(page, `${label} ${s.stepId}`)));
       if (pictures) await shot(page, `${tag}step${s.step}-${s.stepId}`, 300);
     }
+    if (s.board) { boardTexts.add(s.board.lines.join(' ')); if (pictures && !boardShots.targets && s.stepId === 'targets' && s.ballsLeft <= 5) { boardShots.targets = true; await shot(page, `${tag}scoreboard-targets`, 200); } if (pictures && !boardShots.game && s.stepId === 'rally' && s.score[0] >= 2 && s.score[1] >= 1) { boardShots.game = true; await shot(page, `${tag}scoreboard-game`, 200); } }
     if (s.ended) break;
     if (pictures && s.phase === 'highfive' && s.sounds.slap && !sawSlap) { sawSlap = true; await shot(page, `${tag}high-five`); }
     if (s.phase !== 'play' || s.swinging) continue;
@@ -179,6 +181,14 @@ async function playLesson(g, label, { tag = '', pictures = true } = {}) {
       swingShots++;
     }
   }
+  // the scoreboard behind the far fence is painted: the step and its count, the score of the game, "Great lesson!" at the end
+  const still0 = await step(page, 3);
+  const still = await step(page, 120);   // two seconds of the same words: the canvas is not painted again
+  const bt = [...boardTexts];
+  const nTargets = bt.filter((t) => /^Targets \d\/\d$/.test(t)).length;
+  check(`${label} the scoreboard shows the step and its count, the game score and "Great lesson!" (${bt.length} texts, painted ${still.board?.paints}x)`,
+    !!s.board && /^Warm-up 0\/8$/.test(bt[0] ?? '') && nTargets >= 3 && bt.some((t) => /^Arianna \d - \d Coach Theo$/.test(t)) && bt.some((t) => t === `Arianna ${s.score[0]} - ${s.score[1]} Coach Theo`) && still.board.lines.join(' ') === 'Great lesson!' && still.board.paints >= bt.length && still.board.paints === still0.board.paints && still.board.paints < frames / 6,
+    `texts: ${bt.join(' | ')}; now ${JSON.stringify(still.board)}`);
   check(`${label} the lesson finished with real swipes (${swipes} swipes, ${(frames / 60).toFixed(0)} s of game time)`, s.ended && s.finished, `phase ${s.phase}, step ${s.stepId}`);
   check(`${label} every step was reached and completed in order`, JSON.stringify(stepsSeen) === JSON.stringify(['warmup', 'targets', 'backhand', 'serve', 'rally']) && s.steps.map((x) => x.id).join() === 'warmup,targets,backhand,serve,rally', `seen ${stepsSeen.join()}, done ${s.steps.map((x) => x.id).join()}`);
   check(`${label} she hit balls in every step (clean ${s.clean} of ${s.hits}; targets ${s.targetsHit}, serves in ${s.servesIn}, game ${s.score.join('-')})`, s.steps.every((x) => x.hits > 0) && s.targetsHit >= 2 && s.servesIn >= 3 && s.score.includes(5), JSON.stringify(s.steps));

@@ -2,6 +2,7 @@
 // her star total reaches its number (stars are never spent), what she wears now, and what is new
 // since she last opened the wardrobe. The view is src/game/wardrobe-ui.ts; wearing is src/game/look.ts.
 import { save, writeSave } from '../core/save';
+import { totalStars } from './stars';
 import { OUTFITS, wardrobeKit, type Look } from './look';
 
 export type Tab = 'outfit' | 'head' | 'extra';
@@ -27,7 +28,7 @@ export async function catalogue(): Promise<Choice[]> {
   return out;
 }
 
-export const isOpen = (c: { stars: number }, stars = save.stars) => stars >= c.stars;
+export const isOpen = (c: { stars: number }, stars = totalStars()) => stars >= c.stars;
 
 /** The id worn on a tab now. */
 export const wornOn = (tab: Tab) => (tab === 'outfit' ? save.look.outfit : tab === 'head' ? save.look.head : save.look.extra);
@@ -43,10 +44,10 @@ export function choose(c: Choice): Look | null {
 }
 
 /** Choices that opened since the last visit (stars above the total she had then). */
-export const newSince = (list: Choice[], seen: number, stars = save.stars) => list.filter((c) => c.stars > seen && c.stars <= stars).map((c) => c.id + '@' + c.tab);
+export const newSince = (list: Choice[], seen: number, stars = totalStars()) => list.filter((c) => c.stars > seen && c.stars <= stars).map((c) => c.id + '@' + c.tab);
 
 /** Remember the star total at this visit: what is open now is no longer new next time. */
 export function markSeen() {
-  save.look.seen = save.stars;
+  save.look.seen = totalStars();
   writeSave();
 }

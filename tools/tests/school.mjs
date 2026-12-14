@@ -235,7 +235,7 @@ async function playLesson(g, label, { wrongAt = 1, saveShots = false, shotTag = 
   const before = await page.evaluate(() => (window.__placeLeft ?? []).length);
   await tap(page, '[data-act="done"]');
   const left = await page.evaluate(() => window.__placeLeft ?? []);
-  check(`${label} Done leaves once with 1..3 stars and next 'home'`, before === 0 && left.length === 1 && left[0].stars >= 1 && left[0].stars <= 3 && left[0].next === 'home', JSON.stringify(left));
+  check(`${label} Done leaves once with 1..3 stars and next 'town'`, before === 0 && left.length === 1 && left[0].stars >= 1 && left[0].stars <= 3 && left[0].next === 'town', JSON.stringify(left));
   return { seenIds, sceneAgain: await waitSwitch(page) };
 }
 
@@ -463,6 +463,7 @@ async function toyLayout(page, label) {
   return bad;
 }
 async function pressToy(g, id, label) {
+  await g.page.waitForTimeout(450);   // the button's 0.35 s pop-in (CSS, real time) overshoots to 1.14x; measure it at rest
   const b = await bx(g.page);
   const a = b.ui.go;
   const bad = [];

@@ -21,7 +21,7 @@
 import fs from 'node:fs';
 import { launch, realErrors, serveDist } from '../lib.mjs';
 import { PHONE, assertReachable, layout, toClient } from '../layout.mjs';
-import { Finger, Timings, expectedHud, fmtBox, hudNumbers, inside, leftovers, loopAlive, openFlowGame, overlap, probe, reloadGame, savedGame, thumbButtons } from './flow-lib.mjs';
+import { Finger, Timings, expectedHud, fmtBox, hudNumbers, inside, leftovers, loopAlive, openFlowGame, overlap, probe, QUIZ_ANSWER_MAX, quizAnswerCount, reloadGame, savedGame, thumbButtons } from './flow-lib.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
@@ -145,6 +145,8 @@ async function everywhere(label, place, { thumb = true, extra = 0 } = {}) {
   if (thumb) {
     tb = await thumbButtons(page);
     if (tb.length > 2) problems.push(`${tb.length} buttons in the thumb zone: ${tb.map((b) => b.name).join(', ')}`);
+    const qa = await quizAnswerCount(page);   // the allowed exception: a quiz's answer list, at most four
+    if (qa > QUIZ_ANSWER_MAX) problems.push(`${qa} quiz answer buttons (the exception allows ${QUIZ_ANSWER_MAX})`);
   }
   check(`(m) ${label}: HUD chips = save, nothing left from other places, frame loop runs${thumb ? ', <= 2 thumb buttons' : ''}`, problems.length === 0, problems.join(' | '));
 }
@@ -562,6 +564,7 @@ try {
       let q = await sch();
       for (let t = 0; t < 14 && q.auto; t += 0.5) { await tick(0.5); q = await sch(); }
       if (id === 'slide') await shot('recess-after-sign');
+      await page.waitForTimeout(450);   // the toy button's 0.35 s pop-in (CSS, real time) overshoots to 1.14x: measure and tap it at rest
       const go = (await bxs()).ui.go;
       const walked = !q.auto && q.action === 'pl_' + id && !!go;
       if (go) probs.push(...(await assertReachable(page, [{ ...go, name: id + ' button' }], `(f) ${id}`, { throws: false, button: true, el: '.pl-school-recess' })).problems);
@@ -618,6 +621,11 @@ try {
     const db = await boxesOf('[data-act="done"]');
     await reach('(f) school end card', db, { button: true, el: '.pl-school' });
     check('(f) "Back to class": the end card shows; two toys add one star (never past 3)', e.phase === 'done' && e.ui.ending && e.bonus === (lessonStarsBefore < 3 ? 1 : 0) && e.stars === Math.min(3, lessonStarsBefore + 1), `phase ${e.phase}, lesson ${lessonStarsBefore} bonus ${e.bonus} stars ${e.stars}; card: "${endLine.replace(/\s+/g, ' ').slice(0, 120)}"`);
+    const wordOver = await page.evaluate(() => {
+      const c = document.querySelector('.pl-school-card.end')?.getBoundingClientRect();
+      return [...document.querySelectorAll('.pl-school-word')].filter((w) => { const r = w.getBoundingClientRect(); return c && r.right > c.left && r.left < c.right && r.bottom > c.top && r.top < c.bottom; }).map((w) => w.textContent);
+    });
+    check('(f) no pop word ("High five!", "Wheee!") over the end card title', wordOver.length === 0, wordOver.join(', '));
     await everywhere('(f) school end card', 'school', { thumb: false });
     const starsAtCard = e.stars;
     const hudBefore = (await hudNumbers(page)).stars;
@@ -640,14 +648,9 @@ try {
     rec.c = { where: w3, leave: last, stars: `${saveBefore} -> ${h1.stars} (card said ${starsAtCard}; HUD before ${hudBefore})` };
     check('(f) Done leaves once and banks exactly what the end card said', leftNow.length === nLeft + 1 && last.stars === starsAtCard && h1.stars === saveBefore + starsAtCard, JSON.stringify(rec.c));
     check('(f) after school she is back in the town at the school parking spot (the day goes on: tennis, dojo, park)', w3.at === 'town' && (await dataPlace()) === 'town',
-      `she is at "${w3.at}" (leave next "${last.next}"), evening light ${h1.evening}: school leaves with next 'home', so the outing ends and it becomes evening`);
+      `she is at "${w3.at}" (leave next "${last.next}"), evening light ${h1.evening}: school must leave with next 'town' so the day goes on`);
     await everywhere('(f) after school', w3.at === 'home' ? 'home' : 'town');
     schoolHere = false;
-    if (w3.at === 'home') {
-      // the way a child would carry on: out of the garage again
-      const ev = await st();
-      check('(f) at home after school: the evening light is on and "Good night" is offered next to the bed (the outing is counted done)', ev.evening === true && ev.outing?.done === true, `evening ${ev.evening}, outing ${JSON.stringify(ev.outing)}`);
-    }
     if (w3.at === 'town') await noLeaks('school', probeAt.school); else pendingLeaks.push('school');
   }
 

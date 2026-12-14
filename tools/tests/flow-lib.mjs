@@ -70,7 +70,8 @@ export async function expectedHud(page) {
   const s = await savedGame(page);
   const at = await page.evaluate(() => window.__lt.where().at);
   if (!s) return { at, stars: 0, squishies: 0, day: 1, pending: 0 };   // nothing written yet: a fresh game
-  const pending = at === 'town' ? Number(s.places?.town?.pending ?? 0) : 0;
+  // the star chip is the same total everywhere: banked + the ones still waiting in the town (docs/BUGS.md B2; zero in the other places, they are banked on leaving)
+  const pending = Number(s.places?.town?.pending ?? 0);
   return { at, stars: s.stars + pending, squishies: s.squishies, day: s.day, pending };
 }
 
@@ -93,13 +94,20 @@ export const leftovers = (page, keep) => page.evaluate(([ids, keep]) => {
   return out;
 }, [PLACE_IDS, keep]);
 
+/**
+ * ALLOWED EXCEPTION (docs/PORTRAIT.md 2, "quiz answer lists"): a quiz's answer buttons (`[data-i]`, the school lesson) may be
+ * up to four stacked full-width buttons in the thumb zone; they do not count toward the "two buttons at most" rule.
+ */
+export const QUIZ_ANSWER_SELECTOR = '[data-i]';
+export const QUIZ_ANSWER_MAX = 4;
+
 /** Visible buttons whose centre is in the thumb zone (column px); the curtain and hidden things do not count. */
-export const thumbButtons = (page) => page.evaluate(() => {
+export const thumbButtons = (page) => page.evaluate((sel) => {
   const lay = __lt.layout(), col = lay.column, tz = lay.thumbZone;
   const out = [];
   for (const e of document.querySelectorAll('#game button, #game [role="button"]')) {
     if (e.offsetParent === null || e.hidden) continue;
-    if (e.dataset.i !== undefined) continue;   // the lesson's answer buttons: a question needs its choices (a ruling for the director, see docs/BUGS.md)
+    if (e.matches(sel)) continue;   // the quiz answer list exception (QUIZ_ANSWER_SELECTOR above)
     const cs = getComputedStyle(e);
     if (cs.visibility === 'hidden' || cs.pointerEvents === 'none' || Number(cs.opacity) < 0.3) continue;
     const r = e.getBoundingClientRect();
@@ -111,7 +119,10 @@ export const thumbButtons = (page) => page.evaluate(() => {
     out.push({ name: (e.dataset.id || e.dataset.act || e.dataset.where || e.dataset.car || String(e.className).split(' ')[0] || 'button').toString(), ...b });
   }
   return out;
-});
+}, QUIZ_ANSWER_SELECTOR);
+
+/** How many quiz answer buttons show right now (the exception allows QUIZ_ANSWER_MAX). */
+export const quizAnswerCount = (page) => page.evaluate((sel) => Array.from(document.querySelectorAll('#game ' + sel)).filter((e) => e.offsetParent !== null && !e.hidden).length, QUIZ_ANSWER_SELECTOR);
 
 /** Is the loop alive: a drawn tick bumps the renderer's frame counter and the snapshot is still readable. */
 export async function loopAlive(page) {

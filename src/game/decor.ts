@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { cloneModel, loadJson, loadModel } from '../core/models';
 import { save, writeSave } from '../core/save';
+import { totalStars } from './stars';
 import type { Collider } from './house-data';
 
 export interface DecorChoice {
@@ -43,7 +44,7 @@ export async function decorData() {
   return d.asset && d.json ? { asset: d.asset, json: d.json } : null;
 }
 
-export const isOpen = (c: { stars: number }, stars = save.stars) => stars >= c.stars;
+export const isOpen = (c: { stars: number }, stars = totalStars()) => stars >= c.stars;
 /** The saved choice of a slot (the first choice, "plain", when none or unknown). */
 export const chosen = (slot: DecorSlot) => slot.choices.find((c) => c.id === save.decor.choices[slot.id]) ?? slot.choices[0];
 

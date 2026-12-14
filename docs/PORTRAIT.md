@@ -30,6 +30,9 @@ the landscape rules in `docs/CONTRACTS.md` and `docs/PLACES.md` wherever they di
   joystick appears where her thumb lands in the lower half; the one big context button (Go
   out, Go in, Done, Back...) sits bottom-centre or bottom-right, at least 64 px tall. Two
   buttons at most at any time.
+  The one exception: the answer list of a quiz (the school lesson) may hold up to four stacked
+  full-width buttons in the thumb zone, because a question needs its choices (`tools/tests/flow.mjs`
+  names it `QUIZ_ANSWER_SELECTOR`).
 - Minimum tap target 56 x 56 px with 12 px between targets. Text she must read is at least
   18 px; question text at least 22 px.
 

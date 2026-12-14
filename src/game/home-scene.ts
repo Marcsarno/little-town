@@ -10,6 +10,8 @@ import { cloneModel, findProp, loadJson, loadModel, modelStatus } from '../core/
 import { params } from '../core/params';
 import { seeded } from '../core/rng';
 import { nextDay, save, writeSave } from '../core/save';
+import { totalStars } from './stars';
+import { CLOSEUP_AWAY, CLOSEUP_LINE } from './family-data';
 import type { Stage } from '../core/stage';
 import type { ActionLook, Hud } from '../ui/hud';
 import { PLACE_ICON, type HomeDoor, type Router } from './router';
@@ -245,10 +247,19 @@ export class HomeScene implements GameScene {
   }
 
   refreshHud() {
-    this.ctx.hud.setCounts({ stars: save.stars, squishies: save.squishies, day: save.day });
+    this.ctx.hud.setCounts({ stars: totalStars(), squishies: save.squishies, day: save.day });
   }
 
   // ------------------------------------------------------------------ elf
+  /** In the picture of a close-up of `work`: near it, or on the line of sight from the camera to it (the family's rule, family-data.ts). */
+  private inCloseUp(p: THREE.Vector3, work: THREE.Vector3) {
+    if (Math.hypot(p.x - work.x, p.z - work.z) < CLOSEUP_AWAY) return true;
+    const c = this.camera.position;
+    const dx = work.x - c.x, dz = work.z - c.z, l2 = dx * dx + dz * dz;
+    const t = l2 > 1e-6 ? Math.min(1, Math.max(0, ((p.x - c.x) * dx + (p.z - c.z) * dz) / l2)) : 0;
+    return Math.hypot(p.x - (c.x + dx * t), p.z - (c.z + dz * t)) < CLOSEUP_LINE;
+  }
+
   private elfDistance() {
     const p = this.player.pos, e = this.elf.object.position;
     return Math.hypot(p.x - e.x, p.z - e.z);
@@ -415,7 +426,10 @@ export class HomeScene implements GameScene {
 
     this.stations.update(dt);
     const busy = this.stations.busy || this.views.busy;
-    this.family?.update(dt, busy || this.leaving || this.ctx.hud.titleOpen, this.stations.busy ? this.stations.run?.st.focus ?? null : this.views.focus());   // a close-up: family near the work steps out of the picture
+    const work = this.stations.busy ? this.stations.run?.st.focus ?? null : this.views.focus();
+    this.family?.update(dt, busy || this.leaving || this.ctx.hud.titleOpen, work);   // a close-up: family near the work steps out of the picture
+    // ... and so does Gumdrop: wherever he hides, he never sits in front of a target (a close-up needs every tap spot in plain view)
+    this.elf.object.visible = !(work && this.inCloseUp(this.elf.object.position, work));
 
     // the context button(s): when a station shares the spot with another action (Gumdrop in the
     // toy box, bedtime by the bed) both show, so neither can block the other. A family member's

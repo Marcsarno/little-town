@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { audio } from '../core/audio';
 import type { Input } from '../core/input';
 import { save } from '../core/save';
+import { totalStars } from './stars';
 import type { Stage } from '../core/stage';
 import { clock, damp } from '../core/tween';
 import type { ActionLook, Hud } from '../ui/hud';
@@ -133,7 +134,7 @@ export class RoomViews {
   async refreshMarkers() {
     const list = await catalogue();
     this.newCount.wardrobe = newSince(list, save.look.seen).length;
-    this.newCount.decorate = this.decor ? this.decor.slots.flatMap((s) => s.choices).filter((c) => c.stars > save.decor.seen && c.stars <= save.stars).length : 0;
+    this.newCount.decorate = this.decor ? this.decor.slots.flatMap((s) => s.choices).filter((c) => c.stars > save.decor.seen && c.stars <= totalStars()).length : 0;
   }
 
   /** Open a view (she walks to the spot first). */
@@ -317,7 +318,7 @@ export class Panel {
     const el = (this.el = document.createElement('div'));
     el.className = 'wr-panel';
     el.dataset.view = kind;
-    el.innerHTML = `<div class="wr-stars"><i class="emo">⭐</i><b>${save.stars}</b></div>
+    el.innerHTML = `<div class="wr-stars"><i class="emo">⭐</i><b>${totalStars()}</b></div>
       <div class="wr-bubble" hidden></div>
       <div class="wr-dock"><div class="wr-row wr-r3"></div><div class="wr-row wr-r2"></div>
       <div class="wr-row wr-r1"><button class="wr-btn wr-back" data-id="back" aria-label="Back"><i class="emo">↩️</i></button></div></div>`;
@@ -351,7 +352,7 @@ export class Panel {
       this.bubbleTimer -= dt;
       if (this.bubbleTimer <= 0) this.bubble.hidden = true;
     }
-    const v = String(save.stars);
+    const v = String(totalStars());
     const b = this.starPill.querySelector('b')!;
     if (b.textContent !== v) b.textContent = v;
   }
@@ -492,7 +493,7 @@ class WardrobeView implements RoomView {
     const p = this.panel!;
     if (!isOpen(c)) {
       restart(b, 'wiggle');
-      p.say(starsLeft(c.stars - save.stars));
+      p.say(starsLeft(c.stars - totalStars()));
       audio.pop(0.7);
       return;
     }

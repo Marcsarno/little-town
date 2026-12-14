@@ -279,6 +279,7 @@ export class Recess {
       void f.p.actor.playOnce(clip);
       void g.actor.playOnce(clip);
       await tween(packEvent('high_five', 'slap') ?? 0.58, () => {});
+      if (this.phase !== 'five') return;   // the bell rang during the clap: no word over the end card
       audio.pop(1.4, 0.3);
       this.d.fx.burst(gp.clone().lerp(spot, 0.5).add(V(0, 1.15, 0)), 0xffe066, 22);
       const s = this.project(gp.clone().lerp(spot, 0.5).add(V(0, 1.4, 0)));
