@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T21:46:41Z",
+ "updated": "2026-12-14T22:52:40Z",
  "streams": [
   {
    "id": "plan",
@@ -2239,6 +2239,24 @@
    "title": "Quests: ten funny jobs with rewards",
    "text": [
     "After the first play the user said the game feels cozy and they like how much there is to touch, and that it needs quests to guide her: fun or funny, like Baxter pooping in Babcia's shoe and a trip to the shoe store. Ten quests are designed (docs/QUESTS.md): The Shoe Situation, The Cookie Crumb Trail, The Sock Thief, Djadju's Snore, Lilah's Masterpiece, The Duck Parade, Coach Theo's Runaway Balls, Stinky Gi Day, Professor Nibbles Escapes, Mom's Surprise. One quest at a time, a ! bubble on the giver, a guide strip and arrow, no failing and no timer. Each pays stars, pink bubbles (the squishy shop's money) and a funny keepsake for the shelf in her room. The quest system and the three at-home quests are being built first."
+   ]
+  },
+  {
+   "n": 72,
+   "at": "2026-12-14T22:52:40Z",
+   "stream": "engine",
+   "kind": "screenshot",
+   "title": "Quests: the first three are playable",
+   "text": [
+    "The quest system is in: a ! bubble on the giver, short speech bubbles, a guide strip under the top bar, an arrow and an edge pointer, carrying things, a reward card, and a keepsake shelf in her bedroom. Three quests play from start to finish at home: The Cookie Crumb Trail (Baxter eats the clues behind her, Gumdrop is found with a round tummy and burps at the end), The Sock Thief (five hidden socks, Baxter turns up wearing a sixth as a hat), and Djadju's Snore (he snores in tune with the piano, giggles when Baxter licks him, and wakes at once for pierogi). Each pays stars and pink bubbles for the squishy shop. The helper's test plays all three with real taps: 278 of 278, and the older suites still pass."
+   ],
+   "images": [
+    {
+     "src": "img/072-quests-the-first-three-are-playa-1.jpg",
+     "w": 1800,
+     "h": 1286,
+     "caption": "Steps from the three quests, the reward card and the keepsake shelf"
+    }
    ]
   }
  ],

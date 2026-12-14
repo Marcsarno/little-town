@@ -151,3 +151,15 @@ use the clips we have (`talk`, `nod`, `clap`, `cheer`, `wave`, `look_around`, `j
 3. Quests 1, 5, 10 (home plus shoe store and squishy shop).
 4. Quests 6, 7 (town), then 8, 9 (yard and dojo, school).
 5. New clips, then a polish pass on jokes and timing after the user plays.
+
+## 8. As built (first three quests accepted Dec 14) and rulings
+- `cookies`, `socks`, `snore` are playable; `shoe` will be offered first once it is built.
+- Nothing she must tap sits on a grown-up's head (it lands under the strip): the fifth sock is on
+  Lilah's head, and Baxter wears a sixth sock as the closing joke.
+- The cookie thief is today's hidden elf; finding him completes the step.
+- Keepsakes stand at the front of their cubby, a little oversized and tilted to the camera.
+- The "!" bubble sits beside the giver's head so the family's hello bubble does not cover it.
+- A quest's cast never waits for tomorrow: if the people it needs are not in the house they arrive
+  at once (doorbell, they walk in from the front door, one line).
+- The strip hides during a station close-up; the station's own label carries the quest words.
+- Code notes for builders: `docs/QUESTS_CODE.md`.
