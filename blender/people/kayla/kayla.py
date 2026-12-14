@@ -367,7 +367,7 @@ def hand():
 
 
 def skin_body():
-    core = union(grow(torso(), -0.0060), neck(), k=0.014)
+    core = union(grow(torso(), -0.0080), neck(), k=0.010)
     a = arm()
     return union(core, a, sdf.flip_x(a), k=0.018)
 

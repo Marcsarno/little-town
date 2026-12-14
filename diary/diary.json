@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T02:09:57Z",
+ "updated": "2026-12-14T02:41:05Z",
  "streams": [
   {
    "id": "plan",
@@ -1774,6 +1774,42 @@
      "w": 1800,
      "h": 591,
      "caption": "Chris: sheet left, model right"
+    }
+   ]
+  },
+  {
+   "n": 50,
+   "at": "2026-12-14T02:41:05Z",
+   "stream": "people",
+   "kind": "check",
+   "title": "Kayla and Chris: friendly faces",
+   "text": [
+    "Why they looked stern: their faces wrapped tightly round very round heads, so from the game camera the brows slanted down toward the nose. A flatter mask shape round the eyes halves that, and the brows are now higher and arched. Chris got bigger eyes and muted hair; Kayla a clean neckline and smooth jeans. Accepted."
+   ],
+   "images": [
+    {
+     "src": "img/050-kayla-and-chris-friendly-faces-1.jpg",
+     "w": 1800,
+     "h": 976,
+     "caption": "Kayla between Mom and Arianna"
+    },
+    {
+     "src": "img/050-kayla-and-chris-friendly-faces-2.jpg",
+     "w": 1800,
+     "h": 976,
+     "caption": "Chris between Mom and Arianna"
+    },
+    {
+     "src": "img/050-kayla-and-chris-friendly-faces-3.jpg",
+     "w": 1800,
+     "h": 702,
+     "caption": "Kayla against her sheet"
+    },
+    {
+     "src": "img/050-kayla-and-chris-friendly-faces-4.jpg",
+     "w": 1800,
+     "h": 591,
+     "caption": "Chris against his sheet"
     }
    ]
   }

@@ -84,3 +84,21 @@ Pictures: `kayla_pass6.png`, `kayla_gamecam.png`.
 5. Hands: four fingers read only up close.
 
 Height: the sheet shows an adult woman, short and curvy (head about 1/5 of her height); 1.58 fits.
+
+## Round 2 (Dec 14, director's review: stern from the game camera)
+
+- Cause: her face wrapped round a very round head, so the inner eye corners and brow ends sat 4 cm in
+  front of the outer ones and dropped on screen when the camera looks down 50 degrees (angry slant).
+  Fix: a flat "mask" ellipsoid round the eyes and brows (`skull()`, `plate`); inner-to-outer depth
+  is now 1.7 cm instead of 3.7 cm. Brows raised about 1.5 cm, thinner (radius 0.006-0.007), arched,
+  inner ends higher than the outer.
+- Lower face: face AO gain 0.6 -> 0.25 and a 20 % lift below the nose, so the chin is not brownish.
+- Top: rounded rib (half-round bead) at the neck and arm holes, and `collar_cut()` so the neckline
+  lies at the base of the neck; skin under the top sunk deeper (no orange specks).
+- Jeans: `shapes.stack/limb` now sample the spine 16 times per key (was 6): the dents and bands
+  at the hips and knees came from that polyline. Front pocket grooves (read as a crease), the back
+  patch pockets and their stitching removed; softer waistband edge; hips front reshaped.
+- `KAYLA_REBUILD=name,name` rebuilds only those parts and reuses the rest from the cache.
+- Result: 46,055 triangles, 2,337,072 bytes; speeds and clip floors unchanged.
+- Still different: no back pockets; back hair still one mass (the S-locks were not attempted);
+  face a little flatter/wider in the side view than the sheet.

@@ -1134,6 +1134,22 @@ export class TennisScene implements GameScene {
     return this.boxOf(pts);
   }
 
+  /** A person's screen box from the posed skinned meshes (not counting the racket). */
+  private meshBox(p: Person): Box {
+    const o = p.actor.object;
+    o.updateMatrixWorld(true);
+    const pts: THREE.Vector3[] = [];
+    const bb = new THREE.Box3();
+    o.traverse((m) => {
+      const sm = m as THREE.SkinnedMesh;
+      if (!sm.isSkinnedMesh || !sm.visible) return;
+      sm.computeBoundingBox();
+      bb.copy(sm.boundingBox!).applyMatrix4(sm.matrixWorld);
+      for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) pts.push(new THREE.Vector3(x, y, z));
+    });
+    return pts.length ? this.boxOf(pts) : this.personBox(p);
+  }
+
   private boxOf(pts: THREE.Vector3[]): Box {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const p of pts) { const s = this.screen(p); x0 = Math.min(x0, s.x); y0 = Math.min(y0, s.y); x1 = Math.max(x1, s.x); y1 = Math.max(y1, s.y); }
@@ -1225,6 +1241,12 @@ export class TennisScene implements GameScene {
           arianna: self.personBox(self.her), coach: self.personBox(self.coach), ball: self.ball.visible ? self.ballBox() : null,
           targets, ui: self.ui.boxes(), buttons: self.ui.buttons(), playRect: self.ctx.stage.playRect(), thumbZone: self.ctx.stage.thumbZone(),
         };
+      },
+      /** On-screen sizes (column px) from the posed meshes: the people's real boxes, the hoops, the cans. */
+      sizes() {
+        self.camera.updateMatrixWorld(true);
+        const t = self.targets.shown ? Object.fromEntries(self.targets.list.map((x) => [x.id, self.boxOf(self.targets.outline(x.id))])) : {};
+        return { coach: self.meshBox(self.coach), arianna: self.meshBox(self.her), left: t.left ?? null, right: t.right ?? null, cans: t.cans ?? null };
       },
       /** Every contact so far (hers and the coach's) with the boxes at that moment. */
       contacts: () => self.contactsLog.map((c) => ({ ...c })),

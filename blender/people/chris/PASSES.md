@@ -46,3 +46,20 @@ walk 0.739 m/s, run 2.292 m/s; seat height 0.384. Lowest point per clip about 0 
 - Hands read as loose fists rather than the sheet's relaxed open fingers.
 
 Who he seems to be: a stocky, broad-shouldered grown man (office/waiter look), so 1.68 m fits.
+
+## Round 2 (Dec 14, director's review: stern, small eyes, red hair)
+
+- Flat "mask" ellipsoid round the eyes and brows (`skull()`, `plate`) so the eyes and brows no longer
+  wrap round the head and slant down to the nose from the game camera. Brows level and arched
+  (inner end not lower), thinner (radius 0.0044-0.0088).
+- Eyes larger and rounder (white 0.0372 x 0.0392, iris 0.024 x 0.026), set 4 mm further apart and
+  5 mm higher so the nose does not cut them; cheeks lowered and softened; eye clip `ymin` -0.187.
+- Hair muted light brown (#865A42 / #A47A5C, speckle 0.14), thinner cap (6.5 mm) that tapers to
+  the hairline over 1.5 cm, the temple step in the hairline smoothed.
+- `kit.stack/limb` sample the spine 16 times per key (was 6): the bands on the vest back and the
+  trousers came from that. Hip block narrower at the bottom, so no ledge at the crotch.
+- Shoes lifted to charcoal (#4A4246, sole #36302F).
+- `CHRIS_REBUILD=name,name` rebuilds only those parts.
+- Result: 45,366 triangles, 2,312,608 bytes; walk 0.74, run 2.295 m/s, clips unchanged.
+- Still different: a faint seat ledge on the back of the trousers; buzz texture is paint only;
+  hands loose fists.
