@@ -84,7 +84,7 @@ export const TEXT = {
       fridge: [['arianna', 'A cold, cold sock!']] as Line[],
       tree: [['arianna', 'A sock on the tree!']] as Line[],
       plant: [['arianna', 'A sock flower! Silly!']] as Line[],
-      head: [['arianna', 'A sock on your ear!']] as Line[],
+      head: [['arianna', 'Lilah! A sock on your head!']] as Line[],
     },
     give: {
       strip: 'Bring them to Mom',

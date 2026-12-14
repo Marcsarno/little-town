@@ -12,7 +12,7 @@ export type Who = 'mom' | 'dad' | 'lilah' | 'djadju' | 'babcia' | 'gumdrop' | 'b
  * A thing a step points at. The scene the step is in turns it into a place in its world.
  *   person: someone of the family, Gumdrop or Baxter
  *   station: a station spot (src/game/stations)
- *   spot: a named spot the scene knows (home: see HOME_SPOTS in home.ts)
+ *   spot: a named spot the scene knows (home: a house door id, or any named node of house.glb)
  */
 export type Ref = { person: Who } | { station: string } | { spot: string };
 

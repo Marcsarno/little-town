@@ -265,7 +265,7 @@ def lowest(g, out, root, skip=None):
     for b in GROUND_BONES:
         if b not in g.body:
             continue
-        add = 0.012 * (skip or {}).get(b, 0.0)
+        add = 0.012 * (skip or {}).get(b, 0.0) - (0.01 if b == "head" else 0.0)   # the round head a centimetre early
         for p in g.body[b]:
             z = pw[b].z + (Rw[b] @ p).z + add
             if z < low:

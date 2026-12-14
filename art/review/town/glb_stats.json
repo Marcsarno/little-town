@@ -1,8 +1,8 @@
 {
- "objects": 23,
+ "objects": 25,
  "meshes": 10,
- "empties": 13,
- "triangles": 283555,
+ "empties": 15,
+ "triangles": 287290,
  "draw_calls": 39,
  "materials": [
   "glass",
@@ -12,7 +12,7 @@
   "glow_warm",
   "vc"
  ],
- "file_kb": 9451,
+ "file_kb": 9521,
  "per_object": {
   "duck_0": {
    "triangles": 188,
@@ -33,7 +33,7 @@
    ]
   },
   "town_roads": {
-   "triangles": 17876,
+   "triangles": 17924,
    "materials": [
     "vc"
    ]
@@ -61,7 +61,7 @@
    ]
   },
   "block_sw": {
-   "triangles": 43905,
+   "triangles": 48611,
    "materials": [
     "vc",
     "glass",
@@ -83,7 +83,7 @@
    ]
   },
   "town_edge": {
-   "triangles": 64416,
+   "triangles": 63397,
    "materials": [
     "vc",
     "glow_warm",
@@ -109,12 +109,14 @@
   "park_home",
   "park_park",
   "park_school",
+  "park_shoe_store",
   "park_squishy_shop",
   "park_tennis",
   "place_dojo",
   "place_home",
   "place_park",
   "place_school",
+  "place_shoe_store",
   "place_squishy_shop",
   "place_tennis",
   "spawn_home_driveway"

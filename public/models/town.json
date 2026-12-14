@@ -134,6 +134,19 @@
    "yaw": 0.0
   },
   {
+   "id": "shoe_store",
+   "name": "Shoe Store",
+   "door": [
+    -46.25,
+    28.1
+   ],
+   "park": [
+    -46.25,
+    33.25
+   ],
+   "yaw": 0.0
+  },
+  {
    "id": "squishy_shop",
    "name": "Squishy Shop",
    "door": [
@@ -1281,12 +1294,6 @@
    "x": -19.5,
    "z": 4.05,
    "r": 0.3
-  },
-  {
-   "t": "circle",
-   "x": -43.5,
-   "z": 30.95,
-   "r": 0.2
   },
   {
    "t": "circle",

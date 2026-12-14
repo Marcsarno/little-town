@@ -220,62 +220,126 @@ def idle(g, t):
              blink=_blink(t, (0.9, 2.35)))
 
 
-WALK = dict(T=0.9, stance=0.6, S=0.36, lift=0.16)
-RUN = dict(T=0.56, stance=0.38, S=0.44, lift=0.34)
+# Gaits. The game moves the player at 1.0 m/s (walk) and 2.4 m/s (run) whatever the clips say
+# (src/game/player.ts), so the clips are made for those ground speeds on the 8-year-old's legs
+# (L_REF): a planted foot then stays where it is on the floor. Her legs are short (0.32 m) and her
+# shoes long and stiff (the toe is 0.19 m in front of the ankle), so a foot cannot trail far behind
+# her before the ankle folds further than an ankle can, and rolling up onto so long a toe costs
+# more leg than she has. At 1.0 m/s that leaves one honest gait: a light bouncy jog-walk, each
+# foot landing well in front of her (heel first) and leaving early, with a moment in the air
+# between steps. The run is the same idea, faster and lower. Longer legs take relatively shorter
+# steps (step length grows with the square root of the leg), so a grown-up's comes out near
+# 1.3 m/s and plays slower at a stroll.
+#   stance  share of the cycle a foot is planted;  S  half its travel on the floor, in L
+#   bias    how far the planted stretch is pushed in front of the hips, in S
+#   strike / off  toe angle at landing (heel first) and leaving;  rise  where in the stance the heel starts up
+#   whip    how much of the floor's speed the foot already has as it leaves and lands
+#   kick    how far the toes point down behind her while the foot swings through (a run: the heel
+#           comes up high; a walk in long stiff shoes keeps the foot level and low)
+# (cycle lengths are whole frames at 30 a second, so the loops close exactly)
+L_REF = 0.319
+WALK = dict(T=16 / 30, stance=0.4, S=0.4 * (16 / 30) * 1.0 / (2 * L_REF), lift=0.105, strike=-6.0, off=4.0, rise=0.7, whip=0.75, bias=0.3, kick=0.0, hold=0.25)
+RUN = dict(T=12 / 30, stance=0.28, S=0.28 * (12 / 30) * 2.4 / (2 * L_REF), lift=0.34, strike=-4.0, off=24.0, rise=0.4, whip=0.25, bias=0.3, kick=30.0, hold=0.6)
 
 
-def _foot(phase, st, S, lift):
+def _stride(g, C):
+    """Half the travel of a planted foot, in L, for this leg length."""
+    return C["S"] * min(1.0, max(0.62, math.sqrt(L_REF / g.L)))
+
+
+def _foot(phase, st, S, lift, strike=-18.0, off=32.0, rise=0.6, whip=0.0, bias=0.0, kick=0.0, hold=0.6):
     """Ankle (forward, up) offset and toe angle at a phase of the cycle (0 = heel strike)."""
     if phase < st:
+        # planted: the floor carries it back at a steady speed; heel first, flat, then up on the toes
         u = phase / st
-        f = S * (1 - 2 * u)
+        f = S * (1 - 2 * u) + bias * S
         z = 0.0
-        toe = -12 * (1 - ease(u / 0.2)) + 22 * ease((u - 0.75) / 0.25)
+        toe = strike * (1 - ease(u / 0.16)) + off * ease((u - rise) / (1 - rise))
     else:
+        # swing: toes clear the floor, the foot overtakes the body and reaches for the heel strike.
+        # It lands already moving back with the floor (whip: how much of the floor's speed; a
+        # quarter of that as it leaves), so the shoe does not skid and the knee does not snap.
         u = (phase - st) / (1 - st)
-        f = -S + 2 * S * ease(u)
-        z = lift * math.sin(math.pi * u) ** 1.2
-        toe = 22 * (1 - ease(u / 0.5)) - 12 * ease((u - 0.6) / 0.4)
+        m = -whip * 2 * S * (1 - st) / st
+        f = (2 * u ** 3 - 3 * u * u + 1) * -S + (u ** 3 - 2 * u * u + u) * m * 0.25 + (-2 * u ** 3 + 3 * u * u) * S + (u ** 3 - u * u) * m + bias * S
+        z = lift * math.sin(math.pi * u ** 0.85) ** 1.15
+        if u > 0.6:
+            # it stays clear of the floor until the last moment and comes down smartly (no skid on the way in)
+            z = max(z, 0.07 * (1 - ((u - 0.6) / 0.4) ** 4))
+        # (the foot hangs from the ankle as the heel comes up behind: toes down, `kick` more degrees)
+        toe = off * (1 - ease(u / hold)) + kick * math.sin(math.pi * min(1.0, u / 0.6)) + strike * ease((u - 0.72) / 0.28)
     return f, z, toe
 
 
 def _gait(g, t, C, lean, pump, bounce, base_drop, flight):
-    T, st, S, lift = C["T"], C["stance"], C["S"], C["lift"]
+    T, st, lift = C["T"], C["stance"], C["lift"]
+    S = _stride(g, C)
     ph = (t / T) % 1.0
-    fR, zR, tR = _foot(ph, st, S, lift)
-    fL, zL, tL = _foot((ph + 0.5) % 1.0, st, S, lift)
+    fR, zR, tR = _foot(ph, st, S, lift, C["strike"], C["off"], C["rise"], C["whip"], C["bias"], C["kick"], C["hold"])
+    fL, zL, tL = _foot((ph + 0.5) % 1.0, st, S, lift, C["strike"], C["off"], C["rise"], C["whip"], C["bias"], C["kick"], C["hold"])
+    # the shoe rolls over its heel and then its toe without sliding: the ankle goes round that point
+    ankle = g.J["foot.R"].z
+
+    def roll(toe):
+        a = math.radians(abs(toe))
+        d = ((g.toe if toe > 0 else g.heel) * (1 - math.cos(a)) + ankle * math.sin(a)) / g.L
+        return d if toe > 0 else -d
+    fR += roll(tR)
+    fL += roll(tL)
     w = 2 * math.pi * ph
-    # hips lowest just after each foot lands (squash), highest mid-stance or in the air
-    b = math.cos(2 * w - 0.5)
-    drop = base_drop + bounce * (0.5 + 0.5 * b) if not flight else base_drop - bounce * (0.5 - 0.5 * b)
-    sway = math.sin(w)
-    swing = math.sin(w)        # +: right leg back, left forward ... arms opposite
-    a = hang(g, 0.75)
+    mid = 2 * math.pi * st / 2            # the right foot is under the hips
+    # the hips are deepest as the standing leg takes the weight and highest as the feet change over
+    # (a run in the middle of the stance, the jog-walk a moment after it: she sinks in, then pushes)
+    drop = base_drop + bounce * math.cos(2 * (w - mid) - (0.0 if flight else 0.4))
+    # never a leg pulled straight to its limit (the knee would snap): the hips dip a little more instead
+    leg = (g.J["thigh.R"] - g.J["shin.R"]).length + (g.J["shin.R"] - g.J["foot.R"]).length
+    # (a swinging foot only counts as it comes in to land: the leg still on the floor is not made to
+    # crouch for it)
+    for f, z, toe, p in ((fR, zR, tR, ph), (fL, zL, tL, (ph + 0.5) % 1.0)):
+        up = z * g.L + math.sin(math.radians(abs(toe))) * (g.toe if toe > 0 else g.heel)
+        tall = (0.993 * leg) ** 2 - (f * g.L) ** 2
+        need = (g.J["thigh.R"].z - ankle - up - math.sqrt(max(tall, 0.0))) / g.L
+        if p >= st:
+            r = min(0.5, max(0.2, 1.2 * (0.5 - st) / (1 - st)))      # while she is in the air before it
+            need = drop + (need - drop) * ease(((p - st) / (1 - st) - (1 - r)) / r)
+        drop = max(drop, need)
+    over = math.sin(w - mid + math.pi / 2)        # +1: weight over the right foot, -1: over the left
+    lead = math.cos(w)                            # +1: right leg forward (its heel strike), -1: left
+    late = math.cos(w - 0.45)                     # the arms and shoulders follow the legs a moment late
+    later = math.cos(w - 0.85)                    # and the forearms and head a moment after those
+    a = hang(g, 0.78)
     if pump:
-        uaR = (a[0] * 0.7, -38 * swing * pump, a[0] * 0.5, -38 * swing * pump + 75)
-        uaL = (a[0] * 0.7, 38 * swing * pump, a[0] * 0.5, 38 * swing * pump + 75)
+        k = pump
+        uaR = (a[0] * 0.9, -40 * late * k + 6, a[0] * 0.5, -34 * late * k + 84 - 10 * later)
+        uaL = (a[0] * 0.9, 40 * late * k + 6, a[0] * 0.5, 34 * late * k + 84 + 10 * later)
+        yaw, counter = 9.0, 11.0
     else:
-        uaR = (a[0], -24 * swing, a[2], -24 * swing + 14)
-        uaL = (a[0], 24 * swing, a[2], 24 * swing + 14)
-    return P(drop=drop, root=(0.022 * sway, 0, 0),
-             hips=(9 * swing, lean * 0.3, -4 * sway), spine=(-6 * swing, lean * 0.5, 2 * sway),
-             chest=(-7 * swing, lean * 0.2 + 2 * b, 2 * sway), neck=(4 * swing, -lean * 0.3, 0),
-             head=(2 * swing, -lean * 0.4 - 3 * b, -2 * sway),
-             ftR=(0.045, fR, zR), ftL=(-0.045, fL, zL), frR=(4, tR), frL=(-4, tL),
-             armR=uaR, armL=uaL, handR=(10, 0), handL=(10, 0))
+        uaR = (a[0], -32 * late + 3, a[2], -32 * late + 22 - 14 * later)
+        uaL = (a[0], 32 * late + 3, a[2], 32 * late + 22 + 14 * later)
+        yaw, counter = 7.0, 6.0
+    bob = math.cos(2 * (w - mid) + 0.35 - 0.7)    # the chest and head settle after the hips do
+    return P(drop=drop, hip=((0.03 if flight else 0.05) * over, 0, 0),
+             # the pelvis turns with the leading leg and tips down on the side of the swinging one
+             hips=(-yaw * lead, lean * 0.3, (2.0 if flight else 3.0) * over),
+             spine=(counter * 0.5 * late + yaw * 0.5 * lead, lean * 0.45, -1.5 * over),
+             chest=(counter * late + yaw * 0.5 * lead, lean * 0.25 + 1.5 * bob, -1.0 * over),
+             neck=(-counter * 0.6 * late, -lean * 0.3, 0),
+             head=(-counter * 0.4 * late, -lean * 0.4 - 2.0 * bob, 2.5 * math.sin(w - mid + math.pi / 2 - 0.6)),
+             ftR=(-0.03, fR, zR), ftL=(0.03, fL, zL), frR=(5, tR), frL=(-5, tL),
+             armR=uaR, armL=uaL, handR=(10 + 6 * later, 0), handL=(10 - 6 * later, 0))
 
 
 def walk(g, t):
-    return _gait(g, t, WALK, lean=5, pump=0, bounce=0.035, base_drop=0.085, flight=False)
+    return _gait(g, t, WALK, lean=6, pump=0, bounce=0.015, base_drop=0.02, flight=False)
 
 
 def run(g, t):
-    return _gait(g, t, RUN, lean=14, pump=1.0, bounce=0.05, base_drop=0.13, flight=True)
+    return _gait(g, t, RUN, lean=13, pump=1.0, bounce=0.03, base_drop=0.02, flight=True)
 
 
 def gait_speed(g, C):
     """Ground speed (m/s) at which the planted foot does not slide."""
-    return 2 * C["S"] * g.L / (C["stance"] * C["T"])
+    return 2 * _stride(g, C) * g.L / (C["stance"] * C["T"])
 
 
 def _arms_up(g, wave=0.0):

@@ -89,6 +89,11 @@ def main():
         for k in ("ik", "lying", "root", "pair", "travel", "end_yaw", "props", "seat", "note", "plant", "touch", "mat"):
             if c.get(k) is not None:
                 entry[k] = c[k]
+        if c.get("lying"):
+            # how much the body rests on the mat, frame by frame (the poses' `ground`)
+            nfr = int(round(e["length"] * clips.FPS))
+            entry["rest"] = [round(min(1.0, max(0.0, float(c["fn"](g, min(c["secs"], i / clips.FPS)).get("ground", 0.0)))), 2)
+                             for i in range(nfr + 1)]
         sp = c.get("speed")
         if sp == "walk":
             sp = round(clips.gait_speed(g, clips.WALK), 3)

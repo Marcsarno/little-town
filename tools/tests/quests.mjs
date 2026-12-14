@@ -118,7 +118,8 @@ class Game {
     return { x: l.width / 2, y: l.playRect.y + l.playRect.h * 0.3 };
   }
   /** Taps through the lines on show; returns them. Checks each bubble's place. */
-  async talk(label, { first = 3 } = {}) {
+  async talk(label, { first = 3, shotOn = null, shotName = null } = {}) {
+    let shotDone = false;
     const lines = [];
     const probs = [];
     const lay = await this.lay();
@@ -142,6 +143,7 @@ class Game {
         if (!(b && b.x >= -0.5 && b.x + b.w <= lay.width + 0.5 && b.y >= pr.y - 0.5 && b.y + b.h <= pr.y + pr.h + 0.5)) probs.push(`"${h2.say.text}" bubble ${JSON.stringify(b)} not in the play rect`);
         if (h2.stripBox && b && b.y < h2.stripBox.y + h2.stripBox.h - 0.5) probs.push(`"${h2.say.text}" bubble over the strip`);
         if (lines.length === 1) await this.sample(`${label} talk`);
+        if (shotOn && !shotDone && h2.say.text.includes(shotOn)) { shotDone = true; await this.shot(shotName); }
       }
       const p = await this.neutral();
       await this.tap(p.x, p.y);
@@ -208,7 +210,7 @@ class Game {
     return d < stop + 0.6;
   }
   /** Runs the station on now to its end (real taps where it asks for a tap, the hook otherwise). */
-  async runStation(label) {
+  async runStation(label, shotName = null) {
     let a = (await this.st()).stations.active, taps = 0, hooks = 0, n = 0;
     const probs = [];
     for (; a && a.phase !== 'free' && n < 300; n++) {
@@ -223,6 +225,7 @@ class Game {
           if (t2 && t2.index === t.index && (await this.st()).stations.active?.phase === 'steps') { await this.page.evaluate(() => __lt.stationStep()); hooks++; }
         } else { await this.page.evaluate(() => __lt.stationStep()); hooks++; }
         if (n === 1) await this.sample(`${label} station`);
+        if (shotName && n === 5) await this.shot(shotName);
       }
       await this.tick(0.4);
       a = (await this.st()).stations.active;
@@ -376,8 +379,7 @@ async function cookies(g, opts = {}) {
   const stB = s3.stars;
   if (await g.pressButton('station', 'cookies 3 cook')) {
     await g.tick(3);
-    if (opts.pics) await g.shot('baking-cookies');
-    await g.runStation('cookies 3 cook');
+    await g.runStation('cookies 3 cook', opts.pics ? 'baking-cookies' : null);
   } else return;
   const l3 = await g.talk('cookies 3 after', { first: 4 });
   check(`${g.tag} cookies 3: the cook station counts for the quest ("Warm cookies!")`, (await g.q()).active?.stepId === 'give' && l3.some((l) => l.text.includes('Warm cookies')), JSON.stringify(l3));
@@ -390,7 +392,7 @@ async function cookies(g, opts = {}) {
   const dad = (await g.page.evaluate(() => __lt.family(false))).find((m) => m.id === 'dad');
   const before2 = await g.st();
   await g.walkTo(dad.x ?? 1.2, (dad.z ?? -2.3) + 0.9);
-  const l4 = await g.talk('cookies 4 after', { first: 6 });
+  const l4 = await g.talk('cookies 4 after', { first: 6, shotOn: opts.pics ? 'BURRRP' : null, shotName: 'gumdrop-burps' });
   check(`${g.tag} cookies 4: Dad gets it, Gumdrop burps ("Elf? What elf?")`, l4.some((l) => l.text.includes('BURRRP')) && l4.some((l) => l.text.includes('What elf')), l4.map((l) => `${l.who}: ${l.text}`).join(' / '));
   await rewardCard(g, id, { stars: before2.stars, squishies: before2.squishies }, { stars: 2, bubbles: 5, keepsake: 'keep_cookie' }, opts);
   void before; void stB;
@@ -408,10 +410,17 @@ async function socks(g, opts = {}) {
     const f = h.finds.find((x) => !x.got && x.id === (opts.order?.[n] ?? x.id)) ?? h.finds.find((x) => !x.got);
     if (!f) break;
     // stand back a little and tap it (a real tap); if it does not show, walk into it
-    await g.teleport(f.at.x, f.at.z + 1.7);
-    await g.tick(0.6);
-    h = await g.h();
-    const f2 = h.finds.find((x) => x.id === f.id);
+    // a spot where it is on screen in the play rect (a sock on a grown-up's head is high up: stand beside them)
+    const lay = await g.lay(), pr = lay.playRect;
+    const fits = (b) => b && b.x >= 0 && b.x + b.w <= lay.width && b.y >= pr.y && b.y + b.h <= pr.y + pr.h;
+    let f2 = null;
+    for (const [dx, dz] of [[0, 1.7], [-2.0, 0.4], [2.0, 0.4], [0, 2.4]]) {
+      await g.teleport(f.at.x + dx, f.at.z + dz);
+      await g.tick(0.6);
+      h = await g.h();
+      f2 = h.finds.find((x) => x.id === f.id);
+      if (f2.got || fits(f2.box)) break;
+    }
     if (!f2.got && opts.pics) await g.shot(`sock-${f.id}`);
     if (!f2.got && f2.box) {
       await g.reach(`socks 1 sock ${f.id}`, [{ name: f.id, ...f2.box }]);
@@ -434,9 +443,8 @@ async function socks(g, opts = {}) {
   const mom = (await g.page.evaluate(() => __lt.family(false))).find((m) => m.id === 'mom');
   const before = await g.st();
   await g.walkTo(mom.x ?? 7.0, (mom.z ?? -4.9) + 1.0);
-  const l = await g.talk('socks 2 after', { first: 6 });
+  const l = await g.talk('socks 2 after', { first: 6, shotOn: opts.pics ? 'Nice hat' : null, shotName: 'baxter-sock-hat' });
   check(`${g.tag} socks 2: Mom gets them, Baxter steals one ("That sock is MINE!")`, l.some((x) => x.text.includes('MINE')), l.map((x) => `${x.who}: ${x.text}`).join(' / '));
-  if (opts.pics) await g.shot('baxter-sock-hat');
   await rewardCard(g, id, { stars: before.stars, squishies: before.squishies }, { stars: 2, bubbles: 5, keepsake: 'keep_sock' }, opts);
 }
 
@@ -456,7 +464,7 @@ async function snore(g, opts = {}) {
   await g.way('snore 1', 'station:piano', [6.0, -2.0]);
   await g.walkTo(2.35, 2.3);
   if (await g.pressButton('station', 'snore 1 piano')) await g.runStation('snore 1 piano');
-  const l1 = await g.talk('snore 1 after', { first: 4 });
+  const l1 = await g.talk('snore 1 after', { first: 4, shotOn: opts.pics ? 'in tune' : null, shotName: 'snores-in-tune' });
   check(`${g.tag} snore 1: "He snores in tune!"`, l1.some((l) => l.text.includes('in tune')), JSON.stringify(l1));
   // 2 baxter
   await g.stripIs('snore 2', T.snore.strips[1]);
@@ -464,9 +472,9 @@ async function snore(g, opts = {}) {
   await g.walkTo(1.3, -1.2);
   if (await g.pressButton('quest', 'snore 2 Baxter, go!')) {
     await g.tick(1.4);
-    if (opts.pics) await g.shot('baxter-licks');
+    // the lick is shot in the joke below
   }
-  const l2 = await g.talk('snore 2 after', { first: 6 });
+  const l2 = await g.talk('snore 2 after', { first: 6, shotOn: opts.pics ? 'tickles' : null, shotName: 'baxter-licks-djadju' });
   check(`${g.tag} snore 2: Baxter licks him, still asleep`, l2.some((l) => l.text.includes('tickles')), JSON.stringify(l2));
   // 3 cook
   await g.stripIs('snore 3', T.snore.strips[2]);
@@ -475,8 +483,7 @@ async function snore(g, opts = {}) {
   await g.walkTo(6.7, -3.9);
   if (await g.pressButton('station', 'snore 3 cook')) {
     await g.tick(3);
-    if (opts.pics) await g.shot('cooking-pierogi');
-    await g.runStation('snore 3 cook');
+    await g.runStation('snore 3 cook', opts.pics ? 'cooking-pierogi' : null);
   }
   void l3a;
   // 4 give
@@ -488,7 +495,7 @@ async function snore(g, opts = {}) {
   if (opts.pics) await g.shot('carry-pierogi');
   const before = await g.st();
   await g.walkTo(1.3, -1.3);
-  const l4 = await g.talk('snore 4 after', { first: 6 });
+  const l4 = await g.talk('snore 4 after', { first: 6, shotOn: opts.pics ? 'PIEROGI' : null, shotName: 'djadju-wakes' });
   check(`${g.tag} snore 4: "PIEROGI?!" he wakes up`, l4.some((l) => l.text.includes('PIEROGI')), l4.map((l) => `${l.who}: ${l.text}`).join(' / '));
   await rewardCard(g, id, { stars: before.stars, squishies: before.squishies }, { stars: 2, bubbles: 5, keepsake: 'keep_pierogi' }, opts);
   h = await g.h();
@@ -625,6 +632,7 @@ try {
   // ------------------------------------------------------------------ e: an old save
   if (run('e')) {
     const g = await Game.open('e');
+    await g.page.evaluate(() => __lt.setQuests(null));   // writes the save once
     const sv = await savedGame(g.page);
     delete sv.quests;
     sv.stars = 7; sv.squishies = 4; sv.day = 3;

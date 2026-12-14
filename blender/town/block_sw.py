@@ -62,6 +62,26 @@ def cupcake(s=1.0):
     return pcs
 
 
+def sneaker(s=1.0):
+    """A giant red-and-white sneaker in a little Santa hat, side view (toe left) in the XZ plane facing -Y, centred."""
+    red, white, pink = 'red', 'white', 'pink_hot'
+    pcs = [sh.box(2.3 * s, 0.7 * s, 0.34 * s, r=0.12 * s, seg=2, col=white).at(0, 0, -0.62 * s)]
+    pcs.append(sh.box(2.34 * s, 0.72 * s, 0.1 * s, r=0.04 * s, col=pink).at(0, 0, -0.74 * s))
+    pcs.append(sh.ball(1.0 * s, sub=3, col=red, sx=1.05, sy=0.36, sz=0.55).at(0.05 * s, 0, -0.1 * s))
+    pcs.append(sh.ball(0.62 * s, sub=3, col=red, sx=0.95, sy=0.36, sz=0.95).at(0.62 * s, 0, 0.12 * s))
+    pcs.append(sh.ball(0.55 * s, sub=3, col=white, sx=1.15, sy=0.38, sz=0.62).at(-0.78 * s, -0.02 * s, -0.3 * s))
+    pcs.append(sh.ball(0.5 * s, sub=2, col='ink', sx=0.62, sy=0.25, sz=0.12).at(0.55 * s, -0.04 * s, 0.62 * s))
+    for k in range(4):                                         # laces
+        pcs.append(sh.box(0.34 * s, 0.1 * s, 0.07 * s, r=0.025 * s, col=white).rot(0, 38, 0).at((-0.42 + 0.2 * k) * s, -0.3 * s, (0.1 + 0.14 * k) * s))
+    pcs.append(sh.tube([((-0.55 + 0.35 * k) * s, -0.34 * s, (-0.05 + 0.04 * math.sin(k * 0.9) + 0.0) * s) for k in range(7)], r=0.06 * s, segs=6, col=white))
+    pcs.append(sh.star(0.2 * s, 0.09 * s, depth=0.06 * s, col='gold', bevel=0.01 * s).rot(90, 0, 0).at(0.25 * s, -0.37 * s, -0.28 * s))
+    hat = sh.lathe([(0.0, 0.0), (0.34 * s, 0.0), (0.0, 0.62 * s)], segs=14, col='red', r=0.0).rot(0, 0, 0).at(0.85 * s, 0.0, 0.62 * s)
+    pcs.append(hat)
+    pcs.append(sh.torus(0.3 * s, 0.07 * s, segs=14, rsegs=5, col=white).at(0.85 * s, 0.0, 0.64 * s))
+    pcs.append(sh.ball(0.1 * s, sub=2, col=white).at(0.85 * s, 0.0, 1.26 * s))
+    return pcs
+
+
 def belt(s=1.0, col='ink'):
     """A tied belt (knot with two tails) in the XZ plane facing -Y."""
     pcs = [sh.box(2.4 * s, 0.12, 0.32 * s, r=0.05, col=col)]
@@ -171,7 +191,7 @@ def dojo(w=12.0, d=9.0, hgt=3.0):
 
 SHOPS = [
     # id, x0, x1, depth, height, wall, stripe, picture, word
-    ('bakery', -49.0, -43.5, 6.5, 3.2, 'h_butter', 'pink_hot', cupcake, None),
+    ('shoes', -49.0, -43.5, 6.5, 3.2, 'lavender', 'red', sneaker, 'SHOES'),   # was the (unused) bakery; the Shoe Store, quest 1
     ('dumplings', -28.5, -23.5, 6.5, 3.2, 'h_mint', 'red', lambda: dumpling(1.0, 'white'), None),
     ('icecream', -23.0, -18.0, 6.5, 3.2, 'h_pink', 'teal', ice_cream, None),
     ('squishy', -17.5, -10.5, 7.5, 3.6, 'lavender', 'pink_hot', lambda: dumpling(1.0, '#FFE3EC'), 'SQUISHY'),

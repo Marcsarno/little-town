@@ -1,0 +1,988 @@
+{
+ "version": 1,
+ "note": "Quest props (blender/props/quest/build.py). One object per name, origin at the base centre (hand-held things at the grip), facing +Z, metres. size = [width, height, depth] including child parts; min / max are the local bounds in glTF axes. Objects sit on a grid in the file only so a viewer shows them all: zero the position.",
+ "triangles": 90590,
+ "objects": {
+  "shoe_stinky": {
+   "size": [
+    0.139,
+    0.215,
+    0.28
+   ],
+   "min": [
+    -0.064,
+    0.0,
+    -0.14
+   ],
+   "max": [
+    0.075,
+    0.215,
+    0.14
+   ],
+   "triangles": 1828,
+   "origin": "base centre",
+   "note": "the pooped-in shoe; small comic brown swirl in the opening"
+  },
+  "shoe_box": {
+   "size": [
+    0.4,
+    0.147,
+    0.255
+   ],
+   "min": [
+    -0.2,
+    0.0,
+    -0.118
+   ],
+   "max": [
+    0.2,
+    0.147,
+    0.137
+   ],
+   "triangles": 1148,
+   "origin": "base centre"
+  },
+  "shoes_clown": {
+   "size": [
+    0.417,
+    0.181,
+    0.378
+   ],
+   "min": [
+    -0.209,
+    0.0,
+    -0.188
+   ],
+   "max": [
+    0.209,
+    0.181,
+    0.189
+   ],
+   "triangles": 2664,
+   "origin": "base centre"
+  },
+  "shoes_flippers": {
+   "size": [
+    0.329,
+    0.096,
+    0.415
+   ],
+   "min": [
+    -0.164,
+    0.0,
+    -0.159
+   ],
+   "max": [
+    0.164,
+    0.096,
+    0.256
+   ],
+   "triangles": 2808,
+   "origin": "base centre"
+  },
+  "shoes_skates": {
+   "size": [
+    0.295,
+    0.306,
+    0.319
+   ],
+   "min": [
+    -0.148,
+    0.002,
+    -0.149
+   ],
+   "max": [
+    0.148,
+    0.308,
+    0.171
+   ],
+   "triangles": 8672,
+   "origin": "base centre"
+  },
+  "shoes_new": {
+   "size": [
+    0.293,
+    0.134,
+    0.289
+   ],
+   "min": [
+    -0.146,
+    0.0,
+    -0.144
+   ],
+   "max": [
+    0.146,
+    0.134,
+    0.144
+   ],
+   "triangles": 3648,
+   "origin": "base centre"
+  },
+  "crumb": {
+   "size": [
+    0.05,
+    0.028,
+    0.034
+   ],
+   "min": [
+    -0.021,
+    -0.003,
+    -0.019
+   ],
+   "max": [
+    0.029,
+    0.025,
+    0.015
+   ],
+   "triangles": 60,
+   "origin": "base centre"
+  },
+  "cookie": {
+   "size": [
+    0.12,
+    0.028,
+    0.121
+   ],
+   "min": [
+    -0.059,
+    0.0,
+    -0.061
+   ],
+   "max": [
+    0.061,
+    0.028,
+    0.06
+   ],
+   "triangles": 496,
+   "origin": "base centre"
+  },
+  "cookie_plate": {
+   "size": [
+    0.257,
+    0.033,
+    0.257
+   ],
+   "min": [
+    -0.128,
+    0.0,
+    -0.128
+   ],
+   "max": [
+    0.128,
+    0.033,
+    0.128
+   ],
+   "triangles": 1728,
+   "origin": "base centre"
+  },
+  "pierogi_plate": {
+   "size": [
+    0.277,
+    0.052,
+    0.277
+   ],
+   "min": [
+    -0.138,
+    0.0,
+    -0.138
+   ],
+   "max": [
+    0.138,
+    0.052,
+    0.138
+   ],
+   "triangles": 4366,
+   "origin": "base centre"
+  },
+  "carrot": {
+   "size": [
+    0.081,
+    0.342,
+    0.081
+   ],
+   "min": [
+    -0.04,
+    -0.22,
+    -0.04
+   ],
+   "max": [
+    0.04,
+    0.122,
+    0.04
+   ],
+   "triangles": 1352,
+   "origin": "grip (the top of the carrot); the root hangs down, the leaves point up"
+  },
+  "cake": {
+   "size": [
+    0.336,
+    0.249,
+    0.336
+   ],
+   "min": [
+    -0.168,
+    0.0,
+    -0.168
+   ],
+   "max": [
+    0.168,
+    0.249,
+    0.168
+   ],
+   "triangles": 6900,
+   "origin": "base centre"
+  },
+  "present": {
+   "size": [
+    0.276,
+    0.259,
+    0.222
+   ],
+   "min": [
+    -0.138,
+    -0.002,
+    -0.111
+   ],
+   "max": [
+    0.138,
+    0.257,
+    0.111
+   ],
+   "triangles": 960,
+   "origin": "base centre"
+  },
+  "party_hat": {
+   "size": [
+    0.17,
+    0.244,
+    0.17
+   ],
+   "min": [
+    -0.085,
+    -0.01,
+    -0.085
+   ],
+   "max": [
+    0.085,
+    0.234,
+    0.085
+   ],
+   "triangles": 1104,
+   "origin": "base centre"
+  },
+  "balloon": {
+   "size": [
+    0.259,
+    0.6,
+    0.26
+   ],
+   "min": [
+    -0.129,
+    -0.001,
+    -0.13
+   ],
+   "max": [
+    0.129,
+    0.599,
+    0.13
+   ],
+   "triangles": 1350,
+   "origin": "grip (the end of the string)"
+  },
+  "balloon_0": {
+   "size": [
+    0.259,
+    0.6,
+    0.26
+   ],
+   "min": [
+    -0.129,
+    -0.001,
+    -0.13
+   ],
+   "max": [
+    0.129,
+    0.599,
+    0.13
+   ],
+   "triangles": 1350,
+   "origin": "grip (the end of the string)"
+  },
+  "balloon_1": {
+   "size": [
+    0.259,
+    0.6,
+    0.26
+   ],
+   "min": [
+    -0.129,
+    -0.001,
+    -0.13
+   ],
+   "max": [
+    0.129,
+    0.599,
+    0.13
+   ],
+   "triangles": 1350,
+   "origin": "grip (the end of the string)"
+  },
+  "balloon_2": {
+   "size": [
+    0.259,
+    0.6,
+    0.26
+   ],
+   "min": [
+    -0.129,
+    -0.001,
+    -0.13
+   ],
+   "max": [
+    0.129,
+    0.599,
+    0.13
+   ],
+   "triangles": 1350,
+   "origin": "grip (the end of the string)"
+  },
+  "sock_0": {
+   "size": [
+    0.24,
+    0.053,
+    0.205
+   ],
+   "min": [
+    -0.118,
+    -0.027,
+    -0.129
+   ],
+   "max": [
+    0.122,
+    0.027,
+    0.075
+   ],
+   "triangles": 948,
+   "origin": "base centre"
+  },
+  "sock_1": {
+   "size": [
+    0.24,
+    0.053,
+    0.205
+   ],
+   "min": [
+    -0.118,
+    -0.027,
+    -0.129
+   ],
+   "max": [
+    0.122,
+    0.027,
+    0.075
+   ],
+   "triangles": 2328,
+   "origin": "base centre"
+  },
+  "sock_2": {
+   "size": [
+    0.24,
+    0.054,
+    0.205
+   ],
+   "min": [
+    -0.118,
+    -0.027,
+    -0.129
+   ],
+   "max": [
+    0.122,
+    0.027,
+    0.075
+   ],
+   "triangles": 1088,
+   "origin": "base centre"
+  },
+  "sock_3": {
+   "size": [
+    0.24,
+    0.053,
+    0.205
+   ],
+   "min": [
+    -0.118,
+    -0.027,
+    -0.129
+   ],
+   "max": [
+    0.122,
+    0.027,
+    0.075
+   ],
+   "triangles": 948,
+   "origin": "base centre"
+  },
+  "sock_4": {
+   "size": [
+    0.24,
+    0.053,
+    0.205
+   ],
+   "min": [
+    -0.118,
+    -0.027,
+    -0.129
+   ],
+   "max": [
+    0.122,
+    0.027,
+    0.075
+   ],
+   "triangles": 948,
+   "origin": "base centre"
+  },
+  "marker": {
+   "size": [
+    0.045,
+    0.184,
+    0.044
+   ],
+   "min": [
+    -0.022,
+    -0.11,
+    -0.022
+   ],
+   "max": [
+    0.022,
+    0.074,
+    0.022
+   ],
+   "triangles": 1476,
+   "origin": "grip (middle of the body), tip up"
+  },
+  "pencil_chewed": {
+   "size": [
+    0.032,
+    0.243,
+    0.031
+   ],
+   "min": [
+    -0.016,
+    -0.124,
+    -0.016
+   ],
+   "max": [
+    0.016,
+    0.12,
+    0.015
+   ],
+   "triangles": 724,
+   "origin": "grip (middle of the body), eraser up"
+  },
+  "drawing": {
+   "size": [
+    0.22,
+    0.3,
+    0.01
+   ],
+   "min": [
+    -0.11,
+    0.0,
+    -0.002
+   ],
+   "max": [
+    0.11,
+    0.3,
+    0.007
+   ],
+   "triangles": 1870,
+   "origin": "base centre"
+  },
+  "frame_empty": {
+   "size": [
+    0.32,
+    0.4,
+    0.048
+   ],
+   "min": [
+    -0.16,
+    0.0,
+    -0.017
+   ],
+   "max": [
+    0.16,
+    0.4,
+    0.031
+   ],
+   "triangles": 280,
+   "origin": "base centre"
+  },
+  "clue_card": {
+   "size": [
+    0.21,
+    0.15,
+    0.018
+   ],
+   "min": [
+    -0.105,
+    0.0,
+    -0.004
+   ],
+   "max": [
+    0.105,
+    0.15,
+    0.014
+   ],
+   "triangles": 370,
+   "origin": "base centre"
+  },
+  "tennis_ball": {
+   "size": [
+    0.1,
+    0.097,
+    0.098
+   ],
+   "min": [
+    -0.05,
+    -0.004,
+    -0.049
+   ],
+   "max": [
+    0.05,
+    0.094,
+    0.049
+   ],
+   "triangles": 1368,
+   "origin": "base centre"
+  },
+  "soap": {
+   "size": [
+    0.11,
+    0.22,
+    0.125
+   ],
+   "min": [
+    -0.055,
+    0.0,
+    -0.077
+   ],
+   "max": [
+    0.055,
+    0.22,
+    0.048
+   ],
+   "triangles": 1120,
+   "origin": "base centre"
+  },
+  "hamster": {
+   "size": [
+    0.104,
+    0.111,
+    0.152
+   ],
+   "min": [
+    -0.052,
+    0.002,
+    -0.076
+   ],
+   "max": [
+    0.052,
+    0.114,
+    0.076
+   ],
+   "triangles": 2776,
+   "origin": "base centre"
+  },
+  "ball_basket": {
+   "size": [
+    0.453,
+    0.355,
+    0.426
+   ],
+   "min": [
+    -0.227,
+    0.0,
+    -0.213
+   ],
+   "max": [
+    0.227,
+    0.355,
+    0.213
+   ],
+   "triangles": 2116,
+   "origin": "base centre"
+  },
+  "gi_folded": {
+   "size": [
+    0.31,
+    0.156,
+    0.22
+   ],
+   "min": [
+    -0.155,
+    0.0,
+    -0.11
+   ],
+   "max": [
+    0.155,
+    0.156,
+    0.11
+   ],
+   "triangles": 984,
+   "origin": "base centre"
+  },
+  "belt_loose": {
+   "size": [
+    0.699,
+    0.017,
+    0.171
+   ],
+   "min": [
+    -0.35,
+    -0.001,
+    -0.081
+   ],
+   "max": [
+    0.349,
+    0.016,
+    0.09
+   ],
+   "triangles": 592,
+   "origin": "the middle of the belt (where a mouth holds it)"
+  },
+  "washer": {
+   "size": [
+    0.58,
+    0.66,
+    0.609
+   ],
+   "min": [
+    -0.29,
+    0.0,
+    -0.27
+   ],
+   "max": [
+    0.29,
+    0.66,
+    0.339
+   ],
+   "triangles": 5296,
+   "origin": "base centre",
+   "note": "front-loading; porthole centre at y 0.27; door hinge at the left; drum spins about its local Y",
+   "parts": {
+    "washer_door": {
+     "pivot": [
+      -0.2,
+      0.27,
+      0.282
+     ],
+     "note": "hinge at the left of the door: swing about local Y (open: about -1.6 rad toward the left)"
+    },
+    "washer_drum": {
+     "pivot": [
+      0.0,
+      0.27,
+      -0.08
+     ],
+     "note": "spin about its local Y axis"
+    }
+   }
+  },
+  "cage": {
+   "size": [
+    0.442,
+    0.404,
+    0.286
+   ],
+   "min": [
+    -0.2,
+    0.0,
+    -0.14
+   ],
+   "max": [
+    0.242,
+    0.404,
+    0.146
+   ],
+   "triangles": 3032,
+   "origin": "base centre",
+   "note": "hamster cage; the barred door in the front is its own object `cage_door` (hinge at its left edge)",
+   "parts": {
+    "cage_door": {
+     "pivot": [
+      -0.075,
+      0.17,
+      0.128
+     ],
+     "note": "hinge at the left edge, swing about local Y (open: -1.7 rad)"
+    }
+   }
+  },
+  "bin": {
+   "size": [
+    0.445,
+    0.645,
+    0.447
+   ],
+   "min": [
+    -0.222,
+    0.0,
+    -0.237
+   ],
+   "max": [
+    0.223,
+    0.645,
+    0.21
+   ],
+   "triangles": 1408,
+   "origin": "base centre",
+   "note": "outdoor wheelie bin; the lid is `bin_lid`, hinged at the back top edge: swing about local X (open: about -1.9 rad)",
+   "parts": {
+    "bin_lid": {
+     "pivot": [
+      0.0,
+      0.6,
+      -0.22
+     ],
+     "note": "hinge at the back; rotate about local X (negative opens it up and back)"
+    }
+   }
+  },
+  "clothesline": {
+   "size": [
+    1.41,
+    0.996,
+    0.17
+   ],
+   "min": [
+    -0.705,
+    0.0,
+    -0.085
+   ],
+   "max": [
+    0.705,
+    0.996,
+    0.085
+   ],
+   "triangles": 1212,
+   "origin": "base centre",
+   "note": "two posts and a line; the empties peg_0..2 are where things hang (on the line)",
+   "empties": {
+    "peg_0": {
+     "pos": [
+      -0.3,
+      0.832,
+      -0.0
+     ],
+     "note": "hang point on the line; +Z faces the camera"
+    },
+    "peg_1": {
+     "pos": [
+      0.0,
+      0.81,
+      -0.0
+     ],
+     "note": "hang point on the line; +Z faces the camera"
+    },
+    "peg_2": {
+     "pos": [
+      0.3,
+      0.832,
+      -0.0
+     ],
+     "note": "hang point on the line; +Z faces the camera"
+    }
+   }
+  },
+  "keep_shoe": {
+   "size": [
+    0.087,
+    0.134,
+    0.151
+   ],
+   "min": [
+    -0.038,
+    0.0,
+    -0.073
+   ],
+   "max": [
+    0.049,
+    0.134,
+    0.078
+   ],
+   "triangles": 1980,
+   "origin": "base centre"
+  },
+  "keep_cookie": {
+   "size": [
+    0.104,
+    0.115,
+    0.045
+   ],
+   "min": [
+    -0.051,
+    0.0,
+    -0.023
+   ],
+   "max": [
+    0.053,
+    0.115,
+    0.023
+   ],
+   "triangles": 828,
+   "origin": "base centre"
+  },
+  "keep_sock": {
+   "size": [
+    0.124,
+    0.218,
+    0.129
+   ],
+   "min": [
+    -0.062,
+    -0.02,
+    -0.052
+   ],
+   "max": [
+    0.062,
+    0.198,
+    0.077
+   ],
+   "triangles": 1306,
+   "origin": "base centre"
+  },
+  "keep_pierogi": {
+   "size": [
+    0.134,
+    0.049,
+    0.081
+   ],
+   "min": [
+    -0.067,
+    0.004,
+    -0.0
+   ],
+   "max": [
+    0.067,
+    0.053,
+    0.081
+   ],
+   "triangles": 832,
+   "origin": "base centre"
+  },
+  "keep_frame": {
+   "size": [
+    0.155,
+    0.178,
+    0.104
+   ],
+   "min": [
+    -0.078,
+    -0.004,
+    -0.079
+   ],
+   "max": [
+    0.078,
+    0.174,
+    0.025
+   ],
+   "triangles": 2406,
+   "origin": "base centre"
+  },
+  "keep_duck": {
+   "size": [
+    0.115,
+    0.142,
+    0.162
+   ],
+   "min": [
+    -0.057,
+    0.001,
+    -0.078
+   ],
+   "max": [
+    0.057,
+    0.143,
+    0.084
+   ],
+   "triangles": 1040,
+   "origin": "base centre"
+  },
+  "keep_ball": {
+   "size": [
+    0.143,
+    0.127,
+    0.092
+   ],
+   "min": [
+    -0.07,
+    0.0,
+    -0.045
+   ],
+   "max": [
+    0.074,
+    0.127,
+    0.047
+   ],
+   "triangles": 2364,
+   "origin": "base centre"
+  },
+  "keep_soap": {
+   "size": [
+    0.104,
+    0.096,
+    0.062
+   ],
+   "min": [
+    -0.05,
+    0.0,
+    -0.031
+   ],
+   "max": [
+    0.054,
+    0.096,
+    0.031
+   ],
+   "triangles": 1740,
+   "origin": "base centre"
+  },
+  "keep_hamster": {
+   "size": [
+    0.099,
+    0.106,
+    0.145
+   ],
+   "min": [
+    -0.05,
+    0.002,
+    -0.072
+   ],
+   "max": [
+    0.05,
+    0.108,
+    0.072
+   ],
+   "triangles": 2972,
+   "origin": "base centre"
+  },
+  "keep_hat": {
+   "size": [
+    0.129,
+    0.194,
+    0.129
+   ],
+   "min": [
+    -0.064,
+    -0.01,
+    -0.064
+   ],
+   "max": [
+    0.064,
+    0.184,
+    0.064
+   ],
+   "triangles": 1104,
+   "origin": "base centre"
+  }
+ }
+}

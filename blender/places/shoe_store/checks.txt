@@ -1,0 +1,36 @@
+== required names
+  OK   29 names, missing: -
+  OK   poke = 1 on pick_table, bench, mirror, till, foot_measure, rack_round, tree, stocking_0, stocking_1, stocking_2
+== positions from the spec
+  OK   door           at (0.000, 0.000, 3.000)
+  OK   spawn          at (0.000, 0.000, 2.200)
+  OK   pick_spot      at (0.000, 0.000, 1.950)
+  OK   show_spot      at (0.100, 0.120, -1.800)
+  OK   try_spot       at (-1.300, 0.000, -2.000)
+  OK   counter_top    at (2.100, 0.900, -2.300)
+  OK   counter_spot   at (2.400, 0.000, -1.400)
+  OK   clerk_spot     at (2.400, 0.000, -2.850)
+  OK   measure_spot   at (-2.900, 0.000, 2.100)
+  OK   door_leaf      at (-0.550, 0.000, 3.000)
+  OK   pick_slot_0    at (-0.660, 0.580, 1.350)
+  OK   pick_slot_3    at (0.660, 0.580, 1.350)
+== every anchor inside the room
+  OK   outside: -
+== stand points: >= 0.30 m clear of every collider and reachable (0.25 m person) from the door
+  OK   flood from the door: 9237 of 9316 free cells reached
+  OK   pick_spot      (  0.00,  1.95) clear 0.35
+  OK   try_spot       ( -1.30, -2.00) clear 0.79
+  OK   counter_spot   (  2.40, -1.40) clear 0.60
+  OK   measure_spot   ( -2.90,  2.10) clear 0.45
+  OK   spawn          (  0.00,  2.20) clear 0.60
+  clerk_spot clearance 0.15 (behind the counter, not a walking spot)
+== slots and show spot: on their furniture, nothing in the way of a pair
+  OK   pick_slot_0 on the pads at y 0.58
+  OK   pick_slot_1 on the pads at y 0.58
+  OK   pick_slot_2 on the pads at y 0.58
+  OK   pick_slot_3 on the pads at y 0.58
+== the exported GLB (re-imported)
+  OK   every required name survives export, missing: -
+  OK   size 3405404 bytes
+  FAIL 136208 triangles in 45 meshes (budget 100k)
+SOME CHECKS FAIL

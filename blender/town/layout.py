@@ -48,6 +48,7 @@ PLACES = [
     ('park', 'The Park', (10.0, -7.0), (10.0, -1.75), 0.0),
     # round 2 (Dec 11): the south row faces SOUTH onto South road so the north-looking camera sees fronts
     ('dojo', 'Jiu-Jitsu Gym', (-36.0, 28.1), (-36.0, 33.25), 0.0),
+    ('shoe_store', 'Shoe Store', (-46.25, 28.1), (-46.25, 33.25), 0.0),   # Dec 14: the old bakery front, dressed as the shoe shop
     ('squishy_shop', 'Squishy Shop', (-14.0, 28.1), (-14.0, 33.25), 0.0),
     ('school', 'School', (28.0, 28.1), (28.0, 33.25), 0.0),
 ]

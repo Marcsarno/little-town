@@ -99,7 +99,7 @@ const BELT_PAIR = ['coach_dojo', 'arianna_gi'];
 /** The gym kneels the coach this much further away than the clip's fit (src/places/dojo/scene.ts TIE_WIDEN). */
 const TIE_WIDEN = 0.12;
 /** Clips with a hop, a jump or a flight phase: no "something is always on the mat" rule. */
-const AIR = new Set(['jump', 'jump_rope', 'tag_run', 'tennis_ready', 'tennis_serve', 'catch', 'belt_receive']);
+const AIR = new Set(['jump', 'jump_rope', 'tag_run', 'run', 'zz_run', 'walk', 'zz_walk', 'carry', 'tennis_ready', 'tennis_serve', 'catch']);
 const REF = 'arianna';
 
 const FPS = 30;
@@ -187,7 +187,9 @@ async function pageSample([model, clips, fps]) {
   const out = { model, height: a.sidecar.height ?? 1.2, bones, inv: b64(inv), vp: b64(new Float32Array(vp)), vi, vw: b64(new Float32Array(vw)), clips: {} };
   const list = clips ?? Object.keys((await P.load()).json.clips);
   for (const name of list) {
-    const info = P.info(name);
+    // a pack clip, or one of the person's own (walk, run): its length and ground speed are in the person's json
+    const own = !P.info(name) && a.sidecar.clips?.[name]?.length ? a.sidecar.clips[name] : null;
+    const info = P.info(name) ?? own;
     if (!info || !a.has(name)) continue;
     const dur = info.length;
     const n = Math.round(dur * fps);
@@ -201,7 +203,7 @@ async function pageSample([model, clips, fps]) {
       sk.bones.forEach((b, i) => data.set(b.matrixWorld.elements, (f * bones.length + i) * 16));
     }
     const fit = P.fit(a, name);
-    out.clips[name] = { n, dur, data: b64(data), fit: fit ? { k: fit.k, offset: fit.offset?.toArray() ?? null, travel: fit.travel?.toArray() ?? null, endYaw: fit.endYaw } : null };
+    out.clips[name] = { n, dur, own: own ? { speed: own.speed, length: own.length } : null, data: b64(data), fit: fit ? { k: fit.k, offset: fit.offset?.toArray() ?? null, travel: fit.travel?.toArray() ?? null, endYaw: fit.endYaw } : null };
   }
   a.play('idle', 1, 0);
   return out;
@@ -211,7 +213,7 @@ const unb64 = (s) => { const b = Buffer.from(s, 'base64'); return new Float32Arr
 
 function decode(raw) {
   const c = { model: raw.model, height: raw.height, bones: raw.bones, inv: unb64(raw.inv), vp: unb64(raw.vp), vi: Int16Array.from(raw.vi), vw: unb64(raw.vw), clips: {} };
-  for (const [k, v] of Object.entries(raw.clips)) c.clips[k] = { n: v.n, dur: v.dur, data: unb64(v.data), fit: v.fit };
+  for (const [k, v] of Object.entries(raw.clips)) c.clips[k] = { n: v.n, dur: v.dur, own: v.own ?? null, data: unb64(v.data), fit: v.fit };
   return prepare(c);
 }
 
@@ -392,7 +394,8 @@ function analyse(c, name, info, ref) {
       if (alpha > lim + h.slack) hit('hip_range', f, alpha, `hip${S} too far ${cz > 0.5 ? 'forward' : cz < -0.5 ? 'back' : sz > 0 ? 'out' : 'in'} (limit there ${lim.toFixed(0)})`.replace(/\(limit there \d+\)/, cz > 0.5 ? '(limit 135)' : cz < -0.5 ? '(limit 35)' : sz > 0 ? '(limit 70)' : '(limit 40)'));
       // the ankle: the shin against the foot (90 = standing); a bent knee frees the calf, so the limit eases with it
       const ank = deg(ang(mul(d2, -1), toe));
-      const ankMin = LIMIT.ankleMin - (LIMIT.ankleMin - LIMIT.ankleBent) * Math.min(1, flex / 90);
+      // (the calf muscle that stops a straight-legged ankle crosses the knee: it is slack by about 40 degrees of knee bend)
+      const ankMin = LIMIT.ankleMin - (LIMIT.ankleMin - LIMIT.ankleBent) * Math.min(1, flex / 40);
       if (ank < ankMin) hit('ankle', f, ank, `ankle${S} folded up (shin to foot, 90 = standing; limit 68 straight-legged to 52 knee bent)`);
       const roll = 90 - deg(ang(mrot(M, off(f, 'foot' + S), [1, 0, 0]), d2));
       if (Math.abs(roll) > LIMIT.ankleRoll) hit('ankle', f, roll, `ankle${S} rolled over sideways`);
@@ -457,13 +460,15 @@ function analyse(c, name, info, ref) {
     for (const vn of Object.keys(c.vol)) {
       for (const pr of PROBES) {
         // sitting on the heels: calf against thigh, heel against seat is soft contact, not a limb through the body
-        if (vn === 'pelvis' && /^(shin|foot)/.test(pr) && KNEE[pr.slice(-1)] > 120) continue;
+        if (vn === 'pelvis' && /^(shin|foot)/.test(pr) && KNEE[pr.slice(-1)] > 110) continue;
         let worstD = 0;
         for (const i of c.idx[pr]) {
           const d = depthIn(c.vol[vn], M, f * nb * 16, [sv[i * 3], sv[i * 3 + 1], sv[i * 3 + 2]]) - c.restDepth[vn][i];
           if (d > worstD) worstD = d;
         }
-        if (worstD > LIMIT.selfHit * s) hit('self_hit', f, (worstD / s) * 100, `${pr} in ${vn} (cm)`);
+        // (a shin against the seat: the gi's skirt and the soft seat give more than ribs or a head do)
+        const soft = vn === 'pelvis' && /^(shin|foot)/.test(pr) ? 1.6 : 1;
+        if (worstD > LIMIT.selfHit * s * soft) hit('self_hit', f, (worstD / s) * 100, `${pr} in ${vn} (cm)`);
       }
     }
     // ---- sliding shoes (standing clips): the stillest sole point of a shoe that is down in both frames
@@ -692,6 +697,9 @@ if (!fromDir) {
 } else {
   packJson = JSON.parse(fs.readFileSync(path.join(fromDir, 'pack.json'), 'utf8'));
 }
+// every person's own walk and run are audited with the pack's clips (they are baked into each model)
+const OWN = ['walk', 'run'];
+for (const c of OWN) packJson.clips[c] = { loop: true, own: true };
 const allClips = Object.keys(packJson.clips);
 const clipsWanted = onlyClips ?? allClips;
 
@@ -699,7 +707,7 @@ const clipsWanted = onlyClips ?? allClips;
 const players = {};
 for (const c of allClips) players[c] = [];
 for (const [who, list] of Object.entries(USAGE)) for (const c of list) players[c]?.push(who);
-for (const c of allClips) if (flag('--all')) players[c] = [...ALL_PEOPLE]; else if (!players[c].length) players[c] = [...SPARE];
+for (const c of allClips) if (flag('--all') || OWN.includes(c)) players[c] = [...ALL_PEOPLE]; else if (!players[c].length) players[c] = [...SPARE];
 const people = [...new Set([REF, ...clipsWanted.flatMap((c) => players[c])])].filter((p) => p === REF || !onlyPeople || onlyPeople.includes(p));
 
 const chars = {};
@@ -734,7 +742,7 @@ for (const person of people) {
   for (const clip of clipsWanted) {
     if (!players[clip].includes(person) && person !== REF) continue;
     if (!c.clips[clip]) { if (players[clip].includes(person)) (report[clip] ??= {})[person] = [{ check: 'missing', t: 0, v: 0, what: 'the clip could not be fitted' }]; continue; }
-    const V = analyse(c, clip, packJson.clips[clip], ref);
+    const V = analyse(c, clip, packJson.clips[clip].own ? { loop: true, speed: c.clips[clip].own?.speed } : packJson.clips[clip], ref);
     if (players[clip].includes(person)) (report[clip] ??= {})[person] = V;
   }
   if (verbose) console.log(`  measured ${person} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);

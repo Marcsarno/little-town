@@ -1,0 +1,68 @@
+# Shoe Store (place id `shoe_store`)
+
+Read `docs/CONTRACTS.md`, `docs/PLACES.md` and `docs/QUESTS.md` (quest 1, Babcia's stinky shoe) first. This file is the
+**binding spec of `public/models/shoe_store.glb` + `shoe_store.json`** (built by `blender/places/shoe_store/build.py`).
+The shoes themselves are NOT in this model: the game puts `shoes_clown`, `shoes_flippers`, `shoes_skates`, `shoes_new`
+(from `quest_props.glb`) on the four `pick_slot_*` empties, `shoe_box` on `counter_top`, and the tried-on pair on
+`show_spot`. Dated changes go here:
+
+- 2026-12-14: first version.
+
+## Space
+- glTF space as everywhere: **Y up, metres, +X east (screen right), +Z south (toward the camera)**. Game camera from the
+  south, about 50 degrees down, portrait (390 x 844, about 4.6 m across at the target).
+- Origin on the floor at the centre of the inside. Inside floor **x -4.0 .. 4.0, z -3.0 .. 3.0** (8 x 6 m). Walls 0.15 thick,
+  outside that rectangle. North, west, east walls 2.6 high (`wall_*`). **South wall** split like the squishy shop:
+  `stub_south` (floor to 0.25, always shown) and `cut_south` (the rest, hidden by the game), with the **front door gap**
+  1.1 wide centred on x = 0. No ceiling.
+- Soft pastel toy look, vertex colours (`Col`), baked AO, no textures. About 100k triangles at most.
+- Every name below is a separate object (or empty) with exactly this name. **An object's +Z (glTF) is the way it faces**;
+  yaw 0 = facing south (+Z), yaw pi = facing north. `poke = 1` marks what a finger may poke (the game wobbles it).
+
+## The door and where she starts
+| name | type | position | notes |
+|---|---|---|---|
+| `door` | empty | (0, 0, 3.0) | in the gap, +Z out of the shop |
+| `door_leaf` | mesh, moving | hinge at (-0.55, 0, 3.0) | 0.95 wide, 2.0 high, pivot at the hinge; swings about Y, opens inward (up to -1.6 rad) |
+| `spawn` | empty | (0, 0, 2.2) | where Arianna appears, facing north (yaw pi) |
+
+## The quest spots
+| name | type | position (x, y, z) | notes |
+|---|---|---|---|
+| `pick_table` | mesh | box 2.0 w x 0.55 h x 0.5 d, centred (0, 0, 1.35) | low display table in front, `poke = 1`; four round velvet pads on it |
+| `pick_slot_0..3` | empty | (-0.66, 0.58, 1.35), (-0.22, 0.58, 1.35), (0.22, 0.58, 1.35), (0.66, 0.58, 1.35) | on the pads, facing south (yaw 0). The game puts a pair (0.15 to 0.42 m long, scaled to 0.30 by the game) on each |
+| `pick_spot` | empty | (0, 0, 1.95) | where she stands to choose, facing north (yaw pi) |
+| `bench` | mesh | 1.6 w x 0.42 h x 0.42 d, centred (-1.3, 0, -1.0) | try-on bench, `poke = 1` |
+| `mirror` | mesh | 1.6 w x 1.7 h on the north wall, centre (-1.3, 1.15, -2.92), faces +Z | tall oval-topped mirror, own material `mirror`, `poke = 1` |
+| `try_spot` | empty | (-1.3, 0, -2.0) | where she stands in front of the mirror, facing north (yaw pi) |
+| `show_stage` | mesh | round platform r 0.55, 0.12 high, centre (0.1, 0, -1.8) | the little spotlight podium |
+| `show_spot` | empty | (0.1, 0.12, -1.8) | where the tried-on pair appears **large** (the game scales it up), facing south (yaw 0); the portrait camera can frame it |
+| `counter` | mesh | box 2.0 w x 0.9 h x 0.6 d, centred (2.4, 0, -2.3) | pastel, rounded top edge |
+| `counter_top` | empty | (2.1, 0.9, -2.3) | where the shop clerk puts the `shoe_box` (facing south) |
+| `counter_spot` | empty | (2.4, 0, -1.4) | where she stands at the counter, facing north (yaw pi) |
+| `clerk_spot` | empty | (2.4, 0, -2.85) | the clerk behind the counter, facing south |
+| `till` | mesh | on the counter at (3.0, 0.9, -2.3) | cash register toy, `poke = 1` |
+| `till_drawer` | mesh, moving | child of `till`, pivot at its back centre | slides +Z by up to 0.1 |
+| `foot_measure` | mesh | a shop foot-measuring plate with a slider, centre (-2.9, 0, 1.2), 0.45 x 0.1 x 0.9 | joke prop, `poke = 1` |
+| `measure_spot` | empty | (-2.9, 0, 2.1) | where she stands to try it, facing north (yaw pi) |
+
+## Poke things and decor
+`poke = 1`: `pick_table`, `bench`, `mirror`, `till`, `foot_measure`, `rack_round` (a spinning sneaker display at
+(2.1, 0, 0.5), r 0.4, 1.4 high), `tree` (a Christmas tree at (3.2, 0, 1.3), 2.2 high), `stocking_0..2` (on the east wall),
+`shoe_wall_*` things are plain decor. Everything else is decor: shoe shelves (rows of pastel shoes, no pairs the game needs)
+on the north (beside the mirror), west and east walls, a stack of shoe boxes above the counter, poufs, a big **SHOES**
+sign with a shoe picture above the door (inside), garland, string lights, bunting, wreath and paper snowflakes in the
+window. The game does not move any of it.
+
+## Sidecar: `shoe_store.json`
+Same format as `squishy_shop.json`: `rooms`, `colliders` (2-D x/z; walls with the door gap, shelves, table, bench, stage,
+counter, rack, tree, foot measure, poufs), `spawns` (`spawn`, `door`, `pick_spot`, `try_spot`, `show_spot`, `counter_spot`,
+`clerk_spot`, `measure_spot`, `pick_slot_0..3`, `counter_top`), `doors` (`front`, pos [0, 3.0], to `town`). All stand
+points are at least 0.30 m clear of every collider and reachable from the door (checked by the build).
+
+## In town
+The shop is the south-row shop between the dumpling shop and the dojo that used to be the (unused) bakery: front on the south
+row, **door (-46.25, 28.1)**, park spot (-46.25, 33.25), yaw 0; the front is dressed as a shoe shop (lavender wall,
+white and pink stripe awning, a giant red-and-white sneaker above the door, the word SHOES). Code that needs adding (not
+done by the model builder): `PLACE_TITLES.shoe_store = 'Shoe Store'` in `src/places/registry.ts`, a `LOOKS` entry in
+`src/places/town/look.ts`, and the place folder `src/places/shoe_store/` for the quest.

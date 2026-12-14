@@ -66,9 +66,11 @@ export const SOCK_SPOTS: { id: keyof typeof TEXT.socks.find; at?: [number, numbe
   { id: 'fridge', at: [3.72, 0.92, -5.16], rot: [1.25, 0, 0.2] },
   { id: 'tree', at: [2.1, 1.0, -4.4], rot: [1.3, 0.3, 0] },
   { id: 'plant', at: [9.95, 0.5, 5.36], rot: [0, 0.6, 0] },
-  { id: 'head', on: 'dad', at: [-1.5, 3.5, 0.2] },   // fallback (no Dad model): Baxter's bed
+  // on Lilah's head (she is small, so her head is in the play rect from anywhere; a grown-up's is up under the strip)
+  { id: 'head', on: 'lilah', at: [-1.5, 3.5, 0.2] },   // fallback (no Lilah model): Baxter's bed
 ];
 const SOCK_REACH = 0.95;
+const HEAD_SOCK: FamilyId = 'lilah';
 
 /** The cookie quest: Gumdrop sits on the back of the armchair, right behind Dad, for the burp. */
 const ELF_BURP_SPOT = { pos: [1.86, 0.82, -2.66] as [number, number, number], yaw: -0.72 };
@@ -78,7 +80,7 @@ const DAD_KITCHEN = { x: 5.45, z: -3.74, yaw: 0, clip: 'read_sit', seat: 0.47 };
 const DJADJU_UP = { x: 1.25, z: -1.75, yaw: -0.5, clip: 'idle' };
 
 interface Wait { test: () => boolean; res: () => void }
-interface Find { id: string; o: THREE.Object3D; got: boolean; on: FamilyId | null }
+interface Find { id: string; o: THREE.Object3D; got: boolean; on: FamilyId | null; reach: number; tw: number }
 interface Puff { s: THREE.Sprite; v: THREE.Vector3; age: number; life: number; size: number }
 interface Crumb { o: THREE.Object3D; p: THREE.Vector3; eaten: number; passed: number }
 
@@ -684,7 +686,8 @@ export class HomeQuests implements QuestScene {
     const got = save.quests.active?.got ?? [];
     const f = this.d.family;
     SOCK_SPOTS.forEach((s, i) => {
-      const o = sock(SOCK_COLORS[i]);
+      // quest_props.glb's sock_0..4 when the file has them, else the code stand-in
+      const o = this.asset?.scene.getObjectByName(`sock_${i}`) ? makeProp(this.asset, `sock_${i}`) : sock(SOCK_COLORS[i]);
       o.name = `sock_${i}`;
       let on: FamilyId | null = null;
       const head = s.on ? f?.actorOf(s.on)?.model.getObjectByName('socket_head') : null;
@@ -696,31 +699,35 @@ export class HomeQuests implements QuestScene {
         const at = s.on ? (this.d.data.spawns.dog_bed ? [this.d.data.spawns.dog_bed[0], 0.12, this.d.data.spawns.dog_bed[2]] : s.at!) : s.at!;
         o.position.set(at[0], at[1], at[2]);
         if (s.rot) o.rotation.set(...s.rot);
-        o.scale.setScalar(1.15);
+        o.scale.setScalar(1.35);
         this.d.scene.add(o);
       }
-      const item: Find = { id: s.id, o, got: got.includes(s.id), on };
+      // walking into it counts within reach: a sock up on the tree or the fridge counts from the nearest floor
+      const w = o.getWorldPosition(new THREE.Vector3()), fl = this.d.world.nearestFree(w.x, w.z);
+      const reach = on ? 1.6 : Math.max(SOCK_REACH, Math.hypot(fl.x - w.x, fl.z - w.z) + 0.45);
+      const item: Find = { id: s.id, o, got: got.includes(s.id), on, reach, tw: i * 0.37 };
       if (item.got) o.removeFromParent();
       this.finds.push(item);
     });
-    // Dad's model may still be loading: try his ear again when he is there
-    if (!f?.actorOf('dad')) void this.until(() => !!f?.actorOf('dad')).then(() => this.reseatHeadSock());
+    // her model may still be loading: try her head again when she is there
+    if (!f?.actorOf(HEAD_SOCK)) void this.until(() => !!f?.actorOf(HEAD_SOCK)).then(() => this.reseatHeadSock());
   }
 
   private reseatHeadSock() {
     const fi = this.finds.find((x) => x.id === 'head');
-    const head = this.d.family?.actorOf('dad')?.model.getObjectByName('socket_head');
+    const head = this.d.family?.actorOf(HEAD_SOCK)?.model.getObjectByName('socket_head');
     if (!fi || fi.got || !head) return;
     this.onHead(fi.o, head);
-    fi.on = 'dad';
+    fi.on = HEAD_SOCK;
   }
 
   /** A sock draped over one ear (sizes in metres whatever the bone's scale). */
   private onHead(o: THREE.Object3D, head: THREE.Object3D) {
+    // across the top of the head (the hat socket), the foot flopping down over one ear: seen from above too
     const k = Math.max(0.01, head.getWorldScale(new THREE.Vector3()).x);
-    o.scale.setScalar(1.15 / k);
-    o.position.set(0.09 / k, 0.02 / k, 0);
-    o.rotation.set(0.2, 1.4, -1.1);
+    o.scale.setScalar(1.35 / k);
+    o.position.set(-0.07 / k, 0.0, 0);
+    o.rotation.set(0.15, 0, -1.35);
     head.add(o);
   }
 
@@ -771,7 +778,14 @@ export class HomeQuests implements QuestScene {
       const st = this.d.stations.get(ref.station);
       return st ? { at: st.focus.clone().setY(st.focus.y + 0.5), floor: { x: st.entry.pos[0], z: st.entry.pos[1] }, name: `station:${st.id}` } : null;
     }
-    return null;
+    // a spot: a house door by id, or any named thing of the house (house.json nodes: 'fridge', 'bathtub'...)
+    const door = this.d.data.doors?.find((x) => x.id === ref.spot);
+    if (door) return { at: new THREE.Vector3(door.pos[0], 1.6, door.pos[1]), floor: w.nearestFree(door.pos[0], door.pos[1]), name: `spot:${ref.spot}` };
+    const o = this.d.house.getObjectByName(ref.spot);
+    if (!o) return null;
+    const box = new THREE.Box3().setFromObject(o);
+    const c = box.getCenter(new THREE.Vector3());
+    return { at: c.setY(box.max.y + 0.3), floor: w.nearestFree(c.x, c.z), name: `spot:${ref.spot}` };
   }
 
   private near(ref: Ref, r: number) {
@@ -938,7 +952,10 @@ export class HomeQuests implements QuestScene {
       for (const f of this.finds) {
         if (f.got) continue;
         const w = this.findPos(f);
-        if (Math.hypot(w.x - p.x, w.z - p.z) < (f.on ? 1.6 : SOCK_REACH)) void this.collect(f);
+        if (Math.hypot(w.x - p.x, w.z - p.z) < f.reach) void this.collect(f);
+        // a twinkle now and then, so a sock in a busy spot catches the eye
+        f.tw -= dt;
+        if (f.tw <= 0) { f.tw = 1.8; d.fx.burst(w.clone().setY(w.y + 0.08), 0xfff2a8, 4); }
       }
     }
     // a loaded save: the quest's world (the active step's) as soon as it is known
@@ -996,7 +1013,7 @@ export class HomeQuests implements QuestScene {
         this.snoreT = 1.3;
         for (const f of this.sleepZ) {
           const h = f();
-          if (h) this.puff(this.zMat, h.clone().add(new THREE.Vector3(0.08, 0.05, 0)), new THREE.Vector3(0.12, 0.35, 0.05), this.snoring ? 0.26 : 0.14);
+          if (h) this.puff(this.zMat, h.clone().add(new THREE.Vector3(0.08, 0.05, 0)), new THREE.Vector3(0.3, 0.16, 0.12), this.snoring ? 0.3 : 0.16);
         }
         if (this.snoring) this.snore();
       }
@@ -1070,7 +1087,7 @@ export class HomeQuests implements QuestScene {
         const s = this.toScreen(h.setY(h.y + 0.12));
         const play = d.stage.playRect();
         // a head just above the play rect (a tall grown-up near the top) still gets its "!" at the top edge
-        if (!s.behind && s.x > 24 && s.x < d.stage.width - 24 && s.y > play.y - 90 && s.y < play.y + play.h) bang = { x: Math.max(40, Math.min(d.stage.width - 40, s.x)), y: Math.max(play.y + 64, Math.min(play.y + play.h - 4, s.y)) };
+        if (!s.behind && s.x > 24 && s.x < d.stage.width - 24 && s.y > play.y - 90 && s.y < play.y + play.h) bang = { x: Math.max(40, Math.min(d.stage.width - 40, s.x + 44)), y: Math.max(play.y + 64, Math.min(play.y + play.h - 4, s.y + 34)) };   // beside the head: a hello bubble above it never covers the "!"
       }
     }
     ui.placeBang(bang);
