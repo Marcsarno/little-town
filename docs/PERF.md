@@ -102,8 +102,9 @@ position 1.8e-6 m, mesh bounding box 0.1 mm, vertex position 0.06 mm, colour 5e-
 skin weight 2e-5, clip translation 0.46 mm, clip rotation 0.005 degrees.
 `node tools/compare-models.mjs --opt <outDir>/models` (originals from `public/models`).
 
-On the optimized build the suites pass: tennis 52/52, clips 19/19, the new load test 28/28, the home suite (see the
-report for its count). Dojo is 69/70: the one failure, "(e) 600x800 no shot shows past the room's floor and
+On the optimized build the suites pass: tennis 52/52, clips 19/19, the new load test 30/30, the home suite 103/104 on its first run (the one miss,
+"(l) 600x800: Good night and Make the bed ... the station button is not at the bottom right", is a timing flake
+of the button's pulse animation: section (l) alone passes 36/36 on the optimized build and on the original-model build). Dojo is 69/70: the one failure, "(e) 600x800 no shot shows past the room's floor and
 walls (0 shots checked)", is the same on a build with the original models and the original `main.ts` /
 `models.ts` (`__dojo.edges()` returns nothing at 600 x 800), so it comes from the current dojo work, not from this.
 Screenshots of the same views on the original and the optimized build (Arianna, Mom, the kitchen) differ by
@@ -155,16 +156,18 @@ loading, until the bytes of every counted file (house, Arianna, Baxter, Gumdrop,
 than before: the family already appears "when their models are ready". Places, and every later visit
 home, do not defer anything (a place awaits its people).
 
-**Time to the first playable frame** (this test machine is shared and has no GPU, software WebGL needs 5 s of CPU for
-the home, so the CPU part dominates and is the same for both builds; the network part is what changed):
+**Time to the first playable frame**, same source, only the models differ (original files vs this build's
+optimized ones; headless Chromium with software WebGL on a shared machine with no GPU, so about 6 to 8 s of every
+number is CPU work that does not change; the network part is what shrinks; the numbers wobble by 2 s):
 
-| network | before (orig, 22.9 MB) | after (optimized, 6.9 MB) |
+| network (+ 60 ms latency) | original models (22 MB before the first frame) | optimized (6.9 MB) |
 |---|---|---|
-| none (localhost) | 5.6 s | about 5.7 s (CPU only) |
-| 16 Mbit/s + 60 ms | 16.7 s | 11.1 s |
+| none (localhost) | 10.5 to 11.5 s | 8.5 to 9.4 s |
+| 16 Mbit/s | 19.2 s | 12.1 s |
+| 8 Mbit/s (a poor 4G) | 29.9 s | 15.7 s |
 
-At 8 Mbit/s (a poor 4G) the download alone is 24 s before and 7 s after. Numbers wobble by 2 s with other
-helpers' tests running.
+(Earlier, with HEAD's smaller home, localhost was 5.6 s before and after; the CPU part grew because other helpers
+added the wardrobe and room decorations to the home meanwhile.)
 
 ## 5. The loading cover
 
@@ -195,11 +198,12 @@ scene switch (`ctx.switchTo`: going out, a place, home) goes through `begin('pla
 * Test hooks / automation: with `navigator.webdriver` the cover disappears at once instead of fading (the existing
   suites screenshot right after `ready`).
 
-`tools/tests/load.mjs --dist <dir>` (28 checks, about 3 minutes): the cover shows with the title, the bar moves
+`tools/tests/load.mjs --dist <dir>` (30 checks, about 4 minutes; `--only a,c,...`): the cover shows with the title, the bar moves
 and never goes back, goes away, Play works; layout at both phone sizes; entering the town and
 `?place=school`; a blocked `house.glb` (aborted request) and one that never answers both give a 56 px+ button
 that is inside the screen and not covered, and pressing it with the block lifted loads the real house; gzip
-transfers; and the home download budget (8.3 MB in all before the first frame, models 6.9 MB; the test fails
+transfers; no game script at all (JS blocked): after 30 s the cover offers a reloading "Try again"
+(a tiny inline script in `index.html`); and the home download budget (8.3 MB in all before the first frame, models 6.9 MB; the test fails
 above 10.5 / 8.5 MB; skipped on a build that was not optimized).
 
 ## 6. Home-screen app (iOS / Android)

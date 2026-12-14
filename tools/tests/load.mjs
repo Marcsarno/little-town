@@ -11,6 +11,7 @@
 //    button inside the screen and not covered; with the block lifted, pressing it finishes the load
 // e: a model request that never answers: the same, after the stall time (?stall=2 here)
 // g: models sent compressed (gzip, Content-Length is the compressed size): the bar still moves and the game loads
+// h: the game's own script never arrives (the page's JS is blocked): after 30 s the cover offers "Try again" (a reload) instead of hanging
 // f: downloaded bytes before the first playable frame and until 3 s after it stay under the budget (only for a build
 //    that went through tools/optimize-models.mjs)
 // --shots saves pictures of the cover (about 40 %, a place, the Try again state).
@@ -24,7 +25,7 @@ const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const dist = path.resolve(opt('--dist', path.join(ROOT, 'dist')));
 const shots = opt('--shots', null);
-const only = opt('--only', 'a,b,c,d,e,f,g').split(',');
+const only = opt('--only', 'a,b,c,d,e,f,g,h').split(',');
 const mbps = Number(opt('--mbps', 24));
 if (shots) fs.mkdirSync(shots, { recursive: true });
 const optimized = fs.existsSync(path.join(dist, 'models', 'optimized.json'));
@@ -299,6 +300,21 @@ if (only.includes('g')) {
   check('g: gzip-compressed models (Content-Length would lie): the bar still moves (file by file), the game loads', distinct >= 3 && real === 'real' && errors.length === 0, `${distinct} bar values: ${[...new Set(values)].join(' ')}; house ${real}`);
   await page.close();
   compress = false;
+}
+
+// ---------------------------------------------------------------- h
+if (only.includes('h')) {
+  const { page } = await open('nosave=1', { width: 390, height: 844 }, async (p) => { await p.route('**/assets/*.js', (r) => r.abort('failed')); });
+  await sleep(31000);
+  const c = await cover(page);
+  check('h: no game script (JS blocked): after 30 s "Try again" shows, 56 px+, on the cover', !!c.retry && c.retry.h >= 56 && c.visible, JSON.stringify(c.retry));
+  await page.unroute('**/assets/*.js');
+  if (c.retry) {
+    await Promise.all([page.waitForNavigation(), page.mouse.click(c.retry.x + c.retry.w / 2, c.retry.y + c.retry.h / 2)]);
+    const ok = await ready(page).then(() => true).catch(() => false);
+    check('h: pressing it reloads the page and the game starts', ok);
+  }
+  await page.close();
 }
 
 // ---------------------------------------------------------------- f
