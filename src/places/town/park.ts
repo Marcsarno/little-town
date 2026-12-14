@@ -32,6 +32,7 @@ import {
 } from './park-data';
 import { makeToy, teaching, type Toy, type ToyCtx } from './park-toys';
 import { ParkUi, type Bubble } from './park-ui';
+import type { TreeLights } from './xmas-tree';
 
 /** The town camera's numbers (camera.ts): pitch, field of view, on-foot framing. */
 const PITCH = THREE.MathUtils.degToRad(52);
@@ -63,6 +64,8 @@ export interface ParkDeps {
   /** The green she may walk on [x0, z0, x1, z1]. */
   area: [number, number, number, number];
   addStar(): void;
+  /** The town's Christmas tree (xmas-tree.ts) for the "Lights" game; null: no such game here. */
+  tree?: TreeLights | null;
 }
 
 interface Friend {
@@ -89,6 +92,8 @@ interface Friend {
   y: number;
   /** A one-shot clip in a seated person's greeting ends at this time. */
   seatedWave: number;
+  /** Seconds left of cheering (the tree is lit): Kayla raises her hand, the others clap. */
+  cheerT: number;
 }
 
 /** Fresh hearts texture (the family's look). */
@@ -182,7 +187,7 @@ export class Park {
     };
     for (const id of FRIEND_IDS) {
       const home = id === 'kayla' ? this.spots.kayla : id === 'chris' ? this.spots.chrisHome : this.spots.harper[0];
-      this.friends.push({ id, actor: null, home, appear: 0, state: 'base', cooldown: 0, dogCool: 4, line: 0, dogLine: 0, g: 0, greeted: false, bubble: null, want: 'idle', timer: 1 + Math.random() * 2, stop: 0, walking: false, y: 0, seatedWave: 0 });
+      this.friends.push({ id, actor: null, home, appear: 0, state: 'base', cooldown: 0, dogCool: 4, line: 0, dogLine: 0, g: 0, greeted: false, bubble: null, want: 'idle', timer: 1 + Math.random() * 2, stop: 0, walking: false, y: 0, seatedWave: 0, cheerT: 0 });
     }
     // town ducks (the pond's own three): the park's clay ducks take their place while she is here
     d.town.traverse((o) => { if (/^duck_\d+$/.test(o.name)) this.townDucks.push(o); });
@@ -424,6 +429,12 @@ export class Park {
   private everyday(f: Friend, dt: number, calm: boolean) {
     f.cooldown = Math.max(0, f.cooldown - dt);
     f.dogCool = Math.max(0, f.dogCool - dt);
+    if (f.cheerT > 0) {
+      f.cheerT -= dt;
+      const a = f.actor!;
+      if (f.cheerT <= 0) this.setBase(f);
+      else { a.rest = f.want; if (!a.busy && !a.moving && a.current !== f.want) a.play(f.want); return; }
+    }
     if (f.state === 'greet') { this.greeting(f, dt); return; }
     this.routine(f, dt);
     if (calm || f.appear < 1 || this.anyBubble(f)) return;
@@ -479,6 +490,33 @@ export class Park {
       f.state = 'base';
       if (f.id === 'harper') f.timer = 0.6;
     }
+  }
+
+  /** The tree is lit: the friends cheer (Kayla, sitting, raises her hand; Chris and Harper clap) and one says a line. */
+  celebrate(secs = 3.4) {
+    let spoke = false;
+    for (const f of this.friends) {
+      const a = f.actor;
+      if (!a) continue;
+      if (a.moving) { a.stop(); f.walking = false; }
+      const clip = f.id === 'kayla' ? 'hand_up' : 'clap';
+      if (!a.has(clip)) continue;
+      f.state = 'base';
+      f.cheerT = secs;
+      f.want = clip;
+      f.seatedWave = 0;
+      a.rest = clip;
+      a.play(clip);
+      if (!spoke && f.appear >= 1 && f.id !== 'harper') { spoke = true; this.say(f.id, f.id === 'chris' ? 'So sparkly!' : 'How pretty!', Math.min(2.6, secs)); }
+    }
+    this.giggle();
+  }
+
+  /** "+1 star" over her head (the star itself is banked by the town: once a day for the tree). */
+  starPop() {
+    const p = this.project(this.her.object.position.clone().setY(1.45));
+    if (p) this.ui.star(p.x, p.y);
+    audio.sparkle(0.12);
   }
 
   giggle() {
@@ -621,13 +659,17 @@ export class Park {
     if (chris.actor && chris.appear >= 1 && chris.state !== 'busy' && !chris.walking && this.dist(chris, p) < CATCH.reach) out.push(['catch', this.dist(chris, p)]);
     if (harper.actor && harper.appear >= 1 && harper.state !== 'busy' && this.dist(harper, p) < TAG.reach) out.push(['tag', this.dist(harper, p)]);
     if (s.pond && this.items.ducks.length && dd(s.duckStand) < DUCKS.reach) out.push(['ducks', dd(s.duckStand)]);
-    out.sort((a, b) => a[1] - b[1]);
-    const ids = out.map((o) => o[0]);
     const dog = this.dog.object.position;
     const dogNear = Math.hypot(dog.x - p.x, dog.z - p.z) < PET.reach;
-    // Pet Baxter: anywhere he is close and she stands still (and next to Fetch: his two games together)
-    if (dogNear && (ids[0] === 'fetch' || (ids.length === 0 && this.stillFor > PET.stillFor))) ids.push('pet');
-    return ids.slice(0, 2);
+    // the town tree: the Lights game, when it is not lit for today yet
+    const tree = this.d.tree;
+    if (tree && !tree.lit && Math.hypot(tree.stand.x - p.x, tree.stand.z - p.z) < tree.reach) out.push(['lights', Math.hypot(tree.stand.x - p.x, tree.stand.z - p.z)]);
+    out.sort((a, b) => a[1] - b[1]);
+    const ids = out.map((o) => o[0]);
+    // Pet Baxter: anywhere he is close and she stands still, but only when no other thing to do is offered
+    if (dogNear && ids.length === 0 && this.stillFor > PET.stillFor) ids.push('pet');
+    // docs/PORTRAIT.md: two buttons at most in the thumb zone: "Car" and ONE thing to do (the nearest)
+    return ids.slice(0, 1);
   }
 
   /** Start a thing to do (a button, or a test). False if it cannot start now. */

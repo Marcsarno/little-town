@@ -20,6 +20,7 @@ import { byId, collection, FAMILIES, loadCollection, type SquishyDef } from './c
 import { RULES, has, missing, type Item } from './fair';
 import { loadSquishyModels, makeSquishyMesh, squishyGeometry, usingGlb } from './mesh';
 import { goWithTrade } from './play';
+import { Pippa, PIPPA_Z } from './pippa';
 import { bubbles, freeGoToday, shopSave, spendBubbles, type ShopSlice } from './state';
 
 type Mode = 'shop' | 'rattle' | 'capsule' | 'in' | 'hero' | 'out' | 'left';
@@ -152,6 +153,8 @@ export class ShopScene implements GameScene {
   private countEl!: HTMLElement;
   private bannerEl!: HTMLElement;
   private proj = new THREE.Vector3();
+  private pippa!: Pippa;
+  private entered = false;
   private lastGo: { id: string; isNew: boolean; reason: string; trade: string | null } | null = null;
 
   constructor(private ctx: PlaceContext) {}
@@ -173,13 +176,16 @@ export class ShopScene implements GameScene {
     this.buildMachine();
     this.buildFade();
     this.buildUi();
+    this.pippa = new Pippa(this.scene, this.root);
     this.layout(true);
+    void this.pippa.load();   // the clerk pops in when her model is there
   }
 
   enter() {
     this.ctx.input.capture = this.capture;
     this.ctx.hud.setAction(null);
     this.ctx.hud.showBack(false);
+    this.entered = true;
     this.syncCounts();
     const w = window as unknown as { __squishy_shop?: unknown };
     w.__squishy_shop = this.hooks();
@@ -191,6 +197,7 @@ export class ShopScene implements GameScene {
   }
 
   dispose() {
+    this.pippa?.dispose();
     this.root.remove();
     for (const b of this.bits) b.dispose();
     const w = window as unknown as { __squishy_shop?: { scene: unknown } };
@@ -481,6 +488,16 @@ export class ShopScene implements GameScene {
     this.place(this.goBtn, w / 2 - bw / 2, by, bw, bh);
     this.goBtn.style.fontSize = '32px';
 
+    // --- Pippa and her counter: in the free corner right of the machine's foot (nothing to tap there)
+    const mRight = w / 2 + 1.55 * this.ms * k * zf;
+    const space = w - mRight - 8;
+    this.pippa.setMinBubbleY(shelfTop + shelfH + 6);
+    if (space >= 56) {
+      const counterW = Math.min(space - 14, 110 * f + 10);
+      this.pippa.layout({ cx: mRight + 6 + 4 + counterW / 2, floorY: bottomPx - 8 * f, heightPx: Math.min(180 * f, space * 2), counterW }, (x, y, z) => new THREE.Vector3(this.wx(x, z), this.wy(y, z), z));
+      this.pippa.group.visible = true;
+    } else this.pippa.group.visible = false;
+
     // --- the squishy in her hands: in the middle of the play rect, about 230 px tall
     const heroPx = Math.min(240, play.h * 0.55);
     const zh = D / (D - HERO_Z);
@@ -550,6 +567,8 @@ export class ShopScene implements GameScene {
         else { s.shake = 1; audio.pop(0.7, 0.12); }
         return;
       }
+      const pb = this.pippa.box();
+      if (pb && this.pippa.group.visible && x > pb.x && x < pb.x + pb.w && y > pb.y && y < pb.y + pb.h) { this.pippa.tapped(); this.tapFx(x, y); return; }
       const m = this.px(this.machine.position.x, this.machineY - 1.0 * this.ms, 0.3);
       if (Math.abs(x - m.x) < this.k * 1.5 * this.ms && Math.abs(y - m.y) < this.k * 2.1 * this.ms) this.pressGo();
       else this.tapFx(x, y);
@@ -602,6 +621,7 @@ export class ShopScene implements GameScene {
     } else {
       this.slice.freeDay = save.day;
     }
+    this.pippa.bought();
     const { draw, trade } = goWithTrade(this.items as Item[], this.slice, this.rng);
     this.lastGo = { id: draw.id, isNew: draw.isNew, reason: draw.reason, trade };
     writeSave();
@@ -659,6 +679,7 @@ export class ShopScene implements GameScene {
       this.refreshSlot(slot);
     } else if (slot) slot.hidden = true;
     if (slot) slot.mesh.visible = false;
+    this.pippa.found(this.current?.kind !== 'again');
     this.makeHero(id, slot, at, 0.4);
   }
 
@@ -684,6 +705,7 @@ export class ShopScene implements GameScene {
     s.mesh.visible = false;
     this.current = null;
     audio.pop(1.1, 0.2);
+    this.pippa.looks();
     this.makeHero(s.def.id, s, new THREE.Vector3(s.x, s.y, SHELF_Z), s.h);
   }
 
@@ -769,6 +791,7 @@ export class ShopScene implements GameScene {
     if (this.mode === 'capsule') this.updateCapsule();
     if (this.hero) this.updateHero(dt);
     this.updateBits(dt);
+    this.pippa.update(dt, this.entered);
     this.syncUiLight();
   }
 
@@ -924,6 +947,7 @@ export class ShopScene implements GameScene {
       reveal: this.current,
       hero: h ? { id: h.id, sy: r3(h.sy.x), sx: r3(h.mesh.scale.x / h.h), held: h.held, squeezes: h.squeezes } : null,
       banner: this.bannerEl.hidden ? null : this.bannerEl.textContent,
+      pippa: { ready: this.pippa.ready, real: this.pippa.real, loaded: !!this.pippa.actor, clip: this.pippa.actor?.current ?? '', last: { ...this.pippa.last }, visible: this.pippa.group.visible, z: PIPPA_Z, height: this.pippa.actor?.sidecar.height ?? 0 },
       slice: JSON.parse(JSON.stringify(this.slice)),
     };
   }
@@ -934,6 +958,10 @@ export class ShopScene implements GameScene {
       if (name === 'slot') {
         const s = this.slots.find((q) => q.def.id === id);
         return s ? stage.toClient(s.cx, s.cy) : null;
+      }
+      if (name === 'pippa') {
+        const pb = this.pippa.box();
+        return pb ? stage.toClient(pb.x + pb.w / 2, pb.y + pb.h * 0.5) : null;
       }
       if (name === 'hero') {
         const c = this.px(this.heroPos.x, this.heroPos.y + this.heroH / 2, HERO_Z);
@@ -958,6 +986,8 @@ export class ShopScene implements GameScene {
       /** Every tap box in column px: the 24 shelf cells, the buttons, the count card, the banner, the hero. */
       boxes: () => ({
         slots: this.slots.map((s) => ({ name: `shelf ${s.def.id}`, id: s.def.id, x: s.cx - this.cellW / 2, y: s.cy - this.cellH / 2, w: this.cellW, h: this.cellH })),
+        pippa: this.pippa.group.visible ? this.pippa.box() : null, counter: this.pippa.group.visible ? this.pippa.counterBox() : null,
+        bubble: this.pippa.bubbleBox(this.ctx.stage.container.getBoundingClientRect()),
         go: box(this.goBtn), leave: box(this.leaveBtn), done: box(this.doneBtn), count: box(this.countEl.parentElement!), banner: box(this.bannerEl),
         hero: this.hero ? (() => {
           const hh = this.hero!.mesh.scale.y, ww = this.hero!.mesh.scale.x;

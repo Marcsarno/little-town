@@ -1,0 +1,72 @@
+== names the spec and court.ts need
+  OK   34 names, missing: -
+  OK   spot / target names are empties: player_spot, volley_spot, serve_spot_r, serve_spot_l, coach_spot, baxter_spot, door, target_0, target_1, target_2, target_3, target_4, target_5
+== spots: empties and object origins where the spec says, facing the spec way
+  OK   player_spot   ( 0.000, 0.000,  6.300) yaw  3.142  [spec (0.0, 0.0, 6.3) 3.1416]
+  OK   volley_spot   ( 0.000, 0.000,  1.900) yaw  3.142  [spec (0.0, 0.0, 1.9) 3.1416]
+  OK   serve_spot_r  ( 0.800, 0.000,  6.400) yaw  3.142  [spec (0.8, 0.0, 6.4) 3.1416]
+  OK   serve_spot_l  (-0.800, 0.000,  6.400) yaw  3.142  [spec (-0.8, 0.0, 6.4) 3.1416]
+  OK   coach_spot    ( 0.000, 0.000, -4.600) yaw  0.000  [spec (0.0, 0.0, -4.6) 0.0000]
+  OK   baxter_spot   ( 4.400, 0.000,  2.900) yaw -1.571  [spec (4.4, 0.0, 2.9) -1.5708]
+  OK   bench         ( 4.800, 0.000,  1.700) yaw -1.571  [spec (4.8, 0.0, 1.7) -1.5708]
+  OK   basket        (-1.200, 0.000, -5.300) yaw  0.000  [spec (-1.2, 0.0, -5.3) 0.0000]
+  OK   basket_home   ( 4.000, 0.000,  5.500) yaw  0.000  [spec (4.0, 0.0, 5.5) 0.0000]
+  OK   door          ( 5.600, 0.000,  7.300) yaw -1.571  [spec (5.6, 0.0, 7.3) -1.5708]
+  OK   scoreboard    ( 0.000, 2.000, -9.800) yaw  0.000  [spec (0.0, 2.0, -9.8) 0.0000]
+  OK   net origin at (0, 0, 0)
+  OK   target_0 (-2.50, -4.30) hoop, hoop_0 on it
+  OK   target_1 ( 0.00, -4.50) hoop, hoop_1 on it
+  OK   target_2 ( 2.50, -4.30) hoop, hoop_2 on it
+  OK   target_3 (-1.50, -2.20) cone, cone_0 on it
+  OK   target_4 ( 1.50, -2.20) cone, cone_1 on it
+  OK   target_5 ( 0.00, -3.30) cone, cone_2 on it
+== tennis_court.json: the numbers court.ts LAYOUT holds
+  OK   court {'halfLen': 6.0, 'halfW': 3.0, 'netH': 0.72}
+  OK   bounds {'minX': -5.6, 'maxX': 5.6, 'minZ': -9.0, 'maxZ': 9.0}
+  OK   11 spots match LAYOUT (yaw to 1e-3), differing: -
+  OK   6 targets match LAYOUT
+  OK   net collider and door as the spec json
+== physics sizes, measured on the built meshes (to the millimetre)
+  OK   court_surface x -3.0000..3.0000, z -6.0000..6.0000 (6.0 x 12.0), top y 0.0100
+  OK   lines: 9 strips exactly as the spec (0.06 wide, inside 6 x 12, service lines at z +-3, centre line, 0.25 marks)
+  OK   lines top 0.0120 = surface 0.0100 + 2 mm
+  line strips (x0, z0, x1, z1): (-3.00 -6.00 3.00 -5.94); (-3.00 -5.94 -2.94 5.94); (-3.00 5.94 3.00 6.00); (-2.94 -3.03 2.94 -2.97); (-2.94 2.97 2.94 3.03); (-0.03 -5.94 0.03 -5.69); (-0.03 -2.97 0.03 2.97); (-0.03 5.69 0.03 5.94); (2.94 -5.94 3.00 5.94)
+  OK   net tape top 0.7200 (0.72) from post to post
+  OK   post at x -3.5000, 0.060 thick, 0.7700 high
+  OK   post at x 3.5000, 0.060 thick, 0.7700 high
+  OK   net hangs in the plane z = 0 (|z| < 5 cm above the ground: posts, crank)
+  OK   fence_far 2.4 high (2.4000) on z = -9.0 (z -9.230..-8.912)
+  OK   fence_near 1.0 high (1.0000) on z = 9.0
+  OK   fence_left: 2.4 high to z 5.2 (2.400), then 1.0 (1.000) to 9.0; x -5.640..-5.512 above the kerb
+  OK   fence_right: 2.4 high to z 5.2 (2.400), then 1.0 (1.000) to 9.0; x 5.512..5.640 above the kerb
+  OK   gate gap in fence_right from z 6.7 to 7.9 is open (0 vertices in it)
+  fence parts come to -0.040 m inside the fence lines (the ball stops 0.065 m inside, at |x| 5.5 / |z| 8.9 less its 0.035 radius)
+== nothing static in the ball's playing volume (|x| < 4.4, |z| < 8.9, y 0.013..4.0) but the spec objects
+  OK   intruding vertices: -
+== stand spots and her walk in are clear of everything (0.30 m; the coach's 0.25)
+  OK   player_spot   ( 0.00,  6.30) nearest 2.66 m (fence_near)
+  OK   volley_spot   ( 0.00,  1.90) nearest 1.89 m (net)
+  OK   serve_spot_r  ( 0.80,  6.40) nearest 2.60 m (fence_near)
+  OK   serve_spot_l  (-0.80,  6.40) nearest 2.60 m (fence_near)
+  OK   coach_spot    ( 0.00, -4.60) nearest 1.11 m (basket)
+  OK   baxter_spot   ( 4.40,  2.90) nearest 0.45 m (bench)
+  OK   door          ( 5.60,  7.30) nearest 0.50 m (club_props)
+  OK   coach_feed    (-0.70, -2.60) nearest 2.45 m (basket)
+  OK   coach_targets (-1.10, -1.30) nearest 1.29 m (net)
+  OK   coach_serve   (-1.70, -5.40) nearest 0.26 m (basket)
+  OK   coach_game    ( 0.00, -4.00) nearest 1.48 m (basket)
+  OK   her_start     ( 2.50,  7.80) nearest 1.20 m (fence_near)
+  OK   her walk door (5.6, 7.3) -> (2.5, 7.8) -> player_spot: nearest 0.50 m (club_props)
+== south of the near fence (z > 9.25, |x| < 6.5, the bottom of the phone): nothing over 0.4 m
+  OK   tallest there: {'club_props': 0.344}
+== scoreboard
+  OK   scoreboard_face one quad 3.0 x 1.4 facing +Z at (0.00, 2.00, -9.790), uv [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)], material scoreboard_face
+  scoreboard frame x -1.70..1.70, y 1.07..2.90
+== the exported GLB (re-imported)
+  OK   every required name survives export, missing: -
+  OK   size 3038188 bytes (< 3 MB)
+  OK   31 draw calls (< 40)
+  OK   86171 triangles (about 60-120k)
+  OK   scoreboard_face: 4 vertices, child of scoreboard
+  26 meshes, materials ['glass', 'glow_blue', 'glow_green', 'glow_red', 'glow_warm', 'scoreboard_face', 'vc']
+ALL CHECKS PASS

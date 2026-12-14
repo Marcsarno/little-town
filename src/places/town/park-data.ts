@@ -5,7 +5,7 @@
 // three benches, the pond at (15.5, -24.6)); in the grey-box town every spot is nudged to free ground.
 
 export type FriendId = 'harper' | 'kayla' | 'chris';
-export type ToyId = 'fetch' | 'catch' | 'tag' | 'ducks' | 'pet';
+export type ToyId = 'fetch' | 'catch' | 'tag' | 'ducks' | 'pet' | 'lights';
 
 /** Loaded in this order (Harper first: she is the one who runs over to say hello). */
 export const FRIEND_IDS: FriendId[] = ['harper', 'kayla', 'chris'];
@@ -44,6 +44,7 @@ export const TOYS: Record<ToyId, { icon: string; label: string }> = {
   tag: { icon: '\u{1F3C3}', label: 'Tag' },
   ducks: { icon: '\u{1F986}', label: 'Ducks' },
   pet: { icon: '\u{1F436}', label: 'Pet' },
+  lights: { icon: '\u{1F4A1}', label: 'Lights' },
 };
 
 export interface Spot { x: number; z: number; yaw: number }

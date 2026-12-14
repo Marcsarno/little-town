@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T15:40:00Z",
+ "updated": "2026-12-14T15:48:44Z",
  "streams": [
   {
    "id": "plan",
@@ -2008,6 +2008,30 @@
      "w": 1265,
      "h": 900,
      "caption": "Ducks, tag with Harper, petting Baxter"
+    }
+   ]
+  },
+  {
+   "n": 59,
+   "at": "2026-12-14T15:48:44Z",
+   "stream": "town",
+   "kind": "screenshot",
+   "title": "School runs in the real classroom, and recess is playable",
+   "text": [
+    "The lesson now happens in the school model with Ms. Nora at the board and Maya and Jo at their desks. After the last question the bell rings and everyone goes out to the playground for about two minutes: swings, the slide, hopscotch and kicking a goal, with a friend's high five after each. Playing two or more toys adds a star. The helper's run reports 86 of 86 school checks and 78 of 78 at home. Still to polish: right after the bell the phone shows mostly bare sand, and the Next button sits on top of the chosen answer."
+   ],
+   "images": [
+    {
+     "src": "img/059-school-runs-in-the-real-classroo-1.jpg",
+     "w": 1690,
+     "h": 900,
+     "caption": "A question, a right answer, recess free play, the end card"
+    },
+    {
+     "src": "img/059-school-runs-in-the-real-classroo-2.jpg",
+     "w": 1690,
+     "h": 900,
+     "caption": "Swings, slide, hopscotch, kick"
     }
    ]
   }

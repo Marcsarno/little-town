@@ -16,6 +16,7 @@ import type { Fx } from '../../game/fx';
 import type { Player } from '../../game/player';
 import { FETCH, HIDDEN, LEAVE, LINES, TAG, type FriendId, type ToyId } from './park-data';
 import type { Park } from './park';
+import { Lights } from './xmas-tree';
 
 export interface ToyCtx {
   park: Park;
@@ -1135,6 +1136,7 @@ export function makeToy(id: ToyId, c: ToyCtx): Toy | null {
     case 'tag': return c.friend('harper') ? new Tag(c) : null;
     case 'ducks': return c.spots.pond && c.items.ducks.length ? new Ducks(c) : null;
     case 'pet': return new Pet(c);
+    case 'lights': return c.park.d.tree ? new Lights(c) : null;
   }
   return null;
 }

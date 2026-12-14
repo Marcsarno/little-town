@@ -58,7 +58,7 @@ def anchor(name, x, y, z, yaw=0.0, props=None):
 
 # ------------------------------------------------------------------------------- text
 
-def text(s, size, col='ink', depth=0.0, res=2, flat=False, align='CENTER', bold=False):
+def text(s, size, col='ink', depth=0.0, res=1, flat=False, align='CENTER', bold=False):
     """Text mesh from Blender's built-in font. Standing (default): in the XZ plane facing -Y,
     letters upright. flat=True: lying on z=0 facing +Z, letters' tops toward +Y (north), so it
     reads from the south."""
@@ -213,7 +213,7 @@ def poinsettia(s=1.0, pot='#E8E2D6', seed=0):
            sh.cyl(0.12 * s, 0.015, bevel=0.0, segs=12, col='brown').at(0, 0, 0.17 * s)]
     for k in range(7):
         a = 2 * PI * k / 7 + hsh(seed, k)
-        lf = sh.ball(0.05 * s, sub=1, col='#3F8A5A', sx=1.8, sy=0.8, sz=0.3).at(0.08 * s, 0, 0).rot(0, -15, math.degrees(a)).at(0, 0, 0.21 * s)
+        lf = sh.ball(0.05 * s, sub=0, col='#3F8A5A', sx=1.8, sy=0.8, sz=0.3).at(0.08 * s, 0, 0).rot(0, -15, math.degrees(a)).at(0, 0, 0.21 * s)
         pcs.append(lf)
     for k in range(8):
         a = 2 * PI * k / 8 + 0.3 + hsh(k, seed)
@@ -236,7 +236,7 @@ def flowers(x0, z0, x1, z1, n, cols, seed=0, hmax=0.22):
         for k in range(5):
             a = 2 * PI * k / 5 + hsh(i, k)
             rr = r * 0.55 * (0.4 + 0.6 * hsh(k, i, seed))
-            pcs.append(sh.ball(0.032, sub=1, col=c, sz=0.6).at(x + math.cos(a) * rr, -z + math.sin(a) * rr, h * 0.85 + 0.02))
+            pcs.append(sh.ball(0.032, sub=0, col=c, sz=0.6).at(x + math.cos(a) * rr, -z + math.sin(a) * rr, h * 0.85 + 0.02))
         pcs.append(sh.ball(0.02, sub=0, col='butter').at(x, -z, h + 0.03))
     return pcs
 
@@ -260,3 +260,55 @@ def tennis_ball(r=0.033, col='#D8F23A', sub=2):
                      r * 1.01 * math.sin(0.35 * math.sin(2 * t))))
     pcs.append(sh.tube(seam, r=r * 0.08, segs=3, col='#F7F7E8', caps=False))
     return pcs
+
+
+def wreath(R=0.25, r=0.07, seed=0):
+    """Cheap wreath (about 500 triangles) in the XZ plane facing -Y, centre at the origin."""
+    pcs = [sh.torus(R, r, segs=20, rsegs=6, col='pine').noise(0.012, 10, seed).rot(90, 0, 0)]
+    pcs[0].shade(lambda c, n: P.mix('#2E7A4C', '#4E9E5E', clamp(0.5 - n.y * 0.5)))
+    for k in range(10):
+        a = 2 * PI * k / 10 + 0.2
+        pcs.append(sh.ball(r * 0.6, sub=0, col='#4E9E5E').at((R + (hsh(k, seed, 7) - 0.5) * r) * math.cos(a), -r * 0.55, (R + (hsh(k, seed, 9) - 0.5) * r) * math.sin(a)))
+    for k in range(6):
+        a = 2 * PI * k / 6 + 0.5
+        pcs.append(sh.ball(0.026, sub=1, col='red' if k % 2 else 'gold').at(R * math.cos(a), -r * 0.95, R * math.sin(a)))
+    pcs.append(bow_lite('#D9474B', R * 5.0).at(0, -r - 0.02, -R))
+    return pcs
+
+
+def garland(pts, r=0.06, seed=0):
+    """Cheap pine garland along world points: a tube, a few fluffy lumps, red and gold beads."""
+    pp = [Vector(p) for p in pts]
+    dense = []
+    for a, b in zip(pp[:-1], pp[1:]):
+        n = max(2, int((b - a).length / 0.12))
+        for i in range(n):
+            dense.append(a.lerp(b, i / n))
+    dense.append(pp[-1])
+    pcs = [sh.tube(dense, r=r * 0.6, segs=6, col='pine', caps=True)]
+    for i, p in enumerate(dense[::2]):
+        off = Vector(((hsh(i, seed, 1) - 0.5) * r, (hsh(i, seed, 2) - 0.5) * r * 0.5, (hsh(i, seed, 3) - 0.5) * r))
+        pcs.append(sh.ball(r * 0.7, sub=0, col='#2E7A4C' if i % 2 else '#4E9E5E').at(*(p + off)))
+    for i, p in enumerate(dense[1::3]):
+        pcs.append(sh.ball(r * 0.33, sub=1, col='red' if i % 2 == 0 else 'gold').at(p.x, p.y - r * 0.8, p.z - 0.01))
+    return pcs
+
+
+def ribbons(segs, nrm, w=0.012, col='steel'):
+    """Flat wire strips (2 triangles each) lying in a plane with normal `nrm` (Blender vector):
+    a cheap chain link that reads the same as round wire from the front."""
+    bm = sh.new_bm()
+    n = Vector(nrm).normalized()
+    for p0, p1 in segs:
+        a, b = Vector(p0), Vector(p1)
+        t = b - a
+        if t.length < 1e-5:
+            continue
+        s = t.normalized().cross(n).normalized() * (w / 2)
+        vs = [bm.verts.new(a - s), bm.verts.new(b - s), bm.verts.new(b + s), bm.verts.new(a + s)]
+        bm.faces.new(vs)
+    bm.normal_update()
+    for f in bm.faces:
+        if f.normal.dot(n) < 0:
+            f.normal_flip()
+    return sh.S(bm).paint(col)
