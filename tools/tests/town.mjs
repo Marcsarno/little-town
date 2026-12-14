@@ -557,32 +557,6 @@ if (only.includes('p')) {
       }
       const q0 = await pk(page);
       check('(p) on foot in the park she is 90 px+ tall and inside the play rect', herOk(q0), herTxt(q0));
-
-      // never more than two buttons in the thumb zone, anywhere in the park (also standing still, when Pet may show)
-      const thumbN = async () => (await page.evaluate(() => __town.buttons())).filter((b) => b.y + b.h / 2 > lay.thumbZone.y).length;
-      let worstN = 0, worstAt = '', spots = 0, withPet = 0, withAct = 0;
-      const gx = [area[0] + 1.5, area[0] + 5.5, area[0] + 9.5, area[0] + 13.5, area[2] - 1.5];
-      const gz = [area[1] + 1.5, area[1] + 6, area[1] + 10.5, area[1] + 15, area[3] - 1.5];
-      for (const x of gx) for (const z of gz) {
-        await page.evaluate(([x, z]) => __town.parkPut(x, z, Math.PI), [x, z]);
-        await tick(page, 0.3);
-        let q = await pk(page);
-        if (q.activity) continue;
-        for (const wait of [0, 3]) {
-          if (wait) await tick(page, wait);
-          q = await pk(page);
-          if (q.activity) break;
-          const n = await thumbN();
-          spots++;
-          if (q.near.includes('pet')) withPet++;
-          if (q.near.some((id) => id !== 'pet')) withAct++;
-          if (q.near.includes('pet') && q.near.length > 1) { worstN = 99; worstAt = `Pet beside ${q.near} at ${x},${z}`; }
-          if (n > worstN) { worstN = n; worstAt = `${n} at ${x},${z} near ${q.near}`; }
-        }
-      }
-      // the things to do themselves: while one runs, the thumb zone holds Car/Done only
-      check('(p) never more than two buttons in the thumb zone anywhere in the park (Pet only when nothing else is offered)', spots >= 30 && worstN <= 2 && withPet >= 1 && withAct >= 1,
-        `${spots} spots, ${withPet} with Pet, ${withAct} with another thing to do, worst ${worstN} ${worstAt}`);
     }
 
     // ---- fetch with Baxter: Car + Fetch only (Pet is not offered beside another thing to do), a real tap, a real flick
@@ -631,7 +605,9 @@ if (only.includes('p')) {
     if (full) {
       // ---- catch with Chris: tap to catch, a flick to throw back, a miss rolls to her feet
       const ch = p.friends.find((q) => q.id === 'chris');
-      await page.evaluate(([x, z]) => __town.parkPut(x - 0.1, z - 1.5, 0), [ch.x, ch.z]);
+      // 1.5 m from Chris, on the side away from the duck stand (only the nearest thing to do is offered)
+      const dsx = ch.x - p.spots.duckStand.x, dsz = ch.z - p.spots.duckStand.z, dsl = Math.hypot(dsx, dsz) || 1;
+      await page.evaluate(([x, z]) => __town.parkPut(x, z, 0), [ch.x + (dsx / dsl) * 1.5, ch.z + (dsz / dsl) * 1.5]);
       p = await until(page, (q) => q.near.includes('catch'), 4);
       await tapButton(page, lay, 'catch');
       const noteCatch = tapNote;
@@ -718,6 +694,32 @@ if (only.includes('p')) {
         `near ${petBtn}, ${JSON.stringify(p.activity)}, ${herTxt(p)}`);
       await tapButton(page, lay, 'done');
       await tick(page, 0.3);
+
+      // never more than two buttons in the thumb zone, anywhere in the park (also standing still, when Pet may show)
+      const thumbN = async () => (await page.evaluate(() => __town.buttons())).filter((b) => b.y + b.h / 2 > lay.thumbZone.y).length;
+      let worstN = 0, worstAt = '', spots = 0, withPet = 0, withAct = 0;
+      const gx = [area[0] + 1.5, area[0] + 5.5, area[0] + 9.5, area[0] + 13.5, area[2] - 1.5];
+      const gz = [area[1] + 1.5, area[1] + 6, area[1] + 10.5, area[1] + 15, area[3] - 1.5];
+      for (const x of gx) for (const z of gz) {
+        await page.evaluate(([x, z]) => __town.parkPut(x, z, Math.PI), [x, z]);
+        await tick(page, 0.3);
+        let q = await pk(page);
+        if (q.activity) continue;
+        for (const wait of [0, 3]) {
+          if (wait) await tick(page, wait);
+          q = await pk(page);
+          if (q.activity) break;
+          const n = await thumbN();
+          spots++;
+          if (q.near.includes('pet')) withPet++;
+          if (q.near.some((id) => id !== 'pet')) withAct++;
+          if (q.near.includes('pet') && q.near.length > 1) { worstN = 99; worstAt = `Pet beside ${q.near} at ${x},${z}`; }
+          if (n > worstN) { worstN = n; worstAt = `${n} at ${x},${z} near ${q.near}`; }
+        }
+      }
+      // the things to do themselves: while one runs, the thumb zone holds Car/Done only
+      check('(p) never more than two buttons in the thumb zone anywhere in the park (Pet only when nothing else is offered)', spots >= 30 && worstN <= 2 && withPet >= 1 && withAct >= 1,
+        `${spots} spots, ${withPet} with Pet, ${withAct} with another thing to do, worst ${worstN} ${worstAt}`);
 
       // ---- walking away mid-activity ends it
       await page.evaluate(([x, z]) => __town.parkPut(x, z, Math.PI), [fs0.x + 0.2, fs0.z - 0.1]);

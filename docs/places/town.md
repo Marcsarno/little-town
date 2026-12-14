@@ -75,6 +75,27 @@ their GPU memory is freed (the JS model cache in `core/models` keeps the parsed 
   `parkDone()`, `parkPut(x, z, yaw)` (tests: put her somewhere on foot), `fastForward(s)`,
   `parkGone()` (what the last visit freed, pending stars).
 
+## Christmas in town (`xmas.ts`, `xmas-ui.ts`, `xmas.css`, `xmas-tree.ts`; gentle, optional, no timers, no fail states)
+Built from simple three.js shapes in code (no Blender). `scene.buildXmas()` makes both; save slice `slice.xmas`
+(`{day, state, stops, delivered, treeDay}`, reset when the game day changes: `readXmas`).
+- **Deliver presents**: a present stand (boxes + a "Presents" sign, first free spot of `STAND_AT`, now
+  (-16, -4.6) near home) with a gold ring. Car in the ring: a red "Presents" button replaces the horn
+  (so Car-side buttons stay at two). Tap: a sleigh-red sack of presents sits on the car's back, three of the
+  places (seeded by the day) get a soft red ring + bobbing present at the kerb, red road arrows lead to the
+  next, chip "🎁 n/3" in the top band (right). Driving into a ring: the car settles (mode `gift`), the present
+  hops to the doorstep with sparkles, "Thank you, Arianna!" bubble, chip counts up; third: a finish card with
+  a big "Hooray!" button (thumb zone) and +2 stars added to the pending stars (same path as other places).
+  Once per game day; the stand offers nothing after (`xmasNextDay()` hook for tests).
+- **Light the town tree**: the park's tree (the real `town.glb` tree at (12.5, -17), or `greyTree()` in the
+  grey-box) has a "Lights" toy (`Lights`, id `lights`, 💡). Five big bulbs low on its front, 68 px tap boxes,
+  the next one pulses; tap lights it with a chime (`audio.note`/`tone`). All five: the 84 little lights twinkle,
+  friends clap (`park.celebrate`: Kayla `hand_up`, Chris and Harper `clap`, one says "So sparkly!"), `+1 star`
+  once per game day, and the tree stays lit for the rest of that day's visits (no button again).
+  The camera may back off from her to 70 % of her least size (`herScale` on the toy) so the five bulbs and
+  she fit the play rect; she is about 64 px tall (counting her whole height) there, 60 px+ is checked.
+- Hooks: `xmas()` (state, stops, chip/card boxes, tree, pending), `xmasCard()`, `xmasNextDay()`,
+  `lightBulb(i)`. `__lt.state()` has `xmas` and `tree`.
+
 ## URL switches
 `?place=town&nosave=1` (play alone), `townpitch=<deg>`, `towndist=<m>` (camera tuning).
 
@@ -88,7 +109,7 @@ scene snapshot (mode, car, ring, girl, baxter, pickups, pending stars, guide, ac
 ## Tests
 ```
 npx vite build --outDir /tmp/claude-0/s/015063221998/scratchpad/dist-town --emptyOutDir
-node tools/tests/town.mjs --dist /tmp/claude-0/s/015063221998/scratchpad/dist-town [--shots <dir>] [--only a,b,c,d,e,f]
+node tools/tests/town.mjs --dist /tmp/claude-0/s/015063221998/scratchpad/dist-town [--shots <dir>] [--only a,b,c,d,e,f,g,p,x]
 ```
 a no models (grey-box, picker by a real tap); b drive from the home driveway to every ring along
 the roads with "where to?" picked, hop out, real tap on "Go in", leave, reopen at that ring; the
@@ -100,7 +121,11 @@ touchscreen taps, CDP touch moves for flicks and the joystick): people load only
 stand in the park (not in colliders or the pond), each greets with a bubble on screen, Fetch + Pet
 at one spot (buttons 56 px+, reachable, 12 px apart), each thing to do from its button with real
 input, Done, walking away, "Car" mid-activity, stars two at most, freeing on driving off; a shorter
-pass at 600 x 800. About 4 minutes.
+pass at 600 x 800. About 4 minutes. `p` is in the default list now; after the sweep of 25 spots
+(each also standing still 3 s) never more than two buttons are in the thumb zone anywhere in the park.
+`--only x` (default too): Christmas with real touches at 390 x 844: stand button, sack, chip, three
+deliveries, finish card (+2 stars net of pick-up stars), not offered again that day, offered on the next day;
+the Lights game (five bulbs inside the play rect, 56 px+, real taps, +1 star once, tree stays lit).
 
 ## Wanted from the models (beyond docs/PLACES.md)
 - town.glb (park, next rebuild): empties `park_kayla` (bench seat), `park_chris`, `park_harper_0..2`,
@@ -121,8 +146,12 @@ pass at 600 x 800. About 4 minutes.
   please make `tone`/`noise` public or add `horn()` and `boing()`.
 - `src/core/models.ts`: a `forgetModel(name)` so the park can drop the parsed people GLBs from the
   cache when she drives away (now only their GPU memory is freed).
-- The park shows up to three buttons in the thumb zone at one spot (Car + Fetch + Pet), one more
-  than docs/PORTRAIT.md's "two at most": the boss decides.
+- (Done) The park shows Car + one thing to do at most; Pet only when nothing else is offered
+  (`Park.near()`), so docs/PORTRAIT.md's "two at most" holds. A friend standing at another thing's spot
+  (Chris by the ducks) now hides Catch there; the first offered thing wins (ducks, fetch, ...).
+- The town tree is one merged mesh in `town.glb`: a separate `xmas_tree` node (and its bulb anchors)
+  would let the lights sit on the real shapes; today the lights follow the cone formula R(y) from the sidecar-less
+  measurements in `REAL_TREE` (`xmas-tree.ts`).
 - SwiftShader logs "GPU stall due to ReadPixels" warnings when the car pictures are drawn for the
   picker (canvas `toDataURL`); harmless, filtered in the town test.
 

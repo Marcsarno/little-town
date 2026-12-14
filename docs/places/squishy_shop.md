@@ -77,6 +77,17 @@ on each.
 | `till_drawer` | mesh, moving | child of `till`, pivot at its back centre | the game slides it +Z by up to 0.12 (ding!) |
 | `clerk_spot` | empty | (2.7, 0, -2.85) | where the shop clerk stands behind the counter, facing south |
 
+### Pippa in the flat 2.5D scene (`pippa.ts`) - 2026-12-14
+The shop is a flat 2.5D scene (wall, 4 x 6 shelf grid, the machine; see `scene.ts`), not this 3D room, so
+`clerk_spot` is not used as is. Pippa (`clerk`, 1.52 m) stands in the free corner right of the machine's foot,
+facing the camera at z 2.0 (in front of the reveal dim plane, behind the squishy in her hands), with a
+small pink counter and till (the drawer pops on a ding) built in code. Height = min(180 px, twice the free width, the
+room under the shelf); in a short column (844 x 390 sideways) she is hidden, bubble and all. Her bubble sits above her
+head and never above the shelf's bottom. She waves + "Hi, Arianna! New squishies today!" once per visit, claps +
+"Yay, a squishy!" on a buy, cheers "A new one! Wow!" / claps "Nice one!" at the find, nods "Ooh, pretty!" when
+a squishy is picked from the collection shelf, waves "Squish squish!" when tapped. Clips: idle, look_around, wave,
+cheer from the clerk; talk, nod, clap from the shared pack (`addPackClips`). Tests: `squishy_shop.mjs` (b, c, d).
+
 ### Squeeze corner and decorations
 | name | type | position (world) | notes |
 |---|---|---|---|

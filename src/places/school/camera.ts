@@ -18,6 +18,10 @@ export interface Shot {
   minDist?: number;
   /** Where the middle of the points goes, as a share of the play rect from its top (0.5 = middle). */
   spotY?: number;
+  /** An establishing shot: everything fits, she may be small (no minimum height, no keep-in). */
+  wide?: boolean;
+  /** Heads to keep below the play rect's top (friends near her) as long as she still fits. */
+  keepTop?: THREE.Vector3[];
 }
 
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -69,7 +73,7 @@ export class PlayCamera {
     c.multiplyScalar(1 / Math.max(1, shot.points.length));
     const target = c.clone();
     // a standing person seen from `pitch` degrees down is about h x cos(pitch) tall on screen
-    const maxD = this.distFor(this.minGirl, shot.girlH * Math.cos(THREE.MathUtils.degToRad(shot.pitch)), h);
+    const maxD = shot.wide ? Infinity : this.distFor(this.minGirl, shot.girlH * Math.cos(THREE.MathUtils.degToRad(shot.pitch)), h);
     let dist = Math.max(shot.minDist ?? 4, 4);
     for (let iter = 0; iter < 3; iter++) {
       // the shortest distance at which everything fits (binary search)
@@ -97,14 +101,14 @@ export class PlayCamera {
   }
 
   /** Move toward a shot (snap: at once). */
-  update(dt: number, shot: Shot, w: number, h: number, rect: Rect, snap = false) {
+  update(dt: number, shot: Shot, w: number, h: number, rect: Rect, snap = false, rate = 4) {
     const s = this.solve(shot, w, h, rect);
-    const k = snap ? 1 : damp(4, dt);
+    const k = snap ? 1 : damp(rate, dt);
     this.target.lerp(s.target, k);
     this.dist += (s.dist - this.dist) * k;
     this.pitch += (s.pitch - this.pitch) * k;
     this.place(this.target, this.dist, this.pitch, w, h, s.cy);
-    if (!snap) this.keepIn(shot, w, h, rect, s.cy);
+    if (!snap && !shot.wide) this.keepIn(shot, w, h, rect, s.cy);
   }
 
   /** The smoothing lags a walking girl: never let her (with a small margin) leave the play rect. */
@@ -117,6 +121,12 @@ export class PlayCamera {
     else if (b.x1 + half > rect.x + rect.w - m) ox = b.x1 + half - (rect.x + rect.w - m);
     if (b.y0 < rect.y + m) oy = b.y0 - (rect.y + m);
     else if (b.y1 > rect.y + rect.h - m) oy = b.y1 - (rect.y + rect.h - m);
+    else if (shot.keepTop?.length) {
+      // a friend's head over the top edge (the smoothing lags): look up a little, never losing her feet
+      const t = this.bbox(shot.keepTop, w, h);
+      const over = rect.y + m - t.y0;
+      if (over > 0) oy = -Math.min(over, Math.max(0, rect.y + rect.h - m - b.y1));
+    }
     if (!ox && !oy) return;
     const ppm = this.distFor(1, 1, h) / this.dist;
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);

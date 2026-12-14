@@ -145,6 +145,13 @@ time left, activity, played), `boxes()`, `startRecess()`, `doActivity(id)`, `tap
 `fastForward(s)`, `endRecess()`. Tests (a)-(i) in `tools/tests/school.mjs` (real room and people, seats within
 3 cm, grey-box fallback; full recess with real touches at 390x844 and 600x800; no-input recess).
 
+**Polish (Dec 14).** Recess opens on a 2 s wide shot of the whole playground, then eases into the follow camera.
+The edge signs are 60 px buttons: a tap walks her straight to that toy's start spot (the joystick cancels it) and
+its button shows; while she has not moved yet a hint hand points at a sign. The follow camera keeps friends within
+4 m (out past 5.5 m) in the shot, so no head sits under the top chips; pop words and bubbles stay below the chips.
+The recess toy button had the same class as the lesson's Next button (it put Next over the chosen answer): it is
+`.pl-school-toy` now. Hooks gain `state().camMode/intro/auto/hintAt`, `boxes().dist`, `placeHer(x?, z?)`; test (j).
+
 **What `school.glb` should gain** (the game works around each today): a ladder anchor pair for the slide
 (`slide_ladder_foot`, `slide_ladder_top`; she walks round the west side to the ladder now); goal mouth empties
 (`goal_mouth_l/_r`, `keeper_spot`; read from the goal's box now); hopscotch square labels as separate planes (so

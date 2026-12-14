@@ -130,12 +130,13 @@ export class SchoolScene implements GameScene {
     this.ui.on('next', () => this.next());
     this.ui.on('done', () => this.done());
     this.rui = new RecessUi(this.ctx.stage.container);
-    this.rui.onButton = (b) => {
+    this.rui.onButton = (b, arg) => {
       if (b === 'back') this.recess.bell();
       else if (b === 'done') this.recess.act?.wrapUp();
       else if (b === 'again') this.recess.act?.again();
       else if (b === 'beat') this.recess.beat();
       else if (b === 'go') this.recess.go();
+      else if (b === 'mark' && arg) this.recess.walkToToy(arg as ActId);
     };
     this.recess = new Recess({
       scene: this.scene, room: this.room, fx: this.fx, ui: this.rui, hud: this.ctx.hud, input: this.ctx.input, stage: this.ctx.stage,
@@ -469,6 +470,11 @@ export class SchoolScene implements GameScene {
       bonus: this.bonus,
       lessonStars: this.lessonStars,
       saying: this.rui.saying,
+      camMode: r.intro > 0 ? 'wide' : 'follow',
+      intro: +r.intro.toFixed(2),
+      auto: r.auto?.id ?? null,
+      hintAt: r.hintAt,
+      handShown: this.rui.handShown,
     };
   }
 
@@ -560,6 +566,9 @@ export class SchoolScene implements GameScene {
           out.girl = box(r.girlBox());
           out.maya = box(r.boxesOf(self.maya));
           out.jo = box(r.boxesOf(self.jo));
+          const gp = girlPos(self.girl);
+          const far = (p: Person) => { const w = p.actor.object.position; return +Math.hypot(w.x - gp.x, w.z - gp.z).toFixed(2); };
+          out.dist = { maya: far(self.maya), jo: far(self.jo) };
           out.gear = Object.fromEntries(Object.entries(r.gearBoxes()).map(([k, b]) => [k, box(b)]));
           out.cues = r.act ? Object.fromEntries(Object.entries(r.act.cues()).map(([k, b]) => [k, box(b)])) : {};
         }
@@ -567,6 +576,12 @@ export class SchoolScene implements GameScene {
       },
       /** Where a toy's spot is (world x, z) and how near counts. */
       spot: (id: ActId) => self.recess.spotOf(id),
+      /** Put her at (x, z) on the playground, default the gate, camera cut there (free play only). */
+      placeHer(x?: number, z?: number) {
+        if (self.phase !== 'recess' || self.recess.phase !== 'free') return false;
+        self.recess.placeAt(x, z);
+        return true;
+      },
       /** Arianna's world position. */
       her: () => { const p = girlPos(self.girl); return { x: p.x, z: p.z }; },
       /** World point -> column px with the current camera. */

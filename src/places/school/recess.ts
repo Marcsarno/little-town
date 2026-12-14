@@ -27,6 +27,8 @@ const LOOK: Record<ActId, { icon: string; label: string }> = {
 };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const TAG_R = 2.3;
+/** The establishing shot at the start of recess (all four toys on screen), seconds. */
+export const INTRO_SECONDS = 2.2;
 
 interface Friend {
   p: Person;
@@ -67,8 +69,22 @@ export class Recess {
   private fiveBy = 0;
   private finger: { id: number; x: number; y: number; t: number; fired: boolean } | null = null;
   private hintOn = false;
+  /** The toy whose sign the hint hand is on (null: not on a sign). */
+  hintAt: ActId | null = null;
+  private lastMarks: { id: ActId; x: number; y: number }[] = [];
   private actIdle = 0;
   private snap = true;
+  /** Seconds left of the establishing shot (the whole playground) at the start of recess. */
+  intro = 0;
+  /** Seconds since the establishing shot ended (the camera eases in gently at first). */
+  private easeT = 0;
+  /** Free play seconds, and whether she has moved yet (the first hint points at a sign). */
+  private freeT = 0;
+  private moved = false;
+  /** Walking by herself to a toy (a sign was tapped); the joystick cancels it. */
+  auto: { id: ActId; x: number; z: number; best: number; stuck: number } | null = null;
+  /** Friends near enough that the camera keeps their heads in the play rect (with some hysteresis). */
+  private framed = new Set<Person>();
 
   constructor(private d: RecessDeps) {
     const pr = d.room.layout.rooms.find((r) => r.id === 'playground')?.rect ?? [20, -7, 40, 7];
@@ -112,6 +128,12 @@ export class Recess {
     this.left = RECESS_SECONDS;
     this.phase = 'free';
     this.snap = true;
+    this.intro = INTRO_SECONDS;
+    this.easeT = 0;
+    this.freeT = 0;
+    this.moved = false;
+    this.auto = null;
+    this.framed.clear();
     d.ui.setTop(this.left);
     d.hud.setCalm(true);
     d.input.capture = null;
@@ -153,10 +175,55 @@ export class Recess {
     if (this.phase === 'free' && this.near) this.begin(this.near);
   }
 
+  /** Put her somewhere (default: the playground gate) and cut the camera there (test hook). */
+  placeAt(x?: number, z?: number) {
+    const sp = this.d.room.spawn('playground_spawn');
+    this.player.place(x ?? sp[0], z ?? sp[2] - 0.3, sp[3]);
+    this.auto = null;
+    this.intro = 0;
+    this.snap = true;
+  }
+
+  /** A sign was tapped: she walks to that toy's start spot by herself (the joystick cancels it). */
+  walkToToy(id: ActId) {
+    if (this.phase !== 'free' || !ACT_IDS.includes(id)) return false;
+    this.intro = 0;
+    const t = this.startSpot(id);
+    this.auto = { id, x: t.x, z: t.z, best: Infinity, stuck: 0 };
+    this.moved = true;
+    this.d.ui.setHand(null);
+    this.hintOn = false;
+    return true;
+  }
+
+  /** Where the walk to a toy ends (its button shows there). */
+  startSpot(id: ActId) {
+    if (id === 'hopscotch') {
+      const h = this.d.room.layout.hopscotch;
+      const z1 = Math.max(h[0][1], h[9][1]);
+      return { x: h[0][0], z: z1 + 0.6 };
+    }
+    const s = this.spotOf(id);
+    return { x: s.x, z: s.z };
+  }
+
+  /** The stick that walks her toward the auto-walk target (null: arrived, stuck or none). */
+  private autoStick(dt: number): { x: number; y: number } | null {
+    const a = this.auto;
+    if (!a) return null;
+    const p = girlPos(this.d.girl);
+    const dx = a.x - p.x, dz = a.z - p.z, dd = Math.hypot(dx, dz);
+    if (dd < 0.3) { this.auto = null; return null; }
+    if (dd < a.best - 0.05) { a.best = dd; a.stuck = 0; } else if ((a.stuck += dt) > 1.5) { this.auto = null; return null; }
+    const push = dd > 1.2 ? 0.85 : Math.max(0.3, (dd / 1.2) * 0.85);
+    return { x: (dx / dd) * push, y: (-dz / dd) * push };
+  }
+
   begin(id: ActId) {
     if (this.phase !== 'free') return false;
     const d = this.d;
     this.phase = 'activity';
+    this.auto = null;
     d.ui.setGo(null);
     d.ui.setHand(null);
     d.input.release();
@@ -408,8 +475,16 @@ export class Recess {
       this.fiveBy -= dt;
       if (this.fiveBy <= 0) this.endFive();
     }
-    // her
-    this.player.update(dt, this.phase === 'free' ? d.input.stick : { x: 0, y: 0 });
+    // her: the joystick, or the walk to a sign's toy (a push on the joystick cancels that walk)
+    const pushed = Math.hypot(d.input.stick.x, d.input.stick.y) > 0.1;
+    if (pushed) { this.moved = true; this.auto = null; this.intro = 0; }
+    if (this.intro > 0) {
+      this.intro -= dt;
+      if (this.intro <= 0) { this.intro = 0; this.easeT = 0; }
+    } else this.easeT += dt;
+    let stick = { x: 0, y: 0 };
+    if (this.phase === 'free' && this.intro <= 0) stick = this.autoStick(dt) ?? d.input.stick;
+    this.player.update(dt, stick);
     // the toy
     const a = this.act;
     if (a) {
@@ -431,34 +506,42 @@ export class Recess {
         if (n) d.ui.setGo('pl_' + n, LOOK[n].icon, LOOK[n].label);
         else d.ui.setGo(null);
       }
-      const moving = Math.hypot(d.input.stick.x, d.input.stick.y) > 0.1;
+      const moving = pushed || !!this.auto;
       this.idle = moving ? 0 : this.idle + dt;
-      if (this.idle > 6 && !n) {
+      if (this.intro <= 0) this.freeT += dt;
+      // the first seconds (she has not moved yet), or standing still a while: a hand on a sign (or a toy)
+      const early = !this.moved && this.freeT > 1.0 && this.freeT < 12;
+      if ((early || this.idle > 6) && !n && !this.auto && this.intro <= 0) {
         const todo = ACT_IDS.filter((id) => !this.played.includes(id));
+        const gp = girlPos(d.girl);
         const pick = (todo.length ? todo : ACT_IDS).map((id) => ({ id, s: this.spotOf(id) }))
-          .sort((x, y) => Math.hypot(x.s.x - girlPos(d.girl).x, x.s.z - girlPos(d.girl).z) - Math.hypot(y.s.x - girlPos(d.girl).x, y.s.z - girlPos(d.girl).z))[0];
+          .sort((x, y) => Math.hypot(x.s.x - gp.x, x.s.z - gp.z) - Math.hypot(y.s.x - gp.x, y.s.z - gp.z))[0];
+        const sign = this.lastMarks.find((m) => m.id === pick.id);
         const pr = d.stage.playRect();
-        const s = this.project(V(pick.s.x, 0.6, pick.s.z));
-        const at = { x: Math.max(40, Math.min(pr.w - 40, s.x)), y: Math.max(pr.y + 40, Math.min(pr.y + pr.h - 40, s.y)) };
+        const s = sign ?? this.project(V(pick.s.x, 0.6, pick.s.z));
+        const at = { x: Math.max(40, Math.min(pr.w - 40, s.x)), y: Math.max(pr.y + 40, Math.min(pr.y + pr.h - 40, s.y + (sign ? 10 : 0))) };
         d.ui.setHand(at, 'tap', { x: 0, y: -1 });
         this.hintOn = true;
-      } else if (this.hintOn && (this.idle < 6 || n)) { d.ui.setHand(null); this.hintOn = false; }
+        this.hintAt = sign ? pick.id : null;
+      } else if (this.hintOn) { d.ui.setHand(null); this.hintOn = false; this.hintAt = null; }
     }
     this.updateFriends(dt);
     // camera
     const st = d.stage;
-    this.cam.update(dt, this.shot(), st.width, st.height, st.playRect(), this.snap);
+    this.cam.update(dt, this.shot(), st.width, st.height, st.playRect(), this.snap, this.intro <= 0 && this.easeT < 1.2 ? 2.5 : 4);
     this.snap = false;
-    d.ui.setMarks(this.phase === 'free' ? this.marks() : []);
+    const marks = this.phase === 'free' && this.intro <= 0 ? this.marks() : [];
+    this.lastMarks = marks;
+    d.ui.setMarks(marks);
     d.ui.update(dt);
   }
 
   /** Toys off screen: a sign at the play rect's edge, on the line from the middle toward the toy. */
   private marks() {
     const pr = this.d.stage.playRect();
-    const inset = 40;
+    const inset = 44;   // a 56 px sign (+ its arrow) stays inside the play rect
     const cx = pr.x + pr.w / 2, cy = pr.y + pr.h / 2;
-    const out: { id: string; icon: string; x: number; y: number; ang: number; done: boolean }[] = [];
+    const out: { id: ActId; icon: string; x: number; y: number; ang: number; done: boolean }[] = [];
     for (const id of ACT_IDS) {
       const sp = this.spotOf(id);
       const q = this.project(V(sp.x, 0.5, sp.z));
@@ -468,9 +551,22 @@ export class Recess {
       let dx = q.x - cx, dy = q.y - cy;
       if (behind) { dx = -dx; dy = -dy; }
       const kx = Math.abs(dx) > 1e-3 ? (pr.w / 2 - inset) / Math.abs(dx) : Infinity;
-      const ky = Math.abs(dy) > 1e-3 ? (pr.h / 2 - inset - 50) / Math.abs(dy) : Infinity;
+      const ky = Math.abs(dy) > 1e-3 ? (pr.h / 2 - inset) / Math.abs(dy) : Infinity;
       const k = Math.min(kx, ky);
       out.push({ id, icon: LOOK[id].icon, x: cx + dx * k, y: cy + dy * k, ang: Math.atan2(dy, dx), done: this.played.includes(id) });
+    }
+    // signs never sit on each other (a finger must hit the one it wants): push apart along the edge
+    const lo = { x: pr.x + inset, y: pr.y + inset }, hi = { x: pr.x + pr.w - inset, y: pr.y + pr.h - inset };
+    for (let pass = 0; pass < 4; pass++) {
+      for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+        const a = out[i], b = out[j];
+        const gap = 72 - Math.hypot(a.x - b.x, a.y - b.y);
+        if (gap <= 0) continue;
+        const onSide = Math.abs(a.x - b.x) < Math.abs(a.y - b.y) || a.x <= lo.x + 1 || a.x >= hi.x - 1;
+        if (onSide) { const sgn = a.y <= b.y ? 1 : -1; a.y -= (sgn * gap) / 2; b.y += (sgn * gap) / 2; }
+        else { const sgn = a.x <= b.x ? 1 : -1; a.x -= (sgn * gap) / 2; b.x += (sgn * gap) / 2; }
+      }
+      for (const m of out) { m.x = Math.max(lo.x, Math.min(hi.x, m.x)); m.y = Math.max(lo.y, Math.min(hi.y, m.y)); }
     }
     return out;
   }
@@ -481,12 +577,33 @@ export class Recess {
     const f = st.height / (2 * Math.tan(THREE.MathUtils.degToRad(15)));
     const minDist = (g.height * Math.cos(THREE.MathUtils.degToRad(52)) * f) / 104;   // about 104 px tall in free play
     if (this.act) return this.act.shot();
-    const pts = girlPoints(g);
+    if (this.intro > 0) {
+      // the whole playground: every toy (people may be small)
+      const pts = ACT_IDS.flatMap((id) => this.gearPoints(id));
+      return { points: [...pts, ...girlPoints(g)], pitch: 50, girl: girlPos(g), girlH: g.height, wide: true };
+    }
+    const fr = this.friendPoints();
+    const keepTop = fr.filter((q) => q.y > 0.5);
+    const pts = [...girlPoints(g), ...fr];
     const n = this.nearest();
-    if (n) return { points: [...pts, ...this.gearPoints(n)], pitch: 52, girl: girlPos(g), girlH: g.height, minDist };
+    if (n) return { points: [...pts, ...this.gearPoints(n)], pitch: 52, girl: girlPos(g), girlH: g.height, minDist, keepTop };
     const p = girlPos(g);
     // some playground round her (more ahead than behind), so there is something to walk to
-    return { points: [...pts, V(p.x - 2.2, 0, p.z - 3.2), V(p.x + 2.2, 0, p.z - 3.2), V(p.x, 0, p.z + 1.2)], pitch: 52, girl: p, girlH: g.height, minDist, spotY: 0.55 };
+    return { points: [...pts, V(p.x - 2.2, 0, p.z - 3.2), V(p.x + 2.2, 0, p.z - 3.2), V(p.x, 0, p.z + 1.2)], pitch: 52, girl: p, girlH: g.height, minDist, spotY: 0.55, keepTop };
+  }
+
+  /** Heads and feet of friends within a few metres (in at 4 m, out past 5.5 m): never under the top chips. */
+  private friendPoints(): THREE.Vector3[] {
+    const gp = girlPos(this.d.girl);
+    const out: THREE.Vector3[] = [];
+    for (const f of this.friends) {
+      const w = f.p.actor.object.position;
+      const dd = Math.hypot(w.x - gp.x, w.z - gp.z);
+      if (dd < 4) this.framed.add(f.p);
+      else if (dd > 5.5) this.framed.delete(f.p);
+      if (this.framed.has(f.p)) out.push(V(w.x, f.p.height + 0.1, w.z), V(w.x, 0, w.z));
+    }
+    return out;
   }
 
   project(p: THREE.Vector3) {

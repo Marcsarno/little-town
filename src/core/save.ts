@@ -20,11 +20,16 @@ export interface SaveData {
   visitedToday: string[];   // places visited today (the day card ticks the outing)
   outingDoneToday: boolean; // she went out and came home today: evening light, good night offered
   places: Record<string, Record<string, unknown>>; // one free-form slice per place (see placeSave)
+  /** What Arianna wears (src/game/wardrobe.ts ids) and the star total when she last opened the wardrobe. */
+  look: { outfit: string; head: string; extra: string; seen: number };
+  /** Her room's decorations: slot id -> choice id (src/game/decor.ts), and the star total at the last visit. */
+  decor: { choices: Record<string, string>; seen: number };
 }
 
 const fresh = (): SaveData => ({
   day: 1, stars: 0, squishies: 0, elfFoundToday: false, squishiesToday: [],
   stationsToday: [], stationTotals: {}, plants: new Array(PLANTS).fill(0), wateredDay: 0, jobsBonusToday: false, visitedToday: [], outingDoneToday: false, places: {},
+  look: { outfit: 'original', head: 'none', extra: 'none', seen: 0 }, decor: { choices: {}, seen: 0 },
 });
 
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []);
@@ -52,6 +57,15 @@ function read(): SaveData {
     d.outingDoneToday = raw.outingDoneToday === true;
     if (raw.places && typeof raw.places === 'object' && !Array.isArray(raw.places))
       for (const [k, v] of Object.entries(raw.places)) if (v && typeof v === 'object' && !Array.isArray(v)) d.places[k] = v as Record<string, unknown>;
+    // the look and the room (added Dec 14, 2026): ids are checked against the catalogues when used
+    const id = (v: unknown, dflt: string) => (typeof v === 'string' && v.length < 40 ? v : dflt);
+    if (raw.look && typeof raw.look === 'object')
+      d.look = { outfit: id(raw.look.outfit, 'original'), head: id(raw.look.head, 'none'), extra: id(raw.look.extra, 'none'), seen: count(raw.look.seen) ?? 0 };
+    if (raw.decor && typeof raw.decor === 'object') {
+      if (raw.decor.choices && typeof raw.decor.choices === 'object' && !Array.isArray(raw.decor.choices))
+        for (const [k, v] of Object.entries(raw.decor.choices)) if (typeof v === 'string' && v.length < 40) d.decor.choices[k] = v;
+      d.decor.seen = count(raw.decor.seen) ?? 0;
+    }
     return d;
   } catch {
     return fresh();

@@ -30,6 +30,7 @@ from lib2 import common as C, shapes as sh, palette as P  # noqa: E402
 GLB = os.path.join(ROOT, 'public', 'models', 'wardrobe_items.glb')
 JSN = os.path.join(ROOT, 'public', 'models', 'wardrobe_items.json')
 PACK = os.path.join(ROOT, 'blender', 'places', 'park', 'glbpack.py')
+MESHOPT = os.path.join(ROOT, 'blender', 'props', 'room_decor', 'meshopt_pack.mjs')
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 PI = math.pi
 
@@ -569,6 +570,7 @@ if __name__ == '__main__':
     C.bake_ao([o for o in C.R.objs if o.type == 'MESH'], dist=0.06, strength=0.6, samples=16)
     C.export_glb(GLB)
     subprocess.run(['python3', PACK, GLB], check=True)
+    subprocess.run(['node', MESHOPT, GLB], check=True)
     sidecar()
     tris = {}
     for o in C.R.objs:

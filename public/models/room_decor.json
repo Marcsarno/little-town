@@ -1,0 +1,407 @@
+{
+ "version": 1,
+ "note": "Bedroom decorations (blender/props/room_decor/build.py). Every object already sits in house coordinates; a choice shows its `show` nodes and hides the house nodes in `hide`; `recolour` tints house meshes (the duvet). Stars: the choice is there once her star total reaches the number (never spent).",
+ "room": "bedroom",
+ "station": {
+  "id": "decorate",
+  "pos": [
+   -6.92,
+   -2.1
+  ],
+  "yaw": -1.571,
+  "radius": 0.75,
+  "focus": [
+   -7.5,
+   0.7,
+   -2.1
+  ],
+  "node": "decor_easel"
+ },
+ "colliders": [
+  {
+   "t": "box",
+   "x": -7.58,
+   "z": -2.1,
+   "w": 0.5,
+   "d": 0.56,
+   "rot": 0.0
+  },
+  {
+   "t": "circle",
+   "x": -7.4,
+   "z": -5.02,
+   "r": 0.4
+  }
+ ],
+ "always": [
+  "decor_easel"
+ ],
+ "bulb_materials": [
+  "glow_red",
+  "glow_fire",
+  "glow_warm",
+  "glow_green",
+  "glow_blue",
+  "glow_pink"
+ ],
+ "slots": [
+  {
+   "id": "wall",
+   "label": "Wall",
+   "icon": "🖼️",
+   "choices": [
+    {
+     "id": "plain",
+     "label": "As it was",
+     "icon": "⭕",
+     "stars": 0,
+     "show": [],
+     "hide": []
+    },
+    {
+     "id": "rainbow",
+     "label": "Rainbows",
+     "icon": "🌈",
+     "stars": 0,
+     "show": [
+      "decor_wall_rainbow"
+     ],
+     "hide": [
+      "poster_rainbow",
+      "poster_dog"
+     ]
+    },
+    {
+     "id": "stars",
+     "label": "Stars",
+     "icon": "⭐",
+     "stars": 5,
+     "show": [
+      "decor_wall_stars"
+     ],
+     "hide": [
+      "poster_rainbow",
+      "poster_dog"
+     ]
+    },
+    {
+     "id": "tennis",
+     "label": "Tennis",
+     "icon": "🎾",
+     "stars": 16,
+     "show": [
+      "decor_wall_tennis"
+     ],
+     "hide": [
+      "poster_rainbow",
+      "poster_dog"
+     ]
+    },
+    {
+     "id": "puppies",
+     "label": "Puppies",
+     "icon": "🐶",
+     "stars": 28,
+     "show": [
+      "decor_wall_puppies"
+     ],
+     "hide": [
+      "poster_rainbow",
+      "poster_dog"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bed",
+   "label": "Bed cover",
+   "icon": "🛏️",
+   "choices": [
+    {
+     "id": "plain",
+     "label": "Pink",
+     "icon": "",
+     "colour": "#F49AB8",
+     "stars": 0,
+     "show": [],
+     "hide": []
+    },
+    {
+     "id": "sky",
+     "label": "Sky blue",
+     "icon": "",
+     "colour": "#7FC0EE",
+     "stars": 0,
+     "show": [],
+     "hide": [],
+     "recolour": {
+      "nodes": [
+       "st_bed_duvet_messy",
+       "st_bed_duvet_neat"
+      ],
+      "from": "#F49AB8",
+      "to": "#7FC0EE"
+     }
+    },
+    {
+     "id": "xmas",
+     "label": "Christmas red",
+     "icon": "",
+     "colour": "#E0484E",
+     "stars": 3,
+     "show": [],
+     "hide": [],
+     "recolour": {
+      "nodes": [
+       "st_bed_duvet_messy",
+       "st_bed_duvet_neat"
+      ],
+      "from": "#F49AB8",
+      "to": "#E0484E"
+     }
+    },
+    {
+     "id": "mint",
+     "label": "Mint",
+     "icon": "",
+     "colour": "#7FD8AE",
+     "stars": 12,
+     "show": [],
+     "hide": [],
+     "recolour": {
+      "nodes": [
+       "st_bed_duvet_messy",
+       "st_bed_duvet_neat"
+      ],
+      "from": "#F49AB8",
+      "to": "#7FD8AE"
+     }
+    },
+    {
+     "id": "lilac",
+     "label": "Lilac",
+     "icon": "",
+     "colour": "#B79BEA",
+     "stars": 24,
+     "show": [],
+     "hide": [],
+     "recolour": {
+      "nodes": [
+       "st_bed_duvet_messy",
+       "st_bed_duvet_neat"
+      ],
+      "from": "#F49AB8",
+      "to": "#B79BEA"
+     }
+    }
+   ]
+  },
+  {
+   "id": "rug",
+   "label": "Rug",
+   "icon": "🟣",
+   "choices": [
+    {
+     "id": "plain",
+     "label": "As it was",
+     "icon": "⭕",
+     "stars": 0,
+     "show": [],
+     "hide": []
+    },
+    {
+     "id": "rainbow",
+     "label": "Rainbow rug",
+     "icon": "🌈",
+     "stars": 0,
+     "show": [
+      "decor_rug_rainbow"
+     ],
+     "hide": [
+      "rug_bedroom"
+     ]
+    },
+    {
+     "id": "star",
+     "label": "Star rug",
+     "icon": "⭐",
+     "stars": 7,
+     "show": [
+      "decor_rug_star"
+     ],
+     "hide": [
+      "rug_bedroom"
+     ]
+    },
+    {
+     "id": "xmas",
+     "label": "Snowflake rug",
+     "icon": "❄️",
+     "stars": 9,
+     "show": [
+      "decor_rug_xmas"
+     ],
+     "hide": [
+      "rug_bedroom"
+     ]
+    },
+    {
+     "id": "heart",
+     "label": "Heart rug",
+     "icon": "💗",
+     "stars": 20,
+     "show": [
+      "decor_rug_heart"
+     ],
+     "hide": [
+      "rug_bedroom"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lights",
+   "label": "Lights",
+   "icon": "💡",
+   "choices": [
+    {
+     "id": "plain",
+     "label": "As it was",
+     "icon": "⭕",
+     "stars": 0,
+     "show": [],
+     "hide": []
+    },
+    {
+     "id": "off",
+     "label": "Off",
+     "icon": "🌙",
+     "stars": 0,
+     "show": [],
+     "hide": [
+      "fairy_lights_bedroom",
+      "fairy_lights_west"
+     ]
+    },
+    {
+     "id": "warm",
+     "label": "Warm white",
+     "icon": "💡",
+     "stars": 0,
+     "show": [
+      "decor_lights"
+     ],
+     "hide": [
+      "fairy_lights_bedroom",
+      "fairy_lights_west"
+     ],
+     "bulbs": [
+      "#FFD98A",
+      "#FFD98A",
+      "#FFD98A",
+      "#FFD98A",
+      "#FFD98A",
+      "#FFD98A"
+     ]
+    },
+    {
+     "id": "xmas",
+     "label": "Christmas lights",
+     "icon": "🎄",
+     "stars": 4,
+     "show": [
+      "decor_lights"
+     ],
+     "hide": [
+      "fairy_lights_bedroom",
+      "fairy_lights_west"
+     ],
+     "bulbs": [
+      "#FF4A4A",
+      "#5CFF7A",
+      "#FFD27A",
+      "#FF4A4A",
+      "#5CFF7A",
+      "#FFF4E0"
+     ]
+    },
+    {
+     "id": "rainbow",
+     "label": "Rainbow lights",
+     "icon": "🌈",
+     "stars": 14,
+     "show": [
+      "decor_lights"
+     ],
+     "hide": [
+      "fairy_lights_bedroom",
+      "fairy_lights_west"
+     ],
+     "bulbs": [
+      "#FF5A5A",
+      "#FF9A3A",
+      "#FFE45A",
+      "#6CFF8A",
+      "#6FB0FF",
+      "#D28CFF"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "corner",
+   "label": "Corner friend",
+   "icon": "🧸",
+   "choices": [
+    {
+     "id": "plain",
+     "label": "Nothing",
+     "icon": "⭕",
+     "stars": 0,
+     "show": [],
+     "hide": []
+    },
+    {
+     "id": "teddy",
+     "label": "Big teddy",
+     "icon": "🧸",
+     "stars": 0,
+     "show": [
+      "decor_corner_teddy"
+     ],
+     "hide": []
+    },
+    {
+     "id": "tree",
+     "label": "Little tree",
+     "icon": "🎄",
+     "stars": 2,
+     "show": [
+      "decor_corner_tree"
+     ],
+     "hide": []
+    },
+    {
+     "id": "beanbag",
+     "label": "Bean bag",
+     "icon": "🛋️",
+     "stars": 10,
+     "show": [
+      "decor_corner_beanbag"
+     ],
+     "hide": []
+    },
+    {
+     "id": "tent",
+     "label": "Play tent",
+     "icon": "⛺",
+     "stars": 32,
+     "show": [
+      "decor_corner_tent"
+     ],
+     "hide": []
+    }
+   ]
+  }
+ ]
+}

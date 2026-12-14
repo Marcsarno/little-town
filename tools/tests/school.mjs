@@ -18,12 +18,16 @@
 //    in free play and in every toy; the toy's targets and buttons are reachable; "Back to class" ends recess; +1 star
 // h: a whole recess with NO input: the clock runs out, the bell rings, the end card shows
 // i: recess at 600x800: free play and the hopscotch with real taps (same layout checks)
+// j: recess opens on a wide shot (all four toys) that eases into the follow camera; a hint hand on a sign while she
+//    has not moved; every edge sign is 56 px+, inside the play rect and reachable, and a REAL touch on it walks her to
+//    that toy until its button shows; the joystick cancels such a walk. In free play (g, i, j) a friend within 3.5 m
+//    never has the head under the top chips; after a right answer Next never overlaps the chosen answer (c, e)
 import fs from 'node:fs';
 import { launch, openGame, realErrors, serveDist } from '../lib.mjs';
 import { PHONE, WIDE, SIDEWAYS, assertReachable, layout as colLayout, toClient } from '../layout.mjs';
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const only = opt('--only', 'a,b,c,d,e,f,g,h,i').split(',');
+const only = opt('--only', 'a,b,c,d,e,f,g,h,i,j').split(',');
 const dist = opt('--dist', null);
 const shots = opt('--shots', null);
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -152,6 +156,7 @@ async function checkUi(page, label, { buttons = true } = {}) {
 async function playLesson(g, label, { wrongAt = 1, saveShots = false, shotTag = '' } = {}) {
   const page = g.page;
   const reacts = [];
+  const nextLaps = [];
   const seenIds = [];
   const bad = [];
   let sawHint = false, tried = false;
@@ -185,10 +190,24 @@ async function playLesson(g, label, { wrongAt = 1, saveShots = false, shotTag = 
     const rr = await assertReachable(page, [nb], `${label} q${i} Next`, { button: true, el: '.pl-school', throws: false });
     bad.push(...rr.problems);
     if (nb.h < 64) bad.push(`q${i}: Next is ${nb.h}px tall`);
+    // Next never sits on the chosen (green) answer or on any other button of the panel
+    const lap = await page.evaluate(() => {
+      const n = document.querySelector('[data-act="next"]').getBoundingClientRect();
+      const out = [];
+      for (const b of document.querySelectorAll('.pl-school-panel button:not([data-act="next"])')) {
+        if (b.offsetParent === null) continue;
+        const r = b.getBoundingClientRect();
+        const ix = Math.min(n.right, r.right) - Math.max(n.left, r.left), iy = Math.min(n.bottom, r.bottom) - Math.max(n.top, r.top);
+        if (ix > 0 && iy > 0) out.push(`${b.className || 'button'} "${b.textContent.trim().slice(0, 12)}" ${ix.toFixed(0)}x${iy.toFixed(0)}`);
+      }
+      return out;
+    });
+    nextLaps.push(...lap.map((m) => `q${i}: Next overlaps ${m}`));
     if (saveShots && i === 1) await shot(page, `${shotTag}right-answer`);
     await tap(page, '[data-act="next"]');
   }
   check(`${label} every question: answers reachable, 56px+, 12px gaps, text sizes, question text not clipped`, bad.length === 0, bad.slice(0, 3).join(' | '));
+  check(`${label} after a right answer, Next does not overlap the chosen answer (or any button)`, nextLaps.length === 0 && reacts.length > 0, nextLaps.slice(0, 2).join(' | '));
   if (tried) check(`${label} a wrong tap shows the gentle hint and she can try again`, sawHint);
   const okR = reacts.filter((r) => /^nod/.test(r.teacher ?? '') && ['nod', 'clap'].includes(r.now) && r.girl === 'hand_up' && r.board && Math.abs(r.seat) < 0.03).length;
   check(`${label} every right answer: Ms. Nora nods/claps, Arianna cheers in her seat, the board shows the answer`, okR === reacts.length, JSON.stringify(reacts.filter((r) => !(/^nod/.test(r.teacher ?? '') && ['nod', 'clap'].includes(r.now) && r.girl === 'hand_up' && r.board))[0] ?? {}));
@@ -368,6 +387,9 @@ async function tickFast(page, s, dt = 1 / 20) {
 async function startRecess(g) {
   await g.page.evaluate(() => __school.startRecess());
   await tick(g.page, 2.6);
+  // the establishing shot, then the follow camera easing in
+  await until(g.page, (r) => r.camMode === 'follow', 5);
+  await tick(g.page, 2.2);
 }
 /** Arianna 90 px+ tall and inside the play rect; returns problems. */
 async function girlOk(page, label) {
@@ -378,6 +400,20 @@ async function girlOk(page, label) {
   if (!b) return [`${label}: no girl box`];
   if (b.h < 90) bad.push(`${label}: Arianna is ${b.h.toFixed(0)}px tall`);
   if (b.x < pr.x - 0.5 || b.y < pr.y - 0.5 || b.x + b.w > pr.x + pr.w + 0.5 || b.y + b.h > pr.y + pr.h + 0.5) bad.push(`${label}: Arianna ${JSON.stringify(b)} is not inside the play rect`);
+  bad.push(...(await friendsClear(page, label)));
+  return bad;
+}
+/** In free play, a friend within 3.5 m never has the head under the clock or "Back to class". */
+async function friendsClear(page, label) {
+  const b = await bx(page);
+  const r = await sch(page);
+  if (r.recessPhase !== 'free' || r.camMode !== 'follow' || !b.dist) return [];
+  const bad = [];
+  const hit = (p, c) => p && c && p.x < c.x + c.w && p.x + p.w > c.x && p.y < c.y + c.h && p.y + Math.min(p.h, p.h * 0.3) > c.y;
+  for (const k of ['maya', 'jo']) {
+    if (b.dist[k] > 3.5) continue;
+    for (const c of ['back', 'clock']) if (hit(b[k], b.ui[c])) bad.push(`${label}: ${k}'s head (${b.dist[k]} m away) is under the ${c} chip`);
+  }
   return bad;
 }
 /** Walk Arianna to a toy with a real touch joystick until its button shows. */
@@ -613,6 +649,75 @@ if (only.includes('i')) {
   await shot(page, 'wide-recess');
   const errs = errorsOf(log);
   check('(i) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
+  await page.close();
+}
+
+// ------------------------------------------------------------------ (j) the establishing shot and the signs
+if (only.includes('j')) {
+  const g = await open(PHONE);
+  const { page, log } = g;
+  const lay = await colLayout(page);
+  const pr = lay.playRect;
+  await page.evaluate(() => __school.startRecess());
+  const w = await until(page, (r) => r.step === 'recess' && r.camMode === 'wide', 6, 0.05);
+  const wb = await bx(page);
+  const gearIn = ['swings', 'slide', 'hopscotch', 'kick'].map((id) => [id, wb.gear?.[id]]).filter(([, b]) => !b || b.x < pr.x - 1 || b.y < pr.y - 1 || b.x + b.w > pr.x + pr.w + 1 || b.y + b.h > pr.y + pr.h + 1);
+  check('(j) recess opens on a wide shot of the whole playground (all four toys in the play rect)', w.camMode === 'wide' && gearIn.length === 0, gearIn.map(([id, b]) => `${id} ${JSON.stringify(b)}`).join(' | ') + ` intro ${w.intro}`);
+  await shot(page, 'recess-wide-shot', 0);
+  const f = await until(page, (r) => r.camMode === 'follow', 5, 0.1);
+  await tick(page, 2.2);
+  const fb = await girlOk(page, '(j) after the wide shot');
+  check('(j) the wide shot ends (about 2 s) and eases into the follow camera: Arianna 90px+ in the play rect', f.camMode === 'follow' && fb.length === 0, fb.join(' | '));
+  // the first seconds without moving: a hint hand on a sign
+  const h = await until(page, (r) => r.hintAt && r.handShown, 6);
+  const hb = await bx(page);
+  const hs = hb.ui['mark_' + h.hintAt];
+  const hand = hb.ui.hand;
+  check('(j) she has not moved: a hint hand points at a sign', !!h.hintAt && !!hs && !!hand && Math.hypot(hand.x - (hs.x + hs.w / 2), hand.y - (hs.y + hs.h / 2)) < 50, `hint ${h.hintAt} hand ${JSON.stringify(hand)} sign ${JSON.stringify(hs)}`);
+  await shot(page, 'recess-signs', 0);
+  // every sign: 56 px+, inside the play rect, reachable; a real tap walks her to that toy and its button shows
+  for (const id of ['slide', 'swings', 'hopscotch', 'kick']) {
+    await page.evaluate(() => __school.placeHer());
+    await tick(page, 1.2);
+    const b = await bx(page);
+    const m = b.ui['mark_' + id];
+    const bad = [];
+    if (!m) { check(`(j) ${id}: its sign shows at the gate, 56px+, reachable; a real tap walks her there and the button shows`, false, `no sign; signs ${Object.keys(b.ui).filter((k) => k.startsWith('mark_')).join(',')}`); continue; }
+    if (m.w < 56 || m.h < 56) bad.push(`sign ${m.w}x${m.h}`);
+    if (m.x < pr.x || m.y < pr.y || m.x + m.w > pr.x + pr.w || m.y + m.h > pr.y + pr.h) bad.push(`sign ${JSON.stringify(m)} not inside the play rect`);
+    bad.push(...(await assertReachable(page, [{ ...m, name: id + ' sign' }], `(j) ${id}`, { button: false, el: '.pl-school-recess', throws: false })).problems);
+    await tapAt(g, m.x + m.w / 2, m.y + m.h / 2);
+    await tick(page, 0.3);
+    const a0 = await sch(page);
+    const walk = [];
+    let r = a0;
+    for (let t = 0; t < 14 && r.auto; t += 0.5) { await tick(page, 0.5); walk.push(...(await girlOk(page, `(j) walking to ${id}`))); r = await sch(page); }
+    if (id === 'slide') await shot(page, 'recess-after-sign', 300);
+    const go = (await bx(page)).ui.go;
+    check(`(j) ${id}: its sign shows at the gate, 56px+, reachable; a real tap walks her there and the button shows`,
+      a0.auto === id && !r.auto && r.action === 'pl_' + id && !!go && bad.length === 0 && walk.length === 0,
+      [...bad, ...walk].slice(0, 3).join(' | ') + ` auto ${a0.auto}->${r.auto} action ${r.action}`);
+  }
+  // the joystick cancels a walk to a sign
+  await page.evaluate(() => __school.placeHer());
+  await tick(page, 1.2);
+  const b2 = await bx(page);
+  const anyMark = Object.keys(b2.ui).find((k) => k.startsWith('mark_'));
+  let cancelled = false;
+  if (anyMark) {
+    const m = b2.ui[anyMark];
+    await tapAt(g, m.x + m.w / 2, m.y + m.h / 2);
+    await tick(page, 0.5);
+    const c = toClient(lay, lay.column.w * 0.35, lay.column.h * 0.72);
+    await g.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c.x, y: c.y, id: 1 }] });
+    await g.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: c.x, y: c.y + 50, id: 1 }] });
+    await tick(page, 0.4);
+    await g.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    cancelled = !(await sch(page)).auto;
+  }
+  check('(j) a push on the joystick cancels the walk to a sign', !!anyMark && cancelled);
+  const errs = errorsOf(log);
+  check('(j) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await page.close();
 }
 
