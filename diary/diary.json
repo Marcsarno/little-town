@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T03:34:40Z",
+ "updated": "2026-12-14T03:46:24Z",
  "streams": [
   {
    "id": "plan",
@@ -1882,6 +1882,30 @@
      "w": 1800,
      "h": 702,
      "caption": "Harper round one: sheet left, model right"
+    }
+   ]
+  },
+  {
+   "n": 54,
+   "at": "2026-12-14T03:46:24Z",
+   "stream": "people",
+   "kind": "check",
+   "title": "Harper: a little girl now, not a tiny grown-up",
+   "text": [
+    "Round two rebuilt her head: fuller low cheeks, small chin, bigger grey-blue eyes set lower, a small smile with one even band of teeth (no fangs from the game camera), a swept fringe lock and wavy locks. Accepted. Still simpler than the sheet: the back hair waves are shallower."
+   ],
+   "images": [
+    {
+     "src": "img/054-harper-a-little-girl-now-not-a-t-1.jpg",
+     "w": 1800,
+     "h": 702,
+     "caption": "Sheet left, model right"
+    },
+    {
+     "src": "img/054-harper-a-little-girl-now-not-a-t-2.jpg",
+     "w": 1800,
+     "h": 976,
+     "caption": "Between Lilah and Arianna in the game camera"
     }
    ]
   }

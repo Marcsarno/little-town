@@ -410,7 +410,7 @@ class Kid(B.Person):
         f = both(f, halfspace(cuff_p, A), k=0.004)
         return cut(f, sdf.capsule(cuff_p - A * 0.03, cuff_p + A * 0.2, w(0.042)), k=0.006)
 
-    GI_HEM = 0.098                # just above the ankle, like Coach Rafa's
+    GI_HEM = 0.078                # at the ankle bone, like Coach Rafa's (from 50 degrees down the bare feet read as shins otherwise)
 
     def gi_trousers(self):
         w = self.W
@@ -419,13 +419,13 @@ class Kid(B.Person):
                        power=2.4, cap=0.4)
         leg = K.limb([((0.076, -0.004, 0.400), w(0.068), w(0.074)), ((0.090, 0.000, 0.300), w(0.067), w(0.072)),
                       ((0.102, 0.006, 0.220), w(0.063), w(0.067)), ((0.108, 0.010, 0.150), w(0.060), w(0.064)),
-                      ((0.112, 0.012, self.GI_HEM), w(0.058), w(0.062))], power=2.3, cap=0.1)
+                      ((0.112, 0.012, self.GI_HEM), w(0.060), w(0.065))], power=2.3, cap=0.1)
         f = union(hips, mirror_x(leg), k=0.026)
-        band = K.limb([((0.112, 0.012, self.GI_HEM + 0.024), w(0.061), w(0.065)), ((0.112, 0.012, self.GI_HEM), w(0.061), w(0.065))],
+        band = K.limb([((0.112, 0.012, self.GI_HEM + 0.024), w(0.063), w(0.068)), ((0.112, 0.012, self.GI_HEM), w(0.063), w(0.068))],
                       power=2.3, cap=0.1, m=2)
         f = union(f, mirror_x(band), k=0.003)
         f = both(both(f, K.above(self.GI_HEM), k=0.004), K.below(0.46), k=0.004)
-        bore = mirror_x(K.limb([((0.112, 0.012, self.GI_HEM - 0.04), w(0.047), w(0.051)), ((0.112, 0.012, self.GI_HEM + 0.07), w(0.047), w(0.051))],
+        bore = mirror_x(K.limb([((0.112, 0.012, self.GI_HEM - 0.04), w(0.049), w(0.054)), ((0.112, 0.012, self.GI_HEM + 0.07), w(0.049), w(0.054))],
                                power=2.3, cap=0.5, m=2))
         return cut(f, bore, k=0.006)
 

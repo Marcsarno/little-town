@@ -35,3 +35,17 @@ Age read: about 3.1 heads tall, so she reads 4 to 5 years old (Lilah 2.3, Ariann
 
 Still different from the sheet: back locks are narrower and less sculpted than the sheet's big S-locks;
 the shoes are lower and flatter; the nose shadow breaks the teeth band from straight overhead.
+
+## Round 2 (head fix, director review)
+
+- Face: narrower cranium and forehead (the hair frames the temples), fuller low cheeks pushed forward, a
+  smaller round chin, a forehead dome so the profile bulges, a smaller button nose. Now widest at the
+  cheeks (0.104 m half width at z 0.71), 0.098 at the brows, like the sheet.
+- Eyes: lower (z 0.759) and further apart, white 0.032 x 0.033, iris 0.028 x 0.030 (fills most of the
+  eye, so it reads dark and big from the game camera), bigger highlight; brows' inner ends raised.
+- Mouth: smaller soft open smile (half width 0.036) with one even band of upper teeth across the top and
+  a tongue below. No fangs in idle or walk from the game camera.
+- Hair: fringe lock prouder, with a crease along its lower edge; four wide S-wave back locks and two side
+  locks a side that also swell in and out (wavy outline, light ridges); the fall widened at the bottom;
+  the back of the cap reaches under the fall (no jagged crown edge); golden-ginger #C8844A / #E4AA64.
+- Socks creamier with less shading; shoes shorter and rounder.
