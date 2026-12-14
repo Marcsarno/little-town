@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T04:35:58Z",
+ "updated": "2026-12-14T14:57:18Z",
  "streams": [
   {
    "id": "plan",
@@ -1936,6 +1936,54 @@
      "w": 780,
      "h": 1688,
      "caption": "In the game on a phone, with Ms. Nora and Maya"
+    }
+   ]
+  },
+  {
+   "n": 56,
+   "at": "2026-12-14T14:57:18Z",
+   "stream": "town",
+   "kind": "milestone",
+   "title": "Jiu-jitsu class: stripes, then a yellow belt with the family watching",
+   "text": [
+    "One visit is one class with Coach Rafa and four friends: bow in, a tap-in-time warm-up (break-fall, roll, shrimp, bridge, stand-up), a partner drill with Maya, a no-winner friendly roll, bow out and a stripe tied onto her belt. After four stripes the family sits on the bench and the belt turns yellow as it is tied. Gentle grappling only, no striking. Round one filmed the belt tie from behind the coach; round two films it side-on and adds a hero shot. Helper's tests: 70 of 70."
+   ],
+   "images": [
+    {
+     "src": "img/056-jiu-jitsu-class-stripes-then-a-y-1.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Grip and pull with Maya"
+    },
+    {
+     "src": "img/056-jiu-jitsu-class-stripes-then-a-y-2.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Coach Rafa ties on a stripe"
+    },
+    {
+     "src": "img/056-jiu-jitsu-class-stripes-then-a-y-3.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Yellow belt, family behind her"
+    }
+   ]
+  },
+  {
+   "n": 57,
+   "at": "2026-12-14T14:57:18Z",
+   "stream": "house",
+   "kind": "screenshot",
+   "title": "The family moves in",
+   "text": [
+    "Mom stirs at the kitchen counter, Dad reads in the yellow armchair, Lilah toddles round the playroom, and Djadju and Babcia visit every third day. Each greets Arianna when she comes close and has one thing to do together: a hug, a high five, play. One home check broke (Mom stands in the pancake close-up); being fixed."
+   ],
+   "images": [
+    {
+     "src": "img/057-the-family-moves-in-1.jpg",
+     "w": 1734,
+     "h": 1628,
+     "caption": "Greetings and things to do together"
     }
    ]
   }
