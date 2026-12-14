@@ -497,11 +497,22 @@ async function doSwings(g, label, shots) {
   return { taps, bad, best };
 }
 
+/** Arianna is never within 60 px of the left or right edge of the screen (the slide used to start with her on the edge). */
+async function edgeOk(page, label) {
+  const lay = await colLayout(page);
+  const b = (await bx(page)).girl;
+  if (!b) return [`${label}: no girl box`];
+  return b.x < 60 - 0.5 || b.x + b.w > lay.column.w - 60 + 0.5 ? [`${label}: Arianna ${JSON.stringify(b)} is within 60 px of the screen edge`] : [];
+}
+
 async function doSlide(g, label, shots) {
   const page = g.page;
   const bad = [];
   const lay = await colLayout(page);
   const pr = lay.playRect;
+  bad.push(...(await edgeOk(page, `${label} slide start`)));
+  await tick(page, 0.4);
+  bad.push(...(await edgeOk(page, `${label} slide, 0.4 s in`)));
   for (let ride = 0; ride < 2; ride++) {
     const top = await until(page, (r) => r.act?.state === 'top', 8);
     if (top.act?.state !== 'top') { bad.push(`${label} slide: never at the top (ride ${ride})`); break; }
@@ -666,6 +677,9 @@ if (only.includes('j')) {
   const wb = await bx(page);
   const gearIn = ['swings', 'slide', 'hopscotch', 'kick'].map((id) => [id, wb.gear?.[id]]).filter(([, b]) => !b || b.x < pr.x - 1 || b.y < pr.y - 1 || b.x + b.w > pr.x + pr.w + 1 || b.y + b.h > pr.y + pr.h + 1);
   check('(j) recess opens on a wide shot of the whole playground (all four toys in the play rect)', w.camMode === 'wide' && gearIn.length === 0, gearIn.map(([id, b]) => `${id} ${JSON.stringify(b)}`).join(' | ') + ` intro ${w.intro}`);
+  const gb = Object.values(wb.gear ?? {});
+  const gy0 = Math.min(...gb.map((b) => b.y)), gy1 = Math.max(...gb.map((b) => b.y + b.h));
+  check('(j) the wide shot fills the play rect: the four toys span at least 70% of its height (it was a strip in the middle third)', (gy1 - gy0) >= 0.7 * pr.h, `toys span ${(gy1 - gy0).toFixed(0)} of ${pr.h} px (y ${gy0.toFixed(0)} to ${gy1.toFixed(0)})`);
   await shot(page, 'recess-wide-shot', 0);
   const f = await until(page, (r) => r.camMode === 'follow', 5, 0.1);
   await tick(page, 2.2);
@@ -694,7 +708,7 @@ if (only.includes('j')) {
     const a0 = await sch(page);
     const walk = [];
     let r = a0;
-    for (let t = 0; t < 14 && r.auto; t += 0.5) { await tick(page, 0.5); walk.push(...(await girlOk(page, `(j) walking to ${id}`))); r = await sch(page); }
+    for (let t = 0; t < 14 && r.auto; t += 0.5) { await tick(page, 0.5); walk.push(...(await girlOk(page, `(j) walking to ${id}`)), ...(await edgeOk(page, `(j) walking to ${id}`))); r = await sch(page); }
     if (id === 'slide') await shot(page, 'recess-after-sign', 300);
     const go = (await bx(page)).ui.go;
     check(`(j) ${id}: its sign shows at the gate, 56px+, reachable; a real tap walks her there and the button shows`,

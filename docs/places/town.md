@@ -65,7 +65,7 @@ their GPU memory is freed (the JS model cache in `core/models` keeps the parsed 
   real body (render orders 1 and 2), so it never shows through her own front or arms and the shoes do not tint the grass;
   `look_*` accessories get no twin. Created with the park, removed in `dispose()`.
 - **Tag camera**: the camera looks north along the chase line, so Harper runs (and waits, and chases) to the SIDE of
-  Arianna: the flee direction is mostly east-west, after a catch she steps 0.75 m out beside her, and in the chase she
+  Arianna: the flee direction is mostly east-west, after a catch she steps 0.7 m out beside her, and in the chase she
   runs at the spot beside Arianna, not at her back. Test (p) samples every frame of a game and wants Harper in the play rect
   and not under Arianna in 80%.
 - **Input**: the park listens to the same pointers as the joystick: a quick push up (> 46 px in

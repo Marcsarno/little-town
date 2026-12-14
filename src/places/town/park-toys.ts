@@ -750,7 +750,7 @@ class Tag extends Base {
       case 'tagged':
       case 'got':
         this.wait -= dt;
-        this.stepBeside(dt, 0.8);
+        this.stepBeside(dt, 2.6);
         h.faceToward(p.x, p.z, dt, 8);
         c.her.faceToward(hp.x, hp.z, dt, 8);
         if (this.wait <= 0) {
@@ -771,7 +771,7 @@ class Tag extends Base {
         break;
       case 'count':
         this.wait -= dt;
-        this.stepBeside(dt, 0.8);
+        this.stepBeside(dt, 2.6);
         h.faceToward(p.x, p.z, dt, 8);
         if (this.wait <= 0) { this.phase = 'chase'; this.chaseT = 0; c.giggle(); }
         break;
@@ -797,7 +797,7 @@ class Tag extends Base {
   /** While they stand together (high five, count to three) Harper steps out to Arianna's side, in view. */
   private stepBeside(dt: number, speed: number) {
     const c = this.c, hp = this.harper.object.position, p = c.her.object.position;
-    const tx = p.x + this.side * 0.75 - hp.x, tz = p.z + 0.1 - hp.z, td = Math.hypot(tx, tz);
+    const tx = p.x + this.side * 0.7 - hp.x, tz = p.z + 0.1 - hp.z, td = Math.hypot(tx, tz);
     if (td < 0.04) return;
     const q = { x: hp.x, z: hp.z }, k = Math.min(td, speed * dt) / td;
     c.world.move(q, tx * k, tz * k);
