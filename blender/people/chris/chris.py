@@ -22,10 +22,10 @@ F32 = np.float32
 # Base colours (pass 4: sampled from the sheet with colors.py, then corrected so that a
 # render with the game's light and tone mapping lands on the sheet's colours).
 COL = {
-    "skin": bl.lin("#EFA06A"), "blush": bl.lin("#F0805A"), "nose": bl.lin("#F08462"),
-    "hair": bl.lin("#8C5838"), "hair_light": bl.lin("#A66C46"), "brow": bl.lin("#7A4A30"),
-    "shirt": bl.lin("#F4E3D6"), "tie": bl.lin("#231C1E"), "vest": bl.lin("#44393D"),
-    "button": bl.lin("#3A3034"), "trousers": bl.lin("#42373B"), "shoe": bl.lin("#2C2426"),
+    "skin": bl.lin("#F4A873"), "face": bl.lin("#F7AE78"), "blush": bl.lin("#F0805A"), "nose": bl.lin("#F08462"),
+    "hair": bl.lin("#8A5038"), "hair_light": bl.lin("#A46448"), "brow": bl.lin("#7A4A30"),
+    "shirt": bl.lin("#F4E3D6"), "tie": bl.lin("#272228"), "vest": bl.lin("#4F4A4F"),
+    "button": bl.lin("#484347"), "trousers": bl.lin("#535156"), "shoe": bl.lin("#2C2426"),
     "sole": bl.lin("#262021"), "mouth": bl.lin("#5A1F18"), "teeth": bl.lin("#FBF3E6"),
     "iris": bl.lin("#6E3A1C"),
 }
@@ -36,7 +36,7 @@ COL = {
 def skull():
     cranium = ellipsoid((0, 0.008, 1.512), (0.150, 0.170, 0.162), power=2.35)
     face = ellipsoid((0, -0.040, 1.405), (0.134, 0.150, 0.130), power=2.5)
-    cheeks = mirror_x(ellipsoid((0.078, -0.126, 1.428), (0.060, 0.066, 0.052)))
+    cheeks = mirror_x(ellipsoid((0.078, -0.126, 1.420), (0.060, 0.066, 0.052)))
     muzzle = ellipsoid((0, -0.140, 1.385), (0.092, 0.062, 0.046))
     chin = ellipsoid((0, -0.150, 1.326), (0.072, 0.058, 0.048))
     brow = ellipsoid((0, -0.092, 1.556), (0.112, 0.062, 0.044))
@@ -68,7 +68,7 @@ def face_base():
     return union(union(skull(), bridge, k=0.02), n, k=0.012)
 
 
-MOUTH_DEPTH = 0.013
+MOUTH_DEPTH = 0.011
 
 
 def head_skin():
@@ -92,7 +92,7 @@ def teeth():
     reg = mouth_region(0.0015)
     ends = lambda P: (np.abs(P[:, 0]) - 0.0655).astype(F32)
     r2 = lambda P: smax(reg(P), ends(P), 0.004)
-    return lambda P: np.maximum(np.maximum(r2(P), np.abs(base(P) + 0.0095) - 0.0045), (P[:, 1] + 0.06)).astype(F32)
+    return lambda P: np.maximum(np.maximum(r2(P), np.abs(base(P) + 0.0048) - 0.0036), (P[:, 1] + 0.06)).astype(F32)
 
 
 def ear():
@@ -133,9 +133,9 @@ def hairline(table):
 
 # buzz cut: straight across the forehead, receding a little at the temples, a short sideburn
 # in front of each ear, over the ear and down to a straight nape
-HAIRLINE_L = [(0, 38.5), (20, 38.5), (36, 38), (47, 37), (58, 40), (68, 42), (73, 36), (75, 15), (76, -6), (77, -13),
-              (81, -13), (84, -4), (96, -1), (108, -4), (118, -14), (130, -30), (146, -44), (163, -46), (180, -46)]
-HAIR_THICK = 0.0055
+HAIRLINE_L = [(0, 33.5), (20, 33.5), (36, 33.5), (47, 34), (58, 38), (68, 42), (73, 36), (75, 15), (76, -6), (77, -13),
+              (81, -13), (84, -4), (96, -1), (108, -4), (118, -16), (130, -34), (146, -50), (163, -54), (180, -54)]
+HAIR_THICK = 0.0085
 
 
 def hair():
@@ -146,9 +146,9 @@ def hair():
     return lambda P: smax(sh(P), line(P), 0.004)
 
 
-EYE = {"c": (0.0565, 1.496), "white_r": (0.0360, 0.0335), "iris_off": (-0.0095, -0.0015), "iris_r": (0.0215, 0.0228),
+EYE = {"c": (0.0565, 1.496), "white_r": (0.0360, 0.0335), "iris_off": (-0.0040, -0.0015), "iris_r": (0.0215, 0.0228),
        "pupil_r": (0.0132, 0.0142), "pupil_dz": 0.0, "shine_off": (0.0045, 0.0118), "shine_r": 0.0048,
-       "lash_grow": 0.0066, "lash_drop": 0.0048, "lash_side": 0.012, "iris": COL["iris"]}
+       "lash_grow": 0.0066, "lash_drop": 0.0048, "lash_side": 0.012, "iris": COL["iris"], "ymin": -0.175}
 BROW_PTS = [(0.024, 1.565), (0.050, 1.5795), (0.080, 1.571), (0.103, 1.549)]
 BROW_R = [0.0098, 0.0118, 0.0104, 0.0052]
 
@@ -170,7 +170,7 @@ J = {
     "root": (0, 0, 0), "hips": (0, -0.040, 0.70), "spine": (0, -0.040, 0.84), "chest": (0, -0.030, 0.99),
     "neck": (0, 0.0, 1.235), "head": (0, 0.0, 1.315),
     "hair.1": (0, 0.15, 1.46), "hair.2": (0, 0.16, 1.42),
-    "upper_arm.L": (0.225, 0.0, 1.125), "forearm.L": (0.303, 0.0, 0.930), "hand.L": (0.342, -0.006, 0.765),
+    "upper_arm.L": (0.200, 0.0, 1.110), "forearm.L": (0.300, 0.0, 0.925), "hand.L": (0.345, -0.006, 0.765),
     "thigh.L": (0.122, -0.040, 0.660), "shin.L": (0.143, -0.018, 0.385), "foot.L": (0.166, 0.004, 0.105),
 }
 for _k in list(J):
@@ -345,7 +345,7 @@ def forearm():
 def hand():
     """A big mitten: palm facing the thigh, fingers curled a little forward, thumb in front."""
     R = sdf.frame(z=sdf.norm(V(-0.02, 0.10, 1.0)), y=(0, 1, 0))
-    palm = ellipsoid(HAND_C, (0.060, 0.104, 0.118), R, power=2.4)
+    palm = ellipsoid(HAND_C, (0.065, 0.112, 0.126), R, power=2.4)
     t0 = HAND_C + V(-0.030, -0.070, 0.052)
     t1 = HAND_C + V(-0.052, -0.092, -0.012)
     t2 = HAND_C + V(-0.056, -0.090, -0.050)
@@ -360,7 +360,7 @@ def hand():
 
 
 def trousers():
-    hips = K.stack([(0.520, 0.228, 0.150, -0.045),
+    hips = K.stack([(0.520, 0.200, 0.132, -0.045),
                     (0.580, 0.228, 0.160, -0.046),
                     (0.650, 0.222, 0.168, -0.044),
                     (0.720, 0.213, 0.176, -0.052),
@@ -393,7 +393,7 @@ def trousers_f(detail=True):
     return f
 
 
-SHOE_X, SHOE_Y, TOE_OUT = 0.188, -0.022, 10.0
+SHOE_X, SHOE_Y, TOE_OUT = 0.180, -0.022, 8.0
 
 
 def _shoe(f):
@@ -401,9 +401,9 @@ def _shoe(f):
 
 
 def shoe_hull():
-    heel = ellipsoid((0, 0.070, 0.078), (0.098, 0.082, 0.078))
-    mid = ellipsoid((0, -0.020, 0.074), (0.112, 0.130, 0.072))
-    toe = ellipsoid((0, -0.120, 0.066), (0.119, 0.106, 0.064), power=2.3)
+    heel = ellipsoid((0, 0.070, 0.078), (0.092, 0.082, 0.078))
+    mid = ellipsoid((0, -0.020, 0.074), (0.104, 0.130, 0.072))
+    toe = ellipsoid((0, -0.120, 0.066), (0.110, 0.106, 0.064), power=2.3)
     shaft = sdf.capsule((0, 0.028, 0.09), (0, 0.026, 0.20), 0.088)
     return union(union(heel, mid, toe, k=0.035), shaft, k=0.03)
 
@@ -457,14 +457,21 @@ _SHEEN = sdf.norm((-0.45, -0.55, 1.0))
 
 
 def hair_paint(P, N):
+    """Buzz cut: brown with a lighter sheen and a fine speckle of lighter and darker hairs."""
     t = rigkit.smooth(0.55, 0.98, N.astype(np.float64) @ _SHEEN)[:, None]
-    return np.asarray(COL["hair"]) * (1 - t) + np.asarray(COL["hair_light"]) * t
+    c = np.asarray(COL["hair"]) * (1 - t) + np.asarray(COL["hair_light"]) * t
+    q = P.astype(np.float64) * 900.0
+    n = np.sin(q[:, 0] * 1.7 + np.sin(q[:, 1] * 1.3)) * np.sin(q[:, 1] * 1.9 + q[:, 2] * 0.7) * np.sin(q[:, 2] * 2.3 + q[:, 0] * 0.5)
+    return c * (1.0 + 0.22 * n)[:, None]
 
 
 def face_paint(P, N):
     """Skin with rosy cheeks and a pinkish nose."""
-    c = np.tile(np.asarray(COL["skin"], np.float64), (len(P), 1))
+    c = np.tile(np.asarray(COL["face"], np.float64), (len(P), 1))
     P = P.astype(np.float64)
+    # bounce light under the chin and jaw (the game's sun leaves it dark and orange)
+    wb = rigkit.smooth(-0.05, -0.75, N.astype(np.float64)[:, 2]) * 0.45
+    c = c * (1 - wb[:, None]) + np.asarray(bl.lin("#FFCBA6")) * wb[:, None]
 
     def spot(col, x, y, z, rx, ry, rz, strength):
         nonlocal c
@@ -490,7 +497,7 @@ PAINT.update(hair=hair_paint, face=face_paint, ear=ear_paint, white=common.FACE[
              pupil=common.FACE["pupil"], lash=common.FACE["lash"], shine=common.FACE["shine"])
 FACE_PAINT = {"eye_white": "white", "eye_iris": "iris", "eye_pupil": "pupil", "eye_shine": "shine", "eye_shine2": "shine",
               "eye_lash": "lash", "brow": "brow"}
-AO_GAIN = {"head": 0.80, "body": 1.0, "arm": 1.0, "teeth": 0.5, "mouth_in": 0.6}
+AO_GAIN = {"head": 0.6, "body": 0.75, "arm": 0.9, "teeth": 0.35, "mouth_in": 0.6}
 
 
 def drop_where(ob, fn):
@@ -528,17 +535,17 @@ def build_parts(h=H_FINAL, only=None, lod=1.0):
 
     if want("head"):
         skin = F["skin"]
-        head = bl.radial("head", skin, (0, -0.020, 1.455), n=int(round(30 * (lod ** 0.5 if lod else 1.0))), tmax=0.5, focus=(0, -0.40, -0.10))
+        head = bl.radial("head", skin, (0, -0.020, 1.455), n=int(round(26 * (lod ** 0.5 if lod else 1.0))), tmax=0.5, focus=(0, -0.40, -0.10))
         common.refine_near(head, skin, (0, -0.20, 1.385), 0.070, cuts=1)
         common.refine_near(head, skin, (0, -0.215, 1.452), 0.046, cuts=1)
         common.drop_hidden(head, F["hair"], 0.004)
         common.drop_hidden(head, F["neck"], 0.012)
         add("head", head, "face", "head", ao="head")
-        vol("ears", F["ears"], (-0.23, -0.04, 1.36), (0.23, 0.11, 1.52), "ear", "head", tris=1100, hs=0.6, ao="head")
+        vol("ears", F["ears"], (-0.23, -0.04, 1.36), (0.23, 0.11, 1.52), "ear", "head", tris=800, hs=0.6, ao="head")
         vol("neck", F["neck"], (-0.15, -0.13, 1.20), (0.15, 0.14, 1.40), "skin", "neck", tris=500, ao="head")
         vol("hair", F["hair"], (-0.17, -0.19, 1.31), (0.17, 0.20, 1.70), "hair", "head", tris=3000, hs=0.7, ao="head")
         vol("mouth_in", F["mouth_in"], (-0.10, -0.24, 1.33), (0.10, -0.08, 1.43), "mouth", "head", tris=160, hs=0.5, ao="mouth_in")
-        vol("teeth", F["teeth"], (-0.09, -0.24, 1.34), (0.09, -0.10, 1.42), "teeth", "head", tris=420, hs=0.4, ao="teeth")
+        vol("teeth", F["teeth"], (-0.09, -0.24, 1.34), (0.09, -0.10, 1.42), "teeth", "head", tris=900, hs=0.3, ao="teeth")
         for name, ob, _col, gloss in face_parts(skin, lod=lod):
             add(name, ob, FACE_PAINT[name.split(".")[0]], "eye" if name.startswith("eye") else "head", gloss=gloss)
     if want("body"):
@@ -546,13 +553,13 @@ def build_parts(h=H_FINAL, only=None, lod=1.0):
         shirt = bl.volume("shirt", F["shirt"], (-0.25, -0.26, 0.88), (0.25, 0.20, 1.30), h, tris=T(2600))
         drop_where(shirt, lambda P: (cover(P) < -0.016) & (F["sleeves"](P) > 0.02))
         add("shirt", shirt, "shirt", "torso", ao="body")
-        vol("collar", F["collar"], (-0.21, -0.22, 1.13), (0.21, 0.17, 1.33), "shirt", "collar", tris=2200, hs=0.6, ao="body")
+        vol("collar", F["collar"], (-0.21, -0.22, 1.13), (0.21, 0.17, 1.33), "shirt", "collar", tris=1700, hs=0.6, ao="body")
         vol("tie", F["tie"], (-0.09, -0.27, 0.96), (0.09, -0.11, 1.26), "tie", "torso", tris=700, hs=0.6, ao="body")
         vol("vest", F["vest"], (-0.25, -0.28, 0.64), (0.25, 0.17, 1.27), "vest", "torso", tris=7000, hs=0.9, ao="body")
         for i in range(len(BUTTONS)):
             f, p = button(i)
             vol("button.%d" % i, f, p - 0.04, p + 0.04, "button", "torso", tris=260, hs=0.4, ao="body")
-        vol("sleeves", F["sleeves"], (-0.48, -0.14, 0.72), (0.48, 0.14, 1.24), "shirt", "arm", tris=4600, ao="arm")
+        vol("sleeves", F["sleeves"], (-0.48, -0.14, 0.72), (0.48, 0.14, 1.24), "shirt", "arm", tris=4000, ao="arm")
         vol("hands", F["hands"], (-0.48, -0.17, 0.50), (0.48, 0.10, 0.90), "skin", "hand", tris=3000, hs=0.8, ao="arm")
         vol("trousers", F["trousers"], (-0.30, -0.22, 0.10), (0.30, 0.15, 0.82), "trousers", "legs", tris=5200, ao="body")
         vol("shoes", F["shoes"], (-0.36, -0.30, 0.02), (0.36, 0.17, 0.24), "shoe", "foot", tris=2800, ao="body")

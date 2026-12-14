@@ -34,8 +34,8 @@ class Pippa(B.Person):
 
     COL = {
         "skin": bl.lin("#C68A62"), "neckskin": bl.lin("#C68A62"), "leg": bl.lin("#C68A62"), "blush": bl.lin("#E07A6A"),
-        "freckle": bl.lin("#9A5A3C"),
-        "hair": bl.lin("#C9A3E0"), "hair_light": bl.lin("#E4CCF2"), "brow": bl.lin("#7A4E6E"), "scrunchie": bl.lin("#7FD6C2"),
+        "freckle": bl.lin("#9A5A3C"), "freckles": bl.lin("#9A5A3C"),
+        "hair": bl.lin("#C9A3E0"), "hair_light": bl.lin("#E4CCF2"), "brow": bl.lin("#6A4050"), "scrunchie": bl.lin("#7FD6C2"),
         "cream": bl.lin("#FFF1DC"), "coral": bl.lin("#F28A72"), "apron": bl.lin("#F59AB8"), "pocket": bl.lin("#EE8CAE"),
         "denim": bl.lin("#5D6FA3"), "cuff": bl.lin("#8E9FCC"), "shoe": bl.lin("#FFD35A"), "sole": bl.lin("#FFF6E6"),
         "lace": bl.lin("#FFFFFF"),
@@ -49,7 +49,7 @@ class Pippa(B.Person):
            "iris_r": (0.0250, 0.0278), "pupil_r": (0.0170, 0.0190), "shine_off": (0.0098, 0.0115), "shine_r": 0.0058,
            "shine2_off": (-0.0080, -0.0095), "shine2_r": 0.0021, "lid": (0.0068, 0.0055), "lid_wide": 0.0028, "lid_out": 0.0028,
            "lid_from": -0.002}
-    BROW = ([(0.024, 1.334), (0.043, 1.338), (0.064, 1.337), (0.084, 1.330), (0.098, 1.320)], [0.0052, 0.0064, 0.0060, 0.0050, 0.0032])
+    BROW = ([(0.022, 1.339), (0.042, 1.342), (0.063, 1.341), (0.083, 1.335), (0.097, 1.326)], [0.0052, 0.0064, 0.0060, 0.0050, 0.0032])
     BROW_THICK = 0.0048
     MOUTH = {"z": 1.1960, "hw": 0.042, "curve": 0.018, "r0": 0.0020, "r1": 0.0030, "pow": 2.0}
     META = {"back_depth": 0.13, "front_depth": 0.17, "hand_len": 0.16, "toe_len": 0.17, "heel_len": 0.07}
@@ -102,8 +102,9 @@ class Pippa(B.Person):
         return out
 
     # hair: a smooth cap with a centre part and a short blunt fringe, two twisted buns on top
-    HAIRLINE = [(-180, -36), (-150, -30), (-128, -14), (-110, 0), (-95, 8), (-80, 14), (-60, 22), (-40, 34),
-                (-20, 40), (0, 42), (20, 40), (40, 34), (60, 22), (80, 14), (95, 8), (110, 0), (128, -14), (150, -30)]
+    # the front dips to the fringe line, so the fringe grows out of the cap (no ledge)
+    HAIRLINE = [(-180, -36), (-150, -30), (-128, -14), (-110, 0), (-95, 8), (-80, 14), (-60, 20), (-40, 20),
+                (-20, 17), (0, 16), (20, 17), (40, 20), (60, 20), (80, 14), (95, 8), (110, 0), (128, -14), (150, -30)]
 
     def hair_cap(self):
         return union(grow(CRANIUM, 0.014), ellipsoid((0, -0.030, 1.360), (0.136, 0.150, 0.106)), k=0.03)
@@ -125,27 +126,29 @@ class Pippa(B.Person):
         line = B.hairline(self.HAIRLINE, hc)
         f = lambda P: smax(cap(P), line(P), 0.010)
         # the fringe: a thick blunt band over the forehead down to just above the brows
-        fr_shape = grow(self.head_skin(), 0.016)
-        reg = lambda P: np.maximum(np.maximum(np.abs(P[:, 0]) - 0.112, 1.356 + 0.012 * (P[:, 0] / 0.1) ** 2 - P[:, 2]),
+        fr_shape = grow(self.head_skin(), 0.021)
+        # the bottom edge: a soft curve with little notches (the tips of the fringe locks)
+        edge = lambda x: 1.352 + 0.012 * (x / 0.1) ** 2 + 0.0055 * np.clip(np.cos(2 * math.pi * x / 0.045), 0, 1) ** 3
+        reg = lambda P: np.maximum(np.maximum(np.abs(P[:, 0]) - 0.114, edge(P[:, 0]) - P[:, 2]),
                                    (P[:, 1] + 0.04)).astype(F32)
         fringe = lambda P: np.maximum(smax(fr_shape(P), reg(P), 0.010), -grow(self.head_skin(), 0.002)(P))
-        f = union(f, fringe, k=0.012)
+        f = union(f, fringe, k=0.030)
         # fringe strands
-        for x in (-0.075, -0.045, -0.015, 0.015, 0.045, 0.075):
+        for x in (-0.090, -0.045, 0.0, 0.045, 0.090):
             pts = []
-            for z in np.linspace(1.360, 1.420, 4):
+            for z in np.linspace(1.346, 1.400, 5):
                 p, _ok = sdf.ray_surface(f, np.array([[x * (1 + (z - 1.36) * 1.5), 0.0, z]]), np.array([[0, -1.0, 0]]), 0.4)
                 pts.append(p[0])
-            f = K.groove(f, pts, r=0.0045, lift=0.0018, k=0.005, fade=2)
+            f = K.groove(f, pts, r=0.0058, lift=0.0030, k=0.006, fade=3)
         # the centre part, front to crown
         part = []
         for y in np.linspace(-0.15, 0.03, 7):
             p, _ok = sdf.ray_surface(f, np.array([[0.0, y, 1.60]]), np.array([[0, 0, -1.0]]), 0.4)
             part.append(p[0])
-        f = K.groove(f, part, r=0.0050, lift=0.0016, k=0.006, fade=2, up=(1, 0, 0))
+        f = K.groove(f, part, r=0.0060, lift=0.0024, k=0.006, fade=2, up=(1, 0, 0))
         # combed lines from the part to the buns and down the back
         for sx in (1, -1):
-            for az in (30, 70, 110, 150):
+            for az in (22, 48, 74, 102, 130, 160):
                 pts = []
                 for el in np.linspace(70, -20, 8):
                     d = B.head_dir(sx * az, el)
@@ -153,7 +156,7 @@ class Pippa(B.Person):
                     if ok[0]:
                         pts.append(p[0])
                 if len(pts) > 3:
-                    f = K.groove(f, pts, r=0.0050, lift=0.0024, k=0.006, fade=2)
+                    f = K.groove(f, pts, r=0.0062, lift=0.0032, k=0.006, fade=2)
         # the buns, each with a spiral twist groove
         for c, d in self.bun_centres():
             bun = ellipsoid(c, (0.058, 0.058, 0.054))
@@ -217,10 +220,23 @@ class Pippa(B.Person):
         f1 = f
         return lambda P: smax(f1(P), -under(P), 0.004)
 
-    def stripes(self, P, N):
+    STRIPE = 0.064
+
+    def stripes(self):
+        """The coral stripes: thin raised bands on the tee (crisp edges; painted stripes smear between vertices)."""
+        body = self.torso_core()
+        def reg(P):
+            t = np.mod((P[:, 2] - 0.722) / self.STRIPE, 1.0)
+            band = (np.abs(t - 0.5) - 0.22) * self.STRIPE
+            return np.maximum(np.maximum(band, P[:, 2] - 1.050), 0.716 - P[:, 2]).astype(F32)
+        tee = lambda P: body(P)
+        return K.layer(tee, reg, 0.0016, sink=0.003, k=0.0015)
+
+    def sleeve_paint(self, P, N):
         c = np.tile(np.asarray(self.COL["cream"], np.float64), (len(P), 1))
-        t = np.mod((P[:, 2] - 0.700) / 0.046, 1.0)
-        c[t < 0.42] = self.COL["coral"]
+        Q = np.column_stack([np.abs(P[:, 0]), P[:, 1], P[:, 2]])
+        d = (Q - self.SHOULDER) @ self.ARM
+        c[d > 0.097] = self.COL["coral"]
         return c
 
     def neckband(self):
@@ -388,6 +404,7 @@ class Pippa(B.Person):
         F["sleeve1"], F["arm1"] = sl, ar
         F["sleeves"], F["arms"] = mirror_x(sl), mirror_x(ar)
         F["tee"] = self.tee()
+        F["stripes"] = self.stripes()
         F["neckband"] = self.neckband()
         F["apron"] = self.apron()
         F["pocket"] = self.pocket()
@@ -400,14 +417,15 @@ class Pippa(B.Person):
         F["soles"] = mirror_x(self.shoe_sole())
 
     def paints(self):
-        return {"face": self.face_paint, "hair": self.hair_paint, "stripes": self.stripes, "jeansp": self.jeans_paint,
+        return {"face": self.face_paint, "hair": self.hair_paint, "sleevep": self.sleeve_paint, "jeansp": self.jeans_paint,
                 "catp": self.cat_paint, "peachp": self.peach_paint}
 
     def pieces(self, F):
         return [
-            ("tee", "tee", (-0.21, -0.20, 0.67), (0.21, 0.14, 1.10), "stripes", "torso", 4400),
+            ("tee", "tee", (-0.21, -0.20, 0.67), (0.21, 0.14, 1.10), "cream", "torso", 4000),
+            ("stripes", "stripes", (-0.21, -0.20, 0.70), (0.21, 0.14, 1.06), "coral", "torso", 2600, 0.6),
             ("neckband", "neckband", (-0.10, -0.14, 1.02), (0.10, 0.04, 1.10), "coral", "torso", 700, 0.6),
-            ("sleeves", "sleeves", (-0.30, -0.12, 0.85), (0.30, 0.08, 1.07), "stripes", "arm", 1800, 1.0, "arm"),
+            ("sleeves", "sleeves", (-0.30, -0.12, 0.85), (0.30, 0.08, 1.07), "sleevep", "arm", 1800, 1.0, "arm"),
             ("arms", "arms", (-0.35, -0.10, 0.66), (0.35, 0.06, 1.00), "skin", "arm", 1300, 1.0, "arm"),
             ("hands", "hands", (-0.39, -0.16, 0.48), (0.39, 0.06, 0.74), "skin", "arm", 2200, 0.7, "arm"),
             ("apron", "apron", (-0.20, -0.21, 0.43), (0.20, -0.02, 1.00), "apron", "apron", 3400),

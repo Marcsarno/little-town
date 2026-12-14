@@ -1,223 +1,277 @@
-// The lesson's DOM layer, inside #game (so it turns with an upright phone). Big pictures, few
-// words: the drill banner, the timing word over her head, the coach's speech bubble, the rally
-// counter, the forehand / backhand arrow, the finger trail, the drill card and the tally.
+// The lesson's own screen, inside #game (the portrait column, docs/PORTRAIT.md). Few words, big
+// pictures: in the top band (right of the HUD pills) five lesson stars, one per step; at the top of
+// the play rect a strip with the step's name and a dot per ball (or the game score); under it the
+// coach's speech bubble; a big step card between steps; the finger's trail; a bouncing hand that
+// shows the swipe; the "Great lesson!" card with its one big button in the thumb zone. Nothing here
+// takes touches except that button (the swipe goes to the canvas).
 import './style.css';
-import { LADDER, STARS_PER_STEP } from './progress';
 
-const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17l-5.7 3.1 1.2-6.4L2.8 9.3l6.4-.8z" fill="#ffd34d" stroke="#e8a317" stroke-width="1.4" stroke-linejoin="round"/></svg>';
-const STAR_OFF = '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17l-5.7 3.1 1.2-6.4L2.8 9.3l6.4-.8z" fill="#f3e6dc" stroke="#d9c2b4" stroke-width="1.4" stroke-linejoin="round"/></svg>';
-const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
-export const ballSvg = (c: number, seam = 0xffffff) =>
-  `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="${hex(c)}" stroke="rgba(0,0,0,.18)" stroke-width="1.2"/><path d="M4.5 6.5c4 3 4 8 0 11M19.5 6.5c-4 3-4 8 0 11" fill="none" stroke="${hex(seam)}" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+const STAR = '<svg viewBox="0 0 48 48"><path d="M24 3l6.2 14.1 15.3 1.4-11.6 10.1 3.5 15L24 35.7 10.6 43.6l3.5-15L2.5 18.5l15.3-1.4z" fill="#ffd34d" stroke="#d99a1e" stroke-width="2.4" stroke-linejoin="round"/></svg>';
+const STAR_OFF = '<svg viewBox="0 0 48 48"><path d="M24 3l6.2 14.1 15.3 1.4-11.6 10.1 3.5 15L24 35.7 10.6 43.6l3.5-15L2.5 18.5l15.3-1.4z" fill="#fff6ea" stroke="#d8c9ba" stroke-width="2.4" stroke-linejoin="round"/></svg>';
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-export interface TallyView {
-  rows: { icon: string; title: string; points: number; possible: number }[];
-  bestRally: number;
-  stars: number;
-  ladder: number;
-  ladderStarsBefore: number;
-  ladderStarsAfter: number;
-  levelUp: boolean;
-  lessons: number;
-}
+export type Dot = 'todo' | 'hit' | 'gold' | 'miss';
+
+export interface EndView { stars: number; streak: number; newBest: boolean; lessons: number; sticker: string; score: [number, number] }
 
 export class TennisUi {
-  readonly root: HTMLDivElement;
+  readonly root = document.createElement('div');
+  private track: HTMLDivElement;
+  private strip: HTMLDivElement;
+  private say: HTMLDivElement;
   private banner: HTMLDivElement;
-  private cueEl: HTMLDivElement;
-  private sayEl: HTMLDivElement;
-  private rallyEl: HTMLDivElement;
-  private arrowEl: HTMLDivElement;
-  private card: HTMLDivElement;
-  private tallyEl: HTMLDivElement;
+  private hintEl: HTMLDivElement;
   private trail: HTMLCanvasElement;
-  private sayTimer = 0;
+  private end: HTMLDivElement;
+  private sayT = 0;
+  private bannerT = 0;
   private trailPts: { x: number; y: number; age: number }[] = [];
-  cueText = '';
+  private dots: Dot[] = [];
+  onBack: () => void = () => {};
+  /** The coach's line now ('' when the bubble is hidden). */
   sayText = '';
-  onTallyDone: () => void = () => {};
 
   constructor(container: HTMLElement) {
-    const r = (this.root = document.createElement('div'));
-    r.className = 'pl-tennis-ui';
+    const r = this.root;
+    r.className = 'pl-tennis';
     r.innerHTML = `
       <canvas class="pl-tennis-trail"></canvas>
+      <div class="pl-tennis-track">${[0, 1, 2, 3, 4].map((i) => `<i data-s="${i}">${STAR_OFF}</i>`).join('')}</div>
+      <div class="pl-tennis-strip" hidden></div>
+      <div class="pl-tennis-say" hidden><i class="emo">🧢</i><span></span></div>
       <div class="pl-tennis-banner" hidden></div>
-      <div class="pl-tennis-rally" hidden></div>
-      <div class="pl-tennis-arrow" hidden></div>
-      <div class="pl-tennis-cue" hidden></div>
-      <div class="pl-tennis-say" hidden></div>
-      <div class="pl-tennis-card" hidden></div>
-      <div class="pl-tennis-tally" hidden></div>`;
-    container.appendChild(r);
+      <div class="pl-tennis-hint" hidden><i class="emo">👆</i></div>
+      <div class="pl-tennis-end" hidden></div>`;
+    const hud = container.querySelector('.hud');
+    container.insertBefore(r, hud);
     const q = <T extends HTMLElement>(s: string) => r.querySelector(s) as T;
+    this.track = q('.pl-tennis-track');
+    this.strip = q('.pl-tennis-strip');
+    this.say = q('.pl-tennis-say');
     this.banner = q('.pl-tennis-banner');
-    this.cueEl = q('.pl-tennis-cue');
-    this.sayEl = q('.pl-tennis-say');
-    this.rallyEl = q('.pl-tennis-rally');
-    this.arrowEl = q('.pl-tennis-arrow');
-    this.card = q('.pl-tennis-card');
-    this.tallyEl = q('.pl-tennis-tally');
+    this.hintEl = q('.pl-tennis-hint');
     this.trail = q('.pl-tennis-trail');
+    this.end = q('.pl-tennis-end');
+    this.end.addEventListener('pointerdown', (e) => {
+      const b = (e.target as HTMLElement).closest('button');
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.onBack();
+    });
   }
 
-  dispose() {
-    this.root.remove();
+  // ------------------------------------------------------------------ the strip
+  /** The step's name and one dot per ball. */
+  setStep(n: number, title: string, icon: string, balls: number) {
+    this.dots = new Array(balls).fill('todo');
+    this.strip.hidden = false;
+    this.strip.innerHTML = `<i class="emo">${icon}</i><b>${esc(title)}</b><span class="dots"></span>`;
+    this.strip.dataset.step = String(n);
+    this.drawDots();
   }
 
-  /** The drill's name at the top with its picture, and how far along it is (e.g. "3 / 10"). */
-  setBanner(icon: string | null, title = '', progress = '') {
-    this.banner.hidden = icon === null;
-    if (icon !== null) this.banner.innerHTML = `<i>${icon}</i><b>${title}</b>${progress ? `<span>${progress}</span>` : ''}`;
+  setDot(i: number, d: Dot) {
+    if (i < 0 || i >= this.dots.length) return;
+    this.dots[i] = d;
+    this.drawDots(i);
   }
 
-  /** The timing word over her head (empty hides it). kind: wait | go | now | good | perfect | soft */
-  cue(text: string, kind = 'wait', x = 0, y = 0) {
-    this.cueText = text;
-    this.cueEl.hidden = !text;
-    if (!text) return;
-    if (this.cueEl.textContent !== text) this.cueEl.textContent = text;
-    this.cueEl.dataset.kind = kind;
-    this.cueEl.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+  private drawDots(fresh = -1) {
+    const el = this.strip.querySelector('.dots');
+    if (!el) return;
+    el.innerHTML = this.dots.map((d, i) => `<i class="${d}${i === fresh ? ' pop' : ''}">${d === 'gold' ? '★' : ''}</i>`).join('');
   }
 
-  /** A word that pops up at (x, y) and floats away. */
-  pop(text: string, kind: string, x: number, y: number) {
-    const el = document.createElement('div');
-    el.className = 'pl-tennis-pop';
-    el.dataset.kind = kind;
-    el.textContent = text;
-    el.style.left = x + 'px';
-    el.style.top = y + 'px';
-    this.root.appendChild(el);
-    setTimeout(() => el.remove(), 1200);
+  /** The game to 5: her points and the coach's. */
+  setScore(title: string, her: number, coach: number) {
+    this.strip.hidden = false;
+    this.strip.innerHTML = `<i class="emo">🏆</i><b>${esc(title)}</b><span class="score"><em>You</em> <u>${her}</u> <s>-</s> <u>${coach}</u> <em>Coach</em></span>`;
   }
 
-  /** The coach's speech bubble near (x, y). */
-  say(text: string, x: number, y: number, secs = 2) {
+  hideStrip() {
+    this.strip.hidden = true;
+  }
+
+  /** Where dot i is (column px), for a star to fly to. */
+  dotAt(i: number) {
+    const d = this.strip.querySelectorAll('.dots i')[i] as HTMLElement | undefined;
+    return d ? this.centre(d) : null;
+  }
+
+  // ------------------------------------------------------------------ the lesson stars (top band)
+  setTrack(n: number) {
+    this.track.querySelectorAll('i').forEach((el, i) => {
+      const on = i < n;
+      if (on !== el.classList.contains('on')) {
+        el.innerHTML = on ? STAR : STAR_OFF;
+        el.classList.toggle('on', on);
+        if (on) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+      }
+    });
+  }
+
+  trackAt(i: number) {
+    const el = this.track.querySelectorAll('i')[i] as HTMLElement | undefined;
+    return el ? this.centre(el) : null;
+  }
+
+  /** A star flies from (x, y) to (tx, ty), column px; big or small. */
+  flyStar(x: number, y: number, tx: number, ty: number, big = false, delay = 0) {
+    const s = document.createElement('div');
+    s.className = 'pl-tennis-fly' + (big ? ' big' : '');
+    s.innerHTML = STAR;
+    s.style.left = x + 'px';
+    s.style.top = y + 'px';
+    s.style.setProperty('--tx', tx - x + 'px');
+    s.style.setProperty('--ty', ty - y + 'px');
+    s.style.animationDelay = delay + 's';
+    this.root.appendChild(s);
+    setTimeout(() => s.remove(), (big ? 1300 : 900) + delay * 1000);
+  }
+
+  /** A word that pops up at a screen point (column px): "Nice!", "+1". */
+  popWord(text: string, x: number, y: number, kind = '') {
+    const w = document.createElement('div');
+    w.className = 'pl-tennis-word ' + kind;
+    w.textContent = text;
+    w.style.left = x + 'px';
+    w.style.top = y + 'px';
+    this.root.appendChild(w);
+    setTimeout(() => w.remove(), 1000);
+  }
+
+  // ------------------------------------------------------------------ the coach's bubble
+  speak(text: string, seconds = 2.6) {
     this.sayText = text;
-    this.sayEl.hidden = false;
-    this.sayEl.textContent = text;
-    this.sayEl.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
-    this.sayTimer = secs;
+    this.say.hidden = false;
+    this.say.querySelector('span')!.textContent = text;
+    this.say.classList.remove('in');
+    void this.say.offsetWidth;
+    this.say.classList.add('in');
+    this.sayT = seconds;
   }
 
-  moveSay(x: number, y: number) {
-    if (!this.sayEl.hidden) this.sayEl.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+  // ------------------------------------------------------------------ the step card
+  showBanner(n: number, title: string, icon: string, line: string, seconds = 1.8) {
+    this.banner.hidden = false;
+    this.banner.innerHTML = `<div class="num">Step ${n}</div><div class="icon emo">${icon}</div><h2>${esc(title)}</h2><p>${esc(line)}</p>`;
+    this.banner.classList.remove('in');
+    void this.banner.offsetWidth;
+    this.banner.classList.add('in');
+    this.bannerT = seconds;
   }
 
-  rally(n: number | null, best = 0) {
-    this.rallyEl.hidden = n === null;
-    if (n !== null) this.rallyEl.innerHTML = `<b>${n}</b><span>in a row</span>${best > 0 ? `<em>best ${best}</em>` : ''}`;
+  get bannerShown() {
+    return !this.banner.hidden;
   }
 
-  bumpRally() {
-    this.rallyEl.classList.remove('bump');
-    void this.rallyEl.offsetWidth;
-    this.rallyEl.classList.add('bump');
+  // ------------------------------------------------------------------ the swipe hint
+  /** The hand that shows the swipe at (x, y), column px; null hides it. */
+  hint(at: { x: number; y: number } | null) {
+    this.hintEl.hidden = !at;
+    if (at) { this.hintEl.style.left = at.x + 'px'; this.hintEl.style.top = at.y + 'px'; }
   }
 
-  /** The forehand / backhand arrow: 1 right, -1 left, 0 hidden. */
-  arrow(dir: number) {
-    this.arrowEl.hidden = dir === 0;
-    if (dir) {
-      this.arrowEl.dataset.dir = dir > 0 ? 'r' : 'l';
-      this.arrowEl.innerHTML = dir > 0 ? '<span>Forehand</span><i>➜</i>' : '<i>➜</i><span>Backhand</span>';
-    }
+  get hintShown() {
+    return !this.hintEl.hidden;
   }
 
-  /** The drill card that opens each part of the lesson. */
-  showCard(icon: string, title: string, line: string) {
-    this.card.hidden = false;
-    this.card.innerHTML = `<i>${icon}</i><b>${title}</b><p>${line}</p>`;
-    this.card.classList.remove('in');
-    void this.card.offsetWidth;
-    this.card.classList.add('in');
-  }
-
-  hideCard() {
-    this.card.hidden = true;
-  }
-
-  get cardOpen() {
-    return !this.card.hidden;
-  }
-
-  // ---------------------------------------------------------------- finger trail
-  trailPoint(x: number, y: number, first: boolean) {
-    if (first) this.trailPts = [];
+  // ------------------------------------------------------------------ the finger's trail
+  touch(x: number, y: number) {
     this.trailPts.push({ x, y, age: 0 });
+    if (this.trailPts.length > 24) this.trailPts.shift();
   }
 
+  // ------------------------------------------------------------------ the end
+  showEnd(v: EndView) {
+    this.hint(null);
+    this.hideStrip();
+    this.say.hidden = true;
+    this.banner.hidden = true;
+    this.end.hidden = false;
+    const best = v.newBest ? `<p class="best">New best streak: ${v.streak} in a row!</p>` : `<p>Best streak: ${v.streak} in a row</p>`;
+    this.end.innerHTML = `<div class="card">
+        <h2>Great lesson!</h2>
+        <div class="stars">${[0, 1, 2, 3, 4].map((i) => `<span class="${i < v.stars ? 'on' : 'off'}" style="--d:${0.2 + i * 0.18}s">${i < v.stars ? STAR : STAR_OFF}</span>`).join('')}</div>
+        ${best}
+        <div class="sticker"><i class="emo">${v.sticker}</i><span>New sticker!</span></div>
+      </div>
+      <button class="go" data-act="back"><i class="emo">🚗</i><span>Back to town</span></button>`;
+  }
+
+  get endShown() {
+    return !this.end.hidden;
+  }
+
+  // ------------------------------------------------------------------ frame
   update(dt: number, w: number, h: number) {
-    if (this.sayTimer > 0) {
-      this.sayTimer -= dt;
-      if (this.sayTimer <= 0) { this.sayEl.hidden = true; this.sayText = ''; }
+    if (this.sayT > 0) {
+      this.sayT -= dt;
+      if (this.sayT <= 0) { this.say.hidden = true; this.sayText = ''; }
     }
-    const c = this.trail;
-    if (c.width !== Math.round(w) || c.height !== Math.round(h)) { c.width = Math.round(w); c.height = Math.round(h); }
-    const g = c.getContext('2d');
+    if (this.bannerT > 0) {
+      this.bannerT -= dt;
+      if (this.bannerT <= 0) this.banner.hidden = true;
+    }
+    // finger trail
+    const cv = this.trail;
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    if (cv.width !== Math.round(w * ratio) || cv.height !== Math.round(h * ratio)) {
+      cv.width = Math.round(w * ratio);
+      cv.height = Math.round(h * ratio);
+    }
+    const g = cv.getContext('2d');
     if (!g) return;
-    g.clearRect(0, 0, c.width, c.height);
+    g.setTransform(ratio, 0, 0, ratio, 0, 0);
+    g.clearRect(0, 0, w, h);
     for (const p of this.trailPts) p.age += dt;
     this.trailPts = this.trailPts.filter((p) => p.age < 0.35);
-    const pts = this.trailPts;
-    for (let i = 1; i < pts.length; i++) {
-      const k = 1 - pts[i].age / 0.35;
-      g.strokeStyle = `rgba(255, 214, 90, ${0.85 * k})`;
-      g.lineWidth = 6 + 12 * k;
-      g.lineCap = 'round';
+    g.lineCap = 'round';
+    for (let i = 1; i < this.trailPts.length; i++) {
+      const a = this.trailPts[i - 1], b = this.trailPts[i];
+      const k = 1 - b.age / 0.35;
+      g.strokeStyle = `rgba(255,255,255,${0.75 * k})`;
+      g.lineWidth = 6 + 14 * k;
       g.beginPath();
-      g.moveTo(pts[i - 1].x, pts[i - 1].y);
-      g.lineTo(pts[i].x, pts[i].y);
+      g.moveTo(a.x, a.y);
+      g.lineTo(b.x, b.y);
       g.stroke();
     }
   }
 
-  // ---------------------------------------------------------------- the tally
-  showTally(v: TallyView) {
-    const el = this.tallyEl;
-    el.hidden = false;
-    const step = LADDER[v.ladder];
-    const before = Math.min(STARS_PER_STEP, v.ladderStarsBefore);
-    const dots = (n: number, lit: number, fresh: number) =>
-      Array.from({ length: n }, (_, i) => `<i class="${i < lit ? 'on' : ''} ${i >= lit - fresh && i < lit ? 'new' : ''}"></i>`).join('');
-    const lit = v.levelUp ? STARS_PER_STEP : Math.min(STARS_PER_STEP, v.ladderStarsAfter);
-    const fresh = v.levelUp ? STARS_PER_STEP - before : lit - before;
-    el.innerHTML = `
-      <div class="pl-tennis-sheet">
-        <h2>Great lesson!</h2>
-        <div class="rows">${v.rows.map((r, i) => `<div class="row" style="animation-delay:${0.2 + i * 0.25}s"><i>${r.icon}</i><b>${r.title}</b><span>${r.points}<small>/${r.possible}</small></span></div>`).join('')}
-          ${v.bestRally ? `<div class="row" style="animation-delay:${0.2 + v.rows.length * 0.25}s"><i>🎾</i><b>Best rally</b><span>${v.bestRally}</span></div>` : ''}</div>
-        <div class="stars">${[0, 1, 2].map((i) => `<span class="${i < v.stars ? 'on' : ''}" style="animation-delay:${1.1 + i * 0.3}s">${i < v.stars ? STAR : STAR_OFF}</span>`).join('')}</div>
-        <div class="ladder">
-          <div class="sticker" style="--c:${hex(step.color)}">${ballSvg(step.color, step.seam)}<em>${v.stars === 3 ? '✨' : ''}</em></div>
-          <div class="track">
-            <div class="balls">${LADDER.map((l, i) => `<span class="${i < v.ladder ? 'done' : i === v.ladder ? 'here' : ''}">${ballSvg(l.color, l.seam)}</span>`).join('')}</div>
-            <div class="dots">${dots(STARS_PER_STEP, lit, fresh)}</div>
-            <p>${v.levelUp ? `Up to the ${step.name.toLowerCase()}!` : `${step.name}`}</p>
-          </div>
-        </div>
-        <button class="pl-tennis-done" data-id="tennis-done">Yay!</button>
-      </div>`;
-    const btn = el.querySelector('button')!;
-    btn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      this.onTallyDone();
+  // ------------------------------------------------------------------ for the tests
+  private centre(el: HTMLElement) {
+    const r = el.getBoundingClientRect(), c = this.root.getBoundingClientRect();
+    return { x: r.left - c.left + r.width / 2, y: r.top - c.top + r.height / 2 };
+  }
+
+  /** On-screen boxes (column px) of the parts that show. */
+  boxes() {
+    const c = this.root.getBoundingClientRect();
+    const out: Record<string, { x: number; y: number; w: number; h: number }> = {};
+    const parts: [string, Element | null][] = [
+      ['track', this.track], ['strip', this.strip], ['say', this.say], ['banner', this.banner], ['hint', this.hintEl],
+      ['endCard', this.end.querySelector('.card')], ['back', this.end.querySelector('button')],
+    ];
+    for (const [k, el] of parts) {
+      if (!el || (el as HTMLElement).offsetParent === null) continue;
+      const r = el.getBoundingClientRect();
+      out[k] = { x: r.left - c.left, y: r.top - c.top, w: r.width, h: r.height };
+    }
+    return out;
+  }
+
+  /** Buttons she can press now (column px boxes). */
+  buttons() {
+    const c = this.root.getBoundingClientRect();
+    return Array.from(this.root.querySelectorAll('button')).filter((b) => (b as HTMLElement).offsetParent !== null).map((b) => {
+      const r = b.getBoundingClientRect();
+      return { name: b.textContent?.trim() ?? '', x: r.left - c.left, y: r.top - c.top, w: r.width, h: r.height };
     });
   }
 
-  get tallyOpen() {
-    return !this.tallyEl.hidden;
-  }
-
-  /** Where the done button is (game px), for tests. */
-  doneButton() {
-    const b = this.tallyEl.querySelector('button') as HTMLElement | null;
-    if (!b) return null;
-    let x = 0, y = 0;
-    for (let o: HTMLElement | null = b; o && o !== this.root.parentElement; o = o.offsetParent as HTMLElement | null) { x += o.offsetLeft; y += o.offsetTop; }
-    return { x: x + b.offsetWidth / 2, y: y + b.offsetHeight / 2 };
+  dispose() {
+    this.root.remove();
   }
 }

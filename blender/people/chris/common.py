@@ -62,25 +62,30 @@ def eye_parts(skin, side, c, cfg, h=0.0009):
     hi = (ex + wr[0] + 0.012, 0.0, ez + wr[1] + 0.014)
     tag = "L" if sx > 0 else "R"
     out = []
-    white = front_ellipse(ex, ez, wr[0], wr[1], power=2.3)
+    fe = front_ellipse
+    if cfg.get("ymin") is not None:
+        # keep the eye off the cheek that bulges up in front of its lower edge
+        ym = cfg["ymin"]
+        fe = lambda *a, **k: (lambda f: (lambda P: np.maximum(f(P), (ym - P[:, 1]).astype(np.float32))))(front_ellipse(*a, **k))
+    white = fe(ex, ez, wr[0], wr[1], power=2.3)
     out.append(("eye_white." + tag, decal("eye_white." + tag, skin, white, 0.0010, lo, hi, h, tris=260), FACE["white"], False))
-    iris = front_ellipse(ix, iz, ir[0], ir[1])
+    iris = fe(ix, iz, ir[0], ir[1])
     iris_in = lambda P: np.maximum(iris(P), white(P) + 0.0006)
     out.append(("eye_iris." + tag, decal("eye_iris." + tag, skin, iris_in, 0.0019, lo, hi, h, tris=260), cfg.get("iris", FACE["iris"]), True))
     pr = cfg["pupil_r"]
-    pupil = front_ellipse(ix, iz + cfg.get("pupil_dz", 0.001), pr[0], pr[1])
+    pupil = fe(ix, iz + cfg.get("pupil_dz", 0.001), pr[0], pr[1])
     out.append(("eye_pupil." + tag, decal("eye_pupil." + tag, skin, pupil, 0.0025, lo, hi, h, tris=160), FACE["pupil"], True))
     # the highlight sits on the same side (the viewer's upper left) in both eyes
     hx, hz = ix + cfg["shine_off"][0], iz + cfg["shine_off"][1]
-    shine = front_ellipse(hx, hz, cfg["shine_r"], cfg["shine_r"] * 1.08)
+    shine = fe(hx, hz, cfg["shine_r"], cfg["shine_r"] * 1.08)
     out.append(("eye_shine." + tag, decal("eye_shine." + tag, skin, shine, 0.0032, lo, hi, h * 0.7, k=0.0008, tris=90), FACE["shine"], True))
     if cfg.get("shine2_r"):
         h2x, h2z = ix + cfg["shine2_off"][0], iz + cfg["shine2_off"][1]
-        s2 = front_ellipse(h2x, h2z, cfg["shine2_r"], cfg["shine2_r"])
+        s2 = fe(h2x, h2z, cfg["shine2_r"], cfg["shine2_r"])
         out.append(("eye_shine2." + tag, decal("eye_shine2." + tag, skin, s2, 0.0030, lo, hi, h * 0.7, k=0.0006, tris=50), FACE["shine"], True))
     # lash line: a crescent over the top of the white, a little longer at the outer corner
     lg, drop = cfg["lash_grow"], cfg["lash_drop"]
-    outer = front_ellipse(ex + 0.0012 * sx, ez, wr[0] + 0.0022, wr[1] + lg, power=2.3)
+    outer = fe(ex + 0.0012 * sx, ez, wr[0] + 0.0022, wr[1] + lg, power=2.3)
     inner = front_ellipse(ex - 0.0008 * sx, ez - drop, wr[0] * 1.10, wr[1], power=2.3)
     # it runs over the top and a little way down the outer side
     low = ez + 0.002 - cfg.get("lash_side", 0.0)

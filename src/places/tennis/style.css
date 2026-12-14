@@ -1,120 +1,195 @@
-/* The tennis lesson's own layer (class names pl-tennis-*). Sizes in --u (scales with the screen). */
-.pl-tennis-ui { position: absolute; inset: 0; pointer-events: none; z-index: 3; font-family: var(--font); color: var(--ink); }
-.pl-tennis-ui [hidden] { display: none !important; }
+/* Tennis lesson, portrait (docs/PORTRAIT.md): lesson stars in the top band (right), the step strip and
+   the coach's bubble at the top of the play rect, the step card in the middle, the swipe hint and the
+   end card's button in the thumb zone. Only that button takes touches. */
+.pl-tennis { position: absolute; inset: 0; pointer-events: none; font-family: var(--font); color: var(--ink); }
+.pl-tennis [hidden] { display: none !important; }
+.pl-tennis .emo { font-style: normal; }
+
 .pl-tennis-trail { position: absolute; inset: 0; width: 100%; height: 100%; }
 
-.pl-tennis-banner {
-  position: absolute; top: calc(var(--safe-t) + 1.6 * var(--u)); left: 50%; transform: translateX(-50%);
-  display: flex; align-items: center; gap: calc(1.2 * var(--u));
-  padding: calc(0.8 * var(--u)) calc(2.2 * var(--u)); border-radius: 999px;
-  background: rgba(255, 248, 238, 0.94); box-shadow: 0 4px 0 rgba(74, 47, 60, 0.16);
-  font-size: calc(3.4 * var(--u)); white-space: nowrap;
-}
-.pl-tennis-banner i { font-style: normal; font-size: calc(4.2 * var(--u)); line-height: 1; }
-.pl-tennis-banner span { font-size: calc(2.8 * var(--u)); background: #ffe3a3; border-radius: 999px; padding: 0 calc(1.2 * var(--u)); }
-
-.pl-tennis-rally {
-  position: absolute; right: calc(var(--safe-r) + 2 * var(--u)); top: calc(var(--safe-t) + 9 * var(--u));
-  display: grid; justify-items: center; padding: calc(0.8 * var(--u)) calc(1.8 * var(--u));
-  border-radius: calc(2.4 * var(--u)); background: rgba(255, 248, 238, 0.94); box-shadow: 0 4px 0 rgba(74, 47, 60, 0.16);
-}
-.pl-tennis-rally b { font-size: calc(6 * var(--u)); line-height: 1; color: #e2557a; }
-.pl-tennis-rally span { font-size: calc(2.2 * var(--u)); }
-.pl-tennis-rally em { font-style: normal; font-size: calc(1.9 * var(--u)); opacity: 0.7; }
-.pl-tennis-rally.bump { animation: pl-tennis-bump 0.35s ease-out; }
-
-.pl-tennis-arrow {
-  position: absolute; left: 50%; top: 55%; transform: translate(-50%, -50%);
-  display: flex; align-items: center; gap: calc(1.4 * var(--u));
-  font-size: calc(4 * var(--u)); font-weight: 700; color: #fff; text-shadow: 0 3px 0 rgba(74, 47, 60, 0.35);
-}
-.pl-tennis-arrow i { font-style: normal; font-size: calc(10 * var(--u)); color: #ffd34d; animation: pl-tennis-nudge 0.8s ease-in-out infinite; }
-.pl-tennis-arrow[data-dir="r"] { margin-left: calc(14 * var(--u)); }
-.pl-tennis-arrow[data-dir="l"] { margin-left: calc(-14 * var(--u)); }
-.pl-tennis-arrow[data-dir="l"] i { transform: scaleX(-1); animation-name: pl-tennis-nudge-l; }
-
-.pl-tennis-cue {
-  position: absolute; left: 0; top: 0; padding: calc(0.5 * var(--u)) calc(1.8 * var(--u)); border-radius: 999px;
-  font-size: calc(3.6 * var(--u)); font-weight: 800; white-space: nowrap; background: rgba(255, 255, 255, 0.85);
+/* five lesson stars, right end of the top band */
+.pl-tennis-track {
+  position: absolute;
+  right: calc(var(--safe-r, 0px) + 8px);
+  top: calc(var(--band-top) + (var(--band-h) - 30px) / 2);
+  height: 30px;
+  display: flex;
+  gap: 1px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 248, 238, 0.92);
   box-shadow: 0 3px 0 rgba(74, 47, 60, 0.18);
+  align-items: center;
 }
-.pl-tennis-cue[data-kind="wait"] { color: #8a7a86; font-size: calc(3 * var(--u)); }
-.pl-tennis-cue[data-kind="go"] { background: #9be27e; color: #24512a; }
-.pl-tennis-cue[data-kind="now"] { background: #ffd34d; color: #6a4300; font-size: calc(4.6 * var(--u)); }
-.pl-tennis-cue[data-kind="soft"] { color: #4a2f3c; }
+.pl-tennis-track i { width: 22px; height: 22px; display: block; }
+.pl-tennis-track i svg { width: 100%; height: 100%; display: block; }
+.pl-tennis-track i.pop { animation: pl-tennis-bump 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
+@keyframes pl-tennis-bump { 0% { transform: scale(1); } 40% { transform: scale(1.6); } 100% { transform: scale(1); } }
 
-.pl-tennis-pop {
-  position: absolute; transform: translate(-50%, -50%); font-size: calc(4.4 * var(--u)); font-weight: 900; white-space: nowrap;
-  color: #fff; text-shadow: 0 3px 0 rgba(74, 47, 60, 0.4), 0 0 8px rgba(74, 47, 60, 0.25);
-  animation: pl-tennis-float 1.2s ease-out forwards;
+/* the step strip: top of the play rect */
+.pl-tennis-strip {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: calc(var(--play-top) + 6px);
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 20px;
+  background: rgba(255, 253, 246, 0.9);
+  box-shadow: 0 3px 0 rgba(74, 47, 60, 0.14);
+  font-size: 19px;
+  white-space: nowrap;
 }
-.pl-tennis-pop[data-kind="perfect"] { color: #ffd34d; font-size: calc(5.6 * var(--u)); }
-.pl-tennis-pop[data-kind="good"] { color: #b6f59a; }
-.pl-tennis-pop[data-kind="point"] { color: #ff9fbf; }
+.pl-tennis-strip .emo { font-size: 22px; }
+.pl-tennis-strip b { font-weight: 800; overflow: hidden; text-overflow: ellipsis; }
+.pl-tennis-strip .dots { margin-left: auto; display: flex; gap: 5px; align-items: center; flex-shrink: 0; }
+.pl-tennis-strip .dots i { width: 13px; height: 13px; border-radius: 50%; background: #fffaf0; box-shadow: inset 0 0 0 2.5px #d8c9ba; font-style: normal; font-size: 12px; line-height: 13px; text-align: center; color: #b06d00; }
+.pl-tennis-strip .dots i.hit { background: #d8f23a; box-shadow: inset 0 0 0 2.5px #8fb21c; }
+.pl-tennis-strip .dots i.gold { background: #ffd34d; box-shadow: inset 0 0 0 2.5px #d99a1e; width: 16px; height: 16px; line-height: 16px; }
+.pl-tennis-strip .dots i.miss { background: #ece6df; box-shadow: inset 0 0 0 2.5px #d8c9ba; }
+.pl-tennis-strip .dots i.pop { animation: pl-tennis-bump 0.45s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.pl-tennis-strip .score { margin-left: auto; display: flex; align-items: center; gap: 6px; font-weight: 800; }
+.pl-tennis-strip .score em { font-style: normal; font-size: 18px; color: #7a5a6a; }
+.pl-tennis-strip .score u { text-decoration: none; font-size: 24px; min-width: 18px; text-align: center; }
+.pl-tennis-strip .score s { text-decoration: none; color: #b8a8a0; }
 
+/* the coach's speech bubble, under the strip */
 .pl-tennis-say {
-  position: absolute; left: 0; top: 0; padding: calc(0.8 * var(--u)) calc(1.8 * var(--u)); border-radius: calc(2 * var(--u));
-  background: #fff; font-size: calc(2.8 * var(--u)); font-weight: 700; white-space: nowrap; box-shadow: 0 3px 0 rgba(74, 47, 60, 0.18);
+  position: absolute;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  top: calc(var(--play-top) + 54px);
+  box-sizing: border-box;
+  padding: 8px 14px 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 4px 0 rgba(74, 47, 60, 0.16), 0 8px 16px rgba(74, 47, 60, 0.16);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
 }
-.pl-tennis-say::after { content: ''; position: absolute; left: 50%; bottom: calc(-1 * var(--u)); border: calc(1 * var(--u)) solid transparent; border-top-color: #fff; border-bottom: 0; transform: translateX(-50%); }
+.pl-tennis-say .emo { font-size: 24px; flex-shrink: 0; }
+.pl-tennis-say.in { animation: pl-tennis-in 0.25s ease-out; }
+@keyframes pl-tennis-in { from { transform: translateY(-8px) scale(0.9); opacity: 0; } to { transform: none; opacity: 1; } }
 
-.pl-tennis-card {
-  position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%);
-  display: grid; justify-items: center; gap: calc(0.6 * var(--u)); min-width: calc(40 * var(--u));
-  padding: calc(2 * var(--u)) calc(4 * var(--u)); border-radius: calc(3 * var(--u)); background: rgba(255, 248, 238, 0.97);
-  box-shadow: 0 6px 0 rgba(74, 47, 60, 0.18);
+/* the step card */
+.pl-tennis-banner {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--play-top) + 110px);
+  width: min(320px, calc(100% - 40px));
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  padding: 14px 18px 16px;
+  border-radius: 24px;
+  background: #fffdf6;
+  box-shadow: 0 6px 0 rgba(74, 47, 60, 0.16), 0 12px 24px rgba(74, 47, 60, 0.22);
+  text-align: center;
 }
-.pl-tennis-card.in { animation: pl-tennis-in 0.35s cubic-bezier(.2, 1.4, .4, 1); }
-.pl-tennis-card i { font-style: normal; font-size: calc(9 * var(--u)); line-height: 1; }
-.pl-tennis-card b { font-size: calc(5 * var(--u)); }
-.pl-tennis-card p { margin: 0; font-size: calc(3 * var(--u)); opacity: 0.8; }
+.pl-tennis-banner.in { animation: pl-tennis-card 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes pl-tennis-card { from { transform: translateX(-50%) scale(0.6); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+.pl-tennis-banner .num { font-size: 18px; font-weight: 800; color: #e2668c; letter-spacing: 1px; text-transform: uppercase; }
+.pl-tennis-banner .icon { font-size: 46px; line-height: 1.1; }
+.pl-tennis-banner h2 { margin: 2px 0 4px; font-size: 30px; line-height: 1.1; }
+.pl-tennis-banner p { margin: 0; font-size: 20px; line-height: 1.25; }
 
-.pl-tennis-tally { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(74, 47, 60, 0.35); pointer-events: auto; }
-.pl-tennis-sheet {
-  display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "h h" "rows stars" "rows ladder" "btn btn";
-  gap: calc(1 * var(--u)) calc(3 * var(--u)); align-items: center;
-  padding: calc(2 * var(--u)) calc(4 * var(--u)); border-radius: calc(3 * var(--u)); background: #fff8ee;
-  box-shadow: 0 8px 0 rgba(74, 47, 60, 0.2); animation: pl-tennis-in 0.4s cubic-bezier(.2, 1.4, .4, 1);
-  max-width: 92%;
+/* the swipe hint: a hand that slides up */
+.pl-tennis-hint { position: absolute; width: 0; height: 0; }
+.pl-tennis-hint .emo { position: absolute; left: -24px; top: -10px; font-size: 56px; filter: drop-shadow(0 4px 4px rgba(74, 47, 60, 0.35)); animation: pl-tennis-swipe 1.1s ease-in-out infinite; }
+.pl-tennis-hint::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: -130px;
+  width: 14px;
+  height: 120px;
+  border-radius: 7px;
+  background: linear-gradient(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0));
 }
-.pl-tennis-sheet h2 { grid-area: h; margin: 0; text-align: center; font-size: calc(4.6 * var(--u)); }
-.pl-tennis-sheet .rows { grid-area: rows; display: grid; gap: calc(0.6 * var(--u)); }
-.pl-tennis-sheet .row { display: grid; grid-template-columns: calc(5 * var(--u)) 1fr auto; align-items: center; gap: calc(1 * var(--u)); font-size: calc(2.8 * var(--u)); opacity: 0; animation: pl-tennis-row 0.3s ease-out forwards; }
-.pl-tennis-sheet .row i { font-style: normal; font-size: calc(3.8 * var(--u)); }
-.pl-tennis-sheet .row span { font-size: calc(3.6 * var(--u)); font-weight: 800; color: #e2557a; }
-.pl-tennis-sheet .row small { font-size: calc(2.2 * var(--u)); color: #8a7a86; }
-.pl-tennis-sheet .stars { grid-area: stars; display: flex; justify-content: center; gap: calc(0.6 * var(--u)); }
-.pl-tennis-sheet .stars span { width: calc(8 * var(--u)); height: calc(8 * var(--u)); opacity: 0; animation: pl-tennis-pop-in 0.4s cubic-bezier(.2, 1.6, .4, 1) forwards; }
-.pl-tennis-sheet .stars span:nth-child(2) { transform: translateY(calc(-1.5 * var(--u))); }
-.pl-tennis-sheet .stars svg { width: 100%; height: 100%; }
-.pl-tennis-sheet .ladder { grid-area: ladder; display: flex; align-items: center; gap: calc(1.4 * var(--u)); }
-.pl-tennis-sheet .sticker { position: relative; width: calc(8 * var(--u)); height: calc(8 * var(--u)); border-radius: 50%; background: #fff; border: calc(0.5 * var(--u)) solid var(--c); padding: calc(0.6 * var(--u)); box-sizing: border-box; box-shadow: 0 3px 0 rgba(74, 47, 60, 0.18); opacity: 0; animation: pl-tennis-stick 0.5s cubic-bezier(.2, 1.5, .4, 1) 2s forwards; }
-.pl-tennis-sheet .sticker svg { width: 100%; height: 100%; }
-.pl-tennis-sheet .sticker em { position: absolute; right: -0.6em; top: -0.5em; font-style: normal; font-size: calc(3 * var(--u)); }
-.pl-tennis-sheet .track { display: grid; gap: calc(0.4 * var(--u)); }
-.pl-tennis-sheet .balls { display: flex; gap: calc(0.8 * var(--u)); }
-.pl-tennis-sheet .balls span { width: calc(4 * var(--u)); height: calc(4 * var(--u)); opacity: 0.3; }
-.pl-tennis-sheet .balls span.done { opacity: 0.8; }
-.pl-tennis-sheet .balls span.here { opacity: 1; transform: scale(1.25); }
-.pl-tennis-sheet .balls svg { width: 100%; height: 100%; }
-.pl-tennis-sheet .dots { display: flex; gap: calc(0.5 * var(--u)); }
-.pl-tennis-sheet .dots i { width: calc(1.8 * var(--u)); height: calc(1.8 * var(--u)); border-radius: 50%; background: #eadcd2; }
-.pl-tennis-sheet .dots i.on { background: #ffd34d; }
-.pl-tennis-sheet .dots i.new { animation: pl-tennis-pop-in 0.4s ease-out 2.4s backwards; }
-.pl-tennis-sheet .track p { margin: 0; font-size: calc(2.4 * var(--u)); font-weight: 700; }
-.pl-tennis-done {
-  grid-area: btn; justify-self: center; pointer-events: auto; border: 0; border-radius: 999px; cursor: pointer;
-  padding: calc(1 * var(--u)) calc(6 * var(--u)); font: inherit; font-size: calc(4 * var(--u)); font-weight: 800;
-  background: #ff8fb1; color: #fff; box-shadow: 0 5px 0 #d9607f;
-}
+@keyframes pl-tennis-swipe { 0% { transform: translateY(20px); opacity: 0; } 15% { opacity: 1; } 70% { transform: translateY(-110px); opacity: 1; } 100% { transform: translateY(-110px); opacity: 0; } }
 
-@keyframes pl-tennis-float { 0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); } 15% { opacity: 1; transform: translate(-50%, -60%) scale(1.1); } 100% { opacity: 0; transform: translate(-50%, -160%) scale(1); } }
-@keyframes pl-tennis-in { from { transform: translate(-50%, -50%) scale(0.6); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
-.pl-tennis-sheet { animation-name: pl-tennis-in-plain; }
-@keyframes pl-tennis-in-plain { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-@keyframes pl-tennis-row { from { opacity: 0; transform: translateX(-1em); } to { opacity: 1; transform: none; } }
-@keyframes pl-tennis-pop-in { from { opacity: 0; scale: 0.2; } to { opacity: 1; scale: 1; } }
-@keyframes pl-tennis-stick { from { opacity: 0; transform: rotate(-40deg) scale(2); } to { opacity: 1; transform: rotate(-8deg) scale(1); } }
-@keyframes pl-tennis-bump { 50% { transform: scale(1.25); } }
-@keyframes pl-tennis-nudge { 50% { transform: translateX(0.3em); } }
-@keyframes pl-tennis-nudge-l { 0%, 100% { transform: scaleX(-1); } 50% { transform: scaleX(-1) translateX(0.3em); } }
+/* stars that fly and words that pop */
+.pl-tennis-fly { position: absolute; width: 0; height: 0; animation: pl-tennis-fly 0.85s cubic-bezier(0.5, -0.3, 0.6, 1) both; }
+.pl-tennis-fly svg { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; filter: drop-shadow(0 0 6px #fff6a0); }
+.pl-tennis-fly.big { animation-duration: 1.25s; }
+.pl-tennis-fly.big svg { left: -40px; top: -40px; width: 80px; height: 80px; }
+@keyframes pl-tennis-fly {
+  0% { transform: translate(0, 0) scale(0.4); }
+  25% { transform: translate(0, -30px) scale(1.3); }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.5); }
+}
+.pl-tennis-word {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 30px;
+  font-weight: 900;
+  color: #fff;
+  white-space: nowrap;
+  text-shadow: 0 3px 0 #e2668c, 0 0 10px rgba(226, 102, 140, 0.6);
+  animation: pl-tennis-word 1s ease-out both;
+}
+.pl-tennis-word.soft { font-size: 24px; text-shadow: 0 3px 0 #46b3d0; }
+.pl-tennis-word.gold { font-size: 36px; text-shadow: 0 3px 0 #d99a1e, 0 0 14px rgba(255, 211, 77, 0.8); }
+@keyframes pl-tennis-word { 0% { transform: translate(-50%, -30%) scale(0.5); opacity: 0; } 20% { transform: translate(-50%, -60%) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -160%) scale(1); opacity: 0; } }
+
+/* the end of the lesson */
+.pl-tennis-end { position: absolute; inset: 0; }
+.pl-tennis-end .card {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: calc(var(--play-top) + 24px);
+  box-sizing: border-box;
+  padding: 18px 16px 20px;
+  border-radius: 26px;
+  background: #fffdf6;
+  box-shadow: 0 6px 0 rgba(74, 47, 60, 0.16), 0 12px 24px rgba(74, 47, 60, 0.22);
+  text-align: center;
+  animation: pl-tennis-in 0.3s ease-out;
+}
+.pl-tennis-end h2 { margin: 0 0 8px; font-size: 36px; }
+.pl-tennis-end p { margin: 8px 0 0; font-size: 20px; }
+.pl-tennis-end p.best { color: #2f9a52; font-weight: 800; }
+.pl-tennis-end .stars { display: flex; justify-content: center; gap: 4px; }
+.pl-tennis-end .stars span { width: 56px; height: 56px; }
+.pl-tennis-end .stars span svg { width: 100%; height: 100%; }
+.pl-tennis-end .stars span.on { animation: pl-tennis-star 0.6s both; animation-delay: var(--d); filter: drop-shadow(0 0 6px #fff6a0); }
+@keyframes pl-tennis-star { 0% { transform: scale(0.2) rotate(-40deg); opacity: 0; } 70% { transform: scale(1.25) rotate(8deg); opacity: 1; } 100% { transform: none; opacity: 1; } }
+.pl-tennis-end .sticker { margin-top: 12px; display: inline-flex; align-items: center; gap: 10px; padding: 6px 16px 6px 8px; border-radius: 999px; background: #fff2d9; font-size: 20px; font-weight: 800; }
+.pl-tennis-end .sticker .emo { font-size: 40px; animation: pl-tennis-star 0.7s 1.2s both; }
+.pl-tennis-end .go {
+  position: absolute;
+  pointer-events: auto;
+  left: 50%;
+  bottom: calc(var(--safe-b, 0px) + 40px);
+  transform: translateX(-50%);
+  height: 76px;
+  min-width: 260px;
+  padding: 0 28px;
+  border: none;
+  border-radius: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: linear-gradient(#7fd6e8, #46b3d0);
+  color: #fff;
+  font-family: inherit;
+  font-size: 28px;
+  font-weight: 800;
+  text-shadow: 0 2px 0 rgba(20, 90, 120, 0.45);
+  box-shadow: 0 6px 0 #2c8aa6, 0 10px 18px rgba(30, 70, 90, 0.3);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  animation: pl-tennis-in 0.3s 0.6s ease-out both;
+}
+.pl-tennis-end .go .emo { font-size: 32px; }
+.pl-tennis-end .go:active { transform: translateX(-50%) translateY(3px); }
