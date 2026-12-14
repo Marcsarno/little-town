@@ -106,8 +106,10 @@ triangles). Arianna for comparison: 0.425 / 1.318 m/s, seat 0.244.
   that render size; absent in close and game-camera renders).
 
 ## Round 2 (director's review of the line-up)
-- Gi trousers read as shorts (hem at mid-shin): `GI_HEM` 0.150 -> 0.098, just above the ankle like Coach
-  Rafa's; hem checked in sit, run and pickup.
+- Gi trousers read as shorts (hem at mid-shin): `GI_HEM` 0.150 -> 0.098, then 0.078 with a slightly wider
+  hem: from the game camera (50 degrees down) the bare insteps under a hem at 0.098 still read as shins.
+  The round-2 game-camera picture was not stale (fresh, no-store loads); it showed this perspective. Hem
+  checked in sit, run and pickup.
 - Brows slanted inward from the game camera (Leo, both Mayas, Jo): the face wrapped round a very round head,
   so the inner brow ends sat 3.2 cm in front of the outer ends. `Kid.MASK`, a flatter ellipsoid round the eyes
   and brows in `skull()` (and in `hair_cap()` so the hair still covers the forehead), brings that to 1.1 cm
