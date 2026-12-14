@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T18:35:30Z",
+ "updated": "2026-12-14T21:46:41Z",
  "streams": [
   {
    "id": "plan",
@@ -2201,6 +2201,94 @@
      "h": 1688,
      "caption": "The title screen with the new speaker button at the top right."
     }
+   ]
+  },
+  {
+   "n": 67,
+   "at": "2026-12-14T21:46:40Z",
+   "stream": "engine",
+   "kind": "check",
+   "title": "Every test on one final build",
+   "text": [
+    "One helper built the game from a clean copy, the way the host does, and ran all eleven test suites on that single build: home 104, town 99, the town art tour 26, school 99, squishy shop 43, the whole day 179, animations 19, tennis 52, dojo 70, loading 57, sound 43. No failures. It also added a real-finger tap check for the car picker, kept the town in memory while she is out, and fixed a cream bar under the recess lawn. These tests show the game works and can be finished. They do not show that it is fun, and (see the next entries) they did not catch bad-looking animation."
+   ],
+   "images": [
+    {
+     "src": "img/067-every-test-on-one-final-build-1.jpg",
+     "w": 1800,
+     "h": 248,
+     "caption": "Pictures from the final run: recess, title, a school question, the car picker, the dojo, the park, her bedroom"
+    }
+   ]
+  },
+  {
+   "n": 68,
+   "at": "2026-12-14T21:46:40Z",
+   "stream": "engine",
+   "kind": "milestone",
+   "title": "The full game is on the live link",
+   "text": [
+    "The live link now serves the full build: every place, music, the loading screen, wardrobe and decorating, and models a third of their old size. A fresh deploy was refused because the host's free plan allows 100 builds a day and every push had been starting one, so the link was pointed at the newest build the host had already made, and automatic builds on push are now off. Checked at phone size: the Play button is ready about two and a half seconds after opening and the bedroom appears right after the tap."
+   ],
+   "images": [
+    {
+     "src": "img/068-the-full-game-is-on-the-live-lin-1.jpg",
+     "w": 390,
+     "h": 844,
+     "caption": "The live site at phone size, just after tapping Play"
+    }
+   ]
+  },
+  {
+   "n": 69,
+   "at": "2026-12-14T21:46:40Z",
+   "stream": "people",
+   "kind": "check",
+   "title": "The dojo animation is not good enough",
+   "text": [
+    "The user looked at the jiu-jitsu pictures and said the legs bend the wrong way and it all looks non-human and sloppy. They are right: a back leg bends like an animal's hind leg in grip and pull, the shrimp is a flat starfish, the kneeling row reads as blobs. The director had accepted these clips on test counts and start-pose pictures. After playing, the user also said they very much dislike Arianna's walk. Both are now with a Fable helper: find the cause, add a check that fails when a knee or elbow bends the wrong way on the poses the game really shows, and re-author every dojo move and the walk to look like real children."
+   ],
+   "images": [
+    {
+     "src": "img/069-the-dojo-animation-is-not-good-e-1.jpg",
+     "w": 1800,
+     "h": 1104,
+     "caption": "The class as it looks today, before the redo"
+    }
+   ]
+  },
+  {
+   "n": 70,
+   "at": "2026-12-14T21:46:41Z",
+   "stream": "engine",
+   "kind": "screenshot",
+   "title": "A viewer for every character and animation",
+   "text": [
+    "The user asked for a stand-alone page to look at every character and animation without playing. It uses the game's own loader and character code, so it shows exactly what the game shows: 22 characters, every clip with where the game uses it, loop and half speed, play all, and Arianna's outfits and hats. First version works; it went back for a better phone layout (the list showed one clip at a time) and a camera that follows rolling clips."
+   ],
+   "images": [
+    {
+     "src": "img/070-a-viewer-for-every-character-and-1.jpg",
+     "w": 1800,
+     "h": 542,
+     "caption": "The viewer at phone, tablet and desktop size (first version)"
+    },
+    {
+     "src": "img/070-a-viewer-for-every-character-and-2.jpg",
+     "w": 956,
+     "h": 1359,
+     "caption": "Every clip on Arianna, one frame each"
+    }
+   ]
+  },
+  {
+   "n": 71,
+   "at": "2026-12-14T21:46:41Z",
+   "stream": "plan",
+   "kind": "idea",
+   "title": "Quests: ten funny jobs with rewards",
+   "text": [
+    "After the first play the user said the game feels cozy and they like how much there is to touch, and that it needs quests to guide her: fun or funny, like Baxter pooping in Babcia's shoe and a trip to the shoe store. Ten quests are designed (docs/QUESTS.md): The Shoe Situation, The Cookie Crumb Trail, The Sock Thief, Djadju's Snore, Lilah's Masterpiece, The Duck Parade, Coach Theo's Runaway Balls, Stinky Gi Day, Professor Nibbles Escapes, Mom's Surprise. One quest at a time, a ! bubble on the giver, a guide strip and arrow, no failing and no timer. Each pays stars, pink bubbles (the squishy shop's money) and a funny keepsake for the shelf in her room. The quest system and the three at-home quests are being built first."
    ]
   }
  ],
