@@ -568,6 +568,16 @@ export class Recess {
       }
       for (const m of out) { m.x = Math.max(lo.x, Math.min(hi.x, m.x)); m.y = Math.max(lo.y, Math.min(hi.y, m.y)); }
     }
+    // never on her: a sign over her slides sideways along the edge (to the toy's side), or up/down
+    const gb = this.girlBox(), pad = 40;
+    for (const m of out) {
+      const over = () => m.x + pad > gb.x && m.x - pad < gb.x + gb.w && m.y + pad > gb.y && m.y - pad < gb.y + gb.h;
+      if (!over()) continue;
+      const left = Math.cos(m.ang) < 0;
+      const nx = left ? gb.x - pad - 4 : gb.x + gb.w + pad + 4;
+      if (nx >= lo.x && nx <= hi.x) m.x = nx;
+      else m.y = Math.sin(m.ang) > 0 ? Math.min(hi.y, gb.y + gb.h + pad + 4) : Math.max(lo.y, gb.y - pad - 4);
+    }
     return out;
   }
 
@@ -592,15 +602,15 @@ export class Recess {
     return { points: [...pts, V(p.x - 2.2, 0, p.z - 3.2), V(p.x + 2.2, 0, p.z - 3.2), V(p.x, 0, p.z + 1.2)], pitch: 52, girl: p, girlH: g.height, minDist, spotY: 0.55, keepTop, minGirl: 104 };
   }
 
-  /** Heads and feet of friends within a few metres (in at 4 m, out past 5.5 m): never under the top chips. */
+  /** Heads and feet of friends within a few metres (in at 5 m, out past 6.5 m): never under the top chips. */
   private friendPoints(): THREE.Vector3[] {
     const gp = girlPos(this.d.girl);
     const out: THREE.Vector3[] = [];
     for (const f of this.friends) {
       const w = f.p.actor.object.position;
       const dd = Math.hypot(w.x - gp.x, w.z - gp.z);
-      if (dd < 4) this.framed.add(f.p);
-      else if (dd > 5.5) this.framed.delete(f.p);
+      if (dd < 5) this.framed.add(f.p);
+      else if (dd > 6.5) this.framed.delete(f.p);
       if (this.framed.has(f.p)) out.push(V(w.x, f.p.height + 0.1, w.z), V(w.x, 0, w.z));
     }
     return out;

@@ -147,8 +147,9 @@ time left, activity, played), `boxes()`, `startRecess()`, `doActivity(id)`, `tap
 
 **Polish (Dec 14).** Recess opens on a 2 s wide shot of the whole playground, then eases into the follow camera.
 The edge signs are 60 px buttons: a tap walks her straight to that toy's start spot (the joystick cancels it) and
-its button shows; while she has not moved yet a hint hand points at a sign. The follow camera keeps friends within
-4 m (out past 5.5 m) in the shot, so no head sits under the top chips; pop words and bubbles stay below the chips.
+its button shows; signs never sit on each other or on her; while she has not moved yet a hint hand points at a
+sign. The follow camera keeps friends within
+5 m (out past 6.5 m) in the shot, so no head sits under the top chips; pop words and bubbles stay below the chips.
 The recess toy button had the same class as the lesson's Next button (it put Next over the chosen answer): it is
 `.pl-school-toy` now. Hooks gain `state().camMode/intro/auto/hintAt`, `boxes().dist`, `placeHer(x?, z?)`; test (j).
 
