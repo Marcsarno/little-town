@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T03:26:52Z",
+ "updated": "2026-12-14T03:34:40Z",
  "streams": [
   {
    "id": "plan",
@@ -1858,6 +1858,30 @@
      "w": 780,
      "h": 1688,
      "caption": "The finish card: +3 stars to take home"
+    }
+   ]
+  },
+  {
+   "n": 53,
+   "at": "2026-12-14T03:34:40Z",
+   "stream": "heroes",
+   "kind": "render",
+   "title": "Arianna in her gi; Harper round one",
+   "text": [
+    "Arianna's jiu-jitsu outfit reuses her own head, hair and hands under a white gi. The belt is its own material and four stripe bands are separate pieces, so the game can colour the belt and show stripes as she earns them. Harper is built and rigged from her sheet, but her head reads too grown-up (wide jaw, small eyes, a grin that turns into fangs from above), so the head goes back for one round."
+   ],
+   "images": [
+    {
+     "src": "img/053-arianna-in-her-gi-harper-round-o-1.jpg",
+     "w": 1708,
+     "h": 1258,
+     "caption": "Arianna and Arianna in her gi"
+    },
+    {
+     "src": "img/053-arianna-in-her-gi-harper-round-o-2.jpg",
+     "w": 1800,
+     "h": 702,
+     "caption": "Harper round one: sheet left, model right"
     }
    ]
   }

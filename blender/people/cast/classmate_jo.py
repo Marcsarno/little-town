@@ -10,7 +10,7 @@ import bl
 import body as B
 import kidbody as KB
 import kit as K
-from sdf import grow, smax, sweep, union
+from sdf import both, grow, mirror_x, smax, sweep, union
 
 F32 = np.float32
 
@@ -34,9 +34,9 @@ class Jo(KB.Kid):
     CHEEKS = ((0.080, -0.078, 0.890), (0.066, 0.092, 0.070))
     NOSE = ((0, -0.1930, 0.893), (0.0150, 0.0145, 0.0120))
     # the fringe: a zigzag edge of soft points over the forehead, swept a little to his right
-    HAIRLINE = [(-180, -44), (-160, -40), (-140, -30), (-120, -16), (-104, -4), (-92, 2), (-80, 10), (-66, 16),
-                (-56, 24), (-47, 19), (-38, 28), (-28, 20), (-18, 29), (-8, 21), (2, 30), (12, 22), (22, 31), (32, 23),
-                (42, 30), (52, 24), (64, 24), (80, 10), (92, 2), (104, -4), (120, -16), (140, -30), (160, -40)]
+    HAIRLINE = [(-180, -44), (-160, -40), (-140, -30), (-120, -16), (-104, -4), (-92, 2), (-80, 12), (-66, 22),
+                (-56, 30), (-47, 27), (-38, 35), (-28, 29), (-18, 37), (-8, 30), (2, 38), (12, 31), (22, 38), (32, 30),
+                (42, 36), (52, 30), (64, 28), (80, 12), (92, 2), (104, -4), (120, -16), (140, -30), (160, -40)]
     CAP = 0.017
 
     def blush_spots(self):
@@ -70,26 +70,17 @@ class Jo(KB.Kid):
         reg = lambda P: (np.abs(P[:, 2] - 0.592) - 0.011).astype(F32)
         return K.layer(body, reg, 0.0026, sink=0.003, k=0.002)
 
+    def socks(self):
+        legs = self.legs_bare(top=0.24, bottom=0.07)
+        return mirror_x(both(grow(legs, 0.0035), K.below(0.165), k=0.003))
+
     def more_fields(self, F):
         F["stripe"] = self.stripe()
+        F["socks"] = self.socks()
 
     def more_pieces(self, F):
-        return [("stripe", "stripe", (-0.19, -0.16, 0.565), (0.19, 0.14, 0.62), "stripe", "torso", 1100, 0.5)]
-
-    def casual_pieces(self, F):
-        out = super().casual_pieces(F)
-        return [tuple(("legp" if i == 4 else v) for i, v in enumerate(p)) if p[0] == "legs" else p for p in out]
-
-    def more_paints(self):
-        return {"legp": self.leg_paint}
-
-    def leg_paint(self, P, N):
-        c = np.tile(np.asarray(self.COL["skin"], np.float64), (len(P), 1))
-        sock = P[:, 2] < 0.168
-        c[sock] = self.COL["sock"]
-        cuff = (P[:, 2] >= 0.150) & (P[:, 2] < 0.168)
-        c[cuff] = np.asarray(self.COL["sock"]) * 0.93
-        return c
+        return [("stripe", "stripe", (-0.19, -0.16, 0.565), (0.19, 0.14, 0.62), "stripe", "torso", 1100, 0.5),
+                ("socks", "socks", (-0.17, -0.07, 0.05), (0.17, 0.08, 0.175), "sock", "leg", 700, 0.8)]
 
 
 def make():

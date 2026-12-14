@@ -114,7 +114,7 @@ CY = -0.014                 # centre of her trunk in y
 HEM = 0.300                 # jacket hem
 BELT_Z = 0.445
 VEE = 0.585                 # where the lapels cross
-GI_HEM = 0.165              # trousers end at mid-shin
+GI_HEM = 0.130              # trousers end low on the shin
 # the edge of the top (her left) front panel, from her left collarbone down across to her right hip
 EDGE = [(0.050, 0.752), (0.026, 0.672), (0.0, 0.585), (-0.036, 0.525), (-0.060, 0.470), (-0.072, 0.390), (-0.075, 0.300)]
 
@@ -235,12 +235,12 @@ def belt_parts():
 def gi_trousers():
     hips = stack([(0.300, 0.150, 0.112, -0.004), (0.380, 0.156, 0.116, -0.008), (0.460, 0.150, 0.114, -0.012)], power=2.4, cap=0.4)
     leg = limb([((0.074, -0.004, 0.420), 0.074, 0.082), ((0.090, 0.000, 0.320), 0.070, 0.077),
-                ((0.104, 0.006, 0.240), 0.066, 0.071), ((0.112, 0.010, GI_HEM), 0.063, 0.067)], power=2.3, cap=0.1)
+                ((0.104, 0.006, 0.240), 0.066, 0.071), ((0.114, 0.011, GI_HEM), 0.062, 0.066)], power=2.3, cap=0.1)
     f = union(hips, mirror_x(leg), k=0.026)
-    band = limb([((0.112, 0.010, GI_HEM + 0.025), 0.066, 0.070), ((0.112, 0.010, GI_HEM), 0.066, 0.070)], power=2.3, cap=0.1, m=2)
+    band = limb([((0.114, 0.011, GI_HEM + 0.025), 0.065, 0.069), ((0.114, 0.011, GI_HEM), 0.065, 0.069)], power=2.3, cap=0.1, m=2)
     f = union(f, mirror_x(band), k=0.003)
     f = both(both(f, above(GI_HEM), k=0.004), below(0.47), k=0.004)
-    bore = mirror_x(limb([((0.112, 0.010, 0.12), 0.050, 0.054), ((0.112, 0.010, 0.23), 0.050, 0.054)], power=2.3, cap=0.5, m=2))
+    bore = mirror_x(limb([((0.114, 0.011, 0.08), 0.050, 0.054), ((0.114, 0.011, 0.20), 0.050, 0.054)], power=2.3, cap=0.5, m=2))
     return cut(f, bore, k=0.006)
 
 
@@ -250,7 +250,8 @@ def forearm():
 
 
 def shin():
-    return sdf.capsule((0.110, 0.010, 0.255), (0.118, 0.012, 0.085), 0.043, 0.037)
+    # its top stays well inside the trouser leg below the knee, so a bent knee cannot push it through
+    return sdf.capsule((0.114, 0.011, 0.185), (0.118, 0.012, 0.085), 0.042, 0.039)
 
 
 FOOT_X, FOOT_TURN = 0.124, 8.0

@@ -53,7 +53,7 @@ class Kid(B.Person):
            "shine2_off": (-0.0092, -0.0112), "shine2_r": 0.0030, "lid": (0.0060, 0.0050), "lid_wide": 0.0026,
            "lid_out": 0.0026, "lid_from": -0.002}
     # soft arcs, the inner end as high as the middle (never cross-looking from above)
-    BROW = ([(0.042, 1.041), (0.056, 1.044), (0.071, 1.043), (0.086, 1.037), (0.098, 1.028)], [0.0042, 0.0052, 0.0052, 0.0044, 0.0028])
+    BROW = ([(0.040, 1.049), (0.054, 1.055), (0.069, 1.057), (0.084, 1.053), (0.097, 1.044)], [0.0040, 0.0050, 0.0050, 0.0042, 0.0028])
     BROW_THICK = 0.0045
     MOUTH = {"z": 0.8640, "hw": 0.042, "curve": 0.018, "r0": 0.0024, "r1": 0.0018, "pow": 2.0}
 
@@ -99,8 +99,18 @@ class Kid(B.Person):
     def cranium(self):
         return ellipsoid(*self.CRANIUM)
 
+    # a flatter "mask" round the eyes and brows: on a very round head the inner eye corners and brow
+    # ends sit 3 cm in front of the outer ones, and the game camera (50 degrees down) draws them
+    # slanting toward the nose (a stern look). With the mask the difference is about 1 cm.
+    MASK = ((0, -0.098, 0.995), (0.132, 0.070, 0.085), 4.0)
+
+    def mask(self):
+        c, r, pw = self.MASK
+        return ellipsoid(c, r, power=pw)
+
     def skull(self):
-        return union(self.cranium(), ellipsoid(*self.JAW), mirror_x(ellipsoid(*self.CHEEKS)), ellipsoid(*self.UNDER, power=2.4), k=0.05)
+        return union(self.cranium(), ellipsoid(*self.JAW), mirror_x(ellipsoid(*self.CHEEKS)), ellipsoid(*self.UNDER, power=2.4),
+                     self.mask(), k=0.05)
 
     def head_skin(self):
         return union(self.skull(), ellipsoid(*self.NOSE), k=0.005)
@@ -127,7 +137,8 @@ class Kid(B.Person):
 
     def hair_cap(self, grow_by=0.014):
         c, r = self.CRANIUM
-        return union(grow(self.cranium(), grow_by), ellipsoid((0, c[1] - 0.005, c[2] + 0.030), (r[0] * 0.96, r[1] * 0.97, r[2] * 0.85)), k=0.03)
+        return union(grow(self.cranium(), grow_by), ellipsoid((0, c[1] - 0.005, c[2] + 0.030), (r[0] * 0.96, r[1] * 0.97, r[2] * 0.85)),
+                     grow(self.mask(), grow_by), k=0.03)
 
     def comb(self, f, azs, els=(70, -15), r=0.0060, lift=0.0030, ox=0.0):
         """Strand grooves from the crown down, at the given azimuths."""
@@ -399,20 +410,23 @@ class Kid(B.Person):
         f = both(f, halfspace(cuff_p, A), k=0.004)
         return cut(f, sdf.capsule(cuff_p - A * 0.03, cuff_p + A * 0.2, w(0.042)), k=0.006)
 
-    GI_HEM = 0.150
+    GI_HEM = 0.098                # just above the ankle, like Coach Rafa's
 
     def gi_trousers(self):
         w = self.W
-        hips = K.stack([(0.300, w(0.140), w(0.104), -0.004), (0.380, w(0.146), w(0.108), -0.008), (0.450, w(0.140), w(0.106), -0.012)],
+        # the top stays well inside the jacket (it came within 4 mm of the jacket's skin: dark specks, poking)
+        hips = K.stack([(0.300, w(0.134), w(0.098), -0.004), (0.380, w(0.134), w(0.098), -0.008), (0.450, w(0.126), w(0.096), -0.012)],
                        power=2.4, cap=0.4)
-        leg = K.limb([((0.076, -0.004, 0.400), w(0.072), w(0.080)), ((0.090, 0.000, 0.300), w(0.068), w(0.074)),
-                      ((0.102, 0.006, 0.220), w(0.064), w(0.068)), ((0.108, 0.010, self.GI_HEM), w(0.062), w(0.066))], power=2.3, cap=0.1)
+        leg = K.limb([((0.076, -0.004, 0.400), w(0.068), w(0.074)), ((0.090, 0.000, 0.300), w(0.067), w(0.072)),
+                      ((0.102, 0.006, 0.220), w(0.063), w(0.067)), ((0.108, 0.010, 0.150), w(0.060), w(0.064)),
+                      ((0.112, 0.012, self.GI_HEM), w(0.058), w(0.062))], power=2.3, cap=0.1)
         f = union(hips, mirror_x(leg), k=0.026)
-        band = K.limb([((0.108, 0.010, self.GI_HEM + 0.024), w(0.065), w(0.069)), ((0.108, 0.010, self.GI_HEM), w(0.065), w(0.069))],
+        band = K.limb([((0.112, 0.012, self.GI_HEM + 0.024), w(0.061), w(0.065)), ((0.112, 0.012, self.GI_HEM), w(0.061), w(0.065))],
                       power=2.3, cap=0.1, m=2)
         f = union(f, mirror_x(band), k=0.003)
         f = both(both(f, K.above(self.GI_HEM), k=0.004), K.below(0.46), k=0.004)
-        bore = mirror_x(K.limb([((0.108, 0.010, 0.11), w(0.050), w(0.054)), ((0.108, 0.010, 0.22), w(0.050), w(0.054))], power=2.3, cap=0.5, m=2))
+        bore = mirror_x(K.limb([((0.112, 0.012, self.GI_HEM - 0.04), w(0.047), w(0.051)), ((0.112, 0.012, self.GI_HEM + 0.07), w(0.047), w(0.051))],
+                               power=2.3, cap=0.5, m=2))
         return cut(f, bore, k=0.006)
 
     FOOT_X, FOOT_TURN = 0.114, 9.0
@@ -462,8 +476,8 @@ class Kid(B.Person):
             ("sleeves", "sleeves", (-0.30, -0.11, 0.52), (0.30, 0.11, 0.74), "gi", "arm", 2000, 1.0, "arm"),
             ("arms", "arms", (-0.30, -0.08, 0.46), (0.30, 0.09, 0.62), "skin", "arm", 600, 1.0, "arm"),
             ("hands", "hands", (-0.32, -0.12, 0.33), (0.32, 0.10, 0.53), "skin", "arm", 2000, 0.6, "arm"),
-            ("trousers", "trousers", (-0.20, -0.13, 0.14), (0.20, 0.13, 0.47), "gi", "hipleg", 3000),
-            ("legs", "legs", (-0.17, -0.07, 0.05), (0.17, 0.08, 0.23), "leg", "leg", 500),
+            ("trousers", "trousers", (-0.20, -0.13, self.GI_HEM - 0.012), (0.20, 0.13, 0.47), "gi", "hipleg", 3400),
+            ("legs", "legs", (-0.17, -0.07, 0.05), (0.17, 0.08, self.GI_HEM + 0.08), "leg", "leg", 300),
             ("feet", "feet", (-0.20, -0.18, -0.01), (0.20, 0.09, 0.14), "footp", "foot", 2000, 0.6),
         ]
 

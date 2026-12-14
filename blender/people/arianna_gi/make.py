@@ -87,6 +87,9 @@ def _split(body):
         bpy.ops.mesh.separate(type="SELECTED")
         bpy.ops.object.mode_set(mode="OBJECT")
         new = [o for o in bpy.context.selected_objects if o is not body][0]
+        for coll in (bpy.data.objects, bpy.data.meshes):      # the part's own leftovers keep the plain name
+            if name in coll and coll[name] is not new and coll[name] is not new.data:
+                coll[name].name = name + "_part"
         new.name = name
         new.data.name = name
         new.data.materials.clear()
