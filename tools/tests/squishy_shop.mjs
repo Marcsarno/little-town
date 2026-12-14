@@ -189,6 +189,7 @@ async function heroChecks(page, label, minPx = 190) {
     fs.existsSync(glbFile) && s0.usingGlb === true && !log.missing.some((m) => m.includes('squishies.glb')), `file ${fs.existsSync(glbFile)}, usingGlb ${s0.usingGlb}, 404s ${JSON.stringify(log.missing)}`);
   // ---- Pippa
   const pg = await st(page);
+  await page.waitForTimeout(500);   // the bubble's pop-in (CSS) is over
   const P0 = await pippaChecks(page, '(b)');
   const pb = P0.bxs.pippa, lay0 = P0.lay;
   check('(b) Pippa loads (the real clerk model, her own clips) and stands in the bottom-right corner beside the machine with a counter',

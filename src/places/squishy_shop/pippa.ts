@@ -190,6 +190,8 @@ export class Pippa {
   private speak(text: string, secs = 2.8) {
     this.sayText = text;
     this.sayT = secs;
+    this.last.line = text;
+    if (!this.group.visible) { this.say.hidden = true; return; }   // no room for her (a short column): no bubble either
     this.say.textContent = text;
     this.say.hidden = false;
     this.last.line = text;

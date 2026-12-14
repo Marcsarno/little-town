@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T15:48:44Z",
+ "updated": "2026-12-14T16:02:02Z",
  "streams": [
   {
    "id": "plan",
@@ -2032,6 +2032,30 @@
      "w": 1690,
      "h": 900,
      "caption": "Swings, slide, hopscotch, kick"
+    }
+   ]
+  },
+  {
+   "n": 60,
+   "at": "2026-12-14T16:02:02Z",
+   "stream": "town",
+   "kind": "render",
+   "title": "The tennis club is built",
+   "text": [
+    "The lesson now plays on a real club court instead of the plain test court: blue court, dark green fence with banners, a clubhouse with an awning, palms, a bench with towels, Baxter's water bowl and Christmas trim. The court sizes match the ball physics exactly, so the game needed no changes. The helper's run reports 50 of 50 tennis checks. Left over: the scoreboard is a blank white panel until the game draws the score on it."
+   ],
+   "images": [
+    {
+     "src": "img/060-the-tennis-club-is-built-1.jpg",
+     "w": 1690,
+     "h": 900,
+     "caption": "Warm-up, targets, serves and the finish card on the new court"
+    },
+    {
+     "src": "img/060-the-tennis-club-is-built-2.jpg",
+     "w": 1600,
+     "h": 900,
+     "caption": "The club from the side"
     }
    ]
   }
