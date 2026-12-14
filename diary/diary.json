@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T16:42:07Z",
+ "updated": "2026-12-14T17:52:17Z",
  "streams": [
   {
    "id": "plan",
@@ -2110,6 +2110,24 @@
      "w": 1690,
      "h": 900,
      "caption": "Decorating before and after, the room in play, the Santa hat in the park"
+    }
+   ]
+  },
+  {
+   "n": 63,
+   "at": "2026-12-14T17:52:17Z",
+   "stream": "engine",
+   "kind": "check",
+   "title": "Fix round: the bugs the whole-day test found",
+   "text": [
+    "The whole-day test found five real problems and review found two more. All seven are fixed: school no longer ends her day (she walks back out to her car), the star chip at home counts stars she has earned but not yet banked, the elf steps out of the picture when a task needs the spot he is standing on (found on day 2 at the Christmas tree), the tennis scoreboard shows the step and score, and locked wardrobe items are bright enough to see what she is saving for. Helper's runs: home 104 of 104, school 98 of 98, tennis 52 of 52, whole-day 176 of 179. The three that still fail are the memory checks (models not freed after leaving a place), which is the next job."
+   ],
+   "images": [
+    {
+     "src": "img/063-fix-round-the-bugs-the-whole-day-1.jpg",
+     "w": 1190,
+     "h": 844,
+     "caption": "Left: the tree task on day 2, elf out of the way. Middle: locked items now readable. Right: school end card, then back to town."
     }
    ]
   }
