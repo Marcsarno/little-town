@@ -183,6 +183,24 @@ export function wardrobeKit(): Promise<Kit | null> {
 let lastDressed: Actor | null = null;
 export const dressedLast = () => lastDressed;
 
+/** Head items are drawn a little bigger than modelled, so they read from the game camera (the wardrobe close-up
+ *  looks the same through it). Small ones (bow, ears, tiara, flowers) grow more than the big hats. */
+const HEAD_SCALE: Record<string, number> = {
+  head_bow: 1.4, head_cat_ears: 1.35, head_tiara: 1.4, head_flowers: 1.3, head_antlers: 1.2, head_santa: 1.15, head_sun_hat: 1.15, head_cap: 1.15,
+};
+
+/** Scale a head item by `k` about the middle of its underside, so it grows up and out and never down over her
+ *  forehead or into her hair (scaling about its origin, the socket, pushed the brims down onto her eyes). */
+function growHeadItem(o: THREE.Object3D, node: THREE.Object3D, k: number) {
+  const inv = node.matrixWorld.clone().invert();
+  const box = new THREE.Box3().setFromObject(node).applyMatrix4(inv);
+  const pivot = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
+  // the item's local frame: world = position + quaternion * (scale * local)
+  const shift = pivot.multiplyScalar(1 - k).multiply(o.scale).applyQuaternion(o.quaternion);
+  o.position.add(shift);
+  o.scale.multiplyScalar(k);
+}
+
 interface Worn { head: THREE.Object3D | null; back: THREE.Object3D | null; wand: THREE.Object3D | null; look: Look; patched: boolean }
 const worn = new WeakMap<THREE.Object3D, Worn>();
 
@@ -218,6 +236,7 @@ export async function wearLook(actor: Actor, look: Look) {
       node.updateWorldMatrix(true, false);
       o.matrix.copy(rest.clone().invert().multiply(node.matrixWorld));
       o.matrix.decompose(o.position, o.quaternion, o.scale);
+      if (it.socket === 'socket_head') growHeadItem(o, node, HEAD_SCALE[it.id] ?? 1.15);
       o.traverse((c) => {
         const m = c as THREE.Mesh;
         if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; }

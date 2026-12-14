@@ -2,7 +2,9 @@
 
 Arianna's bedroom has two things to do that are not chores: dressing up at her wardrobe and
 decorating her room at the easel. Neither gives stars. Both use her star total, which is never
-spent, to open more choices.
+spent, to open more choices. The total is `totalStars()` in `src/game/stars.ts`: the stars in the
+save plus the ones still waiting from the town (`places.town.pending`), so stars she has just earned
+count at once, before she drives home and they are banked.
 
 ## Playing it
 

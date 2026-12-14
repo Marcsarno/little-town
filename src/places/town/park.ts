@@ -17,6 +17,7 @@ import { audio } from '../../core/audio';
 import type { Stick } from '../../core/input';
 import { loadModel, cloneModel } from '../../core/models';
 import type { Stage } from '../../core/stage';
+import { Silhouettes } from './park-ghost';
 import { angleDelta, damp } from '../../core/tween';
 import { Actor } from '../../game/actor';
 import type { Baxter } from '../../game/baxter';
@@ -167,6 +168,7 @@ export class Park {
   ready = { people: false, props: false, clips: false };
   private canvas: HTMLCanvasElement;
   private v = new THREE.Vector3();
+  private sil = new Silhouettes();
 
   constructor(readonly d: ParkDeps) {
     this.ui = new ParkUi(d.uiRoot, d.stage.container);
@@ -191,6 +193,9 @@ export class Park {
     }
     // town ducks (the pond's own three): the park's clay ducks take their place while she is here
     d.town.traverse((o) => { if (/^duck_\d+$/.test(o.name)) this.townDucks.push(o); });
+    // she and Baxter show through the tree crowns as a soft shape (only while they are on foot in the park)
+    this.sil.add(this.her.object);
+    this.sil.add(this.dog.object);
     this.canvas = d.stage.renderer.domElement;
     this.canvas.addEventListener('pointerdown', this.down);
     window.addEventListener('pointermove', this.move);
@@ -936,6 +941,7 @@ export class Park {
     this.heartList = [];
     this.heartMat?.dispose();
     this.ui.dispose();
+    this.sil.dispose();
     this.canvas.removeEventListener('pointerdown', this.down);
     window.removeEventListener('pointermove', this.move);
     window.removeEventListener('pointerup', this.up);

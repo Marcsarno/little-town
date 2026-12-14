@@ -644,6 +644,20 @@ if (only.includes('p')) {
       f = await hold(page, cdp, lay);
       await f.move(0, 10); await page.waitForTimeout(280);
       let shotTag = false, worst = 999;
+      // Harper must read on the screen: in the play rect, and not hidden behind Arianna (the camera looks along the chase line).
+      // A frame counts when Harper's box touches the play rect and, if she is farther from the camera than Arianna, no more
+      // than 60% of it is under Arianna's box.
+      const seen = { n: 0, ok: 0, bad: [] };
+      const sampleHarper = (q) => {
+        const hb = q.friends.find((x) => x.id === 'harper')?.box, hz = q.activity?.harper?.z, ab = q.her.box;
+        if (!hb || !ab || hz === undefined) return;
+        const ox = Math.max(0, Math.min(hb.x + hb.w, ab.x + ab.w) - Math.max(hb.x, ab.x)), oy = Math.max(0, Math.min(hb.y + hb.h, ab.y + ab.h) - Math.max(hb.y, ab.y));
+        const covered = (ox * oy) / Math.max(1, hb.w * hb.h);
+        const inView = hb.x + hb.w > 0 && hb.x < lay.column.w && hb.y + hb.h > q.playRect.y && hb.y < q.playRect.y + q.playRect.h;
+        const hidden = hz < q.her.z && covered > 0.6;
+        seen.n++;
+        if (inView && !hidden) seen.ok++; else seen.bad.push(`${q.activity.phase}@${seen.n}: covered ${covered.toFixed(2)} inView ${inView}`);
+      };
       for (let t = 0; t < 25; t += 0.1) {
         p = await pk(page);
         if (!p.activity || p.activity.tags >= 1) break;
@@ -652,12 +666,23 @@ if (only.includes('p')) {
         await tick(page, 0.1);
         worst = Math.min(worst, p.her.px);
         if (!shotTag && t > 0.5) { shotTag = true; await shot(page, 'tag-mid'); }
+        sampleHarper(await pk(page));
       }
       await f.up();
       const tagged = p.activity?.tags >= 1;
-      p = await until(page, (q) => q.activity?.gots >= 1, 12);
+      for (let t = 0, shotChase = false; t < 12; t += 0.1) {
+        p = await pk(page);
+        if (!p.activity || p.activity.gots >= 1) break;
+        await tick(page, 0.1);
+        p = await pk(page);
+        sampleHarper(p);
+        if (!shotChase && p.activity?.phase === 'chase') { shotChase = true; await shot(page, 'tag-chase'); }
+      }
+      p = await until(page, (q) => q.activity?.gots >= 1, 4);
       check('(p) tag starts from its button; a real joystick catches Harper; then she chases and gets her; no third star', tagged && p.activity?.gots >= 1 && p.starsThisVisit === 2 && worst >= 90,
         `${JSON.stringify(p.activity)}, stars ${p.starsThisVisit}, smallest ${worst} px ${noteTag}`);
+      check('(p) tag: Harper is in the play rect and not hidden behind Arianna in at least 80% of the sampled frames', seen.n >= 20 && seen.ok / seen.n >= 0.8,
+        `${seen.ok} of ${seen.n} frames; ${seen.bad.slice(0, 6).join('; ')}`);
       await tapButton(page, lay, 'done');
       await tick(page, 0.5);
 

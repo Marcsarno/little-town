@@ -4,7 +4,7 @@
 // five. The clock (or "Back to class") ends it with the bell. Nothing can be failed or lost.
 import * as THREE from 'three';
 import { audio } from '../../core/audio';
-import { tween } from '../../core/tween';
+import { damp, tween } from '../../core/tween';
 import type { Input } from '../../core/input';
 import type { Stage } from '../../core/stage';
 import { World } from '../../game/collision';
@@ -27,6 +27,10 @@ const LOOK: Record<ActId, { icon: string; label: string }> = {
 };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const TAG_R = 2.3;
+/** The establishing shot looks along the playground's long side (from the east) so the wide playground
+ *  fills the tall screen instead of a strip in its middle third; the camera then swings round to the south. */
+const WIDE_YAW = Math.PI / 2;
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
 /** The establishing shot at the start of recess (all four toys on screen), seconds. */
 export const INTRO_SECONDS = 2.2;
 
@@ -74,6 +78,9 @@ export class Recess {
   private lastMarks: { id: ActId; x: number; y: number }[] = [];
   private actIdle = 0;
   private snap = true;
+  /** How far the camera is turned about the playground's middle (radians; WIDE_YAW at the start, then 0). */
+  private yaw = 0;
+  private hub = V(30, 0, 0);
   /** Seconds left of the establishing shot (the whole playground) at the start of recess. */
   intro = 0;
   /** Seconds since the establishing shot ended (the camera eases in gently at first). */
@@ -90,6 +97,7 @@ export class Recess {
     const pr = d.room.layout.rooms.find((r) => r.id === 'playground')?.rect ?? [20, -7, 40, 7];
     const cols = d.room.layout.colliders.filter((c) => c.x > pr[0] - 1 && c.x < pr[2] + 1);
     this.world = new World(cols, [pr[0], pr[1], pr[2], pr[3]]);
+    this.hub.set((pr[0] + pr[2]) / 2, 0, (pr[1] + pr[3]) / 2);
     this.player = new Player(d.girl.actor, this.world);
     this.friends = [
       { p: d.maya, mode: 'tag', ang: 0, face: null, waved: false },
@@ -128,6 +136,7 @@ export class Recess {
     this.left = RECESS_SECONDS;
     this.phase = 'free';
     this.snap = true;
+    this.yaw = WIDE_YAW;
     this.intro = INTRO_SECONDS + 0.35;   // + the fade in
     this.easeT = 0;
     this.freeT = 0;
@@ -181,6 +190,7 @@ export class Recess {
     this.player.place(x ?? sp[0], z ?? sp[2] - 0.3, sp[3]);
     this.auto = null;
     this.intro = 0;
+    this.yaw = 0;
     this.snap = true;
   }
 
@@ -529,12 +539,52 @@ export class Recess {
     this.updateFriends(dt);
     // camera
     const st = d.stage;
-    this.cam.update(dt, this.shot(), st.width, st.height, st.playRect(), this.snap, this.intro <= 0 && this.easeT < 1.2 ? 2.5 : 4);
+    // the turn: fit the shot with the world turned the other way, then turn the camera back (same picture, any yaw)
+    const want = this.intro > 0 ? WIDE_YAW : 0;
+    this.yaw = this.snap ? want : this.yaw + (want - this.yaw) * damp(2.6, dt);
+    if (Math.abs(this.yaw) < 0.004) this.yaw = 0;
+    this.cam.update(dt, this.turned(this.shot(), -this.yaw), st.width, st.height, st.playRect(), this.snap, this.intro <= 0 && this.easeT < 1.2 ? 2.5 : 4);
+    if (this.yaw) this.turnCamera(this.yaw);
+    else if (this.intro <= 0) this.keepGirlOffEdges(64);
     this.snap = false;
     const marks = this.phase === 'free' && this.intro <= 0 ? this.marks() : [];
     this.lastMarks = marks;
     d.ui.setMarks(marks);
     d.ui.update(dt);
+  }
+
+  private turnPoint(q: THREE.Vector3, a: number) {
+    return q.clone().sub(this.hub).applyAxisAngle(Y_AXIS, a).add(this.hub);
+  }
+
+  /** A shot with its world points turned about the playground's middle by `a`. */
+  private turned(s: Shot, a: number): Shot {
+    if (!a) return s;
+    return { ...s, points: s.points.map((q) => this.turnPoint(q, a)), girl: this.turnPoint(s.girl, a), keepTop: s.keepTop?.map((q) => this.turnPoint(q, a)) };
+  }
+
+  /** The camera's smoothing lags a walking girl (a long walk to the slide): she is never within `m` px of the left or
+   *  right edge of the screen, so slide the camera sideways by what is missing. */
+  private keepGirlOffEdges(m: number) {
+    const cam = this.cam.camera, W = this.d.stage.width;
+    for (let i = 0; i < 2; i++) {
+      const b = this.girlBox();
+      const dx = b.x < m ? m - b.x : b.x + b.w > W - m ? W - m - (b.x + b.w) : 0;
+      if (!dx) return;
+      const right = V(1, 0, 0).applyQuaternion(cam.quaternion), p = girlPos(this.d.girl);
+      const a = this.project(p), c = this.project(p.clone().add(right));
+      const ppm = Math.hypot(c.x - a.x, c.y - a.y) || 100;
+      cam.position.addScaledVector(right, -dx / ppm);
+      cam.updateMatrixWorld(true);
+    }
+  }
+
+  /** Turn the camera about the playground's middle by `a`. */
+  private turnCamera(a: number) {
+    const cam = this.cam.camera;
+    cam.position.copy(this.turnPoint(cam.position, a));
+    cam.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(Y_AXIS, a));
+    cam.updateMatrixWorld(true);
   }
 
   /** Toys off screen: a sign at the play rect's edge, on the line from the middle toward the toy. */
@@ -587,7 +637,9 @@ export class Recess {
     const st = this.d.stage;
     const f = st.height / (2 * Math.tan(THREE.MathUtils.degToRad(15)));
     const minDist = (g.height * Math.cos(THREE.MathUtils.degToRad(52)) * f) / 104;   // about 104 px tall in free play
-    if (this.act) return this.act.shot();
+    // at the slide she stands at the left end of the toy's box: keep some picture to her left (60 px+ from the edge)
+    const slidePad = (sh: Shot): Shot => ({ ...sh, points: [...sh.points, V(girlPos(g).x - 0.85, 0, girlPos(g).z)] });
+    if (this.act) return this.act.id === 'slide' ? slidePad(this.act.shot()) : this.act.shot();
     if (this.intro > 0) {
       // the whole playground: every toy (people may be small)
       const pts = ACT_IDS.flatMap((id) => this.gearPoints(id));
@@ -597,7 +649,10 @@ export class Recess {
     const keepTop = fr.filter((q) => q.y > 0.5);
     const pts = [...girlPoints(g), ...fr];
     const n = this.nearest();
-    if (n) return { points: [...pts, ...this.gearPoints(n)], pitch: 52, girl: girlPos(g), girlH: g.height, minDist, keepTop, minGirl: 104 };
+    if (n) {
+      const sh: Shot = { points: [...pts, ...this.gearPoints(n)], pitch: 52, girl: girlPos(g), girlH: g.height, minDist, keepTop, minGirl: 104 };
+      return n === 'slide' ? slidePad(sh) : sh;
+    }
     const p = girlPos(g);
     // some playground round her (more ahead than behind), so there is something to walk to
     return { points: [...pts, V(p.x - 2.2, 0, p.z - 3.2), V(p.x + 2.2, 0, p.z - 3.2), V(p.x, 0, p.z + 1.2)], pitch: 52, girl: p, girlH: g.height, minDist, spotY: 0.55, keepTop, minGirl: 104 };

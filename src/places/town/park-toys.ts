@@ -675,6 +675,9 @@ class Tag extends Base {
   tags = 0;
   gots = 0;
   private chaseT = 0;
+  /** Which side of Arianna (east +1 / west -1) Harper keeps to: the camera looks north along the chase line, so Harper
+   *  runs and waits to the SIDE of her, where the screen shows both of them (never straight behind her). */
+  private side = 1;
 
   constructor(c: ToyCtx) {
     super(c);
@@ -707,6 +710,8 @@ class Tag extends Base {
     const dx = hp.x - p.x, dz = hp.z - p.z, dist = Math.hypot(dx, dz) || 1e-3;
     const centre = c.spots.tag;
     this.face = null;
+    // the side only flips when she is clearly on the other side (no jitter)
+    if (Math.abs(dx) > 0.35) this.side = dx > 0 ? 1 : -1;
     switch (this.phase) {
       case 'flee': {
         // away from her, in little arcs, kept inside her field (and never far ahead: she waits, giggling)
@@ -726,6 +731,9 @@ class Tag extends Base {
           const hx = hp.x - z.x, hz = hp.z - z.z, hd = Math.hypot(hx, hz) || 1e-3;
           if (hd < z.r + 0.5) { const k = 1.8 * (1 - hd / (z.r + 0.5)) + 0.3; ax += (hx / hd) * k; az += (hz / hd) * k; }
         }
+        // mostly sideways across the screen (the camera looks north): north-south runs are halved
+        az *= 0.45;
+        ax += this.side * 0.35;
         const al = Math.hypot(ax, az) || 1;
         const want = dist < 2.3 ? 0.85 : dist < 3 ? 0.35 : 0;
         this.speed += (want - this.speed) * Math.min(1, dt * 5);
@@ -742,6 +750,7 @@ class Tag extends Base {
       case 'tagged':
       case 'got':
         this.wait -= dt;
+        this.stepBeside(dt, 0.8);
         h.faceToward(p.x, p.z, dt, 8);
         c.her.faceToward(hp.x, hp.z, dt, 8);
         if (this.wait <= 0) {
@@ -762,6 +771,7 @@ class Tag extends Base {
         break;
       case 'count':
         this.wait -= dt;
+        this.stepBeside(dt, 0.8);
         h.faceToward(p.x, p.z, dt, 8);
         if (this.wait <= 0) { this.phase = 'chase'; this.chaseT = 0; c.giggle(); }
         break;
@@ -770,16 +780,28 @@ class Tag extends Base {
         this.chaseT += dt;
         const want = this.chaseT < 3.5 ? 1.25 : 2.2;
         this.speed += (want - this.speed) * Math.min(1, dt * 4);
+        // she runs at the spot beside Arianna (not at her back): she is always next to her on the screen
+        const tx = p.x + this.side * 0.5 - hp.x, tz = p.z - hp.z, td = Math.hypot(tx, tz) || 1e-3;
         const q = { x: hp.x, z: hp.z };
-        const step = Math.min(dist, this.speed * dt);
-        c.world.move(q, (-dx / dist) * step, (-dz / dist) * step);
+        const step = Math.min(td, this.speed * dt);
+        c.world.move(q, (tx / td) * step, (tz / td) * step);
         hp.x = q.x; hp.z = q.z;
-        h.turnTo(Math.atan2(-dx, -dz), dt, 10);
+        h.turnTo(Math.atan2(tx, tz), dt, 10);
         this.runClip(this.speed);
         if (dist < TAG.tagAt + 0.05) this.got();
         break;
       }
     }
+  }
+
+  /** While they stand together (high five, count to three) Harper steps out to Arianna's side, in view. */
+  private stepBeside(dt: number, speed: number) {
+    const c = this.c, hp = this.harper.object.position, p = c.her.object.position;
+    const tx = p.x + this.side * 0.75 - hp.x, tz = p.z + 0.1 - hp.z, td = Math.hypot(tx, tz);
+    if (td < 0.04) return;
+    const q = { x: hp.x, z: hp.z }, k = Math.min(td, speed * dt) / td;
+    c.world.move(q, tx * k, tz * k);
+    hp.x = q.x; hp.z = q.z;
   }
 
   private together() {
