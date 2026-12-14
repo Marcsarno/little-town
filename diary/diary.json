@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T18:23:53Z",
+ "updated": "2026-12-14T18:35:30Z",
  "streams": [
   {
    "id": "plan",
@@ -2182,6 +2182,24 @@
      "w": 1590,
      "h": 844,
      "caption": "Recess opening shot before and after; tag before (Harper hidden) and after."
+    }
+   ]
+  },
+  {
+   "n": 66,
+   "at": "2026-12-14T18:35:30Z",
+   "stream": "engine",
+   "kind": "milestone",
+   "title": "Music everywhere, made by the game itself",
+   "text": [
+    "Every place now has its own short tune, played by the game with no sound files: a music box at home, marimba and ukulele in town, birds in the park, a calm drone in the dojo, and so on (ten tunes). Home quotes Jingle Bells, Deck the Halls and We Wish You a Merry Christmas; the evening plays Silent Night. A speaker button switches between all sound, effects only and off. I read the carol notes myself: two carols were wrong and were corrected note by note. Loudness was measured so the music sits under the game's pops and dings. Nobody building this can hear it, so a listen on a real phone is the real test. Helper's run: sound checks 43 of 43."
+   ],
+   "images": [
+    {
+     "src": "img/066-music-everywhere-made-by-the-gam-1.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "The title screen with the new speaker button at the top right."
     }
    ]
   }
