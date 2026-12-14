@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T02:51:08Z",
+ "updated": "2026-12-14T03:26:52Z",
  "streams": [
   {
    "id": "plan",
@@ -1834,6 +1834,30 @@
      "w": 1320,
      "h": 808,
      "caption": "From the game camera"
+    }
+   ]
+  },
+  {
+   "n": 52,
+   "at": "2026-12-14T03:26:52Z",
+   "stream": "town",
+   "kind": "milestone",
+   "title": "The tennis lesson is playable",
+   "text": [
+    "A lesson, not a ladder: Coach Theo feeds balls on a kids' mini court. Swipe up to hit, the swipe's angle aims; Arianna runs to the ball by herself. Warm-up, targets (two hoops and a can stack), backhands and volleys, five serves, then a friendly game to 5 that usually ends 5-2 or 5-3 and always with a high five. It cannot be lost and still finishes if she never touches the screen. Round one had the coach only 45 px tall and a 5-0 game; the polish round fixed both. Helper's tests: 50 of 50."
+   ],
+   "images": [
+    {
+     "src": "img/052-the-tennis-lesson-is-playable-1.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Targets on the mini court"
+    },
+    {
+     "src": "img/052-the-tennis-lesson-is-playable-2.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "The finish card: +3 stars to take home"
     }
    ]
   }
