@@ -208,12 +208,12 @@ scene switch (`ctx.switchTo`: going out, a place, home) goes through `begin('pla
 * Test hooks / automation: with `navigator.webdriver` the cover disappears at once instead of fading (the existing
   suites screenshot right after `ready`).
 
-`tools/tests/load.mjs --dist <dir>` (30 checks, about 4 minutes; `--only a,c,...`): the cover shows with the title, the bar moves
+`tools/tests/load.mjs --dist <dir>` (39 checks, about 5 minutes; `--only a,c,...`): the cover shows with the title, the bar moves
 and never goes back, goes away, Play works; layout at both phone sizes; entering the town and
 `?place=school`; a blocked `house.glb` (aborted request) and one that never answers both give a 56 px+ button
 that is inside the screen and not covered, and pressing it with the block lifted loads the real house; gzip
 transfers; no game script at all (JS blocked): after 30 s the cover offers a reloading "Try again"
-(a tiny inline script in `index.html`); and the home download budget (8.3 MB in all before the first frame, models 6.9 MB; the test fails
+(a tiny inline script in `index.html`); the cover never sitting over a scene that is playable (section i); and the home download budget (8.3 MB in all before the first frame, models 6.9 MB; the test fails
 above 10.5 / 8.5 MB; skipped on a build that was not optimized).
 
 ## 6. Home-screen app (iOS / Android)
@@ -283,11 +283,13 @@ Now one generic clean-up, no per-place lists:
   she comes back (from the browser cache; behind the loading cover). `window.__released` lists what each switch
   forgot (test hook).
 
-Numbers (full game, optimized build, `flow.mjs` check (m), "town before" -> "town after the place"):
-school geometries 455 -> 446 and textures 25 -> 32 in the first version (bone textures leaked), then flat;
-the final run is in the table below. Three visits in a row to each place (`revisit` script, town each time):
-geometries and textures are identical on every visit (school 258/19, tennis 260/19, dojo 258/19, shop 260/19
-in the town afterwards; inside: school 275/22, tennis 237/18, dojo 254/30, shop 239/15).
+Numbers (full game, optimized build, `flow.mjs` check (m), geometries / textures in the town before she went in
+-> back in the town): before the fix school 493 -> 599 / 31 -> 43, tennis 600 -> 648 / 44 -> 54, dojo 648 -> 712 /
+55 -> 77. After: shop 475 -> 443 / 24 -> 22, school 453 -> 441 / 23 -> 22, tennis 443 -> 443 / 23 -> 22, dojo
+454 -> 441 / 23 -> 22 (the test now allows +10 / +4, it was +25 / +10). Three visits in a row to each place
+(town each time): geometries and textures are identical on every visit (in the town afterwards school 258/19,
+tennis 260/19, dojo 258/19, shop 260/19; inside: school 275/22, tennis 237/18, dojo 254/30, shop 239/15); the
+second-visit pictures look the same as the first.
 
 Known small remainder: `src/places/squishy_shop/mesh.ts` keeps `squishies.glb` in a module variable, so its CPU
 copy stays after the cache forgot it (its GPU copy is released; one file, not growing).
@@ -300,7 +302,11 @@ copy stays after the cache forgot it (its GPU copy is released; one file, not gr
 `title` differs from the table; keep them in step when a place is added or renamed: a place without an entry is
 never offered by the day card, as before for the clips viewer). A place's chunk is fetched when it is entered, and
 quietly by `prefetchPlaces()` from `main.ts` 1.5 s after the first playable frame (town first, one chunk every
-0.4 s), so the first tap on a door rarely waits.
+0.4 s), so the first tap on a door rarely waits. If she is faster than that, the fetch of the place's code
+counts as part of the switch: `Router.defForVisit` reports it (`onPending`, `pending`), `main.ts` starts the
+loading cover with it (the cover is carried over into the real switch), and the test hook's `switching` is true
+meanwhile (`tools/test.mjs` section m taps "Go out" and waits for `switching` to end; without this it saw "not
+switching" during the fetch and read the town's state too early).
 
 JS and CSS fetched before the first playable frame at the home (390 x 844, nothing cached, optimized build):
 

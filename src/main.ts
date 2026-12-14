@@ -111,6 +111,11 @@ function frame(now: number) {
 
 /** Home and the places: one router for the normal game and for ?place=<id> on its own. */
 const router = new Router(ctx, container);
+// a place's code is fetched when she first goes there: the loading cover starts with that fetch
+router.onPending = (on, id, ok) => {
+  if (on) loading.begin('place', id);
+  else if (!ok) void loading.finish();
+};
 
 // the first screen: the loading cover (index.html) is already up; it fades out when the scene is ready
 loading.begin('start', params.place ?? 'home');
@@ -141,7 +146,8 @@ installHooks({
   stage,
   input,
   hud,
-  manager,
+  // `switching` also covers the moment a place's code is being fetched, before the manager starts the switch
+  manager: Object.create(manager, { busy: { get: () => manager.busy || router.pending > 0 } }),
   step,
   draw,
   setManual: (on) => {

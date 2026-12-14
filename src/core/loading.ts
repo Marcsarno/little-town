@@ -201,7 +201,9 @@ export const loading = {
   /** A screen starts loading. `id` is a place id (or 'home'); the first start passes kind 'start'. */
   begin(kind: LoadKind, id: string) {
     window.clearTimeout(run?.showTimer);
-    run = { kind, id: kind === 'start' ? (id === 'home' ? 'start' : id) : id, files: [], shown: false, shownAt: 0, showTimer: 0, value: 0, error: false, done: false };
+    // a place's code being fetched (router.onPending) began this screen already: carry the cover over if it is up
+    const carried = kind === 'place' && !!run && run.shown && !run.done;
+    run = { kind, id: kind === 'start' ? (id === 'home' ? 'start' : id) : id, files: [], shown: carried, shownAt: carried ? run!.shownAt : 0, showTimer: 0, value: 0, error: false, done: false };
     caption(CAPTION[run.id] ?? CAPTION.start);
     showRetry(false);
     paint(0);
@@ -213,7 +215,7 @@ export const loading = {
       c?.classList.add('showing');
       run.shown = true;
       run.shownAt = performance.now();
-    } else {
+    } else if (!carried) {
       run.showTimer = window.setTimeout(present, SHOW_AFTER);
     }
   },

@@ -27,6 +27,10 @@ export class Router {
   readonly state: RouterState = { at: 'home', from: null, door: 'front', left: [] };
   private current: PlaceContext | null = null;
   private defs = new Map<string, PlaceDef | null>();
+  /** Places whose code is being fetched because she is going there (the switch has not started yet). */
+  pending = 0;
+  /** Told when that starts (`on`) and ends (`ok` false: the place could not be loaded, nothing will switch). */
+  onPending: (on: boolean, id: string, ok: boolean) => void = () => {};
 
   constructor(private ctx: SceneContext, private container: HTMLElement) {}
 
@@ -37,6 +41,21 @@ export class Router {
    */
   available(): { id: string; title: string }[] {
     return listedPlaces();
+  }
+
+  /** `def`, for a place she is going to: a first-time fetch of its code counts as part of the switch (loading cover, `pending`). */
+  private async defForVisit(id: string): Promise<PlaceDef | null> {
+    if (this.defs.has(id)) return this.def(id);
+    this.pending++;
+    this.onPending(true, id, true);
+    let d: PlaceDef | null = null;
+    try {
+      d = await this.def(id);
+    } finally {
+      this.pending--;
+      this.onPending(false, id, !!d);
+    }
+    return d;
   }
 
   async def(id: string): Promise<PlaceDef | null> {
@@ -62,7 +81,7 @@ export class Router {
 
   /** Go out of the house by a door: the town (if there is one). */
   async goOut(door: HomeDoor, opts: Record<string, unknown> = {}) {
-    const def = await this.def('town');
+    const def = await this.defForVisit('town');
     if (!def) return false;
     this.state.door = door;
     await this.ctx.switchTo(this.placeScene(def, { from: 'home', door, ...(door === 'garage_door' ? { drive: true } : {}), ...opts }, 'home'));
@@ -75,7 +94,7 @@ export class Router {
       await this.ctx.switchTo(this.homeScene(this.state.door));
       return true;
     }
-    const def = await this.def(id);
+    const def = await this.defForVisit(id);
     if (!def) return false;
     await this.ctx.switchTo(this.placeScene(def, { from, ...opts }, from));
     return true;

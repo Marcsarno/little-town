@@ -119,6 +119,7 @@ const cover = (page) => page.evaluate(() => {
     sub: c?.querySelector('.loading-sub')?.textContent ?? '',
     retry: (() => { const b = c?.querySelector('.loading-retry'); return b && !b.hidden ? r(b) : null; })(),
     box: r(c), barBox: r(bar), win: { w: innerWidth, h: innerHeight },
+    scene: (window.__lt ? window.__lt.state().scene : null) ?? null,
   };
 });
 
@@ -152,7 +153,9 @@ if (only.includes('a')) {
   const distinct = new Set(values).size;
   const monotone = values.every((v, i) => i === 0 || v >= values[i - 1]);
   check('a: the bar moves up (>= 4 steps) and never goes back', distinct >= 4 && monotone, `${distinct} values, ${values.filter((v, i) => i % Math.ceil(values.length / 12) === 0).join(' ')}`);
-  check('a: the bar is not full before the scene is ready', Math.max(...values.slice(0, -1)) < 100, `max before ready ${Math.max(...values.slice(0, -1))}`);
+  // the cover finishes the moment the scene is entered (playable), so "ready" is when a scene is current
+  const noScene = samples.filter((s) => !s.scene).map((s) => s.value);
+  check('a: the bar is not full before there is a scene to play', noScene.length > 3 && Math.max(...noScene) < 100, `${noScene.length} samples, max ${Math.max(...noScene)}`);
   await sleep(700);
   const after = await cover(page);
   check('a: the cover goes away when the game is ready', after.gone, `gone ${after.gone}, ready after ${tReady} ms`);
