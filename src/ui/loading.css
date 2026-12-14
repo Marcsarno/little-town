@@ -25,7 +25,8 @@
   opacity: 1;
   transition: opacity 0.38s ease;
 }
-#loading.fade { opacity: 0; pointer-events: none; }
+#loading.fade, #loading.done { pointer-events: none; }
+#loading.fade { opacity: 0; }
 #loading.gone { display: none; }
 /* a place being entered: the cover comes up softly */
 #loading.showing:not(.first) { animation: loading-in 0.22s ease both; }

@@ -21,6 +21,7 @@ const dist = opt('--dist', null);
 const out = opt('--out', '/tmp/claude-0/s/015063221998/scratchpad/sound');
 const only = opt('--only', 'scenes,voices,pictures').split(',');   // scenes | voices (includes the numbers) | pictures
 const run = (k) => only.includes(k);
+const onlyPlace = opt('--place', null);   // rerun a single ?place= check
 fs.mkdirSync(out, { recursive: true });
 
 const results = [];
@@ -190,7 +191,7 @@ if (run('scenes')) {
 }
 
 // ------------------------------------------------------------------ 1b. each ?place= on its own
-for (const [place, tune, bpm] of !run('scenes') ? [] : [['town', 'town', 104], ['school', 'school', 92], ['tennis', 'tennis', 100], ['dojo', 'dojo', 70], ['squishy_shop', 'squishy_shop', 100]]) {
+for (const [place, tune, bpm] of !run('scenes') ? [] : [['town', 'town', 104], ['school', 'school', 92], ['tennis', 'tennis', 100], ['dojo', 'dojo', 70], ['squishy_shop', 'squishy_shop', 100]].filter(([p]) => !onlyPlace || p === onlyPlace)) {
   const { page } = await openFlowGame(browser, srv.url, { query: `place=${place}&nosave=1&scale=2` });
   await page.mouse.click(195, 420);
   const t = await waitScene(page, 'title');

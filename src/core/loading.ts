@@ -13,7 +13,6 @@
 export type LoadKind = 'start' | 'place';
 
 const SHOW_AFTER = 250;      // ms before a place switch shows the cover
-const MIN_SHOWN = 500;       // ms the cover stays once it showed (no flicker)
 const FADE_MS = 380;
 const DEFAULT_STALL = 12000; // ms without a byte before "Try again" appears
 /** Share of the bar that bytes can fill; the rest is for building the scene (it jumps to 100 % at the end). */
@@ -114,7 +113,7 @@ function present() {
   if (!c || !run) return;
   run.shown = true;
   run.shownAt = performance.now();
-  c.classList.remove('gone', 'fade');
+  c.classList.remove('gone', 'fade', 'done');
   c.classList.add('showing');
 }
 
@@ -210,7 +209,7 @@ export const loading = {
     if (kind === 'start') {
       // the cover is already up (index.html)
       const c = cover();
-      c?.classList.remove('gone', 'fade');
+      c?.classList.remove('gone', 'fade', 'done');
       c?.classList.add('showing');
       run.shown = true;
       run.shownAt = performance.now();
@@ -219,27 +218,32 @@ export const loading = {
     }
   },
 
-  /** The scene is ready: finish the bar and fade the cover out. */
+  /**
+   * The scene is playable (it has been entered): finish the bar and take the cover away at once. It stops
+   * taking taps this very moment (class `done`) and fades out, so nothing under it (the car picker, the
+   * buttons of a place) is ever behind it while she can use it.
+   */
   finish(): Promise<void> {
     const r = run;
     if (!r || r.done) return Promise.resolve();
     window.clearTimeout(r.showTimer);
     r.done = true;
-    const wait = r.shown ? Math.max(0, MIN_SHOWN - (performance.now() - r.shownAt)) : 0;
     r.value = 1;
-    paint(1);
-    return new Promise((resolve) => {
-      window.setTimeout(() => {
-        if (run === r) {
-          run = null;
-          stopWatchdog();
-          if (r.shown) hide();
-          // whatever waited for "after the first frame" may start now
-          releaseLater(true);
-        }
-        resolve();
-      }, wait);
-    });
+    run = null;
+    stopWatchdog();
+    if (r.shown) {
+      paint(1);
+      cover()?.classList.add('done');
+      hide();
+    }
+    // whatever waited for "after the first frame" may start now
+    releaseLater(true);
+    return Promise.resolve();
+  },
+
+  /** True while the cover is up for the screen being loaded (it was shown and the scene is not playable yet). */
+  get covering() {
+    return !!run && run.shown && !run.done;
   },
 
   /** Loading went wrong for good (not a missing model): say so with a "Try again" that reloads. */
@@ -252,7 +256,7 @@ export const loading = {
     }
     stopWatchdog();
     const c = cover();
-    c?.classList.remove('gone', 'fade');
+    c?.classList.remove('gone', 'fade', 'done');
     c?.classList.add('showing');
     showRetry(true, 'Oops, Little Town did not start');
     const b = el('.loading-retry');

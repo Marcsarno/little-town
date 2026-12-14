@@ -12,6 +12,9 @@
 // e: a model request that never answers: the same, after the stall time (?stall=2 here)
 // g: models sent compressed (gzip, Content-Length is the compressed size): the bar still moves and the game loads
 // h: the game's own script never arrives (the page's JS is blocked): after 30 s the cover offers "Try again" (a reload) instead of hanging
+// i: after every transition (home -> town -> school -> town -> home) the loading cover must not be over the screen
+//    once the new scene is the current one: nothing of #loading sits at the centre of the screen or over any button
+//    (also with a slow CPU, where a scene's fade-in takes a second or more)
 // f: downloaded bytes before the first playable frame and until 3 s after it stay under the budget (only for a build
 //    that went through tools/optimize-models.mjs)
 // --shots saves pictures of the cover (about 40 %, a place, the Try again state).
@@ -25,7 +28,7 @@ const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const dist = path.resolve(opt('--dist', path.join(ROOT, 'dist')));
 const shots = opt('--shots', null);
-const only = opt('--only', 'a,b,c,d,e,f,g,h').split(',');
+const only = opt('--only', 'a,b,c,d,e,f,g,h,i').split(',');
 const mbps = Number(opt('--mbps', 24));
 if (shots) fs.mkdirSync(shots, { recursive: true });
 const optimized = fs.existsSync(path.join(dist, 'models', 'optimized.json'));
@@ -239,6 +242,64 @@ if (only.includes('c')) {
   const c0 = await page.waitForFunction(() => /school/i.test(document.querySelector('#loading .loading-note')?.textContent ?? '') && document.querySelector('#loading .loading-note').textContent, null, { timeout: 60000 }).then((h) => h.jsonValue()).catch(() => 'no school line');
   await ready(page);
   check('c: ?place=school starts with the cover and its own line', /school/i.test(c0), c0);
+  await page.close();
+}
+
+// ---------------------------------------------------------------- i
+if (only.includes('i')) {
+  // pretend to be a real browser (not automated), so the cover takes its real way out: a fade, not an instant removal
+  const { page } = await open('nosave=1', { width: 390, height: 844 }, (p) => p.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })));
+  await ready(page);
+  check('i: (set-up) the page does not look automated, so the cover leaves by fading', (await page.evaluate(() => navigator.webdriver)) === false);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });   // a slow phone: a scene's fade-in takes a good while
+  await page.evaluate(() => __lt.press('play'));
+  await sleep(500);
+  await page.evaluate(() => {
+    window.__cov = [];
+    setInterval(() => {
+      const c = document.getElementById('loading');
+      const cs = getComputedStyle(c);
+      const hit = (x, y) => !!document.elementFromPoint(x, y)?.closest('#loading');
+      const buttons = [...document.querySelectorAll('button, .btn, [role=button]')].filter((b) => !b.closest('#loading') && b.getClientRects().length);
+      const covered = buttons.filter((b) => {
+        const r = b.getBoundingClientRect();
+        const st = getComputedStyle(b);
+        if (r.width < 2 || r.height < 2 || st.visibility === 'hidden' || Number(st.opacity) < 0.05) return false;
+        const x = r.x + r.width / 2, y = r.y + r.height / 2;
+        return x >= 0 && y >= 0 && x < innerWidth && y < innerHeight && hit(x, y);
+      }).map((b) => b.className || b.id || b.textContent.trim().slice(0, 12));
+      window.__cov.push({
+        scene: __lt.state().scene,
+        switching: __lt.state().switching,
+        up: cs.display !== 'none' && Number(cs.opacity) > 0.05,
+        centre: hit(innerWidth / 2, innerHeight / 2),
+        covered,
+      });
+    }, 20);
+  });
+  const hop = async (label, start, target) => {
+    await page.evaluate(() => { window.__cov.length = 0; });
+    await page.evaluate(start);
+    for (let i = 0; i < 900; i++) {   // up to 90 s
+      const st = await page.evaluate(() => __lt.state());
+      if (st.scene === target && !st.switching) break;
+      await sleep(100);
+    }
+    await sleep(900);   // the fade out takes 0.4 s
+    const cov = await page.evaluate(() => window.__cov);
+    const inScene = cov.filter((c) => c.scene === target);
+    const bad = inScene.filter((c) => c.centre || c.covered.length);
+    check(`i: ${label}: once the ${target} is the current scene, nothing of the loading cover is over the centre or any button`,
+      inScene.length > 3 && bad.length === 0, `${inScene.length} samples in the ${target}, ${bad.length} covered${bad[0] ? `, e.g. ${JSON.stringify(bad[0])}` : ''}`);
+    const last = cov[cov.length - 1];
+    check(`i: ${label}: a moment later the cover is not displayed at all`, !!last && !last.up, JSON.stringify(last));
+  };
+  await hop('home -> town', () => { window.__went = __lt.goOut('garage_door', true); }, 'town');
+  await hop('town -> school', () => { __lt.leavePlace({ stars: 0, next: 'school' }); }, 'school');
+  await hop('school -> town', () => { __lt.leavePlace({ stars: 0 }); }, 'town');
+  await hop('town -> home', () => { __lt.leavePlace({ stars: 0, next: 'home' }); }, 'home');
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   await page.close();
 }
 

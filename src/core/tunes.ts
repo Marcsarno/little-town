@@ -127,12 +127,12 @@ const JINGLE_BELLS = C(
   'E4:1 E4:1 E4:2 E4:1 E4:1 E4:2 E4:1 G4:1 C4:1.5 D4:.5 E4:4',
   'F4:1 F4:1 F4:1.5 F4:.5 F4:1 E4:1 E4:1 E4:1 G4:1 G4:1 F4:1 D4:1 C4:4');
 const JINGLE_CHORDS = ['C', 'C', 'C', 'C', 'F', 'C', 'G7', 'G7', 'C', 'C', 'C', 'C', 'F', 'C', 'G7', 'C'];
+const DECK_A = 'G4:1.5 F4:.5 E4:1 D4:1 C4:1 D4:1 E4:1 C4:1 D4:.5 E4:.5 F4:.5 D4:.5 E4:1.5 D4:.5 C4:1 B3:1 C4:2';
 const DECK = C(
-  'G4:1.5 F4:.5 E4:1 C4:1 D4:1 E4:1 F4:1 D4:1',
-  'E4:1.5 F4:.5 G4:1 E4:1 F4:1.5 G4:.5 A4:1 F4:1',
-  'G4:1.5 F4:.5 E4:1 C4:1 D4:1 E4:1 F4:1 D4:1',
-  'G4:1 E4:1 D4:1 D4:1 C4:4');
-const DECK_CHORDS = ['C', 'G7', 'C', 'F', 'C', 'G7', 'G7', 'C'];
+  DECK_A, DECK_A,
+  'D4:1.5 E4:.5 F4:1 D4:1 E4:1.5 F4:.5 G4:1 D4:1 E4:.5 F#4:.5 G4:1 A4:.5 B4:.5 C5:1 B4:1 A4:1 G4:2',
+  'G4:1.5 F4:.5 E4:1 D4:1 C4:1 D4:1 E4:1 C4:1 A4:.5 A4:.5 A4:.5 A4:.5 G4:1.5 F4:.5 E4:1 D4:1 C4:2');
+const DECK_CHORDS = ['C', 'C', 'G7/C', 'G7/C', 'C', 'C', 'G7/C', 'G7/C', 'G7', 'C', 'G/D', 'G', 'C', 'C', 'F/C', 'G7/C'];
 // 3/4, key of G: seven bars, then an ending bar (or a lead-in bar for the second time round)
 const WISH = C(
   'G4:1 G4:.5 A4:.5 G4:.5 F#4:.5 E4:1 E4:1 E4:1',
@@ -143,11 +143,12 @@ const WISH_CHORDS = ['G', 'C', 'D', 'D', 'G', 'Em', 'D', 'G'];
 // 6/8 written in dotted-quarter beats (a quarter note is .667, an eighth .333)
 const SILENT = C(
   'G4:1 A4:.333 G4:.667 E4:2 G4:1 A4:.333 G4:.667 E4:2',
-  'D5:1 D5:.333 B4:.667 C5:2 A4:1 A4:.333 C5:.667 C5:1 B4:.333 A4:.667',
-  'G4:1 A4:.333 G4:.667 E4:2 A4:1 A4:.333 C5:.667 C5:1 B4:.333 A4:.667',
-  'G4:1 A4:.333 G4:.667 E4:2 D5:1 D5:.333 F5:.667 D5:1 B4:.333 G4:.667',
-  'C5:2 G4:1 E4:.333 G4:.667 F4:1 D4:1 C4:2');
-const SILENT_CHORDS = ['C', 'C', 'C', 'C', 'G7', 'C', 'F', 'C', 'C', 'C', 'F', 'C', 'C', 'C', 'G7', 'G7', 'C', 'C', 'G7', 'C'];
+  'D5:1.333 D5:.667 B4:2 C5:1.333 C5:.667 G4:2',
+  'A4:1.333 A4:.667 C5:1 B4:.333 A4:.667 G4:1 A4:.333 G4:.667 E4:2',
+  'A4:1.333 A4:.667 C5:1 B4:.333 A4:.667 G4:1 A4:.333 G4:.667 E4:2',
+  'D5:1.333 D5:.667 F5:1 D5:.333 B4:.667 C5:2 E5:2',
+  'C5:.667 G4:.667 E4:.667 G4:1 F4:.333 D4:.667 C4:2 r:2');
+const SILENT_CHORDS = ['C', 'C', 'C', 'C', 'G7', 'G7', 'C', 'C', 'F', 'F', 'C', 'C', 'F', 'F', 'C', 'C', 'G7', 'G7', 'C', 'C', 'C', 'G7', 'C', 'C'];
 
 // ------------------------------------------------------------------ title and home: music box and pad
 function title(loop: number): Built {
@@ -171,7 +172,7 @@ function title(loop: number): Built {
 function home(loop: number): Built {
   const k = loop % 6;
   if (k === 1) return carolLoop(JINGLE_BELLS, JINGLE_CHORDS, 76, 4, 0, 16);
-  if (k === 3) return carolLoop(DECK, DECK_CHORDS, 76, 4, 0, 16, true);
+  if (k === 3) return carolLoop(DECK, DECK_CHORDS, 76, 4, 0, 16);
   if (k === 5) return wishLoop();
   const sc = new Score(76, 4, 16);
   const A = 'G4:1 C5:1 E5:1.5 D5:.5 A4:1 C5:1 F5:2 E5:1 G5:1 E5:1 C5:1 D5:3 r:1';
@@ -201,7 +202,7 @@ function carolLoop(melody: string, chords: string[], bpm: number, bpb: number, t
   if (twice) sc.line(8 * bpb, melody, 'celesta', 0.5, { tr: shift });
   const full = twice ? [...chords, ...chords] : chords;
   padLayer(sc, full, tr, 0.5, 2);
-  full.forEach((cn, bar) => { if (bar % 2 === 0) sc.note(bar * bpb, 'bass', bassOf(chord(cn, tr)), 3, 0.3); });
+  eachChord(sc, full, tr, (c, b, _len, bar) => { if (bar % 2 === 0) sc.note(b, 'bass', bassOf(c), 3, 0.3); });
   return sc.finish();
 }
 
@@ -224,14 +225,10 @@ function homeNight(loop: number): Built {
     sc.line(0, SILENT, 'box', 0.7, { tr: 12 });
     padLayer(sc, SILENT_CHORDS, 0, 0.5, 2);
     SILENT_CHORDS.forEach((cn, bar) => { if (bar % 2 === 0) sc.note(bar * 2, 'bass', bassOf(chord(cn)), 3.5, 0.28); });
-    const tail = ['C', 'Am', 'F', 'C'];
-    tail.forEach((cn, k) => {
-      const vo = voicing(chord(cn), 64);
-      const bar = 20 + k;
-      sc.note(bar * 2, 'pad', vo[0], 2.2, 0.45);
-      sc.note(bar * 2, 'pad', vo[2], 2.2, 0.45);
-      [0, 1, 2].forEach((ix, j) => sc.note(bar * 2 + (j * 2) / 3, 'celesta', vo[ix] + 12, 0.5, 0.22));
-    });
+    // a few soft celesta notes over the two held bars at the end
+    const hi = voicing(chord('C'), 64);
+    hi.forEach((m, j) => sc.note(44 + j * 0.667, 'celesta', m + 12, 0.8, 0.22));
+    sc.note(46.667, 'celesta', hi[0] + 24, 1.2, 0.18);
   } else {
     // the lullaby: rocking arpeggios over C Am F G, a pentatonic tune on top
     const chords = ['C', 'Am', 'F', 'G', 'C', 'Am', 'F', 'G', 'Am', 'F', 'C', 'G', 'F', 'C', 'G', 'C', 'C', 'Am', 'F', 'G', 'C', 'F', 'G', 'C'];

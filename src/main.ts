@@ -21,7 +21,23 @@ const container = document.getElementById('game')!;
 const stage = new Stage(container);
 const input = new Input(stage);
 const hud = new Hud(container);
-const manager = new SceneManager((k) => hud.setFade(k));
+/** While the loading cover hid the switch, the scene fades in from the cover, not from black (see `coverOffWhenEntered`). */
+let fadeUnderCover = false;
+const manager = new SceneManager((k) => hud.setFade(fadeUnderCover ? 0 : k));
+/**
+ * The loading cover goes the moment the scene is playable: right when the manager enters it, not after its
+ * fade-in (which is game time and can take seconds on a slow phone, with the car picker or a place's buttons
+ * already there and tappable behind the cover). The scene's own fade is skipped when the cover covered the switch.
+ */
+function coverOffWhenEntered(scene: GameScene) {
+  const enter = scene.enter.bind(scene);
+  scene.enter = () => {
+    enter();
+    fadeUnderCover = loading.covering;
+    if (fadeUnderCover) hud.setFade(0);
+    void loading.finish();
+  };
+}
 /**
  * She has left a place (its own dispose() ran): give back what it put on the graphics card, and forget the
  * models that only it used. The home stays as it is (she is back there all the time); what the new scene
@@ -38,10 +54,13 @@ async function switchTo(next: Parameters<SceneManager['go']>[0]) {
   if (manager.busy) return;   // the manager ignores a second switch while one is running
   loading.begin('place', next.id);
   const old = manager.current;
+  coverOffWhenEntered(next);
   try {
     await manager.go(next);
+    fadeUnderCover = false;
     if (old && old !== next && manager.current === next && old.id !== 'home') leftPlace(old, next);
   } catch (e) {
+    fadeUnderCover = false;
     loading.fail(String((e as Error)?.message ?? e));
     throw e;
   }
@@ -89,7 +108,8 @@ const router = new Router(ctx, container);
 
 // the first screen: the loading cover (index.html) is already up; it fades out when the scene is ready
 loading.begin('start', params.place ?? 'home');
-const ready = router.first().then((s) => manager.go(s)).then(() => {
+const ready = router.first().then((s) => { coverOffWhenEntered(s); return manager.go(s); }).then(() => {
+  fadeUnderCover = false;
   hud.ready();
   draw();
   void loading.finish();
