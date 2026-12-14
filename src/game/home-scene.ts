@@ -11,13 +11,14 @@ import { params } from '../core/params';
 import { seeded } from '../core/rng';
 import { nextDay, save, writeSave } from '../core/save';
 import type { Stage } from '../core/stage';
-import type { Hud } from '../ui/hud';
+import type { ActionLook, Hud } from '../ui/hud';
 import { PLACE_ICON, type HomeDoor, type Router } from './router';
 import { Actor } from './actor';
 import { Baxter } from './baxter';
 import { makeArianna, makeBaxter, makeGumdrop } from './cast';
 import { World } from './collision';
 import { elfSpotForDay, squishySpotsForDay } from './day-plan';
+import { Family } from './family';
 import { FollowCamera } from './follow-camera';
 import { Fx } from './fx';
 import { buildGreyboxHouse } from './greybox-house';
@@ -69,6 +70,10 @@ export class HomeScene implements GameScene {
   private leaving = false;
   stations!: StationSystem;
   occluders!: Occluders;
+  /** Mom, Dad, Lilah (and the grandparents on a visit day): loaded in the background, null on the grey-box house. */
+  family: Family | null = null;
+  /** What the second button (bottom right) is for: a station, or a family member's thing to do. */
+  private secondIs: 'station' | 'family' | null = null;
 
   private router: Router | null;
   private arriveAt: HomeDoor | null;
@@ -123,6 +128,14 @@ export class HomeScene implements GameScene {
       follow: this.follow, hud: this.ctx.hud, input: this.ctx.input, stage: this.ctx.stage, poke: (o) => this.wobbler.poke(o, 0.6),
     });
 
+    if (!this.usingGreybox) {
+      // the family: the home starts as before; they pop in when their models are ready
+      this.family = new Family({
+        scene: this.scene, world: this.world, data: this.data, player: this.player, stage: this.ctx.stage,
+        camera: () => this.camera, burst: (at, color, n) => this.fx.burst(at, color, n),
+      });
+      void this.family.start();
+    }
     if (params.debug) this.scene.add(buildDebugOverlay(this.data));
     if (params.top) this.topRect = bounds;
     this.setUpDay();
@@ -201,9 +214,12 @@ export class HomeScene implements GameScene {
     this.ctx.hud.on('found', () => this.findElf());
     this.ctx.hud.on('goodnight', () => void this.goodNight());
     this.ctx.hud.on('station', () => {
+      if (this.leaving || this.family?.busy) return;
+      if (this.secondIs === 'family') { this.family?.act(); return; }
       const st = this.stations.nearStation(this.player.pos);
-      if (st && !this.leaving) void this.stations.start(st.id);
+      if (st) void this.stations.start(st.id);
     });
+    this.ctx.hud.on('family', () => { if (!this.leaving && !this.stations.busy) this.family?.act(); });
     this.ctx.hud.on('back', () => this.stations.back());
     this.ctx.hud.on('out', () => { if (this.doorNear) void this.goOut(this.doorNear); });
     this.frameCamera();
@@ -333,7 +349,7 @@ export class HomeScene implements GameScene {
 
   // ------------------------------------------------------------------ taps
   private tap(x: number, y: number) {
-    if (this.leaving) return;
+    if (this.leaving || this.family?.busy) return;
     const st = this.ctx.stage;
     this.ray.setFromCamera(new THREE.Vector2((x / st.width) * 2 - 1, -(y / st.height) * 2 + 1), this.camera);
     const targets: THREE.Object3D[] = [this.elf.object, this.baxter.actor.object, this.house, ...this.squishies.map((s) => s.object)];
@@ -382,23 +398,37 @@ export class HomeScene implements GameScene {
     this.fx.update(dt);
 
     this.stations.update(dt);
+    this.family?.update(dt, this.stations.busy || this.leaving || this.ctx.hud.titleOpen);
 
     // the context button(s): when a station shares the spot with another action (Gumdrop in the
-    // toy box, bedtime by the bed) both show, so neither can block the other
+    // toy box, bedtime by the bed) both show, so neither can block the other. A family member's
+    // thing to do (Hug, High five, Play) never takes a button from those: it uses a free one, and
+    // when two are already showing it waits (docs/PORTRAIT.md: two buttons at most)
     const hud = this.ctx.hud;
     const station = this.stations.nearStation(this.player.pos);
-    let other = false;
-    if (this.leaving || this.stations.busy) hud.setAction(null);
-    else if (!this.found && this.elfDistance() < FIND_RADIUS) { hud.setAction('found'); other = true; }
-    else if ((this.found || save.outingDoneToday) && this.nearBed()) { hud.setAction('goodnight'); other = true; }
+    const fv = this.family && !this.leaving && !this.stations.busy ? this.family.near() : null;
+    const famLook: ActionLook | null = fv ? { icon: fv.icon, label: fv.label, kind: 'family' } : null;
+    const stLook = station ? this.stations.look(station) : null;
+    let second: ActionLook | null = null;
+    this.secondIs = null;
+    const beside = () => {
+      second = stLook ?? famLook;
+      this.secondIs = stLook ? 'station' : famLook ? 'family' : null;
+    };
+    if (this.leaving || this.stations.busy || this.family?.busy) hud.setAction(null);
+    else if (!this.found && this.elfDistance() < FIND_RADIUS) { hud.setAction('found'); beside(); }
+    else if ((this.found || save.outingDoneToday) && this.nearBed()) { hud.setAction('goodnight'); beside(); }
     else if ((this.doorNear = this.nearDoor())) {
       const drive = this.doorNear === 'garage_door';
       hud.setAction('out', { icon: drive ? '🚗' : '🚪', label: drive ? 'Drive out' : 'Go out', kind: 'out' });
-      other = true;
-    } else if (station) {
-      hud.setAction('station', this.stations.look(station));
-    } else hud.setAction(null);
-    hud.setStation2(other && station ? this.stations.look(station) : null);
+      beside();
+    } else if (stLook) {
+      // the station keeps the bottom-right place whether or not someone is next to it
+      if (famLook) { hud.setAction('family', famLook); second = stLook; this.secondIs = 'station'; }
+      else hud.setAction('station', stLook);
+    } else if (famLook) hud.setAction('family', famLook);
+    else hud.setAction(null);
+    hud.setStation2(second);
 
     this.frameCamera();
     this.follow.update(dt, this.player.pos);
@@ -421,6 +451,7 @@ export class HomeScene implements GameScene {
   }
 
   dispose() {
+    this.family?.dispose();
     this.fx.dispose();
     for (const s of this.squishies) s.dispose();
     for (const st of this.stations.list) st.root.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
@@ -514,7 +545,7 @@ export class HomeScene implements GameScene {
       baxter: { x: r3(b.x), z: r3(b.z), clip: this.baxter.actor.current },
       camera: { x: r3(c.x), y: r3(c.y), z: r3(c.z) },
       action: this.ctx.hud.currentAction,
-      action2: this.ctx.hud.secondAction,
+      action2: this.secondIs === 'family' ? 'family' : this.ctx.hud.secondAction,
       stations: this.stations.snapshot(),
       outing: this.outing ? { ...this.outing, done: save.visitedToday.includes(this.outing.id) } : null,
       evening: save.outingDoneToday,

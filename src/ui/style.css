@@ -461,3 +461,41 @@ html, body {
   text-shadow: 0 2px 0 rgba(20, 90, 120, 0.45);
 }
 .card li.outing { border-top: calc(var(--u) * 0.3) dotted #f5c79a; margin-top: calc(var(--u) * 0.5); padding-top: calc(var(--u) * 0.9); }
+
+/* ---- the family's speech bubbles (src/game/family.ts): one short warm line over a person's head,
+   placed in column px by the game; never taps (pointer-events none); text 20 px or bigger */
+.fam-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  pointer-events: none;
+  white-space: nowrap;
+  box-sizing: border-box;
+  padding: 8px 15px 9px;
+  border-radius: 20px;
+  background: #fffdf4;
+  color: var(--ink);
+  font: 800 max(20px, calc(var(--u) * 2.6)) / 1.1 var(--font);
+  box-shadow: 0 3px 0 rgba(74, 47, 60, 0.16), 0 8px 16px rgba(74, 47, 60, 0.18);
+  --tail: 50%;
+}
+.fam-bubble[hidden] { display: none; }
+.fam-bubble::after {
+  content: '';
+  position: absolute;
+  left: var(--tail);
+  bottom: -8px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  background: #fffdf4;
+  border-radius: 3px;
+  transform: rotate(45deg);
+  z-index: -1;
+}
+/* beside the head (no room above it): the tail points at the head sideways */
+.fam-bubble.side::after { display: none; }
+.fam-bubble.in { animation: fam-pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.fam-bubble.out { opacity: 0; transition: opacity 0.25s; }
+@keyframes fam-pop { from { opacity: 0; scale: 0.5; } to { opacity: 1; scale: 1; } }

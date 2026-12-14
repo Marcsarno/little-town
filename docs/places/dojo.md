@@ -112,6 +112,9 @@ cheering; the coach ties the new belt (her belt and the top-band badge turn yell
 `knot`), confetti, a hug with Mom, card "Yellow belt!", +3 stars. Then stripes start again
 toward orange and on through the belts.
 
+Arianna wears `arianna_gi` (its `belt` material is recoloured, `stripe_1..4` shown); without
+that model she trains in her everyday `arianna` and the belt shows only in the top band.
+
 Save slice `dojo`: classes, stripes, belt, bestStreak, graduations, stars. Test hook
 `window.__dojo` (state, boxes, tap, swipe, skipStep, fastForward, setProgress).
 

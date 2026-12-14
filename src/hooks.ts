@@ -3,6 +3,7 @@
 import type { Input } from './core/input';
 import { modelStatus } from './core/models';
 import type { Stage } from './core/stage';
+import type { FamilyId } from './game/family-data';
 import { HomeScene } from './game/home-scene';
 import type { SceneManager } from './game/scene-manager';
 import type { HomeDoor, Router } from './game/router';
@@ -120,6 +121,10 @@ export function installHooks(d: Deps) {
     stationTarget: () => home().stations.targetOnScreen(),
     /** Today's little jobs. */
     jobs: () => home().stations.snapshot(),
+    /** The family at home: each person's id, room, place, state, clip, whether loaded, on-screen box and bubble. */
+    family: () => home().family?.describe() ?? [],
+    /** Do the together-action (Hug, High five, Play) with one of them now; false if it cannot start. */
+    familyDo: (id: string) => home().family?.act(id as FamilyId, true) ?? false,
     /** Measured heights of the characters (bounding box, current pose). */
     heights() {
       const h = home();

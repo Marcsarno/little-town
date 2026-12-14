@@ -1,0 +1,800 @@
+// The family lives in the house: Mom stirs at the counter, Dad reads in the armchair, Lilah plays in the
+// playroom, and on visit days Djadju and Babcia chat in the living room. They say hello when Arianna comes
+// near (one wave and one short line, then a rest), and each has one warm thing to do together through the
+// home's action button: Mom, Djadju and Babcia a hug, Dad a high five, Lilah a game of clapping.
+//
+// Rules this file keeps (the brief, Dec 14, 2026):
+//  - never in her way: nobody has a collider; they stand off her paths (family-data.ts SPOTS);
+//  - never block the first frame: HomeScene starts as before and calls start(); people pop in with a soft
+//    scale-in when their model and clips are ready (the grandparents only load on a visit day);
+//  - a person whose model is missing is simply not there (no placeholder stand-in, no button);
+//  - her control comes back when the together-action ends, and always within a few seconds (failsafe).
+import * as THREE from 'three';
+import { audio } from '../core/audio';
+import { save } from '../core/save';
+import type { Stage } from '../core/stage';
+import { angleDelta, damp } from '../core/tween';
+import type { Actor } from './actor';
+import { makeFamily } from './cast';
+import { addPackClips, packEvent, packFit } from './clip-pack';
+import type { World } from './collision';
+import { ACTIONS, DAD_STEP_OUT, FAMILY_HEIGHT, FAMILY_IDS, FAMILY_NAME, GREET_COOLDOWN, LINES, NOTICE, REACH, SPOTS, visitDay, type FamilyId, type Spot } from './family-data';
+import { roomAt, type HouseData } from './house-data';
+import type { Player } from './player';
+
+type Seq = Generator<void, void, void>;
+
+/** What each person's own clips are, besides the ten contract ones in their model. */
+const PACK: Record<FamilyId, string[]> = {
+  mom: ['stir', 'hug'],
+  dad: ['read_sit', 'hand_up', 'high_five'],
+  lilah: ['clap', 'jump', 'hand_up'],
+  djadju: ['talk', 'nod', 'hug'],
+  babcia: ['talk', 'nod', 'hug'],
+};
+/** The clips Arianna needs for the things to do together. */
+const HER_PACK = ['hug', 'high_five', 'clap'];
+
+/** A failsafe: no together-action takes her control for longer than this (seconds). */
+const MAX_RUN = 8;
+const LILAH_SPEED = 0.33;   // m/s (her short legs' walk clip runs at 1.6x at this speed)
+
+interface Bubble { el: HTMLDivElement; t: number; text: string; w: number; h: number }
+
+interface Member {
+  id: FamilyId;
+  actor: Actor | null;
+  /** Where the person lives (Lilah: the first of her stops). */
+  home: Spot;
+  appear: number;
+  state: 'base' | 'greet' | 'act';
+  /** The clip the routine wants while she is not doing a one-shot. */
+  want: string;
+  timer: number;
+  cooldown: number;
+  line: number;
+  /** Greeting: seconds into it. */
+  g: number;
+  greeted: boolean;
+  /** Target of the floor height (a seat), eased. */
+  y: number;
+  /** Mom's and Dad's things in their hands. */
+  props: THREE.Object3D[];
+  bubble: Bubble | null;
+  /** Lilah's stops: where she is going and what she does there. */
+  stop: number;
+  phase: 'walk' | 'do' | 'rise';
+  /** The grandparents' nod timer. */
+  nod: number;
+  /** The together-action's clip, when this model can play it. */
+  can: boolean;
+  /** Dad stepping back to his chair after the high five. */
+  glide: { x: number; z: number; t: number } | null;
+}
+
+export interface FamilyView { id: FamilyId; icon: string; label: string }
+
+export interface FamilyDeps {
+  scene: THREE.Scene;
+  world: World;
+  data: HouseData;
+  player: Player;
+  stage: Stage;
+  camera: () => THREE.Camera;
+  /** Hug and high-five effects use the home's spark burst. */
+  burst: (at: THREE.Vector3, color: number, n: number) => void;
+}
+
+const mat = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.65 });
+
+/** The things in their hands: a bowl and a spoon for Mom, a book for Dad (sized for the person). */
+function makeBowl(k: number) {
+  const g = new THREE.Group();
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.09, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0xff9ec4));
+  (b.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+  const batter = new THREE.Mesh(new THREE.CircleGeometry(0.08, 18), mat(0xffe6a8));
+  batter.rotation.x = -Math.PI / 2;
+  batter.position.y = -0.012;
+  g.add(b, batter);
+  g.position.set(0, -0.02, 0.06);
+  g.scale.setScalar(k);
+  g.traverse((o) => ((o as THREE.Mesh).isMesh ? ((o as THREE.Mesh).castShadow = true) : 0));
+  return g;
+}
+function makeSpoon(k: number) {
+  const g = new THREE.Group();
+  const s = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.13, 8), mat(0xf2e6d0));
+  s.position.y = -0.045;
+  const t = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), mat(0xf2e6d0));
+  t.position.y = -0.11;
+  g.add(s, t);
+  g.scale.setScalar(k);
+  return g;
+}
+function makeBook(k: number) {
+  const g = new THREE.Group();
+  const a = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.012, 0.22), mat(0x6fa8dc));
+  a.position.set(0.085, 0, 0);
+  const b = a.clone();
+  b.position.x = -0.085;
+  g.add(a, b);
+  g.rotation.x = -1.2;
+  g.position.set(0.09, 0.02, 0.05);
+  g.scale.setScalar(k);
+  return g;
+}
+
+let heartTex: THREE.CanvasTexture | null = null;
+function heartTexture() {
+  if (heartTex) return heartTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#ff5f8f';
+  g.beginPath();
+  g.moveTo(32, 56);
+  g.bezierCurveTo(4, 36, 6, 8, 24, 10);
+  g.bezierCurveTo(30, 11, 32, 16, 32, 18);
+  g.bezierCurveTo(32, 16, 34, 11, 40, 10);
+  g.bezierCurveTo(58, 8, 60, 36, 32, 56);
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.55)';
+  g.beginPath();
+  g.ellipse(21, 22, 6, 4, -0.6, 0, Math.PI * 2);
+  g.fill();
+  heartTex = new THREE.CanvasTexture(c);
+  heartTex.colorSpace = THREE.SRGBColorSpace;
+  return heartTex;
+}
+
+interface Heart { s: THREE.Sprite; v: THREE.Vector3; age: number; life: number }
+
+export class Family {
+  readonly members: Member[] = [];
+  private run: { m: Member; gen: Seq; t: number; label: string } | null = null;
+  private dt = 1 / 60;
+  private disposed = false;
+  private hearts: Heart[] = [];
+  private heartMat: THREE.SpriteMaterial | null = null;
+  private chat = { speaker: 'djadju' as FamilyId, t: 5 };
+  private v = new THREE.Vector3();
+  /** True once the grandparents were asked for (visit day). */
+  readonly visiting: boolean;
+  /** Lets a test shorten or lengthen the hug and high-five distances (metres added to the fitted gap). */
+  gapTweak = 0;
+
+  constructor(private d: FamilyDeps) {
+    this.visiting = visitDay(save.day);
+    for (const id of FAMILY_IDS) {
+      if ((id === 'djadju' || id === 'babcia') && !this.visiting) continue;
+      const home: Spot = id === 'lilah' ? SPOTS.lilah[0] : (SPOTS[id] as Spot);
+      this.members.push({
+        id, actor: null, home, appear: 0, state: 'base', want: 'idle', timer: 2 + Math.random() * 6, cooldown: 0, line: 0, g: 0, greeted: false,
+        y: 0, props: [], bubble: null, stop: 0, phase: 'do', nod: 2 + Math.random() * 2, can: false, glide: null,
+      });
+    }
+  }
+
+  // ------------------------------------------------------------------ loading (in the background)
+  /** Load everyone, one at a time (so no frame is blocked for long); resolves when all are there or failed. */
+  async start() {
+    const her = this.d.player.actor;
+    for (const m of this.members) {
+      if (this.disposed) return;
+      try {
+        await this.load(m);
+      } catch (e) {
+        console.warn(`[art] family: ${m.id} could not be set up`, e);
+      }
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    if (this.disposed) return;
+    await addPackClips(her, HER_PACK);
+    for (const m of this.members) if (m.actor) m.can = this.canAct(m);
+  }
+
+  private async load(m: Member) {
+    const actor = await makeFamily(m.id);
+    if (!actor || this.disposed) return;
+    const names = await addPackClips(actor, PACK[m.id]);
+    if (this.disposed) return;
+    const k = (actor.sidecar.height ?? FAMILY_HEIGHT[m.id]) / 1.2;
+    // things in their hands (the clips are made for them: stir holds a bowl and a spoon, read_sit a book)
+    const sock = (s: 'L' | 'R') => actor.model.getObjectByName('socket_hand_' + s);
+    if (m.id === 'mom' && names.includes('stir')) {
+      const bowl = makeBowl(k), spoon = makeSpoon(k);
+      sock('L')?.add(bowl);
+      sock('R')?.add(spoon);
+      m.props.push(bowl, spoon);
+    }
+    if (m.id === 'dad' && names.includes('read_sit')) {
+      const book = makeBook(k);
+      sock('L')?.add(book);
+      m.props.push(book);
+    }
+    m.actor = actor;
+    const h = m.home;
+    actor.object.position.set(h.x, 0, h.z);
+    actor.yaw = h.yaw;
+    actor.object.scale.setScalar(0.01);
+    actor.object.visible = true;
+    this.d.scene.add(actor.object);
+    m.bubble = this.makeBubble();
+    this.setBase(m);
+    actor.update(0);
+    m.can = this.canAct(m);
+  }
+
+  private canAct(m: Member) {
+    const a = m.actor, her = this.d.player.actor;
+    if (!a) return false;
+    if (m.id === 'lilah') return a.has('clap') && a.has('jump') && her.has('clap');
+    if (m.id === 'dad') return a.has('high_five') && a.has('read_sit') && her.has('high_five');
+    return a.has('hug') && her.has('hug');
+  }
+
+  // ------------------------------------------------------------------ bubbles and hearts
+  private makeBubble(): Bubble {
+    const el = document.createElement('div');
+    el.className = 'fam-bubble';
+    el.hidden = true;
+    const c = this.d.stage.container;
+    c.insertBefore(el, c.querySelector('.hud'));
+    return { el, t: 0, text: '', w: 0, h: 0 };
+  }
+
+  private say(m: Member, text: string, secs = 2.6) {
+    const b = m.bubble;
+    if (!b) return;
+    b.text = text;
+    b.t = secs;
+    b.el.textContent = text;
+    b.el.hidden = false;
+    b.w = b.el.offsetWidth;
+    b.h = b.el.offsetHeight;
+    b.el.classList.remove('in');
+    void b.el.offsetWidth;
+    b.el.classList.add('in');
+  }
+
+  private placeBubbles(dt: number) {
+    const st = this.d.stage, cam = this.d.camera(), play = st.playRect();
+    for (const m of this.members) {
+      const b = m.bubble;
+      if (!b || b.el.hidden) continue;
+      b.t -= dt;
+      if (b.t <= 0 || !m.actor) { b.el.hidden = true; continue; }
+      b.el.classList.toggle('out', b.t < 0.25);
+      const p = m.actor.object.position, h = (m.actor.sidecar.height ?? FAMILY_HEIGHT[m.id]) * (this.seated(m) ? 0.76 : 1);
+      this.v.set(p.x, p.y + h + 0.05, p.z).project(cam);
+      if (this.v.z > 1) { b.el.hidden = true; continue; }
+      const hx = ((this.v.x + 1) / 2) * st.width, hy = ((1 - this.v.y) / 2) * st.height;
+      let side = false;
+      let x = hx - b.w / 2, y = hy - b.h - 14;
+      if (y < play.y + 4) {
+        // no room above the head (a person far up the screen): beside the head instead, so it never covers the face
+        side = true;
+        y = Math.max(play.y + 4, hy - 4);
+        x = hx + 34;
+        if (x + b.w > st.width - 8) x = hx - 34 - b.w;
+      }
+      x = Math.max(8, Math.min(st.width - 8 - b.w, x));
+      y = Math.min(y, play.y + play.h - b.h - 4);
+      b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      b.el.style.setProperty('--tail', `${Math.max(14, Math.min(b.w - 14, hx - x)).toFixed(1)}px`);
+      b.el.classList.toggle('side', side);
+    }
+  }
+
+  /** A little burst of hearts rising from a point. */
+  private heartsAt(at: THREE.Vector3, n = 9) {
+    if (!this.heartMat) this.heartMat = new THREE.SpriteMaterial({ map: heartTexture(), transparent: true, depthWrite: false, toneMapped: false });
+    for (let i = 0; i < n; i++) {
+      const s = new THREE.Sprite(this.heartMat.clone());
+      s.position.copy(at).add(new THREE.Vector3((Math.random() - 0.5) * 0.3, (Math.random() - 0.3) * 0.15, (Math.random() - 0.5) * 0.3));
+      s.scale.setScalar(0.01);
+      s.renderOrder = 10;
+      this.d.scene.add(s);
+      this.hearts.push({ s, v: new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.7 + Math.random() * 0.6, (Math.random() - 0.5) * 0.3), age: -i * 0.04, life: 1.3 + Math.random() * 0.4 });
+    }
+  }
+
+  private updateHearts(dt: number) {
+    for (const h of this.hearts) {
+      h.age += dt;
+      if (h.age < 0) continue;
+      h.s.position.addScaledVector(h.v, dt);
+      const k = h.age / h.life;
+      h.s.scale.setScalar(0.22 * Math.min(1, h.age * 7) * (1 + 0.15 * Math.sin(h.age * 9)));
+      (h.s.material as THREE.SpriteMaterial).opacity = k < 0.6 ? 1 : Math.max(0, 1 - (k - 0.6) / 0.4);
+    }
+    for (const h of this.hearts.filter((h) => h.age >= h.life)) {
+      this.d.scene.remove(h.s);
+      (h.s.material as THREE.Material).dispose();
+    }
+    this.hearts = this.hearts.filter((h) => h.age < h.life);
+  }
+
+  // ------------------------------------------------------------------ everyday routines
+  private her() {
+    return this.d.player.pos;
+  }
+
+  /** Sitting down now (in the chair or on a beanbag), not standing up for an action. */
+  private seated(m: Member) {
+    if (m.state === 'act') return false;
+    if (m.id === 'dad') return true;
+    return m.id === 'lilah' && m.phase === 'do' && SPOTS.lilah[m.stop].seat !== undefined;
+  }
+
+  private dist(m: Member) {
+    const a = m.actor!.object.position, p = this.her();
+    return Math.hypot(a.x - p.x, a.z - p.z);
+  }
+
+  /** The seat height a clip is made for on this person (m above the floor of the sitting surface). */
+  private seatOf(m: Member, clip: string) {
+    const a = m.actor!;
+    if (clip === 'sit') return a.sidecar.seat_height ?? 0.2 * (a.sidecar.height ?? 1);
+    return packFit(a, clip)?.seat ?? 0.2;
+  }
+
+  /** The floor height a person sits at for the clip they play now (0 = standing). */
+  private seatY(m: Member, clip: string, seat?: number) {
+    if (seat === undefined) return 0;
+    return Math.max(-0.12, Math.min(0.2, seat - this.seatOf(m, clip)));
+  }
+
+  /** Put a person into the routine's first state (after loading and after an action). */
+  private setBase(m: Member) {
+    const a = m.actor!;
+    switch (m.id) {
+      case 'mom': m.want = 'stir'; break;
+      case 'dad': m.want = a.has('read_sit') ? 'read_sit' : 'sit'; m.y = this.seatY(m, m.want, m.home.seat); break;
+      case 'lilah': this.lilahStop(m, 0); break;
+      default: m.want = this.chat.speaker === m.id ? 'talk' : 'idle';
+    }
+    a.rest = m.want;
+    a.play(m.want, 1, 0);
+    a.object.position.y = m.id === 'dad' || (m.id === 'lilah' && m.home.seat !== undefined) ? m.y : 0;
+  }
+
+  /** Lilah goes (or is) at stop i: sits on a beanbag, claps, or jumps. */
+  private lilahStop(m: Member, i: number) {
+    const stops = SPOTS.lilah;
+    m.stop = i;
+    const s = stops[i];
+    m.phase = 'do';
+    m.timer = s.seat !== undefined ? 6 + Math.random() * 3 : 2.2 + Math.random() * 1.5;
+    m.want = s.seat !== undefined ? 'sit' : i % 2 === 1 ? 'clap' : 'idle';
+    m.y = this.seatY(m, 'sit', s.seat);
+  }
+
+  private routine(m: Member, dt: number) {
+    const a = m.actor!;
+    switch (m.id) {
+      case 'mom': {
+        m.timer -= dt;
+        if (m.timer <= 0) {
+          // now and then she turns to look around the kitchen, then goes back to stirring
+          m.want = m.want === 'stir' ? 'look_around' : 'stir';
+          m.timer = m.want === 'stir' ? 8 + Math.random() * 7 : 3.4;
+        }
+        break;
+      }
+      case 'lilah': this.lilahRoutine(m, dt); break;
+      case 'djadju':
+      case 'babcia': {
+        m.want = this.chat.speaker === m.id ? 'talk' : 'idle';
+        if (m.want === 'idle') {
+          m.nod -= dt;
+          if (m.nod <= 0 && !a.busy) {
+            m.nod = 2.4 + Math.random() * 2;
+            void a.playOnce('nod');
+          }
+        }
+        break;
+      }
+      default: break;
+    }
+  }
+
+  private lilahRoutine(m: Member, dt: number) {
+    const a = m.actor!;
+    const stops = SPOTS.lilah;
+    if (m.phase === 'do') {
+      m.timer -= dt;
+      if (m.timer <= 0) {
+        // on to the next stop along the row and back (0 1 2 3 2 1 0 ...)
+        const order = [0, 1, 2, 3, 2, 1];
+        const next = order[(order.indexOf(m.stop) + 1) % order.length];
+        // from a beanbag she first stands up
+        m.stop = next;
+        m.y = 0;
+        m.want = 'idle';
+        m.phase = 'rise';
+        m.timer = 0.4;
+      }
+    } else if (m.phase === 'rise') {
+      m.timer -= dt;
+      if (m.timer <= 0) {
+        const s = stops[m.stop];
+        m.phase = 'walk';
+        void a.moveTo(s.x, s.z, LILAH_SPEED, null);
+      }
+    } else if (m.phase === 'walk') {
+      const s = stops[m.stop];
+      if (!a.moving) {
+        if (Math.hypot(a.object.position.x - s.x, a.object.position.z - s.z) > 0.1) void a.moveTo(s.x, s.z, LILAH_SPEED, null);
+        else {
+          this.lilahStop(m, m.stop);
+        }
+      }
+    }
+    // she settles to face the way the stop faces
+    if (m.phase === 'do' && !a.busy) a.turnTo(stops[m.stop].yaw, dt, 4);
+  }
+
+  // ------------------------------------------------------------------ frame
+  /** `calm`: a station or the bedtime is going on (nobody greets her then). */
+  update(dt: number, calm: boolean) {
+    this.dt = dt;
+    // the grandparents take turns to talk
+    this.chat.t -= dt;
+    if (this.chat.t <= 0) {
+      this.chat.speaker = this.chat.speaker === 'djadju' ? 'babcia' : 'djadju';
+      this.chat.t = 5 + Math.random() * 3;
+    }
+    for (const m of this.members) {
+      const a = m.actor;
+      if (!a) continue;
+      if (m.appear < 1) {
+        m.appear = Math.min(1, m.appear + dt / 0.6);
+        // a soft pop-in (ease out with a little overshoot)
+        const x = m.appear - 1;
+        a.object.scale.setScalar(Math.max(0.01, 1 + 2.2 * x * x * x + 1.2 * x * x));
+      }
+      if (this.run?.m !== m) this.everyday(m, dt, calm);
+      a.update(dt);
+      // eased height (a seat) and, for a seated person, the seat clip's own height
+      const y = a.object.position.y;
+      a.object.position.y = y + (this.targetY(m) - y) * damp(12, dt);
+    }
+    if (this.run) {
+      this.run.t += dt;
+      let done = false;
+      try {
+        done = this.run.t > MAX_RUN || !!this.run.gen.next().done;
+      } catch (e) {
+        console.warn('[family] together-action failed', e);
+        done = true;
+      }
+      if (done) this.finish();
+    }
+    this.updateHearts(dt);
+    this.placeBubbles(dt);
+  }
+
+  private targetY(m: Member) {
+    const a = m.actor!;
+    if (m.state === 'act') return m.y;
+    const seatedClip = a.current === 'hand_up' || a.current === 'sit' || a.current === 'read_sit' ? a.current : m.want;
+    if (m.id === 'dad') return this.seatY(m, seatedClip, m.home.seat);
+    if (m.id === 'lilah') {
+      const s = SPOTS.lilah[m.stop];
+      return m.phase === 'do' && s.seat !== undefined ? this.seatY(m, seatedClip === 'hand_up' ? 'hand_up' : 'sit', s.seat) : 0;
+    }
+    return 0;
+  }
+
+  /** What a person does when nothing special is going on: the routine, noticing her, resting. */
+  private everyday(m: Member, dt: number, calm: boolean) {
+    const a = m.actor!;
+    m.cooldown = Math.max(0, m.cooldown - dt);
+    if (m.state === 'greet') {
+      this.greeting(m, dt);
+      return;
+    }
+    if (m.glide) {
+      m.glide.t += dt;
+      const k = Math.min(1, m.glide.t / 0.45), e = k * k * (3 - 2 * k);
+      a.object.position.x = m.glide.x + (m.home.x - m.glide.x) * e;
+      a.object.position.z = m.glide.z + (m.home.z - m.glide.z) * e;
+      if (k >= 1) m.glide = null;
+    }
+    this.routine(m, dt);
+    if (!a.busy && !a.moving && a.current !== m.want) {
+      a.rest = m.want;
+      a.play(m.want);
+    } else if (!a.busy) a.rest = m.want;
+    // turn back to the way they face at home (not Lilah while she toddles)
+    if (!a.moving && m.id !== 'lilah' && m.phase !== 'walk') a.turnTo(m.home.yaw, dt, 3);
+    if (m.appear >= 1 && !calm && m.cooldown <= 0 && this.dist(m) < NOTICE && this.run === null && !this.d.player.scripted) this.startGreeting(m);
+  }
+
+  private startGreeting(m: Member) {
+    const a = m.actor!;
+    m.state = 'greet';
+    m.g = 0;
+    m.greeted = false;
+    if (a.moving) a.stop();
+    const lines = LINES[m.id].greet;
+    this.say(m, lines[m.line++ % lines.length], 2.7);
+  }
+
+  private greeting(m: Member, dt: number) {
+    const a = m.actor!, p = this.her();
+    m.g += dt;
+    // turn toward her (a seated person only as far as the seat lets them)
+    const want = Math.atan2(p.x - a.object.position.x, p.z - a.object.position.z);
+    const seated = this.seated(m);
+    const baseYaw = m.id === 'lilah' ? SPOTS.lilah[m.stop].yaw : m.home.yaw;
+    const limit = seated ? 0.95 : Math.PI;
+    const d = Math.max(-limit, Math.min(limit, angleDelta(baseYaw, want)));
+    a.turnTo(baseYaw + d, dt, 9);
+    if (!m.greeted && m.g > 0.25) {
+      m.greeted = true;
+      const clip = seated ? 'hand_up' : 'wave';
+      if (a.has(clip)) void a.playOnce(clip);
+      if (m.id === 'lilah') this.giggle();
+    }
+    if (m.g > 2.7 && !a.busy) {
+      m.state = 'base';
+      m.cooldown = GREET_COOLDOWN;
+      // a walker picks her walk up again
+      if (m.id === 'lilah' && m.phase === 'walk') void a.moveTo(SPOTS.lilah[m.stop].x, SPOTS.lilah[m.stop].z, LILAH_SPEED, null);
+    }
+  }
+
+  // ------------------------------------------------------------------ the button
+  get busy() {
+    return this.run !== null;
+  }
+
+  /** The person whose together-button should show now (null: none close enough, or something is going on). */
+  near(): FamilyView | null {
+    if (this.run) return null;
+    const p = this.her();
+    let best: Member | null = null, bd = Infinity;
+    for (const m of this.members) {
+      if (!m.actor || !m.can || m.appear < 1) continue;
+      const a = m.actor.object.position, d = Math.hypot(a.x - p.x, a.z - p.z);
+      if (d < REACH[m.id] && d < bd) { best = m; bd = d; }
+    }
+    return best ? { id: best.id, ...ACTIONS[best.id] } : null;
+  }
+
+  /** Start the together-action with a person (the button, or a test). False if it cannot start now. */
+  act(id?: FamilyId, force = false) {
+    if (this.run) return false;
+    const view = id ? null : this.near();
+    const m = this.members.find((x) => x.id === (id ?? view?.id));
+    if (!m || !m.actor || !m.can || (!force && m.appear < 1)) return false;
+    this.d.player.scripted = true;
+    m.state = 'act';
+    const a = m.actor;
+    if (a.moving) a.stop();
+    if (m.bubble) m.bubble.el.hidden = true;
+    const seq = m.id === 'lilah' ? this.playGame(m) : m.id === 'dad' ? this.highFive(m) : this.hug(m);
+    this.run = { m, gen: seq, t: 0, label: ACTIONS[m.id].label };
+    return true;
+  }
+
+  private finish() {
+    const r = this.run;
+    this.run = null;
+    this.d.player.scripted = false;
+    this.d.player.actor.stop();
+    if (!r) return;
+    const m = r.m, a = m.actor!;
+    m.state = 'base';
+    m.cooldown = GREET_COOLDOWN;
+    for (const p of m.props) p.visible = true;
+    // back to what they were doing, at their own place
+    if (m.id === 'dad') {
+      m.glide = { x: a.object.position.x, z: a.object.position.z, t: 0 };   // steps back to the chair
+      this.setBase(m);
+    } else if (m.id === 'lilah') {
+      const s = SPOTS.lilah[m.stop];
+      if (Math.hypot(a.object.position.x - s.x, a.object.position.z - s.z) < 0.12) this.lilahStop(m, m.stop);
+      else { m.phase = 'walk'; m.want = 'idle'; m.y = 0; void a.moveTo(s.x, s.z, LILAH_SPEED, null); }
+    } else this.setBase(m);
+    if (!a.moving) {
+      a.stop();
+      a.rest = m.want;
+      a.play(m.want);
+    }
+  }
+
+  // ------------------------------------------------------------------ together-actions (sequences)
+  private *wait(sec: number): Seq {
+    for (let t = 0; t < sec; t += this.dt) yield;
+  }
+
+  private *until(cond: () => boolean, max: number): Seq {
+    for (let t = 0; !cond() && t < max; t += this.dt) yield;
+  }
+
+  /** The fitted distance between the two people's feet for a pair clip, plus the test tweak. */
+  private gap(m: Member, clip: string, base: number) {
+    const k = packFit(m.actor!, clip)?.k ?? 1;
+    const kHer = packFit(this.d.player.actor, clip)?.k ?? 1;
+    return base * ((k + kHer) / 2) + this.gapTweak;
+  }
+
+  /** She walks to the spot `gap` from `at` on her side, while both turn to face each other. */
+  private *meet(m: Member, at: THREE.Vector3, gap: number): Seq {
+    const her = this.d.player.actor, a = m.actor!;
+    const hp = her.object.position;
+    let ux = hp.x - at.x, uz = hp.z - at.z;
+    const len = Math.hypot(ux, uz);
+    if (len < 0.01) { ux = 0; uz = 1; } else { ux /= len; uz /= len; }
+    const tx = at.x + ux * gap, tz = at.z + uz * gap;
+    const free = this.d.world.nearestFree(tx, tz);
+    if (Math.hypot(hp.x - free.x, hp.z - free.z) > 0.05) void her.moveTo(free.x, free.z, 1.9, this.d.world);
+    yield* this.until(() => {
+      a.faceToward(hp.x, hp.z, this.dt, 10);
+      return !her.moving;
+    }, 2.2);
+    her.stop();
+    // both stand facing each other square on
+    for (let t = 0; t < 0.22; t += this.dt) {
+      her.faceToward(a.object.position.x, a.object.position.z, this.dt, 16);
+      a.faceToward(hp.x, hp.z, this.dt, 16);
+      yield;
+    }
+  }
+
+  /** Where the two right hands (or the two bodies) meet, for effects. */
+  private midpoint(m: Member, hands: boolean) {
+    const p = new THREE.Vector3();
+    const q = new THREE.Vector3();
+    const h = (a: Actor) => {
+      const o = hands ? a.model.getObjectByName('socket_hand_R') : null;
+      return o ? o.getWorldPosition(new THREE.Vector3()) : a.object.position.clone().setY(a.object.position.y + (a.sidecar.height ?? 1) * 0.65);
+    };
+    p.copy(h(m.actor!));
+    q.copy(h(this.d.player.actor));
+    return p.add(q).multiplyScalar(0.5);
+  }
+
+  /** A short giggle: three quick rising chirps. */
+  private giggle() {
+    for (const [i, f] of [760, 920, 840].entries()) audio.tone({ freq: f, to: f * 1.18, dur: 0.07, vol: 0.09, type: 'triangle', when: i * 0.085 });
+  }
+
+  private *hug(m: Member): Seq {
+    const a = m.actor!, her = this.d.player.actor;
+    for (const p of m.props) p.visible = false;
+    yield* this.meet(m, a.object.position, this.gap(m, 'hug', 0.34));
+    const squeeze = packEvent('hug', 'squeeze') ?? 1.05;
+    void her.playOnce('hug');
+    void a.playOnce('hug');
+    let t = 0;
+    let burst = false;
+    while (her.busy || a.busy) {
+      t += this.dt;
+      if (!burst && t >= squeeze) {
+        burst = true;
+        const c = this.midpoint(m, false);
+        this.heartsAt(c.setY(Math.max(c.y, 0.9) + 0.35));
+        audio.sparkle(0.12);
+        audio.pop(0.8, 0.2);
+        this.say(m, LINES[m.id].done, 2.2);
+      }
+      yield;
+    }
+  }
+
+  private *highFive(m: Member): Seq {
+    const a = m.actor!, her = this.d.player.actor;
+    const seat = new THREE.Vector3(m.home.x, 0, m.home.z);
+    // Dad stands up out of the chair and steps out onto the floor in front of it
+    const f = new THREE.Vector3(Math.sin(m.home.yaw), 0, Math.cos(m.home.yaw));
+    const out = this.d.world.nearestFree(seat.x + f.x * DAD_STEP_OUT, seat.z + f.z * DAD_STEP_OUT);
+    m.y = 0;
+    m.want = 'idle';
+    for (const p of m.props) p.visible = false;
+    a.rest = 'idle';
+    a.play('idle', 1, 0.15);
+    const x0 = a.object.position.x, z0 = a.object.position.z;
+    for (let t = 0; t < 0.45; t += this.dt) {
+      const k = Math.min(1, t / 0.45), e = k * k * (3 - 2 * k);
+      a.object.position.x = x0 + (out.x - x0) * e;
+      a.object.position.z = z0 + (out.z - z0) * e;
+      a.faceToward(this.her().x, this.her().z, this.dt, 10);
+      yield;
+    }
+    const at = new THREE.Vector3(out.x, 0, out.z);
+    yield* this.meet(m, at, this.gap(m, 'high_five', 0.6));
+    const slap = packEvent('high_five', 'slap') ?? 0.58;
+    void her.playOnce('high_five');
+    void a.playOnce('high_five');
+    let t = 0;
+    let hit = false;
+    while (her.busy || a.busy) {
+      t += this.dt;
+      if (!hit && t >= slap) {
+        hit = true;
+        const c = this.midpoint(m, true);
+        this.d.burst(c, 0xffe27a, 22);
+        audio.pop(1.5, 0.3);
+        audio.ding(1.3);
+        this.say(m, LINES.dad.done, 1.9);
+      }
+      yield;
+    }
+  }
+
+  private *playGame(m: Member): Seq {
+    const a = m.actor!, her = this.d.player.actor;
+    // she is standing first, wherever she was
+    m.y = 0;
+    a.rest = 'idle';
+    a.play('idle', 1, 0.15);
+    yield* this.wait(0.2);
+    yield* this.meet(m, a.object.position, 0.8);
+    // clap together: four claps
+    a.rest = 'clap';
+    a.play('clap', 1, 0.1);
+    her.play('clap', 1, 0.1);
+    this.giggle();
+    for (let t = 0, n = 0; t < 1.7; t += this.dt) {
+      if (t >= n * 0.5 + 0.25) { n++; audio.pop(1.9, 0.12); }
+      her.faceToward(a.object.position.x, a.object.position.z, this.dt, 10);
+      a.faceToward(her.object.position.x, her.object.position.z, this.dt, 10);
+      yield;
+    }
+    // then a happy jump for Lilah and a cheer for Arianna
+    a.rest = 'idle';
+    void a.playOnce('jump');
+    void her.playOnce('cheer');
+    this.heartsAt(this.midpoint(m, false).setY(1.1), 6);
+    audio.sparkle(0.1);
+    this.giggle();
+    this.say(m, LINES.lilah.done, 1.8);
+    yield* this.until(() => !a.busy && !her.busy, 3);
+    a.stop();
+    her.stop();
+  }
+
+  // ------------------------------------------------------------------ test hooks
+  /** Each person: id, room, place, state, the clip, whether loaded, the screen box (column px) and the bubble. */
+  describe() {
+    const st = this.d.stage, cam = this.d.camera();
+    const r1 = (n: number) => Math.round(n * 10) / 10;
+    const r3 = (n: number) => Math.round(n * 1000) / 1000;
+    const near = this.near();
+    return this.members.map((m) => {
+      const a = m.actor;
+      const base = { id: m.id, name: FAMILY_NAME[m.id], loaded: !!a, visible: !!a && a.object.visible && m.appear >= 1, can: m.can, button: near?.id === m.id };
+      if (!a) return { ...base, room: null, x: 0, y: 0, z: 0, yaw: 0, state: 'unloaded', clip: '', box: null, bubble: null };
+      const box = new THREE.Box3().setFromObject(a.object, true);
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < 8; i++) {
+        v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(cam);
+        const x = ((v.x + 1) / 2) * st.width, y = ((1 - v.y) / 2) * st.height;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+      const p = a.object.position;
+      return {
+        ...base,
+        room: roomAt(this.d.data, p.x, p.z)?.id ?? null,
+        x: r3(p.x), y: r3(p.y), z: r3(p.z), yaw: r3(a.yaw),
+        state: this.run?.m === m ? 'action:' + this.run.label : m.state === 'greet' ? 'greeting' : m.id === 'lilah' ? m.phase : 'base',
+        clip: a.current,
+        box: { x: r1(x0), y: r1(y0), w: r1(x1 - x0), h: r1(y1 - y0) },
+        bubble: m.bubble && !m.bubble.el.hidden ? m.bubble.text : null,
+      };
+    });
+  }
+
+  dispose() {
+    this.disposed = true;
+    for (const m of this.members) m.bubble?.el.remove();
+    for (const h of this.hearts) (h.s.material as THREE.Material).dispose();
+    this.hearts = [];
+    this.heartMat?.dispose();
+  }
+}

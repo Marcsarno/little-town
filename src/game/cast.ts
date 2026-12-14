@@ -1,7 +1,8 @@
 // The characters of the home scene, with the contract's heights and clip names. Speeds here are
 // only defaults: a model's sidecar json wins.
-import type { ClipInfo } from '../core/models';
+import { loadModel, type ClipInfo } from '../core/models';
 import { Actor } from './actor';
+import { FAMILY_HEIGHT, type FamilyId } from './family-data';
 import { ELF_POSES } from './house-data';
 import { LOOKS, makeDog, makePerson } from './placeholder';
 
@@ -24,3 +25,12 @@ export const makeGumdrop = () =>
 
 export const makeBaxter = () =>
   Actor.create('baxter', HEIGHT.baxter, () => makeDog(HEIGHT.baxter), clips(DOG_CLIPS, { walk: 0.9, run: 2.8 }));
+
+/**
+ * A family member (Mom, Dad, Lilah, Djadju, Babcia) from its real model, or null when the model is not
+ * there: the home never shows a placeholder stand-in for a person who is part of the family.
+ */
+export async function makeFamily(id: FamilyId): Promise<Actor | null> {
+  if (!(await loadModel(id))) return null;
+  return Actor.create(id, FAMILY_HEIGHT[id], () => makePerson(LOOKS.arianna, FAMILY_HEIGHT[id]), clips(PERSON_CLIPS, { walk: 0.8, run: 2.2 }));
+}
