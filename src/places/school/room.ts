@@ -32,7 +32,7 @@ const BALL_R = 0.11;
 export { BALL_R };
 
 export async function loadRoom(asset: ModelAsset | null): Promise<Room> {
-  const board = new Board(false);
+  const board = new Board(true);
   let root: THREE.Object3D;
   let layout: SchoolLayout;
   let grey: Classroom | null = null;
@@ -47,7 +47,6 @@ export async function loadRoom(asset: ModelAsset | null): Promise<Room> {
   } else {
     modelStatus.school = 'placeholder';
     layout = defaultLayout();
-    board.texture.flipY = true;
     grey = buildClassroom(board.texture);
     root = new THREE.Group();
     root.add(grey.root, buildPlayground(layout));

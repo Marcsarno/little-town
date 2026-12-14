@@ -19,7 +19,7 @@ import type { Actor } from './actor';
 import { makeFamily } from './cast';
 import { addPackClips, loadClipPack, packEvent, packFit } from './clip-pack';
 import type { World } from './collision';
-import { ACTIONS, DAD_BEND, DAD_STEP_TO, FAMILY_HEIGHT, FAMILY_IDS, FAMILY_NAME, GREET_COOLDOWN, LINES, NOTICE, REACH, SPOTS, visitDay, type FamilyId, type Spot } from './family-data';
+import { ACTIONS, CLOSEUP_AWAY, CLOSEUP_LINE, DAD_BACK, DAD_BEND, DAD_STEP_TO, FAMILY_HEIGHT, FAMILY_IDS, FAMILY_NAME, GREET_COOLDOWN, LINES, NOTICE, REACH, SPOTS, visitDay, type FamilyId, type Spot } from './family-data';
 import { roomAt, type HouseData } from './house-data';
 import type { Player } from './player';
 
@@ -48,6 +48,8 @@ interface Member {
   /** Where the person lives (Lilah: the first of her stops). */
   home: Spot;
   appear: number;
+  /** 1 in the house, 0 while a station close-up has them step out of the picture (eased). */
+  shown: number;
   state: 'base' | 'greet' | 'act';
   /** The clip the routine wants while she is not doing a one-shot. */
   want: string;
@@ -210,7 +212,7 @@ export class Family {
       if ((id === 'djadju' || id === 'babcia') && !this.visiting) continue;
       const home: Spot = id === 'lilah' ? SPOTS.lilah[0] : (SPOTS[id] as Spot);
       this.members.push({
-        id, actor: null, home, appear: 0, state: 'base', want: 'idle', timer: 2 + Math.random() * 6, cooldown: 0, line: 0, g: 0, greeted: false,
+        id, actor: null, home, appear: 0, shown: 1, state: 'base', want: 'idle', timer: 2 + Math.random() * 6, cooldown: 0, line: 0, g: 0, greeted: false,
         y: 0, props: [], bubble: null, stop: 0, phase: 'do', nod: 2 + Math.random() * 2, can: false, glide: null, lean: 0, leanSaved: null, waist: null,
       });
     }
@@ -529,7 +531,7 @@ export class Family {
 
   // ------------------------------------------------------------------ frame
   /** `calm`: a station or the bedtime is going on (nobody greets her then). */
-  update(dt: number, calm: boolean) {
+  update(dt: number, calm: boolean, closeUp: THREE.Vector3 | null = null) {
     this.dt = dt;
     // the grandparents take turns to talk
     this.chat.t -= dt;
@@ -540,11 +542,19 @@ export class Family {
     for (const m of this.members) {
       const a = m.actor;
       if (!a) continue;
-      if (m.appear < 1) {
-        m.appear = Math.min(1, m.appear + dt / 0.6);
+      // a station close-up: whoever is near the work shrinks away (and is not there to block it, or to
+      // load in front of it) and comes back when it is over
+      const gone = !!closeUp && this.inCloseUp(a.object.position, closeUp);
+      if (gone && m.appear === 0) m.shown = 0;   // loaded while a close-up is open: never pops in front of the work
+      const shown0 = m.shown;
+      m.shown = gone ? Math.max(0, m.shown - dt / 0.25) : Math.min(1, m.shown + dt / 0.4);
+      if (m.appear < 1 || m.shown !== shown0) {
+        m.appear = Math.min(1, m.appear + (gone ? 0 : dt / 0.6));
         // a soft pop-in (ease out with a little overshoot)
-        const x = m.appear - 1;
-        a.object.scale.setScalar(Math.max(0.01, 1 + 2.2 * x * x * x + 1.2 * x * x));
+        const x = m.appear - 1, k = m.shown * m.shown * (3 - 2 * m.shown);
+        a.object.scale.setScalar(Math.max(0.01, (1 + 2.2 * x * x * x + 1.2 * x * x) * k));
+        a.object.visible = k > 0.01;
+        if (m.shown < 1 && m.bubble) m.bubble.el.hidden = true;
       }
       if (this.run?.m !== m) this.everyday(m, dt, calm);
       this.stepActor(m, dt);
@@ -569,6 +579,15 @@ export class Family {
     }
     this.updateHearts(dt);
     this.placeBubbles(dt);
+  }
+
+  /** In the picture of a close-up of `work`: near it, or on the line of sight from the camera to it (along the floor). */
+  private inCloseUp(p: THREE.Vector3, work: THREE.Vector3) {
+    if (Math.hypot(p.x - work.x, p.z - work.z) < CLOSEUP_AWAY) return true;
+    const c = this.d.camera().position;
+    const dx = work.x - c.x, dz = work.z - c.z, l2 = dx * dx + dz * dz;
+    const t = l2 > 1e-6 ? Math.min(1, Math.max(0, ((p.x - c.x) * dx + (p.z - c.z) * dz) / l2)) : 0;
+    return Math.hypot(p.x - (c.x + dx * t), p.z - (c.z + dz * t)) < CLOSEUP_LINE;
   }
 
   /** Actor.update, with Dad's waist bend (if any) put on after the clip and taken off again before the next frame. */
@@ -841,7 +860,7 @@ export class Family {
     yield* this.until(() => !a.moving, 2.5);
     a.stop();
     const at = new THREE.Vector3(out.x, 0, out.z);
-    yield* this.meet(m, at, this.hf ? this.hf.gap + this.gapTweak : this.gap(m, 'high_five', 0.6), this.hf?.shift ?? 0, true);
+    yield* this.meet(m, at, this.hf ? this.hf.gap + DAD_BACK + this.gapTweak : this.gap(m, 'high_five', 0.6), this.hf?.shift ?? 0, true);
     const slap = packEvent('high_five', 'slap') ?? 0.58;
     void her.playOnce('high_five');
     void a.playOnce('high_five');

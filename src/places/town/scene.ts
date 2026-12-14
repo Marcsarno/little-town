@@ -22,6 +22,7 @@ import { BUILTIN_PARK_AREA, builtinTown, defaultPickups, readTown, RoadGraph, pr
 import { CarDriver } from './drive';
 import { buildGreybox } from './greybox';
 import { glowTexture, lookOf, signTexture } from './look';
+import { Park } from './park';
 import { TownUi } from './ui';
 
 type Mode = 'pick' | 'drive' | 'arrive' | 'hop' | 'out' | 'enter' | 'foot' | 'board';
@@ -84,6 +85,8 @@ export class TownScene implements GameScene {
   dog!: Actor;
   private player: Player | null = null;
   private baxter: Baxter | null = null;
+  /** The park on foot (friends and things to do); made when she gets out there, freed when she drives off. */
+  park: Park | null = null;
   mode: Mode = 'drive';
   private modeTime = 0;
   rings: Ring[] = [];
@@ -410,6 +413,7 @@ export class TownScene implements GameScene {
   }
 
   dispose() {
+    this.freePark();
     this.ui.dispose();
     this.fx.dispose();
     for (const pk of this.pickups) pk.squishy?.dispose();
@@ -477,6 +481,7 @@ export class TownScene implements GameScene {
   }
 
   private async hopIn() {
+    this.freePark();
     this.setMode('hop');
     this.player = null;
     this.baxter = null;
@@ -539,12 +544,24 @@ export class TownScene implements GameScene {
     this.player.place(this.girl.object.position.x, this.girl.object.position.z, this.girl.yaw);
     this.baxter.place(this.dog.object.position.x, this.dog.object.position.z, this.dog.yaw);
     this.setMode('foot');
-    this.ui.setAction('backcar', '🚗', 'Back to the car');
+    this.ui.setAction('backcar', '🚗', 'Car');
     void this.baxter.celebrate();
+    this.park = new Park({
+      scene: this.scene, stage: this.ctx.stage, camera: () => this.cam.camera, player: this.player, baxter: this.baxter, world: this.footWorld,
+      fx: this.fx, town: this.town, uiRoot: this.ui.root, real: this.usingModel, area: [...a] as [number, number, number, number],
+      addStar: () => { this.slice.pending++; writeSave(); this.refreshHud(); },
+    });
+    void this.park.load();
+  }
+
+  private freePark() {
+    this.park?.dispose();
+    this.park = null;
   }
 
   async backToCar() {
     if (this.mode !== 'foot' || this.left) return;
+    this.park?.end('car');
     this.setMode('board');
     const spot = this.besideCar([this.girl.object.position.x, this.girl.object.position.z]);
     const walk = this.girl.moveTo(spot.x, spot.z, 2.2, this.footWorld);
@@ -593,7 +610,7 @@ export class TownScene implements GameScene {
 
     // people
     if (this.player && this.mode === 'foot') {
-      this.player.update(dt, stick);
+      this.player.update(dt, this.park ? this.park.filter(stick) : stick);
     } else {
       this.girl.update(dt);
       if (this.girl.object.parent === this.car.seat) {
@@ -604,6 +621,7 @@ export class TownScene implements GameScene {
     }
     if (this.baxter && (this.mode === 'foot' || this.mode === 'board')) this.baxter.update(dt, this.girl.object.position, this.girl.speed);
     else this.dog.update(dt);
+    if (this.park && (this.mode === 'foot' || this.mode === 'board')) this.park.update(dt, this.mode === 'foot', stick);
 
     this.updatePickups(dt);
     this.updateRings(dt);
@@ -616,7 +634,10 @@ export class TownScene implements GameScene {
     if (this.mode === 'foot' || this.mode === 'board') {
       this.cam.foot = Math.min(1, this.cam.foot + dt * 1.5);
       const p = this.girl.object.position;
-      this.cam.update(dt, p.x, p.z, 0, 0);
+      // in the park the camera comes close (she stays big) and frames what she is doing
+      const v = this.park?.view() ?? { x: p.x, z: p.z, zoom: 1 };
+      this.cam.zoomWish = 1 + (v.zoom - 1) * this.cam.foot;
+      this.cam.update(dt, v.x, v.z, 0, 0);
     } else if (this.atRing && this.mode !== 'drive') {
       // parked at a place: aim between the car and the door so the door (and its sign) stays in the play rect
       this.cam.foot = Math.max(0, this.cam.foot - dt * 1.5);
@@ -811,9 +832,46 @@ export class TownScene implements GameScene {
         return Math.min(...self.data.roads.map((r) => projectOnRoad(r, x, z).d - r.width / 2));
       },
       warnings: () => [...self.warnings],
+      // ---- the park on foot (park.ts): friends and things to do
+      /** Loaded people, where they are, the thing going on, streaks, stars this visit, screen boxes (column px), buttons. */
+      park: () => (self.park ? { ...self.park.describe(), mode: self.mode, playRect: self.ctx.stage.playRect(), thumbZone: self.ctx.stage.thumbZone() } : null),
+      /** Start a thing to do ('fetch', 'catch', 'tag', 'ducks', 'pet'); `force` skips the "is she near" check. */
+      parkDo: (id: string, force = false) => !!self.park && self.mode === 'foot' && self.park.start(id as Parameters<Park['start']>[0], force),
+      /** A tap at column px (default: the middle of the play rect). */
+      parkTap(x?: number, y?: number) {
+        const st = self.ctx.stage, p = st.playRect();
+        return !!self.park && self.park.tap(x ?? st.width / 2, y ?? p.y + p.h / 2);
+      },
+      /** A swipe without a finger: dir -1..1 (left..right of straight up), power 0..1. */
+      parkSwipe(dir = 0, power = 0.5) {
+        const a = THREE.MathUtils.clamp(dir, -1, 1) * 0.8;
+        return !!self.park && self.park.swipe(Math.sin(a), Math.cos(a), power);
+      },
+      /** Press "Done". */
+      parkDone: () => !!self.park && self.park.end('done'),
+      /** Where she is going: walk her (teleport) to a spot on foot (tests). */
+      parkPut(x: number, z: number, yaw = Math.PI) {
+        if (!self.player || !self.footWorld) return null;
+        self.player.place(x, z, yaw);
+        self.frameCam();
+        const v = self.park?.view() ?? { x, z, zoom: 1 };
+        self.cam.zoomWish = v.zoom;
+        self.cam.foot = 1;
+        self.cam.snap(v.x, v.z);
+        return { x: self.player.pos.x, z: self.player.pos.z };
+      },
+      /** Run the game for `seconds` of game time (60 steps a second, no drawing); returns the park state. */
+      fastForward(seconds: number) {
+        const lt = (window as unknown as { __lt?: { tick: (dt: number, draw?: boolean) => void } }).__lt;
+        for (let t = 0; t < seconds - 1e-9; t += 1 / 60) {
+          if (lt) lt.tick(1 / 60, false); else self.update(1 / 60);
+        }
+        return self.park ? self.park.describe() : null;
+      },
       /** Tests: back in the car and driving at once (no hop), rings here disarmed. */
       forceDrive() {
         if (self.left) return false;
+        self.freePark();
         self.player = null;
         self.baxter = null;
         self.girl.stop();

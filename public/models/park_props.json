@@ -1,0 +1,44 @@
+{
+ "version": 1,
+ "note": "Park props (blender/places/park/props.py). Each object is centred at its own origin when the game zeroes its position.",
+ "objects": {
+  "ball": {
+   "radius": 0.065,
+   "origin": "centre"
+  },
+  "soft_ball": {
+   "radius": 0.1,
+   "origin": "centre"
+  },
+  "blanket": {
+   "size": [
+    1.6,
+    1.2
+   ],
+   "origin": "ground centre"
+  },
+  "picnic_basket": {
+   "size": [
+    0.42,
+    0.28,
+    0.4
+   ],
+   "origin": "ground centre"
+  },
+  "duck": {
+   "length": 0.5,
+   "origin": "water line, centre",
+   "faces": "+Z",
+   "head": "duck_head",
+   "water_line": 0.1
+  },
+  "crumb_bag": {
+   "size": [
+    0.13,
+    0.09,
+    0.17
+   ],
+   "origin": "ground centre"
+  }
+ }
+}

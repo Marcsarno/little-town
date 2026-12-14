@@ -23,6 +23,10 @@ export const visitDay = (day: number) => day % 3 === 2;
 
 /** She is this close (metres, floor distance) and they turn, wave and say one line. Then a rest. */
 export const NOTICE = 2.0;
+/** A station close-up: family members this close (m, along the floor) to the work step out of the picture until it is over. */
+export const CLOSEUP_AWAY = 3.2;
+/** ... and anyone this close (m) to the line of sight from the camera to the work. */
+export const CLOSEUP_LINE = 1.6;
 /** How long before the same person greets her again (seconds). */
 export const GREET_COOLDOWN = 40;
 /** The button for the thing to do together shows this close (metres). A person in an armchair is farther
@@ -75,4 +79,6 @@ export const SPOTS = {
 export const DAD_STEP_TO = { x: 1.15, z: -1.0 };
 
 /** How far down to her hand Dad bends for the high five: 1 = hands at one height (a deep bow), less looks softer. */
-export const DAD_BEND = 0.8;
+export const DAD_BEND = 0.65;
+/** ... and he stands this much (m) farther from her than where the hands meet, so the two faces stay apart in the picture. */
+export const DAD_BACK = 0.07;

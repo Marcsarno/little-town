@@ -1,0 +1,120 @@
+/* The park on foot (park-ui.ts). Portrait column (docs/PORTRAIT.md): the "Car" button bottom-left, up to
+   two toy buttons (or "Done") stacked bottom-right in the thumb zone, 72 px tall, 12+ px apart. */
+.pl-town-park { position: absolute; inset: 0; pointer-events: none; }
+.pl-town-park [hidden] { display: none !important; }
+
+/* the town's big button while she is on foot in the park: a short "Car" pill, bottom-left */
+.pl-town-action[data-id='backcar'] {
+  left: max(16px, var(--safe-l));
+  right: auto;
+  padding: 0 22px 0 16px;
+  animation: none;
+}
+
+.pl-town-park-toy, .pl-town-park-done {
+  position: absolute;
+  right: max(16px, var(--safe-r));
+  bottom: calc(var(--safe-b) + 16px + var(--row, 0) * 84px);
+  height: 72px;
+  min-width: 150px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 22px 0 16px;
+  border-radius: 999px;
+  background: linear-gradient(#ffd66b, #f5ad3b);
+  color: #5a3410;
+  font-size: 26px;
+  font-weight: 800;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+  box-shadow: 0 calc(var(--u) * 0.8) 0 #c9822a, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(74, 47, 60, 0.3);
+  animation: pl-town-park-wiggle 1.6s ease-in-out infinite;
+}
+.pl-town-park-toy[style*='--row: 1'] { animation-delay: 0.3s; }
+.pl-town-park-toy i, .pl-town-park-done i { font-style: normal; font-size: 32px; line-height: 1; }
+.pl-town-park-done {
+  background: linear-gradient(#9fe6a8, #4fbf6a);
+  color: white;
+  text-shadow: 0 2px 0 rgba(30, 100, 50, 0.35);
+  box-shadow: 0 calc(var(--u) * 0.8) 0 #2f9450, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(40, 70, 50, 0.3);
+  animation: none;
+}
+@keyframes pl-town-park-wiggle { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+/* the happy number (catch streak), top of the play rect */
+.pl-town-park-streak {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--play-top) + 10px);
+  transform: translateX(-50%);
+  padding: 6px 20px 8px;
+  border-radius: 999px;
+  background: rgba(255, 253, 244, 0.95);
+  color: #e0507a;
+  font: 900 34px / 1.1 var(--font);
+  box-shadow: 0 4px 0 rgba(74, 47, 60, 0.15), 0 8px 16px rgba(74, 47, 60, 0.18);
+}
+.pl-town-park-streak.pop { animation: pl-town-park-pop 0.45s cubic-bezier(0.3, 1.8, 0.5, 1); }
+@keyframes pl-town-park-pop { from { transform: translateX(-50%) scale(0.5); } to { transform: translateX(-50%) scale(1); } }
+
+/* the hint hand: where to touch (never takes touches) */
+.pl-town-park-hand {
+  position: absolute;
+  font-size: 56px;
+  line-height: 1;
+  margin: -6px 0 0 -22px;
+  filter: drop-shadow(0 4px 4px rgba(74, 47, 60, 0.35));
+}
+.pl-town-park-hand[data-kind='tap'] { animation: pl-town-park-tap 0.9s ease-in-out infinite; }
+.pl-town-park-hand[data-kind='swipe'] { animation: pl-town-park-swipe 1.2s ease-in infinite; }
+@keyframes pl-town-park-tap { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(14px) scale(0.9); } }
+@keyframes pl-town-park-swipe { 0% { transform: translateY(40px); opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(-110px); opacity: 0; } }
+
+/* "+1 star" */
+.pl-town-park-toast {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 6px 16px 8px;
+  border-radius: 999px;
+  background: #fff6c8;
+  color: #c9822a;
+  font: 900 30px / 1.1 var(--font);
+  box-shadow: 0 4px 12px rgba(74, 47, 60, 0.25);
+}
+.pl-town-park-toast.go { animation: pl-town-park-rise 1.5s ease-out forwards; }
+@keyframes pl-town-park-rise { 0% { opacity: 0; scale: 0.4; } 15% { opacity: 1; scale: 1.15; } 30% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: 0 -60px; } }
+
+/* speech bubbles over heads (placed in column px by park.ts; text 20 px+) */
+.pl-town-park-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  box-sizing: border-box;
+  padding: 8px 15px 9px;
+  border-radius: 20px;
+  background: #fffdf4;
+  color: var(--ink);
+  font: 800 max(20px, calc(var(--u) * 2.6)) / 1.1 var(--font);
+  box-shadow: 0 3px 0 rgba(74, 47, 60, 0.16), 0 8px 16px rgba(74, 47, 60, 0.18);
+  --tail: 50%;
+}
+.pl-town-park-bubble::after {
+  content: '';
+  position: absolute;
+  left: var(--tail);
+  bottom: -8px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  background: #fffdf4;
+  border-radius: 3px;
+  transform: rotate(45deg);
+  z-index: -1;
+}
+.pl-town-park-bubble.side::after { display: none; }
+.pl-town-park-bubble.in { animation: pl-town-park-bub 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.pl-town-park-bubble.out { opacity: 0; transition: opacity 0.25s; }
+@keyframes pl-town-park-bub { from { opacity: 0; scale: 0.5; } to { opacity: 1; scale: 1; } }

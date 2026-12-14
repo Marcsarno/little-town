@@ -126,13 +126,21 @@ export class SchoolUi {
     this.fit();
   }
 
-  showEnd(stars: number, firstTry: number, total: number) {
+  /** Hide the lesson's card, note, panel and dots (recess). */
+  hideLesson() {
+    this.card.hidden = true;
+    this.hideNote();
+    this.panel.hidden = true;
+    this.dots.hidden = true;
+  }
+
+  showEnd(stars: number, firstTry: number, total: number, recess = '') {
     const c = this.card;
     c.hidden = false;
     c.className = 'pl-school-card end';
     c.innerHTML = `<h2>Great job!</h2>
       <div class="pl-school-stars">${[1, 2, 3].map((n) => `<span class="${n <= stars ? 'on' : 'off'}" style="--d:${n * 0.25}s">${n <= stars ? STAR : STAR_OFF}</span>`).join('')}</div>
-      <p>${firstTry} of ${total} right the first time</p>`;
+      <p>${firstTry} of ${total} right the first time</p>${recess ? `<p class="recess">${esc(recess)}</p>` : ''}`;
     this.hideNote();
     this.panel.hidden = false;
     this.panel.className = 'pl-school-panel';

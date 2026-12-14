@@ -398,7 +398,7 @@ export class HomeScene implements GameScene {
     this.fx.update(dt);
 
     this.stations.update(dt);
-    this.family?.update(dt, this.stations.busy || this.leaving || this.ctx.hud.titleOpen);
+    this.family?.update(dt, this.stations.busy || this.leaving || this.ctx.hud.titleOpen, this.stations.busy ? this.stations.run?.st.focus ?? null : null);   // a close-up: family near the work steps out of the picture
 
     // the context button(s): when a station shares the spot with another action (Gumdrop in the
     // toy box, bedtime by the bed) both show, so neither can block the other. A family member's
