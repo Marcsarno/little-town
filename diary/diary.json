@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T18:09:04Z",
+ "updated": "2026-12-14T18:23:53Z",
  "streams": [
   {
    "id": "plan",
@@ -2152,6 +2152,36 @@
      "w": 790,
      "h": 844,
      "caption": "Original model on the left, packed on the right."
+    }
+   ]
+  },
+  {
+   "n": 65,
+   "at": "2026-12-14T18:23:53Z",
+   "stream": "town",
+   "kind": "screenshot",
+   "title": "Polish: seen through trees, a tag game you can follow, bigger hats",
+   "text": [
+    "Four rough spots from review are fixed. In the park she and Baxter and the friends now show as a soft yellow shape when a tree crown is in the way, so she can never be lost. In tag, Harper runs side to side and steps out beside Arianna after a catch instead of hiding behind her (in view in 30 of 34 sampled moments). Bows, ears, tiara and flowers are about a third bigger and the hats a little bigger, so they read from the game camera. And the recess opening shot now looks along the playground so all four toys fill the screen. Helper's runs: park 32 of 32, school 99 of 99, wardrobe 9 of 9."
+   ],
+   "images": [
+    {
+     "src": "img/065-polish-seen-through-trees-a-tag--1.jpg",
+     "w": 1560,
+     "h": 844,
+     "caption": "Behind four different tree crowns: she and Baxter show through as soft shapes."
+    },
+    {
+     "src": "img/065-polish-seen-through-trees-a-tag--2.jpg",
+     "w": 800,
+     "h": 1624,
+     "caption": "Each head item: game before, game after, wardrobe before, wardrobe after."
+    },
+    {
+     "src": "img/065-polish-seen-through-trees-a-tag--3.jpg",
+     "w": 1590,
+     "h": 844,
+     "caption": "Recess opening shot before and after; tag before (Harper hidden) and after."
     }
    ]
   }
