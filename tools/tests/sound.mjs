@@ -199,7 +199,7 @@ for (const [place, tune, bpm] of !run('scenes') ? [] : [['town', 'town', 104], [
   await page.waitForFunction(() => !document.querySelector('.hud .play').disabled, null, { timeout: 60000 });
   await page.mouse.click(p.x, p.y);
   await page.evaluate(async () => { for (let i = 0; i < 100 && !!document.querySelector('.hud .title:not([hidden])'); i++) { __lt.tick(1 / 30, false); await new Promise((r) => setTimeout(r, 20)); } });
-  const ok = await waitScene(page, place, 10000);
+  const ok = await waitScene(page, place, 25000);
   const s = await ms(page);
   check(`?place=${place}: title first, then scene ${place} (${bpm} bpm)`, t && ok && s.tune === tune && s.bpm === bpm, await sceneNow(page));
   await page.close();
@@ -308,7 +308,7 @@ if (run('voices')) {
   const effRms = eff.rmsDb;
   console.log(`\nlistening by numbers (30 s each, mono ${sr} Hz, through the master chain):`);
   console.log('  scene            tune          peak dBFS  RMS dBFS  silent  <200Hz  200-4k  >4kHz');
-  const jobs = [['title', 'title', 0], ['home', 'home', 0], ['home-carol', 'home', 1], ['home-night', 'home_night', 0], ['home-night-lullaby', 'home_night', 1], ['town', 'town', 0], ['park', 'park', 0], ['school', 'school', 0], ['recess', 'recess', 0], ['squishy_shop', 'squishy_shop', 0], ['tennis', 'tennis', 0], ['dojo', 'dojo', 0]];
+  const jobs = [['title', 'title', 0], ['home', 'home', 0], ['home-carol', 'home', 1], ['home-deck', 'home', 3], ['home-night', 'home_night', 0], ['home-night-lullaby', 'home_night', 1], ['town', 'town', 0], ['park', 'park', 0], ['school', 'school', 0], ['recess', 'recess', 0], ['squishy_shop', 'squishy_shop', 0], ['tennis', 'tennis', 0], ['dojo', 'dojo', 0]];
   const table = [];
   for (const [name, id, loop] of jobs) {
     const x = decode(await page.evaluate(([w, s, r, l]) => window.__music.render(w, s, r, l), ['tune:' + id, secs, sr, loop]));

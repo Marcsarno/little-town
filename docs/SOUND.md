@@ -40,8 +40,8 @@ the music sits on its own bus below them.
 | Scene | Tune | Instruments | bpm | Key | Ambience |
 |---|---|---|---|---|---|
 | `title` | original, 16 bars | music box, celesta twinkle (every other loop), soft pad, a low bass note | 72 | G | none |
-| `home` (day) | original 16 bars, every other loop quotes a carol: Jingle Bells, Deck the Halls (twice, second on celesta), We Wish You a Merry Christmas (3/4) | music box, celesta echo, pad, bass | 76 / 84 for We Wish | C (G for We Wish) | clock tick, fridge hum |
-| `home` (evening, `home_night`) | Silent Night (6/8, 20 bars + 4 bars of arpeggio), then a rocking lullaby on the other loops | music box, celesta, pad | 54 (a beat = a dotted quarter) | C | clock tick, fridge hum |
+| `home` (day) | original 16 bars, every other loop quotes a carol: Jingle Bells, Deck the Halls (16 bars, once per loop), We Wish You a Merry Christmas (3/4) | music box, celesta echo, pad, bass | 76 / 84 for We Wish | C (G for We Wish) | clock tick, fridge hum |
+| `home` (evening, `home_night`) | Silent Night (6/8, all 24 bars, a few soft celesta notes over the last two held bars), then a rocking lullaby on the other loops | music box, celesta, pad | 54 (a beat = a dotted quarter) | C | clock tick, fridge hum |
 | `town` (driving) | bouncy 16 bars | marimba melody, ukulele chucks on 2 and 4, plucked bass, soft kick, one pad note, bells at phrase ends | 104 | F | birds, breeze |
 | `park` (on foot in town) | the town tune thinned out (about half the melody notes), one soft chuck a bar | marimba, uke, bass, pad | 96 | F | more birds, breeze |
 | `school` (lesson) | bright 16 bars | marimba, celesta echo, soft wood tick, pad | 92 | G | none |
