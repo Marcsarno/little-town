@@ -60,7 +60,7 @@ class Kid(B.Person):
     COL0 = {
         "white": bl.lin("#FFF8F0"), "iris": bl.lin("#4A2614"), "pupil": bl.lin("#1A0C06"), "lash": bl.lin("#2A1610"),
         "mouth": bl.lin("#A8403E"), "shine": (1.0, 1.0, 1.0),
-        "gi": bl.lin("#ECE5DA"), "gi_edge": bl.lin("#E2DACC"), "belt": (1.0, 1.0, 1.0), "sole": bl.lin("#F6F0E6"),
+        "gi": bl.lin("#EFEBE4"), "gi_edge": bl.lin("#E4DED4"), "belt": (1.0, 1.0, 1.0), "sole": bl.lin("#F6F0E6"),
         "lace": bl.lin("#FFFFFF"),
     }
     COL = {}
@@ -78,7 +78,7 @@ class Kid(B.Person):
         return -0.19
 
     def socket_head(self):
-        return (0.0, -0.010, 1.190)
+        return tuple(float(v) for v in self.hp((0.0, -0.010, 1.190)))
 
     def socket_back(self):
         return (0.0, 0.10 * self.WIDE, 0.600)
@@ -303,8 +303,8 @@ class Kid(B.Person):
     # ------------------------------------------------------------------ the kids' gi
     HEM = 0.300
     BELT_Z = 0.425
-    VEE = 0.540
-    EDGE = [(0.046, 0.740), (0.022, 0.640), (0.0, 0.540), (-0.036, 0.490), (-0.058, 0.448), (-0.068, 0.370), (-0.071, 0.290)]
+    VEE = 0.575
+    EDGE = [(0.046, 0.742), (0.024, 0.662), (0.0, 0.575), (-0.034, 0.515), (-0.056, 0.462), (-0.068, 0.380), (-0.071, 0.290)]
 
     def gi_core(self):
         w = self.W
@@ -315,7 +315,7 @@ class Kid(B.Person):
         return union(bar, yoke, k=0.03)
 
     def vee(self, P):
-        return np.interp(P[:, 2], [self.VEE, 0.62, 0.69, 0.74], [0.0, 0.020, 0.034, 0.040])
+        return np.interp(P[:, 2], [self.VEE, 0.64, 0.70, 0.74], [0.0, 0.018, 0.031, 0.040])
 
     def gi_jacket(self):
         body = self.gi_core()

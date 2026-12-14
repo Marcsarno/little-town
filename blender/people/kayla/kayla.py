@@ -420,7 +420,7 @@ def collar_cut():
     def f(P):
         q = np.sqrt((P[:, 0] / 0.068) ** 2 + ((P[:, 1] + 0.040) / 0.095) ** 2)
         r = np.maximum(q - 1.0, 0.0) * 0.068
-        return (P[:, 2] - (1.116 + 2.0 * r)).astype(np.float32)
+        return (P[:, 2] - (1.116 + 1.0 * r)).astype(np.float32)
     return f
 
 
@@ -438,7 +438,7 @@ BAND_H = 0.052
 def jeans_base():
     hips = S.stack([(0.560, 0.110, 0.080, -0.012),
                     (0.640, 0.150, 0.100, -0.012),
-                    (0.720, 0.165, 0.124, -0.012),
+                    (0.720, 0.165, 0.128, -0.020),
                     (0.775, 0.153, 0.125, -0.027),
                     (0.850, 0.139, 0.116, -0.043)], power=2.25, cap=0.4)
     leg = S.limb([((0.094, -0.018, 0.770), 0.082, 0.112),
@@ -457,7 +457,7 @@ def jeans_f(detail=True):
     """Jeans with a raised waistband, belt loops, scooped front pockets, the fly, the back
     yoke, patch pockets on the seat and the outer leg seams (soft pressed grooves)."""
     jb = jeans_base()
-    band = lambda P: smax(grow(jb, 0.0035)(P), S.slab_z(0.787, WAIST_Z)(P), 0.0025)
+    band = lambda P: smax(grow(jb, 0.0035)(P), S.slab_z(0.787, WAIST_Z)(P), 0.0045)
     f = union(jb, band, k=0.002)
     if not detail:
         return f
@@ -480,7 +480,7 @@ def jeans_f(detail=True):
         # (round 2) the raised patches meshed with ragged edges: now a clean pressed outline
         out = [(0.080 * sx - 0.050, 0.742), (0.080 * sx - 0.050, 0.668), (0.080 * sx, 0.640), (0.080 * sx + 0.050, 0.668),
                (0.080 * sx + 0.050, 0.742)]
-        f = S.groove(f, S.surf_pts(jb, out, "back"), r=0.0030, lift=0.0020, k=0.004, fade=1, up=(0, 1, 0))
+        del out     # (round 2) pocket outlines dropped: they meshed smudgy
     # pressed lines
     for sx in (1, -1):
         yoke = [(0.185 * sx, 0.765), (0.120 * sx, 0.752), (0.060 * sx, 0.742), (0.0, 0.736)]
