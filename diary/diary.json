@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T16:07:21Z",
+ "updated": "2026-12-14T16:42:07Z",
  "streams": [
   {
    "id": "plan",
@@ -2080,6 +2080,36 @@
      "w": 1265,
      "h": 900,
      "caption": "Presents delivered; the tree half lit and fully lit"
+    }
+   ]
+  },
+  {
+   "n": 62,
+   "at": "2026-12-14T16:42:07Z",
+   "stream": "heroes",
+   "kind": "screenshot",
+   "title": "A wardrobe and a room she can make her own",
+   "text": [
+    "At the wardrobe in her bedroom Arianna can change her outfit colours (eight sets, one for Christmas), put something on her head (bow, Santa hat, tiara, cat ears, sun hat, cap, flower crown, antlers) and add an extra (backpack, fairy wings, cape, scarf, star wand). She wears what she chose at home, in town, in the park and at school. At an easel she can change five things in her room: the wall, the bed cover, the rug, the string lights and a corner friend. About a third is free from the start; the rest opens as her star total grows, and stars are never spent. The helper's run reports 87 of 87 home checks."
+   ],
+   "images": [
+    {
+     "src": "img/062-a-wardrobe-and-a-room-she-can-ma-1.jpg",
+     "w": 900,
+     "h": 920,
+     "caption": "Six looks"
+    },
+    {
+     "src": "img/062-a-wardrobe-and-a-room-she-can-ma-2.jpg",
+     "w": 1690,
+     "h": 900,
+     "caption": "The three tabs, and a locked item"
+    },
+    {
+     "src": "img/062-a-wardrobe-and-a-room-she-can-ma-3.jpg",
+     "w": 1690,
+     "h": 900,
+     "caption": "Decorating before and after, the room in play, the Santa hat in the park"
     }
    ]
   }
