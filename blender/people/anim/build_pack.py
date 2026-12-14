@@ -1,0 +1,98 @@
+"""Bakes the clip pack: public/models/anim_people.glb (the shared skeleton + every pack clip, no
+mesh) and public/models/anim_people.json (per clip: length, loop, events, retarget hints).
+
+    nice -n 10 blender42 -b --factory-startup -t 2 -P blender/people/anim/build_pack.py -- [--out DIR]
+
+The clips are written once in moves.py in the solver's own terms (lib/clips.py) and baked on
+Arianna's skeleton (ref_skeleton.json). The game retargets them to any person at load time
+(src/game/clip-pack.ts): spine and head rotations as they are, root travel scaled by leg length,
+legs and (where the json says so) arms re-solved by two-bone IK on that person's bones, so feet
+stay planted and hands meet whatever the proportions. The person GLBs are not touched.
+slim_glb.py then keeps only the channels the game reads, as int16 rotations with shared times.
+"""
+import json
+import os
+import sys
+
+import bpy
+from mathutils import Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PEOPLE = os.path.dirname(HERE)
+sys.path.insert(0, PEOPLE)
+sys.path.insert(0, HERE)
+
+from lib import clips, rig  # noqa: E402
+import solve  # noqa: E402
+import moves  # noqa: E402
+import slim_glb  # noqa: E402
+
+REPO = os.path.abspath(os.path.join(PEOPLE, "..", ".."))
+
+
+def load_ref():
+    ref = json.load(open(os.path.join(HERE, "ref_skeleton.json")))
+    joints = {k: tuple(v) for k, v in ref["joints"].items()}
+    return ref["name"], joints, dict(ref["meta"]), ref.get("foot_points")
+
+
+def export(arm, path):
+    for tr in arm.animation_data.nla_tracks:
+        tr.mute = False
+    arm.animation_data.action = None
+    bpy.ops.object.select_all(action="DESELECT")
+    arm.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.export_scene.gltf(
+        filepath=path, export_format="GLB", use_selection=True,
+        export_animations=True, export_animation_mode="ACTIONS", export_frame_range=False,
+        export_force_sampling=True, export_optimize_animation_size=False,
+        export_anim_slide_to_zero=True, export_skins=True, export_yup=True,
+        export_materials="NONE", export_cameras=False, export_lights=False, export_apply=False,
+        export_extras=False)
+
+
+def main():
+    a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d
+    out_dir = opt("--out", os.path.join(REPO, "public", "models"))
+    ref, joints, meta, foot_pts = load_ref()
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.scene.render.fps = clips.FPS
+    arm = rig.make_armature(joints, name="anim_people")
+    g = clips.Geo(joints, meta)
+    solve.install()
+    clipset = {name: (c["secs"], c["fn"], c["loop"]) for name, c in moves.CLIPS.items()}
+    table = clips.bake(arm, g, clipset)
+    os.makedirs(out_dir, exist_ok=True)
+    glb = os.path.join(out_dir, "anim_people.glb")
+    export(arm, glb)
+    slim_glb.slim(glb)
+    side = {
+        "_note": "Clip pack for every person (docs/CONTRACTS.md, 'Clip pack'). Baked on %s's skeleton by "
+                 "blender/people/anim/build_pack.py; played through src/game/clip-pack.ts." % ref,
+        "version": 1, "fps": clips.FPS, "ref": ref, "height": meta["height"],
+        "foot": foot_pts,
+        "clips": {},
+    }
+    for name, c in moves.CLIPS.items():
+        e = table[name]
+        entry = {"loop": c["loop"], "length": e["length"], "events": c.get("events", {})}
+        for k in ("ik", "lying", "root", "pair", "travel", "end_yaw", "props", "seat", "note"):
+            if c.get(k) is not None:
+                entry[k] = c[k]
+        sp = c.get("speed")
+        if sp == "walk":
+            sp = round(clips.gait_speed(g, clips.WALK), 3)
+        elif sp == "run":
+            sp = round(clips.gait_speed(g, clips.RUN), 3)
+        if sp is not None:
+            entry["speed"] = sp
+        if c.get("chin") is False:
+            entry["chinUp"] = False
+        side["clips"][name] = entry
+    json.dump(side, open(os.path.join(out_dir, "anim_people.json"), "w"), indent=1)
+    print("PACK", glb, os.path.getsize(glb), "bytes,", len(table), "clips")
+
+
+main()

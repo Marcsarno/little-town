@@ -146,3 +146,50 @@ back sensibly when one is missing, so these are wanted, not blocking:
   and clip set as the family. Model ids and heights: `djadju` (grandpa, 1.58), `babcia`
   (grandma, 1.50), `kayla` (1.58), `harper` (a little girl, 0.95), `chris` (1.68). Family:
   `arianna` 1.20, `lilah` 0.82, `mom` (Yola) 1.55, `dad` (Marc) 1.65.
+
+## Clip pack (added Dec 14, 2026)
+Every person shares the 22-bone skeleton, so the extra moves live in ONE pack that plays on any
+person, present or future: `public/models/anim_people.glb` (the skeleton and 41 clips, no mesh,
+about 600 KB) and `public/models/anim_people.json` (per clip: `length` s, `loop`, `events`, and
+retarget hints). The ten contract clips above stay in each person's own GLB, unchanged.
+- Made by `blender/people/anim/build_pack.py` (clips written in `anim/moves.py` with the shared
+  solver `lib/clips.py` plus `anim/solve.py`'s wrist/aim keys; baked on Arianna's bones
+  `anim/ref_skeleton.json`; `anim/slim_glb.py` keeps rotations as int16, root translation, eye
+  scale). Contact sheets: `node blender/people/anim/sheet.mjs` -> `art/review/anim/<clip>.png`.
+- Fitted at load by `src/game/clip-pack.ts`: torso/head rotations as baked; root travel and ankle
+  targets scaled by leg length (hip height for lying clips); legs by two-bone IK; a shoe the clip
+  puts on the mat (flat, toes, heel) keeps its lowest point where the baked shoe had it; a knee on
+  the mat keeps its baked (scaled) height; arms copy directions or (json `ik`) IK to wrist targets,
+  two hands from one bone keep a hand-sized gap so they meet; hair follow-through as in Blender.
+- Use: `await addPackClips(actor, names?)` (an Actor gets the clips; `Actor.addClips`), then
+  `actor.play(name)` / `await actor.playOnce(name)`; `packEvent(clip, 'contact')` seconds;
+  `packInfo(clip)` the json entry; `packFit(actor, clip)` the distances fitted to that person:
+  `offset` (pair partner, Vector3), `travel` (Vector3, add to the position at the end), `endYaw`,
+  `seat` (m), `speed` (m/s at timeScale 1), `k` (her leg length over Arianna's).
+- Clips (s; L = loop; events in s). Tennis (right-handed, racket in `socket_hand_R` as
+  `places/tennis/strokes.ts` hangs it): `tennis_ready` 0.8 L, `tennis_shuffle` 0.5 L (side-steps to
+  her right; timeScale -1 steps left; `speed`), `tennis_forehand` 1.13 contact 0.44,
+  `tennis_backhand` 1.13 (two hands) contact 0.46, `tennis_serve` 1.8 toss 0.5 contact 0.98,
+  `tennis_volley` 0.73 contact 0.26. Jiu-jitsu: `bow` 1.8 down 0.95, `seiza` 3.0 L (kneeling, toes
+  tucked), `jj_stance` 2.0 L, `breakfall_back` 2.0 slap 1.15 (ends on her back), `roll_forward`
+  2.0 (`travel` 0.75 m forward), `shrimp` 1.2 (on the back to on the back, travel 0.2 m toward her
+  head), `bridge` 1.5 top 0.75, `technical_standup` 2.1 post 0.35 up 1.75 (sitting to stance),
+  `belt_tie` 3.8 knot 2.2 done 2.55 (coach kneels) with `belt_receive` 3.8 look 2.45 cheer 3.4.
+  Social/home/school: `talk` 2.4 L, `nod` 0.93, `clap` 0.5 L clap 0.25, `hug` 2.3 squeeze 1.05,
+  `high_five` 1.2 slap 0.58, `jump` 1.0 takeoff 0.36 land 0.62, `hand_up` 2.0 L (seated),
+  `read_sit` 4.0 L page 2.75 (seated, book in both hands), `stir` 1.2 L (bowl L, spoon R),
+  `sweep_mop` 1.6 L, `carry` 0.9 L (box in both arms, walk `speed`), `kneel_pet` 2.4 L.
+  Playground: `throw` 1.3 release 0.62, `catch` 1.3 catch 0.5, `kick_ball` 1.3 contact 0.56,
+  `swing_sit` 2.0 L (`seat`), `slide_sit` 1.2 L (`seat`), `jump_rope` 0.6 L land 0.45,
+  `tag_run` 0.57 L (run `speed`). Seated clips sit at json `seat` (Arianna; `packFit` scales it).
+- Pairs (two people facing, 0.6 m apart on Arianna, `pair.offset` in the first one's frame,
+  `pair.yaw` the partner's turn; scale with `packFit(...).offset`; start both clips together):
+  `jj_grip_pull_a` grip 0.6 pull 1.0 / `jj_grip_pull_b` step 1.35 (2.4 s), `jj_sweep_a` sweep 0.95
+  / `jj_sweep_b` slap 2.05, ends on the back (3.0 s), `jj_escape_a` break 0.85 / `jj_escape_b`
+  let_go 0.9 (2.6 s; b starts 0.26 m behind a, facing the same way, in a bear hug; a ends 0.3 m to
+  her left, turned to face b: `travel`, `end_yaw`).
+- `lying` clips have no chin-up tip and no foot-on-floor rule. Names are a contract: places use
+  them as written; new clips are added to `moves.py`, never renamed.
+- The viewer place `?place=clips&nosave=1` (`src/places/clips/`) shows any clip on any person
+  (two for pairs); it exists only with that URL and is never in "Where to?". Tests:
+  `node tools/tests/clips.mjs --dist <dir>`.

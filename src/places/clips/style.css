@@ -1,0 +1,46 @@
+/* Clip viewer, portrait (docs/PORTRAIT.md): the clip's name at the top of the play rect, four big
+   buttons (clip and person, previous and next) in the thumb zone. */
+.pl-clips { position: absolute; inset: 0; pointer-events: none; font-family: var(--font); color: var(--ink, #4a2f3c); }
+.pl-clips-top {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: calc(var(--play-top) + 6px);
+  text-align: center;
+}
+.pl-clips-name { margin: 0; font-size: 26px; line-height: 1.15; overflow-wrap: anywhere; }
+.pl-clips-sub { margin: 4px 0 0; font-size: 15px; opacity: 0.75; }
+.pl-clips-pad {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--safe-b, 0px) + 16px);
+  height: calc(var(--thumb-h) - 32px);
+  max-height: 172px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 14px;
+}
+.pl-clips-pad button {
+  pointer-events: auto;
+  border: none;
+  border-radius: 22px;
+  min-height: 64px;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+  background: #f2678f;
+  box-shadow: 0 5px 0 #c2456b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.pl-clips-pad button[data-act^='who'] { background: #6fa8dc; box-shadow: 0 5px 0 #4a7fb0; }
+.pl-clips-pad button:active { transform: translateY(3px); box-shadow: none; }
+.pl-clips-pad b { font-size: 22px; }

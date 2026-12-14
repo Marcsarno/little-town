@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-12T03:31:50Z",
+ "updated": "2026-12-14T01:47:38Z",
  "streams": [
   {
    "id": "plan",
@@ -1696,6 +1696,36 @@
      "w": 780,
      "h": 1688,
      "caption": "A wrong answer gets a gentle hint"
+    }
+   ]
+  },
+  {
+   "n": 47,
+   "at": "2026-12-14T01:47:38Z",
+   "stream": "people",
+   "kind": "milestone",
+   "title": "41 new moves for everyone, made in-house",
+   "text": [
+    "No rigs or clips are coming from outside, so we animated our own. One shared pack (600 KB) holds 41 clips: six tennis strokes, ten jiu-jitsu moves plus three partner drills and the belt ceremony, twelve everyday moves (talk, hug, clap, read, stir...) and seven playground moves. The game fits each clip to each person by bone name, keeping shoes on the floor. Checked on six people x 41 clips. Weakest: the shrimp, jump rope without a rope, and the close pair stance."
+   ],
+   "images": [
+    {
+     "src": "img/047-41-new-moves-for-everyone-made-i-1.jpg",
+     "w": 1502,
+     "h": 1062,
+     "caption": "Forehand on Arianna and Marc, contact at 0.44 s"
+    },
+    {
+     "src": "img/047-41-new-moves-for-everyone-made-i-2.jpg",
+     "w": 1502,
+     "h": 1062,
+     "caption": "A gentle partner sweep"
+    },
+    {
+     "src": "img/047-41-new-moves-for-everyone-made-i-3.jpg",
+     "w": 1502,
+     "h": 1062,
+     "caption": "The coach kneels to tie a new belt"
     }
    ]
   }

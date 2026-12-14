@@ -570,7 +570,7 @@ SOCKETS = {
     "socket_hand_L": ("hand.L", tuple(HAND_C + V(-0.03, 0, 0))), "socket_hand_R": ("hand.R", _mx(HAND_C + V(-0.03, 0, 0))),
     "socket_head": ("head", (0.0, 0.005, 1.680)), "socket_back": ("chest", (0.0, 0.165, 1.050)),
 }
-META = {"back_depth": 0.170}
+META = {"back_depth": 0.170, "front_depth": 0.21, "toe_len": 0.24, "heel_len": 0.11, "hand_len": 0.21, "butt": 0.16}
 
 
 def _arm_w(P, sx, tag):

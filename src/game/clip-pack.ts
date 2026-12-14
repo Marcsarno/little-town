@@ -1,0 +1,537 @@
+// The shared clip pack (docs/CONTRACTS.md, "Clip pack"): `models/anim_people.glb` holds one skeleton
+// and every extra clip (tennis, jiu-jitsu, playground, social...), baked once on Arianna's bones by
+// blender/people/anim/build_pack.py; `models/anim_people.json` lists each clip's length, loop flag,
+// named event times and retarget hints. Any person (all share the 22-bone skeleton) gets the clips
+// at run time, fitted to its own proportions:
+//   - spine, neck, head, eyes and the root's turn: as baked (every rest rotation is the identity);
+//   - root travel: scaled by the person's leg length (hip height for the lying clips);
+//   - legs: two-bone IK to the baked foot targets, scaled the same way, knees bent the same way,
+//     feet turned the same way (so feet stay planted and on the floor);
+//   - arms: the same directions as baked, or (clips whose json has `ik`) two-bone IK to the baked
+//     wrist targets measured from the chest or hips; when both arms use the same bone the hands
+//     keep their spacing, so they still meet (clap, two-handed backhand, a box in both arms);
+//   - hair chain: the same follow-through the Blender pipeline adds, for this person's hair.
+// The person GLBs are not touched. Usage:
+//   await addPackClips(actor, ['tennis_ready', 'tennis_forehand']);
+//   actor.play('tennis_ready');  await actor.playOnce('tennis_forehand');
+//   packEvent('tennis_forehand', 'contact')  // seconds into the clip where the racket meets the ball
+import * as THREE from 'three';
+import { loadModel } from '../core/models';
+import type { Actor } from './actor';
+
+export interface PackClipInfo {
+  loop: boolean;
+  /** Seconds. */
+  length: number;
+  /** Named moments in seconds from the start: contact, release, slap, clap... */
+  events: Record<string, number>;
+  /**
+   * Arms re-solved by IK to the baked wrist place, measured from this bone: 'chest' (scaled by arm
+   * length), 'hips' or 'root' (scaled by leg length; 'root' for hands on the mat or on a partner).
+   * Arms not listed copy the baked directions.
+   */
+  ik?: { R?: 'chest' | 'hips' | 'root'; L?: 'chest' | 'hips' | 'root' };
+  /** Lies or rolls on the floor (no chin-up tip, no foot-on-floor rule). */
+  lying?: boolean;
+  /** 'hip': root travel scales by hip height (lying clips); default: by leg length. */
+  root?: 'L' | 'hip';
+  /** false: the head stays as animated (Actor skips its chin-up tip). */
+  chinUp?: boolean;
+  /** Pair clips: the partner's clip and where the partner stands in this person's frame. */
+  pair?: { partner: string; role: 'a' | 'b'; offset: [number, number, number]; yaw: number };
+  /** Props a place may put in the sockets: { R: 'racket' } etc. */
+  props?: Record<string, string>;
+  /** Seated clips: the seat height (m) on Arianna; scale by leg length for others. */
+  seat?: number;
+  /** Metres (her right, forward, up) the body has moved by the end, on Arianna (add it to the position). */
+  travel?: [number, number, number];
+  /** Radians the body has turned by the end (add it to the actor's yaw). */
+  end_yaw?: number;
+  /** Ground speed (m/s, Arianna) a travelling loop is made for (carry, tag_run, tennis_shuffle). */
+  speed?: number;
+  note?: string;
+}
+
+/** A pack clip's distances fitted to one person (packFit). */
+export interface PackFit {
+  /** The person's leg length over Arianna's: multiply any of her distances by this. */
+  k: number;
+  /** Where the partner stands, in this person's frame (three.js: x left, z forward), metres. */
+  offset: THREE.Vector3 | null;
+  /** Where the body ends up, in this person's frame (three.js axes), metres. */
+  travel: THREE.Vector3 | null;
+  endYaw: number;
+  seat?: number;
+  speed?: number;
+}
+
+interface PackJson {
+  version: number;
+  fps: number;
+  ref: string;
+  height: number;
+  /** Extremes of the reference person's shoes, metres from each ankle (glTF axes, rest pose). */
+  foot?: { L: [number, number, number][]; R: [number, number, number][] };
+  clips: Record<string, PackClipInfo>;
+}
+
+// the shared skeleton, parents first (three.js names: dots removed)
+const BONES: [string, string | null][] = [
+  ['root', null], ['hips', 'root'], ['spine', 'hips'], ['chest', 'spine'], ['neck', 'chest'], ['head', 'neck'],
+  ['hair1', 'head'], ['hair2', 'hair1'], ['eyeL', 'head'], ['eyeR', 'head'],
+  ['upper_armL', 'chest'], ['forearmL', 'upper_armL'], ['handL', 'forearmL'],
+  ['upper_armR', 'chest'], ['forearmR', 'upper_armR'], ['handR', 'forearmR'],
+  ['thighL', 'hips'], ['shinL', 'thighL'], ['footL', 'shinL'],
+  ['thighR', 'hips'], ['shinR', 'thighR'], ['footR', 'shinR'],
+];
+const NB = BONES.length;
+const IDX: Record<string, number> = Object.fromEntries(BONES.map(([b], i) => [b, i]));
+const PARENT = BONES.map(([, p]) => (p === null ? -1 : IDX[p]));
+const I = (b: string) => IDX[b];
+
+/** Rest geometry of one skeleton (positions in the armature's space, metres, Y up, facing +Z). */
+interface Rig {
+  off: THREE.Vector3[];    // offset of each bone's head from its parent's head
+  rest: THREE.Vector3[];   // rest position of each bone's head
+  L: number;               // leg length (hip joint to ankle)
+  hipY: number;            // hips joint height
+  height: number;
+  foot: { L: THREE.Vector3[]; R: THREE.Vector3[] } | null;   // shoe extremes from each ankle, rest pose
+}
+
+function makeRig(rest: THREE.Vector3[], height: number, foot: Rig['foot'] = null): Rig {
+  const off = rest.map((p, i) => (PARENT[i] < 0 ? p.clone() : p.clone().sub(rest[PARENT[i]])));
+  return { off, rest, L: rest[I('thighL')].y - rest[I('footL')].y, hipY: rest[I('hips')].y, height, foot };
+}
+
+const DIRS: THREE.Vector3[] = [];
+for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) DIRS.push(new THREE.Vector3(x, y, z).normalize());
+
+/** The shoes' extreme points (26 directions) from each ankle, in the skin's bind pose. */
+function footOfSkin(model: THREE.Object3D): Rig['foot'] {
+  const out: { L: THREE.Vector3[]; R: THREE.Vector3[] } = { L: [], R: [] };
+  for (const s of ['L', 'R'] as const) {
+    const best = DIRS.map(() => ({ d: -Infinity, p: null as THREE.Vector3 | null }));
+    model.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (!m.isSkinnedMesh) return;
+      const sk = m.skeleton;
+      const bi = sk.bones.findIndex((b) => b.name === 'foot' + s);
+      if (bi < 0) return;
+      const ank = new THREE.Vector3().setFromMatrixPosition(sk.boneInverses[bi].clone().invert());
+      const pos = m.geometry.getAttribute('position'), si = m.geometry.getAttribute('skinIndex'), sw = m.geometry.getAttribute('skinWeight');
+      if (!pos || !si || !sw) return;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        let w = 0;
+        for (let c = 0; c < 4; c++) if (si.getComponent(i, c) === bi) w += sw.getComponent(i, c);
+        if (w < 0.5) continue;
+        v.fromBufferAttribute(pos, i).applyMatrix4(m.bindMatrix).sub(ank);
+        DIRS.forEach((d, j) => { const x = v.dot(d); if (x > best[j].d) best[j] = { d: x, p: v.clone() }; });
+      }
+    });
+    out[s] = best.filter((b) => b.p).map((b) => b.p!);
+  }
+  return out.L.length && out.R.length ? out : null;
+}
+
+/** Lowest point (y) of a shoe turned by q, relative to its ankle. */
+const footLow = (pts: THREE.Vector3[], q: THREE.Quaternion) => {
+  let low = Infinity;
+  const v = new THREE.Vector3();
+  for (const p of pts) low = Math.min(low, v.copy(p).applyQuaternion(q).y);
+  return low;
+};
+
+/** Rest skeleton of a model: from its skin's bind matrices (right whatever pose it is in now). */
+function rigOfModel(model: THREE.Object3D, height: number): Rig | null {
+  let skel: THREE.Skeleton | null = null;
+  model.traverse((o) => { if (!skel && (o as THREE.SkinnedMesh).isSkinnedMesh) skel = (o as THREE.SkinnedMesh).skeleton; });
+  const rest: THREE.Vector3[] = new Array(NB);
+  const s = skel as THREE.Skeleton | null;
+  if (s) {
+    const m = new THREE.Matrix4();
+    s.bones.forEach((b, i) => {
+      const k = IDX[b.name];
+      if (k !== undefined) rest[k] = new THREE.Vector3().setFromMatrixPosition(m.copy(s.boneInverses[i]).invert());
+    });
+  } else {
+    // no skin (the pack itself): node positions, which are at rest in a never-animated scene
+    const nodes: Record<string, THREE.Object3D> = {};
+    model.traverse((o) => { if (IDX[o.name] !== undefined) nodes[o.name] = o; });
+    for (const [b, p] of BONES) {
+      const n = nodes[b];
+      if (!n) return null;
+      rest[I(b)] = n.position.clone().add(p ? rest[I(p)] : new THREE.Vector3());
+    }
+  }
+  if (rest.some((v) => !v)) return null;
+  return makeRig(rest, height, s ? footOfSkin(model) : null);
+}
+
+// ------------------------------------------------------------------------------------ the maths
+const arc = (a: THREE.Vector3, b: THREE.Vector3) => new THREE.Quaternion().setFromUnitVectors(a.clone().normalize(), b.clone().normalize());
+
+/** World rotations and positions of every bone for local rotations q and the root's position. */
+function fk(rig: Rig, q: THREE.Quaternion[], rootPos: THREE.Vector3, W: THREE.Quaternion[], Pw: THREE.Vector3[]) {
+  for (let i = 0; i < NB; i++) {
+    const p = PARENT[i];
+    if (p < 0) {
+      W[i].copy(q[i]);
+      Pw[i].copy(rootPos);
+    } else {
+      W[i].copy(W[p]).multiply(q[i]);
+      Pw[i].copy(rig.off[i]).applyQuaternion(W[p]).add(Pw[p]);
+    }
+  }
+}
+
+/** Two-bone IK from S toward T; returns [elbow/knee, reachable end]. */
+function twoBone(S: THREE.Vector3, T: THREE.Vector3, l1: number, l2: number, pole: THREE.Vector3, fallback: THREE.Vector3) {
+  const d = T.clone().sub(S);
+  const dist = Math.max(1e-5, Math.min(d.length(), (l1 + l2) * 0.9995));
+  const n = d.lengthSq() > 1e-12 ? d.normalize() : new THREE.Vector3(0, -1, 0);
+  const a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
+  const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+  let p = pole.clone().addScaledVector(n, -pole.dot(n));
+  if (p.lengthSq() < 1e-10) p = fallback.clone().addScaledVector(n, -fallback.dot(n));
+  p.normalize();
+  const mid = S.clone().addScaledVector(n, a).addScaledVector(p, h);
+  return [mid, S.clone().addScaledVector(n, dist)] as const;
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+// The Blender pipeline's ponytail directions while lying (head frame, glTF axes; heroes/arianna.py LYING_HAIR)
+const LYING_HAIR = [new THREE.Vector3(0.8, -0.58, 0.12).normalize(), new THREE.Vector3(0.9, -0.35, 0.25).normalize()];
+const smooth = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+
+/** One pack clip fitted to another skeleton. */
+function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: Rig): THREE.AnimationClip {
+  const tracks = new Map(src.tracks.map((t) => [t.name, t]));
+  const times = (tracks.get('hips.quaternion') ?? src.tracks[0]).times;
+  const n = times.length;
+  const sample = (name: string, size: number) => {
+    const t = tracks.get(name);
+    const out = new Float32Array(n * size);
+    if (!t) return null;
+    if (t.times.length === n) out.set(t.values.subarray(0, n * size));
+    else {
+      const ip = t.createInterpolant();
+      for (let f = 0; f < n; f++) out.set(ip.evaluate(times[f]), f * size);
+    }
+    return out;
+  };
+  const qsrc = BONES.map(([b]) => sample(b + '.quaternion', 4));
+  const rootSrc = sample('root.position', 3);
+  const k = dst.L / ref.L;
+  const kRoot = info.root === 'hip' ? dst.hipY / ref.hipY : k;
+  const kHand = dst.height / ref.height;
+  const qOut = BONES.map(() => new Float32Array(n * 4));
+  const rootOut = new Float32Array(n * 3);
+  const headW: THREE.Quaternion[] = [];
+
+  const qr = BONES.map(() => new THREE.Quaternion());
+  const qc = BONES.map(() => new THREE.Quaternion());
+  const Wr = BONES.map(() => new THREE.Quaternion());
+  const Pr = BONES.map(() => new THREE.Vector3());
+  const Wc = BONES.map(() => new THREE.Quaternion());
+  const Pc = BONES.map(() => new THREE.Vector3());
+  const Tr = new THREE.Vector3(), Tc = new THREE.Vector3();
+  const tmpQ = new THREE.Quaternion();
+  // the hand turns relative to the forearm: carry it over to this forearm's rest direction
+  const handConj = (['L', 'R'] as const).map((s) => arc(ref.off[I('hand' + s)], dst.off[I('hand' + s)]));
+  const armLen = (r: Rig, s: string) => r.off[I('forearm' + s)].length() + r.off[I('hand' + s)].length();
+
+  for (let f = 0; f < n; f++) {
+    for (let i = 0; i < NB; i++) {
+      const a = qsrc[i];
+      if (a) qr[i].fromArray(a, f * 4).normalize(); else qr[i].identity();
+      qc[i].copy(qr[i]);
+    }
+    if (rootSrc) Tr.fromArray(rootSrc, f * 3); else Tr.copy(ref.off[0]);
+    fk(ref, qr, Tr, Wr, Pr);
+    Tc.copy(Tr).sub(ref.off[0]).multiplyScalar(kRoot).add(dst.off[0]);
+    fk(dst, qc, Tc, Wc, Pc);   // torso is right already; limbs are fixed below
+
+    // ---- legs
+    // Ankles go to the baked targets (offset from rest, scaled). A knee the clip puts on the mat
+    // (kneeling, seiza) must stay as high off the floor as it was baked (scaled): proportions differ,
+    // so the hips rise until it is (the ankles stay where they are).
+    const A = { L: new THREE.Vector3(), R: new THREE.Vector3() };
+    const legs = () => {
+      let need = 0;
+      for (const s of ['L', 'R'] as const) {
+        const th = I('thigh' + s), sh = I('shin' + s), ft = I('foot' + s);
+        const H = Pc[th];
+        const pole = Pr[sh].clone().sub(Pr[th]);
+        const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(Wc[0]);
+        const [K, A2] = twoBone(H, A[s], dst.off[sh].length(), dst.off[ft].length(), pole, fwd);
+        const Wh = Wc[I('hips')];
+        const qth = arc(dst.off[sh], K.clone().sub(H).applyQuaternion(tmpQ.copy(Wh).invert()));
+        const Wth = Wh.clone().multiply(qth);
+        const qsh = arc(dst.off[ft], A2.clone().sub(K).applyQuaternion(tmpQ.copy(Wth).invert()));
+        const Wsh = Wth.clone().multiply(qsh);
+        qc[th].copy(qth);
+        qc[sh].copy(qsh);
+        qc[ft].copy(tmpQ.copy(Wsh).invert().multiply(Wr[ft]));
+        const kneeRef = Pr[sh].y;
+        if (!info.lying && kneeRef < 0.3 * ref.L) {
+          const w = 1 - smooth(0.15 * ref.L, 0.3 * ref.L, kneeRef);
+          need = Math.max(need, w * (kneeRef * k - K.y));
+        }
+      }
+      return need;
+    };
+    for (const s of ['L', 'R'] as const) {
+      const ft = I('foot' + s);
+      const footRestR = ref.rest[ft].clone().sub(ref.rest[0]).applyQuaternion(Wc[0]);
+      const footRestC = dst.rest[ft].clone().sub(dst.rest[0]).applyQuaternion(Wc[0]);
+      A[s].copy(Pc[0]).add(footRestC).add(Pr[ft].clone().sub(Pr[0]).sub(footRestR).multiplyScalar(k));
+      // a shoe the clip has on the mat (flat, on its toes, on its heel) stays on it: shoes are not
+      // in proportion to legs, so put this shoe's lowest point where the baked shoe's was
+      if (ref.foot && dst.foot) {
+        const refLow = Pr[ft].y + footLow(ref.foot[s], Wr[ft]);
+        const w = 1 - smooth(0.01, 0.05, refLow);
+        if (w > 0) A[s].y += w * (refLow - (A[s].y + footLow(dst.foot[s], Wr[ft])));
+      }
+    }
+    let lift = legs();
+    for (let it = 0; it < 4 && lift > 0.002; it++) {
+      Tc.y += lift;
+      fk(dst, qc, Tc, Wc, Pc);
+      lift = legs();
+    }
+    fk(dst, qc, Tc, Wc, Pc);
+
+    // ---- arms
+    const chest = I('chest');
+    const ikR = info.ik?.R, ikL = info.ik?.L;
+    const targets: Partial<Record<'L' | 'R', THREE.Vector3>> = {};
+    const rel = (s: 'L' | 'R', anchor: string) => {
+      const a = I(anchor);
+      return Pr[I('hand' + s)].clone().sub(Pr[a]).applyQuaternion(tmpQ.copy(Wr[a]).invert());
+    };
+    const scaleOf = (anchor: string, s: 'L' | 'R') => (anchor === 'chest' ? armLen(dst, s) / armLen(ref, s) : k);
+    for (const [s, anchor] of [['R', ikR], ['L', ikL]] as const) {
+      if (!anchor) continue;
+      const a = I(anchor);
+      targets[s] = rel(s, anchor).multiplyScalar(scaleOf(anchor, s)).applyQuaternion(Wc[a]).add(Pc[a]);
+    }
+    if (ikR && ikL && ikR === ikL) {
+      // both hands from one bone and close together (a clap, a two-handed grip, a box): keep their
+      // middle where it was (scaled) and their spacing hand-sized, and if a hand cannot reach, slide
+      // the pair toward the shoulders until both can, so they still meet
+      const rR = rel('R', ikR), rL = rel('L', ikL);
+      const gap = rR.distanceTo(rL);
+      const w = 1 - smooth(0.08, 0.16, gap);
+      if (w > 0) {
+        const a = I(ikR);
+        const sc = (scaleOf(ikR, 'R') + scaleOf(ikR, 'L')) / 2;
+        const mid = rR.clone().add(rL).multiplyScalar(0.5 * sc);
+        const half = rR.clone().sub(rL).multiplyScalar(0.5 * kHand);
+        const toWorld = (v: THREE.Vector3) => v.clone().applyQuaternion(Wc[a]).add(Pc[a]);
+        const SR = Pc[I('upper_armR')], SL = Pc[I('upper_armL')];
+        const shoulders = SR.clone().add(SL).multiplyScalar(0.5).sub(Pc[a]).applyQuaternion(tmpQ.copy(Wc[a]).invert());
+        let m = mid;
+        for (let step = 0; step <= 10; step++) {
+          m = mid.clone().lerp(shoulders, step / 10);
+          const tR = toWorld(m.clone().add(half)), tL = toWorld(m.clone().sub(half));
+          if (tR.distanceTo(SR) <= armLen(dst, 'R') * 0.97 && tL.distanceTo(SL) <= armLen(dst, 'L') * 0.97) break;
+        }
+        targets.R!.lerp(toWorld(m.clone().add(half)), w);
+        targets.L!.lerp(toWorld(m.clone().sub(half)), w);
+      }
+    }
+    for (const s of ['L', 'R'] as const) {
+      const ua = I('upper_arm' + s), fa = I('forearm' + s), hd = I('hand' + s);
+      const Wch = Wc[chest];
+      const T = targets[s];
+      if (T) {
+        const S = Pc[ua];
+        const pole = Pr[fa].clone().sub(Pr[ua]);
+        const [E, Wr2] = twoBone(S, T, dst.off[fa].length(), dst.off[hd].length(), pole, new THREE.Vector3(s === 'R' ? -1 : 1, -0.4, -0.3));
+        const qua = arc(dst.off[fa], E.clone().sub(S).applyQuaternion(tmpQ.copy(Wch).invert()));
+        const Wua = Wch.clone().multiply(qua);
+        qc[ua].copy(qua);
+        qc[fa].copy(arc(dst.off[hd], Wr2.clone().sub(E).applyQuaternion(tmpQ.copy(Wua).invert())));
+      } else {
+        // same directions as baked
+        const dUa = ref.off[fa].clone().applyQuaternion(Wr[ua]);
+        const qua = arc(dst.off[fa], dUa.applyQuaternion(tmpQ.copy(Wch).invert()));
+        const Wua = Wch.clone().multiply(qua);
+        const dFa = ref.off[hd].clone().applyQuaternion(Wr[fa]);
+        qc[ua].copy(qua);
+        qc[fa].copy(arc(dst.off[hd], dFa.applyQuaternion(tmpQ.copy(Wua).invert())));
+      }
+      const C = handConj[s === 'L' ? 0 : 1];
+      qc[hd].copy(C).multiply(qr[hd]).multiply(tmpQ.copy(C).invert());
+    }
+
+    headW.push(Wc[I('head')].clone());
+    for (let i = 0; i < NB; i++) qc[i].toArray(qOut[i], f * 4);
+    Tc.toArray(rootOut, f * 3);
+  }
+
+  // ---- hair: hangs, lags behind the head, swings back (as lib/clips.py pose_frames), folded aside when lying
+  const d0 = dst.off[I('hair2')];
+  if (d0.length() > 1e-4) {
+    const d0n = d0.clone().normalize();
+    const at = (i: number) => headW[info.loop ? ((i % (n - 1)) + (n - 1)) % (n - 1) : Math.max(0, Math.min(n - 1, i))];
+    const hanging = d0n.y < 0;
+    const gravUp = new THREE.Vector3(0, -1, -0.15).normalize();
+    for (let f = 0; f < n; f++) {
+      const Rh = headW[f];
+      const cur = d0n.clone().applyQuaternion(Rh);
+      const upright = Math.max(0, UP.clone().applyQuaternion(Rh).y);
+      const grav = (hanging ? gravUp.clone() : cur.clone()).lerp(cur, 1 - upright);
+      const lag1 = d0n.clone().applyQuaternion(at(f - 3)), lag2 = d0n.clone().applyQuaternion(at(f - 6));
+      const want1 = cur.clone().multiplyScalar(0.55).addScaledVector(lag1, 0.3).addScaledVector(grav, 0.15);
+      const want2 = cur.clone().multiplyScalar(0.35).addScaledVector(lag2, 0.4).addScaledVector(grav, 0.25);
+      if (hanging) {
+        const lie = smooth(0.55, 0.15, upright);
+        if (lie > 0) {
+          want1.lerp(LYING_HAIR[0].clone().applyQuaternion(Rh), lie);
+          want2.lerp(LYING_HAIR[1].clone().applyQuaternion(Rh), lie);
+        }
+      }
+      const RhI = Rh.clone().invert();
+      const l1 = arc(d0n, want1.applyQuaternion(RhI));
+      const R1 = Rh.clone().multiply(l1);
+      const l2 = arc(d0n, want2.applyQuaternion(R1.invert()));
+      l1.toArray(qOut[I('hair1')], f * 4);
+      l2.toArray(qOut[I('hair2')], f * 4);
+    }
+  }
+
+  const out: THREE.KeyframeTrack[] = [];
+  const t = Float32Array.from(times);
+  BONES.forEach(([b], i) => out.push(new THREE.QuaternionKeyframeTrack(b + '.quaternion', t, qOut[i])));
+  out.push(new THREE.VectorKeyframeTrack('root.position', t, rootOut));
+  for (const e of ['eyeL.scale', 'eyeR.scale']) {
+    const tr = tracks.get(e);
+    if (tr) out.push(tr.clone());
+  }
+  return new THREE.AnimationClip(src.name, src.duration, out);
+}
+
+// ------------------------------------------------------------------------------------ the pack
+export class ClipPack {
+  private ref: Rig;
+  private src = new Map<string, THREE.AnimationClip>();
+  private cache = new Map<string, Map<string, THREE.AnimationClip>>();
+  private scales = new Map<string, { k: number; kHip: number }>();
+
+  constructor(scene: THREE.Object3D, animations: THREE.AnimationClip[], readonly json: PackJson) {
+    const ref = rigOfModel(scene, json.height);
+    if (!ref) throw new Error('anim_people.glb: skeleton is incomplete');
+    if (json.foot) ref.foot = { L: json.foot.L.map((p) => new THREE.Vector3(...p)), R: json.foot.R.map((p) => new THREE.Vector3(...p)) };
+    this.ref = ref;
+    for (const a of animations) this.src.set(a.name.split('|').pop()!, a);
+  }
+
+  /** Clip names in the pack. */
+  names() {
+    return Object.keys(this.json.clips).filter((c) => this.src.has(c));
+  }
+
+  info(name: string): PackClipInfo | undefined {
+    return this.json.clips[name];
+  }
+
+  /**
+   * The pack's clips fitted to a model's skeleton (cached per `key`, e.g. the person's id, since
+   * every copy of a person shares its bones). Null if the model is not a person skeleton.
+   */
+  clipsFor(model: THREE.Object3D, height: number, key: string, names = this.names()): THREE.AnimationClip[] | null {
+    let done = this.cache.get(key);
+    const missing = names.filter((n) => this.src.has(n) && !done?.has(n));
+    if (missing.length) {
+      const rig = rigOfModel(model, height);
+      if (!rig) return null;
+      if (!done) { done = new Map(); this.cache.set(key, done); }
+      for (const n of missing) done.set(n, retarget(this.src.get(n)!, this.json.clips[n], this.ref, rig));
+    }
+    if (!done) return null;
+    return names.filter((n) => done!.has(n)).map((n) => done!.get(n)!);
+  }
+
+  /** A clip's pair offset, travel, seat and speed fitted to a model (see PackFit). */
+  fit(model: THREE.Object3D, height: number, key: string, name: string): PackFit | null {
+    const info = this.info(name);
+    if (!info) return null;
+    let sc = this.scales.get(key);
+    if (!sc) {
+      const rig = rigOfModel(model, height);
+      sc = rig ? { k: rig.L / this.ref.L, kHip: rig.hipY / this.ref.hipY } : { k: height / this.json.height, kHip: height / this.json.height };
+      this.scales.set(key, sc);
+    }
+    const k = sc.k;
+    const kT = info.root === 'hip' ? sc.kHip : k;
+    const tr = info.travel;
+    return {
+      k,
+      offset: info.pair ? new THREE.Vector3(...info.pair.offset).multiplyScalar(k) : null,
+      travel: tr ? new THREE.Vector3(-tr[0], tr[2], tr[1]).multiplyScalar(kT) : null,
+      endYaw: info.end_yaw ?? 0,
+      seat: info.seat !== undefined ? info.seat * k : undefined,
+      speed: info.speed !== undefined ? info.speed * k : undefined,
+    };
+  }
+}
+
+let packP: Promise<ClipPack | null> | null = null;
+
+/** Load the clip pack once; null if the files are missing (callers fall back to idle). */
+export function loadClipPack(): Promise<ClipPack | null> {
+  if (!packP) {
+    packP = loadModel('anim_people').then((asset) => {
+      if (!asset || !asset.sidecar) return null;
+      try {
+        return new ClipPack(asset.scene, asset.animations, asset.sidecar as unknown as PackJson);
+      } catch (e) {
+        console.warn('[art] anim_people could not be used', e);
+        return null;
+      }
+    });
+  }
+  return packP;
+}
+
+let loaded: ClipPack | null = null;
+
+/**
+ * Give an Actor (a real person model) the pack's clips: all of them, or `names`. Resolves to the
+ * names it can now play. Placeholder figures get none (Actor.play falls back to idle).
+ */
+export async function addPackClips(actor: Actor, names?: string[]): Promise<string[]> {
+  const pack = await loadClipPack();
+  if (!pack) return [];
+  loaded = pack;
+  const clips = pack.clipsFor(actor.model, actor.sidecar.height ?? 1.2, actor.name, names);
+  if (!clips) return [];
+  const info: Record<string, { loop: boolean; chinUp?: boolean }> = {};
+  for (const c of clips) {
+    const i = pack.info(c.name)!;
+    info[c.name] = { loop: i.loop, chinUp: i.chinUp ?? !i.lying };
+  }
+  actor.addClips(clips, info);
+  return clips.map((c) => c.name);
+}
+
+/** Seconds into a pack clip of a named event (needs the pack loaded), e.g. packEvent('throw', 'release'). */
+export function packEvent(clip: string, event: string): number | undefined {
+  return loaded?.info(clip)?.events[event];
+}
+
+/**
+ * A pack clip's distances for this actor (needs the pack loaded): where a pair partner stands, how
+ * far the body travels, the seat height, the ground speed. Null for an unknown clip.
+ */
+export function packFit(actor: Actor, clip: string): PackFit | null {
+  return loaded?.fit(actor.model, actor.sidecar.height ?? 1.2, actor.name, clip) ?? null;
+}
+
+/** Everything the json says about a pack clip (needs the pack loaded). */
+export function packInfo(clip: string): PackClipInfo | undefined {
+  return loaded?.info(clip);
+}

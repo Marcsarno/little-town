@@ -1,5 +1,5 @@
 """One review row: for each view the concept crop beside the model render, same scale,
-feet on the same line. python3 passpic.py WHO TAG OUT "TITLE" [--k 1.0] [--head]"""
+feet on the same line. python3 passpic.py WHO TAG OUT "TITLE" [--k 1.0] [--head | --box x0,y0,x1,y1 (fractions of the view)]"""
 import os
 import sys
 
@@ -20,8 +20,8 @@ def main():
         c = C.concept_crop(who, v, rk)
         m = C.on_bg(r)
         pair = [c, m]
-        if head:
-            box = C.HEAD_BOX[who]
+        if head or "--box" in a:
+            box = [float(x) for x in a[a.index("--box") + 1].split(",")] if "--box" in a else C.HEAD_BOX[who]
             pair = [i.crop((int(box[0] * i.width), int(box[1] * i.height), int(box[2] * i.width), int(box[3] * i.height))) for i in pair]
         s = k / rk
         if abs(s - 1) > 1e-3:

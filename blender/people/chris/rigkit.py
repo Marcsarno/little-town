@@ -281,7 +281,7 @@ def to_lib(mod, parts=None, ao=True):
     joints = {b: fix(q) for b, q in mod.JOINTS.items()}
     sockets = {k: (b, fix(q)) for k, (b, q) in mod.SOCKETS.items()}
     meta = dict(mod.META)
-    for k in ("back_depth", "seat_height", "hand_len", "front_depth"):
+    for k in ("back_depth", "seat_height", "hand_len", "front_depth", "toe_len", "heel_len", "butt"):
         if k in meta:
             meta[k] = meta[k] * s
     meta["height"] = mod.HEIGHT

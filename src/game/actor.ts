@@ -39,6 +39,8 @@ export class Actor {
   private head: THREE.Object3D | null = null;
   private headRest = new THREE.Quaternion();
   private headTipped = false;
+  /** Clips that keep the head as animated (lying down: no chin-up tip). */
+  private flatHead = new Set(['sleep']);
 
   private constructor(readonly name: string, readonly model: THREE.Object3D, private anim: Animator, readonly sidecar: Sidecar) {
     this.object.name = 'actor_' + name;
@@ -76,6 +78,23 @@ export class Actor {
 
   get current() {
     return this.anim.current;
+  }
+
+  /**
+   * Add clips to a real model (the clip pack, src/game/clip-pack.ts); `info` gives each one's loop
+   * flag and `chinUp: false` for clips that keep the head as animated. Returns how many were added
+   * (0 for a placeholder figure).
+   */
+  addClips(clips: THREE.AnimationClip[], info: Record<string, ClipInfo & { chinUp?: boolean }>) {
+    if (!this.anim.addClip) return 0;
+    const table = (this.sidecar.clips ??= {});
+    for (const c of clips) {
+      this.anim.addClip(c);
+      const i = info[c.name] ?? {};
+      table[c.name] = { ...table[c.name], loop: i.loop };
+      if (i.chinUp === false) this.flatHead.add(c.name);
+    }
+    return clips.length;
   }
 
   /** Does the model have this clip? */
@@ -193,7 +212,7 @@ export class Actor {
     this.anim.update(dt);
     if (this.head) {
       this.headRest.copy(this.head.quaternion);
-      this.headTipped = this.anim.current !== 'sleep';
+      this.headTipped = !this.flatHead.has(this.anim.current);
       if (this.headTipped) this.head.rotateX(-CHIN_UP);
     }
     this.object.rotation.y = this.yaw;
