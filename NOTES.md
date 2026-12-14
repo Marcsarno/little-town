@@ -247,21 +247,38 @@ Plan (waves of at most three helpers, no two in the same files):
 
 ## Road to a completed project (the user, Dec 14, 2026: "Continue with all your work and make this a completed project")
 
-State on Dec 14 (afternoon). Done and accepted: the animation pack (41 clips), all characters
-(Kayla, Chris, Harper from sheets; teacher, coach_dojo, coach_tennis, clerk, classmate_maya,
-classmate_jo, maya_gi, leo_gi, zoe_gi, sam_gi of our own design; arianna_gi), the tennis lesson,
-the jiu-jitsu class with graduation, the school model (classroom + playground). In progress:
-family at home (one home check broke: cook close-up hides the plate), school with recess, the park.
+"Completed" was defined as four waves. State late on Dec 14:
 
-What "completed" means here (director's list; nothing else is planned after it):
-1. **Wave A (running):** family fix + full home suite; school lesson in the real room + recess;
-   the park (Kayla, Chris, Harper; fetch, catch, tag, ducks or bubbles, pet Baxter; park_props.glb).
-2. **Wave B:** the tennis club model to the mini-court spec in docs/places/tennis.md; the clerk
-   (Pippa) standing in the squishy shop; Christmas in town (deliver presents, light the town
-   tree); her room: a wardrobe (outfits) and decorations bought with stars.
-3. **Wave C:** sound and music pass for every place; app icon, web manifest and a loading screen;
-   model size and load-time cuts (81 MB of GLBs today; people are 2.1-2.3 MB each).
-4. **Wave D:** every test suite on one build, the flow test extended through every place, the
-   polish list, deploy to the live link, live check at 390x844, final notes and diary.
+1. **Wave A, done:** family living in the house; school lesson in the real room plus recess;
+   the park (Kayla, Chris, Harper; fetch, catch, tag, ducks, pet Baxter).
+2. **Wave B, done:** tennis club model; the clerk in the squishy shop; Christmas in town (deliver
+   presents, light the tree); her room: wardrobe and decorations that unlock at star totals
+   (stars are never spent; `src/game/stars.ts` `totalStars()` = banked + waiting).
+3. **Wave C, done:** music and sound for every place (Web Audio synth, no audio files;
+   `docs/SOUND.md`; sound button: all / effects only / off); app icon, web manifest, loading
+   screen with a progress bar and "Try again"; model sizes 80.9 MB -> 24.0 MB
+   (`tools/optimize-models.mjs`, part of `npm run build`); models fetched as `?v=<hash>` and
+   cached for a year (`vercel.json`); each place frees its models when she leaves
+   (`src/core/release.ts`, `forgetModel`); place code loads after the first frame (`docs/PERF.md`).
+4. **Wave D, in progress:** every suite on one host-style build, deploy, live check, final notes.
+   Also the fix round and polish round before it (school "Done" returns to town; the home star
+   chip shows all her stars; the elf never blocks a task close-up, home test section x; tree
+   silhouettes in the park so she is never lost behind a tree; hats scaled to read at phone size;
+   recess camera turns to a wide shot).
+
+**The character viewer (the user, Dec 14: "Make me a stand alone viewer that shows the characters
+and animations ... Do it").** A second page of the same site, `viewer.html` (source `src/viewer/`,
+test `tools/tests/viewer.mjs`, notes `docs/VIEWER.md`): every character, every clip with where the
+game uses it, play all, and Arianna's outfits. It uses the game's own loader and character code
+and nothing in the game links to it.
+
 Not planned: striking in the dojo (the plan says gentle grappling only), a tennis ladder,
 settings menus, voice acting.
+
+Open with the user (asked, not answered, none blocking): who Kayla, Harper and Chris are to
+Arianna (the game calls them by first name, as family friends in the park); the guessed heights
+(Kayla 1.58, Chris 1.68, Harper 0.95 m); a try on a real iPhone; a listen to the music.
+Known small flaws left: cat ears and tiara a little wide in close-up; about a second where the
+joystick and the picture disagree while the recess camera turns; the tennis scoreboard partly
+behind the top chips in portrait; wardrobe_items loads everywhere (PERF proposal 2); person
+models still carry embedded clips (PERF proposal 4).
