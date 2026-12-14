@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T17:52:17Z",
+ "updated": "2026-12-14T18:09:04Z",
  "streams": [
   {
    "id": "plan",
@@ -2128,6 +2128,30 @@
      "w": 1190,
      "h": 844,
      "caption": "Left: the tree task on day 2, elf out of the way. Middle: locked items now readable. Right: school end card, then back to town."
+    }
+   ]
+  },
+  {
+   "n": 64,
+   "at": "2026-12-14T18:09:04Z",
+   "stream": "engine",
+   "kind": "check",
+   "title": "Three times smaller, and a loading screen",
+   "text": [
+    "A helper packed every model after the build: 81 MB down to 24 MB, with a checker proving nothing moved (worst vertex 0.06 mm off, names, bones and clips identical). What the phone fetches before the house appears went from 23.6 MB to 6.9 MB; on a slow 8 Mbit connection the wait drops from about 30 s to about 16 s (measured here, not on a real phone). There is now a loading screen with a real progress bar and a Try again button if the internet drops, and a home-screen icon. Models are cached for a year under a content hash, so a second visit loads from the phone."
+   ],
+   "images": [
+    {
+     "src": "img/064-three-times-smaller-and-a-loadin-1.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "The new loading screen, about 40% in."
+    },
+    {
+     "src": "img/064-three-times-smaller-and-a-loadin-2.jpg",
+     "w": 790,
+     "h": 844,
+     "caption": "Original model on the left, packed on the right."
     }
    ]
   }
