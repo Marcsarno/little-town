@@ -519,40 +519,51 @@ def drop_where(ob, fn):
     return len(dead)
 
 
-def build_parts(h=H_FINAL, only=None, lod=1.0):
+def build_parts(h=H_FINAL, only=None, lod=1.0, names=None):
     """Meshes every piece. lod scales the triangle budgets (0 = no decimation)."""
     F = fields()
     parts = []
     T = lambda n: int(n * lod) if lod else None
     want = lambda tag: only is None or tag in only.split(",")
+    w = lambda n: names is None or n in names or n.split(".")[0].split("_")[0] in names
 
     def add(name, ob, paint, kind, gloss=False, ao=None):
         parts.append({"name": name, "ob": ob, "paint": paint, "kind": kind, "gloss": gloss, "ao": ao})
         return ob
 
     def vol(name, f, lo, hi, paint, kind, tris=None, hs=1.0, ao=None, relax=1, gloss=False):
+        if not w(name):
+            return None
         return add(name, bl.volume(name, f, lo, hi, h * hs, tris=T(tris), relax_iters=relax), paint, kind, gloss=gloss, ao=ao)
 
     if want("head"):
         skin = F["skin"]
+    if want("head") and w("head"):
         head = bl.radial("head", skin, (0, -0.020, 1.455), n=int(round(26 * (lod ** 0.5 if lod else 1.0))), tmax=0.5, focus=(0, -0.40, -0.10))
         common.refine_near(head, skin, (0, -0.20, 1.385), 0.070, cuts=1)
         common.refine_near(head, skin, (0, -0.215, 1.452), 0.046, cuts=1)
         common.drop_hidden(head, F["hair"], 0.004)
         common.drop_hidden(head, F["neck"], 0.012)
         add("head", head, "face", "head", ao="head")
+    if want("head"):
         vol("ears", F["ears"], (-0.23, -0.04, 1.36), (0.23, 0.11, 1.52), "ear", "head", tris=800, hs=0.6, ao="head")
         vol("neck", F["neck"], (-0.15, -0.13, 1.20), (0.15, 0.14, 1.40), "skin", "neck", tris=500, ao="head")
         vol("hair", F["hair"], (-0.17, -0.19, 1.31), (0.17, 0.20, 1.70), "hair", "head", tris=3000, hs=0.7, ao="head")
         vol("mouth_in", F["mouth_in"], (-0.10, -0.24, 1.33), (0.10, -0.08, 1.43), "mouth", "head", tris=160, hs=0.5, ao="mouth_in")
         vol("teeth", F["teeth"], (-0.09, -0.24, 1.34), (0.09, -0.10, 1.42), "teeth", "head", tris=900, hs=0.3, ao="teeth")
-        for name, ob, _col, gloss in face_parts(skin, lod=lod):
-            add(name, ob, FACE_PAINT[name.split(".")[0]], "eye" if name.startswith("eye") else "head", gloss=gloss)
-    if want("body"):
+        if names is None or {"eye", "brow"} & set(names):
+            for name, ob, _col, gloss in face_parts(skin, lod=lod):
+                if w(name):
+                    add(name, ob, FACE_PAINT[name.split(".")[0]], "eye" if name.startswith("eye") else "head", gloss=gloss)
+                else:
+                    import bpy
+                    bpy.data.objects.remove(ob)
+    if want("body") and w("shirt"):
         cover = vest_cover()
         shirt = bl.volume("shirt", F["shirt"], (-0.25, -0.26, 0.88), (0.25, 0.20, 1.30), h, tris=T(2600))
         drop_where(shirt, lambda P: (cover(P) < -0.016) & (F["sleeves"](P) > 0.02))
         add("shirt", shirt, "shirt", "torso", ao="body")
+    if want("body"):
         vol("collar", F["collar"], (-0.21, -0.22, 1.13), (0.21, 0.17, 1.33), "shirt", "collar", tris=1700, hs=0.6, ao="body")
         vol("tie", F["tie"], (-0.09, -0.27, 0.96), (0.09, -0.11, 1.26), "tie", "torso", tris=700, hs=0.6, ao="body")
         vol("vest", F["vest"], (-0.25, -0.28, 0.64), (0.25, 0.17, 1.27), "vest", "torso", tris=7000, hs=0.9, ao="body")

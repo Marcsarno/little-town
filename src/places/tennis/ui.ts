@@ -71,6 +71,13 @@ export class TennisUi {
     this.drawDots();
   }
 
+  /** A new name for the step (the volleys half of step 3), keeping the dots. */
+  setTitle(title: string, icon: string) {
+    const b = this.strip.querySelector('b'), i = this.strip.querySelector('.emo');
+    if (b) b.textContent = title;
+    if (i) i.textContent = icon;
+  }
+
   setDot(i: number, d: Dot) {
     if (i < 0 || i >= this.dots.length) return;
     this.dots[i] = d;
@@ -191,7 +198,7 @@ export class TennisUi {
     this.banner.hidden = true;
     this.end.hidden = false;
     const best = v.newBest ? `<p class="best">New best streak: ${v.streak} in a row!</p>` : `<p>Best streak: ${v.streak} in a row</p>`;
-    this.end.innerHTML = `<div class="card">
+    this.end.innerHTML = `<div class="pl-tennis-card">
         <h2>Great lesson!</h2>
         <div class="stars">${[0, 1, 2, 3, 4].map((i) => `<span class="${i < v.stars ? 'on' : 'off'}" style="--d:${0.2 + i * 0.18}s">${i < v.stars ? STAR : STAR_OFF}</span>`).join('')}</div>
         ${best}
@@ -252,7 +259,7 @@ export class TennisUi {
     const out: Record<string, { x: number; y: number; w: number; h: number }> = {};
     const parts: [string, Element | null][] = [
       ['track', this.track], ['strip', this.strip], ['say', this.say], ['banner', this.banner], ['hint', this.hintEl],
-      ['endCard', this.end.querySelector('.card')], ['back', this.end.querySelector('button')],
+      ['endCard', this.end.querySelector('.pl-tennis-card')], ['back', this.end.querySelector('button')],
     ];
     for (const [k, el] of parts) {
       if (!el || (el as HTMLElement).offsetParent === null) continue;

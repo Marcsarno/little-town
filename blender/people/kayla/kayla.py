@@ -277,8 +277,8 @@ def face_parts(skin, h=0.0009):
         out += common.eye_parts(skin, side, EYE["c"], EYE, h)
         sx = side
         tag = "L" if side > 0 else "R"
-        b = common.brow("brow." + tag, skin, [(0.026 * sx, 1.3875), (0.040 * sx, 1.3905), (0.057 * sx, 1.3895), (0.074 * sx, 1.382), (0.087 * sx, 1.369)],
-                        [0.0084, 0.0092, 0.0088, 0.0066, 0.0030], thick=0.0030)
+        b = common.brow("brow." + tag, skin, [(0.027 * sx, 1.4035), (0.041 * sx, 1.4080), (0.057 * sx, 1.4085), (0.072 * sx, 1.4040), (0.084 * sx, 1.3940)],
+                        [0.0060, 0.0070, 0.0068, 0.0054, 0.0026], thick=0.0030)
         out.append(("brow." + tag, b, COL["brow"], False))
     m = common.mouth("mouth", skin, 0.0, 1.2465, 0.047, 0.0150, r=0.0026, curl=0.003)
     out.append(("mouth", m, COL["mouth"], False))
@@ -397,11 +397,17 @@ def top_f(detail=True):
     nh, ah = neckhole(), mirror_x(armhole())
     f = lambda P: smax(smax(t(P), -nh(P), 0.004), -ah(P), 0.004)
     if detail:
-        tg = grow(t, 0.0030)
-        nband = lambda P: smax(tg(P), (np.abs(nh(P) - 0.0115) - 0.0115).astype(np.float32), 0.004)
-        aband = lambda P: smax(tg(P), (np.abs(ah(P) - 0.0085) - 0.0085).astype(np.float32), 0.004)
+        def bead(hole, w, hgt):
+            # a rounded rib round the opening: the torso pushed out by a half-round profile
+            def g(P):
+                hp = hole(P)
+                u = np.clip((hp - w) / w, -1.0, 1.0)
+                bump = np.sqrt(np.clip(1.0 - u * u, 0.0, 1.0))
+                return np.maximum(t(P) - hgt * bump + 0.0004, -hp).astype(np.float32)
+            return g
+        nband, aband = bead(nh, 0.0085, 0.0034), bead(ah, 0.0070, 0.0030)
         f0 = f
-        f = lambda P: smin(smin(f0(P), np.maximum(nband(P), -(t(P) + 0.006)), 0.003), np.maximum(aband(P), -(t(P) + 0.006)), 0.003)
+        f = lambda P: smin(smin(f0(P), nband(P), 0.0015), aband(P), 0.0015)
     return both(f, S.above(HEM_Z), k=0.004)
 
 
@@ -458,7 +464,7 @@ def jeans_f(detail=True):
         reg = lambda P, sx=sx: smax(S.front_rrect(0.080 * sx, 0.690, 0.052, 0.055, 0.014)(P), S.behind(0.03)(P), 0.002)
         f = union(f, S.layer(jb, reg, 0.0050, sink=0.004, k=0.0015), k=0.0008)
         st = [(0.080 * sx + 0.040 * math.cos(a), 0.690 + 0.043 * math.sin(a)) for a in np.linspace(0.15 * math.pi, 1.85 * math.pi, 14)]
-        f = S.groove(f, S.surf_pts(f, st, "back"), r=0.0022, lift=0.0016, k=0.003, fade=1, up=(0, 1, 0))
+        del st
     # pressed lines
     for sx in (1, -1):
         pocket = [(0.064 * sx, 0.786), (0.072 * sx, 0.764), (0.090 * sx, 0.748), (0.115 * sx, 0.739), (0.145 * sx, 0.736), (0.170 * sx, 0.740)]
@@ -557,23 +563,28 @@ def face_bounce(P, N):
     lighter, pinker bounce light: the game's sun leaves it dark and orange otherwise."""
     c = np.asarray(_face0(P, N), np.float64)
     n = N.astype(np.float64)
-    w = rigkit.smooth(-0.05, -0.75, n[:, 2]) * 0.45 + rigkit.smooth(1.40, 1.43, P[:, 2].astype(np.float64)) * 0.25
-    return c * (1 - w[:, None]) + _BOUNCE * w[:, None]
+    z = P[:, 2].astype(np.float64)
+    w = rigkit.smooth(-0.05, -0.75, n[:, 2]) * 0.45 + rigkit.smooth(1.40, 1.43, z) * 0.25
+    # the lower face (cheeks, mouth, chin) sits out of the sun: lift it to the forehead's tone
+    lift = 1.0 + rigkit.smooth(1.315, 1.255, z) * rigkit.smooth(-0.3, -0.75, n[:, 1]) * 0.16
+    return (c * (1 - w[:, None]) + _BOUNCE * w[:, None]) * lift[:, None]
 
 
 PAINT["face"] = face_bounce
 FACE_PAINT = {"eye_white": "white", "eye_iris": "iris", "eye_pupil": "pupil", "eye_shine": "shine", "eye_shine2": "shine",
               "eye_lash": "lash", "brow": "brow", "mouth": "mouth", "lip": "lip"}
 # how strongly each occlusion field darkens (1 = the standard amount in rigkit.shade)
-AO_GAIN = {"head": 0.6, "hair": 0.8, "hairfall": 0.8, "body": 0.8, "arm": 0.9}
+AO_GAIN = {"head": 0.25, "ears": 0.6, "tie": 0.6, "earrings": 0.6, "hair": 0.8, "hairfall": 0.8, "body": 0.8, "arm": 0.9}
 
 
-def build_parts(h=H_FINAL, only=None, lod=1.0, detail=True):
-    """Meshes every piece. lod scales the triangle budgets (0 = no decimation)."""
+def build_parts(h=H_FINAL, only=None, lod=1.0, detail=True, names=None):
+    """Meshes every piece. lod scales the triangle budgets (0 = no decimation).
+    names: rebuild only these parts (a face decal matches by its first word, e.g. "brow")."""
     F = fields(detail)
     parts = []
     T = lambda n: int(n * lod) if lod else None
     want = lambda tag: only is None or tag in only.split(",")
+    w = lambda n: names is None or n in names
 
     def add(name, ob, paint, kind, gloss=False, ao=None):
         parts.append({"name": name, "ob": ob, "paint": paint, "kind": kind, "gloss": gloss, "ao": ao})
@@ -582,30 +593,48 @@ def build_parts(h=H_FINAL, only=None, lod=1.0, detail=True):
     if want("head"):
         skin = F["skin"]
         cover = union(F["hair"], F["fall"])
-        head = bl.radial("head", skin, (0, -0.035, 1.325), n=25, tmax=0.5, focus=(0, -0.40, -0.08))
-        common.refine_near(head, skin, (0, -0.212, 1.279), 0.040, cuts=1)
-        common.drop_hidden(head, cover, 0.008)
-        add("head", head, "face", "head", ao="head")
-        add("ears", bl.volume("ears", F["ears"], (-0.19, -0.05, 1.23), (0.19, 0.06, 1.35), h * 0.6, tris=T(800)), "faceskin", "head", ao="head")
-        add("hair", bl.volume("hair", F["hair"], (-0.18, -0.22, 1.25), (0.18, 0.18, 1.58), h, tris=T(5200)), "hair", "head", ao="head")
-        add("tie", bl.volume("tie", F["tie"], (-0.06, -0.04, 1.45), (0.06, 0.08, 1.55), h * 0.6, tris=T(500)), "tie", "head", ao="head")
-        add("hairfall", bl.volume("hairfall", F["fall"], (-0.25, -0.06, 0.86), (0.25, 0.26, 1.60), h, tris=T(7000)), "hair", "fall", ao="head")
-        add("earrings", bl.volume("earrings", F["earrings"], (-0.18, -0.07, 1.14), (0.18, 0.02, 1.28), h * 0.4, tris=T(900)), "earring", "head", ao="head")
-        if detail:
+        if w("head"):
+            head = bl.radial("head", skin, (0, -0.035, 1.325), n=25, tmax=0.5, focus=(0, -0.40, -0.08))
+            common.refine_near(head, skin, (0, -0.212, 1.279), 0.040, cuts=1)
+            common.drop_hidden(head, cover, 0.008)
+            add("head", head, "face", "head", ao="head")
+        if w("ears"):
+            add("ears", bl.volume("ears", F["ears"], (-0.19, -0.05, 1.23), (0.19, 0.06, 1.35), h * 0.6, tris=T(800)), "faceskin", "head", ao="head")
+        if w("hair"):
+            add("hair", bl.volume("hair", F["hair"], (-0.18, -0.22, 1.25), (0.18, 0.18, 1.58), h, tris=T(5200)), "hair", "head", ao="head")
+        if w("tie"):
+            add("tie", bl.volume("tie", F["tie"], (-0.06, -0.04, 1.45), (0.06, 0.08, 1.55), h * 0.6, tris=T(500)), "tie", "head", ao="head")
+        if w("hairfall"):
+            add("hairfall", bl.volume("hairfall", F["fall"], (-0.25, -0.06, 0.86), (0.25, 0.26, 1.60), h, tris=T(7000)), "hair", "fall", ao="head")
+        if w("earrings"):
+            add("earrings", bl.volume("earrings", F["earrings"], (-0.18, -0.07, 1.14), (0.18, 0.02, 1.28), h * 0.4, tris=T(900)), "earring", "head", ao="head")
+        if detail and (names is None or {"eye", "brow", "mouth"} & set(names)):
             for name, ob, _col, gloss in face_parts(skin):
-                add(name, ob, FACE_PAINT[name.split(".")[0]], "eye" if name.startswith("eye") else "head", gloss=gloss)
+                if w(name.split(".")[0].split("_")[0]):
+                    add(name, ob, FACE_PAINT[name.split(".")[0]], "eye" if name.startswith("eye") else "head", gloss=gloss)
+                else:
+                    import bpy
+                    bpy.data.objects.remove(ob)
     if want("body"):
-        body = bl.volume("skin", F["body"], (-0.38, -0.16, 0.70), (0.38, 0.11, 1.26), h, tris=T(4200))
-        common.drop_hidden(body, F["top_solid"], 0.0036)
-        add("skin", body, "skin", "body", ao="body")
-        add("hands", bl.volume("hands", F["hands"], (-0.40, -0.13, 0.53), (0.40, 0.06, 0.76), h * 0.7, tris=T(2600)), "skin", "arm", ao="arm")
-        add("top", bl.volume("top", F["top"], (-0.17, -0.21, 0.79), (0.17, 0.11, 1.19), h * 0.8, tris=T(5000)), "top", "body", ao="body")
-        add("jeans", bl.volume("jeans", F["jeans"], (-0.21, -0.17, 0.22), (0.21, 0.15, 0.85), h, tris=T(7000)), "denim", "lower", ao="body")
-        add("button", bl.volume("button", F["button"], (-0.02, -0.18, 0.79), (0.02, -0.08, 0.83), 0.0011, tris=T(300)), "button", "lower", ao="body")
-        add("cuffs", bl.volume("cuffs", F["cuffs"], (-0.23, -0.09, 0.16), (0.23, 0.14, 0.27), h, tris=T(1300)), "cuff", "shin", ao="body")
-        add("boots", bl.volume("boots", F["boots"], (-0.24, -0.20, 0.02), (0.24, 0.14, 0.24), h * 0.8, tris=T(2400)), "boot", "boot", ao="body")
-        add("soles", bl.volume("soles", F["soles"], (-0.25, -0.21, -0.01), (0.25, 0.15, 0.06), h * 0.8, tris=T(1400)), "sole", "boot", ao="body")
-        if detail:
+        if w("skin"):
+            body = bl.volume("skin", F["body"], (-0.38, -0.16, 0.70), (0.38, 0.11, 1.26), h, tris=T(4200))
+            common.drop_hidden(body, F["top_solid"], 0.0036)
+            add("skin", body, "skin", "body", ao="body")
+        if w("hands"):
+            add("hands", bl.volume("hands", F["hands"], (-0.40, -0.13, 0.53), (0.40, 0.06, 0.76), h * 0.7, tris=T(2600)), "skin", "arm", ao="arm")
+        if w("top"):
+            add("top", bl.volume("top", F["top"], (-0.17, -0.21, 0.79), (0.17, 0.11, 1.19), h * 0.8, tris=T(5000)), "top", "body", ao="body")
+        if w("jeans"):
+            add("jeans", bl.volume("jeans", F["jeans"], (-0.21, -0.17, 0.22), (0.21, 0.15, 0.85), h, tris=T(7000)), "denim", "lower", ao="body")
+        if w("button"):
+            add("button", bl.volume("button", F["button"], (-0.02, -0.18, 0.79), (0.02, -0.08, 0.83), 0.0011, tris=T(300)), "button", "lower", ao="body")
+        if w("cuffs"):
+            add("cuffs", bl.volume("cuffs", F["cuffs"], (-0.23, -0.09, 0.16), (0.23, 0.14, 0.27), h, tris=T(1300)), "cuff", "shin", ao="body")
+        if w("boots"):
+            add("boots", bl.volume("boots", F["boots"], (-0.24, -0.20, 0.02), (0.24, 0.14, 0.24), h * 0.8, tris=T(2400)), "boot", "boot", ao="body")
+        if w("soles"):
+            add("soles", bl.volume("soles", F["soles"], (-0.25, -0.21, -0.01), (0.25, 0.15, 0.06), h * 0.8, tris=T(1400)), "sole", "boot", ao="body")
+        if detail and w("elastic"):
             add("elastic", bl.volume("elastic", F["elastic"], (-0.21, -0.04, 0.07), (0.21, 0.09, 0.23), 0.0012, tris=T(500)), "elastic", "boot")
     return parts
 

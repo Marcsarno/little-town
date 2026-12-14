@@ -25,9 +25,11 @@ export class Targets {
   constructor(layout: Layout) {
     this.root.name = 'tennis_targets';
     const t0 = layout.targets[0].pos, t1 = layout.targets[1].pos, t2 = layout.targets[2].pos;
-    this.add('left', new THREE.Vector3(t0[0], 0, t0[1]), hoop(0xff6f91, 0xffe0ea));
-    this.add('right', new THREE.Vector3(t2[0], 0, t2[1]), hoop(0x9b7bff, 0xece4ff));
-    const cansAt = new THREE.Vector3(t1[0], 0, t1[1] + 0.7);
+    // a little wider and deeper than the layout's hoop spots, so the coach (feeding from near the net)
+    // never stands in front of one
+    this.add('left', new THREE.Vector3(Math.min(t0[0], -2.45), 0, Math.min(t0[1], -5.6)), hoop(0xff6f91, 0xffe0ea));
+    this.add('right', new THREE.Vector3(Math.max(t2[0], 2.45), 0, Math.min(t2[1], -5.6)), hoop(0x9b7bff, 0xece4ff));
+    const cansAt = new THREE.Vector3(t1[0], 0, t1[1] + 0.4);
     const stack = new THREE.Group();
     const geo = new THREE.CylinderGeometry(CAN_R, CAN_R, CAN_H, 18);
     const rows = [[-1, 0, 1], [-0.5, 0.5], [0]];

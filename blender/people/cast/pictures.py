@@ -174,9 +174,11 @@ def all_cast(out=None):
              ("clerk", 1.7, -4), ("arianna", 2.5, -6)]
     group = []
     for name, x, t in order:
-        group += ["--model", glb_of(name) + "@%g,0,%g" % (x, t)]
+        group += ["--model", glb_of(name) + "@%g,0,0" % x]      # a turn here hid legs (gameshot quirk); all face the camera
     gargs = ["--cam", "game", "--headpitch", 15]
-    a = shot(os.path.join(TMP, "all_tele.png"), *group, *gargs, "--size", "1300x520", "--tele", 1.45, "--scale", 1.5, "--look", 0.6)
+    # (a canvas over ~1300 px wide drops the lower bodies of some figures in headless three.js: keep it 1300 wide)
+    a = shot(os.path.join(TMP, "all_tele.png"), *group, *gargs, "--size", "1300x520", "--tele", 1.45, "--scale", 1, "--look", 0.6)
+    a = a.crop((0, 60, 1300, 400))
     b = shot(os.path.join(TMP, "all_phone.png"), *group, *gargs, "--size", "390x844", "--scale", 1)
     b = b.crop((0, 250, 390, 600))
     im = sheet([[(a, "Mom, Dad, Coach Rafa, Ms. Nora, Coach Theo, Pippa, Arianna (lens 1.45x)")], [(b, "the same at real phone size, 1x")]],

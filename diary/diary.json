@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T01:47:38Z",
+ "updated": "2026-12-14T02:09:57Z",
  "streams": [
   {
    "id": "plan",
@@ -1726,6 +1726,54 @@
      "w": 1502,
      "h": 1062,
      "caption": "The coach kneels to tie a new belt"
+    }
+   ]
+  },
+  {
+   "n": 48,
+   "at": "2026-12-14T02:09:57Z",
+   "stream": "people",
+   "kind": "render",
+   "title": "Four new grown-ups of our own design",
+   "text": [
+    "The town needed people the sheets don't cover, so we designed them in the same toy style: Coach Rafa (jiu-jitsu, navy gi, bare feet), Ms. Nora (the class teacher, plum glasses), Coach Theo (tennis, visor and mint polo) and Pippa (the squishy shop, space buns and an apron full of squishies). All four share the family skeleton and the ten base clips, so every new move in the animation pack works on them too."
+   ],
+   "images": [
+    {
+     "src": "img/048-four-new-grown-ups-of-our-own-de-1.jpg",
+     "w": 1690,
+     "h": 574,
+     "caption": "Same scale, next to Mom, Dad and Arianna"
+    },
+    {
+     "src": "img/048-four-new-grown-ups-of-our-own-de-2.jpg",
+     "w": 1320,
+     "h": 798,
+     "caption": "From the game camera"
+    }
+   ]
+  },
+  {
+   "n": 49,
+   "at": "2026-12-14T02:09:57Z",
+   "stream": "people",
+   "kind": "render",
+   "title": "Kayla and Chris, first full versions",
+   "text": [
+    "Built from their sheets, rigged, ten clips each. Sent back once: from the game camera their brows read as a frown, Chris's eyes are smaller than the sheet, and the jeans and trousers have dents."
+   ],
+   "images": [
+    {
+     "src": "img/049-kayla-and-chris-first-full-versi-1.jpg",
+     "w": 1800,
+     "h": 702,
+     "caption": "Kayla: sheet left, model right"
+    },
+    {
+     "src": "img/049-kayla-and-chris-first-full-versi-2.jpg",
+     "w": 1800,
+     "h": 591,
+     "caption": "Chris: sheet left, model right"
     }
    ]
   }

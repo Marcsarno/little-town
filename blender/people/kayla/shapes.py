@@ -10,14 +10,14 @@ from sdf import cut, grow, smax, smin, sweep, union
 F = np.float32
 
 
-def stack(keys, power=2.0, cap=0.45, m=6):
+def stack(keys, power=2.0, cap=0.45, m=16):
     """A body shell from horizontal sections, bottom to top.
     keys: (z, half width in x, half depth in y, centre y[, centre x])."""
     return sweep([((k[4] if len(k) > 4 else 0.0, k[3], k[0]), k[1], k[2]) for k in keys],
                  up=(0, 1, 0), m=m, cap=cap, power=power)
 
 
-def limb(keys, up=(0, 1, 0), power=2.0, cap=0.45, m=6):
+def limb(keys, up=(0, 1, 0), power=2.0, cap=0.45, m=16):
     """keys: ((x, y, z), half width across `up`, half depth along `up`)."""
     return sweep(keys, up=up, m=m, cap=cap, power=power)
 
