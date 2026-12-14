@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T14:57:18Z",
+ "updated": "2026-12-14T15:40:00Z",
  "streams": [
   {
    "id": "plan",
@@ -1984,6 +1984,30 @@
      "w": 1734,
      "h": 1628,
      "caption": "Greetings and things to do together"
+    }
+   ]
+  },
+  {
+   "n": 58,
+   "at": "2026-12-14T15:40:00Z",
+   "stream": "town",
+   "kind": "screenshot",
+   "title": "The park has friends and five things to do",
+   "text": [
+    "Kayla sits on the bench, Chris stands with her, and Harper toddles by the picnic blanket. Each one waves and says hello when Arianna comes close. She can throw a ball for Baxter, play catch with Chris, play tag with Harper, feed the ducks and pet Baxter. The first two different things each visit give a star. The helper's test run reports 52 of 52 for the town and 30 of 30 for the new park checks. Left over: a tree crown can still hide her, and Harper is hard to see behind Arianna in the tag view."
+   ],
+   "images": [
+    {
+     "src": "img/058-the-park-has-friends-and-five-th-1.jpg",
+     "w": 1690,
+     "h": 900,
+     "caption": "Greeting, catch, the fetch spot, fetch"
+    },
+    {
+     "src": "img/058-the-park-has-friends-and-five-th-2.jpg",
+     "w": 1265,
+     "h": 900,
+     "caption": "Ducks, tag with Harper, petting Baxter"
     }
    ]
   }
