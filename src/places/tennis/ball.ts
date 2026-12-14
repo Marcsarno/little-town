@@ -121,9 +121,9 @@ export class Ball {
         }
         // the fences stop it (it then rolls along them)
         const q = this.sim.pos, v = this.sim.vel;
-        if (Math.abs(q.x) > 6.4) { q.x = Math.sign(q.x) * 6.4; v.x *= -0.3; }
-        if (q.z > 10.4) { q.z = 10.4; v.z *= -0.3; }
-        if (q.z < -10.4) { q.z = -10.4; v.z *= -0.3; }
+        if (Math.abs(q.x) > 5.5) { q.x = Math.sign(q.x) * 5.5; v.x *= -0.3; }
+        if (q.z > 8.9) { q.z = 8.9; v.z *= -0.3; }
+        if (q.z < -8.9) { q.z = -8.9; v.z *= -0.3; }
       }
       const p = this.sim.pos;
       this.at.set(p.x, Math.max(p.y, RADIUS), p.z);

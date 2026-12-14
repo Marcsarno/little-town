@@ -102,7 +102,23 @@
 
 /* the swipe hint: a hand that slides up */
 .pl-tennis-hint { position: absolute; width: 0; height: 0; }
-.pl-tennis-hint .emo { position: absolute; left: -24px; top: -10px; font-size: 56px; filter: drop-shadow(0 4px 4px rgba(74, 47, 60, 0.35)); animation: pl-tennis-swipe 1.1s ease-in-out infinite; }
+.pl-tennis-hint .emo { position: absolute; left: -24px; top: -10px; font-size: 56px; filter: drop-shadow(0 4px 4px rgba(74, 47, 60, 0.35)); animation: pl-tennis-swipe 1.3s ease-in-out infinite; }
+/* a soft pulsing arrow above the hand */
+.pl-tennis-hint::after {
+  content: '';
+  position: absolute;
+  left: -26px;
+  top: -176px;
+  width: 36px;
+  height: 36px;
+  border-left: 8px solid rgba(255, 255, 255, 0.95);
+  border-top: 8px solid rgba(255, 255, 255, 0.95);
+  border-radius: 6px 0 0 0;
+  transform: rotate(45deg);
+  filter: drop-shadow(0 2px 3px rgba(74, 47, 60, 0.3));
+  animation: pl-tennis-pulse 1.3s ease-in-out infinite;
+}
+@keyframes pl-tennis-pulse { 0%, 100% { opacity: 0.35; transform: translateY(8px) rotate(45deg) scale(0.9); } 50% { opacity: 1; transform: translateY(-6px) rotate(45deg) scale(1.08); } }
 .pl-tennis-hint::before {
   content: '';
   position: absolute;
@@ -155,15 +171,21 @@
   text-align: center;
   animation: pl-tennis-in 0.3s ease-out;
 }
-.pl-tennis-end h2 { margin: 0 0 8px; font-size: 36px; }
-.pl-tennis-end p { margin: 8px 0 0; font-size: 20px; }
+.pl-tennis-end h2 { margin: 0 0 4px; font-size: 34px; }
+.pl-tennis-end p { margin: 6px 0 0; font-size: 20px; }
 .pl-tennis-end p.best { color: #2f9a52; font-weight: 800; }
 .pl-tennis-end .stars { display: flex; justify-content: center; gap: 4px; }
-.pl-tennis-end .stars span { width: 56px; height: 56px; }
+.pl-tennis-end .stars span { width: 46px; height: 46px; }
 .pl-tennis-end .stars span svg { width: 100%; height: 100%; }
 .pl-tennis-end .stars span.on { animation: pl-tennis-star 0.6s both; animation-delay: var(--d); filter: drop-shadow(0 0 6px #fff6a0); }
 @keyframes pl-tennis-star { 0% { transform: scale(0.2) rotate(-40deg); opacity: 0; } 70% { transform: scale(1.25) rotate(8deg); opacity: 1; } 100% { transform: none; opacity: 1; } }
-.pl-tennis-end .sticker { margin-top: 12px; display: inline-flex; align-items: center; gap: 10px; padding: 6px 16px 6px 8px; border-radius: 999px; background: #fff2d9; font-size: 20px; font-weight: 800; }
+/* what she takes home: +N stars that fly to the HUD's star counter */
+.pl-tennis-end .take { margin: 10px auto 0; display: inline-flex; align-items: center; gap: 8px; padding: 4px 18px 4px 8px; border-radius: 999px; background: #fff3c4; box-shadow: inset 0 0 0 3px #ffd34d; animation: pl-tennis-star 0.6s 1.2s both; }
+.pl-tennis-end .take i { width: 40px; height: 40px; display: block; }
+.pl-tennis-end .take i svg { width: 100%; height: 100%; }
+.pl-tennis-end .take b { font-size: 34px; font-weight: 900; color: #e08a00; }
+.pl-tennis-end .take span { font-size: 22px; font-weight: 800; }
+.pl-tennis-end .sticker { margin-top: 10px; display: inline-flex; align-items: center; gap: 10px; padding: 6px 16px 6px 8px; border-radius: 999px; background: #fff2d9; font-size: 20px; font-weight: 800; }
 .pl-tennis-end .sticker .emo { font-size: 40px; animation: pl-tennis-star 0.7s 1.2s both; }
 .pl-tennis-end .go {
   position: absolute;

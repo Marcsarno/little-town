@@ -12,7 +12,8 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 export type Dot = 'todo' | 'hit' | 'gold' | 'miss';
 
-export interface EndView { stars: number; streak: number; newBest: boolean; lessons: number; sticker: string; score: [number, number] }
+/** stars: the lesson's five step stars (progress); take: the stars she takes home to the star counter */
+export interface EndView { stars: number; take: number; streak: number; newBest: boolean; lessons: number; sticker: string; score: [number, number] }
 
 export class TennisUi {
   readonly root = document.createElement('div');
@@ -139,6 +140,7 @@ export class TennisUi {
 
   /** A word that pops up at a screen point (column px): "Nice!", "+1". */
   popWord(text: string, x: number, y: number, kind = '') {
+    this.root.querySelectorAll('.pl-tennis-word').forEach((e) => e.remove());   // one word at a time
     const w = document.createElement('div');
     w.className = 'pl-tennis-word ' + kind;
     w.textContent = text;
@@ -201,10 +203,22 @@ export class TennisUi {
     this.end.innerHTML = `<div class="pl-tennis-card">
         <h2>Great lesson!</h2>
         <div class="stars">${[0, 1, 2, 3, 4].map((i) => `<span class="${i < v.stars ? 'on' : 'off'}" style="--d:${0.2 + i * 0.18}s">${i < v.stars ? STAR : STAR_OFF}</span>`).join('')}</div>
+        <div class="take"><i>${STAR}</i><b>+${v.take}</b><span>stars for you!</span></div>
         ${best}
         <div class="sticker"><i class="emo">${v.sticker}</i><span>New sticker!</span></div>
       </div>
       <button class="go" data-act="back"><i class="emo">🚗</i><span>Back to town</span></button>`;
+  }
+
+  /** The take-home stars fly from the card to the HUD's star counter; onLand when the last one is there. */
+  flyTake(n: number, onLand: () => void) {
+    const from = this.end.querySelector('.take i') as HTMLElement | null;
+    const pill = document.querySelector('.hud [data-c="stars"]') as HTMLElement | null;
+    if (!from || !pill) { onLand(); return; }
+    const a = this.centre(from), c = this.root.getBoundingClientRect(), r = pill.getBoundingClientRect();
+    const to = { x: r.left - c.left + r.height / 2, y: r.top - c.top + r.height / 2 };
+    for (let i = 0; i < n; i++) this.flyStar(a.x, a.y, to.x, to.y, false, i * 0.22);
+    setTimeout(onLand, 850 + (n - 1) * 220);
   }
 
   get endShown() {

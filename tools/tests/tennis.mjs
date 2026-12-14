@@ -5,9 +5,13 @@
 // b: the whole lesson at 390x844 with REAL touch swipes (CDP touch events -> pointer events) in the lower part of the
 //    screen: every step starts and completes in order; at every contact Arianna, the coach and the ball are inside the
 //    play rect; the ball stays in view in flight; no UI box under 56 px and nothing outside the column; the finish card
-//    and its one big button (reachable, real tap) leave once with the stars and next 'town'; the save slice is written
-// c: doing nothing: for 20 s the lesson keeps moving (balls go by, the coach talks, the hand hint shows), and with no touch
-//    at all the lesson still reaches the finish card (never a dead end, never a "you lose")
+//    and its one big button (reachable, real tap) leave once with the stars and next 'town'; the save slice is written;
+//    in steps 1-3 the coach is 75 px+ tall, the hoops 70 px+ wide and the can stack 60 px+ wide (posed meshes);
+//    the game to 5 is not one-sided (the coach wins a point or more) and only one pop word shows at a time;
+//    the card says what she takes home (+2, +3 with half the targets), those stars fly to the HUD counter
+// c: doing nothing: the hand hint shows from the first ball; for 20 s the lesson keeps moving (balls go by, the coach
+//    talks), and with no touch at all the lesson still reaches the finish card (the coach wins the game 5-x, and it is
+//    still the high five and the same happy card: never a dead end, never a "you lose")
 // d: the whole lesson again at 600x800 with real swipes (same checks, fewer pictures)
 // e: skipStep walks every step to the end card; swipes before the ball, taps and sideways swipes still hit
 // f: smoke at 844x390 (a phone held sideways): the centred column, a swipe hits
@@ -120,7 +124,10 @@ async function playLesson(g, label, { tag = '', pictures = true } = {}) {
   const { page } = g;
   const bad = [];
   const stepsSeen = [];
-  let sawSlap = false, flying = 0, outOfView = 0, swipes = 0, frames = 0, swingShots = 0, lastBall = -1;
+  const oovAt = [];
+  let sawSlap = false, flying = 0, outOfView = 0, swipes = 0, frames = 0, swingShots = 0, lastBall = -1, words = 0;
+  const size = { coach: Infinity, hoop: Infinity, cans: Infinity, herOut: 0, at: {} };
+  const hud0 = await page.evaluate(() => Number(document.querySelector('.hud [data-c="stars"] span')?.textContent ?? NaN));
   let s = await st(page);
   const lanes = [-1, 0, 1];
   let laneI = 0;
@@ -128,7 +135,18 @@ async function playLesson(g, label, { tag = '', pictures = true } = {}) {
   while (frames < maxFrames) {
     s = await step(page, 2);
     frames += 2;
-    if (s.ballMode === 'flying' && s.ballVisible) { flying++; if (!s.ballInView) outOfView++; }
+    if (s.ballMode === 'flying' && s.ballVisible) {
+      flying++;
+      if (!s.ballInView) { outOfView++; oovAt.push(`${s.stepId} ${s.ballPhase} ${fmt(await page.evaluate(() => __tennis.boxes().ball))}`); }
+    }
+    if (s.phase === 'play' && ['warmup', 'targets', 'backhand'].includes(s.stepId)) {
+      const z = await page.evaluate(() => ({ ...__tennis.sizes(), tz: __tennis.boxes().thumbZone, pr: __tennis.boxes().playRect, words: document.querySelectorAll('.pl-tennis-word').length }));
+      if (z.coach.h < size.coach) { size.coach = z.coach.h; size.at.coach = `${s.stepId} ${s.ballPhase} ${s.clips.coach}`; }
+      if (z.left && Math.min(z.left.w, z.right.w) < size.hoop) size.hoop = Math.min(z.left.w, z.right.w);
+      if (z.cans && z.cans.w < size.cans) size.cans = z.cans.w;
+      if (z.arianna.y + z.arianna.h > z.tz.y + 0.5 || z.arianna.y < z.pr.y - 0.5) size.herOut++;
+      words = Math.max(words, z.words);
+    }
     if (s.phase === 'play' && !stepsSeen.includes(s.stepId)) {
       stepsSeen.push(s.stepId);
       bad.push(...(await checkUi(page, `${label} ${s.stepId}`)));
@@ -168,8 +186,13 @@ async function playLesson(g, label, { tag = '', pictures = true } = {}) {
   const cbad = [];
   for (const c of contacts) for (const k of ['arianna', 'coach', 'ball']) if (!inside(c[k], c.play)) cbad.push(`${c.step} ${c.who} ${c.stroke}: ${k} ${fmt(c[k])}`);
   check(`${label} at every contact (${contacts.length}, hers and the coach's) Arianna, the coach and the ball are inside the play rect`, contacts.length >= 30 && cbad.length === 0, cbad.slice(0, 3).join(' | '));
-  check(`${label} the ball stays in view through its flight`, flying > 100 && outOfView === 0, `${outOfView} of ${flying} flying frames out of view`);
+  check(`${label} the ball stays in view through its flight`, flying > 100 && outOfView === 0, `${outOfView} of ${flying} flying frames out of view: ${oovAt.slice(0, 3).join(' | ')}`);
+  check(`${label} steps 1-3: the coach is 75 px+ tall (min ${size.coach.toFixed(0)}), the hoops 70 px+ wide (min ${size.hoop.toFixed(0)}), the cans 60 px+ (min ${size.cans.toFixed(0)}); Arianna whole, above the thumb zone`,
+    size.coach >= 75 && size.hoop >= 70 && size.cans >= 60 && size.herOut === 0, `smallest coach at ${size.at.coach}; her out ${size.herOut} times`);
+  check(`${label} one pop word at a time (most at once: ${words})`, words <= 1);
+  check(`${label} the game to 5 is not one-sided: she wins, the coach gets a point or more (${s.score.join('-')})`, s.score[0] === 5 && s.score[1] >= 1 && s.score[1] <= 4);
   check(`${label} UI: nothing outside the column, buttons 56 px+, text 18 px+, lesson stars clear of the HUD`, bad.length === 0, bad.slice(0, 3).join(' | '));
+  const take = 2 + (s.targetsHit >= 4 ? 1 : 0);
   check(`${label} five lesson stars and the save slice (lessons, best streak)`, s.stars === 5 && s.slice.lessons === 1 && s.slice.bestStreak === s.bestStreak && s.bestStreak > 0 && s.slice.stickers === 1, `stars ${s.stars}, ${JSON.stringify(s.slice)}`);
   check(`${label} the sounds played (hits, bounces, stars, whistle, high five)`, ['hit', 'bounce', 'star', 'whistle', 'slap', 'bigStar'].every((k) => s.sounds[k] > 0), JSON.stringify(s.sounds));
   // the finish card and its button
@@ -180,12 +203,18 @@ async function playLesson(g, label, { tag = '', pictures = true } = {}) {
   const reach = btn ? await assertReachable(page, [{ ...btn, name: 'Back to town' }], `${label} end`, { button: true, el: '.pl-tennis-end', throws: false }) : { problems: ['no button'] };
   check(`${label} the "Great lesson!" card: one big button (64 px+) in the thumb zone, reachable`, b.buttons.length === 1 && btn.h >= 64 && reach.problems.length === 0 && endBad.length === 0, [...reach.problems, ...endBad].slice(0, 3).join(' | '));
   if (pictures) await shot(page, `${tag}finish-card`, 1600);
+  else await page.waitForTimeout(1600);
+  await page.waitForTimeout(1000);
+  const endText = await page.evaluate(() => document.querySelector('.pl-tennis-card')?.textContent ?? '');
+  const hud1 = await page.evaluate(() => Number(document.querySelector('.hud [data-c="stars"] span')?.textContent ?? NaN));
+  check(`${label} the card says what she takes home (+${take} stars, ${s.targetsHit} targets) and they fly to the star counter (${hud0} -> ${hud1})`,
+    s.take === take && endText.includes(`+${take}`) && hud1 === hud0 + take, endText);
   const n0 = await page.evaluate(() => (window.__placeLeft ?? []).length);
   if (btn) await tapAt(g, btn.x + btn.w / 2, btn.y + btn.h / 2);
   await tick(page, 0.2);
   if (btn) await tapAt(g, btn.x + btn.w / 2, btn.y + btn.h / 2);   // a second tap does nothing
   const left = await page.evaluate(() => window.__placeLeft ?? []);
-  check(`${label} a real tap on "Back to town" leaves once with 5 stars and next 'town'`, n0 === 0 && left.length === 1 && left[0].stars === 5 && left[0].next === 'town', JSON.stringify(left));
+  check(`${label} a real tap on "Back to town" leaves once with ${take} stars (2, +1 for half the targets) and next 'town'`, n0 === 0 && left.length === 1 && left[0].stars === take && left[0].next === 'town', JSON.stringify(left));
 }
 
 // ------------------------------------------------------------------ (a) arriving
@@ -206,6 +235,10 @@ if (only.includes('a')) {
   await tick(page, 2.6);
   const s2 = await st(page);
   check('(a) the warm-up starts within 3 seconds (the coach feeds)', s2.phase === 'play' && s2.stepId === 'warmup', `${s2.phase} ${s2.ballPhase}`);
+  let s3 = s2;
+  for (let i = 0; i < 60 && !(s3.hint && s3.ballPhase === 'incoming'); i++) s3 = await step(page, 2);
+  check('(a) the swipe hand shows from the very first ball (before any touch, not after 6 s)', s3.hint && s3.ballPhase === 'incoming' && s3.hits === 0, `hint ${s3.hint}, ${s3.ballPhase}`);
+  if (shots) await shot(page, 'first-ball-hint', 300);
   const errs = errorsOf(log);
   check('(a) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await page.close();
@@ -245,6 +278,11 @@ if (only.includes('c')) {
   let s = s1;
   for (let i = 0; i < 80 && !s.ended; i++) s = await page.evaluate(() => __tennis.fastForward(5));
   check('(c) with no touch at all the lesson still reaches the "Great lesson!" card', s.ended && s.steps.length === 5, `phase ${s.phase}, step ${s.stepId}, ${s.time.toFixed(0)} s`);
+  await page.waitForTimeout(300);
+  const card = await page.evaluate(() => document.querySelector('.pl-tennis-end')?.textContent ?? '');
+  const all = await page.evaluate(() => document.querySelector('.pl-tennis')?.textContent ?? '');
+  check(`(c) no touch: the coach wins the game ${s.score.join('-')}, and it is still the high five and the same happy card (+${s.take} stars, no "lost")`,
+    s.score[1] === 5 && s.sounds.slap > 0 && card.includes('Great lesson!') && card.includes('+2') && s.take === 2 && !/\blos[te]\b|lose|loser/i.test(all), card);
   const errs = errorsOf(g.log);
   check('(c) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await page.close();

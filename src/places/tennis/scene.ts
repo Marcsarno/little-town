@@ -49,13 +49,20 @@ const UP = new THREE.Vector3(0, 1, 0);
 /** Camera height, distance behind her, look-ahead (m); ?cam=h,back,ahead overrides (a debug switch). */
 const CAM: [number, number, number] = ((): [number, number, number] => {
   const q = params.raw.get('cam')?.split(',').map(Number);
-  return q && q.length === 3 && q.every(Number.isFinite) ? [q[0], q[1], q[2]] : [4.6, 6.0, 9];
+  return q && q.length === 3 && q.every(Number.isFinite) ? [q[0], q[1], q[2]] : [6.5, 10, 9];
+})();
+
+/** The far ground point (z) fitted to y1 = play rect top + px; ?fit=z,px overrides (a debug switch). */
+const FIT: [number, number] = ((): [number, number] => {
+  const q = params.raw.get('fit')?.split(',').map(Number);
+  return q && q.length === 2 && q.every(Number.isFinite) ? [q[0], q[1]] : [-5.0, 150];
 })();
 
 type Phase = 'intro' | 'play' | 'stepEnd' | 'highfive' | 'end' | 'left';
 type BallPhase = 'wait' | 'feeding' | 'incoming' | 'outgoing' | 'dead' | 'ready' | 'serving';
 
-interface Plan { tStar: number; stroke: Stroke; stand: THREE.Vector3; hit: THREE.Vector3; widen: number; bounceAt: THREE.Vector3 | null }
+/** reach false: the coach's good shot in the game, she runs for it but it goes just past her racket */
+interface Plan { tStar: number; stroke: Stroke; stand: THREE.Vector3; hit: THREE.Vector3; widen: number; bounceAt: THREE.Vector3 | null; reach: boolean }
 interface Swing { stroke: Stroke; startAt: number; k: number; contactAt: number; tossAt: number; started: boolean; tossed: boolean; done: boolean; timing: Timing; sw: Swipe; ball: boolean }
 interface CoachSwing { stroke: Stroke; startAt: number; contactAt: number; dropAt: number; started: boolean; dropped: boolean; done: boolean; miss: boolean; drop: boolean }
 interface Box { x: number; y: number; w: number; h: number }
@@ -123,6 +130,9 @@ export class TennisScene implements GameScene {
   private rallyHits = 0;
   private pointOver = false;
   private coachMisses = false;
+  private netClipped = false;     // her late shot in the game hit the tape
+  private coachWinner = false;    // the coach's good shot she can't quite reach
+  private netShake = 0;
   private finished = false;
   private newBest = false;
   private contactsLog: ContactShot[] = [];
@@ -131,7 +141,7 @@ export class TennisScene implements GameScene {
 
   // camera
   private camX = 0;
-  private camZ = 7.3;
+  private camZ = 6.3;
   private finger: { id: number; x0: number; y0: number; t0: number; fired: boolean } | null = null;
   private highFive = { slapped: false, started: false, t: 0 };
 
@@ -156,6 +166,11 @@ export class TennisScene implements GameScene {
     this.scene.add(this.targets.root);
     this.ball = new Ball(this.court, this.scene);
     this.ball.onBounce = (p, n) => this.bounced(p, n);
+    this.ball.onNet = () => {
+      this.netShake = 1;
+      sfx.bounce(0.7);
+      if (this.netClipped) { const s = this.screen(this.ball.at); this.ui.popWord('Ooh!', s.x, s.y - 30, 'soft'); }
+    };
 
     const ringMat = (c: number, o: number) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
     this.herRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.54, 40), ringMat(0xffffff, 0.55));
@@ -287,7 +302,7 @@ export class TennisScene implements GameScene {
       k = Math.min(3, cT / Math.max(0.05, tc - this.time));
       startAt = this.time;
     }
-    this.swing = { stroke: plan.stroke, startAt, k, contactAt: startAt + cT / k, tossAt: 0, started: false, tossed: false, done: false, timing, sw, ball: true };
+    this.swing = { stroke: plan.stroke, startAt, k, contactAt: startAt + cT / k, tossAt: 0, started: false, tossed: false, done: false, timing, sw, ball: plan.reach };
   }
 
   // ------------------------------------------------------------------ steps
@@ -297,10 +312,12 @@ export class TennisScene implements GameScene {
 
   private coachSpot(): THREE.Vector3 {
     switch (STEPS[this.step]?.id) {
-      case 'targets': return new THREE.Vector3(1.25, 0, -1.7);
-      case 'serve': return new THREE.Vector3(-1.9, 0, -6.4);
-      case 'rally': return new THREE.Vector3(0, 0, -6.4);
-      default: return new THREE.Vector3(-0.8, 0, -3.4);
+      // between the left hoop and the cans, so he never hides a target
+      case 'targets': return new THREE.Vector3(-0.85, 0, -1.3);
+      case 'serve': return new THREE.Vector3(-1.7, 0, -5.4);
+      case 'rally': return new THREE.Vector3(0, 0, -5.2);
+      // mini tennis: he feeds from just behind the service line, close enough to see well
+      default: return new THREE.Vector3(-0.7, 0, -2.6);
     }
   }
 
@@ -393,7 +410,7 @@ export class TennisScene implements GameScene {
       const side = back ? -1 : 1;
       const reach = easy ? 0 : d.id === 'targets' ? rand(-0.3, 0.4) : rand(-0.4, 0.9);
       const x = ready.x + side * (0.55 + reach);
-      this.feedTarget.set(THREE.MathUtils.clamp(x, -3, 3), 0, easy ? 4.0 : rand(3.4, 4.2));
+      this.feedTarget.set(THREE.MathUtils.clamp(x, -2.6, 2.6), 0, easy ? 3.4 : rand(2.9, 3.6));
       this.feedFlight = easy ? 1.35 : rand(1.05, 1.2);
       void her;
     }
@@ -430,9 +447,9 @@ export class TennisScene implements GameScene {
         const stand = p.clone().sub(off);
         stand.y = 0;
         let cost = Math.abs(p.y - off.y) * 4;
-        if (!volley) cost += Math.max(0, stand.z - 9.3) * 3 + Math.max(0, 5.4 - stand.z) * 2;
-        else cost += Math.abs(stand.z - 2.2) * 1.5;
-        cost += Math.max(0, Math.abs(stand.x) - 2.0) * 6;
+        if (!volley) cost += Math.max(0, stand.z - 8.0) * 3 + Math.max(0, 4.6 - stand.z) * 2;
+        else cost += Math.abs(stand.z - 1.9) * 1.5;
+        cost += Math.max(0, Math.abs(stand.x) - 1.8) * 6;
         cost += stand.distanceTo(pos) * 0.35;
         if (s.t < 0.55) cost += 3;
         if (!best || cost < best.cost) best = { s, stroke: st, stand, cost };
@@ -440,11 +457,11 @@ export class TennisScene implements GameScene {
     }
     if (!best) { this.plan = null; return; }
     const bounce = samples.find((s) => s.bounces >= 1);
-    best.stand.x = THREE.MathUtils.clamp(best.stand.x, -4.2, 4.2);
-    best.stand.z = THREE.MathUtils.clamp(best.stand.z, 1.2, 9.6);
+    best.stand.x = THREE.MathUtils.clamp(best.stand.x, -3.6, 3.6);
+    best.stand.z = THREE.MathUtils.clamp(best.stand.z, 1.0, 8.2);
     this.plan = {
       tStar: this.time + best.s.t, stroke: best.stroke, stand: best.stand, hit: vec(best.s.p),
-      widen: this.easy ? EASY_WIDEN : 1, bounceAt: !volley && bounce ? vec(bounce.p) : null,
+      widen: this.easy ? EASY_WIDEN : 1, bounceAt: !volley && bounce ? vec(bounce.p) : null, reach: true,
     };
     this.herGoal.copy(best.stand);
     this.herBy = this.plan.tStar - 0.3;
@@ -463,6 +480,8 @@ export class TennisScene implements GameScene {
     const d = this.def;
     const cleanHit = sw.timing === 'clean' && !sw.sw.tap;
     const p = sw.sw.power;
+    // in the game a late swing can clip the tape: a near miss, the coach's point (never while he leads)
+    if (d.id === 'rally' && sw.timing === 'late' && this.score[1] <= this.score[0] && Math.random() < 0.6) { this.netClip(sw, at); return; }
     let target: THREE.Vector3;
     let flight = cleanHit ? 1.05 - 0.25 * p : 1.35;
     if (d.id === 'targets') {
@@ -473,12 +492,12 @@ export class TennisScene implements GameScene {
       flight = cleanHit ? 1.1 : 1.35;
     } else if (d.id === 'rally') {
       const coach = this.coach.actor.object.position;
-      target = cleanHit ? new THREE.Vector3(sw.sw.aim * 2.5, 0, -(4.2 + 2.0 * p)) : new THREE.Vector3(coach.x * 0.4 + sw.sw.aim * 1.4 + rand(-0.5, 0.5), 0, -rand(3.2, 4.4));
+      target = cleanHit ? new THREE.Vector3(sw.sw.aim * 2.1, 0, -(3.6 + 1.7 * p)) : new THREE.Vector3(coach.x * 0.4 + sw.sw.aim * 1.2 + rand(-0.45, 0.45), 0, -rand(2.7, 3.8));
     } else {
-      target = cleanHit ? new THREE.Vector3(sw.sw.aim * 2.4 + rand(-0.3, 0.3), 0, -(3.8 + 2.4 * p)) : new THREE.Vector3(sw.sw.aim * 1.5 + rand(-0.6, 0.6), 0, -rand(2.4, 3.6));
+      target = cleanHit ? new THREE.Vector3(sw.sw.aim * 2.0 + rand(-0.25, 0.25), 0, -(3.2 + 2.0 * p)) : new THREE.Vector3(sw.sw.aim * 1.3 + rand(-0.5, 0.5), 0, -rand(2.0, 3.1));
     }
-    target.x = THREE.MathUtils.clamp(target.x, -3.2, 3.2);
-    target.z = THREE.MathUtils.clamp(target.z, -6.6, -1.2);
+    target.x = THREE.MathUtils.clamp(target.x, -2.7, 2.7);
+    target.z = THREE.MathUtils.clamp(target.z, -5.6, -1.0);
     const sol = solve(this.court, vec3(at), vec3(target), flight, cleanHit ? 14 : 6);
     this.ball.launch(vec3(at), sol.vel, sol.spin);
     this.ball.kick(vec(sol.vel), 1);
@@ -500,6 +519,27 @@ export class TennisScene implements GameScene {
     this.bp = 'outgoing';
     this.bpT = 0;
     if (d.id === 'rally') this.coachRespond(cleanHit);
+  }
+
+  /** Her late swing in the game: the ball flies low into the top of the net and drops back. */
+  private netClip(sw: Swing, at: THREE.Vector3) {
+    const T = 0.34;
+    const to = new THREE.Vector3(THREE.MathUtils.clamp(at.x * 0.7 + sw.sw.aim * 0.6, -2.5, 2.5), this.court.netH - 0.04, -0.05);
+    const v = to.clone().sub(at).divideScalar(T);
+    v.y += 0.5 * GRAVITY * T;
+    this.ball.launch(vec3(at), v3(v.x, v.y, v.z));
+    this.ball.kick(v, 0.6);
+    sfx.hit(false);
+    this.hits++;
+    this.stepHits++;
+    this.streak = 0;
+    this.logContact('arianna', sw.stroke);
+    this.plan = null;
+    this.landRing.visible = false;
+    this.bp = 'outgoing';
+    this.bpT = 0;
+    this.netClipped = true;
+    this.rallyHits++;
   }
 
   /** The ball went over the net: a star for the dot (once per ball). */
@@ -620,6 +660,8 @@ export class TennisScene implements GameScene {
   private coachStartPoint() {
     this.pointOver = false;
     this.rallyHits = 0;
+    this.netClipped = false;
+    this.coachWinner = false;
     this.overGiven = false;
     const cp = this.coach.actor.object.position;
     const cT = this.coach.contactT.tennis_forehand;
@@ -632,23 +674,27 @@ export class TennisScene implements GameScene {
   /** After her shot in the game: does the kind coach get it back, or let it go? */
   private coachRespond(cleanHit: boolean) {
     this.rallyHits++;
-    const chances = cleanHit ? [0.3, 0.6, 0.85, 1] : [0.12, 0.4, 0.7, 1];
+    // a kind coach: he lets the ball go more often the longer the rally and when he is ahead, and plays
+    // a proper rally (with his good shot, see coachContact) when she is far ahead: a game ends about 5-2
+    const lead = this.score[0] - this.score[1];
+    const chances = cleanHit ? [0.25, 0.55, 0.85, 1] : [0.12, 0.4, 0.7, 1];
     let p = chances[Math.min(this.rallyHits - 1, 3)];
-    if (this.score[1] > this.score[0]) p += 0.25;
-    if (this.score[0] >= GAME_TO - 1 && this.score[1] < GAME_TO - 2) p -= 0.15;   // a little rally before the last point
+    if (lead < 0) p += 0.25;
+    if (this.score[0] >= GAME_TO - 1 && lead >= 2) p -= 0.15;   // a little rally before the last point
+    if (lead >= 3 && this.score[1] < 3) p = 0;
     this.coachMisses = Math.random() < p;
     // where the coach meets it
     const samples = this.ball.future(4.5);
     const pos = this.coach.actor.object.position;
     let best: { s: Sample; stroke: Stroke; stand: THREE.Vector3; cost: number } | null = null;
     for (const s of samples) {
-      if (s.bounces !== 1 || s.p.z > -0.8) continue;
+      if (s.bounces !== 1 || s.p.z > -0.7) continue;
       const p3 = vec(s.p);
       for (const st of ['tennis_forehand', 'tennis_backhand'] as Stroke[]) {
         const off = this.coach.contact[st].clone().applyAxisAngle(UP, COACH_YAW);
         const stand = p3.clone().sub(off);
         stand.y = 0;
-        let cost = Math.abs(p3.y - off.y) * 4 + Math.max(0, -stand.z - 9.4) * 3 + Math.max(0, stand.z + 4.8) * 2 + stand.distanceTo(pos) * 0.3;
+        let cost = Math.abs(p3.y - off.y) * 4 + Math.max(0, -stand.z - 8.0) * 3 + Math.max(0, stand.z + 4.1) * 2 + stand.distanceTo(pos) * 0.3;
         if (s.t < 0.5) cost += 3;
         if (!best || cost < best.cost) best = { s, stroke: st, stand, cost };
       }
@@ -673,9 +719,20 @@ export class TennisScene implements GameScene {
     this.ball.snapTo(at);
     const her = this.her.actor.object.position;
     const ready = this.spot('player_spot');
-    const x = THREE.MathUtils.clamp(ready.x * 0.6 + her.x * 0.4 + 0.5 + rand(-0.6, 0.7), -1.6, 1.8);
-    const target = new THREE.Vector3(x, 0, rand(3.3, 4.1));
-    const sol = solve(this.court, vec3(at), vec3(target), this.easy ? 1.4 : 1.25, 6);
+    // now and then (only when she is ahead, and only in a rally) his good shot: wide, she can't quite get it
+    const lead = this.score[0] - this.score[1];
+    const wp = lead >= 3 ? 1 : lead === 2 ? 0.5 : lead === 1 ? 0.2 : 0;
+    const winner = this.rallyHits >= 1 && this.score[1] < 3 && Math.random() < wp;
+    this.coachWinner = winner;
+    let target: THREE.Vector3;
+    if (winner) {
+      const side = her.x > 0.3 ? -1 : her.x < -0.3 ? 1 : Math.random() < 0.5 ? -1 : 1;
+      target = new THREE.Vector3(her.x * 0.3 + side * 1.9, 0, rand(3.3, 4.0));
+    } else {
+      const x = THREE.MathUtils.clamp(ready.x * 0.6 + her.x * 0.4 + 0.45 + rand(-0.5, 0.6), -1.4, 1.5);
+      target = new THREE.Vector3(x, 0, rand(2.8, 3.5));
+    }
+    const sol = solve(this.court, vec3(at), vec3(target), winner ? 1.15 : this.easy ? 1.4 : 1.25, 6);
     this.ball.launch(vec3(at), sol.vel, sol.spin);
     this.ball.kick(vec(sol.vel), 1);
     sfx.hit(false);
@@ -684,9 +741,16 @@ export class TennisScene implements GameScene {
     this.bp = 'incoming';
     this.bpT = 0;
     this.planHer(false);
+    if (winner && this.plan) {
+      // she runs for it and stretches, a little short: the ball goes just past her racket
+      this.plan.reach = false;
+      if (this.swing) this.swing.ball = false;
+      this.herGoal.lerpVectors(her.clone(), this.plan.stand, 0.62);
+      this.herBy = this.plan.tStar - 0.05;
+    }
   }
 
-  private pointTo(who: 0 | 1) {
+  private pointTo(who: 0 | 1, line?: string) {
     if (this.pointOver) return;
     this.pointOver = true;
     this.score[who]++;
@@ -699,7 +763,7 @@ export class TennisScene implements GameScene {
       this.ui.popWord('Point!', s.x, s.y, 'gold');
     } else {
       this.streak = 0;
-      this.say(pick(['My point! Nice try!', 'Ooh, so close!', 'My point! You can do it!']), 2.2);
+      this.say(line ?? pick(['Ooh, so close!', 'My point! Nice try!', 'So close! You can do it!']), 2.4);
       this.hintFor = true;
       this.easy = true;
     }
@@ -707,6 +771,8 @@ export class TennisScene implements GameScene {
     this.bpT = 0;
     this.plan = null;
     this.coachSwing = null;
+    this.netClipped = false;
+    this.coachWinner = false;
   }
 
   // ------------------------------------------------------------------ the end
@@ -739,13 +805,29 @@ export class TennisScene implements GameScene {
     this.finished = true;
     const r = finishLesson(this.slice, { stars: this.stars, bestStreak: this.bestStreak });
     this.newBest = r.newBest;
-    this.ui.showEnd({ stars: this.stars, streak: Math.max(this.bestStreak, this.slice.bestStreak), newBest: r.newBest, lessons: this.slice.lessons, sticker: stickerFor(this.slice.lessons), score: this.score });
+    this.ui.showEnd({ stars: this.stars, take: this.take, streak: Math.max(this.bestStreak, this.slice.bestStreak), newBest: r.newBest, lessons: this.slice.lessons, sticker: stickerFor(this.slice.lessons), score: this.score });
+    // the take-home stars fly to the star counter (the router banks them when she leaves)
+    setTimeout(() => {
+      if (this.phase !== 'end') return;
+      this.ui.flyTake(this.take, () => {
+        if (this.phase !== 'end') return;
+        sfx.star(3);
+        this.ctx.hud.setCounts({ stars: save.stars + this.take, squishies: save.squishies, day: save.day });
+      });
+    }, 1700);
+  }
+
+  /** The stars she takes home (the squishy shop's money; school gives 1-3): 2 for the lesson, +1 for
+   *  hitting at least half of the targets. The five step stars on the card are the lesson's progress. */
+  get take() {
+    const targets = STEPS.find((s) => s.id === 'targets')!.balls;
+    return 2 + (this.targetsHit >= Math.ceil(targets / 2) ? 1 : 0);
   }
 
   private back() {
     if (this.phase !== 'end') return;
     this.phase = 'left';
-    this.ctx.leave({ stars: this.stars, next: 'town' });
+    this.ctx.leave({ stars: this.take, next: 'town' });
   }
 
   // ------------------------------------------------------------------ per frame
@@ -793,6 +875,7 @@ export class TennisScene implements GameScene {
           if (sw.stroke === 'tennis_serve') this.serveContact(); else this.herContact();
         }
       }
+      if (!sw.ball && sw.started && !sw.done && this.time >= sw.contactAt) sw.done = true;
       if (sw.done && !this.her.actor.busy) this.swing = null;
     }
     // the coach's swing (game to 5)
@@ -829,6 +912,8 @@ export class TennisScene implements GameScene {
     }
 
     this.ball.update(dt, pull, pullK);
+    // a ball that went past her and out of the picture is done with
+    if (this.bp === 'dead' && this.ball.visible && this.ball.mode === 'flying' && !this.ballInView()) this.ball.hide();
     if (this.bp === 'outgoing' && this.ball.mode === 'flying' && this.ball.sim.pos.z < -0.2) this.giveOver();
     if (this.bp === 'outgoing' && this.targets.cansHit(this.ball.at)) this.targetHit('cans');
 
@@ -841,6 +926,10 @@ export class TennisScene implements GameScene {
     this.her.actor.update(dt);
     this.coach.actor.update(dt);
     this.targets.update(dt);
+    if (this.netShake > 0 && this.club.net) {
+      this.netShake = Math.max(0, this.netShake - dt * 2.5);
+      this.club.net.rotation.x = Math.sin(this.time * 42) * 0.06 * this.netShake;
+    }
     this.fx.update(dt);
     this.rings(dt);
     this.frame(false);
@@ -853,7 +942,9 @@ export class TennisScene implements GameScene {
     const d = this.def;
     const idle = this.time - this.lastTouch;
     const waiting = this.bp === 'incoming' || this.bp === 'feeding' || this.bp === 'ready';
-    if (waiting && (this.hintFor || idle > IDLE_HINT) && !this.ui.hintShown) this.showHint();
+    // the swipe hand: from the very first ball until her first hit, then after a miss or 6 s idle
+    const first = this.hits === 0 && (waiting || this.bp === 'wait') && !this.finger;
+    if ((first || (waiting && (this.hintFor || idle > IDLE_HINT))) && !this.ui.hintShown) this.showHint();
 
     switch (this.bp) {
       case 'wait': {
@@ -878,7 +969,7 @@ export class TennisScene implements GameScene {
       case 'incoming': {
         const plan = this.plan;
         if (!plan) { this.missed(); break; }
-        if (!this.swing && this.time > plan.tStar + LATE_MAX * plan.widen) this.missed();
+        if ((!this.swing || !this.swing.ball) && this.time > plan.tStar + LATE_MAX * plan.widen) this.missed();
         break;
       }
       case 'outgoing': {
@@ -886,7 +977,8 @@ export class TennisScene implements GameScene {
         const b = this.ball;
         const settled = b.sim.bounces >= 1 && (b.sim.pos.z < 0 || b.sim.bounces >= 2);
         if (d.id === 'rally') {
-          if (this.coachMisses && (b.sim.bounces >= 2 || b.sim.pos.z < -9.5 || this.bpT > 3)) this.pointTo(0);
+          if (this.netClipped && this.bpT > 1.1) this.pointTo(1, pick(['Ooh, so close! Just the net!', 'Ooh, so close!', 'Almost! It tipped the net!']));
+          else if (this.coachMisses && (b.sim.bounces >= 2 || b.sim.pos.z < -8.2 || this.bpT > 3)) this.pointTo(0);
           break;
         }
         if ((settled && this.bpT > 0.7) || this.bpT > 2.6) this.ballDone();
@@ -930,13 +1022,20 @@ export class TennisScene implements GameScene {
   /** She let the ball go by: a kind word, an easier ball next. */
   private missed() {
     const d = this.def;
+    const plan = this.plan;
     this.streak = 0;
     this.plan = null;
     this.pending = null;
     this.landRing.visible = false;
     this.easy = true;
     this.hintFor = true;
-    if (d.id === 'rally') { this.pointTo(1); return; }
+    if (d.id === 'rally') {
+      // a lunge for it, so it reads as a near miss and not as nothing
+      const a = this.her.actor;
+      if (!this.swing && !a.busy) { void a.playOnce(plan?.stroke ?? 'tennis_forehand'); sfx.swing(); }
+      this.pointTo(1, this.coachWinner ? pick(['Ooh, so close!', 'Whoa, almost got it!', 'So close! Great run!']) : undefined);
+      return;
+    }
     this.ui.setDot(this.fed, 'miss');
     this.say(pick(MISSED), 2.6);
     this.bp = 'dead';
@@ -1085,20 +1184,21 @@ export class TennisScene implements GameScene {
     const wantX = THREE.MathUtils.clamp(midX, -3.5, 3.5) * 0.85;
     const atNet = this.def?.id === 'backhand' && this.fed >= 4;
     const done = this.phase === 'highfive' || this.phase === 'end' || this.phase === 'left';
-    const wantZ = done ? THREE.MathUtils.clamp(her.z + (this.phase === 'highfive' ? 0.6 : -0.5), -0.5, 9.2) : THREE.MathUtils.clamp(Math.max(her.z + (atNet ? 1.6 : 0), atNet ? 2.2 : 6.6), 1.6, 9.2);
+    const base = this.court.halfLen + 0.3;   // her ready spot behind the baseline
+    const wantZ = done ? THREE.MathUtils.clamp(her.z + (this.phase === 'highfive' ? 0.6 : -0.5), -0.5, base + 1.7) : THREE.MathUtils.clamp(Math.max(her.z + (atNet ? 1.6 : 0), atNet ? 2.0 : base - 0.6), 1.4, base + 1.7);
     const k = snap ? 1 : this.phase === 'end' ? 0.12 : 0.06;
     this.camX += (wantX - this.camX) * k;
     this.camZ += (wantZ - this.camZ) * k;
     const fx = this.camX, fz = this.camZ;
     const cam = this.camera;
     const [ch, cb, ct] = CAM;
-    cam.position.set(fx * 0.9, ch + (fz - 7.3) * 0.25, fz + cb);
+    cam.position.set(fx * 0.9, ch + (fz - base) * 0.25, fz + cb);
     cam.lookAt(fx * 0.35, 0, fz - ct);
     cam.updateMatrixWorld(true);
     const tan = (p: THREE.Vector3) => { const v = p.applyMatrix4(cam.matrixWorldInverse); return v.y / -v.z; };
-    let t1 = tan(new THREE.Vector3(fx * 0.35, 0, -7.0));
+    let t1 = tan(new THREE.Vector3(fx * 0.35, 0, FIT[0]));
     let t2 = tan(new THREE.Vector3(fx, 0, fz + 0.4));
-    let y1 = pr.y + Math.min(150, pr.h * 0.3);
+    let y1 = pr.y + Math.min(FIT[1], pr.h * 0.3);
     let y2 = pr.y + pr.h - 14;
     if (this.phase === 'end') {
       // the two of them in the gap between the "Great lesson!" card and the big button
@@ -1195,6 +1295,7 @@ export class TennisScene implements GameScene {
       ballsLeft: d && d.id !== 'rally' ? Math.max(0, d.balls - this.fed) : null,
       ballsInStep: d?.balls ?? 0,
       stars: this.stars,
+      take: this.take,
       streak: this.streak,
       bestStreak: this.bestStreak,
       hits: this.hits,

@@ -1,4 +1,4 @@
-# The grown-up side cast: build and review log
+# The side cast: build and review log
 
 Rebuild one character (rigged GLB + sidecar json into `public/models/`, all ten contract clips):
 
@@ -60,3 +60,47 @@ lowest point 0 in idle, walk, run, cheer, wave, sit, look_around, pickup (feet n
 ## Pictures
 `pictures.py all` keeps the game-camera group render at 1300 px wide: a wider headless canvas dropped the lower
 bodies of some figures.
+
+# The kid side cast
+
+Same commands (`kfinal` instead of `final`, and `kids` for the group pictures):
+
+    nice -n 10 blender42 -b --factory-startup -t 2 -P blender/people/cast/make.py -- --who <kid id>
+    python3 blender/people/cast/pictures.py kfinal <kid id>   # <id>_face, _gamecam, _clips, _turnaround
+    python3 blender/people/cast/pictures.py kids              # kids_lineup.png, kids_lineup_gamecam.png
+
+Base class `kidbody.py` (`Kid`, on `body.Person`); the kids are `classmate_maya.py` (also holds `MayaHead`,
+shared with `maya_gi.py`), `classmate_jo.py`, `maya_gi.py`, `leo_gi.py`, `zoe_gi.py`, `sam_gi.py`.
+`make.py` adds the `belt` material (see DESIGN.md); it does nothing for a model without a `belt` part.
+
+| id | name | height | tris | GLB bytes | walk / run m/s | seat | materials |
+|---|---|---|---|---|---|---|---|
+| classmate_maya | Maya | 1.18 | 37,928 | 2,050,484 | 0.417 / 1.295 | 0.240 | body_matte, body_gloss |
+| classmate_jo | Jo | 1.22 | 37,767 | 2,045,112 | 0.424 / 1.314 | 0.243 | body_matte, body_gloss |
+| maya_gi | Maya in her gi | 1.18 | 39,198 | 2,098,632 | 0.418 / 1.295 | 0.239 | + belt |
+| leo_gi | Leo | 1.30 | 37,259 | 2,034,864 | 0.480 / 1.489 | 0.275 | + belt |
+| zoe_gi | Zoe | 1.22 | 39,029 | 2,092,696 | 0.422 / 1.309 | 0.242 | + belt |
+| sam_gi | Sam | 1.18 | 38,129 | 2,062,328 | 0.425 / 1.318 | 0.243 | + belt |
+
+All six: 22 bones, all ten clips, the four sockets, lowest point 0 in every standing clip (in sleep the
+casual two dip a little: Maya's puffs 1.2 cm, Jo 0.7 cm; the gi kids 0); the belt material holds the belt's faces only (about 2,000
+triangles). Arianna for comparison: 0.425 / 1.318 m/s, seat 0.244.
+
+## Passes
+- Maya: a dark dot on the forehead where the centre-part groove ended: no part groove (the comb lines already
+  part the hair). Brows read stern from above: inner ends raised to the height of the middle, thinner; the
+  smile wider (for every kid, in `Kid`). Hair ties sank into the puffs: thicker rings, further out.
+- Jo: fringe locks came out as thin drips under a bowl cut: replaced by a zigzag hairline (soft points over
+  the forehead) and deeper comb lines; hair colour toned from orange-gold to sandy; a top-of-head lightening
+  that made the crown look bald removed; the cowlick made taller so it shows from the front.
+- Gi (first build of the gi code): the V of the jacket was deep for a child: crossing point raised 3.5 cm;
+  gi colour less yellow.
+- Leo: hair read as a helmet with a lump on top: the lump went, the front hairline now sweeps (low on his
+  left, high on his right) and grooves run across from a part; the hairline was lifted where it hid his
+  left brow from the game camera.
+- Zoe: the ponytail first hid inside the back of the head (too close) and the scrunchie stood up as a hoop:
+  the tail now arcs out 13 cm behind the crown and falls, the scrunchie hugs its base; pits where comb lines
+  ended at the hairline: the lines start higher.
+- Sam: the smile disappeared on deep skin from the game camera: lighter, thicker mouth line.
+- Left as is: a thin dark line on Maya's tee front in the turnaround sheet only (a shadow-map artefact of
+  that render size; absent in close and game-camera renders); a few dark AO specks on the gi in side views.

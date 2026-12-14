@@ -33,7 +33,7 @@ class Zoe(KB.Kid):
     # pulled back: the hairline shows the whole forehead, a little point at the middle
     HAIRLINE = [(-180, -44), (-150, -38), (-125, -22), (-106, -6), (-94, 4), (-80, 14), (-60, 26), (-36, 34), (-14, 38), (0, 37),
                 (14, 38), (36, 34), (60, 26), (80, 14), (94, 4), (106, -6), (125, -22), (150, -38)]
-    PONY_EL = 58.0
+    PONY_EL = 62.0
 
     def blush_spots(self):
         return [((0.090, -0.150, 0.884), (0.036, 0.06, 0.027), "blush", 0.50),
@@ -47,13 +47,13 @@ class Zoe(KB.Kid):
         p0, d = self.pony_base(cap)
         back, up = np.array([0.0, 1.0, 0.0]), np.array([0.0, 0.0, 1.0])
         pts = [p0 - d * 0.010,
-               p0 + d * 0.022 + up * 0.012,
-               p0 + back * 0.058 + up * 0.026,
-               p0 + back * 0.090 + up * 0.002,
-               p0 + back * 0.098 - up * 0.050,
-               p0 + back * 0.086 - up * 0.100,
-               p0 + back * 0.070 - up * 0.135]
-        rad = [0.026, 0.030, 0.040, 0.042, 0.036, 0.024, 0.006]
+               p0 + d * 0.020 + up * 0.010,
+               p0 + back * 0.055 + up * 0.030,
+               p0 + back * 0.105 + up * 0.010,
+               p0 + back * 0.130 - up * 0.045,
+               p0 + back * 0.128 - up * 0.100,
+               p0 + back * 0.110 - up * 0.150]
+        rad = [0.024, 0.028, 0.040, 0.044, 0.040, 0.028, 0.007]
         return pts, rad
 
     def hair(self):
@@ -66,7 +66,7 @@ class Zoe(KB.Kid):
         for az in (-150, -122, -96, -72, -48, -24, 0, 24, 48, 72, 96, 122, 150):
             pts = []
             for t in np.linspace(0.0, 0.85, 8):
-                d0 = B.head_dir(az, 20 if abs(az) < 90 else -10)
+                d0 = B.head_dir(az, 30 if abs(az) < 90 else 4)
                 dd = sdf.norm(d0 * (1 - t) + sdf.norm(p0 - hc) * t)
                 p, ok = sdf.ray_surface(f, hc[None], dd[None], 0.45)
                 if ok[0]:
@@ -93,7 +93,7 @@ class Zoe(KB.Kid):
             for t in np.linspace(0.0, 1.0, 6):
                 az, el = sx * (84 - 6 * t), 16 - 34 * t
                 w.append((B.on_shape(f if t < 0.2 else self.head_skin(), self.HC, az, el) + B.head_dir(az, el) * (0.004 if t >= 0.2 else -0.004),
-                          0.0075 - 0.005 * t, 0.0042 - 0.0025 * t))
+                          0.0100 - 0.0065 * t, 0.0055 - 0.0030 * t))
             f = union(f, sweep(w, up=(sx * 1.0, 0.0, 0.0), m=5, cap=0.6, power=2.0), k=0.006)
         return f
 
@@ -101,11 +101,11 @@ class Zoe(KB.Kid):
         cap = self.hair_cap(0.014)
         pts, rad = self.pony_keys(cap)
         c = pts[1]
-        d = sdf.norm(pts[2] - pts[0])
+        d = sdf.norm(pts[2] - pts[1])
         u = sdf.norm(np.cross(d, (1.0, 0.0, 0.0)))
         v = np.cross(d, u)
-        ring = [c + (u * math.cos(a) + v * math.sin(a)) * (rad[1] + 0.004) for a in np.linspace(0, 2 * math.pi, 19)]
-        keys = [(p, 0.011, 0.0085) for p in ring] + [(ring[1], 0.011, 0.0085)]
+        ring = [c + (u * math.cos(a) + v * math.sin(a)) * (rad[1] * 0.86) for a in np.linspace(0, 2 * math.pi, 19)]
+        keys = [(p, 0.010, 0.0080) for p in ring] + [(ring[1], 0.010, 0.0080)]
         band = sweep(keys, up=tuple(d), m=4, cap=0.1, power=2.0)
         lo = tuple(np.min(ring, 0) - 0.03)
         hi = tuple(np.max(ring, 0) + 0.03)

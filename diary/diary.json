@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T02:41:05Z",
+ "updated": "2026-12-14T02:51:08Z",
  "streams": [
   {
    "id": "plan",
@@ -1810,6 +1810,30 @@
      "w": 1800,
      "h": 591,
      "caption": "Chris against his sheet"
+    }
+   ]
+  },
+  {
+   "n": 51,
+   "at": "2026-12-14T02:51:08Z",
+   "stream": "people",
+   "kind": "render",
+   "title": "Arianna's classmates and the jiu-jitsu kids",
+   "text": [
+    "Six kids of our own design on Arianna's proportions: Maya (her best friend, also her jiu-jitsu partner) and Jo for school, and Maya, Leo, Zoe and Sam in white gis. Each gi belt is its own material so the game can colour it by rank. To fix next: gi trousers read as shorts, and Leo's and Jo's brows tilt a little from above."
+   ],
+   "images": [
+    {
+     "src": "img/051-arianna-s-classmates-and-the-jiu-1.jpg",
+     "w": 1690,
+     "h": 614,
+     "caption": "Same scale, with Coach Rafa"
+    },
+    {
+     "src": "img/051-arianna-s-classmates-and-the-jiu-2.jpg",
+     "w": 1320,
+     "h": 808,
+     "caption": "From the game camera"
     }
    ]
   }

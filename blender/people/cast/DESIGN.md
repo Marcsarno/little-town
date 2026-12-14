@@ -1,4 +1,4 @@
-# The grown-up side cast: design notes
+# The side cast: design notes (grown-ups first, kids below)
 
 Four invented grown-ups for Little Town (not likenesses of anyone), made to the same toy-line
 style as the family built from the user's sheets: big round heads (head with hair about a
@@ -90,3 +90,28 @@ The contract's hand sockets (`socket_hand_R`, `socket_hand_L`) can hold props, b
 separate GLB outside these four files' paths: hands are left empty. The tennis racket and a
 squishy to hand out are for whoever owns the tennis and shop code (the shop already has the 24
 squishy models).
+
+# The kid side cast
+
+Six invented kids from Arianna's class and her jiu-jitsu class, built on `kidbody.py` (class `Kid`):
+Arianna's own proportions at 1.20 m (head with hair about 40 % of the height, short limbs, round tummy,
+chunky toy hands and feet), her eye, brow and mouth layout, so they stand beside her as classmates, not
+shrunken grown-ups. Each kid differs in face shape (cheeks, jaw, nose), hair silhouette from above, skin
+and eye colour. Two outfits in the base class: `casual` (tee with rib hem and collar, trousers or shorts,
+sneakers) and `gi` (white kids' gi: jacket with lapels, side slits and three-quarter sleeves, trousers to
+mid-shin, belt with knot and tails, bare feet). Gi cloth is `#EFEBE4` with `#E4DED4` lapels: white with a
+warm grey cast, so it keeps its folds after tone mapping.
+
+**The belt** of every gi kid is its own material named exactly `belt` (base colour white, roughness as the
+matte cloth, vertex colour white times baked occlusion). Nothing else uses it; the dojo recolours it with
+`material.color` for the ranks. `make.py` tags the faces of the part named `belt` before the library joins
+the parts and moves them to that material after (the library itself is unchanged).
+
+| id | name | height | look | hair (from above) | outfit |
+|---|---|---|---|---|---|
+| `classmate_maya` | Maya | 1.18 | warm brown skin `#C08058`, round full cheeks, brown eyes | two big round puffs with pink ties, centre part | yellow tee `#F5C453` with a coral heart, blue trousers `#3F6FB5` with lighter turned-up cuffs, white sneakers with pink laces |
+| `classmate_jo` | Jo | 1.22 | light skin `#F3CFB0`, blue-grey eyes, a touch longer face | sandy blond `#C29350`, zigzag fringe, **a cowlick that sticks up at the crown** (his one memorable thing; it reads from the game camera) | mint tee `#7FC8A9` with a white chest stripe, purple-blue shorts `#6A5ACD`, white socks, red sneakers `#E0566B` |
+| `maya_gi` | Maya in her gi | 1.18 | the same head, hair and skin as `classmate_maya` (shared `MayaHead` class) | puffs | gi, belt, barefoot |
+| `leo_gi` | Leo | 1.30 | tan skin `#D9A27E`, wider body (x1.07), head a little smaller for his size (x0.93) so he reads older; arched raised brows and a wide smile (kind) | near-black `#1F1A1A` short cut combed across from a part on his left | gi, belt, barefoot |
+| `zoe_gi` | Zoe | 1.22 | fair skin `#F7D9C4`, green eyes, rosy cheeks | golden `#DDA33A` pulled back into a high ponytail with a purple scrunchie, two loose wisps by the ears | gi, belt, barefoot |
+| `sam_gi` | Sam | 1.18 | deep brown skin `#7A4A32`, round cheeks, big grin, lighter lip colour so the smile reads | black `#151110` short coily crop (small round nubs) | gi, belt, barefoot |

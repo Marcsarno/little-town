@@ -9,6 +9,8 @@ and camera) beside the family. Plain python3 + Pillow.
     python3 blender/people/cast/pictures.py turn   WHO                       turnaround -> art/review/people/WHO_turnaround.png
     python3 blender/people/cast/pictures.py final  WHO                       every final picture of WHO
     python3 blender/people/cast/pictures.py all                              all four with Mom, Dad and Arianna (game camera)
+    python3 blender/people/cast/pictures.py kfinal WHO                       every final picture of a kid
+    python3 blender/people/cast/pictures.py kids                             kids_lineup.png and kids_lineup_gamecam.png
 
 GLB defaults to public/models/WHO.glb; a bare tag (e.g. t3) means $CAST_SCRATCH/out/WHO_t3.glb."""
 import os
@@ -237,6 +239,9 @@ def main():
     if cmd == "all":
         all_cast()
         return
+    if cmd == "kids":
+        all_kids()
+        return
     who = a[1]
     g = a[2] if len(a) > 2 and a[2] != "-" else None
     out = a[3] if len(a) > 3 else None
@@ -259,8 +264,6 @@ def main():
         game(who, None, os.path.join(OUT, who + "_gamecam.png"))
         clips(who)
         turn(who)
-    elif cmd == "kids":
-        all_kids()
     elif cmd == "final":
         lineup(who, None, os.path.join(OUT, who + "_lineup.png"))
         face(who, None, os.path.join(OUT, who + "_face.png"))

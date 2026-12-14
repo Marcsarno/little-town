@@ -13,9 +13,9 @@ const copy = (a: V3): V3 => ({ x: a.x, y: a.y, z: a.z });
 
 // ------------------------------------------------------------------ court_spec.gd
 export class CourtSpec {
-  halfLen = 7.0;
-  halfW = 3.5;
-  netH = 0.8;
+  halfLen = 6.0;   // court.ts LAYOUT (docs/places/tennis.md)
+  halfW = 3.0;
+  netH = 0.72;
 
   static sideSign(side: number) {
     return side === 0 ? 1 : -1;

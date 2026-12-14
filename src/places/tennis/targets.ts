@@ -1,7 +1,7 @@
 // The targets step: two big bullseye hoops on the coach's half (left and right) and a stack of six
 // bright cans in the middle. A ball that bounces in a hoop or flies into the stack makes a burst and a
 // cheer; the cans tumble and stack themselves up again. Positions come from the court layout
-// (target_0 and target_2 hoops; the cans stand a little in front of target_1).
+// (the hoops on target_0 and target_2, the cans on target_1).
 import * as THREE from 'three';
 import type { Layout } from './court';
 
@@ -9,7 +9,7 @@ export type TargetId = 'left' | 'cans' | 'right';
 
 interface Can { mesh: THREE.Mesh; home: THREE.Vector3; pos: THREE.Vector3; vel: THREE.Vector3; rot: THREE.Euler; spin: THREE.Vector3 }
 
-const CAN_R = 0.15, CAN_H = 0.32;
+const CAN_R = 0.2, CAN_H = 0.42;
 const HOOP_R = 0.85;
 const CAN_COLORS = [0xff6f91, 0xffd34d, 0x6fd3ff, 0x9b7bff, 0x7fe08a, 0xff9a3c];
 
@@ -25,11 +25,9 @@ export class Targets {
   constructor(layout: Layout) {
     this.root.name = 'tennis_targets';
     const t0 = layout.targets[0].pos, t1 = layout.targets[1].pos, t2 = layout.targets[2].pos;
-    // a little wider and deeper than the layout's hoop spots, so the coach (feeding from near the net)
-    // never stands in front of one
-    this.add('left', new THREE.Vector3(Math.min(t0[0], -2.45), 0, Math.min(t0[1], -5.6)), hoop(0xff6f91, 0xffe0ea));
-    this.add('right', new THREE.Vector3(Math.max(t2[0], 2.45), 0, Math.min(t2[1], -5.6)), hoop(0x9b7bff, 0xece4ff));
-    const cansAt = new THREE.Vector3(t1[0], 0, t1[1] + 0.4);
+    this.add('left', new THREE.Vector3(t0[0], 0, t0[1]), hoop(0xff6f91, 0xffe0ea));
+    this.add('right', new THREE.Vector3(t2[0], 0, t2[1]), hoop(0x9b7bff, 0xece4ff));
+    const cansAt = new THREE.Vector3(t1[0], 0, t1[1]);
     const stack = new THREE.Group();
     const geo = new THREE.CylinderGeometry(CAN_R, CAN_R, CAN_H, 18);
     const rows = [[-1, 0, 1], [-0.5, 0.5], [0]];
@@ -46,7 +44,7 @@ export class Targets {
       n++;
     }));
     // a little table so the stack stands out
-    const table = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.04, 0.5), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }));
+    const table = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.04, 0.6), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }));
     table.position.y = 0.02;
     table.receiveShadow = true;
     stack.add(table);
@@ -86,7 +84,7 @@ export class Targets {
   cansHit(p: THREE.Vector3): boolean {
     if (!this.shown || this.canT >= 0) return false;
     const c = this.get('cans').pos;
-    return Math.abs(p.x - c.x) < 0.55 && Math.abs(p.z - c.z) < 0.3 && p.y < CAN_H * 3 + 0.1;
+    return Math.abs(p.x - c.x) < 0.7 && Math.abs(p.z - c.z) < 0.35 && p.y < CAN_H * 3 + 0.1;
   }
 
   /** Make a target react: a hoop pops, the cans tumble away from `from`. */
@@ -139,7 +137,7 @@ export class Targets {
     const t = this.get(id);
     if (id === 'cans') {
       const out: THREE.Vector3[] = [];
-      for (const x of [-0.5, 0.5]) for (const y of [0, CAN_H * 3]) for (const z of [-0.2, 0.2]) out.push(t.pos.clone().add(new THREE.Vector3(x, y, z)));
+      for (const x of [-0.65, 0.65]) for (const y of [0, CAN_H * 3]) for (const z of [-0.2, 0.2]) out.push(t.pos.clone().add(new THREE.Vector3(x, y, z)));
       return out;
     }
     const out: THREE.Vector3[] = [];

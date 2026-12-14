@@ -13,22 +13,23 @@ export interface Layout {
 }
 
 export const LAYOUT: Layout = {
-  court: { halfLen: 7.0, halfW: 3.5, netH: 0.8 },
-  bounds: { minX: -6.5, maxX: 6.5, minZ: -10.5, maxZ: 10.5 },
+  // a kids' mini-tennis court: 12 x 6 m with a 0.72 m net (between the red-ball and orange-ball courts)
+  court: { halfLen: 6.0, halfW: 3.0, netH: 0.72 },
+  bounds: { minX: -5.6, maxX: 5.6, minZ: -9.0, maxZ: 9.0 },
   spots: {
-    player_spot: [0, 0, 7.3, Math.PI], volley_spot: [0, 0, 2.2, Math.PI],
-    serve_spot_r: [0.9, 0, 7.4, Math.PI], serve_spot_l: [-0.9, 0, 7.4, Math.PI],
-    coach_spot: [0, 0, -5.6, 0], baxter_spot: [5.0, 0, 3.4, -Math.PI / 2],
-    bench: [5.5, 0, 2.0, -Math.PI / 2], basket: [-1.3, 0, -6.2, 0], basket_home: [4.6, 0, 6.4, 0],
-    door: [6.5, 0, 8.5, -Math.PI / 2], scoreboard: [0, 2.0, -11.3, 0],
+    player_spot: [0, 0, 6.3, Math.PI], volley_spot: [0, 0, 1.9, Math.PI],
+    serve_spot_r: [0.8, 0, 6.4, Math.PI], serve_spot_l: [-0.8, 0, 6.4, Math.PI],
+    coach_spot: [0, 0, -4.6, 0], baxter_spot: [4.4, 0, 2.9, -Math.PI / 2],
+    bench: [4.8, 0, 1.7, -Math.PI / 2], basket: [-1.2, 0, -5.3, 0], basket_home: [4.0, 0, 5.5, 0],
+    door: [5.6, 0, 7.3, -Math.PI / 2], scoreboard: [0, 2.0, -9.8, 0],
   },
   targets: [
-    { id: 'target_0', pos: [-2.2, -5.3], kind: 'hoop' },
-    { id: 'target_1', pos: [0, -5.8], kind: 'hoop' },
-    { id: 'target_2', pos: [2.2, -5.3], kind: 'hoop' },
-    { id: 'target_3', pos: [-1.8, -2.6], kind: 'cone' },
-    { id: 'target_4', pos: [1.8, -2.6], kind: 'cone' },
-    { id: 'target_5', pos: [0, -3.9], kind: 'cone' },
+    { id: 'target_0', pos: [-2.3, -4.3], kind: 'hoop' },
+    { id: 'target_1', pos: [0, -4.5], kind: 'hoop' },
+    { id: 'target_2', pos: [2.3, -4.3], kind: 'hoop' },
+    { id: 'target_3', pos: [-1.5, -2.2], kind: 'cone' },
+    { id: 'target_4', pos: [1.5, -2.2], kind: 'cone' },
+    { id: 'target_5', pos: [0, -3.3], kind: 'cone' },
   ],
 };
 
@@ -230,11 +231,11 @@ export function buildGreyboxClub(ballColor: number): Club {
     root.add(g);
   };
   fenceRun(b.minX, b.minZ, b.maxX, b.minZ, 2.4, 'fence_far');
-  fenceRun(b.minX, b.minZ, b.minX, 6, 2.4, 'fence_left');
-  fenceRun(b.minX, 6, b.minX, b.maxZ, 1.0, 'fence_left_low');
-  fenceRun(b.maxX, b.minZ, b.maxX, 6, 2.4, 'fence_right');
-  fenceRun(b.maxX, 6, b.maxX, 7.8, 1.0, 'fence_right_low');
-  fenceRun(b.maxX, 9.2, b.maxX, b.maxZ, 1.0, 'fence_right_low2');
+  fenceRun(b.minX, b.minZ, b.minX, 5.2, 2.4, 'fence_left');
+  fenceRun(b.minX, 5.2, b.minX, b.maxZ, 1.0, 'fence_left_low');
+  fenceRun(b.maxX, b.minZ, b.maxX, 5.2, 2.4, 'fence_right');
+  fenceRun(b.maxX, 5.2, b.maxX, 6.7, 1.0, 'fence_right_low');
+  fenceRun(b.maxX, 7.9, b.maxX, b.maxZ, 1.0, 'fence_right_low2');
   fenceRun(b.minX, b.maxZ, b.maxX, b.maxZ, 1.0, 'fence_near');
   // December: a string of little lights along the far fence
   for (let i = 0; i < 26; i++) {
@@ -295,12 +296,12 @@ export function buildGreyboxClub(ballColor: number): Club {
 
   // palms and bushes behind the fences
   const palms: [number, number, number, number][] = [
-    [-8.5, -12.5, 6.2, 0.6], [-4.5, -13.5, 5.2, -0.4], [4.2, -13.2, 6.8, 0.5], [8.8, -12.0, 5.6, -0.6],
-    [-9.0, -4.0, 5.0, 0.5], [9.2, -5.5, 6.0, -0.4], [-9.4, 4.5, 5.4, -0.5], [9.6, 2.0, 4.8, 0.4], [12, -9, 7, 0.3], [-12.5, -8, 6.5, -0.3],
+    [-7.5, -11.0, 6.2, 0.6], [-4.0, -12.0, 5.2, -0.4], [3.8, -11.7, 6.8, 0.5], [7.8, -10.5, 5.6, -0.6],
+    [-8.0, -3.5, 5.0, 0.5], [8.2, -4.8, 6.0, -0.4], [-8.4, 4.0, 5.4, -0.5], [8.6, 1.8, 4.8, 0.4], [11, -8, 7, 0.3], [-11.5, -7, 6.5, -0.3],
   ];
   for (const [x, z, h, lean] of palms) root.add(palm(x, z, h, lean));
   for (let i = 0; i < 14; i++) {
-    const x = -10 + i * 1.55, z = -11.4 - (i % 3) * 0.35;
+    const x = -10 + i * 1.55, z = b.minZ - 0.9 - (i % 3) * 0.35;
     const bush = new THREE.Mesh(new THREE.SphereGeometry(0.7, 14, 10), mat(C.bush));
     bush.scale.set(1, 0.7, 0.8);
     bush.position.set(x, 0.3, z);

@@ -82,10 +82,23 @@ def cache_path(who):
 
 
 def get_parts(mod, h=None, fresh=None):
-    """The module's meshes: rebuilt, or (HEROES_CACHE=1) loaded from the last build."""
+    """The module's meshes: rebuilt, or (HARPER_CACHE=1) loaded from the last build."""
     who = mod.NAME
     path = cache_path(who)
-    use = os.environ.get("HEROES_CACHE") == "1" if fresh is None else not fresh
+    use = os.environ.get("HARPER_CACHE") == "1" if fresh is None else not fresh
+    redo = os.environ.get("HARPER_REBUILD")
+    if redo and os.path.exists(path):
+        names = redo.split(",")
+        print("rigkit: %s meshes from cache, rebuilding %s" % (who, names))
+        keep = []
+        for p in load_cache(path):
+            if p["name"] in names or p["name"].split(".")[0].split("_")[0] in names:
+                bpy.data.objects.remove(p["ob"])
+            else:
+                keep.append(p)
+        parts = keep + mod.build_parts(h=h or mod.H_FINAL, names=names)
+        save_cache(parts, path)
+        return parts
     if use and os.path.exists(path):
         print("rigkit: %s meshes from cache %s" % (who, path))
         return load_cache(path)
