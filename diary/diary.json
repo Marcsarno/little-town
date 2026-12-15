@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-14T22:52:40Z",
+ "updated": "2026-12-15T01:57:31Z",
  "streams": [
   {
    "id": "plan",
@@ -2256,6 +2256,48 @@
      "w": 1800,
      "h": 1286,
      "caption": "Steps from the three quests, the reward card and the keepsake shelf"
+    }
+   ]
+  },
+  {
+   "n": 73,
+   "at": "2026-12-15T01:57:31Z",
+   "stream": "town",
+   "kind": "render",
+   "title": "A shoe store for the stinky shoe quest",
+   "text": [
+    "The first quest ends at a shoe store, so the town needed one. The old bakery front on the south row is now the shoe shop, with a giant red sneaker in a Santa hat on the roof. Inside there is a table to pick from four pairs, a bench and mirror to try them on, a little stage to show them off, and a counter to pay. The quest props are built too: the stinky shoe, clown shoes, flippers, roller skates, a washing machine, a hamster and his cage, a birthday cake, and the ten keepsakes that land on the bedroom shelf. None of this is in a quest yet; the quest builder picks it up next."
+   ],
+   "images": [
+    {
+     "src": "img/073-a-shoe-store-for-the-stinky-shoe-1.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "The shoe store from the driving view"
+    },
+    {
+     "src": "img/073-a-shoe-store-for-the-stinky-shoe-2.jpg",
+     "w": 1280,
+     "h": 720,
+     "caption": "Inside the shoe store"
+    },
+    {
+     "src": "img/073-a-shoe-store-for-the-stinky-shoe-3.jpg",
+     "w": 1600,
+     "h": 900,
+     "caption": "The stinky shoe, the box, and three silly pairs"
+    },
+    {
+     "src": "img/073-a-shoe-store-for-the-stinky-shoe-4.jpg",
+     "w": 1600,
+     "h": 900,
+     "caption": "Keepsakes, first five"
+    },
+    {
+     "src": "img/073-a-shoe-store-for-the-stinky-shoe-5.jpg",
+     "w": 1600,
+     "h": 900,
+     "caption": "Keepsakes, last five"
     }
    ]
   }
