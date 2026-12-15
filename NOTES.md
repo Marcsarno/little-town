@@ -304,3 +304,58 @@ looks non human sloppy" and "For rigging and animations for martial arts, use fa
   keepsake on the bedroom shelf. First build: framework + `cookies`, `socks`, `snore`.
 - **The viewer is inside the build diary artifact** (`diary/viewer/`, built by
   `tools/build-viewer-artifact.mjs`; models as base64 json because the artifact host serves no .glb).
+
+## State on Dec 15, 2026 (about 17:00 UTC): quests, the animation redo, new working rules
+
+**Live:** https://little-town-arianna.vercel.app/ is production deployment of commit `2a1e505` on branch
+`claude/zealous-clarke-91qg11` (Vercel project `arianna-cozy-days`). Checked at 390x844: Play starts the game, no
+console errors. In a headless check tap Play by screen position; `locator.tap` times out on the pulsing button.
+Deploy with the Vercel `create_deployment` tool (`target: production`, `gitSource` with the head sha). Vercel has a
+daily deploy limit; pushes to `claude/*` do not auto-deploy (`vercel.json`).
+
+**Quests (all ten built):** design in `docs/QUESTS.md`, code map in `docs/QUESTS_CODE.md`, code in
+`src/game/quests/` plus a `quest.ts` in each place, test `tools/tests/quests.mjs` (678 checks). Order offered: shoe,
+cookies, socks, snore, art, ducks, balls, gi, hamster, surprise. Rewards: stars, bubbles (squishy money) and a
+keepsake on the bedroom shelf. New place: the shoe store. Left to polish after the user plays: Baxter can start the
+gi chase just off screen under the swing tree; the wide classroom shot is small; the shoe store has an empty band at
+the bottom; `keep_shoe` and `keep_ball` are weak models.
+
+**Animation redo (after "legs bending the wrong direction" and "I very much dislike Arianna's walk"):**
+- Wrong-way knees and elbows came from the run-time fitting in `src/game/clip-pack.ts`; fixed (hinge axis carried
+  from the baked limbs). `tools/tests/anatomy.mjs` measures every joint in every clip (22 of 47 clips clean; the rest
+  are mostly older tennis and playground clips).
+- The dojo has no belt tie, belt ceremony or partner grappling. It has a standing bag and strikes (`guard`, `jab`,
+  `cross`, `hook`, `kick_round`, `kick_front`, two blocks). The user likes the kicks: do not change them. The blocks
+  still look like the guard. The tap-the-pads combo game (`docs/DOJO_COMBOS.md`, sections 4 and 5) is NOT built yet;
+  Bag time is a stand-in. Punch timings: jab 0.5 s contact 0.2; cross 0.6 contact 0.2333; hook 0.5667 contact 0.2333.
+- "Everyone looks up": `src/game/actor.ts` tipped every head up 15 degrees in every clip. Now the tip follows the
+  camera (only when facing a camera above the head). Arianna's head was reshaped to her sheet's side view and the
+  user approved it ("The head looks right"). Still chin-up from their own shape, worst first: Dad, Lilah, tennis
+  coach, Chris, dojo coach, Djadju, Babcia; each needs its own reshape (not started, ask first).
+- Walk redone for all (heel strike, roll, toe-off; adults about a 1 s cycle). A walk can be changed without
+  rebuilding meshes: `blender/people/rebake.py`. Notes left by the builder for other files: `player.ts STRIDE_WALK`
+  0.42 vs her 0.366 m step; `family.ts walkTo` default 1.2 m/s makes Babcia and Djadju play at 1.3x (about 0.9 would
+  match); fixed walk rates in `school/activities.ts` and `shoe_store/scene.ts`.
+
+**Character viewer:** inside the build diary artifact (`diary/viewer/`), rebuilt with
+`node tools/clip-usage.mjs` then `node tools/build-viewer-artifact.mjs --out diary/viewer`, then published with the
+diary. Also at `/viewer.html` on the live link. Known: the "used in" lines list a place called "game" (the quest code).
+
+**Working rules agreed with the user on Dec 15 (they hit usage limits twice):**
+- The main session directs only. Rig, animation and hero-model work goes to a Fable helper; quests and design-heavy
+  game code go to Opus ("I still think Opus is the much stronger model for that stuff"); mechanical work and
+  test-failure fixes go to Sonnet or Haiku.
+- Unrelated helpers may run side by side; no wasteful re-run loops. When two run together, the one that tests uses a
+  frozen copy of the files the other is changing.
+- Tests: a builder runs only the suite for its own area, once. The full set is run by the director as a plain
+  background script before a deploy (no model), reading only the pass/fail summary. Animation is judged from
+  pictures and the viewer, not from pass counts.
+- Open question to the user (asked Dec 15, not answered): should builders stop writing new automated checks and hand
+  back screenshots only?
+
+**Last full run (Dec 15, final build):** home 104/104, quests 678/678, town 99/99, school 99/99, squishy shop 43/43,
+flow 179/179, clips 19/19, tennis 52/52, dojo 70/70. Failing: `load f` (home models 8.65 MB, budget 8.5), viewer
+part g (the "game" label, 23 lines), anatomy 22/47.
+
+**Next:** the user plays the live build first. Then, in the order they choose: the dojo combo pad game (Opus), head
+reshapes for the seven above (Fable), blocks, the polish lists.
