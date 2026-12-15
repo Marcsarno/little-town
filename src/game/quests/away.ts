@@ -7,7 +7,10 @@
 import { audio } from '../../core/audio';
 import type { Stage } from '../../core/stage';
 import { QuietScene } from './adapters';
-import type { Line } from './text';
+import { UI, type Line } from './text';
+import { save } from '../../core/save';
+import { questById } from './defs';
+import { quests } from './manager';
 import type { QuestDef, Reward, Who } from './types';
 import { QuestUi, type Box } from './ui';
 
@@ -133,7 +136,7 @@ export abstract class AwayQuests extends QuietScene {
 
   /** Place a new bubble at once (under the strip as it is now), not at the last bubble's spot until the next frame. */
   private placeNow(who: Who) {
-    const st = this.stripKey;
+    const st = this.shownStrip();
     this.ui.setStrip(this.hidden() || !st ? null : st.text, st?.icon ?? '', this.count);
     this.ui.placeSay(this.head(who));
   }
@@ -169,7 +172,7 @@ export abstract class AwayQuests extends QuietScene {
   protected updateUi(dt: number) {
     const ui = this.ui;
     const hide = this.hidden();
-    const st = this.stripKey;
+    const st = this.shownStrip();
     ui.setStrip(hide || !st ? null : st.text, st?.icon ?? '', this.count);
     let bang: { x: number; y: number } | null = null;
     if (this.offering && !hide && !this.talking) {
@@ -197,6 +200,26 @@ export abstract class AwayQuests extends QuietScene {
   /** Everything quest-ish hidden now (the scene is busy with its own thing)? */
   protected hidden() {
     return false;
+  }
+
+  /**
+   * The place she is parked at now (the town: the car stopped in a place's ring, its "Go in" button showing), or
+   * null. When the quest's next step (or the giver on offer) is in that place, the strip says "Go in!" instead of
+   * "Drive to the ...". The town's adapter overrides this; other scenes have no parking.
+   */
+  protected parkedAt(): string | null {
+    return null;
+  }
+
+  /** The strip as shown: "Go in!" while she is parked at the place the strip sends her to. */
+  private shownStrip() {
+    const st = this.stripKey;
+    if (!st || !st.text.startsWith(UI.driveTo)) return st;
+    const at = this.parkedAt();
+    if (!at) return st;
+    const a = save.quests.active, def = a ? questById(a.id) : null;
+    const where = def && a ? def.steps[a.step]?.where : quests.offered()?.def.giverAt;
+    return where === at ? { text: UI.goIn, icon: '🚪' } : st;
   }
 
   /** A DOM box (column px). */

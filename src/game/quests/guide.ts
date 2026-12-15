@@ -8,7 +8,7 @@
 // or hiding, he has the belt, a station needs him) holds him: then the paw prints alone carry the way.
 //
 // The API, for the home now and for a place later (a place makes one with its own world and dog):
-//   const g = new BaxterGuide({ scene, world, baxter, player, stage, camera, container });
+//   const g = new BaxterGuide({ scene, world, baxter, player, stage, camera });
 //   g.setTarget({ x, z, name } | null)   every frame: where the way goes (null: nothing to lead to, he just follows)
 //   g.setDoor({ x, z, icon } | null)     the way goes out of the house: he sits by that door with a little picture
 //   g.hold(true | false)                 a quest is using Baxter himself: no leading (the paw prints still show the way)
@@ -16,7 +16,7 @@
 //   await g.sniff()                      after a reward card: sniff sniff, a "!" pops over him, then he leads on
 //   g.rest({ x, z, yaw })                nothing left today: he flops into his bed with a "Zzz" (she wakes him by coming over)
 //   g.update(dt) every frame; g.describe() for tests; g.dispose() on exit
-// `assist.on` false (the headless suites, unless ?guide=1) leaves Baxter to his ordinary following.
+// `assist.on` false (the headless suites, unless ?assist=1) leaves Baxter to his ordinary following.
 import * as THREE from 'three';
 import { audio } from '../../core/audio';
 import type { Stage } from '../../core/stage';

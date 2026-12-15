@@ -10,6 +10,8 @@
 //   ?fov=40       home camera field of view in degrees (the distance follows, she stays the same size)
 //   ?safe=47,34   pretend the phone has these top / bottom safe-area insets in px (the tests use the
 //                 reference phone's 47 / 34; a real phone's own insets win when they are bigger)
+//   ?assist=1     keep Baxter's tutorial and guide on in the hook-driven tests (__lt.setManual turns them off
+//                 otherwise; the game always has them; docs/INTERACTION.md)
 
 const q = new URLSearchParams(location.search);
 const num = (k: string) => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : null);

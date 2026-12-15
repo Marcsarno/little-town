@@ -80,6 +80,20 @@ export const SOCK_SPOTS: { id: keyof typeof TEXT.socks.find; at?: [number, numbe
 const SOCK_REACH = 0.95;
 const HEAD_SOCK: FamilyId = 'lilah';
 
+/**
+ * The scale that gives a thing its own size in a socket (a hand, a mouth, a head): one over the socket's scale
+ * relative to the person or dog it belongs to (the `actor_*` object), not over its world scale, which is tiny while
+ * the person pops in (the old `1 / max(0.3, world scale)` made a prop up to 3.3 times too big then).
+ */
+function ownScale(sock: THREE.Object3D) {
+  let root: THREE.Object3D = sock;
+  while (root.parent && !root.name.startsWith('actor_')) root = root.parent;
+  root.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  const rel = sock.getWorldScale(v).x / Math.max(1e-3, root.getWorldScale(new THREE.Vector3()).x);
+  return 1 / Math.max(1e-3, rel);
+}
+
 /** The cookie quest: Gumdrop sits on the back of the armchair, right behind Dad, for the burp. */
 const ELF_BURP_SPOT = { pos: [1.7, 0.84, -1.98] as [number, number, number], yaw: -2.705 };
 /** The snore quest: Djadju asleep in the yellow armchair; Dad reads at the kitchen table meanwhile. */
@@ -514,10 +528,12 @@ export class HomeQuests implements QuestScene {
     if (this.alarmBtn) { const b = this.alarmBtn; return { key: 'quest:alarm', id: 'quest', tier: 0, depth: 0, look: b.look, press: b.press }; }
     const b = this.button;
     if (b) return { key: b.key, id: 'quest', tier: 0, depth: b.depth(), look: b.look, press: b.press };
+    // "Talk" to a giver with the "!" is not a step's target: Gumdrop found (tier 1) goes first, then Talk, then
+    // the ordinary things (the "!" itself can always be tapped)
     const o = this.offering;
     if (o && !o.walking && !this.arriving && (!isFamily(o.def.giver) || this.d.family?.shownNow(o.def.giver))) {
       const depth = this.depth({ person: o.def.giver }, giveReach(o.def.giver) + 0.4);
-      return { key: `quest:talk:${o.def.id}`, id: 'quest', tier: 0, depth, look: { icon: TALK.icon, label: TALK.label, kind: 'quest' }, press: () => void this.startOffer(o) };
+      return { key: `quest:talk:${o.def.id}`, id: 'quest', tier: 1.5, depth, look: { icon: TALK.icon, label: TALK.label, kind: 'quest' }, press: () => void this.startOffer(o) };
     }
     return null;
   }
@@ -809,7 +825,7 @@ export class HomeQuests implements QuestScene {
     if (this.marker?.parent === hand) return;
     this.marker?.removeFromParent();
     const m = makeProp(this.asset, 'marker');
-    m.scale.setScalar(1.4 / Math.max(0.3, hand.getWorldScale(new THREE.Vector3()).x));
+    m.scale.setScalar(1.4 * ownScale(hand));
     hand.add(m);
     this.marker = m;
   }
@@ -1160,7 +1176,8 @@ export class HomeQuests implements QuestScene {
         const hand = f.actorOf('babcia')!.model.getObjectByName('socket_hand_R');
         const o = this.prop('shoe_stinky');
         o.name = 'babcia_shoe';
-        if (hand) { o.scale.setScalar(1 / Math.max(0.3, hand.getWorldScale(new THREE.Vector3()).x)); hand.add(o); }
+        // its own size (24 cm) in her hand (ownScale: she may still be popping in when this runs)
+        if (hand) { o.scale.setScalar(ownScale(hand)); hand.add(o); }
         else { o.position.set(BABCIA_SHOE.x + 0.3, 0.9, BABCIA_SHOE.z + 0.3); d.scene.add(o); }
         this.babciaShoe = o;
       }
@@ -1418,7 +1435,7 @@ export class HomeQuests implements QuestScene {
       belt.visible = true;
       belt.name = 'gi_belt';
       belt.rotation.set(0, Math.PI / 2, 0);
-      belt.scale.setScalar(1 / Math.max(0.2, mouth.getWorldScale(new THREE.Vector3()).x));
+      belt.scale.setScalar(ownScale(mouth));
       mouth.add(belt);
       belt.position.set(0, 0, 0);
     };
@@ -1512,7 +1529,7 @@ export class HomeQuests implements QuestScene {
         // Dad munches; Gumdrop pops up on the back of his chair and burps glitter; Dad sees no elf at all
         const cookie = this.prop('cookie');
         const hand = f?.actorOf('dad')?.model.getObjectByName('socket_hand_R');
-        if (hand) { cookie.scale.setScalar(1 / Math.max(0.5, hand.getWorldScale(new THREE.Vector3()).x)); hand.add(cookie); }
+        if (hand) { cookie.scale.setScalar(ownScale(hand)); hand.add(cookie); }
         await this.talk(after.slice(0, 1));
         const elf = this.d.elf;
         elf.object.position.set(...ELF_BURP_SPOT.pos);
@@ -1538,7 +1555,7 @@ export class HomeQuests implements QuestScene {
         this.hat = this.asset?.scene.getObjectByName('sock_2') ? makeProp(this.asset, 'sock_2') : sock(SOCK_COLORS[5]);
         const head = b.actor.model.getObjectByName('socket_head');
         if (head) {
-          this.hat.scale.setScalar(1.3 / Math.max(0.3, head.getWorldScale(new THREE.Vector3()).x));
+          this.hat.scale.setScalar(1.3 * ownScale(head));
           this.hat.rotation.set(-0.3, 0, 0.3);
           this.hat.position.set(0, 0, 0);
           head.add(this.hat);
@@ -1872,7 +1889,7 @@ export class HomeQuests implements QuestScene {
     o.name = name;
     if (name === 'cookie') {
       const hand = a.model.getObjectByName('socket_hand_R');
-      if (hand) { o.scale.setScalar(1.3 / Math.max(0.3, hand.getWorldScale(new THREE.Vector3()).x)); hand.add(o); }
+      if (hand) { o.scale.setScalar(1.3 * ownScale(hand)); hand.add(o); }
       else { o.position.set(0.18, 0.62, 0.22); a.object.add(o); }
     } else {
       // in both arms in front of her
@@ -2063,6 +2080,7 @@ export class HomeQuests implements QuestScene {
       await g.sniff();
       if (this.live && !save.quests.active && !quests.offered()) {
         const bed = d.data.spawns.dog_bed;
+        this.bedDay = save.day;
         g.rest(bed ? { x: bed[0], z: bed[2], yaw: bed[3] } : null);
       }
     }
@@ -2144,6 +2162,9 @@ export class HomeQuests implements QuestScene {
    * Tell Baxter the guide where the way goes now (docs/QUESTS.md "Baxter the guide"): the giver with the "!", the
    * step's target, or the door when the step is out of the house. A quest that uses Baxter himself holds him.
    */
+  /** The day Baxter last went to bed on his own (nothing left to do). */
+  private bedDay = -1;
+
   private steerGuide() {
     const g = this.d.guide;
     if (!g) return;
@@ -2167,6 +2188,12 @@ export class HomeQuests implements QuestScene {
     }
     g.setTarget(target);
     g.setDoor(door);
+    // nothing left to do today (no quest on, none offered): he goes to his bed, once a day
+    if (!target && !door && !o && !save.quests.active && !quests.offered() && !this.lineBusy() && this.bedDay !== save.day && !g.resting) {
+      this.bedDay = save.day;
+      const bed = d.data.spawns.dog_bed;
+      g.rest(bed ? { x: bed[0], z: bed[2], yaw: bed[3] } : null);
+    }
   }
 
   /** A line waits for a tap, the card is open or the grandparents are coming in (Baxter's guide waits). */

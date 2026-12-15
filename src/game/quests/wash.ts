@@ -22,6 +22,8 @@ const knob = () => group('tap', cyl(0.03, 0.03, 0.05, 0x9aa7b8), box(0.08, 0.016
 
 export const wash: Activity = {
   id: 'wash' as StationId, side: 120, pitch: 40, fov: 50, label: 'Wash hands', icon: '🧼', room: 'bathroom', view: 1.0,
+  // she stays on her step stool at the station's spot with the clip too (moving her the clip's `hands` distance
+  // toward the basin took her off the stool and into the sink); her hands then meet over the basin's near half
   frame: (c) => [c.part('soap'), c.part('tap'), c.local(-0.2, 0.86, 0.5), c.local(0.22, 0.86, 0.5), c.local(0, 1.15, 0.15), c.local(0, 0.7, 0.15)],
   parts: () => [
     { name: 'soap', at: [0.2, 0.87, 0.5], rotY: 0.4, make: soap },

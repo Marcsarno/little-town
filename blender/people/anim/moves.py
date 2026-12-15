@@ -161,9 +161,9 @@ def pivot_abs(rot, c):
 RACKET_UP = dict(aimR=(-0.1, 0.9, 0.38), faceR=(1, 0, 0))
 
 
-def _t_ready(g, grip=1.0):
+def _t_ready(g, grip=0.0):
     p = over(stand(g), drop=0.14, hips=(0, 12, 0), spine=(0, 8, 0), chest=(0, 4, 0), head=(0, -8, 0),
-             wR=(0.06, 0.15, -0.08), wL=(-0.02, 0.17, -0.06), gripL=(0.04, grip),
+             wR=(0.07, 0.165, 0.03), wL=(-0.10, 0.165, 0.02), gripL=(0.04, grip),
              elR=(1, -0.2, -0.6), elL=(1, -0.2, -0.6), handL=(-5, 0), **RACKET_UP)
     p.update(feet(g, 0.17, tR=12, tL=-12))
     return p
@@ -172,9 +172,9 @@ def _t_ready(g, grip=1.0):
 def tennis_ready(g, t):
     base = _t_ready(g)
     hop = over(base, root=(0, 0, 0.06), drop=0.06, head=(0, -6, 0))
-    hop.update(feet(g, 0.15, tR=12, tL=-12, toesR=22, toesL=22))
+    hop.update(feet(g, 0.17, tR=12, tL=-12, toesR=22, toesL=22))
     land = over(base, drop=0.19, hips=(0, 15, 0), head=(0, -10, 0))
-    land.update(feet(g, 0.18, tR=14, tL=-14))
+    land.update(feet(g, 0.17, tR=14, tL=-14))
     keys = [(0.0, base), (0.14, hop), (0.30, land), (0.52, base), (0.8, base)]
     return with_blink(curve(keys, t, loop=True, T=0.8), t, (0.6,))
 
@@ -215,44 +215,45 @@ def tennis_forehand(g, t):
                 neck=(-20, 0, 0), head=(-30, -8, 0),
                 wR=(0.28, -0.04, 0.08), wL=(-0.06, 0.24, 0.04), gripL=(0.04, 0.0), handL=(0, 0),
                 elR=(0.3, -0.6, -0.5), elL=(0.6, 0.0, -0.8), aimR=(0.35, -0.55, 0.75), faceR=(0.2, 0.9, 0.3))
-    back.update(feet(g, 0.17, fL=0.04, tR=30, tL=-6))
+    back.update(feet(g, 0.17, tR=30, tL=-6))
     load = over(back, drop=0.2, hips=(26, 12, 0), chest=(30, 4, 0), wR=(0.30, -0.06, -0.02), head=(-34, -8, 0),
                 aimR=(0.55, -0.7, 0.2), faceR=(0.1, 0.4, -0.9))
     hit = over(ready, drop=0.15, hip=(0.0, 0.04, 0), hips=(4, 10, 0), spine=(0, 6, 0), chest=(-6, 4, 0),
                neck=(0, 0, 0), head=(14, -10, 0),
                wR=(0.24, 0.15, -0.04), wL=(-0.24, 0.06, -0.02), gripL=(0.04, 0.0), handL=(0, 0),
                elR=(1, -0.4, -0.5), elL=(1, -0.2, -0.6), aimR=(0.85, 0.35, 0.15), faceR=(-0.3, 0.9, 0.1))
-    hit.update(feet(g, 0.17, fL=0.04, tR=24, tL=-8))
+    hit.update(feet(g, 0.17, tR=24, tL=-8))
     follow = over(ready, drop=0.12, hip=(-0.05, 0.05, 0), hips=(-24, 8, 0), spine=(-14, 4, 0), chest=(-22, 2, 0),
                   neck=(12, 0, 0), head=(26, -6, 0),
                   wR=(-0.05, 0.12, 0.15), wL=(-0.17, 0.0, -0.06), gripL=(0.04, 0.0), handL=(0, 0),
                   elR=(1, -0.2, -0.1), elL=(1, -0.4, -0.5), aimR=(-0.4, -0.35, 0.85), faceR=(-0.7, 0.6, 0.0))
-    follow.update(feet(g, 0.17, fL=0.04, tR=-10, tL=-10, toesR=30))
+    follow.update(feet(g, 0.17, tR=-10, tL=-10, toesR=30))
     finish = over(follow, hips=(-26, 6, 0), chest=(-26, 2, 0), wR=(-0.06, 0.10, 0.16), aimR=(-0.5, -0.5, 0.7))
-    finish.update(feet(g, 0.17, fL=0.04, tR=-14, tL=-10, toesR=34))
+    finish.update(feet(g, 0.17, tR=-14, tL=-10, toesR=34))
     keys = [(0.0, ready), (0.26, back), (0.34, load), (0.44, hit), (0.6, follow), (0.78, finish, "hold"), (1.15, ready)]
     return with_blink(curve(keys, t), t, (0.9,))
 
 
 def tennis_backhand(g, t):
-    ready = _t_ready(g)
+    ready0 = _t_ready(g)
+    ready = _t_ready(g, 1.0)         # (two hands on the racket for the stroke itself)
     hands = dict(elR=(1, -0.2, -0.6), elL=(1, -0.2, -0.6))
     back = over(ready, drop=0.18, hip=(-0.07, 0, 0), hips=(-24, 10, 0), spine=(-16, 6, 0), chest=(-34, 4, 0),
                 neck=(22, 0, 0), head=(36, -8, 0),
                 wR=(0.0, 0.13, -0.08), aimR=(-0.45, -0.7, 0.55), faceR=(0.2, 0.9, 0.3), **hands)
-    back.update(feet(g, 0.17, fR=0.05, tR=8, tL=-30))
+    back.update(feet(g, 0.17, tR=8, tL=-30))
     load = over(back, drop=0.2, hips=(-28, 12, 0), chest=(-38, 4, 0), head=(40, -8, 0),
                 wR=(0.0, 0.12, -0.11), aimR=(-0.6, -0.7, 0.15), faceR=(0.1, 0.3, -0.9))
     hit = over(ready, drop=0.15, hip=(0.0, 0.04, 0), hips=(-4, 10, 0), spine=(0, 6, 0), chest=(-4, 4, 0),
                neck=(0, 0, 0), head=(-12, -10, 0),
                wR=(0.0, 0.15, -0.07), aimR=(-0.9, 0.35, 0.15), faceR=(0.3, 0.95, 0.0), **hands)
-    hit.update(feet(g, 0.17, fR=0.05, tR=10, tL=-20))
+    hit.update(feet(g, 0.17, tR=10, tL=-20))
     follow = over(ready, drop=0.12, hip=(0.05, 0.05, 0), hips=(24, 8, 0), spine=(16, 4, 0), chest=(28, 2, 0),
                   neck=(-12, 0, 0), head=(-28, -6, 0),
                   wR=(0.02, 0.13, 0.05), aimR=(0.5, -0.3, 0.8), faceR=(0.6, 0.7, 0.0), **hands)
-    follow.update(feet(g, 0.17, fR=0.05, tR=10, tL=10, toesL=30))
+    follow.update(feet(g, 0.17, tR=10, tL=10, toesL=30))
     finish = over(follow, hips=(26, 6, 0), chest=(32, 2, 0), aimR=(0.55, -0.45, 0.7))
-    keys = [(0.0, ready), (0.28, back), (0.36, load), (0.46, hit), (0.62, follow), (0.8, finish, "hold"), (1.15, ready)]
+    keys = [(0.0, ready0), (0.28, back), (0.36, load), (0.46, hit), (0.62, follow), (0.8, finish, "hold"), (1.15, ready0)]
     return with_blink(curve(keys, t), t, (0.95,))
 
 
@@ -269,18 +270,24 @@ def tennis_serve(g, t):
                   wR=(0.20, -0.08, 0.14), wL=(-0.20, 0.06, 0.27), elR=(0.2, -0.3, -1.0),
                   aimR=(0.3, -0.35, 0.9), faceR=(0.9, 0.3, 0))
     trophy.update(feet(g, 0.13, fR=-0.04, fL=0.06, tR=60, tL=10))
-    reach = over(side, root=(0, 0.06, 0.05), drop=0.0, hip=(0, 0.04, 0), hips=(12, -4, 0), spine=(4, -4, 0), chest=(0, -8, 0),
+    reach = over(side, drop=0.02, hip=(0, 0.10, 0), hips=(12, -4, 0), spine=(4, -4, 0), chest=(0, -8, 0),
                  neck=(0, 0, 0), head=(-14, -2, 0),
                  wR=(0.08, 0.06, 0.32), wL=(-0.17, 0.05, -0.08), gripL=(0.04, 0.0), handL=(0, 0),
                  elR=(1, 0, 0), elL=(1, -0.3, -0.5), aimR=(0.05, 0.3, 0.95), faceR=(0, 1, -0.3))
-    reach.update(feet(g, 0.13, fR=-0.06, fL=0.04, tR=40, tL=6, toesR=40, toesL=40))
+    reach.update(feet(g, 0.13, fR=-0.04, fL=0.06, tR=40, tL=10))
+    reach.update(foot(g, "R", 0.13, 0.05, g.J["foot.R"].z + 0.065, 30, 30))
     follow = over(side, drop=0.12, hip=(-0.03, 0.08, 0), hips=(-14, 16, 0), spine=(-10, 8, 0), chest=(-20, 6, 0),
                   neck=(8, 0, 0), head=(16, -8, 0),
                   wR=(-0.10, 0.14, -0.14), wL=(-0.16, -0.02, -0.08), gripL=(0.04, 0.0), handL=(0, 0),
                   elR=(1, -0.2, -0.4), elL=(1, -0.4, -0.5), aimR=(-0.5, 0.2, -0.8), faceR=(-0.6, -0.2, 0.3))
-    follow.update(feet(g, 0.14, fR=0.10, fL=0.06, tR=0, tL=-6, toesR=10))
-    keys = [(0.0, ready), (0.25, side), (0.5, toss), (0.78, trophy, "hold"), (0.98, reach), (1.18, follow), (1.4, follow, "hold"),
-            (1.8, ready)]
+    follow.update(feet(g, 0.13, fR=0.10, fL=0.06, tR=0, tL=10))
+    # (she gets into the side-on stance, and back out of it, with a little hop: no foot is dragged)
+    hop = curve([(0.0, ready), (1.0, side)], 0.5)
+    hop["root"] = (0, 0, 0.09)
+    home = curve([(0.0, follow), (1.0, ready)], 0.5)
+    home["root"] = (0, 0, 0.09)
+    keys = [(0.0, ready), (0.12, hop), (0.25, side), (0.5, toss), (0.78, trophy, "hold"), (0.98, reach), (1.18, follow),
+            (1.4, follow, "hold"), (1.62, home), (1.8, ready)]
     return with_blink(curve(keys, t), t, (1.5,))
 
 
@@ -288,11 +295,13 @@ def tennis_volley(g, t):
     ready = _t_ready(g)
     prep = over(ready, drop=0.16, hips=(14, 10, 0), spine=(6, 8, 0), chest=(14, 4, 0), neck=(-8, 0, 0), head=(-16, -8, 0),
                 wR=(0.20, 0.10, 0.02), wL=(0.0, 0.20, -0.02), gripL=(0.04, 0.0), aimR=(0.4, 0.3, 0.85), faceR=(0, 1, 0))
-    punch = over(prep, root=(0, 0.04, 0), drop=0.18, hip=(0, 0.06, 0), hips=(4, 12, 0), chest=(0, 6, 0), head=(4, -10, 0),
+    punch = over(prep, drop=0.18, hip=(0, 0.10, 0), hips=(4, 12, 0), chest=(0, 6, 0), head=(4, -10, 0),
                  wR=(0.17, 0.20, 0.0), wL=(-0.10, 0.12, -0.04), aimR=(0.45, 0.45, 0.75), faceR=(-0.2, 1, 0))
     punch.update(feet(g, 0.17, fL=0.12, tR=12, tL=-8))
-    prep.update(feet(g, 0.17, fL=0.03, tR=12, tL=-8))
-    keys = [(0.0, ready), (0.14, prep), (0.26, punch), (0.4, punch, "hold"), (0.75, ready)]
+    prep.update(foot(g, "L", -0.17, 0.06, g.J["foot.L"].z + 0.045, 0, -8))
+    home = over(ready, drop=0.15)
+    home.update(foot(g, "L", -0.17, 0.06, g.J["foot.L"].z + 0.04, 0, -10))
+    keys = [(0.0, ready), (0.14, prep), (0.26, punch), (0.4, punch, "hold"), (0.58, home), (0.75, ready)]
     return with_blink(curve(keys, t), t, (0.6,))
 
 
@@ -813,15 +822,15 @@ def block_high(g, t):
     out and the head down behind them.)"""
     G = _guard(g)
     up = over(G, pelvis=(-0.012, -0.02, 0.374), hips=(9, -3, 0), spine=(2, -4, 0), chest=(2, -5, 0), neck=(-5, 2, 0), head=(-8, 3, 0),
-              wR=(0.052, 0.178, 0.186), wL=(-0.056, 0.180, 0.186), elR=(1.0, 0.2, -0.6), elL=(1.0, 0.2, -0.6),
+              wR=(0.058, 0.182, 0.186), wL=(-0.062, 0.184, 0.186), elR=(1.0, 0.5, -0.5), elL=(1.0, 0.5, -0.5),
               handR=(42, 0), handL=(42, 0), blink=0.7)
     give = over(up, pelvis=(-0.012, -0.03, 0.358), chest=(2, -7, 0), neck=(-5, 5, 0),
-                wR=(0.056, 0.165, 0.160), wL=(-0.060, 0.167, 0.160), handR=(30, 0), handL=(30, 0), blink=1.0)
-    push = over(up, pelvis=(-0.012, -0.018, 0.380), wR=(0.052, 0.182, 0.190), wL=(-0.056, 0.184, 0.190), blink=0.6)
+                wR=(0.064, 0.181, 0.172), wL=(-0.068, 0.183, 0.172), handR=(34, 0), handL=(34, 0), blink=1.0)
+    push = over(up, pelvis=(-0.012, -0.018, 0.380), wR=(0.058, 0.186, 0.190), wL=(-0.062, 0.188, 0.190), blink=0.6)
     # (the hold is not a freeze: she peeks over her fists as she comes up out of the dip)
     peek = over(up, pelvis=(-0.012, -0.012, 0.394), hips=(14, 1, 0), chest=(3, -2, 0), neck=(-8, 2, 0), head=(-12, 0, 0),
                 wR=(0.07, 0.170, 0.165), wL=(-0.09, 0.165, 0.180), handR=(28, 0), handL=(28, 0), blink=0.0)
-    keys = [(0.0, G), (0.16, up), (0.24, give), (0.34, push), (0.46, peek), (0.6667, G)]
+    keys = [(0.0, G), (0.16, up), (0.25, give), (0.36, push), (0.47, peek), (0.6667, G)]
     return curve(keys, t)
 
 
@@ -831,11 +840,13 @@ def block_body(g, t):
     forward over it, turns the lead side in a little and sits into her knees; then back to the guard."""
     G = _guard(g)
     cov = over(G, pelvis=(-0.012, -0.02, 0.385), hips=(30, 13, 0), spine=(6, 13, 0), chest=(8, 9, 0), neck=(-20, -6, 0), head=(-24, -8, 0),
-               wR=(0.10, 0.150, 0.085), wL=(-0.035, 0.150, -0.060), elR=(0.4, 0.2, -1), elL=(1.0, -0.2, 0.2),
-               handR=(20, 0), handL=(-10, 0))
-    give = over(cov, pelvis=(-0.012, -0.03, 0.375), spine=(6, 17, 0), wL=(-0.045, 0.130, -0.045))
-    ease = over(cov, pelvis=(-0.012, -0.015, 0.392), spine=(6, 10, 0), wL=(-0.04, 0.155, -0.05))
-    keys = [(0.0, G), (0.16, cov), (0.24, give), (0.34, cov), (0.46, ease), (0.6667, G)]
+               wR=(0.125, 0.165, 0.095), wL=(-0.075, 0.188, 0.0), elR=(0.6, 0.1, -1), elL=(1.0, -0.2, -0.7),
+               handR=(20, 0), handL=(0, 0))
+    # (half way there on the way down, so the arm travels at an even speed and does not whip)
+    mid = curve([(0.0, G), (1.0, cov)], 0.5)
+    give = over(cov, pelvis=(-0.012, -0.03, 0.375), spine=(6, 17, 0), wL=(-0.08, 0.176, 0.008))
+    ease = over(cov, pelvis=(-0.012, -0.015, 0.392), spine=(6, 10, 0), wL=(-0.078, 0.19, 0.002))
+    keys = [(0.0, G), (0.085, mid), (0.16, cov), (0.24, give), (0.34, cov), (0.46, ease), (0.6667, G)]
     return curve(keys, t)
 
 
@@ -920,9 +931,9 @@ def nod(g, t):
 def clap(g, t):
     T = 0.5
     base = stand(g)
-    base.update(elR=(1, -0.2, -1.0), elL=(1, -0.2, -1.0))
-    openp = over(base, wR=(0.15, 0.14, 0.02), wL=(-0.15, 0.14, 0.02), handR=(-40, 60), handL=(-40, 60), head=(0, -4, 0), drop=0.015)
-    shut = over(base, wR=(0.045, 0.17, 0.0), wL=(-0.045, 0.17, 0.0), handR=(-40, 70), handL=(-40, 70), head=(0, -2, 0), drop=0.03)
+    base.update(elR=(1, -0.2, -0.4), elL=(1, -0.2, -0.4))
+    openp = over(base, wR=(0.15, 0.162, 0.05), wL=(-0.15, 0.162, 0.05), handR=(-40, 60), handL=(-40, 60), head=(0, -4, 0), drop=0.015)
+    shut = over(base, wR=(0.045, 0.19, 0.052), wL=(-0.045, 0.19, 0.052), handR=(-40, 70), handL=(-40, 70), head=(0, -2, 0), drop=0.03)
     keys = [(0.0, openp), (0.25, shut, "hold"), (0.5, openp)]
     return with_blink(curve(keys, t, loop=True, T=T), t, ())
 
@@ -933,29 +944,40 @@ def hug(g, t):
     base.update(armR=a, armL=a)
     openp = over(base, spine=(0, -4, 0), chest=(0, -4, 0), head=(0, -6, 0),
                  armR=(100, 30, 110, 40), armL=(100, 30, 110, 40), handR=(10, 0), handL=(10, 0))
-    wrap = over(base, hip=(0, 0.05, 0), hips=(0, 6, 0), spine=(0, 6, 0), chest=(0, 4, 0), head=(8, 4, -10),
-                armR=(70, 70, 60, 150), armL=(70, 70, 60, 150), handR=(10, 0), handL=(10, 0))
-    wrap.update(feet(g, 0.125, fR=0.02, fL=0.02))
-    squeeze1 = over(wrap, hip=(0.03, 0.05, 0), hips=(4, 6, 4), chest=(4, 4, 6), head=(12, 4, -14),
-                    armR=(66, 74, 54, 158), armL=(66, 74, 54, 158))
-    squeeze2 = over(wrap, hip=(-0.03, 0.05, 0), hips=(-4, 6, -4), chest=(-4, 4, -6), head=(4, 4, -6),
-                    armR=(66, 74, 54, 158), armL=(66, 74, 54, 158))
+    wrap = over(base, hip=(0, 0.09, 0), hips=(0, 7, 0), spine=(0, 6, 0), chest=(0, 4, 0), head=(8, 4, -10),
+                armR=(74, 70, 66, 130), armL=(74, 70, 66, 130), handR=(10, 0), handL=(10, 0))
+    squeeze1 = over(wrap, hip=(0.03, 0.09, 0), hips=(4, 7, 4), chest=(4, 4, 6), head=(12, 4, -14),
+                    armR=(70, 74, 62, 138), armL=(70, 74, 62, 138))
+    squeeze2 = over(wrap, hip=(-0.03, 0.09, 0), hips=(-4, 7, -4), chest=(-4, 4, -6), head=(4, 4, -6),
+                    armR=(70, 74, 62, 138), armL=(70, 74, 62, 138))
     keys = [(0.0, base), (0.4, openp), (0.8, wrap), (1.05, squeeze1), (1.35, squeeze2), (1.6, wrap), (1.9, openp), (2.3, base)]
     return with_blink(curve(keys, t), t, (1.2,))
 
 
 def high_five(g, t):
+    """High five: the hand comes up beside her head, she steps in with the left foot and slaps a
+    hand held up in front of her, then steps back. (The elbow keeps to one side of the arm the
+    whole way: no flip; the stepping foot is lifted, the other stays where it is.)"""
     base = stand(g)
     a = hang(g)
-    base.update(wR=(0.18, 0.02, -0.12), armL=a, elR=(1, -0.4, -0.5))
+    J = g.J
+    base.update(wR=(0.19, 0.03, -0.115), armL=a, elR=(1, -0.3, -0.4))
     wind = over(base, drop=0.06, hip=(0, -0.02, 0), spine=(0, -4, 0), chest=(10, -4, 0), head=(-6, -10, 0),
-                wR=(0.20, -0.02, 0.26), handR=(10, 0), elR=(1, -0.2, 0))
-    reach = over(base, root=(0, 0.06, 0.0), drop=0.0, hip=(0, 0.05, 0), hips=(-6, 6, 0), spine=(0, 2, 0), chest=(-10, 4, 0),
-                 head=(0, -12, 0), wR=(0.14, 0.15, 0.24), handR=(40, 0), elR=(1, -0.2, -0.2))
-    reach.update(feet(g, 0.125, fR=0.02, fL=0.10, toesR=10))
+                wR=(0.235, 0.05, 0.17), handR=(10, 0))
+    reach = over(base, drop=0.0, hip=(0, 0.11, 0), hips=(-6, 6, 0), spine=(0, 2, 0), chest=(-10, 4, 0),
+                 head=(0, -12, 0), wR=(0.14, 0.15, 0.24), handR=(40, 0))
+    reach.update(feet(g, 0.125, fR=0.0, fL=0.12))
+    step = curve([(0.0, wind), (1.0, reach)], 0.5)
+    step.update(foot(g, "L", -0.125, 0.06, J["foot.L"].z + 0.045, 8, -6))
     slap = over(reach, wR=(0.13, 0.17, 0.23), handR=(50, 0))
-    after = over(base, drop=0.05, chest=(0, -2, 0), head=(0, -6, 0), wR=(0.20, 0.04, 0.0), handR=(0, 0))
-    keys = [(0.0, base), (0.3, wind), (0.52, reach), (0.58, slap, "hold"), (0.85, after), (1.2, base)]
+    lift = over(slap, hip=(0, 0.09, 0), wR=(0.16, 0.14, 0.17), handR=(30, 0))
+    lift.update(foot(g, "L", -0.125, 0.105, J["foot.L"].z + 0.035, 4, -6))
+    after = over(base, drop=0.05, hip=(0, 0.03, 0), chest=(0, -2, 0), head=(0, -6, 0), wR=(0.21, 0.08, 0.02), handR=(0, 0))
+    after.update(foot(g, "L", -0.125, 0.015, J["foot.L"].z + 0.045, 0, -6))
+    home = over(base, drop=0.03, wR=(0.195, 0.04, -0.08))
+    up = over(base, drop=0.03, hip=(0, -0.01, 0), chest=(5, -2, 0), head=(-3, -5, 0), wR=(0.275, 0.06, 0.02), handR=(5, 0))
+    keys = [(0.0, base), (0.15, up), (0.3, wind), (0.42, step), (0.52, reach), (0.58, slap, "hold"), (0.7, lift), (0.86, after),
+            (1.02, home), (1.2, base)]
     return with_blink(curve(keys, t), t, (1.0,))
 
 
@@ -1063,24 +1085,40 @@ def kneel_pet(g, t):
 # ================================================================== playground
 
 def throw(g, t):
+    """Overarm throw: the ball goes up behind her ear as she turns side on and lifts the front foot,
+    she steps, the elbow leads and the arm whips over the top, then swings down across her body.
+    (The forearm never lies back further than a shoulder turns; the right foot turns on the spot.)"""
     base = stand(g)
     a = hang(g)
+    J = g.J
     base.update(armR=a, armL=a)
     wind = over(base, drop=0.1, hip=(0.06, -0.04, 0), hips=(30, -2, 0), spine=(14, -4, 0), chest=(20, -6, 0),
                 neck=(-24, 0, 0), head=(-36, -8, 0),
-                armR=(100, -50, 150, -40), armL=(70, 60, 80, 70), handR=(-20, 0), handL=(0, 0))
-    wind.update(feet(g, 0.13, fR=-0.02, fL=0.03, tR=40, tL=-6))
+                armR=(88, -20, 168, 2), armL=(70, 60, 80, 70), handR=(-20, 0), handL=(0, 0))
+    wind.update(feet(g, 0.13, tR=40, tL=-6))
+    wind.update(foot(g, "L", -0.13, 0.11, J["foot.L"].z + 0.055, 6, -6))
     step = over(wind, drop=0.16, hip=(0.0, 0.06, 0), hips=(18, 6, 0), chest=(16, -4, 0),
-                armR=(110, -60, 160, -60), armL=(60, 70, 60, 70))
-    step.update(feet(g, 0.13, fR=-0.02, fL=0.16, tR=40, tL=-6))
+                armR=(95, 6, 166, -4), armL=(60, 70, 60, 70))
+    step.update(feet(g, 0.13, fL=0.16, tR=40, tL=-6))
     release = over(step, drop=0.12, hip=(-0.03, 0.10, 0), hips=(-10, 12, 0), spine=(-10, 10, 0), chest=(-16, 10, 0),
                    neck=(8, 0, 0), head=(18, -12, 0),
-                   armR=(150, 40, 160, 80), armL=(40, -20, 40, 0), handR=(30, 0))
-    release.update(feet(g, 0.13, fR=-0.02, fL=0.16, tR=20, tL=-6, toesR=20))
+                   armR=(125, 55, 130, 70), armL=(40, -20, 40, 0), handR=(30, 0))
+    release.update(feet(g, 0.13, fL=0.16, tR=20, tL=-14, toesR=24))
     follow = over(release, drop=0.14, hips=(-22, 16, 0), spine=(-14, 14, 0), chest=(-20, 10, 0), head=(26, -14, 0),
                   armR=(-20, 70, -30, 60), armL=(40, -30, 40, -10), handR=(10, 0))
-    follow.update(feet(g, 0.13, fR=-0.02, fL=0.16, tR=0, tL=-6, toesR=36))
-    keys = [(0.0, base), (0.35, wind), (0.5, step), (0.62, release), (0.82, follow, "hold"), (1.3, base)]
+    follow.update(feet(g, 0.13, fL=0.16, tR=0, tL=-16, toesR=40))
+    back = over(base, drop=0.06, hip=(0.0, 0.03, 0), hips=(-6, 6, 0), chest=(-6, 4, 0), head=(8, -6, 0),
+                armR=(a[0] + 6, 30, a[2] + 4, 40))
+    back.update(foot(g, "L", -0.13, 0.08, J["foot.L"].z + 0.04, 0, -6))
+    back.update(foot(g, "R", 0.13, 0.0, None, 8, 6))
+    turn = curve([(0.0, base), (1.0, wind)], 0.3)
+    turn.update(foot(g, "L", -0.128, 0.012, J["foot.L"].z + 0.03, 4, -6))
+    back.update(foot(g, "L", -0.13, 0.03, J["foot.L"].z + 0.045, 0, -6))
+    off = over(follow, drop=0.12)
+    off.update(foot(g, "R", 0.13, 0.0, None, 26, 2))
+    off.update(foot(g, "L", -0.13, 0.145, J["foot.L"].z + 0.03, 0, -12))
+    keys = [(0.0, base), (0.12, turn), (0.35, wind), (0.5, step), (0.62, release), (0.82, follow, "hold"), (0.94, off), (1.1, back),
+            (1.3, base)]
     return with_blink(curve(keys, t), t, (1.05,))
 
 
@@ -1102,22 +1140,31 @@ def catch(g, t):
 
 
 def kick_ball(g, t):
+    """Kicking a ball: a step in with the left foot (lifted, not slid), the right leg swings back
+    with the foot trailing toes-down, through the ball and up, then comes down beside the other."""
     base = stand(g)
     a = hang(g)
+    J = g.J
+    zR, zL = J["foot.R"].z, J["foot.L"].z
     base.update(armR=a, armL=a)
+    stepin = over(base, drop=0.05, hip=(-0.02, 0.02, 0), hips=(0, 4, 0), head=(0, 6, 0), armR=(40, -10, 40, 0), armL=(40, 16, 40, 22))
+    stepin.update(foot(g, "L", -0.128, 0.05, zL + 0.05, 4, -6))
     plant = over(base, drop=0.1, hip=(-0.04, 0.04, 0), hips=(0, 8, 0), head=(0, 10, 0),
                  armR=(50, -20, 50, 0), armL=(50, 30, 50, 40))
     plant.update(foot(g, "L", -0.13, 0.10, None, 0, -6))
-    plant.update(foot(g, "R", 0.11, -0.04, None, 0, 8))
     back = over(plant, drop=0.12, hips=(-6, 4, 0), spine=(-4, 2, 0), armR=(60, 40, 60, 60), armL=(60, -20, 60, 0))
-    back.update(foot(g, "R", 0.11, -0.22, 0.20, 10, 8))
+    back.update(foot(g, "R", 0.11, -0.16, zR + 0.21, 78, 8, exact=True))
     contact = over(plant, drop=0.12, hip=(-0.05, 0.06, 0), hips=(6, 2, 0), spine=(4, -2, 0), head=(0, 12, 0),
                    armR=(70, -30, 70, -10), armL=(60, 50, 60, 60))
-    contact.update(foot(g, "R", 0.06, 0.14, 0.12, 30, 0))
+    contact.update(foot(g, "R", 0.06, 0.14, zR + 0.12, 44, 0, exact=True))
     follow = over(contact, drop=0.06, hips=(6, -8, 0), spine=(0, -8, 0), head=(0, 0, 0))
-    follow.update(foot(g, "R", 0.05, 0.30, 0.30, 20, 0))
-    follow.update(foot(g, "L", -0.13, 0.10, None, 30, -6))
-    keys = [(0.0, base), (0.3, plant), (0.45, back), (0.56, contact), (0.72, follow), (1.0, plant), (1.3, base)]
+    follow.update(foot(g, "R", 0.05, 0.30, zR + 0.30, 30, 0, exact=True))
+    down = over(plant, drop=0.08, hip=(-0.03, 0.04, 0))
+    down.update(foot(g, "R", 0.122, 0.015, zR + 0.06, 4, 6, exact=True))
+    stepout = over(base, drop=0.04, hip=(0.02, 0.02, 0), armR=(a[0] + 8, 6, a[2] + 8, 14), armL=(a[0] + 8, 6, a[2] + 8, 14))
+    stepout.update(foot(g, "L", -0.128, 0.05, zL + 0.045, 0, -6))
+    keys = [(0.0, base), (0.16, stepin), (0.29, plant), (0.42, back), (0.56, contact), (0.72, follow), (0.88, down),
+            (1.0, plant, "hold"), (1.16, stepout), (1.3, base)]
     return with_blink(curve(keys, t), t, (1.1,))
 
 
@@ -1312,13 +1359,10 @@ def brush_teeth_done(g, t):
     st = over(stand(g, 0.11), **hold)
     out = over(st, drop=0.03, hips=(-3, 2, 0), spine=(-3, 0, 0), chest=(-5, -3, 0), neck=(5, -2, 0), head=(6, -5, -4),
                armR=(38, 52, 46, 104), handR=(10, 0), armL=(a[0] + 14, -6, a[2] + 16, 6))
-    grin = over(st, root=(0, 0, 0.0), drop=-0.012, hips=(2, -2, 0), spine=(2, -4, 0), chest=(3, -6, 0), neck=(-3, -5, 0), head=(-5, -9, 7),
+    grin = over(st, root=(0, 0, 0.0), drop=0.0, hips=(2, -2, 0), spine=(2, -4, 0), chest=(3, -6, 0), neck=(-3, -5, 0), head=(-5, -9, 7),
                 armR=(52, 46, 62, 108), handR=(20, 0), armL=(a[0] + 20, -10, a[2] + 22, 0), blink=0.75)
-    grin.update(feet(g, 0.11, toesR=16, toesL=16))
     bob = over(grin, drop=0.02, head=(-3, -7, 5), armR=(48, 46, 58, 104), blink=0.75)
-    bob.update(feet(g, 0.11))
-    grin2 = over(grin, drop=-0.006, head=(-6, -10, 8), blink=0.6)
-    grin2.update(feet(g, 0.11, toesR=10, toesL=10))
+    grin2 = over(grin, drop=0.004, head=(-6, -10, 8), blink=0.6)
     keys = [(0.0, b0), (0.28, out), (0.5, grin), (0.66, bob), (0.82, grin2), (0.95, grin2, "hold"), (1.4, st)]
     return curve(keys, t)
 
@@ -1369,13 +1413,168 @@ def wash_hands_done(g, t):
     lean = dict(drop=0.03, hip=(0, -0.05, 0), hips=(0, 8, 0), spine=(0, 4, 0), chest=(0, 2, 0), neck=(0, -2, 0), head=(0, -2, 0))
     up = over(st, armR=(50, 50, 66, 128), armL=(50, 50, 66, 128), handR=(45, 0), handL=(45, 0), **lean)
     up["drop"] = 0.012
-    dn = over(st, armR=(40, 52, 46, 38), armL=(40, 52, 46, 38), handR=(-60, 0), handL=(-60, 0), **lean)
+    dn = over(st, armR=(38, 26, 46, 72), armL=(38, 26, 46, 72), handR=(-60, 0), handL=(-60, 0), **lean)
     dn["drop"] = 0.05
     up2 = over(up, armR=(48, 48, 62, 118), armL=(48, 48, 62, 118), handR=(35, 0), handL=(35, 0), head=(0, 4, 0))
-    dn2 = over(dn, armR=(40, 50, 46, 42), armL=(40, 50, 46, 42), head=(0, 6, 0))
+    dn2 = over(dn, armR=(38, 24, 46, 76), armL=(38, 24, 46, 76), head=(0, 6, 0))
     rest = over(st, drop=0.01, armR=(a[0] + 8, 20, a[2] + 8, 40), armL=(a[0] + 8, 20, a[2] + 8, 40))
     keys = [(0.0, w0), (0.2, up), (0.33, dn), (0.47, up2), (0.6, dn2), (0.78, rest), (1.2, st)]
     return with_blink(curve(keys, t), t, (0.9,))
+
+
+# ================================================================== funny quest moves
+
+def _hand_to_head(g, p, s, pt, el):
+    """The hand socket of side s at the head-frame point pt (her right, forward, up from the head
+    joint) of pose p."""
+    p["el" + s] = el
+    p["w%sw" % s] = wrist_for(g, p, s, head_point(g, p, pt), el)
+    return p
+
+
+NOSE_T = 1.6
+NOSE_HAND = (0.012, 0.226, 0.088)     # the mitten over her mouth and the end of her nose
+
+
+def hold_nose(g, t):
+    """Pee-yew (loop): the right hand clamps over her nose, she leans back and away from the smell
+    with her face screwed up, and the left hand fans the air in front of her."""
+    w = 2 * math.pi * t / NOSE_T
+    s1, s2 = math.sin(w), math.sin(2 * w)
+    fan = math.sin(2 * math.pi * t / 0.4)
+    p = stand(g, 0.125)
+    p.update(drop=0.035 + 0.008 * s2, hip=(-0.05 + 0.012 * s1, 0.02, 0), hips=(-3, -5, -3), spine=(-7, -5, -2 + 1.0 * s1),
+             chest=(-8, -3, -2), neck=(8, 5, -2), head=(10 + 2.5 * s1, 9, -5 + 2 * s2), blink=0.72 + 0.28 * max(0.0, s2))
+    p.update(armL=(34, 58 + 4 * s1, 30 + 34 * fan, 96), handL=(18 * fan, 0))
+    return _hand_to_head(g, p, "R", NOSE_HAND, (1.0, -0.1, -0.2))
+
+
+def fan_air(g, t):
+    """Fanning a smell (or the heat) away (loop): the right hand flaps in front of her face, she
+    leans back a little with her head turned aside."""
+    T = 1.2
+    w = 2 * math.pi * t / T
+    s1 = math.sin(w)
+    fan = math.sin(2 * math.pi * t / 0.3)
+    p = stand(g, 0.125)
+    a = hang(g)
+    p.update(drop=0.02 + 0.006 * math.sin(2 * w), hip=(-0.02, 0.02, 0), hips=(0, -4, 0), spine=(0, -4, 0), chest=(-4, -2, 0),
+             neck=(-8, 0, -2), head=(-12 + 3 * s1, -3, -4), blink=0.6,
+             armR=(38, 64 + 3 * s1, 36 + 32 * fan, 112), handR=(22 * fan, 0), armL=(a[0] + 4, a[1] - 6, a[2] + 4, a[3]))
+    return with_blink(p, t, (0.5,))
+
+
+def laugh(g, t):
+    """A belly laugh (loop): hands on her tummy, she rocks back with her head thrown back, then
+    folds forward over her hands, shaking all the way."""
+    T = 1.6
+    w = 2 * math.pi * t / T
+    k = 0.5 + 0.5 * math.sin(w)                  # 1: rocked back, 0: folded forward
+    sh = math.sin(2 * math.pi * t / 0.2)         # the shake
+    lean = -11 * k + 15 * (1 - k)
+    p = stand(g, 0.13)
+    p.update(drop=0.02 + 0.07 * (1 - k) + 0.016 * abs(sh), hip=(0, -0.006 * lean, 0),
+             hips=(0, 0.35 * lean, 0), spine=(0, 0.35 * lean + 1.5 * sh, 0), chest=(0, 0.3 * lean + 2.0 * sh, 0),
+             neck=(0, -9 * k + 5 * (1 - k), 0), head=(3 * math.sin(2 * w), -15 * k + 7 * (1 - k) + 2.5 * sh, 4 * math.sin(w + 1.0)),
+             blink=0.55 + 0.45 * k)
+    z = -0.062 + 0.006 * sh
+    p.update(wR=(0.082, 0.128, z), wL=(-0.082, 0.128, z), elR=(1, -0.5, -0.3), elL=(1, -0.5, -0.3),
+             handR=(-10, 60), handL=(-10, 60))
+    return p
+
+
+SNEAK_T = 1.2
+SNEAK_STEP = 0.2          # metres a step (the reference child)
+SNEAK_ST = 0.62
+
+
+def _sneak_foot(g, ph):
+    """Ankle forward (m), ankle height over its rest height (m) and toes-down degrees at a phase of
+    the cycle (0 = the toe touches down). She is on the balls of her feet the whole way round."""
+    S = SNEAK_STEP * SNEAK_ST
+
+    def up(a):
+        return math.sin(math.radians(a)) * g.toe          # how far tiptoe lifts the ankle
+    if ph < SNEAK_ST:
+        u = ph / SNEAK_ST
+        a = 22 + 28 * ease((u - 0.3) / 0.7)
+        return S * (1 - 2 * u), up(a), a
+    u = (ph - SNEAK_ST) / (1 - SNEAK_ST)
+    a = 50 - 28 * ease(u / 0.7) + 5 * math.sin(math.pi * u)
+    return -S + 2 * S * ease(u), up(a) + 0.065 * math.sin(math.pi * u ** 0.8), a
+
+
+def sneak(g, t):
+    """Sneaking on tiptoe (a walk cycle in place): crouched and leaning forward, knees lifted high
+    and each foot put down toe first, hands held up in front like paws, the head looking from side
+    to side."""
+    ph = (t / SNEAK_T) % 1.0
+    w = 2 * math.pi * ph
+    fR, zR, tR = _sneak_foot(g, ph)
+    fL, zL, tL = _sneak_foot(g, (ph + 0.5) % 1.0)
+    J = g.J
+    over_r = math.cos(2 * math.pi * (ph - 0.31))        # + : her weight is over the right foot
+    bob = math.cos(2 * (w - 2 * math.pi * 0.31))        # + : mid-stance of either foot
+    s = math.sin(w)
+    p = stand(g, 0.075)
+    p.update(foot(g, "R", 0.075, fR, J["foot.R"].z + zR, tR, 5, exact=True))
+    p.update(foot(g, "L", -0.075, fL, J["foot.L"].z + zL, tL, -5, exact=True))
+    p.update(drop=0.12 - 0.03 * bob, hip=(0.085 * over_r, 0.02, 0), hips=(4 * s, 11, 2.5 * over_r), spine=(-2 * s, 7, -2 * over_r),
+             chest=(-5 * s, 5, -1.5 * over_r), neck=(6 * s, -8, 0), head=(16 * s, -9, 3 * s),
+             armR=(24, 42 - 8 * over_r, 16, 116 - 10 * over_r), armL=(24, 42 + 8 * over_r, 16, 116 + 10 * over_r),
+             handR=(-48 + 8 * over_r, 0), handL=(-48 - 8 * over_r, 0))
+    return with_blink(p, t, (0.7,))
+
+
+WHISPER_HAND = (0.140, 0.180, 0.100)   # the right hand cupped beside her mouth
+
+
+def whisper(g, t):
+    """Whispering a secret (loop): she leans in and to her right, the right hand cupped beside her
+    mouth, and nods along with the words."""
+    T = 2.4
+    w = 2 * math.pi * t / T
+    s1, s2, s3 = math.sin(w), math.sin(2 * w), math.sin(3 * w)
+    p = stand(g, 0.12)
+    p.update(feet(g, 0.12, fR=0.03, fL=-0.02))
+    p.update(drop=0.045 + 0.008 * s2, hip=(0.04, -0.03, 0), hips=(4, 7, 3), spine=(3, 6 + 1.0 * s1, 3), chest=(4, 4, 2),
+             neck=(3, 2 + 1.5 * s3, 2), head=(6 + 2 * s1, 3 + 3 * s3, 5 + 1.5 * s2))
+    a = hang(g)
+    p.update(armL=(a[0] + 6, a[1] + 8, a[2] + 8, a[3] + 20))
+    _hand_to_head(g, p, "R", WHISPER_HAND, (1.0, 0.0, 0.2))
+    p.update(handR=(20, -30))
+    return with_blink(p, t, (0.8, 2.0))
+
+
+def sleep_sit(g, t):
+    """Asleep in a chair (loop): the head has dropped forward and to one side, eyes shut, and the
+    whole top of her rises and falls with big slow breaths."""
+    T = 4.0
+    w = 2 * math.pi * t / T
+    br = 0.5 - 0.5 * math.cos(w)                 # 0: breathed out, 1: full
+    p = _seated_base(g)
+    p.update(hips=(0, -6, 2), spine=(0, 10 - 4 * br, 3), chest=(0, 9 - 5 * br, 3), neck=(4, 12 - 2 * br, 6),
+             head=(6, 16 - 5 * br, 10 - 1.5 * br), blink=1.0)
+    a = p["armR"]
+    p.update(armR=(a[0] - 2 * br, a[1] + 2 * br, a[2], a[3] - 3 * br), armL=(a[0] - 2 * br, a[1] + 2 * br, a[2], a[3] - 3 * br))
+    return p
+
+
+def carry_far(g, t):
+    """Carrying something smelly at arm's length (the walk, in place): both arms straight out in
+    front, leaning back from it, the face turned away."""
+    p = C.walk(g, t)
+    p.pop("armR", None)
+    p.pop("armL", None)
+    bob = math.cos(4 * math.pi * t / C.walk_cfg(g)["T"])
+    p.update(wR=(0.088, 0.208, 0.045 + 0.005 * bob), wL=(-0.088, 0.208, 0.045 + 0.005 * bob), elR=(1, -0.2, -0.6),
+             elL=(1, -0.2, -0.6), handR=(-10, 80), handL=(-10, 80))
+    p["spine"] = (p["spine"][0] * 0.5, p["spine"][1] - 4, p["spine"][2])
+    p["chest"] = (p["chest"][0] * 0.4, p["chest"][1] - 6, p["chest"][2])
+    p["neck"] = (p["neck"][0] - 10, p["neck"][1] - 2, p["neck"][2])
+    p["head"] = (p["head"][0] - 16, p["head"][1] - 4, p["head"][2] - 4)
+    p["blink"] = max(p.get("blink", 0.0), 0.55)
+    return p
 
 
 # ================================================================== the table
@@ -1396,8 +1595,10 @@ CLIPS = {
     "tennis_shuffle": _c(SHUFFLE_T, tennis_shuffle, True, ik=BOTH, props={"R": "racket"},
                          speed=round(SHUFFLE_S / (0.6 * SHUFFLE_T), 3),
                          note="side-steps to her right at `speed` m/s (Arianna); timeScale -1 steps left"),
-    "tennis_forehand": _c(1.15, tennis_forehand, False, ik=BOTH, events={"contact": 0.44}, props={"R": "racket"}),
-    "tennis_backhand": _c(1.15, tennis_backhand, False, ik=BOTH, events={"contact": 0.46}, props={"R": "racket"}),
+    "tennis_forehand": _c(1.15, tennis_forehand, False, ik=BOTH, events={"contact": 0.44}, props={"R": "racket"},
+                          pivot={"L": [[0.0, 1.15]], "R": [[0.0, 1.15]]}),
+    "tennis_backhand": _c(1.15, tennis_backhand, False, ik=BOTH, events={"contact": 0.46}, props={"R": "racket"},
+                          pivot={"L": [[0.0, 1.15]], "R": [[0.0, 1.15]]}),
     "tennis_serve": _c(1.8, tennis_serve, False, ik=BOTH, events={"toss": 0.5, "contact": 0.98}, props={"R": "racket"}),
     "tennis_volley": _c(0.75, tennis_volley, False, ik=BOTH, events={"contact": 0.26}, props={"R": "racket"}),
     # jiu-jitsu solo
@@ -1456,8 +1657,19 @@ CLIPS = {
                      note="`hands`: where her hands meet (her right, forward, up from the point between her feet, Arianna): put that over the basin"),
     "wash_hands_done": _c(1.2, wash_hands_done, False, ik=BOTH, events={"shake": 0.33, "shake2": 0.6},
                           note="the finish of wash_hands: two flicks shake the water off (at `shake` and `shake2`), then she stands"),
+    # funny quest moves
+    "hold_nose": _c(NOSE_T, hold_nose, True, ik={"R": "chest"}, chin=False,
+                    note="the right hand over her nose and mouth, the left hand fans; fitted on Arianna (other bodies: the hand lands near the face, not on the nose)"),
+    "fan_air": _c(1.2, fan_air, True),
+    "laugh": _c(1.6, laugh, True, ik=BOTH),
+    "sneak": _c(SNEAK_T, sneak, True, speed=round(2 * SNEAK_STEP / SNEAK_T, 3),
+                note="a tiptoe walk in place: move her at `speed` m/s (Arianna's legs) while it plays"),
+    "whisper": _c(2.4, whisper, True, ik={"R": "chest"}, chin=False,
+                  note="leans to her right with the right hand cupped beside her mouth: stand the listener at her right front"),
+    "sleep_sit": _c(4.0, sleep_sit, True, seat=0.244),
+    "carry_far": _c(C.WALK["T"], carry_far, True, ik=BOTH, props={"R": "box"}, speed="walk"),
     # playground
-    "throw": _c(1.3, throw, False, events={"release": 0.62}, props={"R": "ball"}),
+    "throw": _c(1.3, throw, False, events={"release": 0.62}, props={"R": "ball"}, pivot={"R": [[0.0, 1.3]]}),
     "catch": _c(1.3, catch, False, ik=BOTH, events={"catch": 0.5}),
     "kick_ball": _c(1.3, kick_ball, False, events={"contact": 0.56}),
     "swing_sit": _c(2.0, swing_sit, True, ik=BOTH, seat=round(0.244 + SWING_SEAT_UP, 3)),

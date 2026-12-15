@@ -32,7 +32,7 @@ export interface JobView { id: string; icon: string; label: string; done: boolea
 export type HandKind = 'tap' | 'rub' | 'hold' | 'swipe';
 
 /** A finger landing on a label younger than this (game s) walks instead (the label changed under her thumb). */
-const ARM_S = 0.3;
+const ARM_S = 0.2;
 /** A finger that slides this far (column px) on the action button becomes the joystick. */
 const SLIDE_PX = 14;
 

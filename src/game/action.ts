@@ -17,7 +17,7 @@ export interface ActionCandidate {
   key: string;
   /** The hud action id: the button's id for `Hud.on` and the tests ('quest', 'station', 'found', ...). */
   id: string;
-  /** 0 a quest's thing, 1 Gumdrop found, 2 everything else. */
+  /** -1 the tutorial, 0 a quest step's thing, 1 Gumdrop found, 1.5 "Talk" to a giver with the "!", 2 everything else. */
   tier: number;
   /** 0 at the spot .. 1 at the edge of its range; > 1 out of range (only the current thing is kept that far). */
   depth: number;

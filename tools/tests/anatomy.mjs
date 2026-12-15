@@ -109,7 +109,7 @@ const BELT_PAIR = ['coach_dojo', 'arianna_gi'];
 /** The gym kneels the coach this much further away than the clip's fit (src/places/dojo/scene.ts TIE_WIDEN). */
 const TIE_WIDEN = 0.12;
 /** Clips with a hop, a jump or a flight phase: no "something is always on the mat" rule. */
-const AIR = new Set(['jump', 'jump_rope', 'tag_run', 'run', 'zz_run', 'walk', 'zz_walk', 'carry', 'tennis_ready', 'tennis_serve', 'catch']);
+const AIR = new Set(['jump', 'jump_rope', 'tag_run', 'run', 'zz_run', 'walk', 'zz_walk', 'carry', 'carry_far', 'tennis_ready', 'tennis_serve', 'catch']);
 const REF = 'arianna';
 
 const FPS = 30;

@@ -10,7 +10,7 @@ import { PHONE, SIDEWAYS, WIDE, assertReachable, layout, toClient } from './layo
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const only = opt('--only', 'a,b,c,d,e,f,g,m,p,h,i,j,k,l,n,w,x').split(',');
+const only = opt('--only', 'a,b,c,d,e,f,g,m,p,h,i,j,k,l,n,w,x,y').split(',');
 const shots = opt('--shots', null);   // a folder: (n) saves its pictures there
 const R = 0.25;            // walker radius
 const TOL = 0.02;          // allowed overlap (m)
@@ -614,9 +614,10 @@ if (only.includes('l')) {
 }
 
 if (only.includes('l')) {
-  // two actions on one spot: both buttons show in the thumb zone (the station bottom right, the
-  // other stacked above it), both pass assertReachable, and each does its own job when tapped for
-  // real: (1) Gumdrop hiding in the toy box next to "Tidy up", (2) "Good night" next to "Make the bed"
+  // two things on one spot: ONE action button (never a second one), in the thumb zone, reachable; it offers the
+  // better thing (Gumdrop found beats a chore; the nearer of two chores), does that when tapped for real, and the
+  // other thing comes up on the same button after: (1) Gumdrop hiding in the toy box next to "Tidy up",
+  // (2) "Make the bed" at the bed and "Good night" by her bed
   const tapEl = async (page, sel) => {
     const lay = await layout(page);
     const b = await elBox(page, sel);
@@ -625,22 +626,18 @@ if (only.includes('l')) {
     await page.mouse.click(p.x, p.y);
     return true;
   };
-  const both = async (page, label, first) => {
+  const one = async (page, label, want) => {
     const s = await st(page);
     const problems = [];
-    if (s.action !== first || s.action2 !== 'station') problems.push(`buttons ${s.action} + ${s.action2}, wanted ${first} + station`);
-    const main = await elBox(page, '.action:not(.station2)'), two = await elBox(page, '.station2');
-    if (main && two) {
-      for (const [b, el] of [[main, '.action:not(.station2)'], [two, '.station2']]) {
-        const r = await assertReachable(page, [b], `${label} ${el}`, { button: true, el, min: 56, throws: false });
-        problems.push(...r.problems);
-      }
-      const apart = main.y + main.h <= two.y + 1 || two.x + two.w <= main.x + 1 || main.x + main.w <= two.x + 1;
-      if (!apart) problems.push('the two buttons overlap');
-      // the station button bottom right: the lowest of the two and right-aligned (the other pulses up to 1.06x: about 8 px past its right edge, so the slack is 18 px)
-      if (two.y + two.h < main.y + main.h - 2 || two.x + two.w < main.x + main.w - 18) problems.push('the station button is not at the bottom right');
-    } else problems.push('a button is missing');
-    return { problems, boxes: { main, two } };
+    if (s.action !== want) problems.push(`the button is ${s.action}, wanted ${want}`);
+    const shown = await page.evaluate(() => [...document.querySelectorAll('.action, .station2')].filter((e) => e.offsetParent !== null && !e.hidden).length);
+    if (shown !== 1) problems.push(`${shown} action buttons showing, wanted exactly one`);
+    const main = await elBox(page, '.action');
+    if (main) {
+      const r = await assertReachable(page, [main], `${label} .action`, { button: true, el: '.action', min: 56, throws: false });
+      problems.push(...r.problems);
+    } else problems.push('the button is missing');
+    return { problems, box: main };
   };
   for (const [size, vp] of [['phone', PHONE], ['600x800', WIDE]]) {
     // (1) Gumdrop in the toy box + Tidy up
@@ -648,29 +645,27 @@ if (only.includes('l')) {
       const { page } = await fresh('nosave=1&elf=toy_box', vp);
       const tidy = await page.evaluate(() => __lt.stations().find((x) => x.id === 'tidy').pos);
       await page.evaluate(([x, z]) => __lt.teleport(x, z), tidy);
-      await play(page, 0.3);
-      const b = await both(page, `${size} toy box`, 'found');
+      await play(page, 0.5);
+      const b = await one(page, `${size} toy box`, 'found');
       const problems = [...b.problems];
-      await tapEl(page, '.station2');
+      await tapEl(page, '.action');
+      await play(page, 2);
+      if (!(await st(page)).elf.found) problems.push('tapping Found did not find Gumdrop');
+      await play(page, 0.5);
+      const b2 = await one(page, `${size} toy box after`, 'station');
+      problems.push(...b2.problems);
+      await tapEl(page, '.action');
       await play(page, 2.5);
       const a = await active(page);
       if (a?.id !== 'tidy') problems.push(`tapping the station button started ${a?.id ?? 'nothing'}`);
       await tapEl(page, '.back');
       await play(page, 2.5);
       if ((await active(page)) !== null) problems.push('back did not leave the station');
-      await page.evaluate(([x, z]) => __lt.teleport(x, z), tidy);
-      await play(page, 0.3);
-      const again = await st(page);
-      if (again.action !== 'found') problems.push(`after the station the main button is ${again.action}`);
-      await tapEl(page, '.action:not(.station2)');
-      await play(page, 2);
-      const s2 = await st(page);
-      if (!s2.elf.found) problems.push('tapping Found did not find Gumdrop');
-      check(`(l) ${size}: Gumdrop in the toy box and Tidy up both show, both reachable, both work`, !problems.length,
-        `found ${JSON.stringify(b.boxes.main)}, station ${JSON.stringify(b.boxes.two)}${problems.length ? ' | ' + problems.join(' | ') : ''}`);
+      check(`(l) ${size}: Gumdrop in the toy box and Tidy up: one button, Found first, then Tidy up; both reachable, both work`, !problems.length,
+        `found ${JSON.stringify(b.box)}, station ${JSON.stringify(b2.box)}${problems.length ? ' | ' + problems.join(' | ') : ''}`);
       await page.close();
     }
-    // (2) Good night + Make the bed (Gumdrop found first)
+    // (2) Make the bed (at the bed station) + Good night (by her bed; Gumdrop found first)
     {
       const { page } = await fresh('nosave=1', vp);
       const e = (await st(page)).elf;
@@ -680,26 +675,29 @@ if (only.includes('l')) {
       await play(page, 2);
       const bed = await page.evaluate(() => __lt.stations().find((x) => x.id === 'bed').pos);
       await page.evaluate(([x, z]) => __lt.teleport(x, z), bed);
-      await play(page, 0.3);
-      const b = await both(page, `${size} bed`, 'goodnight');
+      await play(page, 0.5);
+      const b = await one(page, `${size} bed`, 'station');
       const problems = [...b.problems];
-      await tapEl(page, '.station2');
+      await tapEl(page, '.action');
       await play(page, 2.5);
       const a = await active(page);
       if (a?.id !== 'bed') problems.push(`tapping the station button started ${a?.id ?? 'nothing'}`);
       await tapEl(page, '.back');
       await play(page, 2.5);
       if ((await active(page)) !== null) problems.push('back did not leave the station');
-      await page.evaluate(([x, z]) => __lt.teleport(x, z), bed);
-      await play(page, 0.3);
+      // by her bed (the bed spawn, 1.4 m from the station spot): Good night
+      const sp = await page.evaluate(() => __lt.scene.data.spawns.bed);
+      await page.evaluate(([x, z]) => __lt.teleport(x, z), [sp[0], sp[2]]);
+      await play(page, 0.5);
+      const b2 = await one(page, `${size} by her bed`, 'goodnight');
+      problems.push(...b2.problems);
       const day0 = (await st(page)).day;
-      if ((await st(page)).action !== 'goodnight') problems.push(`after the station the main button is ${(await st(page)).action}`);
-      await tapEl(page, '.action:not(.station2)');
+      await tapEl(page, '.action');
       await waitSwitch(page);
       const s3 = await st(page);
       if (s3.day !== day0 + 1) problems.push(`Good night: day ${day0} -> ${s3.day}`);
-      check(`(l) ${size}: Good night and Make the bed both show, both reachable, both work`, !problems.length,
-        `good night ${JSON.stringify(b.boxes.main)}, station ${JSON.stringify(b.boxes.two)}${problems.length ? ' | ' + problems.join(' | ') : ''}`);
+      check(`(l) ${size}: Make the bed and Good night: one button each where it belongs, both reachable, both work`, !problems.length,
+        `station ${JSON.stringify(b.box)}, good night ${JSON.stringify(b2.box)}${problems.length ? ' | ' + problems.join(' | ') : ''}`);
       await page.close();
     }
   }
@@ -911,7 +909,7 @@ if (only.includes('n')) {
     return s.action === 'family' ? '.action:not(.station2)' : s.action2 === 'family' ? '.station2' : null;
   };
   const ROOM = { mom: 'kitchen', dad: 'living', lilah: 'playroom' };
-  const OWN_SEAT = { dad: [[1.58, -2.28]], lilah: [[0.05, 4.75], [2.45, 4.85]] };
+  const OWN_SEAT = { dad: [[1.54, -2.32]], lilah: [[0.05, 4.75], [2.45, 4.85]] };
 
   // ---- day 1: who is there, where, not in the way
   {
@@ -1127,7 +1125,7 @@ if (only.includes('n')) {
     await page.close();
   }
   {
-    // Gumdrop next to Dad: "Found" and Dad's High five show together; a station with them: the family waits
+    // Gumdrop next to Dad: ONE button; "Found" comes first (it beats a hello), then Dad's High five on the same button
     const { page } = await open(1);
     const problems = [];
     const dad = (await fam(page)).find((x) => x.id === 'dad');
@@ -1135,41 +1133,43 @@ if (only.includes('n')) {
     await play(page, 1);
     let s = await st(page);
     const d1 = (await fam(page)).find((x) => x.id === 'dad');
-    if (s.action !== 'found' || s.action2 !== 'family') problems.push(`elf + Dad: buttons ${s.action} + ${s.action2}, wanted found + family (Dad ${d1.button})`);
+    const shown = () => page.evaluate(() => [...document.querySelectorAll('.action, .station2')].filter((e) => e.offsetParent !== null && !e.hidden).length);
+    if (s.action !== 'found' || s.action2) problems.push(`elf + Dad: buttons ${s.action} + ${s.action2}, wanted found alone (Dad ${d1.button})`);
     else {
-      const main = await elBox(page, '.action:not(.station2)'), two = await elBox(page, '.station2');
-      for (const [b, el] of [[main, '.action:not(.station2)'], [two, '.station2']]) {
-        const r = await assertReachable(page, [b], `elf+dad ${el}`, { button: true, el, min: 56, throws: false });
-        problems.push(...r.problems);
-      }
+      const n = await shown();
+      if (n !== 1) problems.push(`${n} action buttons showing`);
+      const main = await elBox(page, '.action');
+      const r = await assertReachable(page, [main], 'elf+dad .action', { button: true, el: '.action', min: 56, throws: false });
+      problems.push(...r.problems);
       await pic(page, 'buttons_elf_dad');
-      await tapEl(page, '.station2');
-      await play(page, 6);
-      if ((await page.evaluate(() => __lt.scene.player.scripted))) problems.push('High five did not end next to the elf');
-      s = await st(page);
-      if (s.elf.found) problems.push('High five found the elf');
-      await page.evaluate(([x, z]) => __lt.teleport(x, z), [dad.x - 0.5, dad.z + 0.9]);
-      await play(page, 0.5);
-      await tapEl(page, '.action:not(.station2)');
+      await tapEl(page, '.action');
       await play(page, 2);
       if (!(await st(page)).elf.found) problems.push('Found did not find Gumdrop');
+      await page.evaluate(([x, z]) => __lt.teleport(x, z), [dad.x - 0.5, dad.z + 0.9]);
+      await play(page, 0.8);
+      s = await st(page);
+      if (s.action !== 'family') problems.push(`after Found the button is ${s.action}, wanted Dad's family button`);
+      else {
+        await tapEl(page, '.action');
+        await play(page, 6);
+        if ((await page.evaluate(() => __lt.scene.player.scripted))) problems.push('High five did not end');
+      }
     }
-    check('(n) Gumdrop next to Dad: Found and High five both show, both reachable, both work', !problems.length, problems.join(' | ') || 'ok');
+    check('(n) Gumdrop next to Dad: one button, Found first and then High five; reachable, both work', !problems.length, problems.join(' | ') || 'ok');
     await page.close();
   }
   {
-    // elf + a station + family: three would show, so the family one waits
+    // elf + a station + family: still ONE button (Found); the others wait their turn
     const { page } = await open(1);
     const problems = [];
     const stn = (await page.evaluate(() => __lt.stations())).find((x) => x.id === 'tree');
     await page.evaluate(([x, z]) => { __lt.scene.elf.object.position.set(x, 0.5, z); __lt.teleport(x, z); }, stn.pos);
     await play(page, 1);
     const s = await st(page);
-    if (s.action !== 'found' || s.action2 !== 'station') problems.push(`elf + station + Dad: buttons ${s.action} + ${s.action2}, wanted found + station`);
-    if (s.action === 'family' || s.action2 === 'family') problems.push('the family button shows next to the elf and the station');
-    const count = await page.evaluate(() => [...document.querySelectorAll('.action')].filter((e) => e.offsetParent !== null).length);
-    if (count > 2) problems.push(`${count} buttons showing`);
-    check('(n) elf + station + family in reach: two buttons at most, the family one waits', !problems.length, problems.join(' | ') || `${s.action} + ${s.action2}`);
+    if (s.action !== 'found' || s.action2) problems.push(`elf + station + Dad: buttons ${s.action} + ${s.action2}, wanted found alone`);
+    const count = await page.evaluate(() => [...document.querySelectorAll('.action, .station2')].filter((e) => e.offsetParent !== null && !e.hidden).length);
+    if (count !== 1) problems.push(`${count} buttons showing`);
+    check('(n) elf + station + family in reach: one button (Found), the others wait', !problems.length, problems.join(' | ') || `${s.action}`);
     await page.close();
   }
 
@@ -1490,6 +1490,105 @@ if (only.includes('x')) {
       `${r.steps} steps, ${r.gestures} gestures${r.problems.length ? ' | ' + r.problems.slice(0, 4).join(' | ') : ''}`);
     const errs = realErrors(log).filter((e) => !/GL Driver|GPU stall/.test(e) && !e.includes('[art]'));
     if (errs.length) check(`(x) elf at ${spot}, station ${id}: no console errors`, false, errs.slice(0, 3).join(' | '));
+    await page.close();
+  }
+}
+
+if (only.includes('y')) {
+  // Baxter the tutorial and guide, the shimmer (docs/INTERACTION.md). The hook-driven suites switch these off;
+  // here they are on (?assist=1). Smoke checks only.
+  // (1) the shimmer: on a chore not done today; gone once it is done; back the next day
+  {
+    const { page } = await fresh('nosave=1');
+    const sh = () => page.evaluate(() => __lt.shimmer().filter((x) => x.on).map((x) => x.id));
+    await tick(page, 0.5);
+    const s0 = await sh();
+    await page.evaluate(() => __lt.startStation('bed'));
+    for (let i = 0; i < 80; i++) {
+      await tick(page, 0.4);
+      const a = await active(page);
+      if (!a || a.phase === 'free') break;
+      if (a.phase === 'steps') await page.evaluate(() => __lt.stationStep());
+    }
+    await page.evaluate(() => __lt.press('back'));
+    await tick(page, 3);
+    const s1 = await sh();
+    await playDay(page);
+    await tick(page, 1);
+    const s2 = await sh();
+    check('(y) the shimmer: on "Make the bed" before, gone once the bed is made, back the next day', s0.includes('st:bed') && !s1.includes('st:bed') && s2.includes('st:bed'), `before ${s0.includes('st:bed')}, after ${s1.includes('st:bed')}, next day ${s2.includes('st:bed')} (${s0.length} sparkles)`);
+    await page.close();
+  }
+  // (2) the tutorial: starts on the first Play, a real tap on Skip ends it, and it is never shown again (reload)
+  {
+    const { page, log } = await openGame(browser, base, { query: 'assist=1' });
+    await page.evaluate(() => { __lt.setManual(true); __lt.press('play'); });
+    let t = null;
+    for (let i = 0; i < 60; i++) { await tick(page, 0.25); t = await page.evaluate(() => __lt.tutorial()); if (t.step !== 'done' && t.skip) break; }
+    const started = t.step !== 'done' && !!t.skip && !t.done;
+    if (t.skip) {
+      // Skip sits in the top band (top right, where the jobs pill is when no tutorial is on): in the band, 56 px+, not covered
+      const lay = await layout(page);
+      const c = toClient(lay, t.skip.x + t.skip.w / 2, t.skip.y + t.skip.h / 2);
+      const b = t.skip, tb = lay.topBand;
+      const hit = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.tut-skip'), [c.x, c.y]);
+      const inBand = b.x >= tb.x - 0.5 && b.y >= tb.y - 0.5 && b.x + b.w <= tb.x + tb.w + 0.5 && b.y + b.h <= tb.y + tb.h + 0.5;
+      check('(y) the tutorial Skip button is in the top band, 56 px+, not covered', inBand && Math.min(b.w, b.h) >= 56 && hit, `skip ${JSON.stringify(b)}, band ${JSON.stringify(tb)}, hit ${hit}`);
+      await page.mouse.click(c.x, c.y);
+    }
+    await tick(page, 0.5);
+    const t1 = await page.evaluate(() => __lt.tutorial());
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('little-town-save-v1') ?? '{}').tutorialDone === true);
+    check('(y) the tutorial starts on the first Play (Baxter, a Skip button) and a real tap on Skip ends it, saved', started && t1.step === 'done' && t1.done && !t1.skip && saved, `${JSON.stringify(t)} -> ${JSON.stringify(t1)}, saved ${saved}`);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__lt);
+    await page.evaluate(() => __lt.ready);
+    await page.evaluate(() => { __lt.setManual(true); __lt.press('play'); });
+    await tick(page, 4);
+    const t2 = await page.evaluate(() => __lt.tutorial());
+    check('(y) after a reload the tutorial is not shown again', t2.step === 'done' && !t2.skip && !(t2.log ?? []).length, JSON.stringify(t2));
+    // (3) the guide, on the cookie quest at "Bake new cookies" (after a reload; the shoe quest has Baxter acting
+    // guilty by Babcia instead, and quest acting comes first): he heads for the stove, paw prints lie on his way and
+    // clear, a tap on the strip calls him
+    await page.evaluate(() => __lt.setQuests({ active: { id: 'cookies', step: 2, got: [], replay: false, day: 1 } }));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__lt);
+    await page.evaluate(() => __lt.ready);
+    await page.evaluate(() => { __lt.setManual(true); __lt.press('play'); });
+    await tick(page, 1);
+    await page.evaluate(() => __lt.teleport(-5.3, -3.4));   // the bedroom, far from the kitchen
+    let g0 = null;
+    for (let i = 0; i < 20; i++) { await tick(page, 0.5); g0 = await page.evaluate(() => __lt.guide()); if (g0.target && g0.mode === 'lead') break; }
+    const tgt = g0.target;
+    const d = (g) => (tgt ? Math.hypot(g.dog.x - tgt.x, g.dog.z - tgt.z) : Infinity);
+    let g1 = g0, maxPrints = 0;
+    for (let i = 0; i < 40 && g1.mode !== 'sit'; i++) {
+      // she follows him
+      const p = (await st(page)).player;
+      const dx = g1.dog.x - p.x, dz = g1.dog.z - p.z, l = Math.hypot(dx, dz) || 1;
+      await page.evaluate(([x, y]) => __lt.stick(x, y), l > 1.2 ? [dx / l, -dz / l] : [0, 0]);
+      await tick(page, 0.5);
+      g1 = await page.evaluate(() => __lt.guide());
+      maxPrints = Math.max(maxPrints, g1.prints);
+    }
+    await page.evaluate(() => __lt.stick(0, 0));
+    check('(y) the guide: Baxter leads her to the quest\'s next thing (the stove) and sits there', !!tgt && tgt.name.startsWith('station:cook') && d(g1) < d(g0) && d(g1) < 2.6 && g1.mode === 'sit', `target ${JSON.stringify(tgt)}, ${d(g0).toFixed(1)} -> ${d(g1).toFixed(1)} m, mode ${g0.mode} -> ${g1.mode}`);
+    await tick(page, 12);
+    const g2 = await page.evaluate(() => __lt.guide());
+    check('(y) the guide: paw prints lie on his way and fade once he sits', maxPrints >= 3 && g2.prints <= 2, `max ${maxPrints}, 12 s later ${g2.prints}`);
+    // the strip: a real tap calls him
+    await page.waitForTimeout(500);   // the strip's pop-in (CSS, real time)
+    const q = await page.evaluate(() => __lt.quests().home);
+    if (q?.stripBox) {
+      const lay = await layout(page);
+      const c = toClient(lay, q.stripBox.x + q.stripBox.w / 2, q.stripBox.y + q.stripBox.h / 2);
+      await page.mouse.click(c.x, c.y);
+      await tick(page, 0.3);
+    }
+    const ev = (await page.evaluate(() => __lt.quests().home))?.events ?? [];
+    check('(y) a real tap on the quest strip calls Baxter (whistle)', ev.includes('whistle'), `strip ${JSON.stringify(q?.stripBox)}, events ${ev.slice(-4)}`);
+    const errs = realErrors(log).filter((e) => !/GL Driver|GPU stall/.test(e) && !e.includes('[art]'));
+    check('(y) no console errors in the tutorial and the guide', !errs.length, errs.slice(0, 3).join(' | '));
     await page.close();
   }
 }

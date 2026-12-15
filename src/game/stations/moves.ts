@@ -60,15 +60,22 @@ export function handPoint(c: ActivityCtx, height = 0.85, ahead = 0.28) {
   return new THREE.Vector3(p.x + c.forward.x * ahead, height, p.z + c.forward.z * ahead);
 }
 
+/** How a clip holds a thing (the pack json's `hold`, in the socket's own axes): handle-to-far-end axis, the way the far end's face points, how far the far end is from the socket (m). */
+export interface Hold { axis: [number, number, number]; face?: [number, number, number]; reach?: number }
+
 /**
- * Hold a thing in her hand: parented to the hand socket (`socket_hand_R` / `_L`), its long side along the
- * socket's +Y (the way a held thing points, as the racket and the noodle hang), the grip `grip` of the way up from
- * its handle end, its world size kept. The toothbrush (bristles at the far end from its origin) and any stick-like
- * prop. Returns false (and leaves it where it is) when the model has no such socket.
+ * Hold a thing in her hand: parented to the hand socket (`socket_hand_R` / `_L`), its world size kept.
+ * Without `hold`: its long side along the socket's +Z (out of her fist, forward with the arm hanging; the
+ * socket's +Y runs up her forearm), gripped `grip` of the way up from its handle end. With `hold` (a clip's
+ * own grip, e.g. `brush_teeth`): its handle-to-far-end axis along `hold.axis`, the far end's face (the
+ * bristles: the side that sticks out most from the handle) toward `hold.face`, the far end `hold.reach` m
+ * from the socket. Returns false (and leaves it where it is) when the model has no such socket.
  */
-export function gripInHand(c: ActivityCtx, o: THREE.Object3D, side: 'R' | 'L' = 'R', grip = 0.3) {
+export function gripInHand(c: ActivityCtx, o: THREE.Object3D, side: 'R' | 'L' = 'R', grip = 0.3, hold?: Hold | null) {
   const sock = c.player.actor.model.getObjectByName(`socket_hand_${side}`);
   if (!sock) return false;
+  o.updateWorldMatrix(true, false);
+  const worldScale = o.getWorldScale(new THREE.Vector3()).x;
   // the thing's own box (its local frame, without its current turn) tells its long side and its far end
   const q0 = o.quaternion.clone(), p0 = o.position.clone(), s0 = o.scale.clone(), parent = o.parent;
   o.removeFromParent();
@@ -79,14 +86,36 @@ export function gripInHand(c: ActivityCtx, o: THREE.Object3D, side: 'R' | 'L' = 
   const box = new THREE.Box3().setFromObject(o);
   if (parent) { parent.add(o); o.position.copy(p0); o.quaternion.copy(q0); o.scale.copy(s0); }
   const size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+  const axes = ['x', 'y', 'z'] as const;
   const axis = size.x >= size.y && size.x >= size.z ? 'x' : size.y >= size.z ? 'y' : 'z';
   const dir = new THREE.Vector3();
   dir[axis] = Math.abs(box.max[axis]) >= Math.abs(box.min[axis]) ? 1 : -1;   // toward the far end (the bristles)
-  const worldScale = o.getWorldScale(new THREE.Vector3()).x;
+  sock.updateWorldMatrix(true, false);
   sock.add(o);
   const k = worldScale / Math.max(1e-4, sock.getWorldScale(new THREE.Vector3()).x);
   o.scale.setScalar(k);
-  o.quaternion.setFromUnitVectors(dir, new THREE.Vector3(0, 1, 0));
+  if (hold) {
+    // the far end's face: of the two short sides, the one that sticks out most from the handle's line
+    let face = new THREE.Vector3(), best = -1;
+    for (const a of axes) {
+      if (a === axis) continue;
+      for (const sgn of [1, -1]) {
+        const ext = sgn > 0 ? box.max[a] : -box.min[a];
+        if (ext > best) { best = ext; face = new THREE.Vector3(); face[a] = sgn; }
+      }
+    }
+    const A = new THREE.Vector3(...hold.axis).normalize();
+    const F = hold.face ? new THREE.Vector3(...hold.face) : new THREE.Vector3(0, 1, 0);
+    F.addScaledVector(A, -F.dot(A)).normalize();
+    const from = new THREE.Matrix4().makeBasis(dir, face, new THREE.Vector3().crossVectors(dir, face));
+    const to = new THREE.Matrix4().makeBasis(A, F, new THREE.Vector3().crossVectors(A, F));
+    o.quaternion.setFromRotationMatrix(to.multiply(from.transpose()));
+    // the far end `reach` m out along the axis
+    const far = mid.clone().addScaledVector(dir, size[axis] / 2).applyQuaternion(o.quaternion).multiplyScalar(k);
+    o.position.copy(A.clone().multiplyScalar((hold.reach ?? 0.15) / Math.max(1e-4, sock.getWorldScale(new THREE.Vector3()).x)).sub(far));
+    return true;
+  }
+  o.quaternion.setFromUnitVectors(dir, new THREE.Vector3(0, 0, 1));
   // the grip point (grip of the way from the handle end) at the socket
   const handleEnd = mid.clone().addScaledVector(dir, -size[axis] / 2);
   const gripPt = handleEnd.addScaledVector(dir, size[axis] * grip);

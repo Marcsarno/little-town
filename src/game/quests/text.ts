@@ -22,6 +22,8 @@ export const UI = {
   /** The strip when the step is in another place: "Drive to the <place>", or "Go home". */
   driveTo: 'Drive to the',
   goHome: 'Go home',
+  /** The strip once she is parked at the place the step is in (the town's "Go in" button shows): */
+  goIn: 'Go in!',
   /** The grandparents come over for a quest (the doorbell, then they walk in from the front door). */
   arrived: 'Babcia and Djadju are here!',
 };

@@ -5,8 +5,8 @@ import { audio } from '../../core/audio';
 import { save } from '../../core/save';
 import { seeded, shuffle } from '../../core/rng';
 import { ball, box, cone, cyl, group, mat, setWorldPos, setWorldQuat, worldPos } from './kit';
-import { at, boing, gripInHand, handPoint, hop, letGo, mouthPoint, popIn, popOut, tilt } from './moves';
-import { addPackClips } from '../clip-pack';
+import { at, boing, gripInHand, handPoint, hop, letGo, mouthPoint, popIn, popOut, tilt, type Hold } from './moves';
+import { addPackClips, packInfo } from '../clip-pack';
 import type { Activity, ActivityCtx, Step, TouchApi } from './types';
 import { blob, pawPrint, WipeLayer } from './wipe';
 
@@ -483,7 +483,9 @@ export const teeth: Activity = {
           // the brush hops into her right hand and stays there (in the hand socket): it never floats at her face
           const hand = c.player.actor.model.getObjectByName('socket_hand_R');
           if (hand) await hop(c, brush, hand.getWorldPosition(new THREE.Vector3()), 0.12, 0.3);
-          held = gripInHand(c, brush, 'R', 0.3);
+          // with the clip: its own grip (the pack json's `hold`: the bristles at her mouth); else out of her fist
+          const hold = clip === 'brush_teeth' ? ((packInfo('brush_teeth') as unknown as { hold?: Hold } | undefined)?.hold ?? null) : null;
+          held = gripInHand(c, brush, 'R', 0.3, hold);
           r0 = brush.rotation.clone();
           c.player.actor.play(clip);
           if (!held) await hop(c, brush, handPoint(c, 0.85, 0.2), 0.15, 0.3);

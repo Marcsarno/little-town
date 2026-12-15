@@ -21,8 +21,9 @@ The design is `docs/QUESTS.md`. This page is how the code is put together and ho
 | `../../places/school/quest.ts` | `SchoolQuests`: Ms. Nora's hamster. The school is held (no lesson, no recess) from her arrival until the card: the chewed pencil trail (taps), out to the playground, three clue cards (a reading question, three big answers in the thumb zone; three clue sets taken in turn by `times.hamster`), the carrot, back to the classroom's cage. Its own `PlayCamera`; the school's `questCam`/`questLight`/`questKit()`/`questRelease()` hooks. |
 | `scrub.ts` | the quest-only `scrub` station (Lilah's marker on the playroom's east wall, a vertical `WipeLayer`), `FRAME_SPOT` where the framed drawing hangs. |
 | `../../places/squishy_shop/quest.ts` | `ShopQuests`: Pippa's three wrapped presents for the surprise (the pattern for a quest step inside a place). |
-| `home.ts` | `HomeQuests`: the full home adapter (strip, "!", bubbles, arrow and edge pointer, carrying, finds, stations, give, act button, the jokes, reward card, keepsake flight). |
-| `ui.ts`, `quests.css` | the DOM layer: strip, "!", speech bubble, edge pointer, reward card. Only the card takes touches. |
+| `home.ts` | `HomeQuests`: the full home adapter (strip, "!", bubbles, arrow and edge pointer, carrying, finds, stations, give, the quest's action-button offer, the jokes, reward card, keepsake flight; it steers Baxter the guide). |
+| `guide.ts` | `BaxterGuide` and `PawTrail`: Baxter leads her to the quest's next thing, the paw prints, his badge ("!", a place's picture at the door, "Zzz"). API and rules in docs/INTERACTION.md. |
+| `ui.ts`, `quests.css` | the DOM layer: strip, "!", speech bubble, edge pointer (a small Baxter face with an arrow that turns; places can reuse it), reward card, Baxter's badge. Only the card takes touches (and, at home, a tap on the strip calls Baxter). |
 | `shelf.ts` | the keepsakes on the white cubby shelf in her room (tap: wobble and squeak). |
 | `props.ts` | loads `models/quest_props.glb` if the build has it, else code stand-ins with the same names and sizes (`PROP_SIZE`). |
 
@@ -87,7 +88,12 @@ interface QuestScene {
 
 - Home: `HomeScene` builds `HomeQuests` in `load()`, `quests.attach()` in `enter()`, `quests.detach()` in
   `exit()`, calls `quest.update(dt)` every frame, gives it taps first (`quest.tap(x, y)`), and asks it for the
-  quest button (`questButton()`, id `quest`) and a station's quest label / variant (`stationQuest(id)`).
+  quest's offer for the ONE action button (`questAction()`: an `ActionCandidate` at tier 0, id `quest`;
+  docs/INTERACTION.md) and a station's quest label / variant (`stationQuest(id)`). The offer is the step's
+  button (`act`, the shoe's "Throw away" at the bin, the frame, the alarm) or "Talk" next to a giver with
+  the "!". `questButton()` / `pressButton()` remain for the tests. It also returns the gold shimmer's spots
+  (`shimmerTargets()`) and steers the guide (`steerGuide()`, every frame: the giver with the "!", the step's
+  target, the garage door with the place's picture for a step in town, his bed when nothing is left today).
 - Town and places: `main.ts` attaches `questSceneFor(scene)` when a scene other than the home is entered and
   detaches it on exit. Unregistered scenes get `QuietScene` (runs nothing: the quest waits, unchanged).
   A later builder: `registerQuestScene('<place id>', (scene) => new MyQuests(scene))`, implement `runStep`
@@ -96,8 +102,9 @@ interface QuestScene {
   bubbles so they look the same everywhere.
 
 Steps away from home: `where: '<place id>'` on a step. At home the strip says "Drive to the <place title>"
-(from `PLACE_TITLES`) and the guide points at the garage door; in town the same strip shows and the where-to
-guide is set to the place; inside the place its own adapter shows the step's strip and calls
+(from `PLACE_TITLES`) and the guide points at the garage door (Baxter sits there with the place's picture);
+in town the same strip shows and the where-to guide is set to the place (parked at it, the strip says
+"Go in!" when the town's adapter overrides `AwayQuests.parkedAt()`); inside the place its own adapter shows the step's strip and calls
 `quests.stepDone`. After it, the strip says "Go home". A reload anywhere opens the home at the same step.
 
 The cast (`cast` on a quest, plus its giver) comes over mid-day: when a quest that needs Djadju and Babcia is
@@ -119,8 +126,10 @@ adapter's own `button.q-leave`.
 
 - The strip sits right under the top band (`--play-top`), text 22 px, no touches; it hides during a
   station close-up (the station's task label in the top band shows the quest's words instead).
-- At most two thumb buttons: the quest button (`act` steps) takes the main place and the other action moves
-  to the second; nothing of the quest is a `button` element (the "!" and finds are hit-tested in `tap()`).
+- ONE action button (docs/INTERACTION.md): the quest's offer is tier 0 and wins over everything but the
+  tutorial; nothing of the quest is a `button` element (the "!" and finds are hit-tested in `tap()`).
+- The shoe's bin waits for the button "Throw away" (it used to drop on walking up, which put "Play fetch",
+  0.7 m away, under her thumb).
 - Every tap target is at least 64 px (`box()`), inside the play rect; the "!" is kept inside it.
 - No quest on: the only change in play is the "!" over the giver.
 

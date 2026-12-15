@@ -923,6 +923,14 @@ async function shoe(g, opts = {}) {
   check(`${g.tag} shoe 2: the bin stands in the yard`, !!h.shoe.bin, JSON.stringify(h.shoe.bin));
   if (opts.pics) await g.shot('yard-bin');
   await g.walkTo(9.0, -0.8, 0.5);
+  // the bin waits for the ONE big button "Throw away" (no drop on walking up); next to Baxter's fetch spot (0.7 m
+  // away) the quest's button wins: "Play fetch" does not show (the father's accident: the shoe turned into fetch)
+  await g.tick(0.6);
+  const ab = await g.page.evaluate(() => __lt.action());
+  check(`${g.tag} shoe 2: by the bin the one button is "Throw away" (the quest beats Play fetch next to it), the shoe still in her arms`,
+    ab.id === 'quest' && /throw away/i.test(ab.label ?? '') && (await g.h()).carry === 'shoe_stinky', JSON.stringify(ab));
+  if (opts.pics) await g.shot('bin-throw-away-button');
+  await g.pressButton('quest', 'shoe 2 Throw away');
   let open = false;
   for (let t = 0; t < 4; t += 0.2) { await g.tick(0.2); const hh = await g.h(); if (hh.shoe.bin?.lid != null && hh.shoe.bin.lid < -0.6) { if (!open && opts.pics) await g.shot('bin-lid-open'); open = true; } if (hh.shoe.flies) break; }
   await g.tick(0.6);

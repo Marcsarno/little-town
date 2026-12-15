@@ -2951,6 +2951,20 @@
    },
    "props": {
     "R": "racket"
+   },
+   "pivot": {
+    "L": [
+     [
+      0.0,
+      1.15
+     ]
+    ],
+    "R": [
+     [
+      0.0,
+      1.15
+     ]
+    ]
    }
   },
   "tennis_backhand": {
@@ -2965,6 +2979,20 @@
    },
    "props": {
     "R": "racket"
+   },
+   "pivot": {
+    "L": [
+     [
+      0.0,
+      1.15
+     ]
+    ],
+    "R": [
+     [
+      0.0,
+      1.15
+     ]
+    ]
    }
   },
   "tennis_serve": {
@@ -3622,9 +3650,9 @@
     ]
    },
    "reach": [
-    -0.011,
-    0.251,
-    0.686
+    -0.036,
+    0.159,
+    0.743
    ]
   },
   "block_body": {
@@ -3858,6 +3886,142 @@
    "note": "a dog lying or sitting about 0.4 m in front",
    "mat": true
   },
+  "brush_teeth": {
+   "loop": true,
+   "length": 1.6,
+   "events": {},
+   "ik": {
+    "R": "chest"
+   },
+   "props": {
+    "R": "toothbrush"
+   },
+   "note": "toothbrush in socket_hand_R, see `hold`: its handle-to-bristles axis and the way the bristles face, in the socket's own axes; the bristles are `reach` metres along the axis from the socket (Arianna)",
+   "hold": {
+    "socket": "socket_hand_R",
+    "axis": [
+     -0.8286,
+     0.2221,
+     0.5138
+    ],
+    "face": [
+     0.127,
+     0.9686,
+     -0.2138
+    ],
+    "reach": 0.15,
+    "to_head": [
+     -0.0,
+     0.076,
+     0.176
+    ],
+    "measured": 0.15
+   },
+   "chinUp": false
+  },
+  "brush_teeth_done": {
+   "loop": false,
+   "length": 1.4,
+   "events": {
+    "smile": 0.5
+   },
+   "ik": {
+    "R": "chest"
+   },
+   "props": {
+    "R": "toothbrush"
+   },
+   "note": "the finish of brush_teeth: brush out and held up, chin up to the mirror, happy squint at `smile`",
+   "chinUp": false
+  },
+  "wash_hands": {
+   "loop": true,
+   "length": 2.0,
+   "events": {},
+   "ik": {
+    "R": "chest",
+    "L": "chest"
+   },
+   "note": "`hands`: where her hands meet (her right, forward, up from the point between her feet, Arianna): put that over the basin",
+   "hands": [
+    0.0,
+    0.275,
+    0.675
+   ]
+  },
+  "wash_hands_done": {
+   "loop": false,
+   "length": 1.2,
+   "events": {
+    "shake": 0.33,
+    "shake2": 0.6
+   },
+   "ik": {
+    "R": "chest",
+    "L": "chest"
+   },
+   "note": "the finish of wash_hands: two flicks shake the water off (at `shake` and `shake2`), then she stands"
+  },
+  "hold_nose": {
+   "loop": true,
+   "length": 1.6,
+   "events": {},
+   "ik": {
+    "R": "chest"
+   },
+   "note": "the right hand over her nose and mouth, the left hand fans; fitted on Arianna (other bodies: the hand lands near the face, not on the nose)",
+   "chinUp": false
+  },
+  "fan_air": {
+   "loop": true,
+   "length": 1.2,
+   "events": {}
+  },
+  "laugh": {
+   "loop": true,
+   "length": 1.6,
+   "events": {},
+   "ik": {
+    "R": "chest",
+    "L": "chest"
+   }
+  },
+  "sneak": {
+   "loop": true,
+   "length": 1.2,
+   "events": {},
+   "note": "a tiptoe walk in place: move her at `speed` m/s (Arianna's legs) while it plays",
+   "speed": 0.333
+  },
+  "whisper": {
+   "loop": true,
+   "length": 2.4,
+   "events": {},
+   "ik": {
+    "R": "chest"
+   },
+   "note": "leans to her right with the right hand cupped beside her mouth: stand the listener at her right front",
+   "chinUp": false
+  },
+  "sleep_sit": {
+   "loop": true,
+   "length": 4.0,
+   "events": {},
+   "seat": 0.244
+  },
+  "carry_far": {
+   "loop": true,
+   "length": 0.7333,
+   "events": {},
+   "ik": {
+    "R": "chest",
+    "L": "chest"
+   },
+   "props": {
+    "R": "box"
+   },
+   "speed": 1.001
+  },
   "throw": {
    "loop": false,
    "length": 1.3,
@@ -3866,6 +4030,14 @@
    },
    "props": {
     "R": "ball"
+   },
+   "pivot": {
+    "R": [
+     [
+      0.0,
+      1.3
+     ]
+    ]
    }
   },
   "catch": {

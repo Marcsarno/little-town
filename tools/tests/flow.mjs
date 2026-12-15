@@ -233,7 +233,7 @@ const placeBtn = (id) => page.evaluate((id) => __town.boxes().places.find((p) =>
 /** The real where-to sheet and the road to a place; stops at the ring ("Go in" or, in the park, on foot). */
 async function arrive(id, { shotTag = id } = {}) {
   const wb = await page.evaluate(() => __town.boxes().where);
-  await reach(`where-to button (${id})`, [{ name: 'where-to', ...wb }], { button: true, el: '.pl-town' });
+  await reachTop(`where-to pin (${id})`, wb, '.pl-town-wherebtn');   // in the top band on the right (out of the joystick's half)
   await tapBox(wb);
   await tick(0.3);
   const sheet = await page.evaluate(() => __town.boxes());
@@ -247,6 +247,21 @@ async function arrive(id, { shotTag = id } = {}) {
   const s = await st();
   await shot('arrived-' + shotTag);
   return { r, s, guide };
+}
+/**
+ * Parked at the park she waits in the car with ONE big "Get out" button (she no longer gets out by herself): the
+ * check, then the real tap on it; resolves to the state once she is on foot.
+ */
+async function getOut(label) {
+  const s0 = await st();
+  const gb = await page.evaluate(() => __town.boxes().action);
+  check(`${label}: parked at the park she waits in the car with one big "Get out" button`, s0.mode === 'out' && s0.action === 'getout' && !!s0.girl?.inCar && !!gb, `mode ${s0.mode}, action ${s0.action}, in car ${s0.girl?.inCar}`);
+  if (gb) {
+    await reach(`${label} "Get out"`, [{ name: 'Get out', ...gb }], { button: true, el: '.pl-town' });
+    await touchBox(gb);
+  }
+  await tick(2.5);
+  return st();
 }
 /** arrive() + the real tap on "Go in" and the wait for the place to be open (hook = the place's window object). */
 async function goIn(id, hook, dbl = false) {
@@ -400,8 +415,11 @@ try {
     check('(a) home -> "Drive out" by a real tap -> pick the jeep by a real tap -> town (data-place town, jeep, driving)',
       r.w.at === 'town' && r.w.from === 'home' && r.w.door === 'garage_door' && (await dataPlace()) === 'town' && r.picker.picker === true && r.t.car?.id === 'jeep' && r.t.mode === 'drive',
       `now ${JSON.stringify(r.w)}, picker ${r.picker.picker}, car ${r.t.car?.id}, mode ${r.t.mode}, button was ${JSON.stringify(r.out.action ?? null)}`);
+    // the pin is in the top band on the right and the horn on the right edge above the half-way line (the town
+    // moved them out of the joystick's half of the screen): each reachable where it is now
     const horn = await page.evaluate(() => __town.boxes());
-    await reach('(a) town driving', [{ name: 'where-to', ...horn.where }, { name: 'horn', ...horn.horn }], { button: true, el: '.pl-town' });
+    await reachTop('(a) town driving, the "where to?" pin', horn.where, '.pl-town-wherebtn');
+    await reach('(a) town driving', [{ name: 'horn', ...horn.horn }], { el: '.pl-town-horn' });
     await shot('town-after-jeep');
     await everywhere('(a) town, driving', 'town');
     probeAt.town = await probe(page);
@@ -819,6 +837,7 @@ try {
     const n0 = (await placeLeft()).length;
     const pend0 = (await page.evaluate(() => __town.parkGone())).pending;
     const a = await arrive('park');
+    a.s = await getOut('(i)');
     const lay = await layout(page);
     const pk = () => page.evaluate(() => __town.park());
     const until = async (f, s = 8, step = 0.1) => { let p = await pk(); for (let t = 0; t < s && !(p && f(p)); t += step) { await tick(step); p = await pk(); } return p; };
@@ -832,7 +851,7 @@ try {
       await touchTap(b.x + b.w / 2, b.y + b.h / 2);
       return { ok: r.ok, note: r.problems.join('; ') };
     };
-    check('(i) where-to sheet pick + drove to the park: she hops out and is on foot (no "Go in" in the park)', a.guide === 'park' && a.s.mode === 'foot', `guide ${a.guide}, mode ${a.s.mode}, action ${a.s.action}`);
+    check('(i) where-to sheet pick + drove to the park; one real tap on "Get out" and she is on foot (no "Go in" in the park)', a.guide === 'park' && a.s.mode === 'foot' && !a.s.girl?.inCar, `guide ${a.guide}, mode ${a.s.mode}, action ${a.s.action}`);
     // the friends load once she is out
     let p = null;
     const tLoad = Date.now();
@@ -896,15 +915,15 @@ try {
     const pend1 = (await page.evaluate(() => __town.parkGone())).pending;
     check('(i) the first two things gave one star each (waiting to be counted: +2 net of road pickups)', p.starsThisVisit === 2 && pend1 - pend0 >= 2, `pending ${pend0} -> ${pend1}`);
     await everywhere('(i) in the park after two things', 'town');
-    // the "Car" button: she walks back and drives again, the park is put away
+    // the "Get in" pill (top band, top right): she walks back and drives again, the park is put away
     const car = await page.evaluate(() => __town.boxes().action);
-    await reach('(i) park "Car"', [{ name: 'Car', ...car }], { button: true, el: '.pl-town' });
+    await reachTop('(i) park "Get in"', car, '.pl-town');
     await touchBox(car);
     const dr = await tickUntil(async () => ({ ok: (await st()).mode === 'drive' }), 10, 0.2);
     await tick(0.5);
     const gone = await page.evaluate(() => ({ g: __town.parkGone(), park: __town.park() }));
     await shot('park-car-again');
-    check('(i) "Car": she hops in and drives again, the park people and props are freed', dr.ok && gone.park === null && !!gone.g.freed, `mode ${(await st()).mode}, ${JSON.stringify(gone.g)}`);
+    check('(i) "Get in": she hops in and drives again, the park people and props are freed', dr.ok && gone.park === null && !!gone.g.freed, `mode ${(await st()).mode}, ${JSON.stringify(gone.g)}`);
     await everywhere('(i) driving again after the park', 'town');
     check('(i) the park never left the town: no leave() was called', (await placeLeft()).length === n0, `${(await placeLeft()).length - n0} leaves`);
     probeAt.town = await probe(page);
@@ -973,6 +992,7 @@ try {
     await everywhere('(j) after the presents', 'town');
     // the tree: into the park by the real where-to, on foot, the Lights game
     const a = await arrive('park', { shotTag: 'park-tree' });
+    a.s = await getOut('(j)');
     let p = null;
     for (let i = 0; i < 80; i++) { p = await pk(); if (p && p.loaded.length === 3 && p.ready.props) break; await page.waitForTimeout(100); await tick(0.1); }
     x = await xm();
@@ -1014,6 +1034,7 @@ try {
     await page.evaluate(() => __town.teleport(0, 0, 0));   // she drives away from the ring first (it re-arms when she is out of it)
     await tick(1);
     const a2 = await arrive('park', { shotTag: 'park-again' });
+    a2.s = await getOut('(j) back in the park');
     p = null;
     for (let i = 0; i < 80; i++) { p = await pk(); if (p && p.loaded.length === 3 && p.ready.props) break; await page.waitForTimeout(100); await tick(0.1); }
     await page.evaluate(([a, b]) => __town.parkPut(a, b, Math.PI), [stand.x, stand.z]);

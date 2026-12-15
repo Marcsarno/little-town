@@ -498,7 +498,7 @@ export class HomeScene implements GameScene {
       for (const st of this.stations.list) {
         const want = this.quest?.stationQuest(st.id);
         if (save.stationsToday.includes(st.id) && !want) continue;
-        if (runId === st.id) continue;
+        if (runId) continue;   // a close-up is on: no sparkles in it (the sink's other station sat in the picture)
         const id = `st:${st.id}`;
         on.add(id);
         const f = st.focus;
