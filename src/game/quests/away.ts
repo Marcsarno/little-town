@@ -209,6 +209,7 @@ export abstract class AwayQuests extends QuietScene {
       say: this.ui.say.hidden ? null : { who: this.ui.sayWho, text: this.ui.sayText, quip: this.ui.sayQuip, box: this.ui.sayBox() },
       talking: !!this.talking,
       card: this.ui.cardOpen ? this.boxOf(this.ui.card) : null,
+      cardText: this.ui.cardOpen ? this.ui.card.textContent?.replace(/\s+/g, ' ').trim() ?? '' : null,
       said: this.said.slice(-12),
     };
   }

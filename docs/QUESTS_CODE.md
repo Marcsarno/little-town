@@ -10,7 +10,12 @@ The design is `docs/QUESTS.md`. This page is how the code is put together and ho
 | `defs.ts` | the ten quests (giver, stars, bubbles, keepsake, steps). A quest with `steps: []` is not built and is skipped. `KEEPSAKE_SLOT` (cubby per keepsake), `REPLAY` (1 star, 2 bubbles). |
 | `types.ts` | `QuestDef`, `StepDef`, `Ref`, and the scene adapter interface `QuestScene`. |
 | `manager.ts` | `quests` (one instance): the save slice, what is offered, runs the active quest's steps through the attached adapter, pays the reward. |
-| `adapters.ts` | `registerQuestScene(where, factory)`, `QuietScene` (no-op adapter), `TownQuests` (registered for `town`: the strip, and `wayTo(place)` sets the town's where-to guide). |
+| `adapters.ts` | `registerQuestScene(where, factory)`, `QuietScene` (no-op adapter). |
+| `away.ts` | `AwayQuests`: the common adapter for scenes outside the house (strip, a tappable "!", lines tapped on through a see-through catcher over the play rect, quips, the reward card, game-time `wait/until/anim`). The town, the shoe store and the tennis club extend it. |
+| `wash.ts` | the quest-only `wash` station (the shoe quest's "Wash your hands": soap, rub, rinse) on the bathroom sink, at the teeth station's spot. |
+| `../../places/town/quest.ts` | `TownQuests`: the where-to guide for away steps, Kayla's duck parade (Honk, the line of ducks, crossing waits, the wandering duckling, the splash) and Coach Theo's six balls (road pickups, the pond ball, Harper's high five). Talks to the town through its `quest*` hooks (`questKit`, `questTarget`, `questHold`, `questCap`, `questNoRings`, `questLook`/`questLookSoft`, `questAction`, `questHorn`, `questTick`). |
+| `../../places/shoe_store/quest.ts` | `ShoeQuests`: the clerk, the box that opens only for the shoe quest. |
+| `../../places/tennis/quest.ts` | `TennisQuests`: Coach Theo's "!" (the club is held: no lesson), "Back to town", the basket drill (six swipes, each ball flies into `ball_basket`), then the lesson. |
 | `scrub.ts` | the quest-only `scrub` station (Lilah's marker on the playroom's east wall, a vertical `WipeLayer`), `FRAME_SPOT` where the framed drawing hangs. |
 | `../../places/squishy_shop/quest.ts` | `ShopQuests`: Pippa's three wrapped presents for the surprise (the pattern for a quest step inside a place). |
 | `home.ts` | `HomeQuests`: the full home adapter (strip, "!", bubbles, arrow and edge pointer, carrying, finds, stations, give, act button, the jokes, reward card, keepsake flight). |
@@ -23,8 +28,15 @@ An old save without it gets a fresh slice; nothing else changes. Bubbles are `sa
 
 ## How a quest runs
 
-1. No quest on: `quests.offered()` is the first built quest not done (all done: one replay a day, seeded by
-   the day). The adapter puts the "!" over the giver; a tap (on the "!" or the giver) walks her over and starts it.
+1. No quest on: `quests.offered()` is the first built quest not done, in the order of `defs.ts` (all done: one
+   replay a day, seeded by the day). The adapter puts the "!" over the giver; a tap (on the "!" or the giver)
+   walks her over and starts it. A giver who waits out of the house (`giverAt`: Kayla in `town`, Coach Theo at
+   `tennis`) gets a strip in every other scene instead (`call`, e.g. "Kayla wants you by the park") and the way
+   there (`wayTo`); the "!" shows when she gets there. One quest at a time.
+
+   The order (built quests): **shoe** (Babcia, a new save starts here), cookies, socks, snore, art, **ducks**
+   (Kayla, town), **balls** (Coach Theo, the tennis club), surprise. `gi` and `hamster` sit between balls and
+   surprise in `defs.ts` with `steps: []` (skipped until built).
 2. `begin` saves `active`, the intro is said (one tap per line).
 3. Each step: the manager sets the strip and calls `adapter.runStep(def, i)`. The adapter calls
    `quests.stepDone(id, i)` as soon as the job is done (saved: a reload starts at the next step), then plays
@@ -91,6 +103,14 @@ their spots (`Family.arrive`), and Arianna says one line. Quest steps wait while
 
 Quest-only stations: `StationSystem.addQuest(activity, entry)`; they show only while their step is on
 (`questOn`) and give no star or job (confetti only).
+
+Out of the house, `AwayQuests` makes the "!" a real button (a tap on it starts the quest), puts a see-through
+catcher over the play rect while a line waits (one tap anywhere goes on, and never steers the car or swings a
+racket), and keeps the strip under the top band. The town holds the car while a line shows (`questHold`) and
+frames the car and who talks (`questLook`; `questLookSoft` also while the car is merely slow near a giver or
+the waiting ducks). While the quest's arrows lead (nothing picked in "where to?") a parking ring catches her
+only if she stops in it. Places hide the home's context button, so the tennis club's "Back to town" is the
+adapter's own `button.q-leave`.
 
 ## Rules the adapter keeps (docs/PORTRAIT.md)
 

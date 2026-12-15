@@ -121,6 +121,9 @@ def main():
             sp = round(clips.gait_speed(g, clips.WALK), 3)
         elif sp == "run":
             sp = round(clips.gait_speed(g, clips.RUN), 3)
+        elif isinstance(sp, dict):
+            # a gait of its own (tag_run's jog): the speed its planted foot stands still at
+            sp = round(clips.gait_speed(g, sp), 3)
         if sp is not None:
             entry["speed"] = sp
         if c.get("chin") is False:

@@ -108,7 +108,7 @@ const BIN = { x: 9.75, z: -0.8, yaw: 0 };   // the open patch just inside the ya
 const BIN_STAND = { x: 9.0, z: -0.8 };
 const BIN_REACH = 0.75;
 /** At the end Baxter hides under the coffee table, only his tail showing (toward the camera). */
-const UNDER_TABLE = { x: -0.85, z: -3.25, yaw: Math.PI };
+const UNDER_TABLE = { x: -0.2, z: 2.5, yaw: Math.PI };   // the little round table south of Babcia (in view while she gives the shoes): nose under it, tail out the south side
 /** Who says what when the stink goes by (once each, when she passes within this many metres). */
 const STINK_NEAR = 2.6;
 const COFFEE_TABLE = { present: [-1.2, 0.395, -3.28] as [number, number, number], cake: [-0.45, 0.395, -3.3] as [number, number, number] };

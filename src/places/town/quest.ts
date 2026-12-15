@@ -215,7 +215,7 @@ export class TownQuests extends AwayQuests {
           o.add(body, head);
         }
         o.name = `quest_duck_${i}`;
-        o.scale.setScalar(i === 3 ? 1.25 : 1.6);   // three ducks and a duckling
+        o.scale.setScalar(i === 3 ? 0.75 : 1.0);   // three ducks and a duckling
         o.traverse((n) => { if ((n as THREE.Mesh).isMesh) n.castShadow = true; });
         const p = at[i] ?? at[0];
         o.position.set(p.x, 0, p.z);
@@ -279,6 +279,8 @@ export class TownQuests extends AwayQuests {
       void this.loadDucks(DUCK_HOME);
       this.target = () => KAYLA_CAR;
     }
+    // the strip keeps saying who wants her until she taps the "!"
+    if (def.call) this.strip(def.call, def.callIcon ?? '❗');
     return true;
   }
 
@@ -416,7 +418,7 @@ export class TownQuests extends AwayQuests {
       d.mode = 'swim';
       d.to = null;
       audio.splash(0.22, 0.5);
-      for (const c of [0xbfe9ff, 0xffffff, 0x7cc8ff]) this.kit.fx.burst(to.clone().setY(POND.y + 0.1), c, 10);
+      for (const c of [0xbfe9ff, 0xffffff, 0x7cc8ff, 0xffffff]) this.kit.fx.burst(to.clone().setY(POND.y + 0.15), c, 22);
       this.log.push(`splash_${d.i}`);
       await this.wait(0.35);
       if (!this.live) return;
@@ -747,7 +749,23 @@ export class TownQuests extends AwayQuests {
     // the strip may say "Wait for the ducks" for a moment
     if (this.stripOver && this.stripKey) this.ui.setStrip(this.stripOver.text, this.stripOver.icon);
     this.placeDoorBang();
+    // a giver waiting by the road: while the car is slow near her the camera frames them both
+    let soft: P | null = null;
+    if (this.kayla && (this.offeredBy === 'kayla' || this.at('ducks', 0)) && this.carDist(this.kayla.object.position) < GIVER_SEE) soft = { x: this.kayla.object.position.x, z: this.kayla.object.position.z };
+    else if (this.harper && this.harperBall && this.at('balls', 0) && this.carDist(this.harper.object.position) < GIVER_SEE) soft = { x: this.harper.object.position.x, z: this.harper.object.position.z };
+    else if (this.at('ducks', 1) && this.called && (this.waitT > 0 || this.wanderOn)) {
+      // the parade waits at a crossing (the line behind the car) or the duckling went to a window: show them
+      const d = this.wanderOn ? this.ducks[3] : this.ducks[this.ducks.length - 1];
+      if (d && this.carDist(d.o.position) < 16) soft = { x: d.o.position.x, z: d.o.position.z };
+    }
+    if (!this.town.questHold) {
+      if (soft) { this.town.questLook = soft; this.softLook = true; }
+      else if (this.softLook) { this.town.questLook = null; this.softLook = false; }
+    }
+    this.town.questLookSoft = !!soft;
   }
+
+  private softLook = false;
 
   protected updateUi(dt: number) {
     super.updateUi(dt);
@@ -762,7 +780,9 @@ export class TownQuests extends AwayQuests {
     if (at && !this.hidden() && !this.ui.cardOpen) {
       const s = this.kit.project(at.door[0], 3.6, at.door[1]);
       const st = this.stage, play = st.playRect();
-      if (s && s.x > 30 && s.x < st.width - 30 && s.y > this.ui.stripBottom() + 60 && s.y < play.y + play.h) pos = s;
+      // a door up behind the strip (it usually is, seen from the road): the "!" just under the strip, over the door
+      const top = this.ui.stripBottom() + 66;
+      if (s && s.x > -60 && s.x < st.width + 60 && s.y > -120 && s.y < play.y + play.h) pos = { x: Math.max(44, Math.min(st.width - 44, s.x)), y: Math.max(top, s.y) };
     }
     this.doorBang.hidden = !pos;
     if (pos) this.doorBang.style.transform = `translate(${pos.x.toFixed(1)}px, ${pos.y.toFixed(1)}px)`;
@@ -820,6 +840,7 @@ export class TownQuests extends AwayQuests {
     t.questCap = null;
     t.questNoRings = false;
     t.questLook = null;
+    t.questLookSoft = false;
     if (this.kit.ui.actionId?.startsWith('q:')) { this.kit.ui.setAction(null); this.kit.ui.hideHorn(false); }
     for (const a of [this.kayla, this.harper]) a?.object.removeFromParent();
     for (const d of this.ducks) d.o.removeFromParent();

@@ -110,7 +110,8 @@ export class ShoeStoreScene implements GameScene {
     if (asset) {
       this.room = cloneModel(asset);
       this.usingModel = true;
-      for (const n of ['cut_south', 'cut_south_frame']) { const o = this.room.getObjectByName(n); if (o) o.visible = false; }
+      for (const n of ['cut_south', 'cut_south_frame', 'stub_south', 'door_leaf']) {   // the camera looks in from the south: the door would hide her at the table
+        const o = this.room.getObjectByName(n); if (o) o.visible = false; }
       this.room.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.receiveShadow = true; o.castShadow = true; } });
     } else {
       modelStatus.shoe_store = 'placeholder';
@@ -499,6 +500,7 @@ export class ShoeStoreScene implements GameScene {
       pts.push(S('pick_spot', 0).setZ(2.15), S('pick_spot', HER_H + 0.1));
       pts.push(S('try_spot', HER_H + 0.25), S('try_spot', 0).setX(-1.75));
       pts.push(S('show_spot', 1.05), S('show_spot', 0).setX(0.75));
+      pts.push(S('clerk_spot', CLERK_H + 0.15), S('clerk_spot', 0).setZ(-2.2));   // the clerk behind the counter, in view
     } else {
       pts.push(S('counter_top', 1.1), S('counter_spot', 0).setZ(-1.0), S('counter_spot', HER_H + 0.2), S('clerk_spot', CLERK_H + 0.15), S('counter_top', 0).setX(1.2), new THREE.Vector3(3.3, 0.9, -2.3));
     }

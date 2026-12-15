@@ -8,6 +8,7 @@
   top: calc(var(--play-top) + 2px);
   transform: translateX(-50%);
   z-index: 3;
+  width: max-content;   /* (left 50%: without this a wrapping strip would shrink to half the column) */
   max-width: calc(100% - 20px);
   box-sizing: border-box;
   display: flex;
@@ -24,7 +25,10 @@
   pointer-events: none;
 }
 .q-strip[hidden] { display: none; }
-.q-strip .emo { font-size: 26px; }
+.q-strip .emo { font-size: 26px; flex: none; }
+/* a long step with a counter ("Hit them back in the basket 3/6"): the words wrap to two lines, the counter stays in */
+.q-strip span { min-width: 0; white-space: normal; text-align: center; }
+.q-strip .count { flex: none; }
 .q-strip .count { margin-left: 4px; padding: 1px 9px; border-radius: 999px; background: #ff8fb1; color: #fff; font-size: 20px; }
 .q-strip.new { animation: q-strip-in 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes q-strip-in { from { transform: translateX(-50%) scale(0.5); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
@@ -187,3 +191,16 @@
 /* while a line waits for a tap: a see-through cover over the play rect takes the tap (not the car, not a swing) */
 .q-catch { position: absolute; z-index: 3; background: transparent; }
 .q-catch[hidden] { display: none; }
+
+/* the tennis club while a quest holds it (no lesson yet): the one thumb button, "Back to town" */
+.q-leave {
+  position: absolute; left: 0; right: 0; margin: 0 auto; z-index: 3;
+  bottom: calc(var(--safe-b, 0px) + 40px); width: 290px; height: 76px; padding: 0 28px;
+  border: none; border-radius: 38px; display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: linear-gradient(#7fd6e8, #46b3d0); color: #fff; font-family: inherit; font-size: 27px; font-weight: 800;
+  text-shadow: 0 2px 0 rgba(20, 90, 120, 0.45); box-shadow: 0 6px 0 #2c8aa6, 0 10px 18px rgba(30, 70, 90, 0.3);
+  white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.q-leave .emo { font-style: normal; font-size: 32px; }
+.q-leave:active { transform: translateY(3px); }
+.q-leave[hidden] { display: none; }

@@ -67,3 +67,19 @@ done by the model builder): `PLACE_TITLES.shoe_store = 'Shoe Store'` in `src/pla
 `src/places/town/look.ts`, and the place folder `src/places/shoe_store/` for the quest.
 
 - 2026-12-14: built; see the numbers in the model's `glb_stats.json`. Tree moved to (3.2, 1.8); sign is on the north wall.
+
+## In the game
+`src/places/shoe_store/` (`scene.ts`, `quest.ts`, `style.css`). Portrait rules: "Bye!" in the top band (back to the
+town), the camera fits the table, the try spot, the show stage and the clerk behind the counter into the play rect
+(50 degree pitch, 70 px kept under the band for the quest strip). `cut_south`, `cut_south_frame`, `stub_south` and
+`door_leaf` are hidden (the camera looks in from the south; the door would cover her at the table). The `clerk`
+model stands at `clerk_spot`. On the table: `shoes_clown`, `shoes_flippers`, `shoes_skates` on `pick_slot_0..2` and a
+closed `shoe_box` on `pick_slot_3` that wiggles now and then.
+
+- A tap on a silly pair (any order, again and again, no fail): she walks to `try_spot`, the pair flies to the show
+  stage and shows there big (on the stage, not on her feet), one gag (clown: honk honk and a wobble; flippers: a
+  flap-flap walk; skates: a slide with windmill arms), a one-line laugh from the clerk, the pair goes back.
+- The box: only while the shoe quest's "Pick shoes for Babcia" is on it opens on `shoes_new` ("Perfect for Babcia!"),
+  goes to `counter_top`, she walks to `counter_spot` and picks it up: the step is done (saved), the strip says
+  "Go home". With no quest the box only wiggles and the clerk says hello.
+- Test hook `window.__shoe_store`: `state()`, `boxes()` (pairs, box, pokes, "Bye!", her, the clerk), `fastForward(s)`.

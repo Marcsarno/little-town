@@ -1,6 +1,6 @@
 // The tennis club's quest adapter (quest 7, "Coach Theo's Runaway Balls", docs/QUESTS.md 3). While his quest is
 // the one on offer Coach Theo waits at the net with the "!" and no lesson starts (TennisScene.held): a tap on the
-// "!" and he tells her the balls rolled all over town; "Town" (the one thumb button) takes her back out. When she
+// "!" and he tells her the balls rolled all over town; "Back to town" (the one thumb button) takes her out. When she
 // comes back with all six, "Hit them back in the basket": six easy swipes, each ball flies over the net into his
 // basket whatever the swipe (the aim is helped all the way), a 0/6 count, a cheer each time. Then the reward
 // card, and the lesson starts as usual.
@@ -40,11 +40,22 @@ export class TennisQuests extends AwayQuests {
     this.kit = club.questKit();
     club.questTick = (dt) => this.update(dt);
     club.questSwipe = (sw) => this.swipe(sw);
-    this.kit.hud.on('questback', () => this.club.questBack());
+    // places hide the home's context button: the club gets its own while the quest holds it
+    const b = document.createElement('button');
+    b.className = 'q-leave';
+    b.hidden = true;
+    b.innerHTML = '<i class="emo">🚗</i><span>Back to town</span>';
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (!b.hidden) this.club.questBack(); });
+    this.stage.container.insertBefore(b, this.stage.container.querySelector('.hud'));
+    this.leaveBtn = b;
   }
 
+  private leaveBtn: HTMLButtonElement;
+
   protected canOffer(def: QuestDef) {
-    return def.giverAt === 'tennis' && this.club.held;
+    if (def.giverAt !== 'tennis' || !this.club.held) return false;
+    if (def.call) this.strip(def.call, def.callIcon ?? '❗');
+    return true;
   }
 
   strip(text: string | null, icon = '') {
@@ -161,9 +172,7 @@ export class TennisQuests extends AwayQuests {
     }
     if (this.basket) { const s = this.basket.scale.x, want = this.basketScale; this.basket.scale.setScalar(s + (want - s) * Math.min(1, dt * 6)); }
     // the one thumb button while the quest holds the lesson: back to town
-    const hud = this.kit.hud;
-    const showBack = this.club.held && !this.talking && !this.ui.cardOpen && !this.drill;
-    hud.setAction(showBack ? 'questback' : null, showBack ? { icon: '🚗', label: 'Town', kind: 'quest' } : undefined);
+    this.leaveBtn.hidden = !(this.club.held && !this.talking && !this.ui.cardOpen && !this.drill);
   }
 
   protected head(who: Who): { x: number; y: number } | null {
@@ -194,6 +203,7 @@ export class TennisQuests extends AwayQuests {
     return {
       ...this.baseDescribe(),
       held: this.club.held,
+      leave: this.boxOf(this.leaveBtn),
       drill: this.drill ? { hit: this.drill.hit, n: this.drill.n, swings: this.drill.swings } : null,
       flying: this.flying.length,
       pile: this.pile.length,
@@ -209,7 +219,7 @@ export class TennisQuests extends AwayQuests {
     const c = this.club;
     if (c.questTick) c.questTick = null;
     c.questSwipe = null;
-    if (this.kit.hud) this.kit.hud.setAction(null);
+    this.leaveBtn.remove();
   }
 }
 

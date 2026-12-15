@@ -30,7 +30,7 @@ export const wash: Activity = {
   ],
   steps(c: ActivityCtx) {
     const sp = c.part('soap'), tap = c.part('tap'), wat = c.part('tap_water'), sd = c.part('suds');
-    const hands = () => handPoint(c, 0.82, 0.24);
+    const hands = () => handPoint(c, 0.92, 0.42);   // over the basin (she is on the step stool)
     return [
       {
         gesture: { kind: 'tap' }, target: sp,

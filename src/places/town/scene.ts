@@ -124,6 +124,8 @@ export class TownScene implements GameScene {
   questNoRings = false;
   /** The camera looks between the car and this point while held (a giver by the road). */
   questLook: { x: number; z: number } | null = null;
+  /** questLook also while not held, as long as the car is slow (a giver waiting by the road). */
+  questLookSoft = false;
   /** The big button pressed with a quest id ('q:...'). */
   questAction: ((id: string) => void) | null = null;
   /** The horn was honked. */
@@ -683,7 +685,10 @@ export class TownScene implements GameScene {
           // catches her if she slows down in it)
           const target = this.ui.selected === r.place.id, other = this.ui.selected !== null && !target;
           const inRing = dist < RING_R * 0.85, slow = Math.abs(d.v) < 3;
-          if (r.armed && inRing && !this.questNoRings && (target || slow || (!other && dist < 1.0))) { this.arrive(r); break; }
+          // while a quest's arrows lead (nothing picked) a ring only catches her if she stops in it: driving past to a ball is not a visit
+          const questing = !!this.questTarget && this.ui.selected === null;
+          const wants = target || (questing ? Math.abs(d.v) < 0.8 : slow || (!other && dist < 1.0));
+          if (r.armed && inRing && !this.questNoRings && wants) { this.arrive(r); break; }
         }
         break;
       }
@@ -735,10 +740,10 @@ export class TownScene implements GameScene {
       const v = this.park?.view() ?? { x: p.x, z: p.z, zoom: 1 };
       this.cam.zoomWish = 1 + (v.zoom - 1) * this.cam.foot;
       this.cam.update(dt, v.x, v.z, 0, 0);
-    } else if (this.questLook && this.mode === 'drive' && this.questHold) {
-      // a quest line by the road: the car and who talks both in the picture
+    } else if (this.questLook && this.mode === 'drive' && (this.questHold || (this.questLookSoft && Math.abs(d.v) < 2.5))) {
+      // a quest line by the road: the car and who talks both in the picture (someone south of the car: the car higher up)
       this.cam.foot = Math.max(0, this.cam.foot - dt * 1.5);
-      this.cam.spotWish = 0.6;
+      this.cam.spotWish = this.questLook.z > d.z + 1 ? 0.45 : 0.6;
       this.cam.update(dt, (d.x + this.questLook.x) / 2, (d.z + this.questLook.z) / 2, 0, 0);
     } else if (this.atRing && this.mode !== 'drive') {
       // parked at a place: aim between the car and the door so the door (and its sign) stays in the play rect

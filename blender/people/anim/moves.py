@@ -1133,8 +1133,14 @@ def jump_rope(g, t):
     return p
 
 
+# Tag at recess is a jog round a small circle (2.3 m), not a sprint: the run's rhythm with shorter,
+# lower steps, made for 1.32 m/s on the 8-year-old's legs (the school moves the children at the
+# clip's own speed, and its camera has to keep up with them).
+TAG = dict(C.RUN, stance=0.34, S=0.34 * C.RUN["T"] * 1.329 / (2 * C.L_REF), lift=0.22, off=16.0, kick=20.0)
+
+
 def tag_run(g, t):
-    p = C._gait(g, t, C.RUN, lean=20, pump=1.3, bounce=0.035, base_drop=0.03, flight=True)
+    p = C._gait(g, t, TAG, lean=14, pump=1.1, bounce=0.03, base_drop=0.03, flight=True)
     ph = (t / C.RUN["T"]) % 1.0
     w = 2 * math.pi * ph
     p["head"] = (p["head"][0] + 10, p["head"][1] - 4, p["head"][2])
@@ -1219,7 +1225,7 @@ CLIPS = {
     "swing_sit": _c(2.0, swing_sit, True, ik=BOTH, seat=round(0.244 + SWING_SEAT_UP, 3)),
     "slide_sit": _c(1.2, slide_sit, True, seat=0.0, note="sitting on the slide's surface (the origin), legs out; tilt the actor with the slide"),
     "jump_rope": _c(0.6, jump_rope, True, ik=HIPS, events={"land": 0.45}),
-    "tag_run": _c(C.RUN["T"], tag_run, True, speed="run"),
+    "tag_run": _c(C.RUN["T"], tag_run, True, speed=TAG),
 }
 
 # a scratch pack for looking at the gaits of lib/clips.py without rebuilding a person (LT_GAIT_TEST=1)
