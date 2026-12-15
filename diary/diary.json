@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-15T13:12:46Z",
+ "updated": "2026-12-15T13:47:40Z",
  "streams": [
   {
    "id": "plan",
@@ -2370,6 +2370,42 @@
      "w": 1136,
      "h": 834,
      "caption": "The warm-up moves that stay in the class"
+    }
+   ]
+  },
+  {
+   "n": 76,
+   "at": "2026-12-15T13:47:40Z",
+   "stream": "engine",
+   "kind": "screenshot",
+   "title": "Three more quests: the stinky shoe, the duck parade, the runaway balls",
+   "text": [
+    "Eight of the ten quests now play from start to reward. A new game opens with The Shoe Situation: Babcia holds out the shoe Baxter ruined, Arianna carries it past a family going Pee-yoo, drops it in the yard bin where the flies cheer, washes her hands, and drives to the new shoe store. There she can try clown shoes, flippers and roller skates before opening the box with the right pair. In The Duck Parade she honks, and the park ducks follow her car to the pond, waiting at the crossing and losing one duckling on the way. In Coach Theo's Runaway Balls she finds six tennis balls around town, one traded by Harper for a high five, then swipes them back into the basket. The shoe store is open any time, quest or not. To polish later: the shoe store view leaves the bottom of the screen empty and the shoes on the table are small. Still to build: the stinky gi and the hamster."
+   ],
+   "images": [
+    {
+     "src": "img/076-three-more-quests-the-stinky-sho-1.jpg",
+     "w": 1800,
+     "h": 426,
+     "caption": "The Shoe Situation, at home and on the way"
+    },
+    {
+     "src": "img/076-three-more-quests-the-stinky-sho-2.jpg",
+     "w": 1800,
+     "h": 384,
+     "caption": "The shoe store: three silly pairs, the right pair, and home again"
+    },
+    {
+     "src": "img/076-three-more-quests-the-stinky-sho-3.jpg",
+     "w": 1800,
+     "h": 549,
+     "caption": "The Duck Parade"
+    },
+    {
+     "src": "img/076-three-more-quests-the-stinky-sho-4.jpg",
+     "w": 1800,
+     "h": 426,
+     "caption": "Coach Theo's Runaway Balls"
     }
    ]
   }
