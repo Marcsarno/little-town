@@ -1293,6 +1293,9 @@ async function runStationShots(g, label, shotsAt = {}, opts = {}) {
         await g.tapBox(t.boxes[0]);
         taps++;
         await g.tick(0.5);
+        // the end of a quest station (it has no free play): a picture while its close-up still shows the work
+        const a2 = (await g.st()).stations.active;
+        if (opts.pics && opts.last && !shot.has('last') && (!a2 || a2.phase !== 'steps')) { shot.add('last'); await g.shot(opts.last); }
       }
     }
     await g.tick(0.4);
@@ -1340,9 +1343,7 @@ async function gi(g, opts = {}) {
   await g.tick(0.5);
   if (await g.pressButton('station', 'gi clothesline')) {
     await g.tick(2.5);
-    await runStationShots(g, 'gi clothesline', { 1: ['line-first-peg', 0.6] }, { pics: opts.pics, minTaps: 3, done: 'line-three-pegs' });
-    // (a quest station has no free play at its end: the picture of the pegged gi is from the yard camera)
-    if (opts.pics) { await g.tick(1.0); await g.shot('line-three-pegs'); }
+    await runStationShots(g, 'gi clothesline', { 1: ['line-first-peg', 0.6] }, { pics: opts.pics, minTaps: 3, last: 'line-three-pegs' });
   }
   h = await g.h();
   check(`${g.tag} gi 2: three pegs down on the line, the gi hangs there`, h.gi.line?.pegs.every((p) => Math.abs(p) < 0.05) && h.gi.line.hung, JSON.stringify(h.gi.line));

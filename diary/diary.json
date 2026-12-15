@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-15T13:47:40Z",
+ "updated": "2026-12-15T15:03:31Z",
  "streams": [
   {
    "id": "plan",
@@ -2406,6 +2406,42 @@
      "w": 1800,
      "h": 426,
      "caption": "Coach Theo's Runaway Balls"
+    }
+   ]
+  },
+  {
+   "n": 77,
+   "at": "2026-12-15T15:03:31Z",
+   "stream": "engine",
+   "kind": "screenshot",
+   "title": "All ten quests: the stinky gi and Professor Nibbles",
+   "text": [
+    "The last two quests are in, so all ten now play from start to reward. In Stinky Gi Day, Mom hands over a gym bag with a fly buzzing round it. Arianna washes the gi in the washer in the yard, pegs it on the clothesline, and then has to catch Baxter, who has run off with the belt. He dodges three times, slower each time, then flops. At the gym the coach sniffs and says FRESH! before class starts. In Professor Nibbles Escapes, Ms. Nora's class hamster is out of his cage. Arianna follows a trail of chewed pencils to the playground, reads three short clues and picks the right place each time, finds him, feeds him a carrot and carries him home. A wrong answer only greys out that button and brings a hint. The bedroom shelf now holds all ten keepsakes. Also fixed: the hint bubble no longer flies in over the guide strip, and the car stays in view while the ducks cross. To polish later: Baxter can start the chase just off screen under the swing tree, and the wide view of the classroom is small. These pictures still show the old heads; the level-head fix arrives with the next animation update."
+   ],
+   "images": [
+    {
+     "src": "img/077-all-ten-quests-the-stinky-gi-and-1.jpg",
+     "w": 1800,
+     "h": 782,
+     "caption": "Stinky Gi Day: the bag, the washer, the clothesline, the chase"
+    },
+    {
+     "src": "img/077-all-ten-quests-the-stinky-gi-and-2.jpg",
+     "w": 1800,
+     "h": 782,
+     "caption": "Catching Baxter, FRESH! at the gym, the reward, and the full shelf"
+    },
+    {
+     "src": "img/077-all-ten-quests-the-stinky-gi-and-3.jpg",
+     "w": 1800,
+     "h": 782,
+     "caption": "Professor Nibbles Escapes: the pencil trail and the reading clues"
+    },
+    {
+     "src": "img/077-all-ten-quests-the-stinky-gi-and-4.jpg",
+     "w": 1800,
+     "h": 782,
+     "caption": "Found, fed, back in his cage, then the lesson starts"
     }
    ]
   }

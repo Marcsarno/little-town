@@ -519,6 +519,11 @@ function analyse(c, name, info, ref) {
       const sp = Math.hypot(drift[0], drift[1]) * FPS, want = info.speed * (clip.fit?.k ?? 1);
       if (Math.abs(sp - want) > 0.2 * want + 0.03) hit('slide', 0, sp * 100, `ground speed ${sp.toFixed(2)} m/s, the clip says ${want.toFixed(2)} (cm/s)`);
     }
+    if (verbose && info.speed !== undefined) {
+      // frame by frame: how low each shoe is (cm) and how far its stillest low point left the ground's own travel (cm)
+      const row = (S) => footPts[S].map((p, i) => `${(footLow[S][i + 1] * 100).toFixed(1)}${p ? '/' + (Math.hypot(p.dx - drift[0], p.dz - drift[1]) * 100).toFixed(1) : ''}`).join(' ');
+      console.log(`    ${c.model} ${name}: ground ${(Math.hypot(drift[0], drift[1]) * FPS).toFixed(3)} m/s; low/slide per frame  L ${row('L')}  |  R ${row('R')}`);
+    }
     for (const S of ['L', 'R']) {
       let run = 0, start = 0;
       footPts[S].forEach((p, i) => {
