@@ -1,0 +1,22 @@
+{
+ "about": "The gym's free-standing bag and the coach's foam noodle. Built by blender/places/dojo/props.py.",
+ "bag": {
+  "object": "dojo_bag",
+  "column": "dojo_bag_column",
+  "radius": 0.15,
+  "base_radius": 0.3,
+  "pivot": 0.22,
+  "height": 1.47,
+  "rings": {
+   "high": 0.68,
+   "low": 0.46
+  }
+ },
+ "noodle": {
+  "object": "noodle",
+  "length": 1.1,
+  "radius": 0.034,
+  "grip": 0.16,
+  "note": "origin at the grip, length along +Y; in the file it stands beside the bag: zero its position"
+ }
+}

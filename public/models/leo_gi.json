@@ -7,13 +7,13 @@
   },
   "walk": {
    "loop": true,
-   "length": 0.9,
-   "speed": 0.48
+   "length": 0.5333,
+   "speed": 1.059
   },
   "run": {
    "loop": true,
-   "length": 0.5667,
-   "speed": 1.489
+   "length": 0.4,
+   "speed": 2.542
   },
   "cheer": {
    "loop": false,

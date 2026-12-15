@@ -54,6 +54,17 @@ export interface PackClipInfo {
   end_yaw?: number;
   /** Ground speed (m/s, Arianna) a travelling loop is made for (carry, tag_run, tennis_shuffle). */
   speed?: number;
+  /** Parts on the floor for the given spans of seconds ('L' / 'R' feet, 'handL' / 'handR'): the audit holds them to it. */
+  plant?: Record<string, [number, number][]>;
+  /** Planted feet that turn on the spot or rise on their toes in those spans (one point of the foot stays put). */
+  pivot?: Record<string, [number, number][]>;
+  /**
+   * Strikes: the bone that lands and the point on it (metres from the bone's head, glTF axes, Arianna at rest);
+   * `at` names the event it lands at (default `contact`).
+   */
+  strike?: { bone: string; point: [number, number, number]; at?: string };
+  /** Where that point is at the event, on Arianna: metres to her right, forward and up from the spot she stands on. */
+  reach?: [number, number, number];
   note?: string;
 }
 
@@ -68,6 +79,11 @@ export interface PackFit {
   endYaw: number;
   seat?: number;
   speed?: number;
+  /**
+   * Strikes: where the fist or foot is when it lands, in this person's frame (three.js: x left, y up from the
+   * floor they stand on, z forward), metres: put the bag's surface there. Measured on this person's own fitted clip.
+   */
+  reach: THREE.Vector3 | null;
 }
 
 interface PackJson {
@@ -95,6 +111,27 @@ const NB = BONES.length;
 const IDX: Record<string, number> = Object.fromEntries(BONES.map(([b], i) => [b, i]));
 const PARENT = BONES.map(([, p]) => (p === null ? -1 : IDX[p]));
 const I = (b: string) => IDX[b];
+
+/** Where a clip's strike point is at its event, from the fitted clip's own tracks (the person's frame, three.js axes). */
+function strikePoint(clip: THREE.AnimationClip, info: PackClipInfo, rig: Rig, scale: number): THREE.Vector3 | null {
+  const st = info.strike;
+  const t = st ? info.events[st.at ?? 'contact'] : undefined;
+  if (!st || t === undefined || IDX[st.bone] === undefined) return null;
+  const at = (name: string) => {
+    const tr = clip.tracks.find((x) => x.name === name);
+    return tr ? Array.from(tr.createInterpolant().evaluate(Math.min(t, clip.duration)) as ArrayLike<number>) : null;
+  };
+  const chain: number[] = [];
+  for (let b = IDX[st.bone]; b >= 0; b = PARENT[b]) chain.unshift(b);
+  const pos = new THREE.Vector3(), rot = new THREE.Quaternion(), q = new THREE.Quaternion();
+  for (const b of chain) {
+    if (PARENT[b] < 0) { const r = at('root.position'); if (r) pos.fromArray(r); else pos.copy(rig.rest[b]); }
+    else pos.add(rig.off[b].clone().applyQuaternion(rot));
+    const v = at(BONES[b][0] + '.quaternion');
+    if (v) rot.multiply(q.fromArray(v).normalize());
+  }
+  return pos.add(new THREE.Vector3(...st.point).multiplyScalar(scale).applyQuaternion(rot));
+}
 
 /** Rest geometry of one skeleton (positions in the armature's space, metres, Y up, facing +Z). */
 interface Rig {
@@ -168,6 +205,13 @@ const footLow = (pts: THREE.Vector3[], q: THREE.Quaternion) => {
   for (const p of pts) low = Math.min(low, v.copy(p).applyQuaternion(q).y);
   return low;
 };
+
+/** The ball of a foot from its ankle at rest: on the sole, six tenths of the way to the toe tip. */
+function ball(pts: THREE.Vector3[]): THREE.Vector3 {
+  let tip = pts[0], low = Infinity;
+  for (const p of pts) { if (p.z > tip.z) tip = p; low = Math.min(low, p.y); }
+  return new THREE.Vector3(tip.x * 0.6, low, tip.z * 0.6);
+}
 
 /** Rest skeleton of a model: from its skin's bind matrices (right whatever pose it is in now). */
 function rigOfModel(model: THREE.Object3D, height: number): Rig | null {
@@ -309,8 +353,12 @@ function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: R
     // (kneeling, seiza) must stay as high off the floor as it was baked (scaled): proportions differ,
     // so the hips rise until it is (the ankles stay where they are).
     const A = { L: new THREE.Vector3(), R: new THREE.Vector3() };
+    const stands = { L: 0, R: 0 };
+    let drop = 0;
+    const vA = new THREE.Vector3(), vB = new THREE.Vector3(), v2 = new THREE.Vector3(), qa = new THREE.Quaternion();
     const legs = () => {
       let need = 0;
+      drop = 0;
       for (const s of ['L', 'R'] as const) {
         const th = I('thigh' + s), sh = I('shin' + s), ft = I('foot' + s);
         const H = Pc[th];
@@ -328,6 +376,13 @@ function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: R
         }
         const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(Wc[0]);
         const [K, A2] = twoBone(H, A[s], dst.off[sh].length(), dst.off[ft].length(), pole, fwd);
+        // a standing foot this leg cannot reach (a long leg on a short foot, up on its toes) would hang in
+        // the air: the hips come down until it does
+        if (stands[s] > 0) {
+          const d = A[s].clone().sub(H);
+          const miss = d.length() - 0.995 * (dst.off[sh].length() + dst.off[ft].length());
+          if (miss > 0) drop = Math.max(drop, stands[s] * miss * d.length() / Math.max(0.3 * d.length(), -d.y));
+        }
         const Wh = Wc[I('hips')];
         const qth = arc(dst.off[sh], K.clone().sub(H).applyQuaternion(tmpQ.copy(Wh).invert()));
         const Wth = Wh.clone().multiply(qth);
@@ -355,11 +410,31 @@ function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: R
       if (ref.foot && dst.foot) {
         const refLow = Pr[ft].y + footLow(ref.foot[s], Wr[ft]);
         const w = 1 - smooth(0.01, 0.05, refLow);
+        // (only where the clip itself says the foot is planted, json `plant`: a foot peeling off the mat
+        // for a kick is near it too, and is not to pull the hips down)
+        stands[s] = !onMat && (info.plant?.[s] ?? []).some(([t0, t1]) => times[f] >= t0 - 1e-3 && times[f] <= t1 + 1e-3) ? w : 0;
         if (w > 0) A[s].y += w * (refLow - (A[s].y + footLow(dst.foot[s], Wr[ft])));
-        if (onMat) {
+        if (w > 0 && info.pivot?.[s]) {
+          // a foot that turns on the spot or rises on its toes (a strike's pivot) does it about the ball of
+          // the foot. Feet are not in proportion to legs: this foot turns about its own ball, which goes
+          // where the baked foot's was (flat and unturned, as at rest, nothing changes)
+          // (only its turn on the mat: rising on the toes it rolls over its own toe tip, which the height above takes care of)
+          const q = qa.copy(Wr[0]).invert().multiply(Wr[ft]);
+          q.set(0, q.y, 0, q.w).normalize();
+          vA.copy(ball(ref.foot[s]));
+          vB.copy(ball(dst.foot[s]));
+          vA.sub(v2.copy(vA).applyQuaternion(q)).multiplyScalar(-k);     // k (R - 1) a
+          vB.sub(v2.copy(vB).applyQuaternion(q)).multiplyScalar(-1);     // (R - 1) b
+          vA.sub(vB).applyQuaternion(Wr[0]);
+          A[s].x += w * vA.x;
+          A[s].z += w * vA.z;
+        }
+        if (onMat || info.pivot) {
           // on the mat a foot in the air keeps the baked leg's shape instead (knees to the chest in a
-          // roll, legs up in a breakfall): the place of the foot matters only where it stands
-          const air = smooth(0.03, 0.1, refLow);
+          // roll, legs up in a breakfall): the place of the foot matters only where it stands. The same
+          // goes for a kick (a clip with pivoting feet): the folded leg of the chamber is a shape, and a
+          // foot that close to its hip has no steady direction to solve a knee from
+          const air = smooth(0.03, onMat ? 0.1 : 0.2, refLow);
           if (air > 0) {
             const th = I('thigh' + s), sh = I('shin' + s);
             A[s].lerp(Pc[th].clone()
@@ -372,6 +447,11 @@ function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: R
     let lift = legs();
     for (let it = 0; it < 4 && lift > 0.002; it++) {
       Tc.y += lift;
+      fk(dst, qc, Tc, Wc, Pc);
+      lift = legs();
+    }
+    for (let it = 0; it < 4 && drop > 0.001 && lift <= 0.002; it++) {
+      Tc.y -= drop;
       fk(dst, qc, Tc, Wc, Pc);
       lift = legs();
     }
@@ -590,6 +670,7 @@ export class ClipPack {
   private src = new Map<string, THREE.AnimationClip>();
   private cache = new Map<string, Map<string, THREE.AnimationClip>>();
   private scales = new Map<string, { k: number; kHip: number }>();
+  private reaches = new Map<string, THREE.Vector3 | null>();
 
   constructor(scene: THREE.Object3D, animations: THREE.AnimationClip[], readonly json: PackJson) {
     const ref = rigOfModel(scene, json.height);
@@ -642,6 +723,18 @@ export class ClipPack {
     const k = sc.k;
     const kT = info.root === 'hip' ? sc.kHip : k;
     const tr = info.travel;
+    let reach: THREE.Vector3 | null = null;
+    if (info.strike) {
+      const id = key + '|' + name;
+      if (!this.reaches.has(id)) {
+        const rig = rigOfModel(model, height);
+        const clip = rig ? this.clipsFor(model, height, key, [name])?.[0] : null;
+        const r = info.reach;
+        this.reaches.set(id, rig && clip ? strikePoint(clip, info, rig, height / this.json.height)
+          : r ? new THREE.Vector3(-r[0], r[2], r[1]).multiplyScalar(k) : null);
+      }
+      reach = this.reaches.get(id)?.clone() ?? null;
+    }
     return {
       k,
       offset: info.pair ? new THREE.Vector3(...info.pair.offset).multiplyScalar(k) : null,
@@ -649,6 +742,7 @@ export class ClipPack {
       endYaw: info.end_yaw ?? 0,
       seat: info.seat !== undefined ? info.seat * k : undefined,
       speed: info.speed !== undefined ? info.speed * k : undefined,
+      reach,
     };
   }
 }

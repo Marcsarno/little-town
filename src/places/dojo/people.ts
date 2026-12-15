@@ -1,10 +1,10 @@
 // The people of the gym, loaded the way the rest of the game loads people (Actor + the shared clip pack):
 // Coach Rafa (coach_dojo), Arianna (arianna_gi when it exists, else her everyday arianna), the four kids
-// in white gis, and the family for a graduation. Each kid gi model has a material named exactly `belt`:
+// in white gis. Each kid gi model has a material named exactly `belt`:
 // it is cloned per person and recoloured for the rank; Arianna's gi also has `stripe_1`..`stripe_4`.
 // Also here: each person's posed extents per clip (measured once from the skinned mesh, so the camera
-// frames what the clip really does), a seated clap/cheer made from the person's own `sit` legs and the
-// pack's arms, and a kneeling bow (seiza with the spine bent forward, the pack has no kneeling bow).
+// frames what the clip really does), and a kneeling bow (seiza with the spine bent forward, the pack has
+// no kneeling bow).
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { loadModel, type ClipInfo } from '../../core/models';
@@ -15,11 +15,12 @@ import { makePerson, type PersonLook } from '../../game/placeholder';
 const CONTRACT = ['idle', 'walk', 'run', 'cheer', 'wave', 'sit', 'look_around', 'pickup', 'sleep', 'drive'];
 /** Pack clips the gym uses. */
 export const PACK = [
-  'bow', 'seiza', 'jj_stance', 'breakfall_back', 'roll_forward', 'shrimp', 'bridge', 'technical_standup',
-  'jj_grip_pull_a', 'jj_grip_pull_b', 'jj_sweep_a', 'jj_sweep_b', 'jj_escape_a', 'jj_escape_b',
-  'belt_tie', 'belt_receive', 'clap', 'high_five', 'hug', 'talk', 'nod',
+  'bow', 'seiza', 'jj_stance', 'breakfall_back', 'roll_forward', 'shrimp', 'bridge',
+  'guard', 'jab', 'cross', 'hook', 'kick_round', 'kick_front', 'block_high', 'block_body', 'oops',
+  'clap', 'high_five', 'hug', 'talk', 'nod',
 ];
-const FAMILY_PACK = ['clap', 'hug', 'talk'];
+/** The coach's own clips at the bag. */
+export const COACH_PACK = [...PACK, 'noodle_swing', 'call_combo'];
 
 const GI: PersonLook = { skin: 0xd9a07a, hair: 0x2a2024, top: 0xfbf8f2, bottom: 0xfbf8f2, shoes: 0xd9a07a };
 const LOOK: Record<string, PersonLook> = {
@@ -43,7 +44,6 @@ function contractClips(): Record<string, ClipInfo> {
   return out;
 }
 
-const LEG_BONES = /^(root|hips|thigh[LR]|shin[LR]|foot[LR])\./;
 
 export class Person {
   /** Where the person stands (feet), the way they face; the update moves the actor toward these. */
@@ -239,36 +239,4 @@ export async function loadArianna(): Promise<{ her: Person; usingGi: boolean }> 
   const gi = await loadModel('arianna_gi');
   const her = await loadPerson('arianna', gi ? 'arianna_gi' : 'arianna', 1.2);
   return { her, usingGi: !!gi && her.hasBelt };
-}
-
-export async function loadFamilyMember(id: string, H: number): Promise<Person> {
-  const p = await loadPerson(id, id, H, FAMILY_PACK);
-  await addSeated(p);
-  return p;
-}
-
-/**
- * Seated clips for the bench: `seated_clap` (loop) and `seated_cheer` (once): the legs, hips and root of
- * the person's own `sit`, the body and arms of the pack's `clap` / the person's own `cheer`.
- */
-async function addSeated(p: Person) {
-  const asset = await loadModel(p.model);
-  const pack = await loadClipPack();
-  if (!asset || !pack) return;
-  const own = (n: string) => asset.animations.find((c) => c.name.split('|').pop() === n) ?? null;
-  const sit = own('sit');
-  const clap = pack.clipsFor(p.actor.model, p.height, p.actor.name, ['clap'])?.[0] ?? null;
-  const cheer = own('cheer');
-  if (!sit) return;
-  const mix = (name: string, upper: THREE.AnimationClip) => {
-    const tracks = [
-      ...sit.tracks.filter((t) => LEG_BONES.test(t.name)).map((t) => t.clone()),
-      ...upper.tracks.filter((t) => !LEG_BONES.test(t.name)).map((t) => t.clone()),
-    ];
-    return new THREE.AnimationClip(name, upper.duration, tracks);
-  };
-  const made: THREE.AnimationClip[] = [];
-  if (clap) made.push(mix('seated_clap', clap));
-  if (cheer) made.push(mix('seated_cheer', cheer));
-  p.actor.addClips(made, { seated_clap: { loop: true }, seated_cheer: { loop: false } });
 }

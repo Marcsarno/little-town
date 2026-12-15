@@ -1,5 +1,5 @@
-// Fixed data of the jiu-jitsu gym (docs/places/dojo.md, PLAN.md 4.3): the belts, the class plan (warm-up
-// moves and partner drills, picked by class number), the real cast with their models, and the coach's lines.
+// Fixed data of the gym (docs/places/dojo.md, docs/DOJO_COMBOS.md): the belts, the class plan (warm-up moves
+// picked by class number, then Bag time), the real cast with their models, and the coach's lines.
 
 export interface Belt { id: string; name: string; color: number; bar: number }
 
@@ -24,11 +24,11 @@ export const nextBelt = (id: string) => BELTS[beltRank(id) + 1] ?? null;
 export const beltColor = (id: string) => (id === 'grey' ? GREY : belt(id).color);
 export const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
-/** One stripe per class; four stripes, then the next class is the graduation. */
+/** One stripe per class; with four stripes, the next class ends with the next belt instead. */
 export const STRIPES_PER_BELT = 4;
 
 // ------------------------------------------------------------------------- the warm-up (rhythm)
-export type WarmId = 'breakfall' | 'roll' | 'shrimp' | 'bridge' | 'standup';
+export type WarmId = 'breakfall' | 'roll' | 'shrimp' | 'bridge';
 
 export interface WarmMove {
   id: WarmId;
@@ -60,8 +60,6 @@ export const MOVE_ICONS: Record<WarmId, string> = {
   shrimp: pic(`${head(8, 37)}<path d="M13 39 Q21 31 28 36 L36 29 L42 38"/>`, `<path d="M22 22 H36 M32 18 L36 22 L32 26"/>`),
   // shoulders down, hips high
   bridge: pic(`${head(8, 39, 4.5)}<path d="M13 41 Q17 25 26 26 L34 31 L36 42"/>`, `<path d="M24 19 V6 M19 11 L24 6 L29 11"/>`),
-  // a hand on the mat, getting up
-  standup: pic(`${head(28, 10)}<path d="M28 15 L26 28 M27 18 L15 41 M26 28 L34 34 L35 42 M26 28 L21 36 L27 42"/>`, `<path d="M42 31 V15 M37 20 L42 15 L47 20"/>`),
 };
 
 export const WARMUPS: Record<WarmId, WarmMove> = {
@@ -69,45 +67,28 @@ export const WARMUPS: Record<WarmId, WarmMove> = {
   roll: { id: 'roll', clip: 'roll_forward', name: 'Forward roll', icon: MOVE_ICONS.roll, show: 'Tuck your chin and roll!', praise: ['Round like a ball!', 'Nice roll!', 'Wheee!'], lying: false, turn: true },
   shrimp: { id: 'shrimp', clip: 'shrimp', name: 'Shrimp', icon: MOVE_ICONS.shrimp, show: 'Push your hips away!', praise: ['Nice shrimp!', 'Wiggle wiggle!', 'Super shrimp!'], lying: true, turn: false },
   bridge: { id: 'bridge', clip: 'bridge', name: 'Bridge', icon: MOVE_ICONS.bridge, show: 'Hips up high!', praise: ['Big bridge!', 'So high!', 'Strong hips!'], lying: true, turn: false },
-  standup: { id: 'standup', clip: 'technical_standup', name: 'Stand-up', icon: MOVE_ICONS.standup, show: 'Post your hand, stand up!', praise: ['Up you go!', 'Great stand-up!', 'Nice and safe!'], lying: false, turn: false },
 };
 /** The order she meets them across the game. */
-export const WARM_ORDER: WarmId[] = ['breakfall', 'roll', 'shrimp', 'bridge', 'standup'];
-/** Three moves per class, a window that slides one move each class, so every move comes round. */
-export const warmupsFor = (classNo: number): WarmId[] => [0, 1, 2].map((i) => WARM_ORDER[(classNo + i) % WARM_ORDER.length]);
+export const WARM_ORDER: WarmId[] = ['breakfall', 'roll', 'shrimp', 'bridge'];
+/** Two moves per class, a window that slides one move each class, so every move comes round. */
+export const warmupsFor = (classNo: number): WarmId[] => [0, 1].map((i) => WARM_ORDER[(classNo + i) % WARM_ORDER.length]);
+/** The kid who shows the forward roll (the coach talks it through: it is a child's roll). */
+export const ROLL_KID = 'leo';
 export const REPS = 4;
 
-// ------------------------------------------------------------------------- the move of the day (pairs)
-export type DrillId = 'grip_pull' | 'sweep' | 'escape';
-export type SwipeDir = 'down' | 'right' | 'up';
-
-export interface Drill {
-  id: DrillId;
-  /** Pack clips: `<clip>_a` does the move, `<clip>_b` is the partner. */
-  clip: string;
-  name: string;
-  icon: string;
-  /** Her swipe: pull = toward herself (down), sweep = sideways, escape = up. */
-  dir: SwipeDir;
-  word: string;
-  show: string;
-  praise: string[];
-  /** The partner (`_b`) ends on her back and gets up with a technical stand-up. */
-  down: boolean;
-  /** b starts behind a (a bear hug), facing the same way. */
-  behind: boolean;
-}
-
-export const DRILLS: Record<DrillId, Drill> = {
-  grip_pull: { id: 'grip_pull', clip: 'jj_grip_pull', name: 'Grip and pull', icon: '🤝', dir: 'down', word: 'Pull!', show: 'Grab the sleeves and pull!', praise: ['Good grip!', 'Strong pull!', 'Nice!'], down: false, behind: false },
-  sweep: { id: 'sweep', clip: 'jj_sweep', name: 'Sweep', icon: '🧹', dir: 'right', word: 'Sweep!', show: 'Pull and sweep the foot!', praise: ['Sweep!', 'Soft landing!', 'Wow, nice sweep!'], down: true, behind: false },
-  escape: { id: 'escape', clip: 'jj_escape', name: 'Bear hug escape', icon: '🐻', dir: 'up', word: 'Escape!', show: 'Hands up and slip out!', praise: ['You escaped!', 'So sneaky!', 'Great escape!'], down: false, behind: true },
-};
-export const DRILL_ORDER: DrillId[] = ['grip_pull', 'sweep', 'escape'];
-export const drillFor = (classNo: number): DrillId => DRILL_ORDER[classNo % DRILL_ORDER.length];
-export const DRILL_REPS = 3;
-/** Swipes that fill the teamwork meter in the friendly roll. */
-export const ROLL_MOVES = 6;
+// ------------------------------------------------------------------------- bag time (the stand-in)
+// The real mini-game (pads, called combos, the noodle: docs/DOJO_COMBOS.md sections 4 and 5) is built on top
+// of this: for now every tap throws one jab-cross at the bag, a few rounds, and nothing can go wrong.
+/** Strike clips of the pack: each starts and ends in `guard` and has a `contact` event and a fitted reach. */
+export const STRIKES = ['jab', 'cross', 'hook', 'kick_round', 'kick_front'] as const;
+/** What one tap throws in the stand-in, and how many taps the step asks for. */
+export const BAG_COMBO = ['jab', 'cross'];
+export const BAG_ROUNDS = 5;
+/** How hard each strike rocks the bag (0..1). */
+export const BAG_PUSH: Record<string, number> = { jab: 0.4, cross: 0.7, hook: 0.65, kick_round: 1, kick_front: 0.9 };
+/** In a chain the next strike starts this long before the last one ends, cross-fading (both are near the guard there). */
+export const CHAIN_OVERLAP = 0.12;
+export const CHAIN_FADE = 0.1;
 
 // ------------------------------------------------------------------------- people
 export interface Kid {
@@ -124,24 +105,13 @@ export const KIDS: Kid[] = [
   { id: 'leo', model: 'leo_gi', name: 'Leo', belt: 'orange', H: 1.3 },
   { id: 'zoe', model: 'zoe_gi', name: 'Zoe', belt: 'yellow', H: 1.22 },
   { id: 'sam', model: 'sam_gi', name: 'Sam', belt: 'yellow', H: 1.18 },
-  /** Her best friend and drill partner (brown skin, dark puffs). */
+  /** Her best friend (brown skin, dark puffs). */
   { id: 'maya', model: 'maya_gi', name: 'Maya', belt: 'white', H: 1.18 },
 ];
 export const PARTNER = 'maya';
-/** The kid the coach shows the move of the day with. */
-export const DEMO_KID = 'leo';
 
 export const COACH = { id: 'coach', model: 'coach_dojo', name: 'Coach Rafa', H: 1.68 };
 export const ARIANNA_H = 1.2;
-
-/** Family on the bench at a graduation (loaded only then), and the seat each takes (bench_seat_<n>). */
-export const FAMILY: { id: string; H: number; seat: number }[] = [
-  { id: 'djadju', H: 1.58, seat: 0 },
-  { id: 'babcia', H: 1.5, seat: 1 },
-  { id: 'dad', H: 1.65, seat: 2 },
-  { id: 'lilah', H: 0.82, seat: 3 },
-  { id: 'mom', H: 1.55, seat: 4 },
-];
 
 // ------------------------------------------------------------------------- the coach's lines
 export const LINES = {
@@ -150,14 +120,11 @@ export const LINES = {
   warm: 'Warm-up time!',
   again: ['Ready... and...', 'Let\'s try again...', 'Here we go...'],
   go: 'Let\'s go!',
-  drill: 'Move of the day!',
-  watch: 'Watch me and Leo!',
-  yourTurn: 'Your turn, Arianna and Maya!',
-  roll: 'Friendly roll! Be a team!',
+  bag: 'Bag time! Hands up!',
+  bagShow: 'Jab, cross! Tap to hit the bag!',
+  bagPraise: ['Pow!', 'Nice one!', 'Great hands!', 'Boom!', 'So fast!'],
+  bagDone: 'Awesome! Hands down.',
   bowOut: 'Great class! Line up!',
   stripe: 'You earned a stripe!',
-  gradHello: 'Today is a special day!',
-  gradShow: 'Show your family!',
-  gradBelt: 'Arianna, come here!',
-  gradDone: 'Yellow belt! So proud of you!',
+  belt: 'You earned a new belt!',
 };

@@ -59,7 +59,7 @@ def export(arm, path):
 
 def strike_info(g, c):
     """Where a strike lands: the json's `strike` (the bone and the point on it, glTF axes, bone-local
-    at rest) and `reach` (that point at the `contact` event, on the reference child: her right,
+    at rest) and `reach` (that point at the `contact` event (or the one named by `at`), on the reference child: her right,
     forward, up from the point between her feet)."""
     st = c["strike"]
     b = st["bone"]
@@ -69,7 +69,7 @@ def strike_info(g, c):
     else:
         par = rig.PARENT[b]
         loc = (J[b] - J[par]).normalized() * st["tip"]  # along the forearm (a fist) or the shin
-    out, root, _h, _b = clips.solve(g, c["fn"](g, c["events"]["contact"]))
+    out, root, _h, _b = clips.solve(g, c["fn"](g, c["events"][st.get("at", "contact")]))
     Rw, pw = solve.fk(g, out, root)
     p = pw[b] + Rw[b] @ loc
     name = b.replace(".", "")

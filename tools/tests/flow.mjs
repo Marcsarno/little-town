@@ -738,7 +738,6 @@ try {
     const stripes0 = (await dj()).slice.stripes;
     check('(h) real tap on "Go in": the gym is open and the class starts with the bow in', gd.ok && gd.place === 'dojo' && gd.w.at === 'dojo' && (await dj()).step === 'bow_in', `data-place ${gd.place}, step ${(await dj()).step}`);
     await everywhere('(h) at the dojo', 'dojo');
-    const DIRS = { up: [0, -1], down: [0, 1], right: [1, 0], left: [-1, 0] };
     const bad = [];
     let s = await dj(), frames = 0, lastBeat = '', lastArrow = '', bows = 0, beats = 0, swipes = 0;
     const seen = [];
@@ -757,20 +756,19 @@ try {
           const b = await page.evaluate(() => __dojo.boxes());
           if (b.beat) { bad.push(...(await assertReachable(page, [{ ...b.beat, name: 'beat' }], '(h) beat', { button: true, el: '.pl-dojo-beat', throws: false })).problems); await touchBox(b.beat); beats++; }
         }
-      } else if (s.arrow) {
-        const key = `${s.step}-${s.move}-${s.swipesOk}-${s.swipesWrong}-${s.autoSwipes}`;
+      } else if (s.waiting === 'hit') {
+        // Bag time: the one big button throws the jab-cross
+        const key = `bag-${s.bag.round}`;
         if (key !== lastArrow) {
           lastArrow = key;
-          await tick(0.3);
-          const f = await page.evaluate(() => __dojo.swipeFrom());
-          const [dx, dy] = DIRS[s.arrow];
-          await finger.swipe(f.x - dx * 75, f.y - dy * 75, dx * 150, dy * 150, 8);
-          swipes++;
+          const b = await page.evaluate(() => __dojo.boxes());
+          const btn = b.buttons.find((x) => /Jab/.test(x.name));
+          if (btn) { bad.push(...(await assertReachable(page, [{ ...btn, name: 'Jab, cross' }], '(h) bag', { button: true, el: '.pl-dojo-btn', throws: false })).problems); await touchBox(btn); swipes++; }
         }
       }
     }
-    check(`(h) the class finished with real touches (${bows} bows, ${beats} beat taps, ${swipes} swipes; ${(frames / 60).toFixed(0)} s)`, s.ended && bad.length === 0, `step ${s.step}; ${bad.slice(0, 3).join(' | ')}`);
-    check('(h) every step was reached in order (bow in, warm-up, drill, roll, bow out)', seen.filter((x) => x !== 'end').join() === 'bow_in,warmup,drill,roll,bow_out', seen.join());
+    check(`(h) the class finished with real touches (${bows} bows, ${beats} beat taps, ${swipes} bag rounds; ${(frames / 60).toFixed(0)} s)`, s.ended && bad.length === 0, `step ${s.step}; ${bad.slice(0, 3).join(' | ')}`);
+    check('(h) every step was reached in order (bow in, warm-up, bag time, bow out)', seen.filter((x) => x !== 'end').join() === 'bow_in,warmup,bag,bow_out', seen.join());
     await page.waitForTimeout(900);
     await tick(0.5);
     const db = await page.evaluate(() => __dojo.boxes());

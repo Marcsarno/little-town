@@ -33,7 +33,8 @@
 //               says is planted (json `plant`) is off the mat
 //   slide       a shoe on the mat skating (its stillest sole point travels more than 3 cm while it is down;
 //               travelling loops are measured against their own ground speed); a planted part (json `plant`)
-//               drifting more than 2.5 cm
+//               drifting more than 2.5 cm (a foot the clip says turns on the spot, json `pivot`, may turn and
+//               rise on its toes: then one point of it has to stay put on the mat within 2.5 cm)
 //   self_hit    a hand, forearm, shin or foot inside the head, ribcage or pelvis by more than 2.5 cm (not a shin
 //               or foot against the seat while that knee is folded past 120: sitting on the heels is soft contact)
 //   pair_hit    pair clips, both people placed as the gym places them: one body inside the other's head,
@@ -66,15 +67,20 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 if (dumpDir) fs.mkdirSync(dumpDir, { recursive: true });
 
 // ------------------------------------------------------------------ who plays what (from the places' own lists)
-const DOJO = ['bow', 'seiza', 'jj_stance', 'breakfall_back', 'roll_forward', 'shrimp', 'bridge', 'technical_standup',
-  'jj_grip_pull_a', 'jj_grip_pull_b', 'jj_sweep_a', 'jj_sweep_b', 'jj_escape_a', 'jj_escape_b', 'clap', 'high_five', 'hug', 'talk', 'nod'];
+// (the last line of each: clips of the pack before the bag: only there when that older build is audited)
+const DOJO_SOLO = ['bow', 'seiza', 'jj_stance', 'breakfall_back', 'shrimp', 'bridge'];
+const STRIKES = ['guard', 'jab', 'cross', 'hook', 'kick_round', 'kick_front'];
+const DOJO_OLD = ['technical_standup', 'jj_grip_pull_a', 'jj_grip_pull_b', 'jj_sweep_a', 'jj_sweep_b', 'jj_escape_a', 'jj_escape_b'];
+const DOJO = [...DOJO_SOLO, 'roll_forward', ...STRIKES, 'block_high', 'block_body', 'oops', 'clap', 'high_five', 'hug', 'talk', 'nod',
+  ...DOJO_OLD];
 const TENNIS = ['tennis_ready', 'tennis_shuffle', 'tennis_forehand', 'tennis_backhand', 'tennis_serve', 'tennis_volley', 'clap', 'high_five', 'talk', 'throw', 'nod', 'jump'];
 const SCHOOL_KID = ['hand_up', 'read_sit', 'clap', 'jump', 'high_five', 'tag_run', 'swing_sit', 'slide_sit', 'kick_ball', 'catch', 'nod'];
 const USAGE = {
-  // the gym (src/places/dojo/people.ts PACK); the belt is tied by the coach on Arianna
+  // the gym (src/places/dojo/people.ts PACK): the coach shows every warm-up move but the forward roll (Leo
+  // shows that one), shows the strikes, and has the noodle
   arianna_gi: [...DOJO, 'belt_receive'],
   maya_gi: DOJO, leo_gi: DOJO, zoe_gi: DOJO, sam_gi: DOJO,
-  coach_dojo: [...DOJO, 'belt_tie'],
+  coach_dojo: [...DOJO_SOLO, ...STRIKES, 'noodle_swing', 'call_combo', 'clap', 'high_five', 'hug', 'talk', 'nod', ...DOJO_OLD, 'belt_tie'],
   // home (src/game/family.ts), tennis, school, the park (park-data.ts), and the gym's family bench
   arianna: [...new Set(['hug', 'high_five', 'clap', ...TENNIS, ...SCHOOL_KID, 'throw', 'catch', 'kneel_pet', 'jump', 'tag_run'])],
   mom: ['stir', 'hug', 'clap', 'talk'],
@@ -93,7 +99,8 @@ const USAGE = {
 /** Clips no place plays yet are still audited, on these three sizes. */
 const SPARE = ['arianna', 'dad', 'lilah'];
 const ALL_PEOPLE = Object.keys(USAGE);
-/** Who does a pair clip with whom in the gym: [a's model, b's model]. */
+/** Who did a pair clip with whom in the gym: [a's model, b's model]. (The pack has no pair clips any more: this
+ *  and the pair checks below only run when the build before the bag is audited, for the before table.) */
 const PAIRS = [['arianna_gi', 'maya_gi'], ['maya_gi', 'arianna_gi'], ['coach_dojo', 'leo_gi']];
 const BELT_PAIR = ['coach_dojo', 'arianna_gi'];
 /** The gym kneels the coach this much further away than the clip's fit (src/places/dojo/scene.ts TIE_WIDEN). */
@@ -195,7 +202,10 @@ async function pageSample([model, clips, fps]) {
     const n = Math.round(dur * fps);
     const data = new Float32Array((n + 1) * bones.length * 16);
     for (let f = 0; f <= n; f++) {
-      const t = Math.min(f / fps, dur - 1e-4);
+      // (never exactly 0: cut to a clip whose first pose has the head exactly as the model was bound, the
+      // mixer writes nothing to the head and the Actor's chin-up code leaves the last clip's head there for
+      // that one sample; the game always fades and steps a real frame, so it never shows that)
+      const t = Math.min(Math.max(f / fps, 1e-4), dur - 1e-4);
       a.play(name === 'idle' ? 'walk' : 'idle', 1, 0);
       a.play(name, 1, 0);
       a.update(t);
@@ -477,7 +487,10 @@ function analyse(c, name, info, ref) {
         const ids = c.idx['foot' + S];
         const a = footLow[S][f - 1], b = footLow[S][f];
         let best = null;
-        if (a < LIMIT.footDown * s && b < LIMIT.footDown * s) {
+        // (a foot the clip says turns on the spot is checked as a pivot below: one point of it must stay put.
+        // The path of the stillest sole point from frame to frame would add up the turn itself.)
+        const turning = (info.pivot?.[S] ?? []).some(([t0, t1]) => f - 1 >= Math.ceil(t0 * FPS) - 1 && f <= Math.floor(t1 * FPS) + 1);
+        if (!turning && a < LIMIT.footDown * s && b < LIMIT.footDown * s) {
           for (const i of ids) {
             if (prevSv[i * 3 + 1] > a + 0.012 * s || sv[i * 3 + 1] > b + 0.012 * s) continue;
             const dx = sv[i * 3] - prevSv[i * 3], dz = sv[i * 3 + 2] - prevSv[i * 3 + 2];
@@ -524,10 +537,24 @@ function analyse(c, name, info, ref) {
     for (const [t0, t1] of spans) {
       const f0 = Math.ceil(t0 * FPS), f1 = Math.min(n, Math.floor(t1 * FPS));
       let anchor = null, maxDrift = 0, maxLift = -Infinity, minLow = Infinity, at = f0;
+      // a foot the clip says turns on the spot (json `pivot`): it may turn and come up on its toes, but one
+      // point of it stays where it is on the mat. That point is looked for (the stillest one of the part).
+      const pivots = !!info.pivot?.[part];
+      const start = pivots ? new Float32Array(ids.length * 2) : null;
+      const far = pivots ? new Float32Array(ids.length) : null, high = pivots ? new Float32Array(ids.length) : null;
       for (let f = f0; f <= f1; f++) {
         skin(c, M, f * nb * 16, sv);
         let lowY = Infinity;
         for (const i of ids) lowY = Math.min(lowY, sv[i * 3 + 1]);
+        if (pivots) {
+          ids.forEach((i, j) => {
+            if (f === f0) { start[j * 2] = sv[i * 3]; start[j * 2 + 1] = sv[i * 3 + 2]; }
+            far[j] = Math.max(far[j], Math.hypot(sv[i * 3] - start[j * 2], sv[i * 3 + 2] - start[j * 2 + 1]));
+            high[j] = Math.max(high[j], sv[i * 3 + 1]);
+          });
+          maxLift = Math.max(maxLift, lowY);
+          continue;
+        }
         // the part's lowest points now: their middle is where it rests
         let cx = 0, cz = 0, k = 0;
         for (const i of ids) if (sv[i * 3 + 1] < lowY + 0.015 * s) { cx += sv[i * 3]; cz += sv[i * 3 + 2]; k++; }
@@ -536,6 +563,15 @@ function analyse(c, name, info, ref) {
         const d = Math.hypot(cx - anchor[0], cz - anchor[1]);
         if (d > maxDrift) { maxDrift = d; at = f; }
         maxLift = Math.max(maxLift, lowY); minLow = Math.min(minLow, lowY);
+      }
+      if (pivots) {
+        // the stillest point that also stays on the mat
+        let best = Infinity;
+        for (let j = 0; j < ids.length; j++) if (high[j] < (LIMIT.plantLift + 0.015) * s) best = Math.min(best, far[j]);
+        if (best === Infinity) hit('float', f0, maxLift * 100, `pivoting ${pn}: no point of it stays on the mat (cm)`);
+        else if (best > LIMIT.plantDrift * s) hit('slide', f0, (best / s) * 100, `pivoting ${pn} leaves its spot (cm)`);
+        if (maxLift > LIMIT.plantLift * s) hit('float', f0, maxLift * 100, `planted ${pn} off the mat (cm)`);
+        continue;
       }
       if (maxDrift > LIMIT.plantDrift * s) hit('slide', at, (maxDrift / s) * 100, `planted ${pn} drifts (cm)`);
       if (maxLift > LIMIT.plantLift * s) hit('float', f0, maxLift * 100, `planted ${pn} off the mat (cm)`);
