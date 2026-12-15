@@ -2,7 +2,7 @@
  "objects": 25,
  "meshes": 10,
  "empties": 15,
- "triangles": 287290,
+ "triangles": 287288,
  "draw_calls": 39,
  "materials": [
   "glass",
@@ -12,7 +12,7 @@
   "glow_warm",
   "vc"
  ],
- "file_kb": 9521,
+ "file_kb": 9520,
  "per_object": {
   "duck_0": {
    "triangles": 188,
@@ -61,7 +61,7 @@
    ]
   },
   "block_sw": {
-   "triangles": 48611,
+   "triangles": 48609,
    "materials": [
     "vc",
     "glass",

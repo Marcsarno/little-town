@@ -31,6 +31,6 @@
   OK   pick_slot_3 on the pads at y 0.58
 == the exported GLB (re-imported)
   OK   every required name survives export, missing: -
-  OK   size 3405404 bytes
-  FAIL 136208 triangles in 45 meshes (budget 100k)
-SOME CHECKS FAIL
+  OK   size 2592344 bytes
+  OK   91888 triangles in 45 meshes (budget 100k)
+ALL CHECKS PASS

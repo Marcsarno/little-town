@@ -33,7 +33,7 @@ The shoes themselves are NOT in this model: the game puts `shoes_clown`, `shoes_
 | `pick_slot_0..3` | empty | (-0.66, 0.58, 1.35), (-0.22, 0.58, 1.35), (0.22, 0.58, 1.35), (0.66, 0.58, 1.35) | on the pads, facing south (yaw 0). The game puts a pair (0.15 to 0.42 m long, scaled to 0.30 by the game) on each |
 | `pick_spot` | empty | (0, 0, 1.95) | where she stands to choose, facing north (yaw pi) |
 | `bench` | mesh | 1.6 w x 0.42 h x 0.42 d, centred (-1.3, 0, -1.0) | try-on bench, `poke = 1` |
-| `mirror` | mesh | 1.6 w x 1.7 h on the north wall, centre (-1.3, 1.15, -2.92), faces +Z | tall oval-topped mirror, own material `mirror`, `poke = 1` |
+| `mirror` | mesh | 1.6 w x 1.7 h on the north wall, pivot at its base centre (-1.3, 0.30, -2.93), faces +Z | tall oval-topped mirror, own material `mirror`, `poke = 1` |
 | `try_spot` | empty | (-1.3, 0, -2.0) | where she stands in front of the mirror, facing north (yaw pi) |
 | `show_stage` | mesh | round platform r 0.55, 0.12 high, centre (0.1, 0, -1.8) | the little spotlight podium |
 | `show_spot` | empty | (0.1, 0.12, -1.8) | where the tried-on pair appears **large** (the game scales it up), facing south (yaw 0); the portrait camera can frame it |
@@ -48,10 +48,9 @@ The shoes themselves are NOT in this model: the game puts `shoes_clown`, `shoes_
 
 ## Poke things and decor
 `poke = 1`: `pick_table`, `bench`, `mirror`, `till`, `foot_measure`, `rack_round` (a spinning sneaker display at
-(2.1, 0, 0.5), r 0.4, 1.4 high), `tree` (a Christmas tree at (3.2, 0, 1.3), 2.2 high), `stocking_0..2` (on the east wall),
-`shoe_wall_*` things are plain decor. Everything else is decor: shoe shelves (rows of pastel shoes, no pairs the game needs)
+(2.1, 0, 0.5), r 0.4, 1.4 high), `tree` (a Christmas tree at (3.2, 0, 1.8), 2.2 high), `stocking_0..2` (on the east wall, z -0.2, 0.3, 0.8, origin at the hook, y 1.9). Everything else is decor: shoe shelves (rows of pastel shoes, no pairs the game needs)
 on the north (beside the mirror), west and east walls, a stack of shoe boxes above the counter, poufs, a big **SHOES**
-sign with a shoe picture above the door (inside), garland, string lights, bunting, wreath and paper snowflakes in the
+sign on the north wall above the mirror (y 2.06 .. 2.56), garland, string lights, bunting, wreath and paper snowflakes in the
 window. The game does not move any of it.
 
 ## Sidecar: `shoe_store.json`
@@ -63,6 +62,8 @@ points are at least 0.30 m clear of every collider and reachable from the door (
 ## In town
 The shop is the south-row shop between the dumpling shop and the dojo that used to be the (unused) bakery: front on the south
 row, **door (-46.25, 28.1)**, park spot (-46.25, 33.25), yaw 0; the front is dressed as a shoe shop (lavender wall,
-white and pink stripe awning, a giant red-and-white sneaker above the door, the word SHOES). Code that needs adding (not
+white and red stripe awning, a giant red-and-white sneaker above the door, the word SHOES). Code that needs adding (not
 done by the model builder): `PLACE_TITLES.shoe_store = 'Shoe Store'` in `src/places/registry.ts`, a `LOOKS` entry in
 `src/places/town/look.ts`, and the place folder `src/places/shoe_store/` for the quest.
+
+- 2026-12-14: built; see the numbers in the model's `glb_stats.json`. Tree moved to (3.2, 1.8); sign is on the north wall.

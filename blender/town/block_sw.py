@@ -73,7 +73,7 @@ def sneaker(s=1.0):
     pcs.append(sh.ball(0.5 * s, sub=2, col='ink', sx=0.62, sy=0.25, sz=0.12).at(0.55 * s, -0.04 * s, 0.62 * s))
     for k in range(4):                                         # laces
         pcs.append(sh.box(0.34 * s, 0.1 * s, 0.07 * s, r=0.025 * s, col=white).rot(0, 38, 0).at((-0.42 + 0.2 * k) * s, -0.3 * s, (0.1 + 0.14 * k) * s))
-    pcs.append(sh.tube([((-0.55 + 0.35 * k) * s, -0.34 * s, (-0.05 + 0.04 * math.sin(k * 0.9) + 0.0) * s) for k in range(7)], r=0.06 * s, segs=6, col=white))
+    pcs.append(sh.tube([((-0.5 + 0.13 * k) * s, -0.34 * s, (-0.05 + 0.04 * math.sin(k * 0.9) + 0.0) * s) for k in range(7)], r=0.06 * s, segs=6, col=white))
     pcs.append(sh.star(0.2 * s, 0.09 * s, depth=0.06 * s, col='gold', bevel=0.01 * s).rot(90, 0, 0).at(0.25 * s, -0.37 * s, -0.28 * s))
     hat = sh.lathe([(0.0, 0.0), (0.34 * s, 0.0), (0.0, 0.62 * s)], segs=14, col='red', r=0.0).rot(0, 0, 0).at(0.85 * s, 0.0, 0.62 * s)
     pcs.append(hat)
@@ -94,7 +94,7 @@ def belt(s=1.0, col='ink'):
 
 # ------------------------------------------------------------------------------- buildings
 
-def shop(w, d, hgt, wall, stripe, picture, word=None, word_col='white', sign_col='white', roof_pic=None):
+def shop(w, d, hgt, wall, stripe, picture, word=None, word_col='white', sign_col='white', roof_pic=None, word_z=0.55):
     """Little shop, local origin at the footprint centre, front facing -Y."""
     pcs = []
     body = sh.box(w, d, hgt, r=0.06, seg=2, cell=0.8, col=wall).at(0, 0, hgt / 2)
@@ -126,8 +126,8 @@ def shop(w, d, hgt, wall, stripe, picture, word=None, word_col='white', sign_col
         pcs.append(sh.cyl(0.1, 1.0, bevel=0.03, segs=8, col='white').at(0, 0, hgt + 0.2))
     if word:
         t1 = K.text(word, size=0.55, depth=0.08, col=word_col)
-        pcs.append(sh.box(len(word) * 0.42 + 0.4, 0.12, 0.75, r=0.06, col=stripe).at(0, fy - 0.08, hgt + 0.55))
-        pcs.append(t1.at(0, fy - 0.16, hgt + 0.55))
+        pcs.append(sh.box(len(word) * 0.42 + 0.4, 0.12, 0.75, r=0.06, col=stripe).at(0, fy - 0.08, hgt + word_z))
+        pcs.append(t1.at(0, fy - 0.16, hgt + word_z))
     return pcs
 
 
@@ -220,7 +220,7 @@ def build():
     # shops
     for sid, a, b, dd, hgt, wall, stripe, pic, word in SHOPS:
         cx = (a + b) / 2
-        pcs += K.put(shop(b - a, dd, hgt, wall, stripe, pic, word, roof_pic=False if sid == 'squishy' else None), cx, FS - dd / 2, 0.0, H)
+        pcs += K.put(shop(b - a, dd, hgt, wall, stripe, pic, word, roof_pic=False if sid == 'squishy' else None, word_z=1.05 if sid == 'shoes' else 0.55), cx, FS - dd / 2, 0.0, H)
         C.col_rect(a - 0.15, FS - dd - 0.15, b + 0.15, FS)
     # the giant smiling squishy dumpling on the squishy shop's roof, smiling at the camera (south)
     sx, sd = -14.0, 7.5

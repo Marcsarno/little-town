@@ -238,8 +238,11 @@ def idle(g, t):
 #           comes up high; a walk in long stiff shoes keeps the foot level and low)
 # (cycle lengths are whole frames at 30 a second, so the loops close exactly)
 L_REF = 0.319
-WALK = dict(T=16 / 30, stance=0.4, S=0.4 * (16 / 30) * 1.0 / (2 * L_REF), lift=0.105, strike=-6.0, off=4.0, rise=0.7, whip=0.75, bias=0.3, kick=0.0, hold=0.25)
-RUN = dict(T=12 / 30, stance=0.28, S=0.28 * (12 / 30) * 2.4 / (2 * L_REF), lift=0.34, strike=-4.0, off=24.0, rise=0.4, whip=0.25, bias=0.3, kick=30.0, hold=0.6)
+#   toe_ref a swinging foot with its toes down is carried higher by the length of the shoe (the ankle
+#           goes round the toe tip, as on the floor): in the air that is counted as if the shoe were
+#           toe_ref leg lengths long, so every body swings its foot the same way whatever its shoes
+WALK = dict(T=16 / 30, stance=0.4, S=0.4 * (16 / 30) * 1.0 / (2 * L_REF), lift=0.105, strike=-6.0, off=4.0, rise=0.7, whip=0.75, bias=0.3, kick=6.0, hold=0.25, toe_ref=0.42)
+RUN = dict(T=12 / 30, stance=0.28, S=0.28 * (12 / 30) * 2.4 / (2 * L_REF), lift=0.34, strike=-4.0, off=24.0, rise=0.4, whip=0.25, bias=0.3, kick=30.0, hold=0.6, toe_ref=0.19 / L_REF)
 
 
 def _stride(g, C):
@@ -272,8 +275,10 @@ def _foot(phase, st, S, lift, strike=-18.0, off=32.0, rise=0.6, whip=0.0, bias=0
 
 
 def _gait(g, t, C, lean, pump, bounce, base_drop, flight):
-    T, st, lift = C["T"], C["stance"], C["lift"]
+    T, st = C["T"], C["stance"]
     S = _stride(g, C)
+    # short legs lift their feet a little higher for their size, long legs a little lower (as the stride)
+    lift = C["lift"] * min(1.5, max(0.7, math.sqrt(L_REF / g.L)))
     ph = (t / T) % 1.0
     fR, zR, tR = _foot(ph, st, S, lift, C["strike"], C["off"], C["rise"], C["whip"], C["bias"], C["kick"], C["hold"])
     fL, zL, tL = _foot((ph + 0.5) % 1.0, st, S, lift, C["strike"], C["off"], C["rise"], C["whip"], C["bias"], C["kick"], C["hold"])
@@ -286,6 +291,16 @@ def _gait(g, t, C, lean, pump, bounce, base_drop, flight):
         return d if toe > 0 else -d
     fR += roll(tR)
     fL += roll(tL)
+
+    def air(p, z, toe):
+        # in the air the toes-down rise of the ankle does not depend on this body's shoe length
+        if p < st or toe <= 0:
+            return z
+        u = (p - st) / (1 - st)
+        k = ease(u / 0.2) * (1 - ease((u - 0.8) / 0.2))
+        return z - k * math.sin(math.radians(toe)) * (g.toe / g.L - C.get("toe_ref", 0.0))
+    zR = air(ph, zR, tR)
+    zL = air((ph + 0.5) % 1.0, zL, tL)
     w = 2 * math.pi * ph
     mid = 2 * math.pi * st / 2            # the right foot is under the hips
     # the hips are deepest as the standing leg takes the weight and highest as the feet change over
@@ -295,14 +310,21 @@ def _gait(g, t, C, lean, pump, bounce, base_drop, flight):
     leg = (g.J["thigh.R"] - g.J["shin.R"]).length + (g.J["shin.R"] - g.J["foot.R"]).length
     # (a swinging foot only counts as it comes in to land: the leg still on the floor is not made to
     # crouch for it)
+    f0, z0, t0 = _foot(0.0, st, S, lift, C["strike"], C["off"], C["rise"], C["whip"], C["bias"], C["kick"], C["hold"])
+    land = (f0 + roll(t0), z0, t0)
     for f, z, toe, p in ((fR, zR, tR, ph), (fL, zL, tL, (ph + 0.5) % 1.0)):
+        if p >= st:
+            # (the hips come down to where the landing needs them over the last part of the swing,
+            # not in the one frame the foot comes down)
+            f, z, toe = land
+            r = min(0.5, max(0.2, 1.2 * (0.5 - st) / (1 - st)))      # while she is in the air before it
+            k = ease(((p - st) / (1 - st) - (1 - r)) / r)
+        else:
+            k = 1.0
         up = z * g.L + math.sin(math.radians(abs(toe))) * (g.toe if toe > 0 else g.heel)
         tall = (0.993 * leg) ** 2 - (f * g.L) ** 2
         need = (g.J["thigh.R"].z - ankle - up - math.sqrt(max(tall, 0.0))) / g.L
-        if p >= st:
-            r = min(0.5, max(0.2, 1.2 * (0.5 - st) / (1 - st)))      # while she is in the air before it
-            need = drop + (need - drop) * ease(((p - st) / (1 - st) - (1 - r)) / r)
-        drop = max(drop, need)
+        drop = max(drop, drop + (need - drop) * k)
     over = math.sin(w - mid + math.pi / 2)        # +1: weight over the right foot, -1: over the left
     lead = math.cos(w)                            # +1: right leg forward (its heel strike), -1: left
     late = math.cos(w - 0.45)                     # the arms and shoulders follow the legs a moment late
