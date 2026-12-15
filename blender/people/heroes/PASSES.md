@@ -162,6 +162,26 @@ trouser leg and the rolled cuff shows a small dark jagged fringe. It is not the 
 blend above the cuff did not remove it; both trials were undone. Needs a look at the mesh in that
 pose.
 
+### Pass 8, the head in profile (`arianna_head_profile_pass8.png`)
+The user: in profile "she's always looking up". Two causes. (1) The game tipped every head 15 degrees
+chin-up in every clip for the high camera (`src/game/actor.ts`); that tip now follows the camera (only
+while it looks down at her face) and is 20 degrees for her, 15 for the others. (2) Her own head leaned
+back: at the eyes the face surface ran 17 degrees off vertical (y -0.153 at the brow to -0.189 under the
+eye), the chin was a boxy shelf as far forward as the mouth with a flat underside back to the neck, and
+the fringe stood 3 cm proud of the forehead on her right. Measured on the fields with a 3 mm probe
+grid, compared as outlines over the sheet's side view, three look-compare-adjust passes:
+
+- `skull()`: three brow pads (`BROW_R`, `BROW_L`, `BROW_M`) bring the forehead forward over the eyes
+  (the eye plane is now within 5 to 7 degrees of vertical); the jaw, cheeks and under-jaw moved back
+  3 to 10 mm; a small rounded `CHIN` ball; `JAW_LINE` cuts the underside so the jaw rises from the chin
+  to the ear (chin lowest at z 0.785, the jaw 0.82 under the ear, 0.845 behind it). Front half-widths
+  are the same down to z 0.82 (the front-view likeness is kept).
+- nose 1 cm back with the face (`NOSE_Y`); the hair dome's front 8 mm further forward so the fringe
+  lies on the new forehead; the hair band (`BAND`) sweeps lower behind the ear as on the sheet.
+- Not changed: eyes, brows, mouth, blush, ears, ponytail, the back of the hair, joints, sockets.
+- Still off the sheet: in profile the eye is a thin sliver (the sheet's wraps round the head), the
+  fringe's lower edge is a blunt lip about 1 cm thick, the back of the hair is up to 2 cm fuller.
+
 ## Work-arounds for the shared library (nothing in `lib/` was edited)
 
 - Sleep with a ponytail: the library keeps the hair chain rigid while lying down and then lifts

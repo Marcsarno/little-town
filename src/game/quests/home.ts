@@ -29,6 +29,7 @@ import { quests, stripFor } from './manager';
 import { loadQuestProps, makeProp, propsNeeded, sock, SOCK_COLORS } from './props';
 import { FRAME_SPOT, SCRUB_ENTRY, scribbleLayer, scrub } from './scrub';
 import { wash, washEntry } from './wash';
+import { HANG_ENTRY, hangStation, LINE, PEG_TILT, PEG_UP, setDoor, WASHER, WASHER_ENTRY, washerStation, type GiWorld } from './gi';
 import { KeepsakeShelf } from './shelf';
 import { TEXT, UI, type Line } from './text';
 import type { Place3, QuestDef, QuestScene, Ref, Reward, StepDef, Who } from './types';
@@ -112,6 +113,13 @@ const BIN_REACH = 0.75;
 const UNDER_TABLE = { x: -0.2, z: 2.5, yaw: Math.PI };   // the little round table south of Babcia (in view while she gives the shoes): nose under it, tail out the south side
 /** Who says what when the stink goes by (once each, when she passes within this many metres). */
 const STINK_NEAR = 2.6;
+/**
+ * Stinky Gi Day: where Baxter waits with the belt, and where he runs each time she gets close (the open yard round the
+ * clothesline; no run crosses the line), the last one is where he flops. TAG: how close counts as caught.
+ */
+const CHASE: [number, number][] = [[12.35, 1.9], [9.6, 2.35], [9.45, -0.85], [12.35, -0.8]];
+const CHASE_SPEED = [3.4, 2.6, 1.8];
+const TAG = 1.35;
 const COFFEE_TABLE = { present: [-1.2, 0.395, -3.28] as [number, number, number], cake: [-0.45, 0.395, -3.3] as [number, number, number] };
 
 interface Wait { test: () => boolean; res: () => void }
@@ -190,6 +198,12 @@ export class HomeQuests implements QuestScene {
   private dogKey = '';
   private dogWalk = false;
   private newShoes: THREE.Object3D | null = null;
+  // the gi quest: the washer, the line and the gi things (gi.ts moves them in the two stations), Mom's bag, the fly
+  private gi: GiWorld | null = null;
+  private giHold = true;
+  private giBag: THREE.Object3D | null = null;
+  private giFly: { o: THREE.Object3D; a: number } | null = null;
+  private chase: { n: number; running: boolean; flopped: boolean; grabbed: boolean } | null = null;
   private stinkTex = glyphTexture((g) => {
     // a little green cloud
     g.fillStyle = 'rgba(126, 200, 80, 0.85)';
@@ -250,6 +264,9 @@ export class HomeQuests implements QuestScene {
     d.stations.addQuest(scrub, SCRUB_ENTRY);
     // the shoe quest's hand wash: the teeth station's sink
     d.stations.addQuest(wash, washEntry(d.stations.get('teeth')?.entry ?? null));
+    // the gi quest's washer and clothesline on the yard side
+    d.stations.addQuest(washerStation(() => this.gi), WASHER_ENTRY);
+    d.stations.addQuest(hangStation(() => this.gi), HANG_ENTRY);
     // the Zzz of a sleeper: big letters beside the head, kept inside the play rect (DOM, like the "!")
     this.zzz = document.createElement('div');
     this.zzz.className = 'q-zzz';
@@ -323,7 +340,7 @@ export class HomeQuests implements QuestScene {
 
   offer(def: QuestDef | null): Promise<void> | null {
     if (!def) { this.offering = null; return null; }
-    if (def.id === 'shoe') void this.ready();   // Babcia holds her shoe out while she offers
+    if (def.id === 'shoe' || def.id === 'gi') void this.ready();   // Babcia holds her shoe out, Mom's gi bag stinks by her feet
     return new Promise<void>((res) => (this.offering = { def, res, walking: false }));
   }
 
@@ -404,6 +421,7 @@ export class HomeQuests implements QuestScene {
         else if (step.custom === 'balloons') await this.doBalloons(def, step, index);
         else if (step.custom === 'outside') await this.doOutside(def, index);
         else if (step.custom === 'bin') await this.doBin(def, index);
+        else if (step.custom === 'catch') await this.doCatch(def, index);
         else this.done(def, index);
         break;
       default:
@@ -1185,6 +1203,249 @@ export class HomeQuests implements QuestScene {
     if (!b.actor.busy && b.actor.current !== clip) { b.actor.rest = clip; b.actor.play(clip); }
   }
 
+  // ------------------------------------------------------------------ Stinky Gi Day
+  /** The washer by the yard wall, the clothesline, the gi things (made once per quest, from the props file). */
+  private showGi() {
+    if (this.gi) return;
+    const washer = this.prop('washer');
+    washer.position.set(WASHER.x, 0, WASHER.z);
+    washer.rotation.y = WASHER.yaw;
+    washer.name = 'quest_washer';
+    const door = washer.getObjectByName('washer_door') ?? null, drum = washer.getObjectByName('washer_drum') ?? null;
+    const soap = this.prop('soap');
+    soap.position.set(0.16, 0.66, 0.05);
+    washer.add(soap);
+    const gi = this.prop('gi_folded');
+    gi.position.set(-0.08, 0.66, 0.02);
+    gi.visible = false;
+    washer.add(gi);
+    const line = this.prop('clothesline');
+    line.position.set(LINE.x, 0, LINE.z);
+    line.rotation.y = LINE.yaw;
+    line.name = 'quest_clothesline';
+    const pegs = [0, 1, 2].map((i) => {
+      const p = line.getObjectByName(`peg_${i}`) ?? (() => { const o = this.prop('crumb'); o.position.set((i - 1) * 0.3, 0.82, 0); line.add(o); return o; })();
+      p.userData.y0 = p.position.y;
+      return p;
+    });
+    // the gi hanging from the line: the folded gi turned to hang, its top at the line (a pivot at the line)
+    const hung = new THREE.Group();
+    hung.name = 'quest_gi_hung';
+    const g2 = this.prop('gi_folded');
+    g2.rotation.x = Math.PI / 2;
+    g2.scale.setScalar(1.5);
+    hung.add(g2);
+    const bb = new THREE.Box3().setFromObject(g2);
+    g2.position.set(-(bb.min.x + bb.max.x) / 2, -bb.max.y, -(bb.min.z + bb.max.z) / 2);
+    hung.position.set(0, pegs[1].userData.y0 - 0.02, 0);
+    hung.visible = false;
+    line.add(hung);
+    const belt = this.prop('belt_loose');
+    belt.name = 'gi_belt';
+    belt.rotation.set(0, 0, Math.PI / 2);
+    belt.position.set(0.48, pegs[2].userData.y0 + 0.01, 0.02);
+    belt.visible = false;
+    line.add(belt);
+    this.d.scene.add(washer, line);
+    this.gi = { washer, door, drum, soap, gi, line, pegs, hung, belt, carry: (show) => (this.giHold = show) };
+    this.syncGi();
+  }
+
+  /** The line as the step says: pegs up and nothing on it until the gi is hung; then pegged; the belt is Baxter's. */
+  private syncGi() {
+    const w = this.gi, a = save.quests.active;
+    if (!w || a?.id !== 'gi') return;
+    const run = this.d.stations.run?.st.id as string | undefined;
+    const hanging = run === 'hang';
+    if (hanging) return;
+    const up = a.step <= 1;
+    w.pegs.forEach((p) => { p.position.y = p.userData.y0 + (up ? PEG_UP : 0); p.rotation.z = up ? PEG_TILT : 0; });
+    w.hung.visible = a.step === 2;
+    if (w.belt.parent === w.line) w.belt.visible = a.step === 2 && !this.chase?.grabbed;
+    if (run !== 'washer') { setDoor(w, 0); w.gi.visible = false; }
+  }
+
+  private clearGi() {
+    const w = this.gi;
+    if (w) {
+      w.washer.removeFromParent();
+      w.line.removeFromParent();
+      w.belt.removeFromParent();
+    }
+    this.gi = null;
+    this.giHold = true;
+    this.giBag?.removeFromParent();
+    this.giBag = null;
+    this.giFly?.o.removeFromParent();
+    this.giFly = null;
+    if (this.chase) {
+      const b = this.d.baxter;
+      b.follow = true;
+      b.actor.model.rotation.z = 0;
+      b.actor.model.position.y = 0;
+      b.actor.rest = 'idle';
+      b.actor.stop();
+      this.chase = null;
+    }
+  }
+
+  /** A fly that loops round a stinky thing. */
+  private makeFly() {
+    const g = new THREE.Group();
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), new THREE.MeshStandardMaterial({ color: 0x2a2630, roughness: 0.5 }));
+    b.scale.set(1, 0.8, 1.3);
+    const wing = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
+    for (const sx of [-1, 1]) {
+      const w = new THREE.Mesh(new THREE.CircleGeometry(0.032, 10), wing);
+      w.position.set(sx * 0.03, 0.025, 0);
+      w.rotation.set(-Math.PI / 2, 0, sx * 0.5);
+      w.name = 'wing';
+      g.add(w);
+    }
+    g.add(b);
+    g.name = 'quest_gi_fly';
+    this.d.scene.add(g);
+    return { o: g, a: 0 };
+  }
+
+  /** Every frame in the gi quest: Mom's bag while she offers it, the stink and the fly, the carried gi, the line. */
+  private updateGi(dt: number) {
+    const d = this.d, f = d.family, a = save.quests.active;
+    const offering = this.offering?.def.id === 'gi' && !a;
+    const on = a?.id === 'gi';
+    // Mom's gi bag on the floor by her feet while she offers the quest
+    if (offering && f && this.assetDone && !this.arriving) {
+      const m = f.actorOf('mom');
+      if (m) {
+        if (!this.giBag) { this.giBag = this.prop('gi_folded'); this.giBag.name = 'gi_bag'; this.giBag.scale.setScalar(1.3); d.scene.add(this.giBag); }
+        const p = m.object.position, y = m.yaw;
+        this.giBag.position.set(p.x + Math.sin(y) * 0.45 + Math.cos(y) * 0.3, 0, p.z + Math.cos(y) * 0.45 - Math.sin(y) * 0.3);
+        this.giBag.rotation.y = y + 0.4;
+      }
+    } else if (this.giBag) { this.giBag.removeFromParent(); this.giBag = null; }
+    if (!on && !offering) { if (this.giFly) { this.giFly.o.removeFromParent(); this.giFly = null; } return; }
+    // the carried gi is on the machine or the line while a gi station has it
+    const run = d.stations.run?.st.id as string | undefined;
+    if (this.carried?.name === 'gi_folded') this.carried.visible = !(run === 'washer' || run === 'hang') || this.giHold;
+    if (run !== 'washer' && run !== 'hang') this.giHold = true;
+    // the stinky one: a green cloud and a fly (the bag, then the gi in her arms until it is washed)
+    const stinky = offering ? this.giBag : a?.step === 0 && this.carried?.visible ? this.carried : a?.step === 0 && run === 'washer' && this.gi?.gi.visible ? this.gi.gi : null;
+    if (stinky) {
+      const p = stinky.getWorldPosition(new THREE.Vector3());
+      if (Math.random() < dt * 5) this.puff(this.stinkMat, p.clone().setY(p.y + 0.15), new THREE.Vector3((Math.random() - 0.5) * 0.25, 0.25, (Math.random() - 0.5) * 0.25), 0.28);
+      if (!this.giFly) this.giFly = this.makeFly();
+      const fl = this.giFly;
+      fl.a += dt * 4.5;
+      fl.o.position.set(p.x + Math.cos(fl.a) * 0.28, p.y + 0.3 + Math.sin(fl.a * 2.3) * 0.08, p.z + Math.sin(fl.a) * 0.28);
+      fl.o.rotation.y = -fl.a;
+      for (const w of fl.o.children) if (w.name === 'wing') w.rotation.z = Math.sign(w.position.x) * (0.5 + Math.sin(this.t * 60) * 0.5);
+    } else if (this.giFly) { this.giFly.o.removeFromParent(); this.giFly = null; }
+    if (on) this.syncGi();
+  }
+
+  /**
+   * "Catch Baxter!": he jumps up at the line and runs off with the belt. Tag: when she gets close he runs to the next
+   * spot round the line, slower each time (three times), then he flops over at the last one and gives it up.
+   */
+  private async doCatch(def: QuestDef, index: number) {
+    const d = this.d, b = d.baxter, w = this.gi;
+    const got = () => save.quests.active?.got.length ?? 0;
+    this.chase = { n: Math.min(got(), CHASE.length - 1), running: false, flopped: false, grabbed: false };
+    b.follow = false;
+    // the belt in his mouth
+    const mouth = b.actor.model.getObjectByName('socket_mouth') ?? b.actor.model.getObjectByName('head') ?? b.actor.object;
+    const belt = w?.belt ?? this.prop('belt_loose');
+    const inMouth = () => {
+      this.chase!.grabbed = true;
+      belt.visible = true;
+      belt.name = 'gi_belt';
+      belt.rotation.set(0, Math.PI / 2, 0);
+      belt.scale.setScalar(1 / Math.max(0.2, mouth.getWorldScale(new THREE.Vector3()).x));
+      mouth.add(belt);
+      belt.position.set(0, 0, 0);
+    };
+    const at = CHASE[this.chase.n];
+    if (this.chase.n === 0 && w && !d.busy()) {
+      // the first time: he trots up to the line, jumps, the belt comes off with him
+      if (w.belt.parent !== w.line) w.line.add(w.belt);
+      w.belt.visible = true;
+      const lp = w.line.position;
+      b.actor.object.position.set(lp.x + 1.6, 0, lp.z + 1.4);
+      await b.actor.moveTo(lp.x + 0.55, lp.z + 0.45, 3, d.world);
+      b.actor.yaw = Math.PI;
+      await b.actor.playOnce('jump');
+      inMouth();
+      audio.pop(1.6, 0.15);
+      void b.actor.playOnce('bark');
+      await this.talk(TEXT.gi.catch.grab);
+      if (!this.live) return;
+      await b.actor.moveTo(at[0], at[1], 3, d.world);
+    } else {
+      inMouth();
+      b.actor.stop();
+      b.actor.object.position.set(at[0], 0, at[1]);
+    }
+    b.actor.rest = 'idle';
+    this.guide = () => ({ at: b.pos.clone().setY(0.95), floor: { x: b.pos.x, z: b.pos.z }, name: 'baxter' });
+    for (;;) {
+      if (!this.live) return;
+      const c = this.chase!;
+      const spot = CHASE[c.n];
+      // he waits at his spot, wagging (a bark now and then), facing her
+      await this.until(() => !this.live || (!d.busy() && !this.talking && Math.hypot(d.player.pos.x - b.pos.x, d.player.pos.z - b.pos.z) < TAG));
+      if (!this.live) return;
+      if (c.n >= CHASE.length - 1) break;
+      // off he goes to the next spot, slower each time
+      c.running = true;
+      const n = c.n;
+      void b.actor.playOnce('bark');
+      this.say('baxter', TEXT.gi.catch.dodge[Math.min(TEXT.gi.catch.dodge.length - 1, n)], 1.8);
+      audio.pop(1.5, 0.12);
+      quests.found(`dodge_${n + 1}`);
+      c.n = n + 1;
+      const to = CHASE[c.n];
+      await b.actor.moveTo(to[0], to[1], CHASE_SPEED[Math.min(CHASE_SPEED.length - 1, n)], d.world);
+      if (Math.hypot(b.pos.x - to[0], b.pos.z - to[1]) > 0.3) b.actor.object.position.set(to[0], 0, to[1]);
+      b.actor.yaw = Math.atan2(d.player.pos.x - b.pos.x, d.player.pos.z - b.pos.z);
+      c.running = false;
+      void spot;
+    }
+    // caught: he flops over, the belt flies to her
+    this.guide = null;
+    const p = d.player;
+    p.locked = true;
+    p.actor.yaw = Math.atan2(b.pos.x - p.pos.x, b.pos.z - p.pos.z);
+    b.actor.rest = 'sleep';
+    b.actor.play('sleep');
+    await this.anim(0.4, (k) => { b.actor.model.rotation.z = 1.25 * k; b.actor.model.position.y = 0.04 * k; });
+    this.chase!.flopped = true;
+    d.fx.burst(b.pos.clone().setY(0.3), 0xffffff, 14);
+    audio.tone({ freq: 300, to: 120, dur: 0.35, vol: 0.1, type: 'triangle' });
+    const from = belt.getWorldPosition(new THREE.Vector3());
+    d.scene.add(belt);
+    belt.scale.setScalar(1);
+    const to = p.pos.clone().setY(0.8);
+    await this.anim(0.45, (k) => belt.position.lerpVectors(from, to, k).setY(from.y + (to.y - from.y) * k + Math.sin(Math.PI * k) * 0.4));
+    belt.visible = false;
+    if (w) { w.line.add(w.belt); }
+    d.fx.burst(to, 0xfff2a8, 16);
+    audio.sparkle(0.12);
+    void p.actor.playOnce('cheer');
+    p.locked = false;
+    this.done(def, index);
+    await this.wait(0.6);
+    // he gets up again and is her dog once more (after the joke)
+    void this.wait(4).then(() => {
+      if (!this.live || !this.chase) return;
+      b.actor.model.rotation.z = 0;
+      b.actor.model.position.y = 0;
+      b.actor.rest = 'idle';
+      b.actor.play('idle');
+      b.follow = true;
+      this.chase = null;
+    });
+  }
+
   // ------------------------------------------------------------------ the jokes after a hand-over / a button
   private async custom(name: string, after: Line[]) {
     const f = this.d.family;
@@ -1393,6 +1654,7 @@ export class HomeQuests implements QuestScene {
       if (step <= 1) this.showBin();
       this.stink = step <= 1;
     }
+    if (def.id === 'gi') this.showGi();
     if (def.id === 'snore') {
       if (step <= 3) {
         f?.questPose('djadju', { ...DJADJU_CHAIR });
@@ -1487,6 +1749,7 @@ export class HomeQuests implements QuestScene {
     if (this.guilty || this.hiding) { this.d.baxter.follow = true; this.d.baxter.actor.rest = 'idle'; this.d.baxter.actor.play('idle'); }
     this.guilty = this.hiding = false;
     this.dogKey = '';
+    this.clearGi();
     for (const id of ['mom', 'lilah', 'babcia'] as FamilyId[]) { f?.stopWalk(id); f?.questPose(id, null); }
   }
 
@@ -1788,6 +2051,7 @@ export class HomeQuests implements QuestScene {
     if (act?.id === 'surprise' && step?.id === 'cake' && !this.distracted.has('cake') && !this.alarm && !d.busy() && !this.talking && this.t - this.stepT > 3) void this.distract();
     this.updateBalloons();
     this.updateShoe(dt);
+    this.updateGi(dt);
 
     this.updateCrumbs(dt);
     this.updateFx(dt);
@@ -2107,6 +2371,14 @@ export class HomeQuests implements QuestScene {
         hiding: this.hiding,
         newShoes: this.newShoes ? (() => { const w = this.newShoes.getWorldPosition(new THREE.Vector3()); return { x: w.x, y: w.y, z: w.z }; })() : null,
         dog: { x: d.baxter.pos.x, z: d.baxter.pos.z, clip: d.baxter.actor.current },
+      },
+      gi: {
+        bag: this.giBag ? this.box(this.giBag, 'gi_bag') : null,
+        fly: !!this.giFly,
+        washer: this.gi ? { x: this.gi.washer.position.x, z: this.gi.washer.position.z, door: this.gi.door ? +this.gi.door.rotation.y.toFixed(2) : null, box: this.box(this.gi.washer, 'washer') } : null,
+        line: this.gi ? { x: this.gi.line.position.x, z: this.gi.line.position.z, hung: this.gi.hung.visible, belt: this.gi.belt.visible, pegs: this.gi.pegs.map((p) => +p.rotation.z.toFixed(2)), box: this.box(this.gi.line, 'line') } : null,
+        chase: this.chase ? { ...this.chase, spot: CHASE[Math.min(CHASE.length - 1, this.chase.n)] } : null,
+        dog: { x: +d.baxter.pos.x.toFixed(2), z: +d.baxter.pos.z.toFixed(2), clip: d.baxter.actor.current, follow: d.baxter.follow, belt: !!d.baxter.actor.model.getObjectByName('gi_belt') },
       },
     };
   }

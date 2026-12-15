@@ -62,15 +62,34 @@ def hairline(table):
 # Everything in this section is modelled round HC and moved by HEAD_SHIFT at the end (H()).
 
 def skull():
+    # In profile the sheet's face is upright: forehead, eyes and cheeks stand on one near-vertical
+    # plane, the chin is small and tucked under, and the jaw line rises from the chin back to the ear.
     cranium = ellipsoid((0, 0.015, 0.990), (0.156, 0.186, 0.176))
-    jaw = ellipsoid((0, -0.022, 0.893), (0.128, 0.160, 0.100))
-    cheeks = mirror_x(ellipsoid((0.081, -0.079, 0.889), (0.068, 0.094, 0.072)))
-    under = ellipsoid((0, -0.050, 0.861), (0.098, 0.124, 0.062), power=2.4)
-    return union(cranium, jaw, cheeks, under, k=0.05)
+    # a full, round forehead and brow over each eye (without it the eyes lay on a surface that
+    # leaned back 17 degrees, and she looked up)
+    brow = union(ellipsoid(BROW_R[0], BROW_R[1]), ellipsoid(BROW_L[0], BROW_L[1]), ellipsoid(BROW_M[0], BROW_M[1]), k=0.03)
+    jaw = ellipsoid((0, JAW_Y, 0.893), (0.128, 0.158, 0.100))
+    cheeks = mirror_x(ellipsoid((0.081, CHEEK_Y, 0.889), (0.068, 0.094, 0.072)))
+    under = ellipsoid((0, UNDER_Y, 0.861), (0.098, 0.118, 0.062), power=2.3)
+    # a small round chin: its lowest point is under the mouth, not back at the neck
+    chin = ellipsoid(CHIN[0], CHIN[1])
+    s = union(cranium, brow, jaw, cheeks, under, chin, k=0.05)
+    return both(s, halfspace(JAW_LINE[0], (0, JAW_LINE[1], -1.0)), k=0.03)
+
+
+# (her right one is taller: it carries the forehead up under the fringe, so the fringe lies on it; her
+# left one stops below the hairline, which is lower on that side)
+BROW_R = ((-0.050, -0.049, 1.010), (0.062, 0.118, 0.092))
+BROW_L = ((0.050, -0.049, 0.996), (0.062, 0.118, 0.066))
+BROW_M = ((0.0, -0.040, 1.004), (0.060, 0.116, 0.080))
+CHIN = ((0.0, -0.084, 0.836), (0.084, 0.054, 0.050))
+JAW_Y, CHEEK_Y, UNDER_Y = -0.014, -0.077, -0.040
+JAW_LINE = ((0, -0.110, 0.766), 0.42)       # a point under the chin and the slope of the jaw line (23 degrees)
+NOSE_Y = -0.182
 
 
 def head_skin():
-    nose = ellipsoid((0, -0.1925, 0.894), (0.0158, 0.0150, 0.0122))
+    nose = ellipsoid((0, NOSE_Y, 0.894), (0.0158, 0.0150, 0.0122))
     return union(skull(), nose, k=0.005)
 
 
@@ -88,7 +107,7 @@ def neck():
 
 def dome():
     back = ellipsoid((-0.003, 0.074, 0.992), (0.199, 0.192, 0.212))
-    front = ellipsoid((-0.022, 0.000, 0.992), (0.184, 0.178, 0.206))
+    front = ellipsoid((-0.022, 0.000, 0.992), (0.184, 0.186, 0.206))     # (8 mm further forward than at first: the fringe lies on the forehead)
     return union(back, front, k=0.03)
 
 
@@ -138,13 +157,14 @@ def groove(f, pts, r=0.006, lift=0.003, k=0.006, fade=2):
 
 
 BAND = [(80, 58, 0.046, 0.034, 0.004),
-        (44, 52, 0.056, 0.036, 0.010),
-        (0, 48, 0.050, 0.035, 0.009),
-        (-44, 31, 0.049, 0.036, 0.011),
-        (-76, 7, 0.056, 0.038, 0.013),
-        (-102, -7, 0.047, 0.036, 0.012),
-        (-124, -13, 0.030, 0.030, 0.012),
-        (-143, -22, 0.020, 0.024, 0.006)]
+        (44, 51, 0.056, 0.036, 0.010),
+        (0, 44, 0.050, 0.035, 0.009),
+        (-22, 34, 0.050, 0.035, 0.010),
+        (-44, 25, 0.049, 0.036, 0.011),
+        (-76, 5, 0.056, 0.038, 0.013),
+        (-102, -11, 0.047, 0.036, 0.012),
+        (-124, -21, 0.032, 0.030, 0.012),
+        (-141, -33, 0.020, 0.024, 0.006)]
 LEFT = [(72, 68, 0.050, 0.034, 0.004),
         (82, 44, 0.066, 0.036, 0.008),
         (90, 20, 0.062, 0.036, 0.008),

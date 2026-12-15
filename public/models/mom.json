@@ -7,8 +7,8 @@
   },
   "walk": {
    "loop": true,
-   "length": 0.5333,
-   "speed": 1.307
+   "length": 1.0,
+   "speed": 1.02
   },
   "run": {
    "loop": true,

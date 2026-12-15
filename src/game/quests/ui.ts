@@ -138,7 +138,10 @@ export class QuestUi {
       tail = false;
     }
     x = Math.max(8, Math.min(st.width - 8 - w, x));
-    this.say.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    // the `translate` property, not `transform`: the pop-in's `scale` is applied after `translate` (round the bubble's
+    // middle) but before `transform`, so with a transform it shrank the offset too and the bubble flew in from the
+    // top left, over the strip, for its first frames
+    this.say.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
     this.say.style.setProperty('--tail', `${Math.max(18, Math.min(w - 18, (head?.x ?? 0) - x)).toFixed(1)}px`);
     this.say.classList.toggle('notail', !tail || !head);
   }

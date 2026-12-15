@@ -32,6 +32,7 @@ import { finishClass, graduate, graduationDue, loadProgress, setProgress, type D
 import { loadRoom, type Room } from './room';
 import { played, sfx } from './sfx';
 import { DojoUi, type Box } from './ui';
+import { dojoQuestHold } from './quest';
 
 type Co = Generator<void, void, number>;
 type StepId = 'bow_in' | 'warmup' | 'bag' | 'bow_out';
@@ -857,8 +858,8 @@ export class DojoScene implements GameScene {
       this.timers = this.timers.filter((t) => t.at > this.time);
       for (const t of due) t.fn();
     }
-    // the class script
-    if (this.co) {
+    // the class script (it waits while a quest has the gym: quest.ts)
+    if (this.co && !dojoQuestHold(this, dt)) {
       const r = this.co.next(dt);
       if (r.done) { this.co = null; this.nextStep(); }
     }

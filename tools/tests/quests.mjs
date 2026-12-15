@@ -30,6 +30,12 @@
 // o: quest 7 (balls): the club's door "!", Coach Theo's "!" (no lesson), "Back to town", six balls (four roads,
 //    the pond, Harper's high five; the guide to the nearest), a reload mid-hunt, the basket drill, the card, the
 //    lesson after
+// p: quest 8 (gi): Mom's stinky bag (cloud, fly), the washer in the yard (gi in, soap, the spin, bubbles), the
+//    clothesline (three pegs), "Catch Baxter!" (three dodges, slower each time, then he flops; a reload mid-chase),
+//    the drive to the gym, Coach Rafa's "FRESH!" before class (the class waits), the card, then the class as usual
+// q: quest 9 (hamster): "Ms. Nora needs you at school", the "!" over her (no lesson yet), the chewed pencil trail
+//    out to the playground, three clue cards (three big answers in the thumb zone, a wrong answer's hint), the
+//    finds, a reload mid-clues, the carrot, back to class, the cage, the card, then the lesson
 import fs from 'node:fs';
 import { launch, serveDist } from '../lib.mjs';
 import { PHONE, WIDE, assertReachable, layout, toClient } from '../layout.mjs';
@@ -326,7 +332,7 @@ async function rewardCard(g, id, before, want, opts) {
   await g.page.waitForTimeout(1600);
   const q = await g.q();
   // nothing on: no strip, unless the next quest's giver waits out of the house (then the strip calls her there)
-  const call = q.offered && q.offered.giverAt !== 'home' ? { ducks: T3.ducks.call, balls: T3.balls.call }[q.offered.id] : null;
+  const call = q.offered && q.offered.giverAt !== 'home' ? { ducks: T3.ducks.call, balls: T3.balls.call, hamster: 'Ms. Nora needs you at school' }[q.offered.id] : null;
   const stripOk = call ? (q.home.strip ?? '').includes(call) : !q.home.strip;
   check(`${g.tag} ${id}: a tap closes the card; the quest is done, nothing on${call ? ` (the strip calls her: "${call}")` : ''}`, !q.home.card && !q.active && q.done.includes(id) && stripOk, JSON.stringify({ card: q.home.card, active: q.active, strip: q.home.strip, offered: q.offered }));
   const hud = await hudNumbers(g.page);
@@ -1267,6 +1273,279 @@ async function balls(g, opts = {}) {
   check(`${g.tag} balls: after the card the lesson starts as usual`, q.place && !q.place.held, JSON.stringify(q.place));
 }
 
+// ------------------------------------------------------------------ quest 8: gi (home, the yard, the jiu-jitsu gym)
+const T4 = {
+  gi: { strips: ['Wash the gi', 'Hang it to dry', 'Catch Baxter!', 'Go to jiu-jitsu'], away: 'Drive to the jiu-jitsu gym' },
+  hamster: { call: 'Ms. Nora needs you at school', strips: ['Follow the chewed pencils', 'Read the clue', 'Give him the carrot', 'Take him home to his cage'] },
+};
+/** A station run with pictures at given step indexes (a moment after the step begins), real taps as runStation. */
+async function runStationShots(g, label, shotsAt = {}, opts = {}) {
+  let a = (await g.st()).stations.active, n = 0, taps = 0;
+  const shot = new Set();
+  const probs = [];
+  for (; a && a.phase !== 'free' && n < 300; n++) {
+    if (a.phase === 'steps') {
+      if (opts.pics && shotsAt[a.step] && !shot.has(a.step)) { shot.add(a.step); await g.tick(shotsAt[a.step][1] ?? 0.8); await g.shot(shotsAt[a.step][0]); }
+      const t = await g.page.evaluate(() => __lt.stationTarget());
+      if (t && t.kind === 'tap' && t.boxes.length) {
+        const r = await assertReachable(g.page, t.boxes, label, { throws: false });
+        probs.push(...r.problems);
+        await g.tapBox(t.boxes[0]);
+        taps++;
+        await g.tick(0.5);
+      }
+    }
+    await g.tick(0.4);
+    a = (await g.st()).stations.active;
+  }
+  if (a?.phase === 'free') {
+    if (opts.pics && opts.done) { await g.tick(0.6); await g.shot(opts.done); }
+    const b = (await g.lay()).hud.back;
+    if (b) await g.tapBox(b); else await g.page.evaluate(() => __lt.press('back'));
+  }
+  for (let t = 0; t < 6 && (await g.st()).stations.active; t += 0.3) await g.tick(0.3);
+  check(`${g.tag} ${label}: the station ran to its end with real taps (${taps})`, !(await g.st()).stations.active && taps >= (opts.minTaps ?? 1) && !probs.length, probs.slice(0, 3).join(' | '));
+  return taps;
+}
+
+async function gi(g, opts = {}) {
+  const id = 'gi';
+  const fam = await g.page.evaluate(() => __lt.family(false));
+  const mom = fam.find((m) => m.id === 'mom');
+  if (!check(`${g.tag} gi: Mom is at home`, !!mom, fam.map((m) => m.id).join(','))) return;
+  await g.teleport(mom.x - 1.0, mom.z + 1.2);
+  await g.tick(1);
+  const h0 = await g.h();
+  check(`${g.tag} gi: while she offers, Mom's gi bag stinks by her feet (a cloud and a fly)`, !!h0.gi?.bag && h0.gi.fly, JSON.stringify(h0.gi));
+  if (opts.pics) await g.shot('mom-gi-bag');
+  if (!(await startFromBang(g, id, [mom.x - 1.0, mom.z + 1.2], opts))) return;
+  // 1 the washer
+  await g.stripIs('gi 1', T4.gi.strips[0]);
+  let h = await g.h();
+  check(`${g.tag} gi 1: she carries the stinky gi (the fly comes too)`, h.carry === 'gi_folded' && h.gi.fly, JSON.stringify({ carry: h.carry, gi: h.gi }));
+  await g.way('gi 1', 'station:washer', [2.0, -1.0]);
+  await g.walkTo(9.3, 1.55);
+  await g.tick(0.5);
+  if (opts.pics) await g.shot('washer-in-the-yard');
+  if (await g.pressButton('station', 'gi washer')) {
+    await g.tick(2.5);
+    await runStationShots(g, 'gi washer', { 0: ['washer-door-open', 1.0], 2: ['washer-spins-bubbles', 2.6], 3: ['washer-done', 0.4] }, { pics: opts.pics, minTaps: 3 });
+  }
+  await g.talk('gi 1 after', { first: 6 });
+  // 2 the clothesline
+  await g.stripIs('gi 2', T4.gi.strips[1]);
+  h = await g.h();
+  check(`${g.tag} gi 2: the clothesline is in the yard, the pegs up, the clean gi in her arms (no fly)`, !!h.gi.line && h.gi.line.pegs.every((p) => p > 0.3) && h.carry === 'gi_folded' && !h.gi.fly, JSON.stringify({ line: h.gi.line, carry: h.carry, fly: h.gi.fly }));
+  await g.walkTo(11.0, 1.35);
+  await g.tick(0.5);
+  if (await g.pressButton('station', 'gi clothesline')) {
+    await g.tick(2.5);
+    await runStationShots(g, 'gi clothesline', { 1: ['line-first-peg', 0.6] }, { pics: opts.pics, minTaps: 3, done: 'line-three-pegs' });
+    // (a quest station has no free play at its end: the picture of the pegged gi is from the yard camera)
+    if (opts.pics) { await g.tick(1.0); await g.shot('line-three-pegs'); }
+  }
+  h = await g.h();
+  check(`${g.tag} gi 2: three pegs down on the line, the gi hangs there`, h.gi.line?.pegs.every((p) => Math.abs(p) < 0.05) && h.gi.line.hung, JSON.stringify(h.gi.line));
+  // (his grab follows her line at once, so the same talk may hold it)
+  const after2 = await g.talk('gi 2 after', { first: 6 });
+  // 3 Baxter and the belt
+  await g.stripIs('gi 3', T4.gi.strips[2]);
+  const grab = [...after2, ...(await g.talk('gi 3 grab', { first: 10 }))];
+  check(`${g.tag} gi 3: Baxter grabs the belt ("A new toy!")`, grab.some((l) => l.who === 'baxter'), JSON.stringify(grab));
+  h = await g.h();
+  check(`${g.tag} gi 3: he waits at his first spot with the belt in his mouth`, !!h.gi.chase && h.gi.dog.belt && h.gi.chase.n === 0, JSON.stringify(h.gi));
+  if (opts.pics) {
+    // a step toward him first (he is round the line, off the close home camera), not near enough to make him run
+    const dg = h.gi.dog;
+    await g.teleport(dg.x - 2.0 * Math.sign(dg.x - 11), dg.z + 0.4);
+    await g.tick(0.8);
+    await g.shot('baxter-has-the-belt');
+  }
+  const times = [];
+  for (let k = 0; k < 4; k++) {
+    h = await g.h();
+    const c = h.gi.chase;
+    if (!c) break;
+    const dog = h.gi.dog;
+    // she runs up to him (from the side away from where he goes next)
+    await g.teleport(dog.x - 0.9 * Math.sign(dog.x - 11), dog.z + 0.5);
+    let t = 0, mid = false;
+    for (; t < 8; t += 0.2) {
+      await g.tick(0.2);
+      const h2 = await g.h();
+      if (opts.pics && k === 0 && h2.gi.chase?.running && !mid) { mid = true; await g.shot('baxter-mid-dodge'); }
+      if (!h2.gi.chase || h2.gi.chase.flopped || (h2.gi.chase.n > c.n && !h2.gi.chase.running)) break;
+    }
+    times.push(+t.toFixed(1));
+    if (k === 0 && opts.reload) {
+      await g.reload();
+      await g.tick(1);
+      const hr = await g.h();
+      check(`${g.tag} gi 3: a reload mid-chase: still "Catch Baxter!", he waits at his second spot with the belt`, (hr.strip ?? '').includes(T4.gi.strips[2]) && hr.gi.chase?.n === 1 && hr.gi.dog.belt, JSON.stringify({ strip: hr.strip, gi: hr.gi }));
+    }
+  }
+  h = await g.h();
+  const q3 = await g.q();
+  check(`${g.tag} gi 3: three dodges, slower each time, then he flops and she has the belt`, q3.active?.step === 3 || (h.gi.chase?.flopped ?? false), JSON.stringify({ times, active: q3.active, chase: h.gi.chase }));
+  if (opts.pics) { await g.tick(0.2); await g.shot('baxter-flopped'); }
+  await g.talk('gi 3 after', { first: 6 });
+  // 4 the jiu-jitsu gym
+  await g.stripIs('gi 4 home', T4.gi.away);
+  if (!(await driveOut(g, 'gi'))) return;
+  await placeStrip(g, 'gi in town', T4.gi.away);
+  if (!(await driveIn(g, 'dojo', '__dojo'))) { check(`${g.tag} gi: into the gym`, false, JSON.stringify(await where(g))); return; }
+  await placeStrip(g, 'gi 4 at the gym', T4.gi.strips[3]);
+  // the yard and town pickups on the way are not the quest's: count from here (as ducks and balls do)
+  const before = await savedGame(g.page);
+  let q = await g.q();
+  check(`${g.tag} gi 4: the class waits (held) while the quest has the gym`, q.place?.held === true, JSON.stringify(q.place));
+  let fresh = false;
+  for (let t = 0; t < 10 && !fresh; t += 0.2) {
+    q = await g.q();
+    if (q.place?.fresh) { fresh = true; await g.page.waitForTimeout(400); if (opts.pics) await g.shot('coach-fresh'); }
+    else await g.tick(0.2);
+  }
+  check(`${g.tag} gi 4: Coach Rafa sniffs ("Sniff, sniff...") and says "FRESH!"`, fresh && q.place.log.includes('sniff'), JSON.stringify(q.place?.log));
+  const lines = await placeTalk(g, 'gi 4 after', { first: 4 });
+  check(`${g.tag} gi 4: "What a clean gi!"`, lines.some((l) => l.who === 'rafa'), JSON.stringify(lines));
+  await placeReward(g, id, { stars: before.stars, squishies: before.squishies }, { stars: 3, bubbles: 6, keepsake: 'keep_soap' }, opts);
+  let bow = false;
+  for (let t = 0; t < 12 && !bow; t += 0.5) {
+    await g.tick(0.5);
+    bow = await g.page.evaluate(() => { const b = document.querySelector('.pl-dojo-btn'); return !!b && !b.hidden && b.offsetParent !== null; });
+  }
+  const ds = await g.page.evaluate(() => __dojo.state());
+  check(`${g.tag} gi: after the card the class runs as usual (the Bow button)`, bow && !(await g.q()).place?.held, JSON.stringify({ step: ds.step, held: (await g.q()).place?.held }));
+}
+
+// ------------------------------------------------------------------ quest 9: hamster (the school)
+async function hamster(g, opts = {}) {
+  const id = 'hamster';
+  await g.stripIs('hamster home', T4.hamster.call);
+  if (!(await driveOut(g, 'hamster'))) return;
+  await placeStrip(g, 'hamster in town', T4.hamster.call);
+  let q = await g.q();
+  check(`${g.tag} hamster: in town the guide is set to the school`, q.place?.guideTo === 'school', JSON.stringify({ guideTo: q.place?.guideTo }));
+  if (!(await driveIn(g, 'school', '__school'))) { check(`${g.tag} hamster: into the school`, false, JSON.stringify(await where(g))); return; }
+  await g.tick(1.5);
+  q = await g.q();
+  const sch = await g.page.evaluate(() => ({ held: __school.scene.held, card: !!__school.current() && !document.querySelector('.pl-school-card')?.hidden }));
+  check(`${g.tag} hamster: no lesson yet (held, no question card); the "!" over Ms. Nora`, sch.held && !sch.card && !!q.place?.bang && q.place.offeredBy === 'nora', JSON.stringify({ sch, place: q.place }));
+  if (opts.pics) await g.shot('nora-bang');
+  if (!q.place?.bang) return;
+  await g.reach('hamster "!"', [{ name: '!', ...q.place.bang }], { el: '.q-bang' });
+  await g.tapBox(q.place.bang);
+  const l0 = await placeTalk(g, 'hamster intro', { first: 6, shotOn: opts.pics ? 'Professor Nibbles got out!' : null, shotName: 'open-cage' });
+  check(`${g.tag} hamster: the tap starts it, Ms. Nora's intro`, l0.length >= 2 && (await g.q()).active?.id === id, JSON.stringify(l0));
+  await pencils(g, opts);
+  await clues(g, opts, 0);
+  await carrotAndCage(g, opts);
+}
+async function pencils(g, opts) {
+  await placeStrip(g, 'hamster 1', T4.hamster.strips[0]);
+  for (let i = 0; i < 4; i++) {
+    let p = null;
+    for (let t = 0; t < 8; t += 0.2) { p = (await g.q()).place; if (p?.taps?.[`pencil_${i}`]) break; await g.tick(0.2); }
+    const b = p?.taps?.[`pencil_${i}`];
+    if (!check(`${g.tag} hamster 1: chewed pencil ${i + 1} can be tapped`, !!b, JSON.stringify(p?.taps))) return;
+    await g.reach(`hamster pencil ${i + 1}`, [{ name: `pencil_${i}`, ...b }], { el: '.q-taps' });
+    if (opts.pics && (i === 0 || i === 3)) await g.shot(i === 0 ? 'pencil-trail' : 'last-pencil-by-the-door');
+    await g.tapBox(b);
+    let ok = false;
+    for (let t = 0; t < 10 && !ok; t += 0.3) { await g.tick(0.3); ok = (await g.q()).place?.pencils?.[i]?.got; }
+    check(`${g.tag} hamster 1: she walks to pencil ${i + 1} and picks it up (${i + 1}/4)`, ok, JSON.stringify((await g.q()).place?.pencils));
+  }
+  for (let t = 0; t < 8 && (await g.q()).place?.area !== 'yard'; t += 0.3) await g.tick(0.3);
+  check(`${g.tag} hamster 1: the trail leads out the door to the playground`, (await g.q()).place?.area === 'yard', JSON.stringify((await g.q()).place?.area));
+  await placeTalk(g, 'hamster 1 after', { first: 4 });
+}
+async function clues(g, opts, from) {
+  await placeStrip(g, 'hamster 2', T4.hamster.strips[1]);
+  for (let i = from; i < 3; i++) {
+    let p = null;
+    for (let t = 0; t < 8; t += 0.2) { p = (await g.q()).place; if (p?.answers?.length === 3) break; await g.tick(0.2); }
+    if (!check(`${g.tag} hamster 2: clue card ${i + 1} with three answers`, p?.answers?.length === 3 && !!p.clue, JSON.stringify({ clue: p?.clue, answers: p?.answers }))) return;
+    await g.page.waitForTimeout(450);
+    p = (await g.q()).place;
+    const lay = await g.lay(), pr = lay.playRect;
+    const cb = p.clue.box;
+    check(`${g.tag} hamster 2: clue ${i + 1}: the card is under the strip, in the play rect, text 22 px+`, cb.y >= p.stripBox.y + p.stripBox.h - 0.5 && cb.y + cb.h <= pr.y + pr.h && cb.x >= 0 && cb.x + cb.w <= lay.width,
+      JSON.stringify({ card: cb, strip: p.stripBox }));
+    const fs = await g.page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.q-clue p')).fontSize));
+    const ab = p.answers.map((a) => a.box).sort((a, b) => a.y - b.y);
+    const gaps = ab.slice(1).map((b, k) => b.y - (ab[k].y + ab[k].h));
+    check(`${g.tag} hamster 2: clue ${i + 1}: three full-width answers in the thumb zone, >= 56 px, 12 px apart (the quiz exception)`, fs >= 22 && ab.every((b) => b.h >= 56 && b.w >= lay.width * 0.8 && b.y >= pr.y + pr.h - 1 && b.y + b.h <= lay.height) && gaps.every((x) => x >= 12),
+      JSON.stringify({ fs, ab, gaps }));
+    if (opts.pics) await g.shot(`clue-card-${i + 1}`);
+    if (i === 0) {
+      // a wrong answer first: it fades, Ms. Nora gives a hint, nothing else happens
+      const wrong = p.answers.find((a) => a.i !== p.clue.answer);
+      await g.tapBox(wrong.box);
+      await g.tick(0.4);
+      await g.page.waitForTimeout(400);
+      const p2 = (await g.q()).place;
+      check(`${g.tag} hamster 2: a wrong answer fades and Ms. Nora gives a hint (no other change)`, p2.answers.find((a) => a.i === wrong.i)?.wrong && p2.say?.who === 'nora' && p2.count === '0/3' && !!p2.clue, JSON.stringify({ say: p2.say, count: p2.count }));
+      if (opts.pics) await g.shot('wrong-answer-hint');
+    }
+    const right = p.answers.find((a) => a.i === p.clue.answer);
+    await g.tapBox(right.box);
+    let got = false;
+    for (let t = 0; t < 20 && !got; t += 0.3) { await g.tick(0.3); got = (await g.q()).place?.count === `${i + 1}/3`; }
+    p = (await g.q()).place;
+    check(`${g.tag} hamster 2: the right answer: they walk there and find ${['a crumb', 'footprints', 'him peeking'][i]} (${i + 1}/3)`, got && p.log.some((x) => x.startsWith(`clue_${i}`)), JSON.stringify({ count: p.count, log: p.log, her: p.her }));
+    await g.tick(0.6);
+    if (opts.pics) await g.shot(['find-crumb', 'find-footprints', 'hamster-peeking'][i]);
+    if (i === 1 && opts.reload) {
+      await g.reload();
+      await g.tick(1);
+      check(`${g.tag} hamster: a reload mid-clues: home, the strip says drive to the school`, ((await g.h()).strip ?? '').includes('Drive to the school'), (await g.h()).strip);
+      await driveOut(g, 'hamster again');
+      await driveIn(g, 'school', '__school');
+      await g.tick(1.5);
+      const pr2 = (await g.q()).place;
+      check(`${g.tag} hamster: back at school it resumes on the playground at clue 3 (2/3 found)`, pr2?.area === 'yard' && (pr2.count === '2/3') && (await g.q()).active?.step === 1, JSON.stringify({ area: pr2?.area, count: pr2?.count, active: (await g.q()).active }));
+    }
+    await g.tick(2.4);
+  }
+}
+async function carrotAndCage(g, opts) {
+  await placeStrip(g, 'hamster 3', T4.hamster.strips[2]);
+  // the town pickups on the drives are not the quest's: count from here (as ducks and balls do)
+  const before = await savedGame(g.page);
+  let p = null;
+  for (let t = 0; t < 6; t += 0.2) { p = (await g.q()).place; if (p?.button) break; await g.tick(0.2); }
+  if (!check(`${g.tag} hamster 3: the "Carrot" button shows, he peeks out`, p?.button?.text.includes('Carrot') && p.hamster?.peek, JSON.stringify({ button: p?.button, hamster: p?.hamster }))) return;
+  const tz = (await g.lay()).thumbZone ?? null;
+  check(`${g.tag} hamster 3: the button sits in the thumb zone, >= 56 px`, p.button.box.h >= 56 && (!tz || p.button.box.y >= tz.y - 0.5), JSON.stringify({ b: p.button.box, tz }));
+  await g.sample('hamster carrot');
+  await g.tapBox(p.button.box);
+  let inHands = false;
+  for (let t = 0; t < 8 && !inHands; t += 0.3) { await g.tick(0.3); inHands = (await g.q()).place?.hamster?.inHands; }
+  check(`${g.tag} hamster 3: he climbs into her hands`, inHands, JSON.stringify((await g.q()).place?.hamster));
+  if (opts.pics) { await g.page.waitForTimeout(300); await g.shot('hamster-in-her-hands'); }
+  await placeTalk(g, 'hamster 3 after', { first: 4 });
+  await placeStrip(g, 'hamster 4', T4.hamster.strips[3]);
+  for (let t = 0; t < 6; t += 0.2) { p = (await g.q()).place; if (p?.button) break; await g.tick(0.2); }
+  if (!check(`${g.tag} hamster 4: "Back to class" shows`, p?.button?.text.includes('Back to class'), JSON.stringify(p?.button))) return;
+  await g.tapBox(p.button.box);
+  for (let t = 0; t < 6; t += 0.2) { p = (await g.q()).place; if (p?.taps?.cage) break; await g.tick(0.2); }
+  if (!check(`${g.tag} hamster 4: back in the classroom, the cage can be tapped`, p?.area === 'class' && !!p.taps?.cage, JSON.stringify({ area: p?.area, taps: p?.taps }))) return;
+  await g.reach('hamster cage', [{ name: 'cage', ...p.taps.cage }], { el: '.q-taps' });
+  if (opts.pics) await g.shot('carry-him-to-the-cage');
+  await g.tapBox(p.taps.cage);
+  let home = false;
+  for (let t = 0; t < 12 && !home; t += 0.3) { await g.tick(0.3); home = (await g.q()).place?.log?.includes('home'); }
+  p = (await g.q()).place;
+  check(`${g.tag} hamster 4: he hops into his cage, the door shuts`, home && Math.abs(p.cage?.door ?? 9) < 0.05 && !p.hamster?.inHands, JSON.stringify({ log: p.log, cage: p.cage }));
+  if (opts.pics) { await g.tick(0.3); await g.shot('hamster-back-in-the-cage'); }
+  await placeTalk(g, 'hamster 4 after', { first: 4 });
+  await placeReward(g, 'hamster', { stars: before.stars, squishies: before.squishies }, { stars: 3, bubbles: 6, keepsake: 'keep_hamster' }, opts);
+  let lesson = false;
+  for (let t = 0; t < 6 && !lesson; t += 0.5) { await g.tick(0.5); lesson = await g.page.evaluate(() => !__school.scene.held && !!__school.current()); }
+  check(`${g.tag} hamster: after the card the lesson starts as usual`, lesson, '');
+  if (opts.pics) await g.shot('lesson-after');
+}
+
 const finishAll = async (g) => {
   check(`${g.tag}: two thumb buttons at most, sampled through the quests`, g.thumbMax <= 2, g.thumbWorst ?? '');
   check(`${g.tag}: quest text is 18 px or more`, g.fontMin >= 18, `${g.fontMin}px ${g.fontWorst}`);
@@ -1398,8 +1677,8 @@ try {
   // ------------------------------------------------------------------ f: replays
   if (run('f')) {
     const g = await Game.open('f');
-    const ALL = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'surprise'];
-    const KEEPS = ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_frame', 'keep_duck', 'keep_ball', 'keep_hat'];
+    const ALL = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'gi', 'hamster', 'surprise'];
+    const KEEPS = ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_frame', 'keep_duck', 'keep_ball', 'keep_soap', 'keep_hamster', 'keep_hat'];
     await g.page.evaluate(([d, k]) => __lt.setQuests({ done: d, keepsakes: k, times: Object.fromEntries(d.map((x) => [x, 1])) }), [ALL, KEEPS]);
     await g.reload();
     await g.tick(1);
@@ -1409,8 +1688,14 @@ try {
     check('f: the same replay all day (asked twice)', again?.id === q.offered?.id, `${again?.id} vs ${q.offered?.id}`);
     // play the replay's last step: set it on mid-way, so the card comes quickly (a home step: the town quests' replays are played in n and o)
     const id = q.offered.id;
-    if (['ducks', 'balls'].includes(id)) {
+    if (['ducks', 'balls', 'hamster'].includes(id)) {
       check(`f: the replay (${id}) waits out of the house: the home strip calls her there`, ((await g.h()).strip ?? '').length > 0, (await g.h()).strip);
+    } else if (id === 'gi') {
+      // the gi's last step is at the gym (played in p): set on there, the home strip sends her to drive
+      await g.page.evaluate(() => __lt.setQuests({ active: { id: 'gi', step: 3, got: [], replay: true, day: 1 } }));
+      await g.reload();
+      await g.tick(1);
+      check('f: the replay (gi) at its last step: the home strip says drive to the gym', ((await g.h()).strip ?? '').includes('Drive to the jiu-jitsu gym'), (await g.h()).strip);
     } else {
       const last = { shoe: 4, cookies: 3, socks: 1, snore: 3, art: 3, surprise: 3 }[id];
       await g.page.evaluate(([id, last]) => __lt.setQuests({ active: { id, step: last, got: [], replay: true, day: 1 } }), [id, last]);
@@ -1472,12 +1757,12 @@ try {
   // ------------------------------------------------------------------ i: quest 10 surprise (town, shop, reloads, a bedtime detour)
   if (run('i')) {
     const g = await Game.open('i');
-    const all = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls'];
-    await g.page.evaluate((all) => __lt.setQuests({ done: all, keepsakes: ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_frame', 'keep_duck', 'keep_ball'], times: Object.fromEntries(all.map((x) => [x, 1])) }), all);
+    const all = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'gi', 'hamster'];
+    await g.page.evaluate((all) => __lt.setQuests({ done: all, keepsakes: ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_frame', 'keep_duck', 'keep_ball', 'keep_soap', 'keep_hamster'], times: Object.fromEntries(all.map((x) => [x, 1])) }), all);
     await g.reload();
     await g.tick(1);
     const q0 = await g.q();
-    check('i: after the balls, Dad offers the surprise', q0.offered?.id === 'surprise', JSON.stringify(q0.offered));
+    check('i: after the hamster, Dad offers the surprise', q0.offered?.id === 'surprise', JSON.stringify(q0.offered));
     await surprise(g, { pics: true, reload: true, detour: true });
     await finishAll(g);
     await g.close();
@@ -1534,7 +1819,7 @@ try {
   // ------------------------------------------------------------------ k: the cook station's quest looks, the full shelf
   if (run('k')) {
     const g = await Game.open('k');
-    for (const [id, step, done] of [['cookies', 2, ['shoe']], ['snore', 2, ['shoe', 'cookies', 'socks']], ['surprise', 1, ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls']]]) {
+    for (const [id, step, done] of [['cookies', 2, ['shoe']], ['snore', 2, ['shoe', 'cookies', 'socks']], ['surprise', 1, ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'gi', 'hamster']]]) {
       await g.page.evaluate(([id, step, done]) => __lt.setQuests({ done, active: { id, step, got: [], replay: false, day: 1 } }), [id, step, done]);
       await g.reload();
       await g.tick(1);
@@ -1547,13 +1832,14 @@ try {
       }
     }
     const keeps = ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_frame', 'keep_duck', 'keep_ball', 'keep_soap', 'keep_hamster', 'keep_hat'];
-    await g.page.evaluate((keeps) => __lt.setQuests({ done: ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'surprise'], keepsakes: keeps, active: null }), keeps);
+    await g.page.evaluate((keeps) => __lt.setQuests({ done: ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'gi', 'hamster', 'surprise'], keepsakes: keeps, active: null }), keeps);
     await g.reload();
     await g.tick(1);
     await g.teleport(-7.0, -4.2);
     await g.tick(1);
     const sh = (await g.h()).shelf;
     check('k: the shelf holds every keepsake the props file has, one per cubby', sh.length >= 5 && new Set(sh.map((x) => x.slot)).size === sh.length, JSON.stringify(sh.map((x) => [x.id, x.slot])));
+    check('k: all ten keepsakes are on the shelf', keeps.every((k) => sh.some((x) => x.id === k)), JSON.stringify(sh.map((x) => x.id)));
     check('k: each keepsake fits its cubby (0.17 w x 0.22 h)', sh.every((f) => f.size && f.size.w <= 0.17 + 1e-3 && f.size.h <= 0.22 + 1e-3), JSON.stringify(sh.map((f) => [f.id, f.size])));
     await g.shot('shelf-all');
     await finishAll(g);
@@ -1630,6 +1916,29 @@ try {
     const q0 = await g.q();
     check('o: after the ducks, Coach Theo offers the balls (at the club)', q0.offered?.id === 'balls' && q0.offered.giverAt === 'tennis', JSON.stringify(q0.offered));
     await balls(g, { pics: true, reload: true });
+    await finishAll(g);
+    await g.close();
+  }
+  // ------------------------------------------------------------------ p: quest 8 gi (home, the yard, the gym), q: quest 9 hamster (school)
+  const before8 = [...before6, 'ducks', 'balls'];
+  if (run('p')) {
+    const g = await Game.open('p');
+    await g.page.evaluate((d) => __lt.setQuests({ done: d, keepsakes: [], times: Object.fromEntries(d.map((x) => [x, 1])) }), before8);
+    await g.reload();
+    const q0 = await g.q();
+    check('p: after the balls, Mom offers the gi', q0.offered?.id === 'gi' && q0.offered.giver === 'mom', JSON.stringify(q0.offered));
+    await gi(g, { pics: true, reload: true });
+    await finishAll(g);
+    await g.close();
+  }
+  if (run('q')) {
+    const g = await Game.open('q');
+    const d = [...before8, 'gi'];
+    await g.page.evaluate((d) => __lt.setQuests({ done: d, keepsakes: [], times: Object.fromEntries(d.map((x) => [x, 1])) }), d);
+    await g.reload();
+    const q0 = await g.q();
+    check('q: after the gi, Ms. Nora offers the hamster (at school)', q0.offered?.id === 'hamster' && q0.offered.giverAt === 'school', JSON.stringify(q0.offered));
+    await hamster(g, { pics: true, reload: true });
     await finishAll(g);
     await g.close();
   }

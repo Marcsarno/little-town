@@ -63,6 +63,8 @@ const CAP = 3.0;              // the car's top speed with ducks behind (5.5 with
 const CAP_WAIT = 1.0;         // ...while they wait at a crossing, or are far behind
 const GAP = 6.5;              // a duck farther than this behind its place: wait for the ducks
 const CROSS_WAIT = 1.8;       // s at a zebra crossing
+const SOFT_DX = 6;            // m: the crossing framing's reach across the screen from the car (the car stays whole)
+const SOFT_DZ = 9;            // m: and up or down it
 const KAYLA_TINT = { top: 0x6fa8dc, bottom: 0x3d4f8a, hair: 0x4a2e1e };
 const HARPER_TINT = { top: 0x58b368, bottom: 0x58b368, hair: 0x8a5a34 };
 
@@ -756,7 +758,12 @@ export class TownQuests extends AwayQuests {
     else if (this.at('ducks', 1) && this.called && (this.waitT > 0 || this.wanderOn)) {
       // the parade waits at a crossing (the line behind the car) or the duckling went to a window: show them
       const d = this.wanderOn ? this.ducks[3] : this.ducks[this.ducks.length - 1];
-      if (d && this.carDist(d.o.position) < 16) soft = { x: d.o.position.x, z: d.o.position.z };
+      if (d && this.carDist(d.o.position) < 16) {
+        // the camera aims half-way: keep the look point near enough across the screen (11 m wide) that the car
+        // stays whole in the picture with the ducks next to it (the far end of a long line may be cut)
+        const c = this.town.driver;
+        soft = { x: c.x + THREE.MathUtils.clamp(d.o.position.x - c.x, -SOFT_DX, SOFT_DX), z: c.z + THREE.MathUtils.clamp(d.o.position.z - c.z, -SOFT_DZ, SOFT_DZ) };
+      }
     }
     if (!this.town.questHold) {
       if (soft) { this.town.questLook = soft; this.softLook = true; }

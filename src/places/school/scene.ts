@@ -23,6 +23,8 @@ import { RecessUi } from './recess-ui';
 import { loadRoom, type Room } from './room';
 import { subjectOf, type Level, type Question, type Subject } from './types';
 import { SchoolUi } from './ui';
+import { quests } from '../../game/quests/manager';
+import './quest';
 
 interface Slice extends Record<string, unknown> {
   /** lessons finished */
@@ -87,6 +89,7 @@ export class SchoolScene implements GameScene {
   constructor(private ctx: PlaceContext) {}
 
   get camera() {
+    if (this.questCam) return this.questCam;
     return this.phase === 'recess' || this.phase === 'toClass' ? this.recess.cam.camera : this.classCam;
   }
 
@@ -146,6 +149,44 @@ export class SchoolScene implements GameScene {
 
   private shuffleRng = seeded(1);
 
+  // ---- the quests (quest.ts: Professor Nibbles). It runs before the lesson: the school is held until questRelease().
+  /** A quest has the school: no question card, no lesson, until questRelease(). */
+  held = false;
+  /** The quest adapter's frame step, its camera (null: the scene's own) and where the sun's shadows follow. */
+  questTick: ((dt: number) => void) | null = null;
+  questCam: THREE.PerspectiveCamera | null = null;
+  questLight: THREE.Vector3 | null = null;
+
+  /** Does the quest on offer or on need the school (then the lesson waits)? */
+  private questWants() {
+    const a = save.quests.active;
+    if (a) return (quests.active?.steps[a.step]?.where ?? 'home') === 'school';
+    return quests.offered()?.def.giverAt === 'school';
+  }
+
+  /** What the quest adapter needs of the school. */
+  questKit() {
+    return {
+      scene: this.scene, stage: this.ctx.stage, hud: this.ctx.hud, room: this.room, fx: this.fx,
+      girl: this.girl, teacher: this.teacher, maya: this.maya, jo: this.jo,
+      /** The classmates cheer at their desks (Professor Nibbles is home). */
+      cheerKids: () => { for (const p of [this.maya, this.jo]) void seatedClip(p, 'hand_up', true); },
+    };
+  }
+
+  /** The quest is done with the school: everyone back in their places, the lesson starts. */
+  questRelease() {
+    if (!this.held) return;
+    this.held = false;
+    this.questCam = null;
+    this.questLight = null;
+    this.scene.background = new THREE.Color(0xfff0d6);
+    this.toClassroom();
+    this.room.board.greet();
+    this.showQuestion();
+    this.frame(true);
+  }
+
   /** Everyone in their classroom places: the kids on their chairs, Ms. Nora by the board. */
   private toClassroom() {
     const s = this.seats;
@@ -168,7 +209,12 @@ export class SchoolScene implements GameScene {
   // ------------------------------------------------------------------ enter / exit
   enter() {
     this.ctx.hud.setCounts({ stars: save.stars, squishies: save.squishies, day: save.day });
-    this.showQuestion();
+    this.held = this.questWants();
+    if (this.held) {
+      // Professor Nibbles is out: no lesson yet (quest.ts runs first)
+      this.ui.hideLesson();
+      this.room.board.draw({ big: 'Oh no!', small: 'Where is Professor Nibbles?' });
+    } else this.showQuestion();
     this.frame(true);
     (window as unknown as { __school: unknown }).__school = this.hooks();
   }
@@ -428,6 +474,15 @@ export class SchoolScene implements GameScene {
   }
 
   update(dt: number) {
+    if (this.held) {
+      // the quest has the school (quest.ts): its own camera and steps, the people move, the class waits
+      this.questTick?.(dt);
+      this.kids(dt);
+      for (const p of [this.girl, this.teacher, this.maya, this.jo]) p.actor.update(dt);
+      this.light.follow(this.questLight ?? new THREE.Vector3(0, 0, -1));
+      this.fx.update(dt);
+      return;
+    }
     if (this.stage === 'asking' && !this.answered && this.phase === 'lesson') {
       this.idleT += dt;
       if (this.idleT > 6) {
@@ -484,6 +539,7 @@ export class SchoolScene implements GameScene {
     const q = this.lesson[this.idx];
     return {
       scene: this.id,
+      held: this.held,
       room: this.room.real ? 'school.glb' : 'greybox',
       stage: this.stage,
       index: this.idx,

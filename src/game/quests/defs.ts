@@ -85,8 +85,33 @@ export const QUESTS: QuestDef[] = [
       { id: 'hit', kind: 'custom', custom: 'basket', where: 'tennis', count: 6, icon: '🧺', strip: T.balls.hit.strip, after: T.balls.hit.after },
     ],
   },
-  { id: 'gi', n: 8, title: T.gi.title, giver: 'mom', stars: 3, bubbles: 6, keepsake: 'keep_soap', keepName: T.gi.keepsake, keepIcon: '🧼', intro: [], steps: [] },
-  { id: 'hamster', n: 9, title: T.hamster.title, giver: 'arianna', stars: 3, bubbles: 6, keepsake: 'keep_hamster', keepName: T.hamster.keepsake, keepIcon: '🐹', intro: [], steps: [] },
+  {
+    // Mom's stinky gi bag: the washer and the clothesline on the yard side (home.ts), Baxter's belt chase in the yard,
+    // then the jiu-jitsu gym, where Coach Rafa sniffs it before the class (src/places/dojo/quest.ts)
+    id: 'gi', n: 8, title: T.gi.title, giver: 'mom', stars: 3, bubbles: 6, keepsake: 'keep_soap', keepName: T.gi.keepsake, keepIcon: '🧼',
+    intro: T.gi.intro,
+    steps: [
+      // a quest-only station by the yard wall (src/game/quests/gi.ts): the gi in, the soap, the spin, the bubbles
+      { id: 'wash', kind: 'station', station: 'washer', button: T.gi.wash.button, carry: 'gi_folded', icon: '🫧', strip: T.gi.wash.strip, after: T.gi.wash.after },
+      // the clothesline in the yard: three pegs (another quest-only station, gi.ts)
+      { id: 'hang', kind: 'station', station: 'hang', button: T.gi.hang.button, carry: 'gi_folded', icon: '👕', strip: T.gi.hang.strip, after: T.gi.hang.after },
+      // Baxter runs off with the belt: tag in the yard, he dodges three times, slower each time, then flops (home.ts)
+      { id: 'catch', kind: 'custom', custom: 'catch', icon: '🐶', strip: T.gi.catch.strip, after: T.gi.catch.after },
+      { id: 'dojo', kind: 'custom', custom: 'fresh', where: 'dojo', icon: '🥋', strip: T.gi.dojo.strip, after: T.gi.dojo.after },
+    ],
+  },
+  {
+    // all at school (src/places/school/quest.ts), before the lesson: the class waits while she finds him
+    id: 'hamster', n: 9, title: T.hamster.title, giver: 'nora', giverAt: 'school', call: T.hamster.call, callIcon: '🐹',
+    stars: 3, bubbles: 6, keepsake: 'keep_hamster', keepName: T.hamster.keepsake, keepIcon: '🐹',
+    intro: T.hamster.intro,
+    steps: [
+      { id: 'pencils', kind: 'custom', custom: 'pencils', where: 'school', count: 4, icon: '✏️', strip: T.hamster.pencils.strip, after: T.hamster.pencils.after },
+      { id: 'clues', kind: 'custom', custom: 'clues', where: 'school', count: 3, icon: '🔎', strip: T.hamster.clue.strip },
+      { id: 'carrot', kind: 'act', custom: 'carrot', where: 'school', button: T.hamster.carrot.button, icon: '🥕', strip: T.hamster.carrot.strip, after: T.hamster.carrot.after },
+      { id: 'cage', kind: 'custom', custom: 'cage', where: 'school', button: T.hamster.cage.button, icon: '🐹', strip: T.hamster.cage.strip, after: T.hamster.cage.after },
+    ],
+  },
   {
     id: 'surprise', n: 10, title: T.surprise.title, giver: 'dad', stars: 3, bubbles: 8, keepsake: 'keep_hat', keepName: T.surprise.keepsake, keepIcon: '🥳',
     // everyone pops up at the end: the grandparents come over for it

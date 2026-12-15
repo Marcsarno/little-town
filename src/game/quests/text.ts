@@ -3,7 +3,7 @@
 // never mean, nobody is told off; Baxter and Gumdrop are never in trouble, they are just silly).
 //
 // A line is [who, text]. who: mom, dad, lilah, djadju, babcia, gumdrop, baxter, arianna, and out in town
-// kayla, harper, theo (Coach Theo) and clerk (the shoe store).
+// kayla, harper, theo (Coach Theo), clerk (the shoe store), nora (Ms. Nora at school) and rafa (Coach Rafa, jiu-jitsu).
 // `strip` is what the quest strip under the top band says for a step (3 to 6 words).
 // `say` is said when the step begins (one tap each to go on), `after` when it is done.
 // `quips` are little lines she says by herself while she does a step (they go away on their own).
@@ -29,7 +29,7 @@ export const UI = {
 /** Who is talking: a small face in front of every bubble, for a reader who is just starting. */
 export const FACE: Record<Who, string> = {
   mom: '👩', dad: '👨', lilah: '👧', djadju: '👴', babcia: '👵', gumdrop: '🧝', baxter: '🐶', arianna: '😊',
-  kayla: '👩‍🦰', harper: '🧒', theo: '🧢', clerk: '🙋',
+  kayla: '👩‍🦰', harper: '🧒', theo: '🧢', clerk: '🙋', nora: '👩‍🏫', rafa: '🥋',
 };
 
 export const TEXT = {
@@ -225,7 +225,6 @@ export const TEXT = {
     },
   },
 
-  // ---------------------------------------------------------------- 6..9 (later builders)
   // ---------------------------------------------------------------- 6 ducks (in the town, Kayla)
   ducks: {
     title: 'The Duck Parade',
@@ -278,8 +277,76 @@ export const TEXT = {
       after: [['theo', 'Thank you, Ari! You are a star!']] as Line[],
     },
   },
-  gi: { title: 'Stinky Gi Day', keepsake: 'A bar of soap' },
-  hamster: { title: 'Professor Nibbles Escapes', keepsake: 'A tiny hamster' },
+  // ---------------------------------------------------------------- 8 gi (Mom; the yard, then the jiu-jitsu gym)
+  gi: {
+    title: 'Stinky Gi Day',
+    keepsake: 'A bar of soap',
+    intro: [
+      ['mom', 'Ari! Your gi bag... sniff...'],
+      ['mom', 'It sat there ALL week!'],
+      ['arianna', 'Pee-yoo! Even the fly says yuck!'],
+      ['mom', 'Wash it for jiu-jitsu today!'],
+    ] as Line[],
+    wash: {
+      strip: 'Wash the gi',
+      button: 'Wash the gi',
+      after: [['arianna', 'Oops! Bubbles everywhere!']] as Line[],
+    },
+    hang: {
+      strip: 'Hang it to dry',
+      button: 'Hang the gi',
+      after: [['arianna', 'Dry, gi, dry!']] as Line[],
+    },
+    catch: {
+      strip: 'Catch Baxter!',
+      grab: [['baxter', 'Woof! A new toy!'], ['arianna', 'Baxter! That is my belt!']] as Line[],
+      /** Each time he gets away (he gets slower every time). */
+      dodge: ['Woof! Too slow!', 'Woof woof! Hee hee!', 'Huff... puff...'],
+      after: [['baxter', '...flop.'], ['arianna', 'Got it! Silly Baxter!']] as Line[],
+    },
+    dojo: {
+      strip: 'Go to jiu-jitsu',
+      sniff: 'Sniff, sniff...',
+      fresh: 'FRESH!',
+      after: [['rafa', 'FRESH! What a clean gi!'], ['arianna', 'I washed it myself!']] as Line[],
+    },
+  },
+  // ---------------------------------------------------------------- 9 hamster (Ms. Nora at school)
+  hamster: {
+    title: 'Professor Nibbles Escapes',
+    keepsake: 'A tiny hamster',
+    call: 'Ms. Nora needs you at school',
+    intro: [
+      ['nora', 'Ari! Look at the cage!'],
+      ['nora', 'Professor Nibbles got out!'],
+      ['arianna', 'Do not worry! I will find him!'],
+    ] as Line[],
+    pencils: {
+      strip: 'Follow the chewed pencils',
+      /** One for each pencil she gets to. */
+      crunch: ['Chewed!', 'More nibbles!', 'He went this way!', 'Outside!'],
+      after: [['nora', 'Look! He left a clue card!']] as Line[],
+    },
+    clue: {
+      strip: 'Read the clue',
+      title: 'Clue',
+      yes: ['Yes! Let us look!', 'Good reading! Go!', 'You got it!'],
+      /** What is there at the first two spots, and at the third. */
+      crumb: 'A nibbled crumb! He was here!',
+      prints: 'Tiny footprints! So close!',
+      peek: 'Peek-a-boo! There he is!',
+    },
+    carrot: {
+      strip: 'Give him the carrot',
+      button: 'Carrot',
+      after: [['arianna', 'Nibble, nibble! He is so soft!']] as Line[],
+    },
+    cage: {
+      strip: 'Take him home to his cage',
+      button: 'Back to class',
+      after: [['nora', 'Hooray! Thank you, Ari!'], ['arianna', 'Sleep well, Professor Nibbles!']] as Line[],
+    },
+  },
   // ---------------------------------------------------------------- 10 surprise
   surprise: {
     title: "Mom's Surprise",
@@ -345,5 +412,42 @@ export const REPLAY_INTRO: Partial<Record<string, Line[]>> = {
   art: [['lilah', 'I made MORE art!'], ['arianna', 'Oh no! Not the wall again!']],
   ducks: [['kayla', 'The ducks are out again!'], ['arianna', 'Duck parade time!']],
   balls: [['theo', 'Oops! The balls rolled away again!'], ['arianna', 'I will find them!']],
+  gi: [['mom', 'Pee-yoo! The gi bag AGAIN!'], ['arianna', 'Washing time!']],
+  hamster: [['nora', 'Oh no! He got out AGAIN!'], ['arianna', 'Clue time!']],
   surprise: [['dad', 'Psst! Another party for Mom!'], ['dad', "Shh! It's a secret!"], ['arianna', 'Surprise time!']],
 };
+
+/**
+ * Professor Nibbles' clue cards (quest 9): three sets, one set a time through the quest, the next set the next time
+ * it is played. Each card is a short reading question; the answer is where to look on the playground (`spot`, a
+ * place src/places/school/quest.ts knows). Three big answer buttons; a wrong one fades and Ms. Nora says `hint`.
+ */
+export interface Clue { q: string; spot: string; choices: { spot: string; text: string; icon: string }[]; hint: string }
+const C = {
+  swing: { spot: 'swing', text: 'Swing', icon: '🌈' },
+  slide: { spot: 'slide', text: 'Slide', icon: '🛝' },
+  bench: { spot: 'bench', text: 'Bench', icon: '🪑' },
+  ball: { spot: 'ball', text: 'Ball', icon: '⚽' },
+  tree: { spot: 'tree', text: 'Tree', icon: '🌳' },
+  sand: { spot: 'sand', text: 'Sandbox', icon: '🏖️' },
+  bars: { spot: 'bars', text: 'Monkey bars', icon: '🐒' },
+  hop: { spot: 'hop', text: 'Hopscotch', icon: '🔢' },
+  goal: { spot: 'goal', text: 'Goal', icon: '🥅' },
+};
+export const HAMSTER_CLUES: Clue[][] = [
+  [
+    { q: 'He is under something that rhymes with WING.', spot: 'swing', choices: [C.swing, C.slide, C.bench], hint: 'Wing, sing... sw-ING!' },
+    { q: 'He went where you go DOWN fast.', spot: 'slide', choices: [C.slide, C.swing, C.sand], hint: 'Wheee! Down you go!' },
+    { q: 'He is by the thing that BOUNCES.', spot: 'ball', choices: [C.ball, C.bench, C.tree], hint: 'Boing, boing! It is round!' },
+  ],
+  [
+    { q: 'He is where you SIT and rest.', spot: 'bench', choices: [C.bench, C.ball, C.slide], hint: 'Ahh! You sit on it.' },
+    { q: 'He is digging in the SAND.', spot: 'sand', choices: [C.sand, C.swing, C.tree], hint: 'Where do you dig?' },
+    { q: 'He is under the bars you HANG on.', spot: 'bars', choices: [C.bars, C.bench, C.ball], hint: 'Hang on with your hands!' },
+  ],
+  [
+    { q: 'He is by the big green TREE.', spot: 'tree', choices: [C.tree, C.slide, C.ball], hint: 'It has lots of leaves!' },
+    { q: 'He is on the squares you HOP on.', spot: 'hop', choices: [C.hop, C.sand, C.bench], hint: 'Hop, hop, hop! 1, 2, 3!' },
+    { q: 'He is by the GOAL. Kick!', spot: 'goal', choices: [C.goal, C.swing, C.tree], hint: 'Where does the ball go in?' },
+  ],
+];

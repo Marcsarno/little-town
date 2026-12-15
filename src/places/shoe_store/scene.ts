@@ -39,7 +39,7 @@ const SPOT: Record<string, V3> = {
 };
 export const SILLY = ['shoes_clown', 'shoes_flippers', 'shoes_skates'] as const;
 export type Silly = (typeof SILLY)[number];
-const PAIR_LONG = 0.34;       // a pair on the table, longest side (the spec says 0.30; a little bigger reads better)
+const PAIR_LONG = 0.42;       // a pair on the table, longest side (the spec says 0.30; bigger, so they read on a phone)
 const SHOW_LONG = 0.95;       // the pair on the stage, big
 const HER_H = 1.2;
 const CLERK_H = 1.52;
@@ -504,7 +504,9 @@ export class ShoeStoreScene implements GameScene {
     } else {
       pts.push(S('counter_top', 1.1), S('counter_spot', 0).setZ(-1.0), S('counter_spot', HER_H + 0.2), S('clerk_spot', CLERK_H + 0.15), S('counter_top', 0).setX(1.2), new THREE.Vector3(3.3, 0.9, -2.3));
     }
-    const pitch = THREE.MathUtils.degToRad(50);
+    // the shop: steeper, so the room's depth (the table at the front, the stage, the counter at the back) fills the
+    // tall play rect instead of a band across its top two thirds; the counter close-up as before
+    const pitch = THREE.MathUtils.degToRad(this.view === 'shop' ? 66 : 50);
     const c = new THREE.Vector3();
     for (const p of pts) c.add(p);
     c.divideScalar(pts.length).setY(0.4);

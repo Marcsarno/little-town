@@ -72,6 +72,7 @@ class Geo:
         self.heel = meta.get("heel_len", 0.08 * self.L)
         self.hair = (J["hair.2"] - J["hair.1"])
         self.lift = {}   # clip -> metres the whole body is raised (set by the pipeline for lying clips)
+        self.name = meta.get("name", "")   # (the pipeline sets it: the walk asks who is a grandparent)
 
 
 def solve(g, P):
@@ -243,7 +244,9 @@ L_REF = 0.319
 #           goes round the toe tip, as on the floor): in the air that is counted as if the shoe were
 #           toe_ref leg lengths long, so every body swings its foot the same way whatever its shoes
 #           (toe_frac: as that share of its own shoe, so the toe tip still clears the floor)
-WALK = dict(T=16 / 30, stance=0.4, S=0.4 * (16 / 30) * 1.0 / (2 * L_REF), lift=0.105, strike=-6.0, off=4.0, rise=0.7, whip=0.75, bias=0.3, kick=6.0, hold=0.25, toe_frac=0.7, drag=0.25)
+# (the walk no longer uses these tables: see walk_cfg below. WALK["T"] is the walk cycle of the reference
+# child, Arianna, whom the clip pack is baked on; every other body gets its own from walk_cfg)
+WALK = dict(T=22 / 30)
 RUN = dict(T=12 / 30, stance=0.28, S=0.28 * (12 / 30) * 2.4 / (2 * L_REF), lift=0.34, strike=-4.0, off=24.0, rise=0.4, whip=0.25, bias=0.3, kick=30.0, hold=0.6, toe_ref=0.19 / L_REF, drag=0.25)
 
 
@@ -373,8 +376,160 @@ def _gait(g, t, C, lean, pump, bounce, base_drop, flight):
              armR=uaR, armL=uaL, handR=(10 + 6 * later, 0), handL=(10 - 6 * later, 0))
 
 
+# ---- the walk
+# A real walk (one foot always on the floor, both for a moment at each change-over), made for each
+# body from its own legs and shoes:
+#   * the cycle is unhurried and follows the leg: 22 frames (0.73 s) for the 8-year-old, about 1.0 to
+#     1.07 s for a grown-up, two frames more for a grandparent, 0.6 s for a toddler;
+#   * the step is in proportion to the leg plus what the shoe gives as it rolls from heel to toe
+#     (0.80 L + 0.40 shoe length), shorter for toddlers and grandparents. On the reference child that
+#     is 0.367 m a step = 1.0 m/s, the speed the game moves her at (src/game/player.ts MIN_WALK);
+#   * the planted foot does not slide: its heel point stays put while the foot comes down flat, the
+#     whole sole while it is flat, the toe tip while the heel rises (the ankle goes round those
+#     points exactly, in forward travel and in height), and the sidecar's `speed` is that travel;
+#   * the hips ride lowest as the weight lands and highest over the standing leg, shift sideways
+#     over it and tip up on its side (the swinging side hangs a little), the shoulders answer the
+#     other way, the arms swing from the shoulder opposite the legs and a little late, the trunk
+#     leans a touch forward (never back) and the head stays level and faces where she is going;
+#   * no leg is ever pulled straight: the hips come down just far enough for the longest reach of
+#     the cycle to be 98.5 % of the leg, and the planted stretch is placed fore-and-aft under the
+#     hips where that costs the least height (walk_cfg finds both for each body).
+HIP_REF = 0.403            # the reference child's hip joint height (m)
+ELDERS = ("babcia", "djadju")
+
+
+def _walk_foot(g, c, p):
+    """Ankle forward travel (m, before the fore-aft bias), its height over where a flat foot has
+    it less what the solver adds for the toe or heel it stands on (m), and the toe angle (degrees,
+    + = toes down), at a phase of the cycle (0 = this foot's heel strike)."""
+    st, S, A, B = c["st"], c["S"], c["off"], c["strike"]
+    if p < st:
+        x = S * (1 - 2 * p / st)
+        cl = 0.0
+        if p < c["flat"]:
+            a = -B * (1 - p / c["flat"]) ** 1.6                     # heel first, the sole comes down smartly
+        elif p < c["heel_off"]:
+            a = 0.0
+        else:
+            u = (p - c["heel_off"]) / (st - c["heel_off"])
+            a = A * (0.3 * u + 0.7 * u * u)                          # the heel peels up, fastest as the toe leaves
+    else:
+        # the swing: the foot leaves gently, overtakes the body and lands already moving back with the floor
+        u = (p - st) / (1 - st)
+        m = -2 * S * (1 - st) / st
+        x = ((2 * u ** 3 - 3 * u * u + 1) * -S + (u ** 3 - 2 * u * u + u) * m * c["drag"]
+             + (-2 * u ** 3 + 3 * u * u) * S + (u ** 3 - u * u) * m * c["whip"])
+        # it hangs toes-down from the ankle as the knee folds, comes level as it passes the other leg
+        # and lifts its toes for the heel strike
+        a = A * (1 - ease(u / 0.78)) + c["kick"] * math.sin(math.pi * min(1.0, u / 0.5)) - B * ease((u - 0.56) / 0.38)
+        cl = c["clear"] * math.sin(math.pi * u ** 0.8) ** 1.2       # the lowest point of the sole over the floor
+    r = math.radians(abs(a))
+    if a > 0:
+        x += g.toe * (1 - math.cos(r)) + g.ank * math.sin(r)
+    else:
+        x -= g.heel * (1 - math.cos(r)) + g.ank * math.sin(r)
+    return x, cl - g.ank * (1 - math.cos(r)), a
+
+
+def _walk_pose(g, c, ph, drop0, bias):
+    L, st = g.L, c["st"]
+    xR, zR, aR = _walk_foot(g, c, ph)
+    xL, zL, aL = _walk_foot(g, c, (ph + 0.5) % 1.0)
+    w = 2 * math.pi * ph
+    mid = 2 * math.pi * st / 2                    # the right foot is under the hips
+    over = math.cos(w - mid - 0.15)               # +1: the weight is over the right foot, -1: over the left
+    lead = math.cos(w)                            # +1: right leg forward (its heel strike), -1: left
+    late = math.cos(w - 0.5)                      # the shoulders and arms follow the legs a moment late
+    later = math.cos(w - 0.95)                    # and the forearms a moment after those
+    rise = math.cos(2 * (w - mid) - 0.25)         # +1: the hips at their highest, over the standing leg
+    yaw, cnt, lst, lean = c["yaw"], c["counter"], c["list"], c["lean"]
+    turn = cnt * late                             # the chest against the pelvis: left shoulder forward with the right leg
+    nod = 0.7 * math.cos(2 * (w - mid) - 1.2)
+    a = hang(g, 0.8)
+
+    def arm(sw, lag):
+        fwd = c["arm_mid"] + c["arm"] * sw * (1.0 if sw > 0 else 0.9)       # a little further forward than back
+        return (a[0], fwd, a[2], fwd + c["elbow"] + c["elbow_sw"] * (0.5 + 0.5 * lag))
+    return P(drop=drop0 - c["bob"] * rise, hip=(c["sway"] * over, 0, 0),
+             # the pelvis turns with the leading leg and rides up on the side of the standing one
+             hips=(-yaw * lead, lean * 0.35, -lst * over),
+             spine=(0.5 * (turn + yaw * lead), lean * 0.4, 0.7 * lst * over),
+             chest=(0.5 * (turn + yaw * lead), lean * 0.25, 0.6 * lst * over),
+             neck=(-0.5 * turn, -lean * 0.4, -0.15 * lst * over),
+             head=(-0.5 * turn, -lean * 0.6 + nod, -0.15 * lst * over),
+             ftR=(-c["narrow"], xR / L + bias, zR / L), ftL=(c["narrow"], xL / L + bias, zL / L),
+             frR=(c["toe_out"], aR), frL=(-c["toe_out"], aL),
+             armR=arm(-late, -later), armL=arm(late, later), handR=(8 - 4 * later, 0), handL=(8 + 4 * later, 0))
+
+
+def _walk_need(g, P):
+    """How far (in L) the hips must still come down for both legs to reach their ankles at 98.5 % of
+    their length (the leg set-up of `solve`, without a root turn)."""
+    J, L = g.J, g.L
+    hip = V(P.get("hip", (0, 0, 0))) * L + Vector((0, 0, -P.get("drop", 0.0) * L))
+    Rh = E(P.get("hips", (0, 0, 0)))
+    need = -1.0
+    for s in ("R", "L"):
+        H = J["hips"] + hip + Rh @ (J["thigh." + s] - J["hips"])
+        fr = P.get("fr" + s, (0, 0))
+        lift = math.sin(math.radians(abs(fr[1]))) * (g.toe if fr[1] > 0 else g.heel)
+        A = J["foot." + s] + V(P.get("ft" + s, (0, 0, 0))) * L + Vector((0, 0, lift))
+        d = A - H
+        leg = 0.985 * ((J["shin." + s] - J["thigh." + s]).length + (J["foot." + s] - J["shin." + s]).length)
+        flat = leg * leg - d.x * d.x - d.y * d.y
+        need = max(need, (-d.z - math.sqrt(flat)) / L if flat > 0 else 1.0)
+    return need
+
+
+def walk_cfg(g):
+    """One body's walk: cycle, step, speed and manner (see the notes above). Worked out once."""
+    c = getattr(g, "_walk", None)
+    if c:
+        return c
+    hip = g.J["thigh.L"].z
+    kid = 1.0 - ease((hip - 0.42) / 0.16)         # 1: a child, 0: a grown-up
+    tod = 1.0 - ease((hip - 0.20) / 0.20)         # 1: a toddler
+    old = 1.0 if g.name in ELDERS else 0.0
+    T0 = WALK["T"] * (hip / HIP_REF) ** (0.75 if hip > HIP_REF else 0.35)
+    n = 2 * int(round(min(max(T0, 0.6), 16 / 15) * FPS / 2)) + (2 if old else 0)
+    T = n / FPS
+    step = (0.80 * g.L + 0.40 * (g.toe + g.heel)) * (1 - 0.45 * tod) * (1 - 0.08 * old)
+    st = 0.60 - 0.02 * kid + 0.02 * old
+    c = dict(T=T, frames=n, st=st, step=step, speed=2 * step / T, S=step * st,
+             flat=0.13 * st, heel_off=0.56 * st,
+             off=lerp(lerp(36.0, 32.0, kid), 20.0, tod) - 5 * old, strike=lerp(lerp(15.0, 13.0, kid), 7.0, tod) - 3 * old,
+             kick=5.0, drag=0.2, whip=0.85,
+             clear=g.L * (lerp(lerp(0.085, 0.11, kid), 0.15, tod) - 0.025 * old),
+             bob=lerp(0.018, 0.026, kid) - 0.004 * old, sway=lerp(0.045, 0.05, kid) + 0.008 * old,
+             yaw=lerp(5.0, 6.0, kid) - 1.5 * old, counter=lerp(5.0, 6.5, kid) - 1.5 * old, list=lerp(2.5, 3.0, kid) - 0.5 * old,
+             lean=lerp(3.0, 2.5, kid) + 1.5 * old,
+             arm=lerp(22.0, 27.0, kid) - 6 * old, arm_mid=0.0, elbow=7.0 + 4 * old, elbow_sw=lerp(15.0, 18.0, kid),
+             narrow=0.03, toe_out=lerp(6.0, 4.0, kid))
+    # where under the hips the planted stretch goes, and how low the hips ride: the place that asks
+    # for the least height, then just low enough for the longest reach of the cycle
+    best = None
+    N = 48
+    for i in range(25):
+        bias = -0.72 + 0.03 * i
+        d0 = c["bob"] + 0.015
+        for k in range(N):
+            ph = k / N
+            p = _walk_pose(g, c, ph, 0.0, bias)
+            d0 = max(d0, _walk_need(g, p) - p["drop"])
+        if best is None or d0 < best[0] - 1e-9:
+            best = (d0, bias)
+    c["drop"], c["bias"] = best
+    g._walk = c
+    return c
+
+
 def walk(g, t):
-    return _gait(g, t, WALK, lean=6, pump=0, bounce=0.015, base_drop=0.02, flight=False)
+    c = walk_cfg(g)
+    return _walk_pose(g, c, (t / c["T"]) % 1.0, c["drop"], c["bias"])
+
+
+def walk_secs(g):
+    return walk_cfg(g)["T"]
 
 
 def run(g, t):
@@ -383,6 +538,8 @@ def run(g, t):
 
 def gait_speed(g, C):
     """Ground speed (m/s) at which the planted foot does not slide."""
+    if C is WALK:
+        return walk_cfg(g)["speed"]
     return 2 * _stride(g, C) * g.L / (C["stance"] * C["T"])
 
 
@@ -568,10 +725,10 @@ def caught(g, t):
     return keyed(keys, t)
 
 
-# name -> (seconds, pose function, loop)
+# name -> (seconds or a function of the body that gives them, pose function, loop)
 CLIPS = {
     "idle": (3.0, idle, True),
-    "walk": (WALK["T"], walk, True),
+    "walk": (walk_secs, walk, True),
     "run": (RUN["T"], run, True),
     "cheer": (1.6, cheer, False),
     "wave": (1.2, wave, True),
@@ -596,8 +753,10 @@ ELF_CLIPS = {
 
 # ------------------------------------------------------------------ baking
 
-def frames_of(clips, name):
+def frames_of(clips, name, g=None):
     secs, fn, loop = clips[name]
+    if callable(secs):
+        secs = secs(g)
     return max(2, int(round(secs * FPS)))
 
 
@@ -605,7 +764,7 @@ def pose_frames(g, clips, name):
     """All frames of a clip: list of (rots, root pos, head world rot, blink), with the hair
     chain's follow-through added."""
     secs, fn, loop = clips[name]
-    n = frames_of(clips, name)
+    n = frames_of(clips, name, g)
     out = []
     for f in range(n + 1):
         t = (f % n) / FPS if loop else f / FPS

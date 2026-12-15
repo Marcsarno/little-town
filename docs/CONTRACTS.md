@@ -50,12 +50,20 @@ this file; if a rule is wrong for your job, say so in your report instead of wor
 - Sidecar json: `{ "height": 1.2, "clips": { "walk": { "loop": true, "speed": 1.15 },
   "cheer": { "loop": false }, ... } }` where `speed` is the ground speed in m/s at which the
   feet do not slide.
-- `walk` and `run` (redone Dec 15, 2026; `blender/people/lib/clips.py` `WALK`, `RUN`, `_gait`): one
-  cycle is 0.5333 s (walk) and 0.4 s (run) on everyone; the stride is sized to the legs, so the
-  `speed` differs per person: Arianna 0.99 and 2.38 m/s (made for the player's 1.0 m/s half push and
-  2.4 m/s full push, `src/game/player.ts`), Lilah 0.47 / 1.13, Harper 0.62 / 1.50, Mom 1.31 / 3.14.
-  `Actor.locomote` plays `walk` below the middle of the two speeds and `run` above it. A person
-  model must be rebuilt from its script to get a changed gait (the clips are baked per person).
+- `walk` (re-authored Dec 15, 2026; `blender/people/lib/clips.py` `walk_cfg`, `_walk_pose`): a real
+  walk (one foot always on the floor; heel strike, roll, toe-off), made per body. The cycle follows
+  the legs: 0.7333 s for Arianna and the other 8-year-olds, 0.6 to 0.67 s for the little ones
+  (Lilah, Harper), 1.0 to 1.0667 s for grown-ups, 1.0667 to 1.1333 s for the grandparents; the step
+  is 0.80 of the leg plus 0.40 of the shoe length. `speed` is the travel of the planted foot:
+  Arianna 0.999 m/s (the player's walk is 1.0 m/s, `src/game/player.ts` MIN_WALK), her gi model
+  0.924 (bare feet), Lilah 0.361, Harper 0.584, Dad 1.11, Mom 1.02, Babcia 0.926, Djadju 0.90.
+  Clip lengths differ per person: read `length` from the sidecar, never assume one.
+  `run` is unchanged: 0.4 s on everyone, `speed` 2.38 for Arianna (`RUN`, `_gait`).
+  `Actor.locomote(speed)` plays `walk` below the middle of the two speeds and `run` above it, at a
+  playback rate of speed / sidecar speed (held between 0.5 and 1.6 for the walk), so the feet keep
+  their grip at any speed the game moves a person. The clips are baked per person: after a change
+  to a gait either rebuild the person from its script or re-bake the clip into the GLB with
+  `blender/people/rebake.py` (mesh and other clips untouched).
 - Attach points as empty nodes parented to bones: `socket_hand_R`, `socket_hand_L`,
   `socket_head`, `socket_back`.
 
@@ -190,8 +198,9 @@ z up from her spot); the file also holds Arianna's `foot` and `body` points). Th
   head), `bridge` 1.5 top 0.75.
   Dojo, striking (docs/DOJO_COMBOS.md; orthodox: left foot and left hand lead; every strike starts
   and ends in the guard pose, so they chain: start the next one 0.12 s before the last one ends
-  with a 0.1 s fade): `guard` 0.8 L, `jab` 0.47 contact 0.13, `cross` 0.57 contact 0.22, `hook`
-  0.53 contact 0.20 (lead hand), `kick_front` 1.0 contact 0.47 (rear leg, ball of the foot),
+  with a 0.1 s fade): `guard` 0.8 L, `jab` 0.5 contact 0.2, `cross` 0.6 contact 0.2333, `hook`
+  0.5667 contact 0.2333 (lead hand; the three punches re-authored Dec 15, 2026: a two-frame load, the legs
+  and hips drive, the arm goes out last; read lengths and events from the json, not from here), `kick_front` 1.0 contact 0.47 (rear leg, ball of the foot),
   `kick_round` 1.0 contact 0.47 (rear leg, instep, lands on the bag's right side as she sees it),
   `block_high` 0.67 block 0.16, `block_body` 0.67 block 0.16, `oops` 1.1 bonk 0.1 (a soft bonk on
   the head, eyes shut, back to the guard). On Arianna the punches land 0.69 m up and 0.46 m in
@@ -201,7 +210,7 @@ z up from her spot); the file also holds Arianna's `foot` and `body` points). Th
   Social/home/school: `talk` 2.4 L, `nod` 0.93, `clap` 0.5 L clap 0.25, `hug` 2.3 squeeze 1.05,
   `high_five` 1.2 slap 0.58, `jump` 1.0 takeoff 0.36 land 0.62, `hand_up` 2.0 L (seated),
   `read_sit` 4.0 L page 2.75 (seated, book in both hands), `stir` 1.2 L (bowl L, spoon R),
-  `sweep_mop` 1.6 L, `carry` 0.53 L (box in both arms, walk `speed`), `kneel_pet` 2.4 L.
+  `sweep_mop` 1.6 L, `carry` 0.73 L (box in both arms, walk `speed`), `kneel_pet` 2.4 L.
   Playground: `throw` 1.3 release 0.62, `catch` 1.3 catch 0.5, `kick_ball` 1.3 contact 0.56,
   `swing_sit` 2.0 L (`seat`), `slide_sit` 1.2 L (`seat`), `jump_rope` 0.6 L land 0.45,
   `tag_run` 0.4 L (run `speed`). Seated clips sit at json `seat` (Arianna; `packFit` scales it).
@@ -213,7 +222,10 @@ z up from her spot); the file also holds Arianna's `foot` and `body` points). Th
   `dojo_bag_column` (its child, the padded column, origin at its foot 0.22 m up so the game rocks it
   by turning it; radius 0.15 m, top 1.47 m, target rings 0.68 and 0.46 m up), `noodle` (1.1 m, origin
   at the grip, length along +Y; zero its position and parent it to `socket_hand_R`).
-- `lying` clips have no chin-up tip and no foot-on-floor rule. Names are a contract: places use
+- `lying` clips have no chin-up tip and no foot-on-floor rule. (The chin-up tip, `src/game/actor.ts`: a
+  person's head tips up only while a camera looks down at her from more than 24 degrees above and she
+  faces it; level, in profile and from behind the head is as the clip has it. `Actor.snapHead()` takes
+  the tip for the current camera at once: call it after a camera cut and in picture tools.) Names are a contract: places use
   them as written; new clips are added to `moves.py`, never renamed.
 - The viewer place `?place=clips&nosave=1` (`src/places/clips/`) shows any clip on any person
   (two for pairs); it exists only with that URL and is never in "Where to?". Tests:

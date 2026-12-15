@@ -112,6 +112,23 @@ It also loads the GLB back and returns the numbers (bones, triangles, height, fa
 clip names, sockets, file size) plus each clip's lowest mesh point (feet through the
 floor?) and the measured speed of the planted foot in walk/run.
 
+Changing a clip without rebuilding the meshes: `rebake.py` re-bakes chosen clips of `lib/clips.py`
+into the person GLBs as they are (the new samples take the place of the old ones; the mesh, the skin
+and every other clip stay byte for byte) and updates `length` / `speed` in the sidecars. It works
+from `geo/<name>.geo.json`, what the pose solver knows about each body (joints, shoe lengths...),
+which `make_person` writes when `PEOPLE_GEO_DUMP=<dir>` is set (`PEOPLE_GEO_ONLY=1` stops there:
+nothing is exported). Refresh a body's geo file whenever its builder changes its joints or shoes.
+
+```
+blender42 -b --factory-startup -P blender/people/rebake.py -- --out public/models --clips walk [--people dad,mom] [--verify]
+```
+
+`--verify` changes nothing and prints the largest difference between what the GLB holds and what
+`lib/clips.py` bakes now (0 to 1e-6 when they agree). The walk (`walk_cfg` in `lib/clips.py`) is
+made per body: cycle, step and speed follow the legs and the shoes, so `length` and `speed` differ
+from person to person; `g.name` (set by the pipeline and by `rebake.py`) tells it who is a
+grandparent.
+
 A complete example builder is `chars/dummy.py` (a rig-test figure built like Arianna):
 `blender42 -b --factory-startup -P blender/people/make_person.py -- --builder blender/people/chars/dummy.py --name dummy --height 1.2 --out /tmp/x --review /tmp/x`.
 

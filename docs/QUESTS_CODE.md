@@ -11,11 +11,14 @@ The design is `docs/QUESTS.md`. This page is how the code is put together and ho
 | `types.ts` | `QuestDef`, `StepDef`, `Ref`, and the scene adapter interface `QuestScene`. |
 | `manager.ts` | `quests` (one instance): the save slice, what is offered, runs the active quest's steps through the attached adapter, pays the reward. |
 | `adapters.ts` | `registerQuestScene(where, factory)`, `QuietScene` (no-op adapter). |
-| `away.ts` | `AwayQuests`: the common adapter for scenes outside the house (strip, a tappable "!", lines tapped on through a see-through catcher over the play rect, quips, the reward card, game-time `wait/until/anim`). The town, the shoe store and the tennis club extend it. |
+| `away.ts` | `AwayQuests`: the common adapter for scenes outside the house (strip, a tappable "!", lines tapped on through a see-through catcher over the play rect, quips, the reward card, game-time `wait/until/anim`). The town, the shoe store, the tennis club, the jiu-jitsu gym and the school extend it. A new bubble is placed at once (under the strip as it is that frame). |
 | `wash.ts` | the quest-only `wash` station (the shoe quest's "Wash your hands": soap, rub, rinse) on the bathroom sink, at the teeth station's spot. |
 | `../../places/town/quest.ts` | `TownQuests`: the where-to guide for away steps, Kayla's duck parade (Honk, the line of ducks, crossing waits, the wandering duckling, the splash) and Coach Theo's six balls (road pickups, the pond ball, Harper's high five). Talks to the town through its `quest*` hooks (`questKit`, `questTarget`, `questHold`, `questCap`, `questNoRings`, `questLook`/`questLookSoft`, `questAction`, `questHorn`, `questTick`). |
 | `../../places/shoe_store/quest.ts` | `ShoeQuests`: the clerk, the box that opens only for the shoe quest. |
 | `../../places/tennis/quest.ts` | `TennisQuests`: Coach Theo's "!" (the club is held: no lesson), "Back to town", the basket drill (six swipes, each ball flies into `ball_basket`), then the lesson. |
+| `gi.ts` | the gi quest's two quest-only stations in the yard: `washer` (against the house's yard wall north of the yard door, door facing the yard: gi in, soap, the spin with bubbles spilling out, the clean gi out) and `hang` (the clothesline in the open middle of the yard: three pegs). `GiWorld` is the props `home.ts` makes for them. |
+| `../../places/dojo/quest.ts` | `DojoQuests`: Coach Rafa's sniff and "FRESH!" for the gi's last step. `dojoQuestHold(scene, dt)` is the one hook in `dojo/scene.ts`: while it says held, the class script waits (its strip, banner and Bow button are hidden by the `q-dojo-held` class); after the card the class starts as usual. |
+| `../../places/school/quest.ts` | `SchoolQuests`: Ms. Nora's hamster. The school is held (no lesson, no recess) from her arrival until the card: the chewed pencil trail (taps), out to the playground, three clue cards (a reading question, three big answers in the thumb zone; three clue sets taken in turn by `times.hamster`), the carrot, back to the classroom's cage. Its own `PlayCamera`; the school's `questCam`/`questLight`/`questKit()`/`questRelease()` hooks. |
 | `scrub.ts` | the quest-only `scrub` station (Lilah's marker on the playroom's east wall, a vertical `WipeLayer`), `FRAME_SPOT` where the framed drawing hangs. |
 | `../../places/squishy_shop/quest.ts` | `ShopQuests`: Pippa's three wrapped presents for the surprise (the pattern for a quest step inside a place). |
 | `home.ts` | `HomeQuests`: the full home adapter (strip, "!", bubbles, arrow and edge pointer, carrying, finds, stations, give, act button, the jokes, reward card, keepsake flight). |
@@ -34,9 +37,9 @@ An old save without it gets a fresh slice; nothing else changes. Bubbles are `sa
    `tennis`) gets a strip in every other scene instead (`call`, e.g. "Kayla wants you by the park") and the way
    there (`wayTo`); the "!" shows when she gets there. One quest at a time.
 
-   The order (built quests): **shoe** (Babcia, a new save starts here), cookies, socks, snore, art, **ducks**
-   (Kayla, town), **balls** (Coach Theo, the tennis club), surprise. `gi` and `hamster` sit between balls and
-   surprise in `defs.ts` with `steps: []` (skipped until built).
+   The order (all ten built): **shoe** (Babcia, a new save starts here), cookies, socks, snore, art, **ducks**
+   (Kayla, town), **balls** (Coach Theo, the tennis club), **gi** (Mom; home, then the jiu-jitsu gym),
+   **hamster** (Ms. Nora, the school), surprise.
 2. `begin` saves `active`, the intro is said (one tap per line).
 3. Each step: the manager sets the strip and calls `adapter.runStep(def, i)`. The adapter calls
    `quests.stepDone(id, i)` as soon as the job is done (saved: a reload starts at the next step), then plays

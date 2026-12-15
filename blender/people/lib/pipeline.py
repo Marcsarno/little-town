@@ -175,6 +175,17 @@ def make_person(build, name, height, out_dir=DEFAULT_OUT, review_dir=DEFAULT_REV
     parts, joints, sockets, meta = build()
     meta = dict(meta)
     meta.setdefault("height", height)
+    if os.environ.get("PEOPLE_GEO_DUMP"):
+        # what the pose solver knows about this body (joints, shoe lengths...), for gait tools that
+        # work without the mesh; PEOPLE_GEO_ONLY=1 stops here (nothing is exported)
+        os.makedirs(os.environ["PEOPLE_GEO_DUMP"], exist_ok=True)
+        json.dump({"name": name, "height": height, "joints": {k: list(v) for k, v in joints.items()},
+                   "meta": {k: v for k, v in meta.items() if isinstance(v, (int, float))},
+                   "sockets": {k: [v[0], list(v[1])] for k, v in sockets.items()}},
+                  open(os.path.join(os.environ["PEOPLE_GEO_DUMP"], name + ".geo.json"), "w"), indent=1)
+        if os.environ.get("PEOPLE_GEO_ONLY") == "1":
+            print("GEO ONLY", name)
+            raise SystemExit(0)
     missing = [b for b in rig.BONE_NAMES if b not in joints]
     if missing:
         raise RuntimeError("joints missing for bones: %s" % missing)
@@ -184,6 +195,7 @@ def make_person(build, name, height, out_dir=DEFAULT_OUT, review_dir=DEFAULT_REV
         print("WARNING %s: model is %.3f m tall, asked for %.3f" % (name, info["height"], height))
     socks = rig.add_sockets(arm, sockets)
     g = clips.Geo(joints, meta)
+    g.name = name
     clipset = dict(clips.CLIPS)
     if elf_poses:
         clipset.update(clips.ELF_CLIPS)

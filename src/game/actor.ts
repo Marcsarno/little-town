@@ -21,8 +21,25 @@ interface Move {
   stuck: number;
 }
 
-/** How far people tip their chin up (radians): from 50 degrees above, a level head hides the face. */
-const CHIN_UP = THREE.MathUtils.degToRad(15);
+/**
+ * The chin tip for a camera that looks down at a person's face. From 52 degrees above (the home
+ * follow camera) a level head hides the mouth, so the head tips up to that camera by CHIN_UP_MAX.
+ * It used to be a constant 15 degrees for every person in every clip, which in profile, from
+ * behind and from any level camera (the clip viewer, the dojo, a close-up) read as everybody
+ * always looking up at something. Now it follows the camera that last drew the person: nothing
+ * while the camera is less than CHIN_EL0 above the head or she is side-on or turned away from it
+ * (CHIN_FACE0), all of it from CHIN_EL1 up when she faces it within about 45 degrees (CHIN_FACE1),
+ * eased in between and over time. CHIN_UP_MAX = 0 turns it off.
+ */
+const CHIN_UP_MAX = THREE.MathUtils.degToRad(15);
+/** Arianna's face is modelled upright (the others still lean back a little), so hers tips further to show the same smile. */
+const CHIN_UP_ARIANNA = THREE.MathUtils.degToRad(20);
+const CHIN_EL0 = THREE.MathUtils.degToRad(24);
+const CHIN_EL1 = THREE.MathUtils.degToRad(46);
+/** Cosine of the angle between her facing and the way to the camera (on the floor): no tip below the first, all of it from the second. */
+const CHIN_FACE0 = 0.05;
+const CHIN_FACE1 = 0.7;
+const CHIN_RATE = 6;       // 1/s: how fast the tip follows a change of camera
 /** Characters whose head stays as animated. */
 const NO_CHIN_UP: Record<string, true> = { baxter: true, gumdrop: true };
 
@@ -37,10 +54,15 @@ export class Actor {
   speed = 0;
   /** A clip that replaces walk, run and standing still while something is carried in both arms (quests: `carry`); null = the usual clips. */
   carry: string | null = null;
-  /** The head bone of a person, tipped chin-up a little so the face shows from the high camera. */
+  /** The head bone of a person, tipped chin-up a little while a high camera looks down at her (CHIN_UP_MAX). */
   private head: THREE.Object3D | null = null;
   private headRest = new THREE.Quaternion();
   private headTipped = false;
+  /** How high above her head the camera that last drew her was (radians), how squarely she faced it (cosine), and the tip in use now. */
+  private viewEl = 0;
+  private viewFace = 0;
+  private tipMax = CHIN_UP_MAX;
+  private tip = 0;
   /** Clips that keep the head as animated (lying down: no chin-up tip). */
   private flatHead = new Set(['sleep']);
 
@@ -48,6 +70,8 @@ export class Actor {
     this.object.name = 'actor_' + name;
     this.object.add(model);
     if (!(name in NO_CHIN_UP)) this.head = model.getObjectByName('head') ?? null;
+    if (name.startsWith('arianna')) this.tipMax = CHIN_UP_ARIANNA;
+    if (this.head) this.watchCamera();
     this.play('idle');
   }
 
@@ -72,6 +96,35 @@ export class Actor {
     }
     const rig = placeholder();
     return new Actor(name, rig.root, new ProcAnimator(rig), { height, clips: defaults });
+  }
+
+  /** Notes, each time she is drawn, how high above her head the drawing camera is (three.js calls this per mesh, not for shadows). */
+  private watchCamera() {
+    const head = this.head!;
+    const hp = new THREE.Vector3(), cp = new THREE.Vector3(), fw = new THREE.Vector3();
+    let mesh: THREE.Mesh | null = null;
+    this.model.traverse((o) => { if (!mesh && (o as THREE.Mesh).isMesh) mesh = o as THREE.Mesh; });
+    if (!mesh) return;
+    (mesh as THREE.Mesh).onBeforeRender = (_r, _s, camera) => {
+      head.getWorldPosition(hp);
+      camera.getWorldPosition(cp);
+      const dx = cp.x - hp.x, dz = cp.z - hp.z, flat = Math.hypot(dx, dz);
+      this.viewEl = Math.atan2(cp.y - hp.y, flat);
+      this.object.getWorldDirection(fw);
+      this.viewFace = flat > 1e-6 ? (fw.x * dx + fw.z * dz) / (flat * Math.max(1e-6, Math.hypot(fw.x, fw.z))) : 1;
+    };
+  }
+
+  /** The chin tip the last camera asks for (radians). */
+  private wantedTip() {
+    const el = THREE.MathUtils.smoothstep(this.viewEl, CHIN_EL0, CHIN_EL1);
+    const face = THREE.MathUtils.smoothstep(this.viewFace, CHIN_FACE0, CHIN_FACE1);
+    return this.tipMax * el * face;
+  }
+
+  /** Take the chin tip for the current camera at once (after a camera cut; the picture tools). */
+  snapHead() {
+    this.tip = this.wantedTip();
   }
 
   clip(name: string): ClipInfo {
@@ -214,13 +267,14 @@ export class Actor {
       if (this.speed < 0.05) this.play(this.restClip());
     }
     // Put the head back as the clip left it (a clip without a head track would otherwise keep
-    // adding the tip), play the clip, then tip the chin up for the camera that looks down at her.
+    // adding the tip), play the clip, then tip the chin up if a camera looks down at her.
     if (this.head && this.headTipped) this.head.quaternion.copy(this.headRest);
     this.anim.update(dt);
     if (this.head) {
       this.headRest.copy(this.head.quaternion);
       this.headTipped = !this.flatHead.has(this.anim.current);
-      if (this.headTipped) this.head.rotateX(-CHIN_UP);
+      this.tip += (this.wantedTip() - this.tip) * damp(CHIN_RATE, dt);
+      if (this.headTipped && this.tip > 1e-4) this.head.rotateX(-this.tip);
     }
     this.object.rotation.y = this.yaw;
   }

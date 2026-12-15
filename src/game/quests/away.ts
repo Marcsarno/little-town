@@ -108,6 +108,7 @@ export abstract class AwayQuests extends QuietScene {
       if (!this.live) break;
       this.quip = null;
       this.ui.showSay(who, text);
+      this.placeNow(who);
       this.said.push(text);
       audio.pop(who === 'arianna' ? 1.5 : 1.1, 0.12);
       await new Promise<void>((res) => (this.talking = { who, res, t: 0 }));
@@ -127,6 +128,14 @@ export abstract class AwayQuests extends QuietScene {
     this.quip = { who, t: secs };
     this.said.push(text);
     this.ui.showSay(who, text, true);
+    this.placeNow(who);
+  }
+
+  /** Place a new bubble at once (under the strip as it is now), not at the last bubble's spot until the next frame. */
+  private placeNow(who: Who) {
+    const st = this.stripKey;
+    this.ui.setStrip(this.hidden() || !st ? null : st.text, st?.icon ?? '', this.count);
+    this.ui.placeSay(this.head(who));
   }
 
   async reward(def: QuestDef, r: Reward) {
