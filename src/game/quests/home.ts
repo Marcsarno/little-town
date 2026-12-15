@@ -100,6 +100,7 @@ const PARTY_SPOTS: Partial<Record<FamilyId, { x: number; z: number }>> = {
 /** The shoe quest: Babcia stands in the living room holding her shoe out; Baxter sits very still beside her. */
 const BABCIA_SHOE = { x: 0.15, z: 0.15, yaw: 0, clip: 'idle' };
 const BAXTER_GUILTY = { x: 0.85, z: 0.35, yaw: -0.3 };
+const GUILTY_NEAR = 5.5;   // m from his spot: nearer than this he sits there (the living room), else he follows her
 /** Outside: past the kitchen door into the yard. */
 const YARD_DOOR = { x: 8.0, z: -3.0 };
 const YARD_IN = 8.45;
@@ -187,6 +188,7 @@ export class HomeQuests implements QuestScene {
   private guilty = false;
   private hiding = false;
   private dogKey = '';
+  private dogWalk = false;
   private newShoes: THREE.Object3D | null = null;
   private stinkTex = glyphTexture((g) => {
     // a little green cloud
@@ -1138,18 +1140,47 @@ export class HomeQuests implements QuestScene {
   /** Baxter: sitting still by Babcia (guilty), or under the coffee table with only his tail out (hiding). */
   private placeDog() {
     const b = this.d.baxter;
-    const key = this.hiding ? 'hide' : this.guilty ? 'guilty' : '';
-    if (!key) return;
+    if (!this.hiding && !this.guilty) return;
     if (this.d.busy()) return;
-    b.follow = false;
+    // the guilty sit is a living-room picture: away from Babcia he is just her dog again (and the fetch, bath and
+    // feed stations need him at her side); back near her he trots to his spot and sits, looking up
+    const p = this.d.player.pos;
+    const near = Math.hypot(p.x - BAXTER_GUILTY.x, p.z - BAXTER_GUILTY.z) < GUILTY_NEAR;
+    const key = this.hiding ? 'hide' : near ? 'guilty' : 'free';
     if (key !== this.dogKey) {
+      const was = this.dogKey;
       this.dogKey = key;
+      if (key === 'free') {
+        this.dogWalk = false;
+        b.actor.stop();
+        b.actor.rest = 'idle';
+        b.follow = true;
+        return;
+      }
+      b.follow = false;
       const s = this.hiding ? UNDER_TABLE : BAXTER_GUILTY;
-      b.actor.stop();
-      b.actor.object.position.set(s.x, 0, s.z);
-      b.actor.yaw = s.yaw;
-      if (this.hiding) this.d.fx.burst(new THREE.Vector3(s.x, 0.3, s.z + 0.4), 0xffffff, 8);
+      if (key === 'guilty' && was === 'free' && Math.hypot(b.pos.x - s.x, b.pos.z - s.z) < 4) {
+        // she is looking and he is in the room: he walks over (from farther, through doors, he is simply there)
+        this.dogWalk = true;
+        const w = this.d.world, to = { x: s.x, z: s.z };
+        const pts = w.clearLine({ x: b.pos.x, z: b.pos.z }, to) ? [to] : [...w.path({ x: b.pos.x, z: b.pos.z }, to), to];
+        void (async () => {
+          for (const q of pts) { if (this.dogKey !== 'guilty') return; await b.actor.moveTo(q.x, q.z, 1.6, w); }
+          this.dogWalk = false;
+          if (this.dogKey !== 'guilty') return;
+          // still short of his spot (bumped into something): he is simply there
+          if (Math.hypot(b.pos.x - s.x, b.pos.z - s.z) > 0.3) b.actor.object.position.set(s.x, 0, s.z);
+          b.actor.yaw = s.yaw;
+        })();
+      } else {
+        b.actor.stop();
+        b.actor.object.position.set(s.x, 0, s.z);
+        b.actor.yaw = s.yaw;
+        this.dogWalk = false;
+        if (this.hiding) this.d.fx.burst(new THREE.Vector3(s.x, 0.3, s.z + 0.4), 0xffffff, 8);
+      }
     }
+    if (key === 'free' || this.dogWalk) return;
     const clip = this.hiding ? 'sleep' : 'sit';
     if (!b.actor.busy && b.actor.current !== clip) { b.actor.rest = clip; b.actor.play(clip); }
   }

@@ -886,7 +886,14 @@ if (only.includes('n')) {
     return false;
   }, n);
   const open = async (day) => {
-    const g = await fresh(`nosave=1&day=${day}`, PHONE);
+    // the family's own day, outside any quest that calls the grandparents: a new save starts with the shoe quest
+    // (Babcia's), so it is marked done first (a saved game, reloaded), and the next quest (cookies, Dad's) calls no one
+    const g = await fresh(`day=${day}`, PHONE);
+    await g.page.evaluate(() => __lt.setQuests({ done: ['shoe'], keepsakes: ['keep_shoe'], times: { shoe: 1 } }));
+    await g.page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
+    await g.page.waitForFunction(() => window.__lt, null, { timeout: 120000 });
+    await g.page.evaluate(() => window.__lt.ready);
+    await g.page.evaluate(() => { __lt.setManual(true); __lt.press('play'); __lt.tick(0.5, false); });
     const ok = await famReady(g.page, day % 3 === 2 ? 5 : 3);
     return { ...g, ok };
   };

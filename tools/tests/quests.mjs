@@ -876,7 +876,11 @@ async function shoe(g, opts = {}) {
   const ba = fam.find((m) => m.id === 'babcia');
   let h = await g.h();
   check(`${g.tag} shoe: Babcia holds the stinky shoe out, Baxter sits looking guilty`, h.shoe.babcia && h.shoe.guilty, JSON.stringify(h.shoe));
-  if (opts.pics) { await g.teleport((ba?.x ?? 0.15) + 0.2, (ba?.z ?? 0.15) + 1.6); await g.tick(1); await g.shot('babcia-holds-the-shoe'); }
+  await g.teleport((ba?.x ?? 0.15) + 0.2, (ba?.z ?? 0.15) + 1.6);
+  await g.tick(3);
+  h = await g.h();
+  check(`${g.tag} shoe: by Babcia, Baxter sits at his guilty spot looking up`, Math.hypot(h.shoe.dog.x - 0.85, h.shoe.dog.z - 0.35) < 0.8 && h.shoe.dog.clip === 'sit', JSON.stringify(h.shoe.dog));
+  if (opts.pics) await g.shot('babcia-holds-the-shoe');
   if (!(await startFromBang(g, id, [(ba?.x ?? 0.15) + 0.1, (ba?.z ?? 0.15) + 1.3], opts))) return;
   // 1 outside, a green cloud, the family say pee-yoo
   await g.stripIs('shoe 1', T3.shoe.strips[0]);
