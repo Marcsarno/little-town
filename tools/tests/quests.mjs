@@ -1835,6 +1835,12 @@ try {
       for (let t = 0; t < 16 && (await g.h()).arriving; t += 0.5) await g.tick(0.5);
       await g.talk(`k ${id} say`, { first: 2 });
       await g.walkTo(6.7, -3.9);
+      // the cake step: Mom gets curious 3 s in ("Quick! Distract Mom!"); with ONE button the distraction holds
+      // the button until it is pressed (docs/INTERACTION.md), so it is pressed first, as in surprise 2
+      if (id === 'surprise') {
+        if (await g.until((x) => x.home?.alarm, 8) && await g.pressButton('quest', `k ${id} distract`)) await g.tick(3);
+        await g.walkTo(6.7, -3.9);
+      }
       if (await g.pressButton('station', `k ${id} cook`)) {
         await g.tick(3);
         await g.runStation(`k ${id} cook`, `cook-${{ cookies: 'cookies', snore: 'pierogi', surprise: 'cake' }[id]}`);
