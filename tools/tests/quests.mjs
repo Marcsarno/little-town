@@ -11,6 +11,14 @@
 // e: an old save without the quests part loads as before (cookies offered, nothing else changed)
 // f: replays: once all built quests are done one comes back a day (seeded), 1 star + 2 bubbles, no keepsake
 // g: 600x800: the three quests once more, layout checks only
+// h: quest 5 (art) at 390x844 from the "!" to the card: the scrub station, the rainbow bath, the framed drawing,
+//    Mom's line; a reload mid-quest (drawing in her arms); the framed drawing is still on the wall after a reload
+// i: quest 10 (surprise): the strip and the where-to guide in town, Pippa's presents in the shop (real tap),
+//    reloads in town and in the shop, the cake, "Quick! Distract Mom!" twice (pressed once, let run once),
+//    the balloons, a night's sleep between steps (detour), the party
+// j: mid-day arrival: the socks quest ends on a day without a visit, the snore quest is offered, the doorbell
+//    rings and the grandparents walk in from the front door at once ("Babcia and Djadju are here!")
+// k: the cook station's quest looks mid-step (cookies, pierogi, cake), pictures only + the station runs
 import fs from 'node:fs';
 import { launch, serveDist } from '../lib.mjs';
 import { PHONE, WIDE, assertReachable, layout, toClient } from '../layout.mjs';
@@ -118,7 +126,7 @@ class Game {
     return { x: l.width / 2, y: l.playRect.y + l.playRect.h * 0.3 };
   }
   /** Taps through the lines on show; returns them. Checks each bubble's place. */
-  async talk(label, { first = 3, shotOn = null, shotName = null } = {}) {
+  async talk(label, { first = 3, shotOn = null, shotName = null, stopAfter = null } = {}) {
     let shotDone = false;
     const lines = [];
     const probs = [];
@@ -148,6 +156,7 @@ class Game {
       const p = await this.neutral();
       await this.tap(p.x, p.y);
       await this.tick(0.15);
+      if (stopAfter && lines.length && lines[lines.length - 1].text.includes(stopAfter)) break;
     }
     if (probs.length) check(`${this.tag} ${label}: speech bubbles in the play rect, under the strip`, false, probs.join(' | '));
     return lines;
@@ -211,10 +220,11 @@ class Game {
   }
   /** Runs the station on now to its end (real taps where it asks for a tap, the hook otherwise). */
   async runStation(label, shotName = null) {
-    let a = (await this.st()).stations.active, taps = 0, hooks = 0, n = 0;
+    let a = (await this.st()).stations.active, taps = 0, hooks = 0, n = 0, si = 0;
     const probs = [];
     for (; a && a.phase !== 'free' && n < 300; n++) {
       if (a.phase === 'steps') {
+        if (shotName && ++si === 3) { await this.tick(0.3); await this.shot(shotName); }   // mid-step: the quest's look on the pan
         const t = await this.page.evaluate(() => __lt.stationTarget());
         if (t && t.kind === 'tap' && t.boxes.length) {
           if (taps < 6) { const r = await assertReachable(this.page, t.boxes, label, { throws: false }); probs.push(...r.problems); }
@@ -225,7 +235,6 @@ class Game {
           if (t2 && t2.index === t.index && (await this.st()).stations.active?.phase === 'steps') { await this.page.evaluate(() => __lt.stationStep()); hooks++; }
         } else { await this.page.evaluate(() => __lt.stationStep()); hooks++; }
         if (n === 1) await this.sample(`${label} station`);
-        if (shotName && n === 5) await this.shot(shotName);
       }
       await this.tick(0.4);
       a = (await this.st()).stations.active;
@@ -460,6 +469,10 @@ async function snore(g, opts = {}) {
   await g.stripIs('snore 1', T.snore.strips[0]);
   await g.teleport(1.2, -0.6);
   await g.tick(1.0);
+  {
+    const z = (await g.h()).zzz, lay = await g.lay(), sb = (await g.h()).stripBox, pr = lay.playRect;
+    check(`${g.tag} snore: the big Zzz shows beside his head, in the play rect, under the strip`, !!z && z.w >= 40 && z.x >= 0 && z.x + z.w <= lay.width && z.y >= (sb ? sb.y + sb.h : pr.y) - 0.5 && z.y + z.h <= pr.y + pr.h, `zzz ${JSON.stringify(z)} strip ${JSON.stringify(sb)}`);
+  }
   if (opts.pics) await g.shot('djadju-snoring');
   await g.way('snore 1', 'station:piano', [6.0, -2.0]);
   await g.walkTo(2.35, 2.3);
@@ -518,6 +531,300 @@ async function sleep(g) {
   await g.page.evaluate(async () => { for (let i = 0; i < 400; i++) { __lt.tick(1 / 30, false); await new Promise((r) => setTimeout(r, 5)); if (!__lt.state().switching && __lt.state().scene === 'home') break; } });
   await g.waitFamily();
   return ok;
+}
+
+// ------------------------------------------------------------------ places (the surprise quest)
+const T2 = {
+  art: { strips: ['Scrub the wall', 'Give Baxter a bath', "Frame Lilah's paper drawing", 'Here comes Mom!'] },
+  surprise: { strips: ['Pick a present', 'Bake the cake', 'Hang 3 balloons', 'Bring Mom in'], away: 'Drive to the squishy shop' },
+};
+async function waitSwitch(g) {
+  return g.page.evaluate(async () => {
+    for (let i = 0; i < 40 && !__lt.state().switching; i++) { __lt.tick(1 / 30, false); await new Promise((r) => setTimeout(r, 5)); }
+    for (let i = 0; i < 1500 && __lt.state().switching; i++) { __lt.tick(1 / 30, false); await new Promise((r) => setTimeout(r, 5)); }
+    for (let i = 0; i < 20; i++) __lt.tick(1 / 60, false);
+    return !__lt.state().switching;
+  });
+}
+const waitHook = (g, name, n = 400) => g.page.evaluate(async ([name, n]) => { for (let i = 0; i < n && !window[name]; i++) { __lt.tick(1 / 30, false); await new Promise((r) => setTimeout(r, 10)); } return !!window[name]; }, [name, n]);
+const where = (g) => g.page.evaluate(() => __lt.where());
+/** Home -> the garage door -> a real tap on "Drive out" -> town (the jeep if the picker shows). */
+async function driveOut(g, label) {
+  const door = await g.page.evaluate(() => __lt.house().doors.find((d) => d.id === 'garage_door' || d.id.startsWith('garage')));
+  await g.teleport(door.pos[0], door.pos[1]);
+  await g.tick(0.5);
+  const hb = (await g.lay()).hud;
+  if (!check(`${g.tag} ${label}: the "Drive out" button shows at the garage door`, !!hb.action, JSON.stringify(hb))) return false;
+  await g.tapBox(hb.action);
+  await g.tick(0.3);
+  await waitSwitch(g);
+  await waitHook(g, '__town');
+  await g.tick(0.5);
+  const cards = await g.page.evaluate(() => {
+    const col = __lt.layout().column;
+    return [...document.querySelectorAll('[data-car]')].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return { name: e.dataset.car, x: r.left - col.x, y: r.top - col.y, w: r.width, h: r.height }; });
+  });
+  if (cards.length) { await g.tapBox(cards.find((c) => c.name === 'jeep') ?? cards[0]); await g.tick(1); }
+  return (await where(g)).at === 'town';
+}
+/** Drive the road to a place's ring (the stick along the route), then a real tap on "Go in". */
+async function driveIn(g, id, hook) {
+  await g.page.evaluate(([id, maxS]) => {
+    const pts = __town.route(id);
+    let k = 0, t = 0;
+    while (t < maxS && __lt.state().mode === 'drive') {
+      const c = __town.scene.driver;
+      while (k < pts.length - 1 && Math.hypot(pts[k].x - c.x, pts[k].z - c.z) < 2.2) k++;
+      const dx = pts[k].x - c.x, dz = pts[k].z - c.z, len = Math.hypot(dx, dz) || 1;
+      __lt.stick(dx / len, -dz / len);
+      for (let i = 0; i < 6; i++) __lt.tick(1 / 60, false);
+      t += 0.1;
+    }
+    __lt.stick(0, 0);
+  }, [id, 150]);
+  await g.tick(2);
+  const ab = await g.page.evaluate(() => __town.boxes().action);
+  if (!ab) return false;
+  await g.tapBox(ab);
+  await g.tick(3);
+  await waitSwitch(g);
+  if (hook) await waitHook(g, hook);
+  await g.tick(0.5);
+  return (await where(g)).at === id;
+}
+async function leaveTo(g, next) {
+  await g.page.evaluate((next) => __lt.leavePlace({ stars: 0, next }), next);
+  await waitSwitch(g);
+  if (next === 'town') await waitHook(g, '__town');
+  if (next === 'home') await g.waitFamily();
+  await g.tick(0.5);
+}
+async function placeStrip(g, label, text) {
+  await g.tick(0.3);
+  await g.page.waitForTimeout(500);
+  const q = await g.q(), lay = await g.lay();
+  const p = q.place, b = p?.stripBox;
+  const under = b && Math.abs(b.y - (lay.topBand.y + lay.topBand.h)) < 8 && b.x >= 0 && b.x + b.w <= lay.width;
+  return check(`${g.tag} ${label}: the strip says "${text}" just under the top band`, (p?.strip ?? '').includes(text) && !!under, `strip ${JSON.stringify(p?.strip)} box ${JSON.stringify(b)}`);
+}
+
+// ------------------------------------------------------------------ quest 5: art
+async function art(g, opts = {}) {
+  const id = 'art';
+  const fam = await g.page.evaluate(() => __lt.family(false));
+  const lil = fam.find((m) => m.id === 'lilah');
+  if (!(await startFromBang(g, id, [lil?.x ?? 1.0, (lil?.z ?? 4.2) - 1.4], opts))) return;
+  let h = await g.h();
+  check(`${g.tag} art: Lilah holds a marker by her scribbles, Baxter is striped`, h.marker && !!h.scribble && h.rainbow > 0.5, `marker ${h.marker} scribble ${JSON.stringify(h.scribble)} rainbow ${h.rainbow}`);
+  // 1 scrub
+  await g.stripIs('art 1', T2.art.strips[0]);
+  await g.way('art 1', 'station:scrub', [6.0, -2.0]);
+  await g.teleport(1.3, 3.3);
+  await g.tick(1.0);
+  if (opts.pics) await g.shot('scribbled-wall-lilah-proud');
+  await g.walkTo(2.3, 2.15);
+  if (await g.pressButton('station', 'art 1 Scrub the wall')) {
+    await g.tick(3);
+    // a few real strokes across the scribbles (the sponge follows the finger)
+    const t = await g.page.evaluate(() => __lt.stationTarget());
+    const area = t?.area ?? t?.boxes?.[0];
+    if (opts.pics) await g.shot('scrub-wall-close');
+    if (area) {
+      const lay = await g.lay();
+      for (let k = 0; k < 4; k++) {
+        const y = area.y + area.h * (0.2 + k * 0.2);
+        const a = toClient(lay, area.x + area.w * 0.1, y), b = toClient(lay, area.x + area.w * 0.9, y);
+        await g.page.mouse.move(a.x, a.y); await g.page.mouse.down();
+        for (let i = 1; i <= 8; i++) { await g.page.mouse.move(a.x + ((b.x - a.x) * i) / 8, a.y); await g.tick(1 / 30); }
+        await g.page.mouse.up();
+      }
+      await g.reach('art 1 scribbled wall', [{ name: 'wall', ...area }]);
+    }
+    await g.runStation('art 1 scrub');
+  }
+  const l1 = await g.talk('art 1 after', { first: 4 });
+  h = await g.h();
+  check(`${g.tag} art 1: the wall is clean ("Bye bye, wall art!"), the step moved on`, (await g.q()).active?.stepId === 'bath' && !h.scribble && l1.some((l) => l.text.includes('wall art')), `${JSON.stringify(l1)} scribble ${JSON.stringify(h.scribble)}`);
+  // 2 bath (rainbow water)
+  await g.stripIs('art 2', T2.art.strips[1]);
+  h = await g.h();
+  check(`${g.tag} art 2: Baxter still has his stripes before the bath`, h.rainbow > 0.5, `rainbow ${h.rainbow}`);
+  await g.way('art 2', 'station:bath', [3.0, -2.0]);
+  if (opts.pics) {
+    const bx = await g.page.evaluate(() => { const p = __lt.scene.baxter?.object?.position ?? __lt.scene.baxter?.pos; return p ? [p.x, p.z] : null; });
+    if (bx) { await g.teleport(bx[0] - 0.8, bx[1] + 0.6); await g.tick(0.6); }
+    await g.shot('rainbow-baxter');
+  }
+  await g.walkTo(-6.6, 1.45);
+  if (await g.pressButton('station', 'art 2 Wash Baxter')) {
+    await g.tick(3);
+    await g.runStation('art 2 bath', opts.pics ? 'rainbow-bath' : null);
+  }
+  const l2 = await g.talk('art 2 after', { first: 4 });
+  await g.tick(1);
+  h = await g.h();
+  check(`${g.tag} art 2: after the bath his stripes are gone, "The water is a RAINBOW!"`, h.rainbow === 0 && l2.some((l) => l.text.includes('RAINBOW')), `rainbow ${h.rainbow} ${JSON.stringify(l2)}`);
+  // 3 frame
+  await g.stripIs('art 3', T2.art.strips[2]);
+  await g.way('art 3', 'lilah', [-5.0, -2.0]);
+  const lil2 = (await g.page.evaluate(() => __lt.family(false))).find((m) => m.id === 'lilah');
+  await g.walkTo(lil2.x + 0.2, lil2.z + 0.9);
+  await g.tick(0.8);
+  h = await g.h();
+  check(`${g.tag} art 3: Lilah hands over her drawing ("My best one!"), she carries it`, h.carry === 'drawing' && h.said.some((x) => x.includes('best one')), `carry ${h.carry} said ${h.said.slice(-3)}`);
+  if (opts.pics) await g.shot('carry-drawing');
+  // the quip goes as soon as she walks on
+  await g.page.evaluate(() => __lt.stick(-1, 0));
+  await g.tick(1.0);
+  await g.page.evaluate(() => __lt.stick(0, 0));
+  h = await g.h();
+  check(`${g.tag} art 3: a remark goes away once she walks on (about 1.5 m)`, !h.say || !h.say.quip, JSON.stringify(h.say));
+  if (opts.reload) {
+    await g.reload();
+    await g.tick(1.5);
+    h = await g.h();
+    const q = await g.q();
+    check(`${g.tag} art 3: a reload mid-step resumes with the drawing in her arms`, q.active?.stepId === 'frame' && h.carry === 'drawing' && (h.strip ?? '').includes(T2.art.strips[2]), `active ${JSON.stringify(q.active)} carry ${h.carry} strip ${h.strip}`);
+  }
+  await g.way('art 3', 'spot:art_wall', [-1.0, -2.0]);
+  await g.walkTo(2.45, 3.1);
+  const before = await g.st();
+  if (await g.pressButton('quest', 'art 3 Hang it up')) await g.tick(1.2);
+  const l3 = await g.talk('art 3 after', { first: 4, stopAfter: 'RIGHT wall' });
+  await g.tick(0.3);
+  h = await g.h();
+  check(`${g.tag} art 3: the drawing hangs in its frame on the art wall`, !!h.framed && Math.abs(h.framed.x - 3.1) < 0.1 && l3.some((l) => l.text.includes('RIGHT wall')), JSON.stringify(h.framed));
+  // 4 Mom (she walks in now: the framed drawing is shot as she comes)
+  await g.stripIs('art 4', T2.art.strips[3]);
+  if (h.framed) await g.reach('art 3 the framed drawing', [h.framed.box]);
+  if (opts.pics) await g.shot('framed-drawing');
+  const l4 = await g.talk('art 4 Mom', { first: 14, shotOn: opts.pics ? 'lovely art' : null, shotName: 'mom-lovely-art' });
+  check(`${g.tag} art 4: Mom walks in: "What lovely art!"`, l4.some((l) => l.who === 'mom' && l.text.includes('What lovely art!')), l4.map((l) => `${l.who}: ${l.text}`).join(' / '));
+  await rewardCard(g, id, { stars: before.stars, squishies: before.squishies }, { stars: 3, bubbles: 5, keepsake: 'keep_frame' }, opts);
+}
+
+// ------------------------------------------------------------------ quest 10: surprise
+async function surprise(g, opts = {}) {
+  const id = 'surprise';
+  await g.tick(1);
+  // the grandparents come over for it (they arrive mid-day if they were not here)
+  for (let t = 0; t < 20; t += 1) { const f = await g.page.evaluate(() => __lt.family(false)); if (['djadju', 'babcia'].every((w) => f.some((m) => m.id === w && m.loaded))) break; await g.tick(1); }
+  const fam = await g.page.evaluate(() => __lt.family(false));
+  check(`${g.tag} surprise: Djadju and Babcia are in the house for the party`, ['djadju', 'babcia'].every((w) => fam.some((m) => m.id === w)), fam.map((m) => m.id).join(','));
+  await g.tick(14);   // they walk to their places
+  const dad = fam.find((m) => m.id === 'dad');
+  if (!(await startFromBang(g, id, [dad?.x ?? 1.5, (dad?.z ?? -2.3) + 1.6], opts))) return;
+  // 1 present: a drive to the shop
+  await g.stripIs('surprise 1 home', T2.surprise.away);
+  await g.way('surprise 1 home', 'door:garage', [-5.0, -2.0]);
+  if (!(await driveOut(g, 'surprise 1'))) { check(`${g.tag} surprise 1: out to the town`, false, JSON.stringify(await where(g))); return; }
+  await placeStrip(g, 'surprise 1 in town', T2.surprise.away);
+  let s = await g.st(), q = await g.q();
+  check(`${g.tag} surprise 1: in town the where-to guide is set to the squishy shop`, s.guide === 'squishy_shop' && q.place?.guideTo === 'squishy_shop', `guide ${s.guide} ${JSON.stringify(q.place)}`);
+  if (opts.pics) await g.shot('strip-in-town');
+  if (opts.reload) {
+    await g.reload();
+    await g.tick(1);
+    const w = await where(g);
+    q = await g.q();
+    check(`${g.tag} surprise 1: a reload in town: home, the quest on at the same step, the strip says where`, w.at === 'home' && q.active?.stepId === 'present' && (q.home?.strip ?? '').includes(T2.surprise.away), `${JSON.stringify(w)} ${JSON.stringify(q.active)} strip ${q.home?.strip}`);
+    if (!(await driveOut(g, 'surprise 1 again'))) return;
+  }
+  const inShop = await driveIn(g, 'squishy_shop', '__squishy_shop');
+  check(`${g.tag} surprise 1: into the squishy shop by a real "Go in"`, inShop, JSON.stringify(await where(g)));
+  await g.tick(1.5);
+  await placeStrip(g, 'surprise 1 in the shop', T2.surprise.strips[0]);
+  q = await g.q();
+  check(`${g.tag} surprise 1: Pippa offers three wrapped presents ("A present for Mom?")`, q.place?.presents?.length === 3 && q.place.said.some((x) => x.includes('present for Mom')), JSON.stringify(q.place));
+  if (q.place?.presents?.length) await g.reach('surprise 1 presents', q.place.presents, { el: '.q-presents button' });
+  if (opts.pics) await g.shot('presents-in-the-shop');
+  if (opts.reload) {
+    await g.reload();
+    await g.tick(1);
+    q = await g.q();
+    check(`${g.tag} surprise 1: a reload in the shop: home, same step`, (await where(g)).at === 'home' && q.active?.stepId === 'present', JSON.stringify(q.active));
+    if (!(await driveOut(g, 'surprise 1 third'))) return;
+    await driveIn(g, 'squishy_shop', '__squishy_shop');
+    await g.tick(1.5);
+    q = await g.q();
+  }
+  const pick = q.place?.presents?.[1];
+  if (pick) await g.tapBox(pick);
+  await g.tick(1.4);
+  if (opts.pics) await g.shot('pippa-wraps-it');
+  await g.tick(2.5);
+  q = await g.q();
+  check(`${g.tag} surprise 1: a tap picks one, Pippa wraps it ("Ta-da!"), the quest moves on`, q.place?.picked === 'blue' && q.active?.stepId === 'cake' && q.place.said.some((x) => x.includes('Ta-da')), JSON.stringify({ place: q.place, active: q.active }));
+  await placeStrip(g, 'surprise 1 after', 'Go home');
+  await leaveTo(g, 'town');
+  await placeStrip(g, 'surprise 1 back in town', 'Go home');
+  check(`${g.tag} surprise 1: back in town the guide shows the way home`, (await g.st()).guide === 'home', `guide ${(await g.st()).guide}`);
+  await leaveTo(g, 'home');
+  // 2 cake (Mom gets curious: the first "Quick! Distract Mom!", pressed)
+  let h = await g.h();
+  await g.stripIs('surprise 2', T2.surprise.strips[1]);
+  check(`${g.tag} surprise 2: the present is on the coffee table, Mom is out in the garden`, h.table.includes('present'), JSON.stringify(h.table));
+  const a1 = await g.until((x) => x.home?.alarm, 8);
+  check(`${g.tag} surprise 2: Mom comes: the strip says "Quick! Distract Mom!"`, !!a1 && a1.home.strip.includes('Distract Mom'), JSON.stringify(a1?.home?.strip));
+  if (opts.pics) await g.shot('distract-mom-piano');
+  if (await g.pressButton('quest', 'surprise 2 Piano crash!')) await g.tick(3);
+  h = await g.h();
+  check(`${g.tag} surprise 2: the piano crash turns her back ("What a... song!")`, h.events.includes('distract:0:pressed') && h.said.some((x) => x.includes('song')), JSON.stringify(h.events));
+  await g.way('surprise 2', 'station:cook', [-1.5, 3.0]);
+  await g.walkTo(6.7, -3.9);
+  if (await g.pressButton('station', 'surprise 2 Bake a cake')) {
+    await g.tick(3);
+    await g.runStation('surprise 2 cake', opts.pics ? 'baking-the-cake' : null);
+  }
+  const l2 = await g.talk('surprise 2 after', { first: 4 });
+  check(`${g.tag} surprise 2: the cook bakes a cake ("A pink birthday cake!")`, l2.some((l) => l.text.includes('birthday cake')) && (await g.q()).active?.stepId === 'balloons', JSON.stringify(l2));
+  if (opts.detour) {
+    await sleep(g);
+    await g.tick(1);
+    q = await g.q(); h = q.home;
+    check(`${g.tag} surprise: a night's sleep between steps (detour): the next day still at the balloons, cake and present on the table`, q.active?.stepId === 'balloons' && h.table.includes('cake') && h.table.includes('present'), `${JSON.stringify(q.active)} ${JSON.stringify(h.table)}`);
+  }
+  // 3 balloons (the second "Distract Mom!" is left to run: she covers her eyes)
+  await g.stripIs('surprise 3', T2.surprise.strips[2]);
+  h = await g.h();
+  check(`${g.tag} surprise 3: the strip counts 0/3, three marks on the floor`, (h.strip ?? '').includes('0/3') && h.rings.length === 3, `strip ${h.strip} rings ${h.rings.length}`);
+  await g.way('surprise 3', 'balloons', [6.0, -2.0]);
+  for (let n = 0; n < 3; n++) {
+    await g.walkTo(0.75, -0.35, 0.6);
+    await g.tick(0.5);
+    h = await g.h();
+    check(`${g.tag} surprise 3: balloon ${n + 1} picked from the bunch`, (h.carry ?? '').startsWith('balloon'), `carry ${h.carry}`);
+    if (n === 0 && opts.pics) await g.shot('carry-balloon');
+    if (n === 0) await g.way('surprise 3 balloon', 'balloon_spot', null);
+    const r = h.rings[0];
+    if (!r) break;
+    await g.walkTo(r.x, r.z, 0.5);
+    await g.tick(0.8);
+    h = await g.h();
+    check(`${g.tag} surprise 3: balloon ${n + 1} tied up (${n + 1}/3)`, h.balloons.filter((b) => b.state === 'tied').length === n + 1, JSON.stringify(h.balloons));
+    if (n === 0) {
+      const a2 = await g.until((x) => x.home?.alarm, 6);
+      if (opts.pics && a2) await g.shot('distract-mom-baxter');
+      const pk = await g.until((x) => x.home?.events?.includes('distract:1:peek'), 20);
+      await g.tick(0.5);
+      h = await g.h();
+      check(`${g.tag} surprise 3: Mom comes again; not distracted, she covers her eyes: "I see nothing!" (no failing)`, !!a2 && !!pk && h.said.some((x) => x.includes('I see nothing')), JSON.stringify(h.events));
+      if (opts.pics) await g.shot('mom-sees-nothing');
+    }
+  }
+  await g.tick(1.2);
+  if (opts.pics) { await g.teleport(-0.6, -1.0); await g.tick(1); await g.shot('three-balloons'); }
+  // 4 party
+  await g.stripIs('surprise 4', T2.surprise.strips[3]);
+  await g.way('surprise 4', 'mom', [-1.0, -1.0]);
+  const mom = (await g.page.evaluate(() => __lt.family(false))).find((m) => m.id === 'mom');
+  await g.walkTo(mom.x - 1.0, mom.z + 0.4);
+  const before = await g.st();
+  if (await g.pressButton('quest', 'surprise 4 Come in, Mom!')) await g.tick(0.5);
+  const l4 = await g.talk('surprise 4 party', { first: 8, shotOn: opts.pics ? 'SURPRISE' : null, shotName: 'surprise-party' });
+  h = await g.h();
+  check(`${g.tag} surprise 4: everyone pops up: "SURPRISE!", party hats, Mom's happy jump ("best birthday")`, l4.some((l) => l.text.includes('SURPRISE')) && l4.some((l) => l.text.includes('birthday EVER')) && h.hats >= 3, `hats ${h.hats}; ${l4.map((l) => `${l.who}: ${l.text}`).join(' / ')}`);
+  await rewardCard(g, id, { stars: before.stars, squishies: before.squishies }, { stars: 3, bubbles: 8, keepsake: 'keep_hat' }, opts);
 }
 
 const finishAll = async (g) => {
@@ -648,27 +955,29 @@ try {
   // ------------------------------------------------------------------ f: replays
   if (run('f')) {
     const g = await Game.open('f');
-    await g.page.evaluate(() => __lt.setQuests({ done: ['cookies', 'socks', 'snore'], keepsakes: ['keep_cookie', 'keep_sock', 'keep_pierogi'], times: { cookies: 1, socks: 1, snore: 1 } }));
+    await g.page.evaluate(() => __lt.setQuests({ done: ['cookies', 'socks', 'snore', 'art', 'surprise'], keepsakes: ['keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_frame', 'keep_hat'], times: { cookies: 1, socks: 1, snore: 1, art: 1, surprise: 1 } }));
     await g.reload();
     await g.tick(1);
     const q = await g.q();
-    check('f: all built quests done: one comes back as a replay (seeded by the day)', q.offered?.replay === true && ['cookies', 'socks', 'snore'].includes(q.offered.id), JSON.stringify(q.offered));
+    check('f: all built quests done: one comes back as a replay (seeded by the day)', q.offered?.replay === true && ['cookies', 'socks', 'snore', 'art', 'surprise'].includes(q.offered.id), JSON.stringify(q.offered));
     const again = await g.page.evaluate(() => __lt.quests().offered);
     check('f: the same replay all day (asked twice)', again?.id === q.offered?.id, `${again?.id} vs ${q.offered?.id}`);
     // play the replay's last step: set it on mid-way, so the card comes quickly
     const id = q.offered.id;
-    const last = { cookies: 3, socks: 1, snore: 3 }[id];
+    const last = { cookies: 3, socks: 1, snore: 3, art: 3, surprise: 3 }[id];
     await g.page.evaluate(([id, last]) => __lt.setQuests({ active: { id, step: last, got: [], replay: true, day: 1 } }), [id, last]);
     await g.reload();
     await g.tick(1);
     const before = await g.st();
-    const who = { cookies: 'dad', socks: 'mom', snore: 'djadju' }[id];
+    for (let t = 0; t < 16 && (await g.h()).arriving; t += 0.5) await g.tick(0.5);
+    const who = { cookies: 'dad', socks: 'mom', snore: 'djadju', art: 'lilah', surprise: 'mom' }[id];
     const m = (await g.page.evaluate(() => __lt.family(false))).find((x) => x.id === who);
-    await g.walkTo(m.x, m.z + 1.0);
+    await g.walkTo(m.x - (id === 'surprise' ? 1.0 : 0), m.z + 1.0);
+    if (id === 'surprise') await g.pressButton('quest', 'f replay Come in, Mom!');
     await g.talk('f replay after', { first: 6 });
     await rewardCard(g, id, { stars: before.stars, squishies: before.squishies }, { stars: 1, bubbles: 2, keepsake: null, replay: true }, {});
     const q2 = await g.q();
-    check('f: after a replay: no new keepsake, counted, no second replay today', q2.keepsakes.length === 3 && q2.times[id] === 2 && !q2.offered, JSON.stringify({ keepsakes: q2.keepsakes, times: q2.times, offered: q2.offered }));
+    check('f: after a replay: no new keepsake, counted, no second replay today', q2.keepsakes.length === 5 && q2.times[id] === 2 && !q2.offered, JSON.stringify({ keepsakes: q2.keepsakes, times: q2.times, offered: q2.offered }));
     await sleep(g);
     const q3 = await g.q();
     check('f: the next day a replay is offered again', q3.offered?.replay === true, JSON.stringify(q3.offered));
@@ -685,6 +994,115 @@ try {
     await snore(g, {});
     const q = await g.q();
     check('g: 600x800: the three quests ran to the end', ['cookies', 'socks', 'snore'].every((x) => q.done.includes(x)), JSON.stringify(q.done));
+    await finishAll(g);
+    await g.close();
+  }
+
+  // ------------------------------------------------------------------ h: quest 5 art (pictures, a reload mid-step)
+  if (run('h')) {
+    const g = await Game.open('h');
+    await g.page.evaluate(() => __lt.setQuests({ done: ['cookies', 'socks', 'snore'], keepsakes: ['keep_cookie', 'keep_sock', 'keep_pierogi'], times: { cookies: 1, socks: 1, snore: 1 } }));
+    await g.reload();
+    await g.tick(1);
+    const q0 = await g.q();
+    check('h: after the first three, Lilah offers art', q0.offered?.id === 'art', JSON.stringify(q0.offered));
+    await art(g, { pics: true, reload: true });
+    await g.reload();
+    await g.tick(1);
+    const h = await g.h();
+    check('h: the framed drawing is still on the wall after a reload', !!h.framed && Math.abs(h.framed.x - 3.1) < 0.1, JSON.stringify(h.framed));
+    await g.teleport(1.6, 3.4);
+    await g.tick(1);
+    await g.shot('framed-after-reload');
+    await finishAll(g);
+    await g.close();
+  }
+
+  // ------------------------------------------------------------------ i: quest 10 surprise (town, shop, reloads, a bedtime detour)
+  if (run('i')) {
+    const g = await Game.open('i');
+    const all = ['cookies', 'socks', 'snore', 'art'];
+    await g.page.evaluate((all) => __lt.setQuests({ done: all, keepsakes: ['keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_frame'], times: Object.fromEntries(all.map((x) => [x, 1])) }), all);
+    await g.reload();
+    await g.tick(1);
+    const q0 = await g.q();
+    check('i: after art, Dad offers the surprise', q0.offered?.id === 'surprise', JSON.stringify(q0.offered));
+    await surprise(g, { pics: true, reload: true, detour: true });
+    await finishAll(g);
+    await g.close();
+  }
+
+  // ------------------------------------------------------------------ j: the cast comes over mid-day (the doorbell)
+  if (run('j')) {
+    const g = await Game.open('j');
+    await g.page.evaluate(() => __lt.setQuests({ done: ['cookies'], keepsakes: ['keep_cookie'], active: { id: 'socks', step: 1, got: ['head', 'piano', 'fridge', 'tree', 'plant'], replay: false, day: 1 } }));
+    await g.reload();
+    await g.tick(1);
+    const s0 = await g.st();
+    let fam = await g.page.evaluate(() => __lt.family(false));
+    check('j: day 1 (not a visit day): no grandparents in the house', s0.day % 3 !== 2 && !fam.some((m) => m.id === 'djadju' || m.id === 'babcia'), `day ${s0.day} ${fam.map((m) => m.id)}`);
+    const mom = fam.find((m) => m.id === 'mom');
+    const before = await g.st();
+    await g.walkTo(mom.x - 0.9, mom.z + 0.6);
+    await g.talk('j socks give', { first: 6 });
+    await rewardCard(g, 'socks', { stars: before.stars, squishies: before.squishies }, { stars: 2, bubbles: 5, keepsake: 'keep_sock' }, {});
+    const q1 = await g.q();
+    check('j: snore is offered next, the same day', q1.offered?.id === 'snore' && (await g.st()).day === s0.day, JSON.stringify(q1.offered));
+    const bell = await g.until((q) => q.home?.events?.includes('doorbell'), 10);
+    check('j: the doorbell rings for the cast', !!bell, JSON.stringify((await g.h()).events));
+    await g.teleport(-2.2, 3.6);
+    let walked = null, line = null;
+    for (let t = 0; t < 12 && !(walked && line); t += 0.3) {
+      await g.tick(0.3);
+      fam = await g.page.evaluate(() => __lt.family(false));
+      const gp = fam.filter((m) => m.id === 'djadju' || m.id === 'babcia');
+      if (!walked && gp.length === 2 && gp.every((m) => m.loaded && m.z > 2.5)) walked = gp;
+      const h = await g.h();
+      if (!line && (h.say?.text ?? '').includes('Babcia and Djadju are here!')) {
+        line = h.say;
+        await g.page.waitForTimeout(450);
+        await g.shot('doorbell-arrival');
+      }
+    }
+    check('j: Djadju and Babcia come in at the front door', !!walked, JSON.stringify(fam.map((m) => [m.id, +m.x.toFixed(1), +m.z.toFixed(1)])));
+    check('j: one line: "Babcia and Djadju are here!" (shown while they come in)', !!line, JSON.stringify((await g.h()).said.slice(-3)));
+    for (let t = 0; t < 16 && (await g.h()).arriving; t += 0.5) await g.tick(0.5);
+    fam = await g.page.evaluate(() => __lt.family(false));
+    const dj = fam.find((m) => m.id === 'djadju'), ba = fam.find((m) => m.id === 'babcia');
+    check('j: they walk on to their places in the living room', !!dj && !!ba && Math.hypot(dj.x + 1.5, dj.z + 4.4) < 1.0 && Math.hypot(ba.x + 0.5, ba.z + 4.4) < 1.0, JSON.stringify([dj, ba].map((m) => m && [m.x, m.z])));
+    await g.reload();
+    await g.tick(1);
+    fam = await g.page.evaluate(() => __lt.family(false));
+    check('j: after a reload with snore offered they are simply there', fam.some((m) => m.id === 'djadju') && fam.some((m) => m.id === 'babcia'), fam.map((m) => m.id).join(','));
+    await finishAll(g);
+    await g.close();
+  }
+
+  // ------------------------------------------------------------------ k: the cook station's quest looks, the full shelf
+  if (run('k')) {
+    const g = await Game.open('k');
+    for (const [id, step, done] of [['cookies', 2, []], ['snore', 2, ['cookies', 'socks']], ['surprise', 1, ['cookies', 'socks', 'snore', 'art']]]) {
+      await g.page.evaluate(([id, step, done]) => __lt.setQuests({ done, active: { id, step, got: [], replay: false, day: 1 } }), [id, step, done]);
+      await g.reload();
+      await g.tick(1);
+      for (let t = 0; t < 16 && (await g.h()).arriving; t += 0.5) await g.tick(0.5);
+      await g.talk(`k ${id} say`, { first: 2 });
+      await g.walkTo(6.7, -3.9);
+      if (await g.pressButton('station', `k ${id} cook`)) {
+        await g.tick(3);
+        await g.runStation(`k ${id} cook`, `cook-${{ cookies: 'cookies', snore: 'pierogi', surprise: 'cake' }[id]}`);
+      }
+    }
+    const keeps = ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_frame', 'keep_duck', 'keep_ball', 'keep_soap', 'keep_hamster', 'keep_hat'];
+    await g.page.evaluate((keeps) => __lt.setQuests({ done: ['cookies', 'socks', 'snore', 'art', 'surprise'], keepsakes: keeps, active: null }), keeps);
+    await g.reload();
+    await g.tick(1);
+    await g.teleport(-7.0, -4.2);
+    await g.tick(1);
+    const sh = (await g.h()).shelf;
+    check('k: the shelf holds every keepsake the props file has, one per cubby', sh.length >= 5 && new Set(sh.map((x) => x.slot)).size === sh.length, JSON.stringify(sh.map((x) => [x.id, x.slot])));
+    check('k: each keepsake fits its cubby (0.17 w x 0.22 h)', sh.every((f) => f.size && f.size.w <= 0.17 + 1e-3 && f.size.h <= 0.22 + 1e-3), JSON.stringify(sh.map((f) => [f.id, f.size])));
+    await g.shot('shelf-all');
     await finishAll(g);
     await g.close();
   }

@@ -152,6 +152,29 @@ const VARIANTS: Record<string, { geo: THREE.BufferGeometry; mat: THREE.Material;
       return g;
     },
   },
+  cake: {
+    // a birthday cake in three pink and white layers (stacked on the plate it is a tall party cake)
+    geo: new THREE.CylinderGeometry(0.1, 0.1, 0.045, 26).translate(0, 0.0225, 0),
+    mat: new THREE.MeshStandardMaterial({ color: 0xffb3d1, roughness: 0.75 }),
+    extra: (i) => {
+      const g = new THREE.Group();
+      const icing = new THREE.Mesh(new THREE.CylinderGeometry(0.102, 0.102, 0.012, 26), new THREE.MeshStandardMaterial({ color: 0xfff4f8, roughness: 0.6 }));
+      icing.position.y = 0.045;
+      g.add(icing);
+      if (i === 2) {
+        // the top layer: four candles
+        for (let k = 0; k < 4; k++) {
+          const cnd = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.06, 8), new THREE.MeshStandardMaterial({ color: [0x7cc8ff, 0xffd34d, 0x8fe08a, 0xc79bff][k] }));
+          cnd.position.set(Math.cos(k * 1.57) * 0.05, 0.08, Math.sin(k * 1.57) * 0.05);
+          const flame = new THREE.Mesh(new THREE.SphereGeometry(0.01, 8, 6).scale(1, 1.6, 1), new THREE.MeshBasicMaterial({ color: 0xffb000 }));
+          flame.position.y = 0.04;
+          cnd.add(flame);
+          g.add(cnd);
+        }
+      }
+      return g;
+    },
+  },
   pierogi: {
     // a plump dumpling lying flat, with a pinched edge along one side
     geo: new THREE.SphereGeometry(0.072, 22, 12).scale(1, 0.32, 0.62).translate(0, 0.023, 0),

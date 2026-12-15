@@ -9,6 +9,7 @@ export const LOOKS: Record<string, PlaceLook> = {
   tennis: { icon: '🎾', color: '#9bd44e', wall: 0xe9f6d8, roof: 0x5aa86a, short: 'Tennis' },
   park: { icon: '🌳', color: '#4fbf7a', wall: 0xd7f0d0, roof: 0x3f9a60, short: 'Park' },
   dojo: { icon: '🥋', color: '#ff9f43', wall: 0xfff0d6, roof: 0xd0503c, short: 'Gym' },
+  shoe_store: { icon: '👟', color: '#ff7a59', wall: 0xffe8dc, roof: 0x3f7fd0, short: 'Shoes' },
   squishy_shop: { icon: '🧸', color: '#c77dff', wall: 0xf4e2ff, roof: 0xa66bd8, short: 'Squishies' },
   school: { icon: '🏫', color: '#5eb3ff', wall: 0xfff6c9, roof: 0xd66a4a, short: 'School' },
 };

@@ -464,7 +464,9 @@ export class HomeScene implements GameScene {
     const famLook: ActionLook | null = fv ? { icon: fv.icon, label: fv.label, kind: 'family' } : null;
     // the wardrobe and the easel use the station button too (a station at the same spot wins)
     this.viewSpot = !station && !busy ? this.views.near(this.player.pos) : null;
-    const stLook = station ? this.stations.look(station) : this.viewSpot ? this.views.look(this.viewSpot) : null;
+    // a quest's station step names the button after the quest's job ("Bake cookies", "Scrub the wall")
+    const sq = station ? this.quest?.stationQuest(station.id) ?? null : null;
+    const stLook = station ? (sq?.label ? { icon: sq.icon, label: sq.label, kind: 'station' } : this.stations.look(station)) : this.viewSpot ? this.views.look(this.viewSpot) : null;
     let second: ActionLook | null = null;
     this.secondIs = null;
     const beside = () => {

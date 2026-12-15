@@ -9,7 +9,9 @@ import type { ModelAsset } from '../../core/models';
 import { KEEPSAKE_SLOT } from './defs';
 import { makeProp } from './props';
 
-const MIN_BOX = 64;   // px: a keepsake's touch box (the cubbies are small from the room camera)
+const MIN_BOX = 64;
+/** What fits in a cubby (m): its opening less a little room. */
+const CUBBY = { w: 0.16, h: 0.2 };   // px: a keepsake's touch box (the cubbies are small from the room camera)
 
 interface Item { id: string; o: THREE.Object3D; base: THREE.Vector3; wob: number; pop: number }
 
@@ -57,8 +59,10 @@ export class KeepsakeShelf {
     const at = this.slotOf(id);
     if (!at) return null;
     const o = makeProp(asset, id, true);
-    // bigger than life, so it reads from the room camera; facing the room (south, +Z)
-    o.scale.multiplyScalar(1.45);
+    // bigger than life, so it reads from the room camera; facing the room (south, +Z); but never taller or
+    // wider than its cubby (0.17 m wide, 0.22 m tall: a tall one like the sock puppet is scaled to fit)
+    const size = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
+    o.scale.multiplyScalar(Math.min(1.45, CUBBY.h / Math.max(1e-3, size.y), CUBBY.w / Math.max(1e-3, size.x)));
     o.position.copy(at);
     this.group.add(o);
     const it: Item = { id, o, base: o.scale.clone(), wob: 0, pop: pop ? 1 : 0 };
@@ -119,6 +123,9 @@ export class KeepsakeShelf {
 
   /** For the tests: each keepsake, its cubby and whether it is wobbling. */
   describe(cam: THREE.Camera, w: number, h: number) {
-    return this.items.map((it) => ({ id: it.id, slot: KEEPSAKE_SLOT[it.id], wobbling: it.wob > 0, box: this.box(it, cam, w, h) }));
+    return this.items.map((it) => {
+      const sz = new THREE.Box3().setFromObject(it.o).getSize(new THREE.Vector3());
+      return { id: it.id, slot: KEEPSAKE_SLOT[it.id], wobbling: it.wob > 0, box: this.box(it, cam, w, h), size: { w: +sz.x.toFixed(3), h: +sz.y.toFixed(3) } };
+    });
   }
 }

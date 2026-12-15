@@ -10,7 +10,9 @@ The design is `docs/QUESTS.md`. This page is how the code is put together and ho
 | `defs.ts` | the ten quests (giver, stars, bubbles, keepsake, steps). A quest with `steps: []` is not built and is skipped. `KEEPSAKE_SLOT` (cubby per keepsake), `REPLAY` (1 star, 2 bubbles). |
 | `types.ts` | `QuestDef`, `StepDef`, `Ref`, and the scene adapter interface `QuestScene`. |
 | `manager.ts` | `quests` (one instance): the save slice, what is offered, runs the active quest's steps through the attached adapter, pays the reward. |
-| `adapters.ts` | `registerQuestScene(where, factory)`, `QuietScene` (no-op adapter), `TownQuests` (minimal, registered for `town`). |
+| `adapters.ts` | `registerQuestScene(where, factory)`, `QuietScene` (no-op adapter), `TownQuests` (registered for `town`: the strip, and `wayTo(place)` sets the town's where-to guide). |
+| `scrub.ts` | the quest-only `scrub` station (Lilah's marker on the playroom's east wall, a vertical `WipeLayer`), `FRAME_SPOT` where the framed drawing hangs. |
+| `../../places/squishy_shop/quest.ts` | `ShopQuests`: Pippa's three wrapped presents for the surprise (the pattern for a quest step inside a place). |
 | `home.ts` | `HomeQuests`: the full home adapter (strip, "!", bubbles, arrow and edge pointer, carrying, finds, stations, give, act button, the jokes, reward card, keepsake flight). |
 | `ui.ts`, `quests.css` | the DOM layer: strip, "!", speech bubble, edge pointer, reward card. Only the card takes touches. |
 | `shelf.ts` | the keepsakes on the white cubby shelf in her room (tap: wobble and squeak). |
@@ -78,6 +80,18 @@ interface QuestScene {
   adapter's `update(dt)` from the scene's own `update` (main.ts does not). Use `ui.ts` for the strip and
   bubbles so they look the same everywhere.
 
+Steps away from home: `where: '<place id>'` on a step. At home the strip says "Drive to the <place title>"
+(from `PLACE_TITLES`) and the guide points at the garage door; in town the same strip shows and the where-to
+guide is set to the place; inside the place its own adapter shows the step's strip and calls
+`quests.stepDone`. After it, the strip says "Go home". A reload anywhere opens the home at the same step.
+
+The cast (`cast` on a quest, plus its giver) comes over mid-day: when a quest that needs Djadju and Babcia is
+offered or running and they are not in the house, the doorbell rings, they walk in from the front door to
+their spots (`Family.arrive`), and Arianna says one line. Quest steps wait while they arrive.
+
+Quest-only stations: `StationSystem.addQuest(activity, entry)`; they show only while their step is on
+(`questOn`) and give no star or job (confetti only).
+
 ## Rules the adapter keeps (docs/PORTRAIT.md)
 
 - The strip sits right under the top band (`--play-top`), text 22 px, no touches; it hides during a
@@ -93,7 +107,9 @@ interface QuestScene {
   `log`) and, at home, `home`: strip text and box, "!" box, speech bubble (`who`, `text`, box), `said` (lines
   so far), `guide` (what the arrow points at, its screen point), `arrow`, `pointer` (edge pointer x, y,
   angle), `button`, `finds` (each hidden thing, found or not, its touch box), `crumbs`, `elfBox`, `card`
-  and `cardBox`, `carry`, `belly`, `snoring`, `shelf` (each keepsake, cubby, touch box, wobbling), `props`.
+  and `cardBox`, `carry`, `belly`, `snoring`, `shelf` (each keepsake, cubby, touch box, wobbling, world size), `props`, `zzz` (the snore Zzz box),
+  `arriving`, `events` (doorbell, distract results), `rainbow`, `scribble`, `framed`, `balloons`, `rings`,
+  `table`, `hats`, `alarm`. Away from home, `place`: the place adapter's own `describe()`.
 - `questNext()`: the next line (as a tap does).
 - `setQuests(slice | null)`: change the save slice (null: a fresh one); reload to see it in the house.
 - `startStation(id)` starts a station with the quest's variant when a quest step wants that station.

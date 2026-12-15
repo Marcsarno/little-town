@@ -70,9 +70,10 @@ export class Station {
   private homes = new Map<THREE.Object3D, Home>();
   marker!: THREE.Sprite;
 
-  constructor(readonly activity: Activity, d: Deps) {
+  /** `given`: a quest-only station's own spot (StationSystem.addQuest); otherwise house.json or the fallback table. */
+  constructor(readonly activity: Activity, d: Deps, given: StationEntry | null = null) {
     const id = activity.id;
-    const fromJson = d.data.stations?.find((s) => s.id === id);
+    const fromJson = given ?? d.data.stations?.find((s) => s.id === id);
     const mark = d.house.getObjectByName(`station_${id}`);
     let e: StationEntry;
     if (fromJson) e = { ...fromJson, room: fromJson.room ?? activity.room, radius: fromJson.radius ?? 0.9 };
@@ -85,7 +86,7 @@ export class Station {
       const ahead = Math.hypot(fb.focus[0] - fb.pos[0], fb.focus[2] - fb.pos[1]);
       e = { id, room: fb.room, pos: [p.x, p.z], yaw, focus: [p.x + Math.sin(yaw) * ahead, fb.focus[1], p.z + Math.cos(yaw) * ahead], radius: 0.9 };
     } else e = { ...FALLBACK[id] };
-    this.provisional = !fromJson;
+    this.provisional = !fromJson || !!given;
     const free = d.world.nearestFree(e.pos[0], e.pos[1]);
     e.pos = [free.x, free.z];
     this.entry = e;
@@ -122,7 +123,7 @@ export class Station {
       this.homes.set(o, { parent: o.parent, pos: o.position.clone(), quat: o.quaternion.clone(), scale: o.scale.clone(), visible: o.visible });
 
     const notes: string[] = [];
-    if (this.provisional) notes.push(mark ? 'no house.json entry (standing on its empty)' : 'no house.json entry or empty (provisional spot)');
+    if (this.provisional && !given) notes.push(mark ? 'no house.json entry (standing on its empty)' : 'no house.json entry or empty (provisional spot)');
     if (this.missing.length) notes.push(`no ${this.missing.map((m) => `st_${id}_${m}`).join(', ')} (placeholders)`);
     if (notes.length) console.warn(`[art] station "${id}": ${notes.join('; ')}`);
   }
@@ -221,7 +222,27 @@ export class StationSystem {
   }
 
   get(id: string) {
-    return this.list.find((s) => s.id === id) ?? null;
+    return this.list.find((s) => s.id === id) ?? this.quest.find((s) => s.id === id) ?? null;
+  }
+
+  /**
+   * Quest-only stations (src/game/quests: the art quest's scribbled wall). Not a daily station: no marker,
+   * no star, not a job; it is offered only while its quest step is on (`questOn`), and `onDone` is told.
+   */
+  readonly quest: Station[] = [];
+  readonly questOn = new Set<string>();
+
+  addQuest(activity: Activity, entry: StationEntry) {
+    const old = this.quest.find((s) => s.id === activity.id);
+    if (old) return old;
+    const st = new Station(activity, this.d, entry);
+    this.quest.push(st);
+    st.activity.prepare?.(this.makeCtx(st, { on: true }), false);
+    return st;
+  }
+
+  isQuest(st: Station) {
+    return this.quest.includes(st);
   }
 
   get busy() {
@@ -254,7 +275,7 @@ export class StationSystem {
   /** The station she is standing at (within its radius), or null. */
   nearest(p: THREE.Vector3): Station | null {
     let best: Station | null = null, bd = Infinity;
-    for (const st of this.list) {
+    for (const st of [...this.list, ...this.quest.filter((q) => this.questOn.has(q.id))]) {
       const dd = Math.hypot(p.x - st.entry.pos[0], p.z - st.entry.pos[1]);
       if (dd < st.entry.radius && dd < bd) { bd = dd; best = st; }
     }
@@ -570,6 +591,16 @@ export class StationSystem {
 
   private celebrate(st: Station) {
     const d = this.d;
+    if (this.isQuest(st)) {
+      // a quest's own station: the cheer, no daily star or job (the quest pays at its end)
+      const at = st.focus.clone().setY(st.focus.y + 0.3);
+      d.fx.confettiAt(at, 90);
+      d.fx.burst(at, 0xfff2a8, 24);
+      audio.jingle();
+      void d.player.actor.playOnce('cheer');
+      this.onDone?.(st.id);
+      return;
+    }
     const first = !save.stationsToday.includes(st.id);
     save.stationTotals[st.id] = (save.stationTotals[st.id] ?? 0) + 1;
     const fpos = st.focus.clone().setY(st.focus.y + 0.3);

@@ -18,8 +18,11 @@ export const UI = {
   cardBubbles: 'bubbles',
   cardKeepsake: 'New on your shelf!',
   cardTap: 'Tap to go on',
-  /** The strip when the step is in another place: "Go to <place>". */
-  goTo: 'Go to',
+  /** The strip when the step is in another place: "Drive to the <place>", or "Go home". */
+  driveTo: 'Drive to the',
+  goHome: 'Go home',
+  /** The grandparents come over for a quest (the doorbell, then they walk in from the front door). */
+  arrived: 'Babcia and Djadju are here!',
 };
 
 /** Who is talking: a small face in front of every bubble, for a reader who is just starting. */
@@ -136,13 +139,104 @@ export const TEXT = {
     },
   },
 
-  // ---------------------------------------------------------------- 5..10 (later builders)
-  art: { title: "Lilah's Masterpiece", keepsake: "Lilah's scribble" },
+  // ---------------------------------------------------------------- 5 art
+  art: {
+    title: "Lilah's Masterpiece",
+    keepsake: "Lilah's scribble",
+    intro: [
+      ['lilah', 'Ari! Look! I made ART!'],
+      ['arianna', 'Lilah! That is the WALL!'],
+      ['lilah', 'Baxter is art too!'],
+      ['arianna', 'Quick, before Mom sees!'],
+    ] as Line[],
+    scrub: {
+      strip: 'Scrub the wall',
+      button: 'Scrub the wall',
+      quips: [['arianna', 'Scrub, scrub, scrub!']] as Line[],
+      after: [['lilah', 'Bye bye, wall art!']] as Line[],
+    },
+    bath: {
+      strip: 'Give Baxter a bath',
+      button: 'Wash Baxter',
+      after: [
+        ['arianna', 'The water is a RAINBOW!'],
+        ['baxter', 'Woof! Woof!'],
+      ] as Line[],
+    },
+    frame: {
+      strip: "Frame Lilah's paper drawing",
+      button: 'Hang it up',
+      give: [['lilah', 'Here! My best one!']] as Line[],
+      after: [['lilah', 'Now it is on the RIGHT wall!']] as Line[],
+    },
+    mom: {
+      strip: 'Here comes Mom!',
+      after: [
+        ['mom', 'What lovely art!'],
+        ['lilah', 'I made it all by myself!'],
+        ['mom', 'And what a clean wall... hmm!'],
+        ['arianna', 'Hee hee!'],
+      ] as Line[],
+    },
+  },
+
+  // ---------------------------------------------------------------- 6..9 (later builders)
   ducks: { title: 'The Duck Parade', keepsake: 'A rubber duck' },
   balls: { title: "Coach Theo's Runaway Balls", keepsake: 'A sparkly tennis ball' },
   gi: { title: 'Stinky Gi Day', keepsake: 'A bar of soap' },
   hamster: { title: 'Professor Nibbles Escapes', keepsake: 'A tiny hamster' },
-  surprise: { title: "Mom's Surprise", keepsake: 'A party hat' },
+  // ---------------------------------------------------------------- 10 surprise
+  surprise: {
+    title: "Mom's Surprise",
+    keepsake: 'A party hat',
+    intro: [
+      ['dad', "Psst! Ari! It is Mom's birthday!"],
+      ['dad', "Shh! It's a secret!"],
+      ['arianna', 'A surprise party? YES!'],
+    ] as Line[],
+    present: {
+      strip: 'Pick a present',
+      /** Pippa says these in her own bubble in the shop. */
+      pippaAsk: 'A present for Mom? Pick one!',
+      pippaWrap: 'Fold, tape, BOW! Ta-da!',
+      after: [['arianna', 'Mom will love it!']] as Line[],
+    },
+    cake: {
+      strip: 'Bake the cake',
+      button: 'Bake a cake',
+      after: [['arianna', 'A pink birthday cake!']] as Line[],
+    },
+    balloons: {
+      strip: 'Hang 3 balloons',
+      pick: [['arianna', 'Up, up, balloon!']] as Line[],
+      tie: [['arianna', 'Stay there, balloon!']] as Line[],
+    },
+    distract: {
+      strip: 'Quick! Distract Mom!',
+      coming: [['mom', 'Hmm? What is going on in there?']] as Line[],
+      /** The one big button: the first time, the second time. */
+      buttons: [{ label: 'Piano crash!', icon: '🎹' }, { label: 'Baxter, speak!', icon: '🐶' }],
+      /** After a press: the first time (the piano), the second time (Baxter). */
+      fooled: [
+        [['mom', 'Wow! What a... song! I will stay out here.']],
+        [['baxter', 'WOOF! WOOF! WOOOOF!'], ['mom', 'A walk? Okay, okay! More garden!']],
+      ] as Line[][],
+      /** Nobody pressed: she gets to the door anyway, covers her eyes. */
+      peek: [['mom', 'I see nothing! NOTHING!']] as Line[],
+    },
+    party: {
+      strip: 'Bring Mom in',
+      button: 'Come in, Mom!',
+      call: [['arianna', 'Mom! Come in! Quick!'], ['mom', 'Okay, okay! What is it?']] as Line[],
+      after: [
+        ['dad', 'SURPRISE!'],
+        ['mom', 'For ME?! Oh my goodness!'],
+        ['lilah', 'Happy birthday, Mommy!'],
+        ['baxter', 'Woof! Woof! Woof!'],
+        ['mom', 'The best birthday EVER!'],
+      ] as Line[],
+    },
+  },
 };
 
 /** Lines a replay starts with instead of the intro (the first time's intro would not make sense twice). */
@@ -150,4 +244,6 @@ export const REPLAY_INTRO: Partial<Record<string, Line[]>> = {
   cookies: [['dad', 'Oh no! My cookies AGAIN!'], ['arianna', 'I know who did it!']],
   socks: [['mom', 'The socks ran away again!'], ['arianna', 'Sock hunt time!']],
   snore: [['djadju', 'SNNNORRRK...'], ['babcia', 'Lunch again! Wake him, Ari!']],
+  art: [['lilah', 'I made MORE art!'], ['arianna', 'Oh no! Not the wall again!']],
+  surprise: [['dad', 'Psst! Another party for Mom!'], ['dad', "Shh! It's a secret!"], ['arianna', 'Surprise time!']],
 };

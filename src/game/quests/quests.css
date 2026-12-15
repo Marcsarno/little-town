@@ -156,3 +156,27 @@
   box-shadow: 0 calc(var(--u) * 0.8) 0 #d0901a, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(74, 47, 60, 0.3);
   text-shadow: 0 2px 0 rgba(150, 90, 10, 0.45);
 }
+
+/* the Zzz of a sleeper: three big letters beside the head, floating up one after another */
+.q-zzz {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: 96px;
+  height: 84px;
+  pointer-events: none;
+  font: 900 30px/1 ui-rounded, 'Arial Rounded MT Bold', sans-serif;
+  color: #6f7dff;
+  -webkit-text-stroke: 2px #fff;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.9), 0 3px 6px rgba(40, 40, 120, 0.25);
+}
+.q-zzz[hidden] { display: none; }
+.q-zzz b { position: absolute; animation: q-zzz 2.1s ease-in-out infinite; opacity: 0; }
+.q-zzz b:nth-child(1) { left: 4px; top: 50px; font-size: 26px; }
+.q-zzz b:nth-child(2) { left: 30px; top: 28px; font-size: 32px; animation-delay: 0.7s; }
+.q-zzz b:nth-child(3) { left: 58px; top: 2px; font-size: 40px; animation-delay: 1.4s; }
+.q-zzz.loud b { color: #5560ff; }
+.q-zzz.loud b:nth-child(3) { font-size: 46px; }
+@keyframes q-zzz { 0% { opacity: 0; translate: 0 10px; scale: 0.6; } 25% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; translate: 6px -8px; scale: 1.1; } }

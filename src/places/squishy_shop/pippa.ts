@@ -258,6 +258,15 @@ export class Pippa {
     this.speak(PIPPA_LINES.look, 1.8);
   }
 
+  /** A quest line (src/places/squishy_shop/quest.ts): she says it, with a clap (cheer) or a nod. */
+  questLine(text: string, cheer = false, secs = 3) {
+    if (cheer) this.clap(1.6);
+    else this.once('nod');
+    this.busyT = Math.max(this.busyT, 1.2);
+    this.speak(text, secs);
+    audio.pop(1.2, 0.12);
+  }
+
   /** A tap on her: a wave. */
   tapped() {
     this.once('wave');

@@ -164,7 +164,8 @@ export function installHooks(d: Deps) {
      */
     quests() {
       const s = d.manager.current;
-      return { ...quests.describe(), home: s instanceof HomeScene ? s.quest?.describe() ?? null : null };
+      const at = quests.attached as unknown as { describe?: () => unknown } | null;
+      return { ...quests.describe(), home: s instanceof HomeScene ? s.quest?.describe() ?? null : null, place: !(s instanceof HomeScene) && at?.describe ? at.describe() : null };
     },
     /** Move the speech on to the next line (as a tap does); false if no line is waiting for a tap. */
     questNext: () => home().quest?.next() ?? false,

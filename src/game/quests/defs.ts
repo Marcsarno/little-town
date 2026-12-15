@@ -37,12 +37,34 @@ export const QUESTS: QuestDef[] = [
       { id: 'give', kind: 'give', to: { person: 'djadju' }, carry: 'pierogi_plate', custom: 'wake', icon: '👴', strip: T.snore.give.strip, after: T.snore.give.after },
     ],
   },
-  { id: 'art', n: 5, title: T.art.title, giver: 'lilah', stars: 3, bubbles: 5, keepsake: 'keep_frame', keepName: T.art.keepsake, keepIcon: '🖼️', intro: [], steps: [] },
+  {
+    id: 'art', n: 5, title: T.art.title, giver: 'lilah', stars: 3, bubbles: 5, keepsake: 'keep_frame', keepName: T.art.keepsake, keepIcon: '🖼️',
+    intro: T.art.intro,
+    steps: [
+      // a quest-only station (src/game/quests/scrub.ts): the scribbles wipe off stroke by stroke
+      { id: 'scrub', kind: 'station', station: 'scrub', button: T.art.scrub.button, icon: '🧽', strip: T.art.scrub.strip, after: T.art.scrub.after },
+      { id: 'bath', kind: 'station', station: 'bath', variant: 'rainbow', button: T.art.bath.button, icon: '🛁', strip: T.art.bath.strip, after: T.art.bath.after },
+      { id: 'frame', kind: 'custom', custom: 'frame', to: { person: 'lilah' }, button: T.art.frame.button, icon: '🖼️', strip: T.art.frame.strip, after: T.art.frame.after },
+      { id: 'mom', kind: 'custom', custom: 'mom_art', icon: '👩', strip: T.art.mom.strip },
+    ],
+  },
   { id: 'ducks', n: 6, title: T.ducks.title, giver: 'arianna', stars: 3, bubbles: 6, keepsake: 'keep_duck', keepName: T.ducks.keepsake, keepIcon: '🦆', intro: [], steps: [] },
   { id: 'balls', n: 7, title: T.balls.title, giver: 'arianna', stars: 3, bubbles: 6, keepsake: 'keep_ball', keepName: T.balls.keepsake, keepIcon: '🎾', intro: [], steps: [] },
   { id: 'gi', n: 8, title: T.gi.title, giver: 'mom', stars: 3, bubbles: 6, keepsake: 'keep_soap', keepName: T.gi.keepsake, keepIcon: '🧼', intro: [], steps: [] },
   { id: 'hamster', n: 9, title: T.hamster.title, giver: 'arianna', stars: 3, bubbles: 6, keepsake: 'keep_hamster', keepName: T.hamster.keepsake, keepIcon: '🐹', intro: [], steps: [] },
-  { id: 'surprise', n: 10, title: T.surprise.title, giver: 'dad', stars: 3, bubbles: 8, keepsake: 'keep_hat', keepName: T.surprise.keepsake, keepIcon: '🥳', intro: [], steps: [] },
+  {
+    id: 'surprise', n: 10, title: T.surprise.title, giver: 'dad', stars: 3, bubbles: 8, keepsake: 'keep_hat', keepName: T.surprise.keepsake, keepIcon: '🥳',
+    // everyone pops up at the end: the grandparents come over for it
+    cast: ['djadju', 'babcia'],
+    intro: T.surprise.intro,
+    steps: [
+      // in the squishy shop: Pippa offers three wrapped presents (src/places/squishy_shop/quest.ts)
+      { id: 'present', kind: 'custom', custom: 'present', where: 'squishy_shop', icon: '🎁', strip: T.surprise.present.strip, after: T.surprise.present.after },
+      { id: 'cake', kind: 'station', station: 'cook', variant: 'cake', button: T.surprise.cake.button, icon: '🎂', strip: T.surprise.cake.strip, after: T.surprise.cake.after },
+      { id: 'balloons', kind: 'custom', custom: 'balloons', count: 3, icon: '🎈', strip: T.surprise.balloons.strip },
+      { id: 'party', kind: 'act', to: { person: 'mom' }, radius: 2.0, custom: 'party', button: T.surprise.party.button, icon: '🎉', strip: T.surprise.party.strip, after: T.surprise.party.after },
+    ],
+  },
 ];
 
 export const questById = (id: string) => QUESTS.find((q) => q.id === id) ?? null;

@@ -16,7 +16,11 @@ export const PROP_SIZE: Record<string, number> = {
   crumb: 0.06, cookie: 0.12, cookie_plate: 0.26, sock: 0.22, sock_pile: 0.3, pierogi_plate: 0.28,
   keep_shoe: 0.14, keep_cookie: 0.12, keep_sock: 0.16, keep_pierogi: 0.13, keep_frame: 0.15, keep_duck: 0.12,
   keep_ball: 0.1, keep_soap: 0.12, keep_hamster: 0.11, keep_hat: 0.14,
+  marker: 0.18, drawing: 0.3, frame_empty: 0.4, present: 0.28, cake: 0.34, balloon: 0.6, balloon_0: 0.6, balloon_1: 0.6, balloon_2: 0.6, party_hat: 0.24,
 };
+
+/** Balloon colours (the stand-ins; the real file has its own). */
+export const BALLOON_COLORS = [0xff6f9c, 0x6fc3ff, 0xffd34d];
 
 /** Is the file in this build's list of models (tools/optimize-models.mjs writes it into index.html)? null: no list (dev). */
 function listed(): boolean | null {
@@ -52,7 +56,16 @@ export function propsNeeded(on: boolean, scene: THREE.Object3D | null = null) {
 export function makeProp(a: ModelAsset | null, name: string, own = false): THREE.Object3D {
   const real = a?.scene.getObjectByName(name);
   let o: THREE.Object3D;
-  if (real) {
+  if (!real && name === 'sock_pile' && a?.scene.getObjectByName('sock_0')) {
+    // the file has no pile: five of its own socks heaped up
+    o = new THREE.Group();
+    for (let i = 0; i < 5; i++) {
+      const s = makeProp(a, `sock_${i}`, own);
+      s.position.set((i - 2) * 0.03, i * 0.035, (i % 2) * 0.03 - 0.03);
+      s.rotation.y = i * 1.3;
+      o.add(s);
+    }
+  } else if (real) {
     o = cloneModel({ ...a!, scene: real });
     o.position.set(0, 0, 0);
     o.rotation.set(0, 0, 0);
@@ -189,6 +202,45 @@ function standIn(name: string): THREE.Object3D {
     case 'keep_soap': return mesh(new THREE.BoxGeometry(0.1, 0.04, 0.06).translate(0, 0.02, 0), 0xa8e0ff);
     case 'keep_hamster': return grp(mesh(new THREE.SphereGeometry(0.045, 14, 10).scale(1.2, 0.9, 1), 0xf2b880, 0, 0.04, 0), mesh(new THREE.SphereGeometry(0.012, 8, 6), 0xffc0cb, -0.035, 0.08, 0), mesh(new THREE.SphereGeometry(0.012, 8, 6), 0xffc0cb, 0.035, 0.08, 0));
     case 'keep_hat': return grp(mesh(new THREE.ConeGeometry(0.05, 0.13, 16).translate(0, 0.065, 0), 0xff7aa8), mesh(new THREE.SphereGeometry(0.014, 8, 6), 0xfff2a8, 0, 0.135, 0));
+    case 'party_hat': return grp(mesh(new THREE.ConeGeometry(0.08, 0.22, 18).translate(0, 0.11, 0), 0x7cc8ff), mesh(new THREE.SphereGeometry(0.025, 10, 8), 0xffd34d, 0, 0.225, 0));
+    case 'marker': return grp(mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.15, 12), 0xffffff), mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.05, 12).translate(0, 0.07, 0), 0xe0405a));
+    case 'drawing': {
+      // a paper drawing: a sun, a house and a rainbow dog in crayon colours
+      const c = Object.assign(document.createElement('canvas'), { width: 88, height: 120 });
+      const g = c.getContext('2d')!;
+      g.fillStyle = '#fffdf4'; g.fillRect(0, 0, 88, 120);
+      g.lineWidth = 5; g.lineCap = 'round';
+      g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(68, 20, 11, 0, 7); g.fill();
+      g.strokeStyle = '#e0405a'; g.strokeRect(16, 52, 36, 30);
+      g.beginPath(); g.moveTo(12, 54); g.lineTo(34, 34); g.lineTo(56, 54); g.stroke();
+      ['#ff6f9c', '#ffd34d', '#6fd08c', '#6fc3ff'].forEach((col, i) => { g.strokeStyle = col; g.beginPath(); g.arc(44, 120, 34 - i * 6, Math.PI, 0); g.stroke(); });
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.3).translate(0, 0.15, 0.006), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }));
+      return grp(m, mesh(new THREE.BoxGeometry(0.22, 0.3, 0.004).translate(0, 0.15, 0), 0xfffdf4));
+    }
+    case 'frame_empty': {
+      const f = 0xffc46b, w = 0.32, h = 0.4, b = 0.04, d = 0.048;
+      return grp(
+        mesh(new THREE.BoxGeometry(w, b, d).translate(0, b / 2, 0), f), mesh(new THREE.BoxGeometry(w, b, d).translate(0, h - b / 2, 0), f),
+        mesh(new THREE.BoxGeometry(b, h, d).translate(-w / 2 + b / 2, h / 2, 0), f), mesh(new THREE.BoxGeometry(b, h, d).translate(w / 2 - b / 2, h / 2, 0), f),
+        mesh(new THREE.BoxGeometry(w - b, h - b, 0.004).translate(0, h / 2, -d / 2 + 0.004), 0xfff2e0),
+      );
+    }
+    case 'present': return grp(
+      mesh(new THREE.BoxGeometry(0.26, 0.2, 0.2).translate(0, 0.1, 0), 0xff7aa8), mesh(new THREE.BoxGeometry(0.27, 0.205, 0.04).translate(0, 0.1, 0), 0xffd34d),
+      mesh(new THREE.BoxGeometry(0.04, 0.205, 0.21).translate(0, 0.1, 0), 0xffd34d), mesh(new THREE.TorusGeometry(0.035, 0.012, 6, 14).translate(-0.03, 0.22, 0), 0xffd34d), mesh(new THREE.TorusGeometry(0.035, 0.012, 6, 14).translate(0.03, 0.22, 0), 0xffd34d),
+    );
+    case 'cake': {
+      const g = grp(mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.1, 28).translate(0, 0.05, 0), 0xffb3d1), mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 26).translate(0, 0.14, 0), 0xfff0f6));
+      for (let i = 0; i < 4; i++) g.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.06, 8).translate(Math.cos(i * 1.57) * 0.06, 0.21, Math.sin(i * 1.57) * 0.06), [0x7cc8ff, 0xffd34d, 0x8fe08a, 0xc79bff][i]));
+      return g;
+    }
+    case 'balloon': case 'balloon_0': case 'balloon_1': case 'balloon_2': {
+      // the grip (origin) is the end of the string; the balloon is 0.6 m up
+      const i = name === 'balloon' ? 0 : Number(name.slice(-1));
+      return grp(mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.36, 4).translate(0, 0.18, 0), 0xffffff), mesh(new THREE.SphereGeometry(0.12, 18, 14).scale(1, 1.2, 1).translate(0, 0.48, 0), BALLOON_COLORS[i]), mesh(new THREE.ConeGeometry(0.02, 0.03, 8).translate(0, 0.35, 0), BALLOON_COLORS[i]));
+    }
     default: {
       const s = PROP_SIZE[name] ?? 0.15;
       return mesh(new THREE.BoxGeometry(s, s, s).translate(0, s / 2, 0), 0xff9ec4);

@@ -589,6 +589,175 @@ def technical_standup(g, t):
     return with_blink(p, t, (1.9,))
 
 
+# ================================================================== striking (the bag)
+# Orthodox: left foot and left hand forward. Every strike starts and ends in the guard, on the same
+# two footprints, so strikes chain at any tempo. The only target is the bag: a padded column BAG_R
+# thick whose axis stands BAG_D in front of the point between her feet. Fists land at HI (her own
+# chin height: with a toy child's big head that is 0.7 m up), kicks at LO. A foot that turns does it
+# on its toes: PV keeps the toe tip where it is and takes the ankle round it (json `pivot`).
+BAG_D = 0.62
+BAG_R = 0.15
+HI, LO = 0.66, 0.46
+FIST = 0.085          # wrist to the front of the fist
+PUNCH = BAG_D - BAG_R - FIST
+
+
+def _tip(g, ankle, turn, toes=0.0):
+    a, c = math.radians(turn), g.toe * math.cos(math.radians(toes))
+    return (ankle[0] + math.sin(a) * c, ankle[1] + math.cos(a) * c)
+
+
+def PV(g, s, tip, turn, toes=0.0, u=0.0):
+    """A foot on the mat by its toe tip (r, f): turning or rising onto the toes leaves the tip there."""
+    a, c = math.radians(turn), g.toe * math.cos(math.radians(toes))
+    return FT(s, tip[0] - math.sin(a) * c, tip[1] - math.cos(a) * c, u, turn=turn, toes=toes)
+
+
+def _tips(g):
+    return _tip(g, (-0.10, 0.10), 14), _tip(g, (0.14, -0.13), 45, 14)
+
+
+def _guard(g, **kw):
+    """Guard: feet a little wider than the shoulders, left foot forward, the rear heel off the mat,
+    knees soft, body turned a third to the right, fists at the cheeks, elbows in, chin down."""
+    tl, tr = _tips(g)
+    p = M(g, pelvis=(-0.015, 0.0, 0.415), hips=(24, 8, 0), spine=(5, 5, 0), chest=(6, 4, 0), neck=(-15, -2, 0), head=(-20, -5, 0),
+          wR=(0.012, 0.136, 0.20), wL=(-0.19, 0.12, 0.20), elR=(0.35, -0.2, -1), elL=(0.35, -0.1, -1),
+          handR=(15, 0), handL=(15, 0),
+          wRw=(0.02, PUNCH, HI), wLw=(-0.02, PUNCH, HI), pwR=0.0, pwL=0.0, flatR=0.0, flatL=0.0,
+          legR=(10, 12, 40, 0, 0), legL=(30, 6, 40, 0, 0))
+    p.update(PV(g, "L", tl, 14))
+    p.update(PV(g, "R", tr, 45, 14))
+    p.update(kw)
+    return p
+
+
+def guard(g, t):
+    T = 0.8
+    w = 2 * math.pi * t / T
+    s, c2 = math.sin(w), math.sin(2 * w)
+    tl, tr = _tips(g)
+    p = _guard(g)
+    # a small bounce on the balls of the feet, the weight rocking a little from foot to foot
+    p["pelvis"] = (-0.015 + 0.006 * s, 0.004 * s, 0.415 - 0.006 + 0.006 * math.cos(2 * w))
+    p.update(PV(g, "R", tr, 45, 14 + 4 * math.cos(2 * w)))
+    p.update(PV(g, "L", tl, 14, 2.5 + 2.5 * math.cos(2 * w)))
+    p["chest"] = (6 + 1.5 * s, 4 + 1.0 * c2, 0)
+    p["head"] = (-20 - 1.0 * s, -5, 0)
+    p["wR"] = (0.012, 0.136 + 0.004 * c2, 0.20 + 0.005 * math.sin(2 * w + 0.6))
+    p["wL"] = (-0.19, 0.12 + 0.005 * math.sin(2 * w + 1.0), 0.20 + 0.005 * math.sin(2 * w + 1.6))
+    return with_blink(p, t, (0.5,))
+
+
+def jab(g, t):
+    """Lead fist straight out and straight back: a push off the back foot, the lead shoulder
+    comes forward to the chin, the rear hand stays at the cheek."""
+    tl, tr = _tips(g)
+    G = _guard(g)
+    out = over(G, pelvis=(-0.018, 0.04, 0.408), hips=(30, 9, 0), spine=(8, 5, 0), chest=(12, 4, 0), neck=(-20, -2, 0), head=(-28, -4, 0),
+               wLw=(-0.015, PUNCH, HI), pwL=1.0, elL=(0.5, 0.0, -1), handL=(0, 0))
+    out.update(PV(g, "R", tr, 43, 26))
+    back = over(G, pelvis=(-0.016, 0.008, 0.413), wL=(-0.185, 0.135, 0.20))
+    keys = [(0.0, G), (0.13, out, "hold"), (0.17, out, "hold"), (0.34, back), (0.45, G)]
+    return curve(keys, t)
+
+
+def cross(g, t):
+    """Rear fist straight: the rear heel lifts and turns in, hips and shoulders rotate through,
+    the weight goes onto the front foot, the lead hand comes back to the cheek."""
+    tl, tr = _tips(g)
+    G = _guard(g)
+    load = over(G, pelvis=(-0.008, -0.005, 0.412), hips=(27, 8, 0), chest=(8, 4, 0))
+    out = over(G, pelvis=(-0.03, 0.062, 0.402), hips=(-12, 9, 0), spine=(-8, 5, 0), chest=(-12, 4, 0), neck=(10, -2, 0), head=(18, -4, 0),
+               wRw=(0.015, PUNCH, HI), pwR=1.0, elR=(0.5, 0.0, -1), handR=(0, 0),
+               wL=(-0.15, 0.13, 0.20))
+    out.update(PV(g, "R", tr, 8, 26))
+    back = over(G, pelvis=(-0.018, 0.012, 0.412), hips=(18, 8, 0), wR=(0.02, 0.15, 0.20))
+    back.update(PV(g, "R", tr, 36, 20))
+    keys = [(0.0, G), (0.06, load), (0.17, out, "hold"), (0.21, out, "hold"), (0.39, back), (0.5, G)]
+    return curve(keys, t)
+
+
+def hook(g, t):
+    """Lead hook: the elbow comes up level with the fist and stays bent, the lead foot, hip and
+    shoulder turn together and the fist comes round onto the front of the bag. (Her arms are short
+    and her head is big: at the range of her straight punches the elbow cannot stay at 90 degrees.)"""
+    tl, tr = _tips(g)
+    G = _guard(g)
+    load = over(G, pelvis=(-0.03, 0.02, 0.408), hips=(14, 9, 0), chest=(2, 4, 0), wL=(-0.21, 0.09, 0.17), elL=(1.0, -0.3, -0.3))
+    out = over(G, pelvis=(-0.02, 0.07, 0.402), hips=(40, 9, 0), spine=(8, 5, 0), chest=(10, 4, 0), neck=(-25, -2, 0), head=(-33, -4, 0),
+               wLw=(-0.07, PUNCH - 0.005, HI + 0.01), pwL=1.0, elL=(0.71, -0.71, 0.25), handL=(0, 0))
+    out.update(PV(g, "L", tl, 44, 14))
+    out.update(PV(g, "R", tr, 50, 24))
+    back = over(G, pelvis=(-0.018, 0.02, 0.412), hips=(30, 8, 0), wL=(-0.19, 0.13, 0.20))
+    back.update(PV(g, "L", tl, 24, 6))
+    keys = [(0.0, G), (0.08, load), (0.2, out, "hold"), (0.24, out, "hold"), (0.43, back), (0.55, G)]
+    return curve(keys, t)
+
+
+def _air(g, s, r, f, z, turn=0.0, toes=0.0, roll=0.0):
+    """A foot in the air: the ankle at (r, f, z) metres (z from the mat), turned / pointed / rolled."""
+    lift = math.sin(math.radians(abs(toes))) * (g.toe if toes > 0 else g.heel)
+    return {"ft%sw" % s: (r, f, z - g.J["foot." + s].z - lift), "fr%sw" % s: (turn, toes, roll), "pl" + s: 1.0}
+
+
+BALL = (0.0, -0.114, -0.051)      # the ball of the foot from the ankle (Blender axes: -Y is her front)
+INSTEP = (0.0, -0.06, 0.03)       # the top of the foot
+
+
+def kick_front(g, t):
+    """Rear-leg front kick: the weight goes onto the front leg, the rear knee lifts to a chamber in
+    front, the foot snaps out to the bag with the ball of the foot, comes back to the chamber and
+    is set down behind in the guard. Hands stay up."""
+    tl, tr = _tips(g)
+    G = _guard(g)
+    shift = over(G, pelvis=(-0.045, 0.03, 0.418), hips=(14, 6, 0), chest=(6, 2, 0), neck=(-10, -2, 0), head=(-14, -4, 0))
+    shift.update(PV(g, "R", tr, 30, 34))
+    shift.update(PV(g, "L", tl, 4, 0))
+    body = dict(hips=(2, -4, 0), spine=(2, 0, 0), chest=(2, 2, 0), neck=(-2, 2, 0), head=(-4, 2, 0))
+    chamber = over(G, pelvis=(-0.06, 0.035, 0.426), **body)
+    chamber.update(_air(g, "R", 0.035, 0.17, 0.33, 0, 38))
+    chamber.update(PV(g, "L", tl, -8, 0))
+    snap = over(G, pelvis=(-0.06, 0.055, 0.426), hips=(0, -12, 0), spine=(2, 4, 0), chest=(2, 6, 0), neck=(-2, 2, 0), head=(-2, 4, 0),
+                wR=(0.03, 0.13, 0.19), wL=(-0.18, 0.12, 0.19))
+    snap.update(_air(g, "R", 0.03, 0.363, 0.396, 0, -55))
+    snap.update(PV(g, "L", tl, -12, 0))
+    back = over(chamber, pelvis=(-0.055, 0.03, 0.424))
+    back.update(_air(g, "R", 0.045, 0.16, 0.31, 6, 30))
+    down = over(G, pelvis=(-0.03, 0.012, 0.416), hips=(16, 6, 0))
+    down.update(PV(g, "R", tr, 40, 30))
+    down.update(PV(g, "L", tl, 6, 0))
+    keys = [(0.0, G), (0.1, shift), (0.22, chamber), (0.33, snap, "hold"), (0.36, snap, "hold"), (0.5, back), (0.67, down), (0.8, G)]
+    return curve(keys, t)
+
+
+def kick_round(g, t):
+    """Rear-leg roundhouse to the middle of the bag: the front foot turns out on its toes, the hips
+    turn over, the knee comes round high and the shin and instep land on the bag; the leg folds
+    back, the hips turn back and the foot is set down behind in the guard. Hands stay up."""
+    tl, tr = _tips(g)
+    G = _guard(g)
+    step = over(G, pelvis=(-0.055, 0.04, 0.418), hips=(-8, 6, 0), spine=(0, 4, 0), chest=(2, 4, 0), neck=(2, -2, 0), head=(4, -4, 0))
+    step.update(PV(g, "L", tl, -30, 10))
+    step.update(PV(g, "R", tr, 20, 36))
+    chamber = over(G, pelvis=(-0.085, 0.075, 0.428), hips=(-52, 2, -22), spine=(12, 2, 10), chest=(14, 2, 8), neck=(10, 0, 2), head=(16, 0, 2),
+                   wR=(0.04, 0.13, 0.18), wL=(-0.19, 0.11, 0.2))
+    chamber.update(PV(g, "L", tl, -62, 12))
+    chamber.update(_air(g, "R", 0.27, 0.12, 0.40, -10, 20, -80))
+    hit = over(G, pelvis=(-0.09, 0.10, 0.43), hips=(-76, 2, -36), spine=(18, 0, 14), chest=(20, 0, 12), neck=(14, 0, 4), head=(24, 0, 4),
+               wR=(0.06, 0.12, 0.17), wL=(-0.19, 0.10, 0.2))
+    hit.update(PV(g, "L", tl, -78, 12))
+    hit.update(_air(g, "R", 0.115, 0.41, LO, -30, 8, -90))
+    back = over(chamber, pelvis=(-0.08, 0.07, 0.428))
+    back.update(_air(g, "R", 0.26, 0.13, 0.37, -5, 20, -70))
+    back.update(PV(g, "L", tl, -55, 10))
+    down = over(G, pelvis=(-0.035, 0.015, 0.416), hips=(10, 6, 0))
+    down.update(PV(g, "R", tr, 38, 30))
+    down.update(PV(g, "L", tl, -8, 6))
+    keys = [(0.0, G), (0.11, step), (0.24, chamber), (0.36, hit, "hold"), (0.39, hit, "hold"), (0.53, back), (0.71, down), (0.85, G)]
+    return curve(keys, t)
+
+
 # ================================================================== social / home / school
 
 def talk(g, t):
@@ -919,6 +1088,18 @@ CLIPS = {
     "roll_forward": _c(2.0, roll_forward, False, lying=True, travel=(0, 0.75, 0)),
     "shrimp": _c(1.6, shrimp, False, lying=True, root="hip", travel=(0, -0.2, 0), note="starts and ends lying on the back (loopable with travel)"),
     "bridge": _c(1.5, bridge, False, lying=True, root="hip", events={"top": 0.75}),
+    # striking on the bag (docs/DOJO_COMBOS.md): every strike starts and ends in `guard`
+    "guard": _c(0.8, guard, True, plant={"L": [[0.0, 0.8]], "R": [[0.0, 0.8]]}, pivot={"L": [[0.0, 0.8]], "R": [[0.0, 0.8]]}),
+    "jab": _c(0.45, jab, False, events={"contact": 0.13}, strike={"bone": "hand.L", "tip": FIST},
+              plant={"L": [[0.0, 0.45]], "R": [[0.0, 0.45]]}, pivot={"R": [[0.0, 0.45]]}),
+    "cross": _c(0.5, cross, False, events={"contact": 0.17}, strike={"bone": "hand.R", "tip": FIST},
+                plant={"L": [[0.0, 0.5]], "R": [[0.0, 0.5]]}, pivot={"R": [[0.0, 0.5]]}),
+    "hook": _c(0.55, hook, False, events={"contact": 0.2}, strike={"bone": "hand.L", "tip": FIST},
+               plant={"L": [[0.0, 0.55]], "R": [[0.0, 0.55]]}, pivot={"L": [[0.0, 0.55]], "R": [[0.0, 0.55]]}),
+    "kick_front": _c(0.8, kick_front, False, events={"contact": 0.33}, strike={"bone": "foot.R", "point": BALL},
+                     plant={"L": [[0.0, 0.8]]}, pivot={"L": [[0.0, 0.8]]}),
+    "kick_round": _c(0.85, kick_round, False, events={"contact": 0.36}, strike={"bone": "foot.R", "point": INSTEP},
+                     plant={"L": [[0.0, 0.85]]}, pivot={"L": [[0.0, 0.85]]}),
     "technical_standup": _c(2.1, technical_standup, False, lying=True, ik={"R": "root"}, events={"post": 0.35, "up": 1.75},
                             plant={"handR": [[0.0, 0.55]], "L": [[0.0, 2.1]]}),
     "talk": _c(2.4, talk, True),

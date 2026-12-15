@@ -549,6 +549,31 @@ export const bath: Activity = {
     { name: 'duck', at: [-0.15, 0.39, 0.6], make: () => group('duck', ball(0.045, 0xffeb3b), ball(0.03, 0xffeb3b).translateY(0.05).translateZ(0.03)) },
     { name: 'towel', at: [0.7, 0, 0.1], make: () => group('towel', box(0.35, 0.02, 0.25, 0x80cbc4)) },
   ],
+  variant(c, name) {
+    // the art quest: Baxter is covered in Lilah's crayon stripes, so the bath water turns every colour
+    if (name !== 'rainbow') return;
+    const swapped: { m: THREE.Mesh; mat: THREE.Material | THREE.Material[] }[] = [];
+    const mats: THREE.MeshStandardMaterial[] = [];
+    c.part('water').traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      swapped.push({ m, mat: m.material });
+      const base = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial;
+      const q = base.clone();
+      if (!(q as THREE.MeshStandardMaterial).color) return;
+      m.material = q;
+      mats.push(q as THREE.MeshStandardMaterial);
+    });
+    let t = 0;
+    c.every((dt) => {
+      t += dt;
+      mats.forEach((q, i) => q.color.setHSL((t * 0.18 + i * 0.2) % 1, 0.85, 0.62));
+    });
+    c.cleanup(() => {
+      for (const w of swapped) w.m.material = w.mat;
+      for (const q of mats) q.dispose();
+    });
+  },
   steps(c) {
     const water = c.part('water'), shower = c.part('shower'), duck = c.part('duck');
     const dog = c.baxter.actor;

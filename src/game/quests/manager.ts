@@ -5,6 +5,7 @@
 // Nothing can be failed and nothing has a timer: a step waits as long as she likes, and a reload, a night's
 // sleep or a trip out resumes at the step she was on.
 import { seeded } from '../../core/rng';
+import { PLACE_TITLES } from '../../places/registry';
 import { save, writeSave } from '../../core/save';
 import { builtQuests, questById, REPLAY } from './defs';
 import { REPLAY_INTRO, UI } from './text';
@@ -13,8 +14,12 @@ import type { QuestDef, QuestScene, Reward, StepDef, Who } from './types';
 /** What the strip says for a step (a find step shows its counter separately). */
 export function stripFor(step: StepDef, here: string): { text: string; icon: string } {
   const where = step.where ?? 'home';
-  if (where !== here && where !== 'home') return { text: `${UI.goTo} ${where.replace('_', ' ')}`, icon: '🚗' };
-  return { text: step.strip, icon: step.icon };
+  if (where === here) return { text: step.strip, icon: step.icon };
+  if (where === 'home') return { text: UI.goHome, icon: '🏠' };
+  // a place out in the town: she drives there (the town itself: the strip says what to do there)
+  if (where === 'town') return here === 'home' ? { text: `${UI.driveTo} town`, icon: '🚗' } : { text: step.strip, icon: step.icon };
+  const name = (PLACE_TITLES[where] ?? where.replace(/_/g, ' ')).toLowerCase();
+  return { text: `${UI.driveTo} ${name}`, icon: '🚗' };
 }
 
 export class QuestManager {

@@ -22,6 +22,7 @@ import { loadSquishyModels, makeSquishyMesh, releaseSquishyModels, squishyGeomet
 import { goWithTrade } from './play';
 import { Pippa, PIPPA_Z } from './pippa';
 import { bubbles, freeGoToday, shopSave, spendBubbles, type ShopSlice } from './state';
+import './quest';
 
 type Mode = 'shop' | 'rattle' | 'capsule' | 'in' | 'hero' | 'out' | 'left';
 type Kind = 'new' | 'again' | 'swap';
@@ -157,7 +158,19 @@ export class ShopScene implements GameScene {
   private entered = false;
   private lastGo: { id: string; isNew: boolean; reason: string; trade: string | null } | null = null;
 
+  /** The quest adapter's frame step (quest.ts), when a quest is on here. */
+  questTick: ((dt: number) => void) | null = null;
+
   constructor(private ctx: PlaceContext) {}
+
+  /** For the quest adapter (quest.ts): the column, and Pippa. */
+  get questStage() {
+    return this.ctx.stage;
+  }
+
+  get questPippa() {
+    return this.pippa;
+  }
 
   // ------------------------------------------------------------------ load
   async load() {
@@ -796,6 +809,7 @@ export class ShopScene implements GameScene {
     if (this.hero) this.updateHero(dt);
     this.updateBits(dt);
     this.pippa.update(dt, this.entered);
+    this.questTick?.(dt);
     this.syncUiLight();
   }
 

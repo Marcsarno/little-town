@@ -17,7 +17,7 @@ import type { Actor } from '../actor';
 import type { Baxter } from '../baxter';
 import type { World } from '../collision';
 import type { Family } from '../family';
-import { REACH, type FamilyId } from '../family-data';
+import { REACH, SPOTS, type FamilyId } from '../family-data';
 import type { Fx } from '../fx';
 import type { HouseData } from '../house-data';
 import type { Player } from '../player';
@@ -27,8 +27,9 @@ import { totalStars } from '../stars';
 import { questById } from './defs';
 import { quests, stripFor } from './manager';
 import { loadQuestProps, makeProp, propsNeeded, sock, SOCK_COLORS } from './props';
+import { FRAME_SPOT, SCRUB_ENTRY, scribbleLayer, scrub } from './scrub';
 import { KeepsakeShelf } from './shelf';
-import { TEXT, type Line } from './text';
+import { TEXT, UI, type Line } from './text';
 import type { Place3, QuestDef, QuestScene, Ref, Reward, StepDef, Who } from './types';
 import { QuestUi } from './ui';
 
@@ -78,8 +79,26 @@ const ELF_BURP_SPOT = { pos: [1.86, 0.82, -2.66] as [number, number, number], ya
 const DJADJU_CHAIR = { x: 1.58, z: -2.28, yaw: -0.72, clip: 'sit', seat: 0.45, asleep: true };
 const DAD_KITCHEN = { x: 5.45, z: -3.74, yaw: 0, clip: 'read_sit', seat: 0.47 };
 const DJADJU_UP = { x: 1.25, z: -1.75, yaw: -0.5, clip: 'idle' };
+/** The art quest: Lilah by her scribbled wall, very proud, a marker in her hand; Mom comes to look at the end. */
+const LILAH_ART = { x: 1.75, z: 2.2, yaw: 0.55, clip: 'idle' };
+const MOM_ART = { x: 1.75, z: 3.0 };
+/** The surprise: Mom out in the garden; the kitchen door she walks to when she gets curious. */
+const MOM_YARD = { x: 12.0, z: -4.6, yaw: Math.PI / 2, clip: 'idle' };
+const MOM_DOOR = { x: 8.45, z: -3.0 };
+/** The balloons: a bunch tied by the playroom doorway, and three spots round the living room to tie them. */
+const BALLOON_BUNCH = { x: 0.75, z: -0.35 };
+const BALLOON_SPOTS: [number, number][] = [[-2.2, -4.35], [0.45, -4.75], [-1.75, -0.5]];
+const BALLOON_REACH = 0.75;
+/** The party: Mom in the middle of the living room, everyone pops up in front of the fireplace. */
+const PARTY_MOM = { x: 0.45, z: -2.95, yaw: Math.PI, clip: 'idle' };
+const PARTY_HER = { x: 1.0, z: -1.35 };
+const PARTY_SPOTS: Partial<Record<FamilyId, { x: number; z: number }>> = {
+  dad: { x: -0.65, z: -4.3 }, lilah: { x: 0.35, z: -4.4 }, djadju: { x: -1.6, z: -4.3 }, babcia: { x: 1.2, z: -4.25 },
+};
+const COFFEE_TABLE = { present: [-1.2, 0.395, -3.28] as [number, number, number], cake: [-0.45, 0.395, -3.3] as [number, number, number] };
 
 interface Wait { test: () => boolean; res: () => void }
+interface Balloon { i: number; o: THREE.Object3D; state: 'bunch' | 'held' | 'tied'; base: THREE.Vector3 }
 interface Find { id: string; o: THREE.Object3D; got: boolean; on: FamilyId | null; reach: number; tw: number }
 interface Puff { s: THREE.Sprite; v: THREE.Vector3; age: number; life: number; size: number }
 interface Crumb { o: THREE.Object3D; p: THREE.Vector3; eaten: number; passed: number }
@@ -114,7 +133,30 @@ export class HomeQuests implements QuestScene {
   private talking: { res: () => void; t: number; who: Who } | null = null;
   private quip: { who: Who; text: string; t: number } | null = null;
   private offering: { def: QuestDef; res: () => void; walking: boolean } | null = null;
-  private button: { look: ActionLook; press: () => void } | null = null;
+  private button: { look: ActionLook; press: () => void; near: () => boolean } | null = null;
+  /** The grandparents are on their way in (doorbell, front door) for a quest that needs them. */
+  private arriving = false;
+  /** Where she was when the last quip began: it goes when she walks on about 1.5 m. */
+  private quipFrom: { x: number; z: number } | null = null;
+  /** "Quick! Distract Mom!" (the surprise): what the strip says meanwhile. */
+  private alarm: { text: string; icon: string } | null = null;
+  /** The steps Mom has come peeking in (the cake, the balloons: once each). */
+  private distracted = new Set<string>();
+  private stepT = 0;
+  /** Art quest: the scribbles on the wall (until scrubbed), Baxter's crayon stripes (0..1), the framed drawing. */
+  private scribble: ReturnType<typeof scribbleLayer> | null = null;
+  private rainbow = 0;
+  private rainbowMats: { m: THREE.Mesh; mat: THREE.Material | THREE.Material[] }[] = [];
+  private rbUniform = { value: 0 };
+  private framed: THREE.Object3D | null = null;
+  private marker: THREE.Object3D | null = null;
+  /** Surprise: the balloons, the present and cake on the coffee table, party hats. */
+  private balloons: Balloon[] = [];
+  private rings: THREE.Mesh[] = [];
+  private table: THREE.Object3D[] = [];
+  private hidden: THREE.Object3D[] = [];
+  private hats: THREE.Object3D[] = [];
+  private zzz: HTMLDivElement;
   private stationWant: { id: string; variant?: string; label?: string; icon: string; res: () => void } | null = null;
   private elfWant: (() => void) | null = null;
   private carried: THREE.Object3D | null = null;
@@ -164,10 +206,18 @@ export class HomeQuests implements QuestScene {
     this.arrow = this.makeArrow();
     d.scene.add(this.arrow);
     d.stations.onDone = (id) => this.stationDone(id);
+    d.stations.addQuest(scrub, SCRUB_ENTRY);
+    // the Zzz of a sleeper: big letters beside the head, kept inside the play rect (DOM, like the "!")
+    this.zzz = document.createElement('div');
+    this.zzz.className = 'q-zzz';
+    this.zzz.hidden = true;
+    this.zzz.innerHTML = '<b>Z</b><b>z</b><b>Z</b>';
+    d.stage.container.insertBefore(this.zzz, d.stage.container.querySelector('.hud'));
     // the props file only when a quest is on, or a keepsake is on the shelf (then it is let go at once)
     if (save.quests.active || save.quests.keepsakes.length) void this.ready().then(() => {
       if (!this.live) return;
       this.shelf.fill(this.asset);
+      this.showFrame();
       if (!save.quests.active) propsNeeded(false, d.scene);
     });
   }
@@ -223,7 +273,8 @@ export class HomeQuests implements QuestScene {
   wayTo(where: string | null) {
     // a step in the town or a place: the pointer shows the way out (the front door; the garage for a drive)
     if (!where || where === 'home') { this.guide = null; return; }
-    const door = this.d.data.doors?.find((x) => (where === 'town' ? x.id.startsWith('garage') : x.id === 'front')) ?? this.d.data.doors?.[0];
+    // the town and the places out there are a drive away: the garage door ("Drive out")
+    const door = this.d.data.doors?.find((x) => x.id.startsWith('garage')) ?? this.d.data.doors?.[0];
     this.guide = door ? () => ({ at: new THREE.Vector3(door.pos[0], 1.6, door.pos[1]), floor: this.d.world.nearestFree(door.pos[0], door.pos[1]), name: `door:${door.id}` }) : null;
   }
 
@@ -261,6 +312,7 @@ export class HomeQuests implements QuestScene {
   private say(who: Who, text: string, secs = 2.2) {
     if (this.talking) return;
     this.quip = { who, text, t: secs };
+    this.quipFrom = { x: this.d.player.pos.x, z: this.d.player.pos.z };
     this.said.push(text);
     this.ui.showSay(who, text, true);
   }
@@ -281,9 +333,13 @@ export class HomeQuests implements QuestScene {
   private async step(def: QuestDef, step: StepDef, index: number) {
     await this.ready();
     if (!this.live) return;
+    // people the quest needs who are not here yet are on their way in (the doorbell): they come first
+    if (this.arriving) await this.until(() => !this.arriving);
+    if (!this.live) return;
     this.setWorld(def, index);
     this.setCarry(step.carry ?? null);
     this.count = null;
+    this.stepT = this.t;
     if (step.say) await this.talk(step.say);
     switch (step.kind) {
       case 'station': await this.doStation(def, step, index); break;
@@ -299,13 +355,16 @@ export class HomeQuests implements QuestScene {
       case 'custom':
         if (step.custom === 'crumbs') await this.doCrumbs(def, index);
         else if (step.custom === 'thief') await this.doThief(def, index);
+        else if (step.custom === 'frame') await this.doFrame(def, step, index);
+        else if (step.custom === 'mom_art') await this.doMomArt(def, index);
+        else if (step.custom === 'balloons') await this.doBalloons(def, step, index);
         else this.done(def, index);
         break;
       default:
         this.done(def, index);   // a kind this scene does not know: never stuck
     }
     if (!this.live) return;
-    if (step.after && !(step.kind === 'give' || step.kind === 'act')) await this.talk(step.after);
+    if (step.after && !(step.kind === 'give' || step.kind === 'act' || step.custom === 'frame')) await this.talk(step.after);
   }
 
   // ------------------------------------------------------------------ step kinds
@@ -313,8 +372,11 @@ export class HomeQuests implements QuestScene {
     const st = this.d.stations.get(step.station!);
     if (!st) { this.done(def, index); return; }
     this.guide = () => ({ at: st.focus.clone().setY(st.focus.y + 0.5), floor: { x: st.entry.pos[0], z: st.entry.pos[1] }, name: `station:${st.id}` });
+    // a quest-only station (the scribbled wall) is there only while its step is on
+    if (this.d.stations.isQuest(st)) this.d.stations.questOn.add(st.id);
     await new Promise<void>((res) => (this.stationWant = { id: st.id, variant: step.variant, label: step.button, icon: step.icon, res }));
     this.stationWant = null;
+    this.d.stations.questOn.delete(st.id);
     this.done(def, index);
     await this.idle();
   }
@@ -363,7 +425,7 @@ export class HomeQuests implements QuestScene {
     const to = step.to!;
     this.guide = () => this.place(to);
     await new Promise<void>((res) => {
-      this.button = { look: { icon: step.icon, label: step.button ?? step.strip, kind: 'quest' }, press: res };
+      this.button = { look: { icon: step.icon, label: step.button ?? step.strip, kind: 'quest' }, press: res, near: () => this.near(to, step.radius ?? 1.6) };
     });
     this.button = null;
     this.guide = null;
@@ -373,19 +435,21 @@ export class HomeQuests implements QuestScene {
 
   /** The quest button shows (HomeScene asks every frame): near the act step's person, nothing else going on. */
   questButton(): ActionLook | null {
+    if (this.d.busy() || this.talking || this.ui.cardOpen) return null;
+    if (this.alarmBtn) return this.alarmBtn.look;
     const b = this.button;
-    if (!b || this.d.busy() || this.talking) return null;
-    const def = this.activeDef(), a = save.quests.active;
-    const step = def && a ? def.steps[a.step] : null;
-    if (!step?.to || !this.near(step.to, step.radius ?? 1.6)) return null;
-    return b.look;
+    return b && b.near() ? b.look : null;
   }
 
   pressButton() {
     if (!this.questButton()) return false;
-    this.button?.press();
+    if (this.alarmBtn) this.alarmBtn.press();
+    else this.button?.press();
     return true;
   }
+
+  /** The one big "distract Mom" button (anywhere in the house while Mom is on her way). */
+  private alarmBtn: { look: ActionLook; press: () => void } | null = null;
 
   private async doFind(def: QuestDef, step: StepDef, index: number) {
     const n = step.count ?? this.finds.length;
@@ -538,6 +602,320 @@ export class HomeQuests implements QuestScene {
     return this.d.elf.object.visible ? new THREE.Vector3(e.x, e.y + 0.3, e.z) : null;
   };
 
+  // ------------------------------------------------------------------ the art quest's bits
+  /** Lilah hands over her paper drawing; she carries it to the art wall and hangs it in a frame there. */
+  private async doFrame(def: QuestDef, step: StepDef, index: number) {
+    const has = () => save.quests.active?.got.includes('drawing') ?? false;
+    if (!has()) {
+      const lilah: Ref = { person: 'lilah' };
+      this.guide = () => this.place(lilah);
+      await this.until(() => !this.d.busy() && !this.talking && (this.near(lilah, 1.5) || !this.d.family?.actorOf('lilah')));
+      if (!this.live) return;
+      void this.d.family?.playOnce('lilah', 'jump');
+      const [who, text] = TEXT.art.frame.give[0];
+      this.say(who, text, 2.6);
+      audio.pop(1.4, 0.15);
+      audio.sparkle(0.08);
+      quests.found('drawing');
+    }
+    this.setCarry('drawing');
+    const wall: Ref = { spot: 'art_wall' };
+    this.guide = () => this.place(wall);
+    await new Promise<void>((res) => {
+      this.button = { look: { icon: step.icon, label: step.button ?? step.strip, kind: 'quest' }, press: res, near: () => this.near(wall, 1.4) };
+    });
+    this.button = null;
+    this.guide = null;
+    // the drawing flies up into its frame on the wall
+    const p = this.d.player;
+    p.locked = true;
+    p.actor.yaw = Math.atan2(FRAME_SPOT.x - p.pos.x, FRAME_SPOT.z - p.pos.z);
+    void p.actor.playOnce('pickup');
+    const thing = this.carried;
+    this.setCarry(null);
+    const end = new THREE.Vector3(FRAME_SPOT.x - 0.04, FRAME_SPOT.y + 0.1, FRAME_SPOT.z);
+    if (thing) {
+      const from = p.pos.clone().setY(0.8);
+      this.d.scene.add(thing);
+      thing.rotation.set(0, -Math.PI / 2, 0);
+      await this.anim(0.55, (k) => thing.position.lerpVectors(from, end, k).setY(thing.position.y + Math.sin(Math.PI * k) * 0.35));
+      thing.removeFromParent();
+    }
+    this.showFrame(true);
+    this.d.fx.burst(end.clone().setY(end.y + 0.15), 0xfff2a8, 26);
+    audio.sparkle(0.12);
+    audio.ding(1.3);
+    p.locked = false;
+    this.done(def, index);
+    await this.talk(step.after ?? []);
+  }
+
+  /** The framed drawing on the art wall: there once the art quest has hung it (and for good after). */
+  private showFrame(pop = false) {
+    const a = save.quests.active;
+    const on = save.quests.done.includes('art') || (a?.id === 'art' && a.step >= 3) || pop;
+    if (!on || this.framed || !this.assetDone) return;
+    const g = new THREE.Group();
+    g.name = 'quest_framed_drawing';
+    const frame = makeProp(this.asset, 'frame_empty', true);
+    const pic = makeProp(this.asset, 'drawing', true);
+    pic.position.set(0, 0.05, 0.012);
+    g.add(frame, pic);
+    g.position.set(FRAME_SPOT.x, FRAME_SPOT.y, FRAME_SPOT.z);
+    g.rotation.y = -Math.PI / 2;   // facing into the playroom (-x)
+    g.scale.setScalar(pop ? 0.01 : 1.3);
+    this.d.scene.add(g);
+    this.framed = g;
+    if (pop) void this.anim(0.5, (k) => g.scale.setScalar(Math.max(0.01, 1.3 * (1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2)))));
+  }
+
+  /** Mom comes into the playroom, sees the drawing on the wall (and the clean wall). */
+  private async doMomArt(def: QuestDef, index: number) {
+    const f = this.d.family;
+    this.guide = null;
+    if (f?.actorOf('mom')) {
+      await Promise.race([f.walkTo('mom', MOM_ART.x, MOM_ART.z, 1.6, true), this.wait(10)]);
+      const mom = f.actorOf('mom');
+      if (mom) mom.yaw = Math.atan2(FRAME_SPOT.x - mom.object.position.x, FRAME_SPOT.z - mom.object.position.z);
+    }
+    if (!this.live) return;
+    this.done(def, index);
+    await this.talk(TEXT.art.mom.after);
+    void f?.playOnce('lilah', 'jump');
+    // back to her kitchen
+    if (f?.actorOf('mom')) void f.walkTo('mom', SPOTS.mom.x, SPOTS.mom.z, 1.4);
+  }
+
+  /** Lilah's marker in her hand (the art quest). */
+  private holdMarker(on: boolean) {
+    const hand = this.d.family?.actorOf('lilah')?.model.getObjectByName('socket_hand_R');
+    if (!on || !hand) { this.marker?.removeFromParent(); this.marker = null; return; }
+    if (this.marker?.parent === hand) return;
+    this.marker?.removeFromParent();
+    const m = makeProp(this.asset, 'marker');
+    m.scale.setScalar(1.4 / Math.max(0.3, hand.getWorldScale(new THREE.Vector3()).x));
+    hand.add(m);
+    this.marker = m;
+  }
+
+  /** Baxter's crayon stripes: rainbow bands along his body, `k` 0..1 (0: his own colours back). */
+  private setRainbow(k: number) {
+    this.rbUniform.value = k;
+    const model = this.d.baxter.actor.model;
+    if (k > 0 && !this.rainbowMats.length) {
+      const meshes: THREE.Mesh[] = [];
+      model.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !Array.isArray(m.material)) meshes.push(m); });
+      const size = (m: THREE.Mesh) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox!.getSize(new THREE.Vector3()); };
+      const big = Math.max(...meshes.map((m) => size(m).length()), 1e-6);
+      for (const m of meshes) {
+        const bb = m.geometry.boundingBox!;
+        if (size(m).length() < big * 0.35) continue;   // eyes, nose, collar tag: left alone
+        const z0 = bb.min.z, len = Math.max(1e-4, bb.max.z - bb.min.z);
+        const q = (m.material as THREE.Material).clone() as THREE.MeshStandardMaterial;
+        q.onBeforeCompile = (sh) => {
+          sh.uniforms.uRb = this.rbUniform;
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vRbZ;')
+            .replace('#include <begin_vertex>', `#include <begin_vertex>\nvRbZ = (position.z - (${z0.toFixed(5)})) / ${len.toFixed(5)};`);
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRbZ;\nuniform float uRb;')
+            .replace('#include <color_fragment>', '#include <color_fragment>\n{ float band = floor(vRbZ * 7.0) / 7.0; vec3 rb = 0.5 + 0.5 * cos(6.2832 * (band + vec3(0.0, 0.33, 0.67))); diffuseColor.rgb = mix(diffuseColor.rgb, rb, uRb * 0.75); }');
+        };
+        q.customProgramCacheKey = () => `quest-rainbow-${z0.toFixed(4)}-${len.toFixed(4)}`;
+        this.rainbowMats.push({ m, mat: m.material });
+        m.material = q;
+      }
+    } else if (k <= 0 && this.rainbowMats.length) {
+      for (const r of this.rainbowMats) { (r.m.material as THREE.Material).dispose(); r.m.material = r.mat; }
+      this.rainbowMats = [];
+    }
+  }
+
+  // ------------------------------------------------------------------ the surprise's bits
+  /** The balloons: pick one from the bunch, carry it to a marked spot (walk into it), three times. */
+  private async doBalloons(def: QuestDef, step: StepDef, index: number) {
+    const n = step.count ?? 3;
+    const tied = () => save.quests.active?.got.length ?? 0;
+    this.layBalloons();
+    this.count = `${tied()}/${n}`;
+    this.guide = () => {
+      if (this.carried?.name.startsWith('balloon')) {
+        const p = this.d.player.pos;
+        let best: number | null = null, bd = Infinity;
+        BALLOON_SPOTS.forEach(([x, z], i) => {
+          if (save.quests.active?.got.includes(`b${i}`)) return;
+          const dd = Math.hypot(x - p.x, z - p.z);
+          if (dd < bd) { bd = dd; best = i; }
+        });
+        if (best === null) return null;
+        const [x, z] = BALLOON_SPOTS[best];
+        return { at: new THREE.Vector3(x, 0.35, z), floor: this.d.world.nearestFree(x, z), name: `balloon_spot:${best}` };
+      }
+      const b = BALLOON_BUNCH;
+      return { at: new THREE.Vector3(b.x, 1.15, b.z), floor: this.d.world.nearestFree(b.x, b.z), name: 'balloons' };
+    };
+    await this.until(() => tied() >= n);
+    await this.wait(0.6);
+    this.done(def, index);
+  }
+
+  /** The balloon bunch, the tied balloons and the marks on the floor, as the save says. */
+  private layBalloons() {
+    const got = save.quests.active?.id === 'surprise' ? save.quests.active.got : [];
+    const all = (save.quests.active?.step ?? 0) >= 3;
+    if (!this.rings.length && !all) {
+      BALLOON_SPOTS.forEach(([x, z], i) => {
+        const p = this.d.world.nearestFree(x, z);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.4, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff6fa0, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false }));
+        ring.position.set(p.x, 0.012, p.z);
+        ring.renderOrder = 5;
+        ring.userData.noOcclude = true;
+        ring.name = `balloon_spot_${i}`;
+        this.d.scene.add(ring);
+        this.rings.push(ring);
+      });
+    }
+    this.rings.forEach((r, i) => (r.visible = !all && !got.includes(`b${i}`)));
+    // the ones tied up already (in the order they were tied: the first one is balloon_0)
+    const order = all ? [0, 1, 2].map((i) => `b${i}`) : got;
+    order.forEach((g, k) => {
+      const i = Number(g.slice(1));
+      if (this.balloons.some((b) => b.state === 'tied' && b.i === i)) return;
+      this.tieAt(i, k, false);
+    });
+    // the bunch: whatever is not tied (or held)
+    const left = all ? 0 : 3 - order.length - (this.carried?.name.startsWith('balloon') ? 1 : 0);
+    const bunch = this.balloons.filter((b) => b.state === 'bunch');
+    while (bunch.length > left) { const b = bunch.pop()!; b.o.removeFromParent(); this.balloons.splice(this.balloons.indexOf(b), 1); }
+    for (let k = bunch.length; k < left; k++) {
+      const o = this.prop(`balloon_${2 - k}`);
+      const base = new THREE.Vector3(BALLOON_BUNCH.x + (k - 1) * 0.12, 0.05, BALLOON_BUNCH.z + (k % 2) * 0.06);
+      o.position.copy(base);
+      o.rotation.z = (k - 1) * 0.25;
+      this.d.scene.add(o);
+      this.balloons.push({ i: 2 - k, o, state: 'bunch', base });
+    }
+  }
+
+  /** A balloon tied at spot i (k: which of the three, for its colour), floating at head height and bobbing. */
+  private tieAt(i: number, k: number, pop: boolean) {
+    const [x, z] = BALLOON_SPOTS[i];
+    const p = this.d.world.nearestFree(x, z);
+    const o = this.prop(`balloon_${k}`);
+    const base = new THREE.Vector3(p.x, 1.05, p.z);
+    o.position.copy(base);
+    this.d.scene.add(o);
+    this.balloons.push({ i, o, state: 'tied', base });
+    if (pop) {
+      this.d.fx.burst(base.clone().setY(1.6), 0xfff2a8, 18);
+      void this.anim(0.4, (q) => o.scale.setScalar(Math.max(0.01, 1 + 2.2 * Math.pow(q - 1, 3) + 1.2 * Math.pow(q - 1, 2))));
+    }
+  }
+
+  /** Per frame on the balloons step: take one from the bunch, tie it on a free spot. */
+  private updateBalloons() {
+    const a = save.quests.active;
+    const step = a?.id === 'surprise' ? questById('surprise')!.steps[a.step] : null;
+    for (const b of this.balloons) {
+      const bob = Math.sin(this.t * 1.6 + b.i * 1.3) * 0.04;
+      b.o.position.y = b.base.y + (b.state === 'tied' ? bob : 0);
+      if (b.state === 'tied') b.o.rotation.z = Math.sin(this.t * 1.1 + b.i) * 0.08;
+    }
+    for (const r of this.rings) (r.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.abs(Math.sin(this.t * 3)) * 0.4;
+    if (step?.custom !== 'balloons' || this.d.busy() || this.talking || !a) return;
+    const p = this.d.player.pos;
+    const holding = !!this.carried?.name.startsWith('balloon');
+    if (!holding) {
+      const bunch = this.balloons.filter((b) => b.state === 'bunch');
+      if (bunch.length && Math.hypot(p.x - BALLOON_BUNCH.x, p.z - BALLOON_BUNCH.z) < BALLOON_REACH + 0.25) {
+        const b = bunch[bunch.length - 1];
+        b.o.removeFromParent();
+        this.balloons.splice(this.balloons.indexOf(b), 1);
+        this.setCarry(`balloon_${a.got.length}`);
+        audio.squeak(1.6);
+        const [who, text] = TEXT.surprise.balloons.pick[0];
+        this.say(who, text, 1.8);
+      }
+      return;
+    }
+    for (const [i, [x, z]] of BALLOON_SPOTS.entries()) {
+      if (a.got.includes(`b${i}`)) continue;
+      const f = this.d.world.nearestFree(x, z);
+      if (Math.hypot(p.x - f.x, p.z - f.z) > BALLOON_REACH) continue;
+      const k = a.got.length;
+      this.setCarry(null);
+      quests.found(`b${i}`);
+      this.tieAt(i, k, true);
+      this.rings[i] && (this.rings[i].visible = false);
+      this.count = `${a.got.length}/3`;
+      audio.ding(1.5);
+      audio.pop(1.2, 0.15);
+      const [who, text] = TEXT.surprise.balloons.tie[0];
+      this.say(who, text, 1.8);
+      // Mom gets curious (twice in all, see distract)
+      if (!this.distracted.has('balloons') && a.got.length < 3) void this.later(1.2, () => this.distract());
+      break;
+    }
+  }
+
+  private later(s: number, f: () => void) {
+    return this.wait(s).then(() => { if (this.live) f(); });
+  }
+
+  /**
+   * "Quick! Distract Mom!": Mom stops gardening and walks toward the kitchen door. One big button: the first time a
+   * piano crash, the second time "Baxter, speak!"; pressed, she turns back with a funny line. Not pressed in time:
+   * she stops at the door, covers her eyes and says she sees nothing. Nothing can be failed.
+   */
+  private async distract() {
+    const f = this.d.family;
+    const mom = f?.actorOf('mom');
+    const a = save.quests.active;
+    const key = a?.id === 'surprise' ? questById('surprise')?.steps[a.step]?.id ?? '' : '';
+    if (!f || !mom || this.alarm || (key !== 'cake' && key !== 'balloons') || this.distracted.has(key)) return;
+    this.distracted.add(key);
+    const n = key === 'cake' ? 0 : 1;   // the piano crash while the cake bakes, Baxter for the balloons
+    const T = TEXT.surprise.distract;
+    this.alarm = { text: T.strip, icon: '🙈' };
+    this.say(T.coming[0][0], T.coming[0][1], 2.6);
+    audio.tone({ freq: 520, to: 700, dur: 0.18, vol: 0.08, type: 'triangle' });
+    let pressed = false;
+    const walk = f.walkTo('mom', MOM_DOOR.x, MOM_DOOR.z, 0.55, true);
+    await Promise.race([walk, new Promise<void>((res) => {
+      this.alarmBtn = { look: { icon: T.buttons[n].icon, label: T.buttons[n].label, kind: 'quest' }, press: () => { pressed = true; res(); } };
+    })]);
+    this.alarmBtn = null;
+    this.alarm = null;
+    if (!this.live) return;
+    this.log.push(`distract:${n}:${pressed ? 'pressed' : 'peek'}`);
+    if (pressed) {
+      if (n === 0) {
+        // a crash on the toy piano: every key at once, and a wobble
+        for (let i = 0; i < 7; i++) audio.note(i);
+        audio.noise({ dur: 0.4, vol: 0.08, type: 'bandpass', freq: 900, to: 300 });
+        const piano = this.d.house.getObjectByName('toy_piano');
+        if (piano) this.d.poke(piano);
+        this.d.fx.burst(new THREE.Vector3(2.85, 0.8, 3.1), 0xffd34d, 16);
+      } else {
+        audio.bark();
+        void this.later(0.35, () => audio.bark());
+        void this.later(0.7, () => audio.bark());
+        void this.d.baxter.actor.playOnce('jump');
+      }
+      void f.walkTo('mom', MOM_YARD.x, MOM_YARD.z, 0.9);
+      for (const [who, text] of T.fooled[n]) { this.say(who, text, 2.5); await this.wait(2.5); }
+    } else {
+      // at the door: she turns her back and covers her eyes
+      mom.yaw = Math.PI / 2;
+      void f.playOnce('mom', 'look_around');
+      const [who, text] = T.peek[0];
+      this.say(who, text, 2.8);
+      await this.wait(2.4);
+      void f.walkTo('mom', MOM_YARD.x, MOM_YARD.z, 0.9);
+    }
+  }
+
+  /** Lines for the tests (quest events that are not speech). */
+  private log: string[] = [];
+
   // ------------------------------------------------------------------ the jokes after a hand-over / a button
   private async custom(name: string, after: Line[]) {
     const f = this.d.family;
@@ -569,7 +947,7 @@ export class HomeQuests implements QuestScene {
         await this.talk(after.slice(0, 1));
         // Baxter trots up wearing the sixth sock like a hat
         const b = this.d.baxter;
-        this.hat = sock(SOCK_COLORS[5]);
+        this.hat = this.asset?.scene.getObjectByName('sock_2') ? makeProp(this.asset, 'sock_2') : sock(SOCK_COLORS[5]);
         const head = b.actor.model.getObjectByName('socket_head');
         if (head) {
           this.hat.scale.setScalar(1.3 / Math.max(0.3, head.getWorldScale(new THREE.Vector3()).x));
@@ -612,9 +990,75 @@ export class HomeQuests implements QuestScene {
         await this.talk(after);
         break;
       }
+      case 'party': await this.party(after); break;
       default:
         await this.talk(after);
     }
+  }
+
+  /** Mom comes in: a blink, and everyone pops up in the living room with party hats; confetti; Mom jumps for joy. */
+  private async party(after: Line[]) {
+    const d = this.d, f = d.family;
+    await this.talk(TEXT.surprise.party.call);
+    if (!this.live) return;
+    const p = d.player;
+    p.locked = true;
+    await this.anim(0.35, (k) => d.hud.setFade(k));
+    const ids: FamilyId[] = [];
+    if (f) {
+      f.stopWalk('mom');
+      f.questPose('mom', { ...PARTY_MOM });
+      for (const [id, at] of Object.entries(PARTY_SPOTS) as [FamilyId, { x: number; z: number }][]) {
+        const a = f.actorOf(id);
+        if (!a) continue;
+        f.stopWalk(id);
+        f.questPose(id, { x: at.x, z: at.z, yaw: Math.atan2(PARTY_MOM.x - at.x, PARTY_MOM.z - at.z), clip: 'idle' });
+        a.object.scale.setScalar(0.01);
+        ids.push(id);
+      }
+      for (const id of ['mom', ...ids] as FamilyId[]) this.hatOn(f.actorOf(id));
+    }
+    this.hatOn(p.actor);
+    const her = d.world.nearestFree(PARTY_HER.x, PARTY_HER.z);
+    p.place(her.x, her.z, Math.atan2(PARTY_MOM.x - her.x, PARTY_MOM.z - her.z));
+    d.baxter.place(her.x + 0.6, her.z + 0.2);
+    await this.wait(0.15);
+    await this.anim(0.35, (k) => d.hud.setFade(1 - k));
+    // everyone pops up, one after the other
+    for (const id of ids) {
+      const a = f!.actorOf(id)!;
+      audio.pop(1.0 + Math.random() * 0.5, 0.2);
+      audio.boing(0.5);
+      void this.anim(0.4, (k) => a.object.scale.setScalar(Math.max(0.01, 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2))));
+      d.fx.burst(a.object.position.clone().setY(1.2), 0xfff2a8, 14);
+      await this.wait(0.18);
+    }
+    await this.wait(0.3);
+    d.fx.confettiAt(new THREE.Vector3(PARTY_MOM.x, 1.6, PARTY_MOM.z - 0.6), 160);
+    audio.jingle();
+    p.locked = false;
+    await this.talk(after.slice(0, 1));
+    // Mom's happy jump
+    const mom = f?.actorOf('mom');
+    if (mom) {
+      await addPackClips(mom, ['jump']);
+      if (mom.has('jump')) void mom.playOnce('jump');
+      d.fx.confettiAt(mom.object.position.clone().setY(1.5), 90);
+      audio.whee();
+    }
+    await this.talk(after.slice(1));
+  }
+
+  /** A party hat on someone's head. */
+  private hatOn(a: Actor | null) {
+    const head = a?.model.getObjectByName('socket_head');
+    if (!head) return;
+    const h = this.prop('party_hat');
+    h.scale.setScalar(0.9 / Math.max(0.01, head.getWorldScale(new THREE.Vector3()).x));
+    h.position.set(0, 0.06 / Math.max(0.01, head.getWorldScale(new THREE.Vector3()).x), 0);
+    h.rotation.z = -0.15;
+    head.add(h);
+    this.hats.push(h);
   }
 
   // ------------------------------------------------------------------ the quest's world (made from the save, so a reload looks the same)
@@ -659,6 +1103,40 @@ export class HomeQuests implements QuestScene {
       }
       this.steam = step === 3;
     }
+    if (def.id === 'art') {
+      // Lilah proud by her scribbled wall with a marker; the scribbles until scrubbed; Baxter striped until his bath
+      f?.questPose('lilah', { ...LILAH_ART });
+      this.holdMarker(true);
+      if (step === 0 && !this.scribble) {
+        this.scribble = scribbleLayer();
+        this.d.scene.add(this.scribble.mesh);
+      } else if (step > 0 && this.scribble) {
+        this.scribble.mesh.removeFromParent();
+        this.scribble.dispose();
+        this.scribble = null;
+      }
+      if (step <= 1) this.rainbow = Math.max(this.rainbow, step === 1 && this.rainbow > 0 ? this.rainbow : 1);
+      if (step >= 3) this.showFrame();
+    }
+    if (def.id === 'surprise') {
+      // Mom out in the garden until the party; on the coffee table the present (from the shop), then the cake
+      if (step <= 3) f?.questPose('mom', { ...MOM_YARD });
+      const put = (name: string, at: [number, number, number]) => {
+        if (this.table.some((o) => o.name === name)) return;
+        const o = this.prop(name);
+        o.position.set(...at);
+        o.rotation.y = 0.3;
+        this.d.scene.add(o);
+        this.table.push(o);
+        for (const n of ['cookie_plate', 'cocoa_mug']) {
+          const h = this.d.house.getObjectByName(n);
+          if (h?.visible) { h.visible = false; this.hidden.push(h); }
+        }
+      };
+      if (step >= 1) put('present', COFFEE_TABLE.present);
+      if (step >= 2) put('cake', COFFEE_TABLE.cake);
+      if (step >= 2) this.layBalloons();
+    }
   }
 
   /** Take every quest thing out of the house (the quest is over, or the scene goes). */
@@ -680,6 +1158,26 @@ export class HomeQuests implements QuestScene {
     const f = this.d.family;
     f?.questPose('djadju', null);
     f?.questPose('dad', null);
+    // the art quest (the framed drawing stays: it is hers now)
+    if (this.scribble) { this.scribble.mesh.removeFromParent(); this.scribble.dispose(); this.scribble = null; }
+    this.rainbow = 0;
+    this.setRainbow(0);
+    this.holdMarker(false);
+    // the surprise
+    for (const b of this.balloons) b.o.removeFromParent();
+    this.balloons = [];
+    for (const r of this.rings) { r.removeFromParent(); r.geometry.dispose(); (r.material as THREE.Material).dispose(); }
+    this.rings = [];
+    for (const o of this.table) o.removeFromParent();
+    this.table = [];
+    for (const h of this.hidden) h.visible = true;
+    this.hidden = [];
+    for (const h of this.hats) h.removeFromParent();
+    this.hats = [];
+    this.alarm = null;
+    this.alarmBtn = null;
+    this.distracted.clear();
+    for (const id of ['mom', 'lilah', 'babcia'] as FamilyId[]) { f?.stopWalk(id); f?.questPose(id, null); }
   }
 
   private hideSocks() {
@@ -778,7 +1276,8 @@ export class HomeQuests implements QuestScene {
       const st = this.d.stations.get(ref.station);
       return st ? { at: st.focus.clone().setY(st.focus.y + 0.5), floor: { x: st.entry.pos[0], z: st.entry.pos[1] }, name: `station:${st.id}` } : null;
     }
-    // a spot: a house door by id, or any named thing of the house (house.json nodes: 'fridge', 'bathtub'...)
+    // a spot: the art wall (the art quest), a house door by id, or any named thing of the house (house.json nodes)
+    if (ref.spot === 'art_wall') return { at: new THREE.Vector3(FRAME_SPOT.x - 0.05, FRAME_SPOT.y + 0.62, FRAME_SPOT.z), floor: FRAME_SPOT.floor, name: 'spot:art_wall' };
     const door = this.d.data.doors?.find((x) => x.id === ref.spot);
     if (door) return { at: new THREE.Vector3(door.pos[0], 1.6, door.pos[1]), floor: w.nearestFree(door.pos[0], door.pos[1]), name: `spot:${ref.spot}` };
     const o = this.d.house.getObjectByName(ref.spot);
@@ -816,7 +1315,7 @@ export class HomeQuests implements QuestScene {
       return true;
     }
     const o = this.offering;
-    if (o && !o.walking && !this.d.busy()) {
+    if (o && !o.walking && !this.d.busy() && !this.arriving) {
       const b = this.ui.bangBox();
       const inBang = b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
       if (inBang || this.onPerson(o.def.giver, x, y)) {
@@ -912,6 +1411,7 @@ export class HomeQuests implements QuestScene {
     counts();
     if (r.keepsake && this.shelf.ok) await this.flyKeepsake(r.keepsake);
     this.clearWorld();
+    this.showFrame();
     if (!save.quests.active) propsNeeded(false, d.scene);
   }
 
@@ -960,6 +1460,23 @@ export class HomeQuests implements QuestScene {
     }
     // a loaded save: the quest's world (the active step's) as soon as it is known
     if (act && a && this.assetDone) this.setWorld(act, a.step);
+    // people a quest needs who are not in the house: they come over now (no waiting for the next day)
+    if (!this.arriving && d.family && !d.hud.titleOpen) {
+      const need = quests.castToday().filter((w): w is FamilyId => (w === 'djadju' || w === 'babcia') && !d.family!.members.some((m) => m.id === w));
+      if (need.length) void this.arrive(need);
+    }
+    // the art quest: Baxter's stripes come off in the bath (the water takes the colours)
+    if (act?.id === 'art' && a) {
+      const bathing = d.stations.run?.st.id === 'bath';
+      if (a.step <= 1) this.rainbow = bathing ? Math.max(0.15, this.rainbow - dt / 7) : this.rainbow > 0 ? this.rainbow : 1;
+      else this.rainbow = Math.max(0, this.rainbow - dt * 2);
+      if (this.scribble) this.scribble.mesh.visible = (d.stations.run?.st.id as string | undefined) !== 'scrub';
+      this.holdMarker(true);
+    } else if (this.rainbow > 0) this.rainbow = Math.max(0, this.rainbow - dt * 2);
+    if (this.rainbow > 0 || this.rainbowMats.length) this.setRainbow(this.rainbow);
+    // the surprise: Mom gets curious a few seconds into the cake step (and again when a balloon is up)
+    if (act?.id === 'surprise' && step?.id === 'cake' && !this.distracted.has('cake') && !this.alarm && !d.busy() && !this.talking && this.t - this.stepT > 3) void this.distract();
+    this.updateBalloons();
 
     this.updateCrumbs(dt);
     this.updateFx(dt);
@@ -1011,9 +1528,10 @@ export class HomeQuests implements QuestScene {
       this.snoreT -= dt;
       if (this.snoreT <= 0) {
         this.snoreT = 1.3;
+        // the Zzz themselves are big DOM letters beside the head (placeZzz); a small one drifts up from a little sleeper
         for (const f of this.sleepZ) {
           const h = f();
-          if (h) this.puff(this.zMat, h.clone().add(new THREE.Vector3(0.08, 0.05, 0)), new THREE.Vector3(0.3, 0.16, 0.12), this.snoring ? 0.3 : 0.16);
+          if (h && !this.snoring) this.puff(this.zMat, h.clone().add(new THREE.Vector3(0.08, 0.05, 0)), new THREE.Vector3(0.3, 0.16, 0.12), 0.16);
         }
         if (this.snoring) this.snore();
       }
@@ -1062,7 +1580,8 @@ export class HomeQuests implements QuestScene {
     const vol = Math.max(0.015, 0.09 * (1 - dist / 12));
     audio.noise({ dur: 0.7, vol, type: 'lowpass', freq: 420, to: 180 });
     audio.tone({ freq: 78, to: 62, dur: 0.7, vol: vol * 0.6, type: 'sawtooth', lp: 380 });
-    for (const n of ['plant_living', 'cookie_plate', 'xmas_tree', 'floor_lamp']) {
+    // the living room's ornaments shake a little on every snore
+    for (const n of ['plant_living', 'cookie_plate', 'xmas_tree', 'floor_lamp', 'bauble_1', 'bauble_2', 'bauble_3', 'bauble_4', 'stocking_1', 'stocking_2', 'stocking_3', 'stocking_4', 'wreath_living', 'candle_1', 'candle_2', 'photo_family']) {
       const o = this.d.house.getObjectByName(n);
       if (o && o.visible) this.d.poke(o);
     }
@@ -1077,11 +1596,12 @@ export class HomeQuests implements QuestScene {
     if (d.hud.titleOpen) { ui.hideAll(); return; }
     const busy = d.busy();
     // the strip (hidden while a station's close-up is on: the station's own label says the same in the top band)
-    ui.setStrip(busy || !this.stripText ? null : this.stripText.text, this.stripText?.icon ?? '', this.count);
+    const st = this.alarm ?? this.stripText;   // "Quick! Distract Mom!" while she is on her way
+    ui.setStrip(busy || !st ? null : st.text, st?.icon ?? '', this.alarm ? null : this.count);
     // the "!" over the giver
     const o = this.offering;
     let bang: { x: number; y: number } | null = null;
-    if (o && !busy && !o.walking && (!isFamily(o.def.giver) || d.family?.shownNow(o.def.giver))) {
+    if (o && !busy && !o.walking && !this.arriving && (!isFamily(o.def.giver) || d.family?.shownNow(o.def.giver))) {
       const h = this.headOf(o.def.giver);
       if (h) {
         const s = this.toScreen(h.setY(h.y + 0.12));
@@ -1094,7 +1614,10 @@ export class HomeQuests implements QuestScene {
     // a speech bubble over whoever talks
     if (this.quip) {
       this.quip.t -= _dt;
-      if (this.quip.t <= 0 && !this.talking) { this.quip = null; ui.hideSay(); }
+      // it goes by itself after a moment, or as soon as she walks on (about 1.5 m)
+      const q = this.quipFrom, p = d.player.pos;
+      const walked = !!q && Math.hypot(p.x - q.x, p.z - q.z) > 1.5;
+      if ((this.quip.t <= 0 || walked) && !this.talking) { this.quip = null; this.quipFrom = null; ui.hideSay(); }
     }
     const who = this.talking?.who ?? this.quip?.who ?? null;
     if (who) {
@@ -1105,6 +1628,52 @@ export class HomeQuests implements QuestScene {
     }
     // the way pointer: off the screen or round a corner, a big arrow shows which way
     ui.placePointer(this.guideOn() ? this.pointerFor() : null);
+    this.placeZzz(busy);
+  }
+
+  /** The big Zzz beside a sleeper's head (inside the play rect, under the strip), while someone sleeps on screen. */
+  private placeZzz(busy: boolean) {
+    const f = this.sleepZ.length ? this.sleepZ[0] : null;
+    const h = f && !busy && !this.ui.cardOpen ? f() : null;
+    const z = this.zzz;
+    if (!h) { z.hidden = true; return; }
+    const s = this.toScreen(h);
+    const st = this.d.stage, play = st.playRect();
+    const top = this.ui.stripBottom() + 6;
+    const w = 96, hh = 84;
+    if (s.behind || s.x < -40 || s.x > st.width + 40 || s.y < play.y - 160 || s.y > play.y + play.h) { z.hidden = true; return; }
+    // beside the head (to the right, or the left near the right edge), never above the strip or off the column
+    let x = s.x + 26;
+    if (x + w > st.width - 6) x = s.x - 26 - w;
+    x = Math.max(6, Math.min(st.width - 6 - w, x));
+    const y = Math.max(top, Math.min(play.y + play.h - hh - 4, s.y - hh * 0.75));
+    z.hidden = false;
+    z.classList.toggle('loud', this.snoring);
+    z.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  }
+
+  /** The grandparents come over now: the doorbell, they walk in from the front door, one line. */
+  private async arrive(ids: FamilyId[]) {
+    const d = this.d, f = d.family;
+    if (!f || this.arriving) return;
+    this.arriving = true;
+    try {
+      await this.until(() => !d.busy() && !this.ui.cardOpen);
+      if (!this.live) return;
+      // ding-dong
+      audio.tone({ freq: 784, to: 780, dur: 0.5, vol: 0.12, type: 'triangle' });
+      audio.tone({ freq: 622, to: 620, dur: 0.7, vol: 0.12, type: 'triangle', when: 0.45 });
+      this.log.push('doorbell');
+      const door = d.data.doors?.find((x) => x.id === 'front');
+      const at = door ? { x: door.pos[0], z: door.pos[1] - 0.55 } : { x: -2.8, z: 4.9 };
+      const walk = f.arrive(ids, at);
+      await Promise.race([this.until(() => ids.some((id) => f.shownNow(id))), this.wait(12)]);
+      if (!this.live) return;
+      this.say('arianna', UI.arrived, 3);
+      await Promise.race([walk, this.wait(14)]);
+    } finally {
+      this.arriving = false;
+    }
   }
 
   /** Where the way pointer goes: toward the next corner of the path (a door), at the screen edge if that is off screen. */
@@ -1198,6 +1767,18 @@ export class HomeQuests implements QuestScene {
       snoring: this.snoring,
       shelf: this.shelf.describe(cam, d.stage.width, d.stage.height),
       props: this.asset ? 'quest_props.glb' : 'stand-ins',
+      zzz: this.zzz.hidden ? null : (() => { const r = this.zzz.getBoundingClientRect(), c = d.stage.container.getBoundingClientRect(); return { x: r.left - c.left, y: r.top - c.top, w: r.width, h: r.height }; })(),
+      arriving: this.arriving,
+      alarm: this.alarm?.text ?? null,
+      events: this.log.slice(-20),
+      rainbow: Math.round(this.rainbow * 100) / 100,
+      scribble: this.scribble ? { clean: this.scribble.clean, visible: this.scribble.mesh.visible } : null,
+      framed: this.framed ? (() => { const w = this.framed.getWorldPosition(new THREE.Vector3()); return { x: w.x, y: w.y, z: w.z, box: this.box(this.framed, 'frame') }; })() : null,
+      marker: !!this.marker,
+      balloons: this.balloons.map((b) => ({ i: b.i, state: b.state, at: { x: b.base.x, y: b.o.position.y, z: b.base.z } })),
+      rings: this.rings.filter((r) => r.visible).map((r) => ({ name: r.name, x: r.position.x, z: r.position.z })),
+      table: this.table.map((o) => o.name),
+      hats: this.hats.length,
     };
   }
 
@@ -1226,6 +1807,9 @@ export class HomeQuests implements QuestScene {
       this.tummy = null;
     }
     this.zMat.dispose(); this.smellMat.dispose(); this.zTex.dispose(); this.smellTex.dispose();
+    this.zzz.remove();
+    this.d.stations.questOn.clear();
+    if (this.framed) { this.framed.removeFromParent(); this.framed = null; }
     this.shelf.group.removeFromParent();
     this.ui.dispose();
   }

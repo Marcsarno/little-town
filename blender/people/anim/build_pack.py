@@ -57,6 +57,26 @@ def export(arm, path):
         export_extras=False)
 
 
+def strike_info(g, c):
+    """Where a strike lands: the json's `strike` (the bone and the point on it, glTF axes, bone-local
+    at rest) and `reach` (that point at the `contact` event, on the reference child: her right,
+    forward, up from the point between her feet)."""
+    st = c["strike"]
+    b = st["bone"]
+    J = g.J
+    if st.get("point") is not None:
+        loc = Vector(st["point"])                      # Blender axes, bone-local at rest
+    else:
+        par = rig.PARENT[b]
+        loc = (J[b] - J[par]).normalized() * st["tip"]  # along the forearm (a fist) or the shin
+    out, root, _h, _b = clips.solve(g, c["fn"](g, c["events"]["contact"]))
+    Rw, pw = solve.fk(g, out, root)
+    p = pw[b] + Rw[b] @ loc
+    name = b.replace(".", "")
+    return {"strike": {"bone": name, "point": [round(loc.x, 4), round(loc.z, 4), round(-loc.y, 4)]},
+            "reach": [round(-p.x, 3), round(-p.y, 3), round(p.z, 3)]}
+
+
 def main():
     a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d
@@ -86,7 +106,7 @@ def main():
     for name, c in moves.CLIPS.items():
         e = table[name]
         entry = {"loop": c["loop"], "length": e["length"], "events": c.get("events", {})}
-        for k in ("ik", "lying", "root", "pair", "travel", "end_yaw", "props", "seat", "note", "plant", "touch", "mat"):
+        for k in ("ik", "lying", "root", "pair", "travel", "end_yaw", "props", "seat", "note", "plant", "touch", "mat", "pivot"):
             if c.get(k) is not None:
                 entry[k] = c[k]
         if c.get("lying"):
@@ -94,6 +114,8 @@ def main():
             nfr = int(round(e["length"] * clips.FPS))
             entry["rest"] = [round(min(1.0, max(0.0, float(c["fn"](g, min(c["secs"], i / clips.FPS)).get("ground", 0.0)))), 2)
                              for i in range(nfr + 1)]
+        if c.get("strike"):
+            entry.update(strike_info(g, c))
         sp = c.get("speed")
         if sp == "walk":
             sp = round(clips.gait_speed(g, clips.WALK), 3)

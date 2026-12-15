@@ -79,6 +79,10 @@ interface Member {
   lean: number;
   /** Bone rotations as the clip left them, to put back before the next frame (see leanBones). */
   leanSaved: { h: THREE.Quaternion; l: THREE.Quaternion; r: THREE.Quaternion } | null;
+  /** Walking somewhere for a quest (in from the front door), or standing where a walk ended: no routine, no hello. */
+  walk?: boolean;
+  /** Bumped by every walkTo, so an older walk stops when a new one starts. */
+  walkId?: number;
 }
 
 /** How a tall person's high-five lines up with Arianna's hand (solved once, from the clips themselves). */
@@ -202,8 +206,8 @@ export class Family {
   private v2 = new THREE.Vector3();
   /** A line to say a moment from now (after the hearts have risen). */
   private sayLater: { m: Member; text: string; t: number } | null = null;
-  /** True once the grandparents were asked for (visit day). */
-  readonly visiting: boolean;
+  /** True once the grandparents were asked for (visit day, or a quest called them over: arrive()). */
+  visiting: boolean;
   /** While true nobody says hello (a quest's speech bubble is up). */
   quiet = false;
   /** People a quest holds in a pose (no routine, no hello, no together-button), see questPose(). */
@@ -221,20 +225,111 @@ export class Family {
     this.visiting = visitDay(save.day) || !!d.visit;
     for (const id of FAMILY_IDS) {
       if ((id === 'djadju' || id === 'babcia') && !this.visiting) continue;
-      const home: Spot = id === 'lilah' ? SPOTS.lilah[0] : (SPOTS[id] as Spot);
-      this.members.push({
-        id, actor: null, home, appear: 0, shown: 1, state: 'base', want: 'idle', timer: 2 + Math.random() * 6, cooldown: 0, line: 0, g: 0, greeted: false,
-        y: 0, props: [], bubble: null, stop: 0, phase: 'do', nod: 2 + Math.random() * 2, can: false, glide: null, lean: 0, leanSaved: null, waist: null,
-      });
+      this.members.push(this.member(id));
     }
+  }
+
+  private member(id: FamilyId): Member {
+    const home: Spot = id === 'lilah' ? SPOTS.lilah[0] : (SPOTS[id] as Spot);
+    return {
+      id, actor: null, home, appear: 0, shown: 1, state: 'base', want: 'idle', timer: 2 + Math.random() * 6, cooldown: 0, line: 0, g: 0, greeted: false,
+      y: 0, props: [], bubble: null, stop: 0, phase: 'do', nod: 2 + Math.random() * 2, can: false, glide: null, lean: 0, leanSaved: null, waist: null,
+    };
+  }
+
+  /**
+   * Quests: people who are not in the house today come over now (the grandparents, mid-day). Each one is
+   * loaded, pops in just inside the front door (`door`) and walks to their own place. Resolves when they are
+   * there (or could not be loaded). Already here: nothing happens.
+   */
+  async arrive(ids: FamilyId[], door: { x: number; z: number }) {
+    const fresh: Member[] = [];
+    for (const id of ids) {
+      if (this.members.some((m) => m.id === id)) continue;
+      const m = this.member(id);
+      m.walk = true;
+      this.members.push(m);
+      fresh.push(m);
+    }
+    if (!fresh.length) return;
+    if (fresh.some((m) => m.id === 'djadju' || m.id === 'babcia')) this.visiting = true;
+    const her = this.d.player.actor;
+    await Promise.all(fresh.map(async (m, i) => {
+      try {
+        await this.load(m);
+      } catch (e) {
+        console.warn(`[art] family: ${m.id} could not be set up`, e);
+      }
+      const a = m.actor;
+      if (!a || this.disposed) { m.walk = false; return; }
+      const w = this.d.world;
+      const start = w.nearestFree(door.x + (i - (fresh.length - 1) / 2) * 0.55, door.z);
+      a.object.position.set(start.x, 0, start.z);
+      a.yaw = Math.PI;   // in from the south door, facing into the house
+      const goal = { x: m.home.x, z: m.home.z };
+      const route = w.clearLine(a.object.position, goal) ? [goal] : [...w.path(a.object.position, goal), goal];
+      for (const leg of route) {
+        if (this.disposed) return;
+        await a.moveTo(leg.x, leg.z, 1.15, w);
+      }
+      a.stop();
+      a.yaw = m.home.yaw;
+      m.walk = false;
+      this.setBase(m);
+    }));
+    if (!this.disposed) {
+      await addPackClips(her, HER_PACK);
+      for (const m of fresh) if (m.actor) m.can = this.canAct(m);
+    }
+  }
+
+  /**
+   * Quests: walk someone to (x, z) along the floor (no routine meanwhile); resolves when there (or when another
+   * walkTo or stopWalk takes over). `stay`: they stand there afterwards (no routine, no quest pose) until the next
+   * walkTo or stopWalk.
+   */
+  async walkTo(id: FamilyId, x: number, z: number, speed = 1.2, stay = false) {
+    const m = this.members.find((q) => q.id === id), a = m?.actor;
+    if (!m || !a) return;
+    const my = (m.walkId = (m.walkId ?? 0) + 1);
+    m.walk = true;
+    if (m.bubble) m.bubble.el.hidden = true;
+    const w = this.d.world, goal = w.nearestFree(x, z);
+    const route = w.clearLine(a.object.position, goal) ? [goal] : [...w.path(a.object.position, goal), goal];
+    for (const leg of route) {
+      if (this.disposed || m.walkId !== my) return;
+      await a.moveTo(leg.x, leg.z, speed, w);
+    }
+    if (m.walkId === my && !stay) m.walk = false;
+  }
+
+  /** Quests: end a walkTo (or a stay) now: back to their own day, or their quest pose. */
+  stopWalk(id: FamilyId) {
+    const m = this.members.find((q) => q.id === id);
+    if (!m?.actor || !m.walk) return;
+    m.walkId = (m.walkId ?? 0) + 1;
+    m.walk = false;
+    m.actor.stop();
+  }
+
+  /** Quests: is someone walking (or standing where a walk ended)? */
+  walking(id: FamilyId) {
+    return !!this.members.find((q) => q.id === id)?.walk;
+  }
+
+  /** Quests: someone's floor position (null: not loaded). */
+  posOf(id: FamilyId) {
+    const a = this.actorOf(id);
+    return a ? { x: a.object.position.x, z: a.object.position.z } : null;
   }
 
   // ------------------------------------------------------------------ loading (in the background)
   /** Load everyone, one at a time (so no frame is blocked for long); resolves when all are there or failed. */
   async start() {
     const her = this.d.player.actor;
-    for (const m of this.members) {
+    for (const m of this.members.slice()) {   // a copy: people who arrive meanwhile (arrive()) load themselves
       if (this.disposed) return;
+      if (m.actor) continue;
       try {
         await this.load(m);
       } catch (e) {
@@ -568,7 +663,8 @@ export class Family {
         if (m.shown < 1 && m.bubble) m.bubble.el.hidden = true;
       }
       const pose = this.posed.get(m.id);
-      if (pose && this.run?.m !== m) this.holdPose(m, pose, dt);
+      if (m.walk) { if (m.bubble && !m.bubble.el.hidden) m.bubble.el.hidden = true; }
+      else if (pose && this.run?.m !== m) this.holdPose(m, pose, dt);
       else if (this.run?.m !== m) this.everyday(m, dt, calm);
       this.stepActor(m, dt);
       if (pose?.asleep) this.droop(m);
@@ -623,6 +719,7 @@ export class Family {
   private targetY(m: Member) {
     const a = m.actor!;
     const pose = this.posed.get(m.id);
+    if (m.walk) return 0;
     if (pose && m.state !== 'act') return this.seatY(m, pose.clip, pose.seat);
     if (m.state === 'act') return m.y;
     const seatedClip = a.current === 'hand_up' || a.current === 'sit' || a.current === 'read_sit' ? a.current : m.want;

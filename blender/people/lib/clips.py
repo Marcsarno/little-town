@@ -128,16 +128,30 @@ def solve(g, P):
         lift = math.sin(math.radians(abs(fr[1]))) * (g.toe if fr[1] > 0 else g.heel)
         A = p_root + R_root @ (J["foot." + s] + ft + Vector((0, 0, lift)))
         R_foot = R_root @ E((fr[0], fr[1], 0))
-        d = A - H
-        dist = min(d.length, (l1 + l2) * 0.9995)
-        n = d.normalized()
-        a_ = (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist)
-        h = math.sqrt(max(0.0, l1 * l1 - a_ * a_))
-        pole = R_root @ E((fr[0], 0, 0)) @ Vector((0, -1, 0)) + R_root @ Vector((0, 0, 0.15))
-        pole = pole - n * pole.dot(n)
-        pole.normalize()
-        K = H + n * a_ + pole * h
-        A2 = H + n * dist
+        amin = P.get("ankle_min") if ft.z > 0 else None
+        for again in (1, 0):
+            d = A - H
+            dist = min(d.length, (l1 + l2) * 0.9995)
+            n = d.normalized()
+            a_ = (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist)
+            h = math.sqrt(max(0.0, l1 * l1 - a_ * a_))
+            pole = R_root @ E((fr[0], 0, 0)) @ Vector((0, -1, 0)) + R_root @ Vector((0, 0, 0.15))
+            pole = pole - n * pole.dot(n)
+            pole.normalize()
+            K = H + n * a_ + pole * h
+            A2 = H + n * dist
+            if not (amin and again):
+                break
+            # a foot in the air is never folded up against its shin further than an ankle goes: it
+            # hangs toes-down by what is missing (eased in as it leaves the floor), and the ankle is
+            # carried that much higher so the toe tip stays where it was
+            up, fwd = (K - A2).normalized(), R_foot @ Vector((0, -1, 0))
+            x = amin + 6 - math.degrees(math.acos(max(-1.0, min(1.0, up.dot(fwd)))))
+            if x <= 0:
+                break
+            more = (x * x / 24 if x < 12 else x - 6) * min(1.0, ft.z / (0.03 * L))
+            R_foot = R_root @ E((fr[0], fr[1] + more, 0))
+            A = A + R_root @ Vector((0, 0, g.toe * (math.sin(math.radians(max(0.0, fr[1] + more))) - math.sin(math.radians(max(0.0, fr[1]))))))
         l_th = _arc(t0, Rw["hips"].inverted() @ (K - H))
         R_th = Rw["hips"] @ l_th
         l_sh = _arc(s0, R_th.inverted() @ (A2 - K))
@@ -163,7 +177,7 @@ def lerp(a, b, k):
 def blend(pa, pb, k):
     """Mix two pose tables (missing keys count as rest)."""
     zero = {"root": (0, 0, 0), "root_abs": (0, 0, 0), "root_rot": (0, 0, 0), "drop": 0.0, "hip": (0, 0, 0),
-            "blink": 0.0, "ftR": (0, 0, 0), "ftL": (0, 0, 0), "frR": (0, 0), "frL": (0, 0),
+            "blink": 0.0, "ankle_min": 0.0, "ftR": (0, 0, 0), "ftL": (0, 0, 0), "frR": (0, 0), "frL": (0, 0),
             "handR": (0, 0), "handL": (0, 0)}
     out = {}
     for key in set(pa) | set(pb):
@@ -238,19 +252,23 @@ def idle(g, t):
 #           comes up high; a walk in long stiff shoes keeps the foot level and low)
 # (cycle lengths are whole frames at 30 a second, so the loops close exactly)
 L_REF = 0.319
+#   drag    how much of that speed the foot still has as it leaves the floor
 #   toe_ref a swinging foot with its toes down is carried higher by the length of the shoe (the ankle
 #           goes round the toe tip, as on the floor): in the air that is counted as if the shoe were
 #           toe_ref leg lengths long, so every body swings its foot the same way whatever its shoes
-WALK = dict(T=16 / 30, stance=0.4, S=0.4 * (16 / 30) * 1.0 / (2 * L_REF), lift=0.105, strike=-6.0, off=4.0, rise=0.7, whip=0.75, bias=0.3, kick=6.0, hold=0.25, toe_ref=0.42)
-RUN = dict(T=12 / 30, stance=0.28, S=0.28 * (12 / 30) * 2.4 / (2 * L_REF), lift=0.34, strike=-4.0, off=24.0, rise=0.4, whip=0.25, bias=0.3, kick=30.0, hold=0.6, toe_ref=0.19 / L_REF)
+#           (toe_frac: as that share of its own shoe, so the toe tip still clears the floor)
+WALK = dict(T=16 / 30, stance=0.4, S=0.4 * (16 / 30) * 1.0 / (2 * L_REF), lift=0.105, strike=-6.0, off=4.0, rise=0.7, whip=0.75, bias=0.3, kick=6.0, hold=0.25, toe_frac=0.7, drag=0.25)
+RUN = dict(T=12 / 30, stance=0.28, S=0.28 * (12 / 30) * 2.4 / (2 * L_REF), lift=0.34, strike=-4.0, off=24.0, rise=0.4, whip=0.25, bias=0.3, kick=30.0, hold=0.6, toe_ref=0.19 / L_REF, drag=0.25)
 
 
 def _stride(g, C):
     """Half the travel of a planted foot, in L, for this leg length."""
-    return C["S"] * min(1.0, max(0.62, math.sqrt(L_REF / g.L)))
+    # (a shin shorter than the thigh folds the knee further for the same step: such legs step shorter)
+    shin = (g.J["shin.R"] - g.J["foot.R"]).length / (g.J["thigh.R"] - g.J["shin.R"]).length
+    return C["S"] * min(1.0, max(0.62, math.sqrt(L_REF / g.L))) * min(1.0, math.sqrt(shin))
 
 
-def _foot(phase, st, S, lift, strike=-18.0, off=32.0, rise=0.6, whip=0.0, bias=0.0, kick=0.0, hold=0.6):
+def _foot(phase, st, S, lift, strike=-18.0, off=32.0, rise=0.6, whip=0.0, bias=0.0, kick=0.0, hold=0.6, clear=0.07, drag=0.25):
     """Ankle (forward, up) offset and toe angle at a phase of the cycle (0 = heel strike)."""
     if phase < st:
         # planted: the floor carries it back at a steady speed; heel first, flat, then up on the toes
@@ -264,11 +282,11 @@ def _foot(phase, st, S, lift, strike=-18.0, off=32.0, rise=0.6, whip=0.0, bias=0
         # quarter of that as it leaves), so the shoe does not skid and the knee does not snap.
         u = (phase - st) / (1 - st)
         m = -whip * 2 * S * (1 - st) / st
-        f = (2 * u ** 3 - 3 * u * u + 1) * -S + (u ** 3 - 2 * u * u + u) * m * 0.25 + (-2 * u ** 3 + 3 * u * u) * S + (u ** 3 - u * u) * m + bias * S
+        f = (2 * u ** 3 - 3 * u * u + 1) * -S + (u ** 3 - 2 * u * u + u) * m * drag + (-2 * u ** 3 + 3 * u * u) * S + (u ** 3 - u * u) * m + bias * S
         z = lift * math.sin(math.pi * u ** 0.85) ** 1.15
         if u > 0.6:
             # it stays clear of the floor until the last moment and comes down smartly (no skid on the way in)
-            z = max(z, 0.07 * (1 - ((u - 0.6) / 0.4) ** 4))
+            z = max(z, clear * (1 - ((u - 0.6) / 0.4) ** 4))
         # (the foot hangs from the ankle as the heel comes up behind: toes down, `kick` more degrees)
         toe = off * (1 - ease(u / hold)) + kick * math.sin(math.pi * min(1.0, u / 0.6)) + strike * ease((u - 0.72) / 0.28)
     return f, z, toe
@@ -277,28 +295,37 @@ def _foot(phase, st, S, lift, strike=-18.0, off=32.0, rise=0.6, whip=0.0, bias=0
 def _gait(g, t, C, lean, pump, bounce, base_drop, flight):
     T, st = C["T"], C["stance"]
     S = _stride(g, C)
-    # short legs lift their feet a little higher for their size, long legs a little lower (as the stride)
-    lift = C["lift"] * min(1.5, max(0.7, math.sqrt(L_REF / g.L)))
+    # long legs lift their feet a little lower for their size (as the stride); a toddler's walk a
+    # little higher, or the low step of very short legs reads as a shuffle
+    k_leg = L_REF / g.L
+    lift = C["lift"] * (max(0.7, math.sqrt(k_leg)) if k_leg < 1 else 1.0 + (0.45 * ease((k_leg - 1.4) / 0.7) if not flight else 0.0))
+    clear = 0.07 * lift / C["lift"]
     ph = (t / T) % 1.0
-    fR, zR, tR = _foot(ph, st, S, lift, C["strike"], C["off"], C["rise"], C["whip"], C["bias"], C["kick"], C["hold"])
-    fL, zL, tL = _foot((ph + 0.5) % 1.0, st, S, lift, C["strike"], C["off"], C["rise"], C["whip"], C["bias"], C["kick"], C["hold"])
+    fR, zR, tR = _foot(ph, st, S, lift, C["strike"], C["off"], C["rise"], C["whip"], C["bias"], C["kick"], C["hold"], clear, C["drag"])
+    fL, zL, tL = _foot((ph + 0.5) % 1.0, st, S, lift, C["strike"], C["off"], C["rise"], C["whip"], C["bias"], C["kick"], C["hold"], clear, C["drag"])
     # the shoe rolls over its heel and then its toe without sliding: the ankle goes round that point
     ankle = g.J["foot.R"].z
 
-    def roll(toe):
+    def roll(toe, p=0.0):
         a = math.radians(abs(toe))
         d = ((g.toe if toe > 0 else g.heel) * (1 - math.cos(a)) + ankle * math.sin(a)) / g.L
+        if p >= st and toe > 0:
+            # in the air the swing does not depend on this body's shoes: as the reference child's
+            d += airk(p) * ((0.19 * (1 - math.cos(a)) + 0.085 * math.sin(a)) / L_REF - d)
         return d if toe > 0 else -d
-    fR += roll(tR)
-    fL += roll(tL)
+
+    def airk(p):
+        u = (p - st) / (1 - st)
+        return ease(u / 0.2) * (1 - ease((u - 0.8) / 0.2))
 
     def air(p, z, toe):
-        # in the air the toes-down rise of the ankle does not depend on this body's shoe length
+        # nor does the toes-down rise of the ankle depend on this body's shoe length
         if p < st or toe <= 0:
             return z
-        u = (p - st) / (1 - st)
-        k = ease(u / 0.2) * (1 - ease((u - 0.8) / 0.2))
-        return z - k * math.sin(math.radians(toe)) * (g.toe / g.L - C.get("toe_ref", 0.0))
+        ref = C["toe_frac"] * g.toe / g.L if "toe_frac" in C else C.get("toe_ref", 0.0)
+        return z - airk(p) * math.sin(math.radians(toe)) * (g.toe / g.L - ref)
+    fR += roll(tR, ph)
+    fL += roll(tL, (ph + 0.5) % 1.0)
     zR = air(ph, zR, tR)
     zL = air((ph + 0.5) % 1.0, zL, tL)
     w = 2 * math.pi * ph
@@ -310,7 +337,7 @@ def _gait(g, t, C, lean, pump, bounce, base_drop, flight):
     leg = (g.J["thigh.R"] - g.J["shin.R"]).length + (g.J["shin.R"] - g.J["foot.R"]).length
     # (a swinging foot only counts as it comes in to land: the leg still on the floor is not made to
     # crouch for it)
-    f0, z0, t0 = _foot(0.0, st, S, lift, C["strike"], C["off"], C["rise"], C["whip"], C["bias"], C["kick"], C["hold"])
+    f0, z0, t0 = _foot(0.0, st, S, lift, C["strike"], C["off"], C["rise"], C["whip"], C["bias"], C["kick"], C["hold"], clear, C["drag"])
     land = (f0 + roll(t0), z0, t0)
     for f, z, toe, p in ((fR, zR, tR, ph), (fL, zL, tL, (ph + 0.5) % 1.0)):
         if p >= st:
@@ -347,7 +374,7 @@ def _gait(g, t, C, lean, pump, bounce, base_drop, flight):
              chest=(counter * late + yaw * 0.5 * lead, lean * 0.25 + 1.5 * bob, -1.0 * over),
              neck=(-counter * 0.6 * late, -lean * 0.3, 0),
              head=(-counter * 0.4 * late, -lean * 0.4 - 2.0 * bob, 2.5 * math.sin(w - mid + math.pi / 2 - 0.6)),
-             ftR=(-0.03, fR, zR), ftL=(0.03, fL, zL), frR=(5, tR), frL=(-5, tL),
+             ftR=(-0.03, fR, zR), ftL=(0.03, fL, zL), frR=(5, tR), frL=(-5, tL), ankle_min=55.0,
              armR=uaR, armL=uaL, handR=(10 + 6 * later, 0), handL=(10 - 6 * later, 0))
 
 

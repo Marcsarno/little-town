@@ -40,6 +40,7 @@ export const placeIds = () => Object.keys(mods).map((p) => p.split('/')[1]).sort
 export const PLACE_TITLES: Readonly<Record<string, string>> = {
   dojo: 'Jiu-Jitsu Gym',
   school: 'School',
+  shoe_store: 'Shoe Store',
   squishy_shop: 'Squishy Shop',
   tennis: 'Tennis Club',
   town: 'Town',
