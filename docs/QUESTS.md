@@ -163,3 +163,34 @@ use the clips we have (`talk`, `nod`, `clap`, `cheer`, `wave`, `look_around`, `j
   at once (doorbell, they walk in from the front door, one line).
 - The strip hides during a station close-up; the station's own label carries the quest words.
 - Code notes for builders: `docs/QUESTS_CODE.md`.
+
+## Baxter the guide (the father, Dec 15: "have Baxter sort of guide you from quest to quest. So you never feel lost")
+
+The rule the player learns once, in the tutorial: **when you don't know what to do, follow Baxter.**
+Baxter is the quest compass. There is never a moment with a quest step open and nothing showing the way.
+
+1. **He leads.** While a quest step has a target (or a quest is waiting to be offered), Baxter trots ahead along
+   the walkable path toward it, about 2 m in front of her. He stops, looks back and wags until she follows. If she
+   stands still or walks the wrong way for a few seconds he runs back, circles her once with a "Woof!" and sets off
+   again. At the target he sits beside it and points with his nose; the target has the gold shimmer.
+2. **Paw prints.** Where he has run he leaves a short trail of soft glowing paw prints on the floor from her to the
+   target. They fade behind her as she walks them. This is the "you are on the right track" signal and it is what
+   she follows when he is out of sight round a corner.
+3. **Warmer, warmer.** His tail wags faster the closer she is. Within a couple of steps he does a happy hop.
+4. **Sniffing out the next one.** When a quest is finished and the reward card is closed, Baxter sniffs the floor
+   ("sniff sniff"), then his ears pop up with a "!" and he leads her to whoever has the next quest. When nothing is
+   left for today he flops into his bed with a "Zzz": that means free play.
+5. **Call him.** Tapping the yellow quest strip at the top is a whistle: Baxter runs to her from wherever he is and
+   starts leading again. No new button.
+6. **When the way goes outside.** If the next step is in town, he runs to the front door and sits there with a
+   little picture of the place over his head (shoe, tennis ball, school). In the car he rides in the passenger seat,
+   ears flapping, and his head turns toward the place; the edge-of-screen pointer becomes a small Baxter face with
+   an arrow, so even on the road the rule is "follow Baxter".
+7. **Where he cannot come** (school, the jiu-jitsu gym, the shops): he waits outside by the car. Inside, the same
+   small Baxter-face pointer at the screen edge shows the way to the step's target, with the shimmer on the target.
+8. **Quest moments win.** Where a quest uses Baxter himself (he is guilty and hiding in the Shoe Situation, he has
+   the belt in Stinky Gi Day, he snores in the snore quest), that acting comes first; the paw prints and the
+   Baxter-face pointer carry the guiding until he is free again. A sheepish Baxter leading her to the bin with his
+   tail down is welcome.
+9. Never nagging: no sound more than once every several seconds, no blocking, she can ignore him and play; he just
+   keeps offering.
