@@ -119,6 +119,12 @@ export class RoomViews {
     return best;
   }
 
+  /** Every spot she is near, with how deep in its range (0 at it, 1 at its radius, up to `keep`). */
+  inReach(p: THREE.Vector3, keep = 1.3): { spot: Spot; depth: number }[] {
+    if (this.busy) return [];
+    return this.spots.map((spot) => ({ spot, depth: Math.hypot(p.x - spot.pos[0], p.z - spot.pos[1]) / spot.radius })).filter((x) => x.depth <= keep);
+  }
+
   look(s: Spot): ActionLook {
     return { icon: s.icon, label: s.label, kind: 'station' };
   }

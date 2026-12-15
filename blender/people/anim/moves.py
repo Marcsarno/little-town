@@ -1191,6 +1191,185 @@ def tag_run(g, t):
     return p
 
 
+# ================================================================== at the bathroom sink
+# She stands on the step stool at the pedestal sink. The toothbrush is in the right hand's socket
+# (socket_hand_R: the middle of the mitten, 6.6 cm past the wrist). Her arm is 22 cm from shoulder to
+# wrist and her mouth is 28 cm from her shoulder, so the hand cannot be AT the mouth: it is beside it,
+# in front of the right cheek, and the brush bridges the last BRUSH_REACH metres. The brushing
+# shoulder comes forward (the trunk turns a little to her left, the head stays on the mirror).
+MOUTH = (0.0, 0.176, 0.076)       # her mouth from the head joint, in the head's frame (her right, forward, up)
+NOSE = (0.0, 0.196, 0.125)        # the tip of her nose, the same way
+SOCKET = 0.0657                   # wrist to the middle of the hand (where the socket is)
+BRUSH_REACH = 0.150               # the middle of the hand to the bristles on her teeth
+BRUSH_HAND = (0.146, 0.035, -0.004)  # where the hand is from the mouth (head frame): beside it, a little in front and below
+BRUSH_T = 1.6
+STROKE_T = 8 / 30                 # one scrub there and back: 8 frames
+
+
+def _fk(g, p):
+    out, root, _h, _b = S.solve(g, p)
+    return S.fk(g, out, root)
+
+
+def head_point(g, p, pt):
+    """Floor-frame place (her right, forward, up) of a point given in the head's frame, for pose p."""
+    Rw, pw = _fk(g, p)
+    v = pw["head"] + Rw["head"] @ Vector((-pt[0], -pt[1], pt[2]))
+    return (-v.x, -v.y, v.z)
+
+
+def wrist_for(g, p, s, T, el=(1.0, -0.35, -0.4)):
+    """The wrist place (floor frame) that puts the middle of hand s (its socket) at T with a straight
+    wrist, the elbow pointing `el` (as the solver's elR / elL). p: the pose without that arm's wrist."""
+    Rw, pw = _fk(g, p)
+    J = g.J
+    l1 = (J["forearm." + s] - J["upper_arm." + s]).length
+    l2 = (J["hand." + s] - J["forearm." + s]).length
+    sign = 1 if s == "R" else -1
+    pole = Rw["chest"] @ Vector((-el[0] * sign, -el[1], el[2]))
+    E, Tt = S._two_bone(pw["upper_arm." + s], Vector((-T[0], -T[1], T[2])), l1, l2 + SOCKET, pole)
+    W = E + (Tt - E).normalized() * l2
+    return (-W.x, -W.y, W.z)
+
+
+def _vadd(a, b, k=1.0):
+    return tuple(x + k * y for x, y in zip(a, b))
+
+
+def _unit(a):
+    n = math.sqrt(sum(x * x for x in a)) or 1.0
+    return tuple(x / n for x in a)
+
+
+def _hip_hand(g, p, s="L"):
+    """The hand of side s resting on her hip, elbow out and a little back."""
+    sign = 1 if s == "R" else -1
+    Rw, pw = _fk(g, p)
+    h = pw["hips"] + Rw["hips"] @ Vector((-sign * 0.203, -0.012, 0.035))
+    p["w%sw" % s] = wrist_for(g, p, s, (-h.x, -h.y, h.z), (1.0, -0.9, 0.1))
+    p["el" + s] = (1.0, -0.9, 0.1)
+    return p
+
+
+def _brush_body(g, t):
+    w = 2 * math.pi * t / BRUSH_T
+    s1, s2 = math.sin(w), math.sin(2 * w)
+    p = stand(g, 0.11)
+    # a little bounce in the knees with the scrubbing, the weight a touch on the left foot; the trunk
+    # turned to her left so the brushing shoulder is forward; the head on the mirror, tipping side to side
+    p.update(drop=0.022 + 0.007 * s2, hip=(-0.02 + 0.012 * s1, 0.0, 0), hips=(-5, 2, 1.2 * s1), spine=(-6, 2, -1.0 * s1),
+             chest=(-11, 0, -1.0 * s1), neck=(10, 0, 2.5 * s1), head=(11, 1, 5.5 * s1 + 1.0 * s2), handR=(0, 0), handL=(0, 0))
+    return p
+
+
+def _brush_hand(g, p, stroke=0.0, spot=0.0):
+    """Puts the right hand beside the mouth of pose p; `stroke` metres along the brush (+ = further
+    into the mouth), `spot` metres the scrubbed place is to her right of the middle of the mouth."""
+    m = head_point(g, p, _vadd(MOUTH, (spot, 0, 0)))
+    h0 = head_point(g, p, _vadd(MOUTH, BRUSH_HAND))
+    a = _unit(_vadd(m, h0, -1.0))                       # along the brush, hand to mouth
+    T = _vadd(_vadd(m, a, -BRUSH_REACH), a, stroke)
+    p["elR"] = (1.0, 0.1, 0.45)
+    p["wRw"] = wrist_for(g, p, "R", T, p["elR"])
+    return p
+
+
+def brush_teeth(g, t):
+    """Brushing her teeth (loop): the right hand holds the brush beside her mouth, elbow out, and
+    scrubs in short quick strokes along the brush; the head tips from side to side, the knees bounce
+    a little, the left hand is on her hip."""
+    w = 2 * math.pi * t / BRUSH_T
+    p = _hip_hand(g, _brush_body(g, t))
+    k = 2 * math.pi * t / STROKE_T
+    amp = 0.013 + 0.003 * math.cos(w)
+    _brush_hand(g, p, amp * math.sin(k), 0.010 * math.cos(w))
+    return with_blink(p, t, (0.9,))
+
+
+def _free_arms(g, p):
+    """A pose taken from world wrist places, ready to blend into poses given by arm angles (pwR / pwL)."""
+    p.update(pwR=1.0, pwL=1.0)
+    a = hang(g)
+    p.setdefault("armR", a)
+    p.setdefault("armL", a)
+    return p
+
+
+def brush_teeth_done(g, t):
+    """The finish: the brush comes out, she holds it up beside her like a little trophy, lifts her chin
+    to the mirror with a happy squint and a bounce (the big clean smile), then stands easy."""
+    a = hang(g)
+    b0 = _free_arms(g, brush_teeth(g, 0.0))
+    hold = dict(wRw=b0["wRw"], wLw=b0["wLw"], elR=b0["elR"], elL=b0["elL"], pwR=0.0, pwL=0.0)
+    st = over(stand(g, 0.11), **hold)
+    out = over(st, drop=0.03, hips=(-3, 2, 0), spine=(-3, 0, 0), chest=(-5, -3, 0), neck=(5, -2, 0), head=(6, -5, -4),
+               armR=(38, 52, 46, 104), handR=(10, 0), armL=(a[0] + 14, -6, a[2] + 16, 6))
+    grin = over(st, root=(0, 0, 0.0), drop=-0.012, hips=(2, -2, 0), spine=(2, -4, 0), chest=(3, -6, 0), neck=(-3, -5, 0), head=(-5, -9, 7),
+                armR=(52, 46, 62, 108), handR=(20, 0), armL=(a[0] + 20, -10, a[2] + 22, 0), blink=0.75)
+    grin.update(feet(g, 0.11, toesR=16, toesL=16))
+    bob = over(grin, drop=0.02, head=(-3, -7, 5), armR=(48, 46, 58, 104), blink=0.75)
+    bob.update(feet(g, 0.11))
+    grin2 = over(grin, drop=-0.006, head=(-6, -10, 8), blink=0.6)
+    grin2.update(feet(g, 0.11, toesR=10, toesL=10))
+    keys = [(0.0, b0), (0.28, out), (0.5, grin), (0.66, bob), (0.82, grin2), (0.95, grin2, "hold"), (1.4, st)]
+    return curve(keys, t)
+
+
+WASH_T = 2.0
+RUB_T = 0.4
+WASH_AT = (0.0, 0.275, 0.675)     # where her hands meet: metres in front of the point between her feet, and up
+
+
+def _wash_pose(g, t):
+    w = 2 * math.pi * t / WASH_T
+    r = 2 * math.pi * t / RUB_T
+    s1, s2 = math.sin(w), math.sin(2 * w)
+    sr, cr = math.sin(r), math.cos(r)
+    p = stand(g, 0.105)
+    # a small lean in from the hips (the seat goes back a little so she stays over her feet), eyes on
+    # her hands; the shoulders work with the rubbing. Her head is a third of her: it stays up over the
+    # shoulders, or her chin would be in her hands.
+    # (the shoulder of the hand that slides forward goes forward with it)
+    p.update(drop=0.025 + 0.006 * s2, hip=(0.012 * s1, -0.05, 0), hips=(-1.0 * sr, 9, 0), spine=(-2.0 * sr, 4, 1.2 * s1),
+             chest=(-5.0 * sr, 2, 1.0 * s1), neck=(4 * sr, -3, 0), head=(4 * sr + 3 * math.sin(w + 0.6), -5 + 1.5 * s2, 3.5 * s1))
+    # the hands press together and go round each other: one slides forward and over as the other
+    # comes back under it
+    c = (WASH_AT[0] + 0.010 * s1, WASH_AT[1] + 0.004 * s2, WASH_AT[2] + 0.005 * math.sin(2 * w + 1.0))
+    orb = (0.0, 0.026 * sr, 0.021 * cr)
+    el = (1.0, -0.25, -0.55)
+    for s, sign in (("R", 1), ("L", -1)):
+        T = (c[0] + sign * 0.046, c[1] + sign * orb[1], c[2] + sign * orb[2])
+        p["el" + s] = el
+        p["w%sw" % s] = wrist_for(g, p, s, T, el)
+    p.update(handR=(0, 28 * sr), handL=(0, 28 * sr))
+    return p
+
+
+def wash_hands(g, t):
+    """Washing her hands (loop): both hands out over the basin, rubbing and turning over each other,
+    a small lean in, eyes on the hands."""
+    return with_blink(_wash_pose(g, t), t, (1.3,))
+
+
+def wash_hands_done(g, t):
+    """The finish: the hands come apart and up, two quick flicks shake the water off into the basin,
+    and she stands up straight."""
+    a = hang(g)
+    w0 = _free_arms(g, _wash_pose(g, 0.0))
+    hold = dict(wRw=w0["wRw"], wLw=w0["wLw"], elR=w0["elR"], elL=w0["elL"], pwR=0.0, pwL=0.0, handR=(0, 0), handL=(0, 0))
+    st = over(stand(g, 0.105), **hold)
+    lean = dict(drop=0.03, hip=(0, -0.05, 0), hips=(0, 8, 0), spine=(0, 4, 0), chest=(0, 2, 0), neck=(0, -2, 0), head=(0, -2, 0))
+    up = over(st, armR=(36, 58, 44, 112), armL=(36, 58, 44, 112), handR=(35, 0), handL=(35, 0), **lean)
+    up["drop"] = 0.015
+    dn = over(st, armR=(30, 62, 30, 44), armL=(30, 62, 30, 44), handR=(-45, 0), handL=(-45, 0), **lean)
+    dn["drop"] = 0.045
+    up2 = over(up, armR=(34, 56, 40, 100), armL=(34, 56, 40, 100), handR=(25, 0), handL=(25, 0), head=(0, 4, 0))
+    dn2 = over(dn, armR=(30, 58, 30, 50), armL=(30, 58, 30, 50), head=(0, 6, 0))
+    rest = over(st, drop=0.01, armR=(a[0] + 8, 20, a[2] + 8, 40), armL=(a[0] + 8, 20, a[2] + 8, 40))
+    keys = [(0.0, w0), (0.2, up), (0.33, dn), (0.47, up2), (0.6, dn2), (0.78, rest), (1.2, st)]
+    return with_blink(curve(keys, t), t, (0.9,))
+
+
 # ================================================================== the table
 
 def _c(secs, fn, loop, **kw):
@@ -1258,6 +1437,17 @@ CLIPS = {
     "sweep_mop": _c(1.6, sweep_mop, True, ik=BOTH, props={"R": "mop"}),
     "carry": _c(C.WALK["T"], carry, True, ik=BOTH, props={"R": "box"}, speed="walk"),
     "kneel_pet": _c(2.4, kneel_pet, True, ik=ROOT, mat=True, note="a dog lying or sitting about 0.4 m in front"),
+    # at the bathroom sink (she stands on the step stool; see docs/CLIPS_HANDOFF.md for where to stand her)
+    "brush_teeth": _c(BRUSH_T, brush_teeth, True, ik={"R": "chest"}, chin=False, props={"R": "toothbrush"},
+                      hold={"side": "R", "to": MOUTH, "reach": BRUSH_REACH, "at": 0.4},
+                      note="toothbrush in socket_hand_R, see `hold`: its handle-to-bristles axis and the way the bristles face, in the "
+                           "socket's own axes; the bristles are `reach` metres along the axis from the socket (Arianna)"),
+    "brush_teeth_done": _c(1.4, brush_teeth_done, False, ik={"R": "chest"}, chin=False, events={"smile": 0.5}, props={"R": "toothbrush"},
+                           note="the finish of brush_teeth: brush out and held up, chin up to the mirror, happy squint at `smile`"),
+    "wash_hands": _c(WASH_T, wash_hands, True, ik=BOTH, hands=WASH_AT,
+                     note="`hands`: where her hands meet (her right, forward, up from the point between her feet, Arianna): put that over the basin"),
+    "wash_hands_done": _c(1.2, wash_hands_done, False, ik=BOTH, events={"shake": 0.33, "shake2": 0.6},
+                          note="the finish of wash_hands: two flicks shake the water off (at `shake` and `shake2`), then she stands"),
     # playground
     "throw": _c(1.3, throw, False, events={"release": 0.62}, props={"R": "ball"}),
     "catch": _c(1.3, catch, False, ik=BOTH, events={"catch": 0.5}),

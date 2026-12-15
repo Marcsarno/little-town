@@ -26,6 +26,8 @@ export interface SaveData {
   decor: { choices: Record<string, string>; seen: number };
   /** Quests (src/game/quests, docs/QUESTS.md): added Dec 14, 2026; an older save starts with none done. */
   quests: QuestSave;
+  /** Baxter's tutorial (src/game/tutorial.ts) was finished or skipped: it never shows again. Added Dec 15, 2026. */
+  tutorialDone: boolean;
 }
 
 /** The active quest: its id, the step she is on, the things found in that step, and whether it is a replay. */
@@ -46,6 +48,7 @@ const fresh = (): SaveData => ({
   stationsToday: [], stationTotals: {}, plants: new Array(PLANTS).fill(0), wateredDay: 0, jobsBonusToday: false, visitedToday: [], outingDoneToday: false, places: {},
   look: { outfit: 'original', head: 'none', extra: 'none', seen: 0 }, decor: { choices: {}, seen: 0 },
   quests: freshQuests(),
+  tutorialDone: false,
 });
 
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []);
@@ -83,6 +86,7 @@ function read(): SaveData {
       d.decor.seen = count(raw.decor.seen) ?? 0;
     }
     if (raw.quests && typeof raw.quests === 'object' && !Array.isArray(raw.quests)) d.quests = readQuests(raw.quests);
+    d.tutorialDone = raw.tutorialDone === true;
     return d;
   } catch {
     return fresh();

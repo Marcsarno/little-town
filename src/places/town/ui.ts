@@ -1,8 +1,12 @@
 // The town's own buttons, inside #game (the portrait column, docs/PORTRAIT.md): the car picker (a
-// stack of three wide cards in the play rect), the "where to?" button in the thumb zone (bottom-left)
-// that opens a sheet of place buttons in the play rect, the horn and the big context button
-// (bottom-right, thumb zone). Buttons act on pointerdown (fast for small hands) and never reach the
-// joystick.
+// stack of three wide cards in the play rect), the "where to?" pin in the top band (top right) that opens
+// a sheet of place buttons in the play rect (below the quest strip when one is up), the horn (right edge of
+// the play rect, just above the joystick's half of the screen) and the big context button (bottom-right,
+// thumb zone: Go in / Get out / quest buttons). While she is on foot in the park the same big button is the
+// "Get in the car" pill in the top band, top right, where the pin was.
+// Nothing she must tap while driving or walking sits where a steering thumb lands: the joystick starts
+// anywhere in the lower half of the column (src/core/input.ts ZONE = 0.5), and a button there swallows
+// the touch. Buttons act on pointerdown (fast for small hands) and never reach the joystick.
 import './style.css';
 import { CAR_IDS, CAR_NAMES, type CarId } from './cars';
 import { lookOf } from './look';
@@ -92,21 +96,38 @@ export class TownUi {
     return !this.picker.hidden;
   }
 
-  /** The sheet of places (in the play rect). */
+  /** The sheet of places (in the play rect, below the quest strip when one is up). */
   openWhere(on: boolean) {
     this.where.hidden = !on || this.whereBtn.hidden;
     this.whereBtn.classList.toggle('open', !this.where.hidden);
+    this.syncHorn();
+    this.layoutSheet();
   }
   get whereOpen() {
     return !this.where.hidden;
   }
 
+  /**
+   * Keep the sheet clear of the quest strip (the yellow "Drive to the shoe store" pill at the top of the play
+   * rect): its top edge is the strip's bottom edge plus 10 px, or the play rect's top plus 12 px with no strip.
+   * Called when the sheet opens and every frame while it is open (the strip can change its words, or wrap).
+   */
+  layoutSheet() {
+    if (this.where.hidden) return;
+    const strip = this.container.querySelector<HTMLElement>('.q-strip:not([hidden])');
+    const base = parseFloat(getComputedStyle(this.container).getPropertyValue('--play-top')) || 0;
+    // offsetTop / offsetHeight ignore the strip's pop-in animation (a transform)
+    const top = strip ? Math.max(base + 12, strip.offsetTop + strip.offsetHeight + 10) : base + 12;
+    const px = `${Math.round(top)}px`;
+    if (this.where.style.top !== px) this.where.style.top = px;
+  }
+
   /** Driving controls on (horn, where-to button) or off (picker open, out of the car). */
   setDriving(on: boolean) {
     this.driveOn = on;
-    this.horn.hidden = !on || this.hornOff;
     this.whereBtn.hidden = !on;
     if (!on) this.openWhere(false);
+    this.syncHorn();
   }
   get driving() {
     return this.driveOn;
@@ -115,16 +136,21 @@ export class TownUi {
   /** The horn gives way while the big button is up in its place (two buttons at most in the thumb zone). */
   hideHorn(off: boolean) {
     this.hornOff = off;
-    this.horn.hidden = !this.driveOn || off;
+    this.syncHorn();
   }
 
-  /** The big button (the HUD's own one is hidden while a place is open). */
-  setAction(id: string | null, icon = '', label = '') {
+  /** The horn shows while driving, unless the big button took its place or the sheet of places is open (it sits over the sheet). */
+  private syncHorn() {
+    this.horn.hidden = !this.driveOn || this.hornOff || !this.where.hidden;
+  }
+
+  /** The big button (the HUD's own one is hidden while a place is open). `sub` is a smaller second line (the place's name). */
+  setAction(id: string | null, icon = '', label = '', sub = '') {
     this.actionId = id;
     this.action.hidden = id === null;
     if (id) {
       this.action.dataset.id = id;
-      this.action.innerHTML = `<i>${icon}</i><span>${label}</span>`;
+      this.action.innerHTML = `<i>${icon}</i><span>${label}${sub ? `<small>${sub}</small>` : ''}</span>`;
     }
   }
 
@@ -163,12 +189,18 @@ export class TownUi {
   placeBoxes() {
     return [...this.root.querySelectorAll<HTMLElement>('[data-where]')].map((b) => ({ id: b.dataset.where!, ...this.boxOf(b)! }));
   }
-  /** Every visible button, for the layout tests: name + box in column px. */
+  /**
+   * Every visible button, for the layout tests: name + box in column px + the zone it lives in:
+   * 'play' (the sheet, the picker, the horn), 'band' (the pin, the park's "Get in" pill) or 'thumb' (the rest).
+   * `play` is true for the first kind only.
+   */
   visibleButtons() {
-    const out: { name: string; play: boolean; x: number; y: number; w: number; h: number }[] = [];
+    const out: { name: string; play: boolean; zone: 'play' | 'band' | 'thumb'; x: number; y: number; w: number; h: number }[] = [];
     for (const b of this.root.querySelectorAll<HTMLElement>('button')) {
       if (b.offsetParent === null) continue;
-      out.push({ name: b.dataset.car || b.dataset.where || b.className.replace('pl-town-', '') || 'button', play: !!b.closest('.pl-town-where, .pl-town-picker'), ...this.boxOf(b)! });
+      const zone = b.closest('.pl-town-where, .pl-town-picker') || b.classList.contains('pl-town-horn') ? 'play'
+        : b.classList.contains('pl-town-wherebtn') || b.dataset.id === 'backcar' ? 'band' : 'thumb';
+      out.push({ name: b.dataset.car || b.dataset.where || b.className.replace('pl-town-', '') || 'button', play: zone === 'play', zone, ...this.boxOf(b)! });
     }
     return out;
   }

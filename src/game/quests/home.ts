@@ -4,8 +4,8 @@
 //
 // Every thing she has to tap is in the play rect under the strip: the "!" and the people are on screen when
 // she can see them, socks are tapped where they are (or she just walks into them), and the speech bubbles
-// take a tap anywhere. The only button it adds is one quest button in the home's thumb-zone pair
-// (HomeScene decides the pair, so there are never more than two).
+// take a tap anywhere. It adds no button of its own: its thing (questAction) goes to the home's ONE action
+// button, where a quest thing in range wins over everything else (docs/INTERACTION.md).
 import * as THREE from 'three';
 import { audio } from '../../core/audio';
 import type { ModelAsset } from '../../core/models';
@@ -31,9 +31,12 @@ import { FRAME_SPOT, SCRUB_ENTRY, scribbleLayer, scrub } from './scrub';
 import { wash, washEntry } from './wash';
 import { HANG_ENTRY, hangStation, LINE, PEG_TILT, PEG_UP, setDoor, WASHER, WASHER_ENTRY, washerStation, type GiWorld } from './gi';
 import { KeepsakeShelf } from './shelf';
-import { TEXT, UI, type Line } from './text';
+import { TALK, TEXT, UI, type Line } from './text';
 import type { Place3, QuestDef, QuestScene, Ref, Reward, StepDef, Who } from './types';
 import { QuestUi } from './ui';
+import type { BaxterGuide } from './guide';
+import type { ActionCandidate } from '../action';
+import { PLACE_ICON } from '../router';
 
 export interface HomeQuestDeps {
   scene: THREE.Scene;
@@ -55,6 +58,8 @@ export interface HomeQuestDeps {
   elfFound: () => boolean;
   /** Find Gumdrop as a tap on him does (the elf hunt's own find; already found: just the tap). */
   findElf: () => void;
+  /** Baxter the guide (src/game/quests/guide.ts), or null. */
+  guide?: BaxterGuide | null;
 }
 
 const FAMILY: Who[] = ['mom', 'dad', 'lilah', 'djadju', 'babcia'];
@@ -108,7 +113,8 @@ const YARD_IN = 8.45;
 /** The wheelie bin by the yard fence, and where she stands to drop the shoe in. */
 const BIN = { x: 9.75, z: -0.8, yaw: 0 };   // the open patch just inside the yard door (the candy-cane posts at x 10.55 cut the far side off)
 const BIN_STAND = { x: 9.0, z: -0.8 };
-const BIN_REACH = 0.75;
+/** The "Throw away" button shows this near where she stands to drop it (m). */
+const BIN_REACH = 1.1;
 /** At the end Baxter hides under the coffee table, only his tail showing (toward the camera). */
 const UNDER_TABLE = { x: -0.2, z: 2.5, yaw: Math.PI };   // the little round table south of Babcia (in view while she gives the shoes): nose under it, tail out the south side
 /** Who says what when the stink goes by (once each, when she passes within this many metres). */
@@ -161,7 +167,8 @@ export class HomeQuests implements QuestScene {
   private talking: { res: () => void; t: number; who: Who } | null = null;
   private quip: { who: Who; text: string; t: number } | null = null;
   private offering: { def: QuestDef; res: () => void; walking: boolean } | null = null;
-  private button: { look: ActionLook; press: () => void; near: () => boolean } | null = null;
+  /** The quest's thing for the action button: its look, what pressing does, how deep in range she is (0 at it, 1 at the edge). */
+  private button: { key: string; look: ActionLook; press: () => void; depth: () => number } | null = null;
   /** The grandparents are on their way in (doorbell, front door) for a quest that needs them. */
   private arriving = false;
   /** Where she was when the last quip began: it goes when she walks on about 1.5 m. */
@@ -489,7 +496,7 @@ export class HomeQuests implements QuestScene {
     const to = step.to!;
     this.guide = () => this.place(to);
     await new Promise<void>((res) => {
-      this.button = { look: { icon: step.icon, label: step.button ?? step.strip, kind: 'quest' }, press: res, near: () => this.near(to, step.radius ?? 1.6) };
+      this.button = { key: `quest:${def.id}:${step.id}`, look: { icon: step.icon, label: step.button ?? step.strip, kind: 'quest' }, press: res, depth: () => this.depth(to, step.radius ?? 1.6) };
     });
     this.button = null;
     this.guide = null;
@@ -497,19 +504,63 @@ export class HomeQuests implements QuestScene {
     await this.custom(step.custom ?? '', step.after ?? []);
   }
 
-  /** The quest button shows (HomeScene asks every frame): near the act step's person, nothing else going on. */
-  questButton(): ActionLook | null {
+  /**
+   * The quest's thing for the one action button (HomeScene asks every frame; docs/INTERACTION.md): "Quick!
+   * Distract Mom!" anywhere, an act step's button near its person, "Throw away" at the bin, "Talk" next to a
+   * giver with a "!". Tier 0: it wins over ordinary things in range. Null: nothing of the quest here.
+   */
+  questAction(): ActionCandidate | null {
     if (this.d.busy() || this.talking || this.ui.cardOpen) return null;
-    if (this.alarmBtn) return this.alarmBtn.look;
+    if (this.alarmBtn) { const b = this.alarmBtn; return { key: 'quest:alarm', id: 'quest', tier: 0, depth: 0, look: b.look, press: b.press }; }
     const b = this.button;
-    return b && b.near() ? b.look : null;
+    if (b) return { key: b.key, id: 'quest', tier: 0, depth: b.depth(), look: b.look, press: b.press };
+    const o = this.offering;
+    if (o && !o.walking && !this.arriving && (!isFamily(o.def.giver) || this.d.family?.shownNow(o.def.giver))) {
+      const depth = this.depth({ person: o.def.giver }, giveReach(o.def.giver) + 0.4);
+      return { key: `quest:talk:${o.def.id}`, id: 'quest', tier: 0, depth, look: { icon: TALK.icon, label: TALK.label, kind: 'quest' }, press: () => void this.startOffer(o) };
+    }
+    return null;
+  }
+
+  /** The quest button's look while it shows (tests). */
+  questButton(): ActionLook | null {
+    const c = this.questAction();
+    return c && c.depth <= 1 ? c.look : null;
   }
 
   pressButton() {
-    if (!this.questButton()) return false;
-    if (this.alarmBtn) this.alarmBtn.press();
-    else this.button?.press();
+    const c = this.questAction();
+    if (!c || c.depth > 1.25) return false;
+    c.press();
     return true;
+  }
+
+  /** 0 standing at a thing's spot .. 1 at `r` m from it (> 1 farther; Infinity when it is not there). */
+  private depth(ref: Ref, r: number) {
+    const p = this.place(ref);
+    if (!p) return Infinity;
+    return Math.hypot(this.d.player.pos.x - p.floor.x, this.d.player.pos.z - p.floor.z) / r;
+  }
+
+  /**
+   * The gold shimmer (src/game/shimmer.ts) on the quest's things: where the step's guide points (a station, the
+   * bin, a person) or the giver with the "!", and every hidden thing not found yet.
+   */
+  shimmerTargets(): { id: string; at: THREE.Vector3; size: number }[] {
+    const out: { id: string; at: THREE.Vector3; size: number }[] = [];
+    if (this.ui.cardOpen) return out;
+    const o = this.offering;
+    if (o && !save.quests.active && !this.arriving) {
+      const h = this.headOf(o.def.giver);
+      if (h && (!isFamily(o.def.giver) || this.d.family?.shownNow(o.def.giver))) out.push({ id: `q:giver:${o.def.giver}`, at: h.setY(h.y - 0.25), size: 1.4 });
+    }
+    const tgt = this.guide?.();
+    if (tgt && !tgt.name.startsWith('door:')) {
+      const person = !tgt.name.startsWith('station:') && !tgt.name.startsWith('spot:');
+      out.push({ id: `q:${tgt.name}`, at: tgt.at.clone().setY(tgt.at.y - (person ? 0.6 : 0.42)), size: person ? 1.4 : 1.2 });
+    }
+    for (const f of this.finds) if (!f.got) { const w = this.findPos(f); out.push({ id: `q:find:${f.id}`, at: w.clone().setY(w.y + 0.06), size: 0.7 }); }
+    return out;
   }
 
   /** The one big "distract Mom" button (anywhere in the house while Mom is on her way). */
@@ -686,7 +737,7 @@ export class HomeQuests implements QuestScene {
     const wall: Ref = { spot: 'art_wall' };
     this.guide = () => this.place(wall);
     await new Promise<void>((res) => {
-      this.button = { look: { icon: step.icon, label: step.button ?? step.strip, kind: 'quest' }, press: res, near: () => this.near(wall, 1.4) };
+      this.button = { key: `quest:${def.id}:${step.id}`, look: { icon: step.icon, label: step.button ?? step.strip, kind: 'quest' }, press: res, depth: () => this.depth(wall, 1.4) };
     });
     this.button = null;
     this.guide = null;
@@ -997,7 +1048,14 @@ export class HomeQuests implements QuestScene {
     this.stink = true;
     this.showBin();
     this.guide = () => ({ at: new THREE.Vector3(BIN.x, 1.05, BIN.z), floor: BIN_STAND, name: 'spot:bin' });
-    await this.until(() => !this.d.busy() && !this.talking && Math.hypot(this.d.player.pos.x - BIN_STAND.x, this.d.player.pos.z - BIN_STAND.z) < BIN_REACH);
+    // the action button at the bin ("Throw away"): a quest thing, so it wins over the fetch ball next to it
+    await new Promise<void>((res) => {
+      this.button = {
+        key: 'quest:shoe:bin', look: { icon: '🗑️', label: TEXT.shoe.bin.button, kind: 'quest' }, press: res,
+        depth: () => Math.hypot(this.d.player.pos.x - BIN_STAND.x, this.d.player.pos.z - BIN_STAND.z) / BIN_REACH,
+      };
+    });
+    this.button = null;
     if (!this.live) return;
     this.guide = null;
     const p = this.d.player, a = p.actor;
@@ -1896,6 +1954,13 @@ export class HomeQuests implements QuestScene {
         return true;
       }
     }
+    // the quest strip is a whistle: Baxter comes running and leads again (docs/QUESTS.md "Baxter the guide" 5)
+    const sb = this.ui.strip.hidden ? null : this.stripBoxNow();
+    if (sb && this.d.guide && x >= sb.x - 6 && x <= sb.x + sb.w + 6 && y >= sb.y - 8 && y <= sb.y + sb.h + 8) {
+      this.d.guide.whistle();
+      this.log.push('whistle');
+      return true;
+    }
     const act = this.activeDef();
     const a = save.quests.active;
     // the thief step: Gumdrop is small, so his whole 64 px box counts as a tap on him
@@ -1918,6 +1983,12 @@ export class HomeQuests implements QuestScene {
       if (best) { void this.collect(best); return true; }
     }
     return this.shelf.tap(x, y, this.d.camera(), this.d.stage.width, this.d.stage.height);
+  }
+
+  /** The strip's box in column px (null: hidden). */
+  private stripBoxNow() {
+    const r = this.ui.strip.getBoundingClientRect(), c = this.d.stage.container.getBoundingClientRect();
+    return { x: r.left - c.left, y: r.top - c.top, w: r.width, h: Math.max(56, r.height) };
   }
 
   /** Is (x, y) on a person's figure on screen? */
@@ -1986,6 +2057,15 @@ export class HomeQuests implements QuestScene {
     this.clearWorld();
     this.showFrame();
     if (!save.quests.active) propsNeeded(false, d.scene);
+    // Baxter sniffs out the next one; nothing left today: he flops into his bed (free play)
+    const g = d.guide;
+    if (g && this.live) {
+      await g.sniff();
+      if (this.live && !save.quests.active && !quests.offered()) {
+        const bed = d.data.spawns.dog_bed;
+        g.rest(bed ? { x: bed[0], z: bed[2], yaw: bed[3] } : null);
+      }
+    }
   }
 
   /** The keepsake flies from her to its cubby and pops in. */
@@ -2057,6 +2137,47 @@ export class HomeQuests implements QuestScene {
     this.updateFx(dt);
     this.shelf.update(dt);
     this.updateUi(dt);
+    this.steerGuide();
+  }
+
+  /**
+   * Tell Baxter the guide where the way goes now (docs/QUESTS.md "Baxter the guide"): the giver with the "!", the
+   * step's target, or the door when the step is out of the house. A quest that uses Baxter himself holds him.
+   */
+  private steerGuide() {
+    const g = this.d.guide;
+    if (!g) return;
+    const d = this.d;
+    g.hold(this.hiding || !!this.chase || (this.guilty && this.dogKey === 'guilty') || this.dogWalk);
+    let target: { x: number; z: number; name: string } | null = null;
+    let door: { x: number; z: number; icon: string } | null = null;
+    const o = this.offering;
+    if (o && !save.quests.active) {
+      if (!this.arriving && (!isFamily(o.def.giver) || d.family?.shownNow(o.def.giver))) {
+        const p = this.place({ person: o.def.giver });
+        if (p) target = { x: p.floor.x, z: p.floor.z, name: o.def.giver };
+      }
+    } else if (this.guide && !this.ui.cardOpen) {
+      const t = this.guide();
+      if (t?.name.startsWith('door:')) {
+        const a = save.quests.active, def = a ? questById(a.id) : null, step = def && a ? def.steps[a.step] : null;
+        const where = step?.where ?? quests.offered()?.def.giverAt ?? 'town';
+        door = { x: t.floor.x, z: t.floor.z, icon: where === 'shoe_store' ? '👟' : PLACE_ICON[where] ?? '🚗' };
+      } else if (t) target = { x: t.floor.x, z: t.floor.z, name: t.name };
+    }
+    g.setTarget(target);
+    g.setDoor(door);
+  }
+
+  /** A line waits for a tap, the card is open or the grandparents are coming in (Baxter's guide waits). */
+  lineBusy() {
+    return !!this.talking || this.ui.cardOpen || this.arriving;
+  }
+
+  /** A tap in the thumb zone: it only moves a line on (or closes nothing else). */
+  tapLine() {
+    if (this.talking && this.talking.t > 0.3) { this.talking.res(); return true; }
+    return false;
   }
 
   /**

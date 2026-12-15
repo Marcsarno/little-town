@@ -9,7 +9,16 @@ import type { Who } from './types';
 
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17l-5.7 3.1 1.2-6.4L2.8 9.3l6.4-.8z" fill="#ffd34d" stroke="#e8a317" stroke-width="1.4" stroke-linejoin="round"/></svg>';
 const BUBBLE = '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="9.5" ry="7.5" fill="#ffb3d1" stroke="#e57aa6" stroke-width="1.4"/><circle cx="9" cy="13" r="1.3" fill="#3a2630"/><circle cx="15" cy="13" r="1.3" fill="#3a2630"/></svg>';
-const ARROW = '<svg viewBox="0 0 64 64"><path d="M6 24h30V10l24 22-24 22V40H6z" fill="#ff7aa8" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg>';
+/**
+ * The way pointer is a small Baxter face with an arrow round it (docs/INTERACTION.md: "follow Baxter" even when he
+ * is out of sight). The face stays upright; only the arrow turns. Any scene that uses QuestUi gets it.
+ */
+const ARROW = '<svg class="arr" viewBox="0 0 64 64"><path d="M40 14 L62 32 L40 50 Z" fill="#ff7aa8" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg>'
+  + '<svg class="face" viewBox="0 0 48 48"><circle cx="24" cy="25" r="20" fill="#fffaf2" stroke="#fff" stroke-width="3"/>'
+  + '<path d="M7 14 C4 26 9 33 14 32 C16 24 14 16 7 14z" fill="#b8733c"/><path d="M41 14 C44 26 39 33 34 32 C32 24 34 16 41 14z" fill="#b8733c"/>'
+  + '<ellipse cx="30.5" cy="21" rx="7" ry="6" fill="#d89a5c"/><circle cx="17.5" cy="22" r="2.6" fill="#3a2630"/><circle cx="30.5" cy="22" r="2.6" fill="#3a2630"/>'
+  + '<ellipse cx="24" cy="30" rx="4" ry="3" fill="#3a2630"/><path d="M20 35 Q24 38 28 35" stroke="#3a2630" stroke-width="1.8" fill="none" stroke-linecap="round"/>'
+  + '<path d="M12 40 Q24 46 36 40" stroke="#e0405a" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
 
 export interface Box { x: number; y: number; w: number; h: number }
 
@@ -157,7 +166,8 @@ export class QuestUi {
     this.pointer.hidden = !at;
     if (!at) return;
     this.pointerAngle = at.angle;
-    this.pointer.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) rotate(${at.angle.toFixed(3)}rad)`;
+    this.pointer.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
+    (this.pointer.querySelector('.arr') as SVGElement | null)?.style.setProperty('rotate', `${at.angle.toFixed(3)}rad`);
   }
 
   pointerAt() {

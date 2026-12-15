@@ -283,6 +283,23 @@ export class StationSystem {
     return best;
   }
 
+  /**
+   * Every station she is near, with how deep in its range she is (0 at its spot, 1 at its radius, up to `keep`):
+   * the action button's candidates (src/game/action.ts). Quest-only stations only while their step is on.
+   */
+  inReach(p: THREE.Vector3, keep = 1.3): { st: Station; depth: number }[] {
+    if (this.run) return [];
+    const out: { st: Station; depth: number }[] = [];
+    for (const st of [...this.quest.filter((q) => this.questOn.has(q.id)), ...this.list]) {
+      const depth = Math.hypot(p.x - st.entry.pos[0], p.z - st.entry.pos[1]) / st.entry.radius;
+      if (depth <= keep) out.push({ st, depth: this.isQuest(st) ? depth * 0.5 : depth });   // a quest station on a shared spot (the sink) wins
+    }
+    return out;
+  }
+
+  /** The old star markers over each station (false: the home's shimmer shows things to do instead). */
+  markers = true;
+
   /** The button look for a station. */
   look(st: Station) {
     const done = save.stationsToday.includes(st.id);
@@ -299,7 +316,7 @@ export class StationSystem {
     for (const st of this.list) {
       const m = st.marker;
       const job = this.jobs.includes(st.id);
-      m.visible = !this.run && !save.stationsToday.includes(st.id);
+      m.visible = this.markers && !this.run && !save.stationsToday.includes(st.id);
       const s = (job ? 0.34 : 0.22) * (1 + Math.sin(t * 3 + st.entry.pos[0]) * 0.08);
       m.scale.set(s, s, s);
       m.position.set(st.focus.x, Math.max(st.focus.y + 0.5, 0.75) + Math.sin(t * 2 + st.entry.pos[1]) * 0.06, st.focus.z);

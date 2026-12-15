@@ -1,8 +1,9 @@
 // Tests for the place `town` (docs/places/town.md), in headless Chromium. Exit code 1 on any failure.
 //   npx vite build --outDir <dir> --emptyOutDir && node tools/tests/town.mjs --dist <dir> [--shots <dir>] [--only a,b,...]
 // a: loads with no models at all (grey-box, placeholder cars), the car picker by a real tap
-// b: drive from the home driveway to every place's ring along the roads; arrive / Go in / leave
-//    (the park: on foot, Baxter, back to the car); the where-to arrows
+// b: drive from the home driveway to every place's ring along the roads; arrive, ONE tap on "Go in" (straight in:
+//    she stays in the car, no walk to the door), leave and be back in the car at the ring; the park: one tap on
+//    "Get out", on foot with Baxter, one tap on "Get in" (top band) and she is in the car; the where-to arrows
 // c: the car at every collider for 2.5 s never overlaps it; never leaves the bounds
 // d: pickups are collected and counted
 // e: a real joystick drag (Playwright pointer events) moves the car, on the phone and on 600 x 800
@@ -14,6 +15,8 @@
 //    never more than two buttons in the thumb zone anywhere in the park (Car + one thing to do; Pet only alone)
 // x: Christmas in town with the real art: Pippa-free; the presents job (stand, sack, three rings, hops, finish card,
 //    +2 stars, once a day) and the tree lights (five bulbs by real touches, +1 star once a day, tree stays lit)
+// h: the town's buttons stay out of the way of the joystick (the pin is in the top band, the horn above the half-way
+//    line, a real drag from the old pin corner steers), and the "Where to?" sheet sits below the quest strip
 // Portrait contract: docs/PORTRAIT.md. `--art` runs section b with the real models (pictures get an art- prefix).
 import fs from 'node:fs';
 import { launch, openGame, realErrors, serveDist } from '../lib.mjs';
@@ -21,7 +24,7 @@ import { PHONE, WIDE, SIDEWAYS, assertReachable, layout, toClient } from '../lay
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const only = opt('--only', 'a,b,c,d,e,f,g,p,x').split(',');
+const only = opt('--only', 'a,b,c,d,e,f,g,h,p,x').split(',');
 const dist = opt('--dist', null);
 const shots = opt('--shots', null);
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -77,7 +80,11 @@ async function waitSwitch(page) {
 const rectIn = (b, r, m = 0) => b.x >= r.x + m - 0.5 && b.y >= r.y + m - 0.5 && b.x + b.w <= r.x + r.w - m + 0.5 && b.y + b.h <= r.y + r.h - m + 0.5;
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** Every visible town button is reachable (thumb zone, or the play rect for the picker / sheet), 56 px+, and none touch each other or the HUD pills. */
+/**
+ * Every visible town button is reachable and 56 px+, and none touch each other or the HUD pills: in the thumb zone
+ * (the big context button, the park's toys), in the top band (the "where to?" pin, the park's "Get in" pill: nothing
+ * she steers with is down in the lower half), or in the play rect (the sheet, the picker, the horn).
+ */
 async function buttonsOk(page, label) {
   const lay = await layout(page);
   const btns = await page.evaluate(() => __town.buttons());
@@ -87,8 +94,16 @@ async function buttonsOk(page, label) {
   }));
   const problems = [];
   for (const b of btns) {
-    const r = await assertReachable(page, [b], label, { button: !b.play, throws: false, el: '.pl-town' });
-    problems.push(...r.problems);
+    const r = await assertReachable(page, [b], label, { button: b.zone === 'thumb', throws: false, el: '.pl-town' });
+    // the top band is not the play rect: judge those boxes against the band instead
+    if (b.zone === 'band') {
+      const band = lay.topBand, inBand = b.x >= 0 && b.x + b.w <= lay.column.w && b.y >= band.y - 0.5 && b.y + b.h <= band.y + band.h + 0.5;
+      const c = toClient(lay, b.x + b.w / 2, b.y + b.h / 2);
+      const hit = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e && e.closest('.pl-town') ? null : e ? e.tagName + '.' + e.className : 'nothing'; }, [c.x, c.y]);
+      if (!inBand) problems.push(`${b.name} is not inside the top band ${JSON.stringify(band)}`);
+      if (Math.min(b.w, b.h) < 56) problems.push(`${b.name} is smaller than 56 px`);
+      if (hit) problems.push(`${b.name} is covered by ${hit}`);
+    } else problems.push(...r.problems);
     for (const h of hud) if (overlap(b, h)) problems.push(`${b.name} overlaps a HUD pill`);
   }
   for (let i = 0; i < btns.length; i++) for (let j = i + 1; j < btns.length; j++) {
@@ -97,6 +112,14 @@ async function buttonsOk(page, label) {
     if (overlap(gap, b)) problems.push(`${a.name} and ${b.name} are closer than 12 px`);
   }
   return { n: btns.length, problems, names: btns.map((b) => b.name) };
+}
+
+/** A real mouse tap on the big button (column px -> client px). */
+async function tapAction(page) {
+  const lay = await layout(page);
+  const at0 = await page.evaluate(() => __town.actionAt());
+  const at = toClient(lay, at0.x, at0.y);
+  await page.mouse.click(at.x, at.y);
 }
 
 /** Steer along a place's road route until the car stops being driven (arrived) or time runs out. */
@@ -185,7 +208,13 @@ if (only.includes('b')) {
     await tick(page, 1.5);
     const s2 = await st(page);
     if (id === 'park') {
-      const g0 = s2.girl;
+      // one tap on "Get out" (she does not get out by herself any more), then she is on foot
+      const bo = await buttonsOk(page, '(b) park get out');
+      check('(b) park: parked, she is still in the car and ONE big "Get out" button shows (reachable, 56 px+)', s2.mode === 'out' && s2.action === 'getout' && s2.girl.inCar && bo.problems.length === 0 && bo.names.includes('action'), `mode ${s2.mode}, action ${s2.action}, in car ${s2.girl.inCar} ${bo.problems.join('; ')}`);
+      await shot(page, 'park-get-out-button');
+      await tapAction(page);
+      await tick(page, 2.5);
+      const g0 = (await st(page)).girl;
       await page.evaluate(() => __lt.stick(0, 1));
       await tick(page, 2.5);
       await page.evaluate(() => __lt.stick(0.8, 0.6));
@@ -195,14 +224,14 @@ if (only.includes('b')) {
       const s3 = await st(page);
       await shot(page, 'park-on-foot');
       const bf = await buttonsOk(page, '(b) park');
-      check('(b) park on foot: "Back to the car" is reachable', bf.problems.length === 0 && bf.names.includes('action'), bf.problems.join('; '));
+      check('(b) park on foot: the "Get in" car button is reachable (top band, 56 px+, off the HUD pills)', bf.problems.length === 0 && bf.names.includes('action') && (await page.evaluate(() => __town.buttons())).find((b) => b.name === 'action').zone === 'band', bf.problems.join('; '));
       const moved = g0.z - s3.girl.z;
-      check('(b) park: she is out on foot, walks with the joystick, Baxter is with her', s2.mode === 'foot' && s2.action === 'backcar' && moved > 1.5 && Math.hypot(s3.baxter.x - s3.girl.x, s3.baxter.z - s3.girl.z) < 3,
-        `mode ${s2.mode}, action ${s2.action}, walked ${moved.toFixed(2)} m north, Baxter ${Math.hypot(s3.baxter.x - s3.girl.x, s3.baxter.z - s3.girl.z).toFixed(2)} m away`);
-      await page.evaluate(() => __town.press('backcar'));
+      check('(b) park: one tap on "Get out" and she is out on foot, walks with the joystick, Baxter is with her', s3.mode === 'foot' && s3.action === 'backcar' && !s3.girl.inCar && moved > 1.5 && Math.hypot(s3.baxter.x - s3.girl.x, s3.baxter.z - s3.girl.z) < 3,
+        `mode ${s3.mode}, action ${s3.action}, walked ${moved.toFixed(2)} m north, Baxter ${Math.hypot(s3.baxter.x - s3.girl.x, s3.baxter.z - s3.girl.z).toFixed(2)} m away`);
+      await tapAction(page);
       await tick(page, 6);
       const s4 = await st(page);
-      check('(b) park: "Back to the car" puts her in again', s4.mode === 'drive' && s4.girl.inCar, `mode ${s4.mode}, in car ${s4.girl.inCar}`);
+      check('(b) park: one tap on "Get in" puts her in the car and she can drive (no other tap)', s4.mode === 'drive' && s4.girl.inCar, `mode ${s4.mode}, in car ${s4.girl.inCar}`);
       continue;
     }
     await shot(page, 'arrived-' + id);
@@ -214,20 +243,22 @@ if (only.includes('b')) {
     check(`(b) ${id}: parked, the door is inside the play rect`, inPlay(foot) && inPlay(top), `door foot ${JSON.stringify(foot)} top ${JSON.stringify(top)}, play ${JSON.stringify(lay.playRect)}`);
     const bt = await buttonsOk(page, `(b) ${id}`);
     check(`(b) ${id}: the "Go in" button is reachable (thumb zone, 56 px+, off the HUD)`, bt.problems.length === 0 && bt.names.includes('action'), bt.problems.join('; ') + ' ' + bt.names);
-    // a real tap on the big "Go in" button
-    const at0 = await page.evaluate(() => __town.actionAt());
-    const at = toClient(lay, at0.x, at0.y);
-    await page.mouse.click(at.x, at.y);
+    // ONE real tap on the big "Go in" button: straight into the place, no getting out, no walk to the door
+    await tapAction(page);
     const pressed = (await st(page)).mode === 'enter';
-    await tick(page, 3);
+    let tTap = 0;
+    while (tTap < 3 && (await page.evaluate(() => (window.__placeLeft ?? []).length)) <= before) { await tick(page, 0.1); tTap += 0.1; }
     const ok = await waitSwitch(page);
     const left = await page.evaluate(() => window.__placeLeft ?? []);
     const res = left[left.length - 1];
     const s5 = await st(page);
     const park = (await page.evaluate(() => __town.data().places)).find((p) => p.id === id).park;
-    check(`(b) ${id}: hop out, "Go in", leave({ next: '${id}' }), back out at its ring`,
-      s2.mode === 'out' && s2.action === 'goin' && !s2.girl.inCar && pressed && ok && left.length === before + 1 && res.next === id && s5.mode === 'drive' && Math.hypot(s5.car.x - park[0], s5.car.z - park[1]) < 1.5,
-      `mode ${s2.mode}, action ${s2.action}, left ${JSON.stringify(res)}, reopened at ${s5.car.x},${s5.car.z}`);
+    check(`(b) ${id}: parked in the car, ONE tap on "Go in", leave({ next: '${id}' }) within half a second (no walk to the door)`,
+      s2.mode === 'out' && s2.action === 'goin' && s2.girl.inCar && pressed && tTap <= 0.5 && ok && left.length === before + 1 && res.next === id,
+      `mode ${s2.mode}, action ${s2.action}, in car ${s2.girl.inCar}, left after ${tTap.toFixed(1)} s ${JSON.stringify(res)}`);
+    check(`(b) ${id}: coming back she is in the car on the road at its ring, ready to drive, no tap needed`,
+      s5.mode === 'drive' && s5.girl.inCar && s5.driving && Math.hypot(s5.car.x - park[0], s5.car.z - park[1]) < 1.5,
+      `mode ${s5.mode}, in car ${s5.girl.inCar}, car ${s5.car.x},${s5.car.z}`);
   }
   const errs = errorsOf(log);
   check('(b) no console errors on the tour', errs.length === 0, errs.slice(0, 3).join(' | '));
@@ -445,6 +476,92 @@ if (only.includes('g')) {
   }
 }
 
+// ------------------------------------------------------------------ (h) buttons clear of the joystick; the sheet under the quest strip
+// The father's play-test: the pin sat where her steering thumb goes, and the yellow quest strip covered the title of
+// "Where to?". The joystick starts anywhere in the lower half of the column (src/core/input.ts ZONE = 0.5).
+if (only.includes('h')) {
+  for (const [vp, name] of [[PHONE, 'phone'], [WIDE, 'wide']]) {
+    const { page, log } = await open(withArt, { size: vp });
+    const lay = await layout(page);
+    await tick(page, 0.5);
+    const boxes = await page.evaluate(() => __town.boxes());
+    const pin = boxes.where, horn = boxes.horn;
+    const stickTop = lay.height * 0.5;
+    const hud = await page.evaluate(() => [...document.querySelectorAll('#game .pill, #game .hud .counters > *')].filter((e) => e.offsetParent).map((e) => {
+      const b = e.getBoundingClientRect(), c = document.getElementById('game').getBoundingClientRect();
+      return { x: b.left - c.left, y: b.top - c.top, w: b.width, h: b.height };
+    }));
+    await shot(page, `driving-pin-top-right-${name}`);
+    check(`(h ${name}) the "where to?" pin is in the top band on the right, 56 px+, far above the joystick's half of the screen, clear of the HUD pills`,
+      !!pin && pin.x + pin.w / 2 > lay.column.w * 0.7 && pin.y >= lay.topBand.y - 0.5 && pin.y + pin.h <= lay.topBand.y + lay.topBand.h + 0.5 && Math.min(pin.w, pin.h) >= 56 && pin.y + pin.h < stickTop - 200 && !hud.some((h) => overlap(h, pin)),
+      `pin ${JSON.stringify(pin)}, band ${JSON.stringify(lay.topBand)}, joystick starts at y ${stickTop}`);
+    check(`(h ${name}) the horn is 56 px+, inside the play rect on the right edge, above the half-way line (not where a steering thumb lands)`,
+      !!horn && Math.min(horn.w, horn.h) >= 56 && rectIn(horn, lay.playRect) && horn.y + horn.h <= stickTop && horn.x + horn.w / 2 > lay.column.w * 0.7,
+      `horn ${JSON.stringify(horn)}, play ${JSON.stringify(lay.playRect)}, joystick starts at y ${stickTop}`);
+    // real drags that start where the pin and the horn used to be (the two bottom corners): they steer, nothing opens or honks
+    const rows = [];
+    for (const [label, sx, dx, dy, want] of [['bottom-left corner (the old pin)', 44, 0, -80, [0, -1]], ['bottom-right corner (the old horn)', lay.column.w - 44, 80, 0, [1, 0]]]) {
+      await page.evaluate(() => { __town.forceDrive(); __town.teleport(-40, 0, Math.PI); __town.forceDrive(); });
+      const a = await st(page);
+      const c0 = toClient(lay, sx, lay.thumbZone.y + lay.thumbZone.h - 52);
+      await page.mouse.move(c0.x, c0.y);
+      await page.mouse.down();
+      for (let k = 1; k <= 6; k++) await page.mouse.move(c0.x + (dx * k) / 6, c0.y + (dy * k) / 6);
+      await tick(page, 1.6);
+      await page.mouse.up();
+      const b = await st(page);
+      rows.push({ label, ok: (b.car.x - a.car.x) * want[0] + (b.car.z - a.car.z) * want[1] > 1.2 && !b.whereOpen });
+    }
+    check(`(h ${name}) a real drag from either bottom corner steers the car (no button is there to swallow the touch)`, rows.every((r) => r.ok), JSON.stringify(rows));
+    await page.close();
+  }
+
+  // the "Where to?" sheet with a quest strip up ("Drive to the shoe store", the shoe quest's store step)
+  {
+    const { page, log } = await open(withArt);
+    const lay = await layout(page);
+    await page.evaluate(() => __lt.setQuests({ active: { id: 'shoe', step: 3, got: [], replay: false, day: 1 } }));
+    await page.evaluate(() => __lt.leavePlace({ stars: 0, next: 'town' }));   // the town opens again and its quest adapter reads the quest
+    await waitSwitch(page);
+    await page.evaluate(async () => { for (let i = 0; i < 600 && !window.__town; i++) { __lt.tick(1 / 30, false); await new Promise((r) => setTimeout(r, 10)); } __town.pickCar('jeep'); });
+    await tick(page, 1);
+    await page.waitForTimeout(800);
+    await tick(page, 0.5);
+    const q = await page.evaluate(() => __lt.quests());
+    const strip = q.place?.stripBox;
+    check('(h) a quest strip is up in town ("Drive to the shoe store") under the top band', /shoe store/i.test(q.place?.strip ?? '') && !!strip && strip.y >= lay.playRect.y - 2, `strip ${JSON.stringify(q.place?.strip)} ${JSON.stringify(strip)}`);
+    await shot(page, 'driving-pin-and-quest-strip');
+    // a real tap on the pin opens the sheet
+    const pin = await page.evaluate(() => __town.boxes().where);
+    const pc = toClient(lay, pin.x + pin.w / 2, pin.y + pin.h / 2);
+    await page.mouse.click(pc.x, pc.y);
+    await tick(page, 0.3);
+    const sheet = await page.evaluate(() => {
+      const c = __lt.layout().column, r = (e) => { const b = e.getBoundingClientRect(); return { x: b.left - c.x, y: b.top - c.y, w: b.width, h: b.height }; };
+      const panel = document.querySelector('.pl-town-where');
+      return { open: !panel.hidden, panel: r(panel), title: r(panel.querySelector('h3')), horn: !!document.querySelector('.pl-town-horn') && document.querySelector('.pl-town-horn').offsetParent !== null, strip: document.querySelector('.q-strip:not([hidden])') ? r(document.querySelector('.q-strip')) : null };
+    });
+    await shot(page, 'where-to-open-with-quest-strip');
+    const places = await page.evaluate(() => __town.boxes().places);
+    const rr = await assertReachable(page, places, '(h) sheet with strip', { throws: false, el: '.pl-town-where' });
+    check('(h) with the quest strip up the "Where to?" panel opens BELOW it: the title and every place button are fully visible, in the play rect and tappable, the strip does not touch the panel',
+      sheet.open && !!sheet.strip && sheet.panel.y >= sheet.strip.y + sheet.strip.h + 6 && !overlap(sheet.strip, sheet.title) && places.length === 7 && places.every((p) => !overlap(sheet.strip, p)) && rr.ok && rectIn(sheet.panel, lay.playRect),
+      `strip ${JSON.stringify(sheet.strip)}, panel ${JSON.stringify(sheet.panel)}, play ${JSON.stringify(lay.playRect)} ${rr.problems.join('; ')}`);
+    check('(h) while the sheet is open the horn steps aside (it would sit on a place button)', !sheet.horn, `horn visible ${sheet.horn}`);
+    // a real tap on a destination picks it (the shoe store is already the quest's guide: pick the tennis club)
+    const tb = places.find((p) => p.id === 'tennis');
+    const tc = toClient(lay, tb.x + tb.w / 2, tb.y + tb.h / 2);
+    await page.mouse.click(tc.x, tc.y);
+    await tick(page, 0.3);
+    const s2 = await st(page);
+    check('(h) a real tap on a place under the strip picks it and closes the sheet', s2.guide === 'tennis' && !s2.whereOpen, `guide ${s2.guide}, open ${s2.whereOpen}`);
+    await page.evaluate(() => __lt.setQuests(null));
+    const errs = errorsOf(log);
+    check('(h) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
+    await page.close();
+  }
+}
+
 // ------------------------------------------------------------------ (p) the park on foot: friends and things to do
 // Real art, real touches (Playwright touchscreen + CDP touch moves), 390 x 844 and one pass at 600 x 800.
 if (only.includes('p')) {
@@ -502,6 +619,12 @@ if (only.includes('p')) {
     const notLoaded = await pk(page);
     const r = await driveTo(page, 'park');
     const loadedWhileDriving = r.mode === 'drive' ? true : notLoaded !== null;
+    await tick(page, 1.5);
+    // parked in the car at the park: nobody is loaded yet; ONE tap on "Get out" (real finger) and she is on foot
+    const parked = await st(page);
+    const parkedPk = await pk(page);
+    check(`(p ${name}) parked at the park she waits in the car with a "Get out" button; one real tap gets her out`, parked.mode === 'out' && parked.action === 'getout' && parked.girl.inCar && parkedPk === null, `mode ${parked.mode}, action ${parked.action}, park ${JSON.stringify(parkedPk)}`);
+    { const a0 = await page.evaluate(() => __town.actionAt()); await touchTap(page, lay, a0.x, a0.y); }
     await tick(page, 1.5);
     // the people load in the background once she is out: real event-loop turns
     let p = null;
@@ -827,9 +950,10 @@ if (only.includes('x')) {
     const b = e.getBoundingClientRect(), c = document.getElementById('game').getBoundingClientRect();
     return { x: b.left - c.left, y: b.top - c.top, w: b.width, h: b.height };
   }));
-  check('(x) the "0/3" counter chip sits in the top band, in the column, clear of the HUD pills',
-    chip && chip.y >= 0 && chip.y + chip.h <= lay.playRect.y + 6 && chip.x >= 0 && chip.x + chip.w <= lay.column.w && !hud.some((h) => overlap(h, chip)),
-    `chip ${JSON.stringify(chip)}, playRect ${JSON.stringify(lay.playRect)}`);
+  const pin = await page.evaluate(() => __town.boxes().where);
+  check('(x) the "0/3" counter chip sits in the top band, in the column, clear of the HUD pills and of the "where to?" pin',
+    chip && chip.y >= 0 && chip.y + chip.h <= lay.playRect.y + 6 && chip.x >= 0 && chip.x + chip.w <= lay.column.w && !hud.some((h) => overlap(h, chip)) && !!pin && !overlap(pin, chip),
+    `chip ${JSON.stringify(chip)}, pin ${JSON.stringify(pin)}, playRect ${JSON.stringify(lay.playRect)}`);
 
   // ---- three deliveries, each by driving into the ring
   const places = x.stops.map((q) => q.id);
@@ -894,6 +1018,8 @@ if (only.includes('x')) {
   await tick(page, 0.3);
   await page.evaluate(() => { const p = __town.data().places.find((q) => q.id === 'park'); __town.teleport(p.park[0], p.park[1], 0); });
   await tick(page, 4);
+  // parked at the park: "Get out" (one real tap), then she is on foot
+  { const a0 = await page.evaluate(() => __town.actionAt()); await touchTap(a0.x, a0.y); await tick(page, 1.5); }
   let p = null;
   for (let i = 0; i < 80; i++) {
     p = await pk();

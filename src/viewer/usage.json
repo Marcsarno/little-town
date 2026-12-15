@@ -39,16 +39,18 @@
    "used": true,
    "where": [
     "home Baxter: update",
-    "home: do catch"
+    "quests: update",
+    "quests: do catch"
    ],
    "places": [
     "home Baxter",
-    "home"
+    "quests"
    ],
    "sites": [
     "src/game/baxter.ts:97",
-    "src/game/quests/home.ts:1379",
-    "src/game/quests/home.ts:1401"
+    "src/game/quests/guide.ts:429",
+    "src/game/quests/home.ts:1437",
+    "src/game/quests/home.ts:1459"
    ],
    "source": "scan"
   },
@@ -117,10 +119,10 @@
   "carry": {
    "used": true,
    "where": [
-    "game: tap box"
+    "shoe store: tap box"
    ],
    "places": [
-    "game"
+    "shoe store"
    ],
    "sites": [
     "src/places/shoe_store/scene.ts:477"
@@ -156,9 +158,9 @@
     "home"
    ],
    "sites": [
-    "src/game/home-scene.ts:171",
-    "src/game/home-scene.ts:301",
-    "src/game/home-scene.ts:413"
+    "src/game/home-scene.ts:184",
+    "src/game/home-scene.ts:316",
+    "src/game/home-scene.ts:421"
    ],
    "source": "scan"
   },
@@ -168,9 +170,9 @@
     "home dress-up: pick",
     "home family: play game",
     "home: find elf",
-    "home: do catch",
-    "home: custom",
-    "home: reward",
+    "quests: do catch",
+    "quests: custom",
+    "quests: reward",
     "home job: steps",
     "home job: celebrate",
     "home dress-up: cheer",
@@ -181,7 +183,7 @@
     "school: kick",
     "school: do cage",
     "school: cheer",
-    "game: run gag",
+    "shoe store: run gag",
     "tennis: do basket",
     "tennis: landed",
     "tennis: on reward",
@@ -195,25 +197,26 @@
     "home dress-up",
     "home family",
     "home",
+    "quests",
     "home job",
     "jiu-jitsu",
     "school",
-    "game",
+    "shoe store",
     "tennis",
     "town"
    ],
    "sites": [
     "src/game/decor-ui.ts:137",
     "src/game/family.ts:1053",
-    "src/game/home-scene.ts:305",
-    "src/game/quests/home.ts:1433",
-    "src/game/quests/home.ts:1517",
-    "src/game/quests/home.ts:1536",
-    "src/game/quests/home.ts:1977",
+    "src/game/home-scene.ts:320",
+    "src/game/quests/home.ts:1491",
+    "src/game/quests/home.ts:1575",
+    "src/game/quests/home.ts:1594",
+    "src/game/quests/home.ts:2048",
     "src/game/stations/rooms.ts:326",
-    "src/game/stations/system.ts:601",
-    "src/game/stations/system.ts:611",
-    "src/game/wardrobe-ui.ts:516",
+    "src/game/stations/system.ts:618",
+    "src/game/stations/system.ts:628",
+    "src/game/wardrobe-ui.ts:522",
     "src/places/dojo/quest.ts:98",
     "src/places/dojo/scene.ts:491",
     "src/places/dojo/scene.ts:837",
@@ -252,9 +255,9 @@
     "school: choose",
     "school: back to class",
     "school: update",
-    "game: scene",
-    "game: try on",
-    "game: tap box",
+    "shoe store: scene",
+    "shoe store: try on",
+    "shoe store: tap box",
     "squishy shop: pippa",
     "squishy shop: clap",
     "squishy shop: update",
@@ -275,7 +278,7 @@
     "home family",
     "jiu-jitsu",
     "school",
-    "game",
+    "shoe store",
     "squishy shop",
     "tennis",
     "park",
@@ -377,7 +380,7 @@
     "school: to recess",
     "school: cheer",
     "school: kids",
-    "game: scene",
+    "shoe store: scene",
     "park: cheer",
     "park: greeting",
     "park: celebrate",
@@ -387,7 +390,7 @@
    "places": [
     "home family",
     "school",
-    "game",
+    "shoe store",
     "park",
     "town"
    ],
@@ -487,13 +490,14 @@
     "home family: finish",
     "home family: high five",
     "home family: play game",
-    "home: give reach",
-    "home: do bin",
-    "home: place dog",
-    "home: clear gi",
-    "home: do catch",
-    "home: party",
-    "home: clear world",
+    "quests: update",
+    "quests: give reach",
+    "quests: do bin",
+    "quests: place dog",
+    "quests: clear gi",
+    "quests: do catch",
+    "quests: party",
+    "quests: clear world",
     "home job: steps",
     "home job: after",
     "home job: dog out",
@@ -517,7 +521,7 @@
     "school: to classroom",
     "school: teacher say",
     "school: choose",
-    "game: run gag",
+    "shoe store: run gag",
     "squishy shop: defaults",
     "squishy shop: load",
     "squishy shop: once",
@@ -534,18 +538,18 @@
     "park: routine",
     "park: once",
     "park: update",
-    "town: hop out"
+    "town: get out"
    ],
    "places": [
     "everywhere",
     "home Baxter",
     "home family",
-    "home",
+    "quests",
     "home job",
     "home dress-up",
     "jiu-jitsu",
     "school",
-    "game",
+    "shoe store",
     "squishy shop",
     "tennis",
     "park",
@@ -566,27 +570,31 @@
     "src/game/family.ts:1035",
     "src/game/family.ts:1036",
     "src/game/family.ts:1051",
-    "src/game/quests/home.ts:83",
-    "src/game/quests/home.ts:85",
+    "src/game/quests/guide.ts:405",
+    "src/game/quests/guide.ts:446",
+    "src/game/quests/guide.ts:454",
+    "src/game/quests/guide.ts:466",
     "src/game/quests/home.ts:88",
-    "src/game/quests/home.ts:96",
-    "src/game/quests/home.ts:102",
-    "src/game/quests/home.ts:1010",
-    "src/game/quests/home.ts:1174",
-    "src/game/quests/home.ts:1286",
-    "src/game/quests/home.ts:1388",
-    "src/game/quests/home.ts:1442",
-    "src/game/quests/home.ts:1443",
-    "src/game/quests/home.ts:1565",
-    "src/game/quests/home.ts:1749",
+    "src/game/quests/home.ts:90",
+    "src/game/quests/home.ts:93",
+    "src/game/quests/home.ts:101",
+    "src/game/quests/home.ts:107",
+    "src/game/quests/home.ts:1068",
+    "src/game/quests/home.ts:1232",
+    "src/game/quests/home.ts:1344",
+    "src/game/quests/home.ts:1446",
+    "src/game/quests/home.ts:1500",
+    "src/game/quests/home.ts:1501",
+    "src/game/quests/home.ts:1623",
+    "src/game/quests/home.ts:1807",
     "src/game/stations/fun.ts:307",
     "src/game/stations/kitchen.ts:604",
     "src/game/stations/rooms.ts:519",
     "src/game/stations/rooms.ts:664",
     "src/game/stations/rooms.ts:665",
-    "src/game/stations/system.ts:570",
-    "src/game/stations/system.ts:574",
-    "src/game/wardrobe-ui.ts:190",
+    "src/game/stations/system.ts:587",
+    "src/game/stations/system.ts:591",
+    "src/game/wardrobe-ui.ts:196",
     "src/places/dojo/people.ts:153",
     "src/places/dojo/people.ts:170",
     "src/places/dojo/people.ts:196",
@@ -648,9 +656,9 @@
     "src/places/town/park.ts:723",
     "src/places/town/park.ts:795",
     "src/places/town/park.ts:796",
-    "src/places/town/scene.ts:542",
-    "src/places/town/scene.ts:543",
-    "src/places/town/scene.ts:544"
+    "src/places/town/scene.ts:563",
+    "src/places/town/scene.ts:564",
+    "src/places/town/scene.ts:565"
    ],
    "source": "hand"
   },
@@ -694,33 +702,37 @@
     "home Baxter: celebrate",
     "home family: can act",
     "home family: play game",
-    "home: do frame",
-    "home: do mom art",
-    "home: distract",
-    "home: do catch",
-    "home: custom",
-    "home: party",
+    "quests: sniff",
+    "quests: update",
+    "quests: do frame",
+    "quests: do mom art",
+    "quests: distract",
+    "quests: do catch",
+    "quests: custom",
+    "quests: party",
     "home job: steps",
     "home job: dog in",
+    "home: pet",
     "school: land",
     "school: update",
     "school: people",
-    "game: run gag",
+    "shoe store: run gag",
     "tennis: people",
     "park: park-data",
     "park: routine",
     "park: greeting",
     "town: high five",
     "town: describe",
-    "town: hop out"
+    "town: get out"
    ],
    "places": [
     "home Baxter",
     "home family",
-    "home",
+    "quests",
     "home job",
+    "home",
     "school",
-    "game",
+    "shoe store",
     "tennis",
     "park",
     "town"
@@ -729,16 +741,19 @@
     "src/game/baxter.ts:40",
     "src/game/family.ts:438",
     "src/game/family.ts:1052",
-    "src/game/quests/home.ts:678",
-    "src/game/quests/home.ts:749",
-    "src/game/quests/home.ts:966",
-    "src/game/quests/home.ts:1376",
-    "src/game/quests/home.ts:1505",
-    "src/game/quests/home.ts:1597",
+    "src/game/quests/guide.ts:251",
+    "src/game/quests/guide.ts:449",
+    "src/game/quests/home.ts:729",
+    "src/game/quests/home.ts:800",
+    "src/game/quests/home.ts:1017",
+    "src/game/quests/home.ts:1434",
+    "src/game/quests/home.ts:1563",
+    "src/game/quests/home.ts:1655",
     "src/game/stations/fun.ts:450",
     "src/game/stations/rooms.ts:611",
     "src/game/stations/rooms.ts:634",
     "src/game/stations/rooms.ts:650",
+    "src/game/tutorial.ts:159",
     "src/places/school/activities.ts:379",
     "src/places/school/activities.ts:580",
     "src/places/school/activities.ts:582",
@@ -750,7 +765,7 @@
     "src/places/town/park.ts:484",
     "src/places/town/quest.ts:660",
     "src/places/town/quest.ts:825",
-    "src/places/town/scene.ts:545"
+    "src/places/town/scene.ts:566"
    ],
    "source": "scan"
   },
@@ -810,23 +825,23 @@
    "used": true,
    "where": [
     "home family: routine",
-    "home: distract",
-    "home: update shoe",
+    "quests: distract",
+    "quests: update shoe",
     "jiu-jitsu: do fresh",
     "squishy shop: update",
     "park: routine"
    ],
    "places": [
     "home family",
-    "home",
+    "quests",
     "jiu-jitsu",
     "squishy shop",
     "park"
    ],
    "sites": [
     "src/game/family.ts:602",
-    "src/game/quests/home.ts:973",
-    "src/game/quests/home.ts:1138",
+    "src/game/quests/home.ts:1024",
+    "src/game/quests/home.ts:1196",
     "src/places/dojo/quest.ts:85",
     "src/places/squishy_shop/pippa.ts:313",
     "src/places/town/park.ts:414"
@@ -841,7 +856,7 @@
     "school: do clues",
     "school: answer",
     "school: choose",
-    "game: scene",
+    "shoe store: scene",
     "squishy shop: pippa",
     "tennis: people",
     "park: routine"
@@ -849,7 +864,7 @@
    "places": [
     "home family",
     "school",
-    "game",
+    "shoe store",
     "squishy shop",
     "tennis",
     "park"
@@ -893,19 +908,19 @@
   "pickup": {
    "used": true,
    "where": [
-    "home: collect",
-    "home: do frame",
+    "quests: collect",
+    "quests: do frame",
     "school: do pencils",
-    "game: tap box"
+    "shoe store: tap box"
    ],
    "places": [
-    "home",
+    "quests",
     "school",
-    "game"
+    "shoe store"
    ],
    "sites": [
-    "src/game/quests/home.ts:563",
-    "src/game/quests/home.ts:697",
+    "src/game/quests/home.ts:614",
+    "src/game/quests/home.ts:748",
     "src/places/school/quest.ts:279",
     "src/places/shoe_store/scene.ts:471"
    ],
@@ -958,14 +973,14 @@
   "pose_sit": {
    "used": true,
    "where": [
-    "home: custom"
+    "quests: custom"
    ],
    "places": [
-    "home"
+    "quests"
    ],
    "sites": [
-    "src/game/quests/home.ts:1462",
-    "src/game/quests/home.ts:1463"
+    "src/game/quests/home.ts:1520",
+    "src/game/quests/home.ts:1521"
    ],
    "source": "scan"
   },
@@ -979,8 +994,8 @@
     "home"
    ],
    "sites": [
-    "src/game/home-scene.ts:232",
-    "src/game/home-scene.ts:300"
+    "src/game/home-scene.ts:251",
+    "src/game/home-scene.ts:315"
    ],
    "source": "scan"
   },
@@ -990,7 +1005,7 @@
     "home family: can act",
     "home family: set base",
     "home family: target y",
-    "home: give reach",
+    "quests: give reach",
     "school: people",
     "school: seated clip",
     "school: to classroom",
@@ -998,14 +1013,14 @@
    ],
    "places": [
     "home family",
-    "home",
+    "quests",
     "school"
    ],
    "sites": [
     "src/game/family.ts:439",
     "src/game/family.ts:575",
     "src/game/family.ts:747",
-    "src/game/quests/home.ts:82",
+    "src/game/quests/home.ts:87",
     "src/places/school/people.ts:15",
     "src/places/school/people.ts:98",
     "src/places/school/scene.ts:200",
@@ -1107,8 +1122,9 @@
     "home family: set base",
     "home family: lilah stop",
     "home family: target y",
-    "home: give reach",
-    "home: place dog",
+    "quests: update",
+    "quests: give reach",
+    "quests: place dog",
     "home job: steps",
     "home job: dog in",
     "home job: park dog",
@@ -1132,7 +1148,7 @@
     "home Baxter",
     "home dress-up",
     "home family",
-    "home",
+    "quests",
     "home job",
     "school",
     "park",
@@ -1146,14 +1162,15 @@
     "src/game/family.ts:591",
     "src/game/family.ts:747",
     "src/game/family.ts:751",
-    "src/game/quests/home.ts:81",
-    "src/game/quests/home.ts:1202",
+    "src/game/quests/guide.ts:445",
+    "src/game/quests/home.ts:86",
+    "src/game/quests/home.ts:1260",
     "src/game/stations/fun.ts:356",
     "src/game/stations/rooms.ts:656",
     "src/game/stations/rooms.ts:657",
-    "src/game/stations/system.ts:802",
-    "src/game/stations/system.ts:803",
-    "src/game/wardrobe-ui.ts:449",
+    "src/game/stations/system.ts:819",
+    "src/game/stations/system.ts:820",
+    "src/game/wardrobe-ui.ts:455",
     "src/places/school/activities.ts:159",
     "src/places/school/activities.ts:336",
     "src/places/school/people.ts:67",
@@ -1191,16 +1208,18 @@
   "sleep": {
    "used": true,
    "where": [
-    "home: place dog",
-    "home: do catch"
+    "quests: update",
+    "quests: place dog",
+    "quests: do catch"
    ],
    "places": [
-    "home"
+    "quests"
    ],
    "sites": [
-    "src/game/quests/home.ts:1202",
-    "src/game/quests/home.ts:1418",
-    "src/game/quests/home.ts:1419"
+    "src/game/quests/guide.ts:385",
+    "src/game/quests/home.ts:1260",
+    "src/game/quests/home.ts:1476",
+    "src/game/quests/home.ts:1477"
    ],
    "source": "scan"
   },
@@ -1222,16 +1241,18 @@
   "sniff": {
    "used": true,
    "where": [
-    "home: custom",
+    "quests: sniff",
+    "quests: custom",
     "home job: steps",
     "home job: after"
    ],
    "places": [
-    "home",
+    "quests",
     "home job"
    ],
    "sites": [
-    "src/game/quests/home.ts:1502",
+    "src/game/quests/guide.ts:248",
+    "src/game/quests/home.ts:1560",
     "src/game/stations/fun.ts:432",
     "src/game/stations/kitchen.ts:596"
    ],
@@ -1309,7 +1330,7 @@
     "school: people",
     "school: do clues",
     "school: teacher say",
-    "game: scene",
+    "shoe store: scene",
     "squishy shop: pippa",
     "tennis: people",
     "tennis: start step",
@@ -1321,7 +1342,7 @@
     "home family",
     "jiu-jitsu",
     "school",
-    "game",
+    "shoe store",
     "squishy shop",
     "tennis",
     "park",
@@ -1495,7 +1516,7 @@
     "home family: finish",
     "home: walk speed",
     "school: climb",
-    "game: run gag",
+    "shoe store: run gag",
     "tennis: footwork"
    ],
    "places": [
@@ -1504,7 +1525,7 @@
     "home family",
     "home",
     "school",
-    "game",
+    "shoe store",
     "tennis"
    ],
    "sites": [
@@ -1534,16 +1555,14 @@
     "school: back to class",
     "school: cheer",
     "squishy shop: load",
-    "park: greeting",
-    "town: hop out"
+    "park: greeting"
    ],
    "places": [
     "home family",
     "home job",
     "school",
     "squishy shop",
-    "park",
-    "town"
+    "park"
    ],
    "sites": [
     "src/game/family.ts:811",
@@ -1561,8 +1580,7 @@
     "src/places/school/scene.ts:384",
     "src/places/school/scene.ts:400",
     "src/places/squishy_shop/pippa.ts:115",
-    "src/places/town/park.ts:484",
-    "src/places/town/scene.ts:560"
+    "src/places/town/park.ts:484"
    ],
    "source": "scan"
   }

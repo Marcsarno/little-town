@@ -7,22 +7,23 @@
 
 .pl-xmas-chip {
   position: absolute;
-  right: max(12px, var(--safe-r));
+  /* left of the town's "where to?" pin (60 px wide, 12 px from the edge, ui.ts / style.css) */
+  right: calc(max(12px, var(--safe-r)) + 60px + 8px);
   top: calc(var(--band-top) + (var(--band-h) - 48px) / 2);
   height: 48px;
   box-sizing: border-box;
-  padding: 0 16px 0 12px;
+  padding: 0 12px 0 9px;
   border-radius: 999px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
   background: linear-gradient(#ff6b78, #d8404f);
   color: #fff;
-  font: 900 26px / 1 var(--font);
+  font: 900 24px / 1 var(--font);
   text-shadow: 0 2px 0 rgba(120, 20, 40, 0.4);
   box-shadow: 0 4px 0 #a82a3a, 0 8px 14px rgba(74, 47, 60, 0.25);
 }
-.pl-xmas-chip i { font-style: normal; font-size: 28px; line-height: 1; }
+.pl-xmas-chip i { font-style: normal; font-size: 24px; line-height: 1; }
 .pl-xmas-chip.pop { animation: pl-xmas-pop 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
 @keyframes pl-xmas-pop { from { transform: scale(0.6); } to { transform: scale(1); } }
 

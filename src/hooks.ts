@@ -12,6 +12,8 @@ import { quests } from './game/quests/manager';
 import { dressedLast, lookOf, savedLook, shownOf, wearLook } from './game/look';
 import type { PlaceResult } from './places/registry';
 import type { Hud } from './ui/hud';
+import { assist } from './game/quests/guide';
+import { params } from './core/params';
 
 interface Deps {
   ready: Promise<void>;
@@ -33,8 +35,36 @@ export function installHooks(d: Deps) {
   };
   const api = {
     ready: d.ready,
-    /** Stop (true) or restart (false) the requestAnimationFrame loop. */
-    setManual: d.setManual,
+    /**
+     * Stop (true) or restart (false) the requestAnimationFrame loop. A game driven by the hooks has Baxter's guide
+     * and tutorial off (they would move Baxter under every older check) unless the URL has ?assist=1 or
+     * `assist(true)` is called (docs/INTERACTION.md).
+     */
+    setManual(on: boolean) {
+      if (on && params.raw.get('assist') !== '1') assist.on = false;
+      d.setManual(on);
+    },
+    /** Baxter's guide and tutorial on or off (the game has them on). */
+    assist(on: boolean) {
+      assist.on = on;
+      return assist.on;
+    },
+    /** The one action button: the thing it offers (key), and the candidates' look. */
+    action() {
+      const s = d.manager.current;
+      return { id: d.hud.currentAction, label: d.hud.currentLabel, key: s instanceof HomeScene ? s.snapshot().actionKey : null, box: d.hud.boxes().action ?? null };
+    },
+    /** The shimmer at home: every sparkling thing (id, kind, on, fade, where). */
+    shimmer: () => home().shimmer.describe(),
+    /** Baxter the guide: mode, target, door, paw prints, the badge over his head. */
+    guide: () => home().guide.describe(),
+    /** Baxter's tutorial: step, done, his line, the Skip button's box. `tutorial('start' | 'skip')` drives it. */
+    tutorial(what?: 'start' | 'skip') {
+      const h = home();
+      if (what === 'start') h.tutorial.start();
+      if (what === 'skip') h.tutorial.skip();
+      return h.tutorial.describe();
+    },
     /** Advance the game by dt seconds and (by default) render one frame. */
     tick(dt: number, draw = true) {
       d.step(dt);

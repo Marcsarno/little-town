@@ -1,25 +1,25 @@
 {
  "version": 1,
  "note": "Quest props (blender/props/quest/build.py). One object per name, origin at the base centre (hand-held things at the grip), facing +Z, metres. size = [width, height, depth] including child parts; min / max are the local bounds in glTF axes. Objects sit on a grid in the file only so a viewer shows them all: zero the position.",
- "triangles": 90590,
+ "triangles": 89674,
  "objects": {
   "shoe_stinky": {
    "size": [
-    0.139,
-    0.215,
-    0.28
+    0.103,
+    0.115,
+    0.24
    ],
    "min": [
-    -0.064,
+    -0.051,
     0.0,
-    -0.14
+    -0.12
    ],
    "max": [
-    0.075,
-    0.215,
-    0.14
+    0.051,
+    0.115,
+    0.12
    ],
-   "triangles": 1828,
+   "triangles": 1824,
    "origin": "base centre",
    "note": "the pooped-in shoe; small comic brown swirl in the opening"
   },
@@ -796,21 +796,21 @@
   },
   "keep_shoe": {
    "size": [
-    0.087,
-    0.134,
-    0.151
+    0.099,
+    0.094,
+    0.129
    ],
    "min": [
-    -0.038,
+    -0.05,
     0.0,
-    -0.073
+    -0.064
    ],
    "max": [
     0.049,
-    0.134,
-    0.078
+    0.094,
+    0.065
    ],
-   "triangles": 1980,
+   "triangles": 1920,
    "origin": "base centre"
   },
   "keep_cookie": {
@@ -910,21 +910,21 @@
   },
   "keep_ball": {
    "size": [
-    0.143,
-    0.127,
-    0.092
+    0.124,
+    0.139,
+    0.108
    ],
    "min": [
-    -0.07,
+    -0.062,
     0.0,
-    -0.045
+    -0.054
    ],
    "max": [
-    0.074,
-    0.127,
-    0.047
+    0.062,
+    0.139,
+    0.054
    ],
-   "triangles": 2364,
+   "triangles": 1512,
    "origin": "base centre"
   },
   "keep_soap": {

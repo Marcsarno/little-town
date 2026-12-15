@@ -23,6 +23,8 @@ const container = document.getElementById('game')!;
 const stage = new Stage(container);
 const input = new Input(stage);
 const hud = new Hud(container);
+// a finger that slides off the action button walks (docs/INTERACTION.md)
+hud.toStick = (id, x, y) => input.adopt(id, x, y);
 /** While the loading cover hid the switch, the scene fades in from the cover, not from black (see `coverOffWhenEntered`). */
 let fadeUnderCover = false;
 const manager = new SceneManager((k) => hud.setFade(fadeUnderCover ? 0 : k));

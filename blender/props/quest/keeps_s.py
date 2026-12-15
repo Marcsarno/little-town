@@ -13,9 +13,22 @@ def plinth(w=0.08, d=0.05, h=0.014, col='#F2C14E'):
 
 
 def keep_shoe():
-    pcs = SH.sensible(0.145, up='#F2C14E', soleCol='#FFFDF8', metal='#FFFDF8', collar='#FFFDF8', strap='#E8A92E', shine=True)
-    # a golden shoe wants to sparkle: a little star above the toe
-    pcs.append(sh.star(0.016, 0.0072, depth=0.007, points=4, col='#FFF3B0', bevel=0.001).rot(90, 0, 0).at(0.0, -0.075, 0.115))
+    """The trophy of the shoe quest: the same grandma shoe, small and golden, a pink ribbon bow on the tongue and a sparkle."""
+    pcs, info = SH.grandma(0.14, up='#F2C14E', cap='#FFFDF8', sole_col='#FFFDF8', heel_col='#E8A92E', strap='#FF8FB3', metal='#FFFDF8',
+                           tongue='#FFFDF8', collar='#FFFDF8', liner='#7A4A2B', chunk=1.22)
+    # a tiny pink ribbon bow on the tongue
+    bx, by, bz = 0.0, info['ytongue'] - 0.002, info['ztongue'] + 0.006
+    pk, pd = '#FF8FB3', '#E5688F'
+    for sgn in (-1, 1):
+        pcs.append(sh.ball(1.0, sub=2, col=pk).scale(0.013, 0.007, 0.009).rot(0, sgn * 25, 0).at(bx + sgn * 0.012, by, bz))
+    pcs.append(sh.ball(0.006, sub=2, col=pd).at(bx, by, bz))
+    for sgn in (-1, 1):
+        pcs.append(sh.ball(1.0, sub=1, col=pd).scale(0.0045, 0.004, 0.012).rot(0, sgn * 18, 0).at(bx + sgn * 0.004, by + 0.004, bz - 0.011))
+    # a golden four-point sparkle above the toe
+    pcs.append(sh.star(0.019, 0.0075, depth=0.006, points=4, col='#FFE27A', bevel=0.001).rot(90, 0, 0).at(0.0, info['ytoe'] + 0.012, info['H'] + 0.02).mat('glow_warm'))
+    # turned a little (toe to the front-left) so the shelf sees its side and not only its toe
+    for p in pcs:
+        p.rot(0, 0, -32)
     return pcs
 
 
@@ -100,16 +113,28 @@ def keep_duck():
 
 
 def keep_ball():
-    R = 0.043
-    cup = sh.lathe([(0.0, 0.0), (0.03, 0.0), (0.038, 0.014), (0.028, 0.02), (0.0, 0.02)], segs=22, col='#F2C14E', r=0.004)
+    """A fuzzy tennis ball on a tiny stand: the curved seam (two hooked halves) in white, a fuzzy yellow-green skin."""
+    R = 0.05
+    cup = sh.lathe([(0.0, 0.0), (0.034, 0.0), (0.04, 0.007), (0.036, 0.016), (0.024, 0.022), (0.0, 0.022)], segs=18, col='#F2C14E', r=0.004, n=2)
     pcs = [cup]
-    ball = [sh.uvball(R, segs=24, rings=16, col='#D8F05A').at(0, 0, 0)]
-    ball.append(sh.tube(HM.seam(R), r=R * 0.075, segs=6, col='#FFFDF8', caps=False))
-    for p in ball:
-        pcs.append(p.at(0, 0, 0.02 + R - 0.004))
-    for (x, z, r) in ((0.058, 0.098, 0.016), (-0.058, 0.115, 0.012), (-0.045, 0.06, 0.009), (0.0, 0.14, 0.0)):
+    zc = 0.022 + R - 0.012
+    ball = sh.uvball(R, segs=24, rings=14, col='#D4EE3A')
+    ball.shade(lambda co, n: '#CFEA33' if hsh(round(co.x * 90), round(co.y * 90), round(co.z * 90)) > 0.5 else '#DCF445')
+    ball.noise(0.0012, freq=60.0, seed=3.0)
+    # the tennis-ball seam: x = a cos t + b cos 3t, y = a sin t - b sin 3t, z = 2 sqrt(ab) sin 2t lies exactly on the unit sphere
+    sp = []
+    ka, kb = 0.6, 0.4
+    for i in range(41):
+        t = 2 * PI * i / 40
+        sp.append(((ka * math.cos(t) + kb * math.cos(3 * t)) * R * 1.01, (ka * math.sin(t) - kb * math.sin(3 * t)) * R * 1.01, 2 * math.sqrt(ka * kb) * math.sin(2 * t) * R * 1.01))
+    seam = sh.tube(sp, r=R * 0.085, segs=5, col='#FFFDF8', caps=False)
+    for pc in (ball, seam):
+        # turn the ball so the seam's two curved halves face the front (-Y) and the top shows a hook
+        pc.rot(0, 0, 0).rot(35, 0, 0).at(0, 0, zc)
+    pcs += [ball, seam]
+    for (x, z, r) in ((0.05, 0.126, 0.0125), (-0.052, 0.112, 0.0095), (0.0, 0.158, 0.0)):
         if r > 0:
-            pcs.append(sh.star(r, r * 0.32, points=4, depth=0.004, col='#FFF3B0', bevel=0.0005).rot(90, 0, 0).at(x, -0.045, z).mat('glow_warm'))
+            pcs.append(sh.star(r, r * 0.32, points=4, depth=0.004, col='#FFF3B0', bevel=0).rot(90, 0, 0).at(x, -0.045, z).mat('glow_warm'))
     return pcs
 
 

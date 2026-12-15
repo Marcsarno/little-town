@@ -114,14 +114,44 @@
 .q-pointer[hidden] { display: none; }
 .q-pointer svg {
   position: absolute;
-  left: -32px;
-  top: -32px;
-  width: 64px;
-  height: 64px;
   filter: drop-shadow(0 3px 2px rgba(74, 47, 60, 0.35));
+}
+/* the Baxter face stays upright; the arrow round it turns toward the way (and nudges along it) */
+.q-pointer svg.face { left: -24px; top: -24px; width: 48px; height: 48px; }
+.q-pointer svg.arr {
+  left: -36px;
+  top: -36px;
+  width: 72px;
+  height: 72px;
+  transform-origin: 50% 50%;
   animation: q-nudge 0.8s ease-in-out infinite;
 }
-@keyframes q-nudge { 0%, 100% { transform: translateX(-5px); } 50% { transform: translateX(7px); } }
+@keyframes q-nudge { 0%, 100% { translate: -3px 0; } 50% { translate: 4px 0; } }
+
+/* Baxter's badge over his head (src/game/quests/guide.ts): "!", the place's picture at the door, "Zzz" */
+.bx-badge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  pointer-events: none;
+  margin: -64px 0 0 -26px;
+  min-width: 52px;
+  height: 52px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-radius: 26px;
+  background: #fffaf2;
+  border: 3px solid #ffd34d;
+  box-shadow: 0 3px 0 rgba(74, 47, 60, 0.2);
+  color: #e0405a;
+  font: 900 30px/46px var(--font, ui-rounded, sans-serif);
+  text-align: center;
+}
+.bx-badge.pic { font-family: 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif; font-size: 28px; }
+.bx-badge[hidden] { display: none; }
+.bx-badge.in { animation: bx-pop 0.35s cubic-bezier(0.3, 1.8, 0.5, 1); }
+@keyframes bx-pop { 0% { scale: 0.3; } 100% { scale: 1; } }
 
 /* the reward card: the stations' card style, in the middle of the play rect; a tap anywhere closes it */
 .q-card {

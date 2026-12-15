@@ -433,7 +433,7 @@ export class TownScene implements GameScene {
     this.renderCarPictures();
     if (this.mode === 'pick') this.ui.showPicker(true, (this.slice.car as CarId) || null);
     else this.setMode('drive');
-    this.ui.on('action', (id) => void (id.startsWith('q:') ? this.questAction?.(id) : id === 'goin' ? this.goIn() : id === 'xmaspick' ? this.pickPresents() : this.backToCar()));
+    this.ui.on('action', (id) => void (id.startsWith('q:') ? this.questAction?.(id) : id === 'goin' ? this.goIn() : id === 'getout' ? this.getOut() : id === 'xmaspick' ? this.pickPresents() : this.backToCar()));
     this.frameCam();
     this.cam.snap(this.driver.x, this.driver.z);
     this.light.follow(this.cam.target);
@@ -508,15 +508,34 @@ export class TownScene implements GameScene {
     if (w.__town && (w.__town as { scene: unknown }).scene === this) delete w.__town;
   }
 
-  // ------------------------------------------------------------------ arriving and getting out
+  // ------------------------------------------------------------------ arriving and going in
+  /**
+   * The car reaches a place's ring: it rolls softly to the parking spot and the ONE big button shows at once:
+   * "Go in" + the place's name (a shop, school, the gym, the tennis club, home), or "Get out" at the park (where
+   * she walks around). She stays in the car: Go in is one tap straight into the place (no getting out, no
+   * walking to the door); pushing the stick again drives on. Mode 'arrive' while the car settles, then 'out'.
+   */
   private arrive(r: Ring) {
     this.atRing = r;
     r.armed = false;
     if (this.ui.selected === r.place.id) this.ui.toggleWhere(null);
     this.setMode('arrive');
-    const yaw = Math.abs(Math.sin(this.driver.yaw - this.roadYaw(r.place.park[0], r.place.park[1]))) < 0.5 ? null : null;
-    this.driver.pull = { x: r.place.park[0], z: r.place.park[1], yaw };
+    this.driver.pull = { x: r.place.park[0], z: r.place.park[1], yaw: null };
+    this.showPlaceButton(r.place);
     audio.ding(1.2);
+  }
+
+  private showPlaceButton(p: PlaceSpot) {
+    const look = lookOf(p.id, p.name);
+    if (p.id === 'park') this.ui.setAction('getout', look.icon, 'Get out', p.name);
+    else this.ui.setAction('goin', look.icon, 'Go in', p.name);
+  }
+
+  /** She pushed the stick again while parked: drive on (the rings here stay off until she is clear of them). */
+  private resumeDrive() {
+    for (const r of this.rings) if (Math.hypot(r.place.park[0] - this.driver.x, r.place.park[1] - this.driver.z) < RING_R + 1) r.armed = false;
+    this.atRing = null;
+    this.setMode('drive');
   }
 
   /** A free spot beside the car on the door side (or the other side, or behind). */
@@ -529,8 +548,10 @@ export class TownScene implements GameScene {
     return { x: d.x + tries[0][0], z: d.z + tries[0][1] };
   }
 
-  private async hopOut() {
-    const r = this.atRing!;
+  /** The park only: "Get out" hops her and Baxter out beside the car and she is on foot (park.ts). */
+  async getOut() {
+    const r = this.atRing;
+    if ((this.mode !== 'out' && this.mode !== 'arrive') || !r || r.place.id !== 'park' || this.left) return;
     this.setMode('hop');
     const g = this.girl, d = this.dog;
     const spot = this.besideCar(r.place.door);
@@ -553,13 +574,7 @@ export class TownScene implements GameScene {
     audio.pop(0.9);
     g.yaw = Math.atan2(r.place.door[0] - spot.x, r.place.door[1] - spot.z);
     if (this.left) return;
-    if (r.place.id === 'park') this.startFoot();
-    else {
-      this.setMode('out');
-      this.stickFree = false;
-      void g.playOnce('wave');
-      this.ui.setAction('goin', lookOf(r.place.id, r.place.name).icon, 'Go in');
-    }
+    this.startFoot();
   }
 
   private async hopIn() {
@@ -588,13 +603,13 @@ export class TownScene implements GameScene {
     this.setMode('drive');
   }
 
+  /** "Go in": one tap, straight into the place (the scene change fades; no getting out, no walk to the door). */
   async goIn() {
     const r = this.atRing;
-    if (this.mode !== 'out' || !r || this.left) return;
+    if ((this.mode !== 'out' && this.mode !== 'arrive') || !r || r.place.id === 'park' || this.left) return;
     this.setMode('enter');
-    const g = this.girl;
-    const walk = g.moveTo(r.place.door[0], r.place.door[1], 1.6);
-    await Promise.race([walk, tween(2.5, () => {})]);
+    audio.pop(1.2);
+    await tween(0.25, () => {});
     this.leave(r.place.id);
   }
 
@@ -626,7 +641,7 @@ export class TownScene implements GameScene {
     this.player.place(this.girl.object.position.x, this.girl.object.position.z, this.girl.yaw);
     this.baxter.place(this.dog.object.position.x, this.dog.object.position.z, this.dog.yaw);
     this.setMode('foot');
-    this.ui.setAction('backcar', '🚗', 'Car');
+    this.ui.setAction('backcar', '🚗', 'Get in');
     void this.baxter.celebrate();
     this.park = new Park({
       scene: this.scene, stage: this.ctx.stage, camera: () => this.cam.camera, player: this.player, baxter: this.baxter, world: this.footWorld,
@@ -698,13 +713,18 @@ export class TownScene implements GameScene {
       case 'arrive': {
         const r = this.atRing!;
         const dist = Math.hypot(r.place.park[0] - d.x, r.place.park[1] - d.z);
-        if ((Math.abs(d.v) < 0.05 && dist < 0.35) || this.modeTime > 3) void this.hopOut();
+        if ((Math.abs(d.v) < 0.05 && dist < 0.35) || this.modeTime > 3) {
+          // parked: the same button stays (setMode clears it)
+          this.setMode('out');
+          this.stickFree = false;
+          this.showPlaceButton(r.place);
+        }
         break;
       }
       case 'out':
-        // a new push (her thumb let go first) hops her back in
+        // a new push (her thumb let go first) drives on
         if (Math.hypot(stick.x, stick.y) < 0.2) this.stickFree = true;
-        else if (this.stickFree && this.modeTime > 0.6 && Math.hypot(stick.x, stick.y) > 0.4) void this.hopIn();
+        else if (this.stickFree && this.modeTime > 0.6 && Math.hypot(stick.x, stick.y) > 0.4) this.resumeDrive();
         break;
     }
 
@@ -728,6 +748,7 @@ export class TownScene implements GameScene {
     this.updateRings(dt);
     this.updateXmas(dt);
     this.updateGuide(dt);
+    this.ui.layoutSheet();
     this.fx.update(dt);
 
     // camera

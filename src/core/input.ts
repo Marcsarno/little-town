@@ -79,6 +79,18 @@ export class Input {
     this.base.classList.remove('on');
   }
 
+  /**
+   * A finger that landed on the action button but slides (or landed on a label that had just changed) becomes the
+   * joystick from where it landed (column px). No tap comes of it.
+   */
+  adopt(pointerId: number, x: number, y: number) {
+    if (this.capture || this.sp) return;
+    this.sp = { id: pointerId, baseX: x, baseY: y, startX: x, startY: y, t0: performance.now(), moved: true };
+    this.live = { x: 0, y: 0 };
+    this.base.classList.add('on');
+    this.draw();
+  }
+
   private down = (e: PointerEvent) => {
     e.preventDefault();
     const g = this.stage.toGame(e.clientX, e.clientY);

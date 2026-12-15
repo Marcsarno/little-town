@@ -3,7 +3,7 @@
 Code: `src/places/town/` — `index.ts` (PlaceDef), `scene.ts` (TownScene), `data.ts` (town.json
 reading + the built-in starting layout + road routes), `greybox.ts` (grey-box town from the data),
 `cars.ts` (kid cars: GLB or placeholder, node handles), `drive.ts` (arcade driving), `camera.ts`,
-`ui.ts` + `style.css` (car picker, where-to row, horn), `look.ts` (place pictures and signs).
+`ui.ts` + `style.css` (car picker, where-to pin and sheet, horn, the big Go in / Get out button), `look.ts` (place pictures and signs).
 Tests: `tools/tests/town.mjs`.
 
 ## How it works
@@ -23,13 +23,27 @@ Tests: `tools/tests/town.mjs`.
 - **Places.** Each place gets a glowing ring at `park` and a floating picture sign. Driving over the middle of a ring, or slowing
   below 3 m/s inside it, parks the car softly (with a place picked in "where to?", its ring catches
   her anywhere inside it and other rings only when she slows down, so passing along a lane does not
-  stop her), she (and Baxter) hop out and a big "Go in" button appears; it walks
-  her to the door and calls `ctx.leave({ stars, next: id })`. Letting go of the stick and pushing
-  it again hops her back in (a thumb still on the stick when she arrives does not). The big button
-  is the town's own (`.pl-town-action`): the shared HUD CSS hides `.action` while a place is open. The park is on foot: she walks the green with the joystick, Baxter follows, "Back to
-  the car" walks her back and she hops in.
-- **Where to?** A row of place pictures (top right); tap one and arrows on the road lead there
-  along the roads (road graph + Dijkstra); tap again to clear; arriving clears it.
+  stop her) and ONE big button shows at once (`.pl-town-action`, bottom right, 88 px tall: the place's picture,
+  "Go in", its name). She stays in the car: **Go in** is one tap straight into the place (a quarter-second pop, then
+  `ctx.leave({ stars, next: id })`; no getting out, no walk to the door, no second tap). Coming back out of a place she
+  is in the car on the road at its ring (`opts.from`), ready to drive: no tap. Modes: `arrive` (the car rolls to the
+  spot, the button is already up and works) then `out` (parked, button up). Pushing the joystick again (thumb let go first)
+  drives on (`resumeDrive()`), so a place she did not want costs nothing. **The park** is different because she walks
+  there: the button reads "Get out / The Park" (id `getout`, green); one tap hops her and Baxter out and she is on foot;
+  while she walks, the same button is the blue **"Get in"** pill (id `backcar`) in the TOP BAND, top right, where the pin is
+  while driving (not bottom-left: a walking thumb lands there); one tap walks her back, hops her in, and she drives. The
+  big button is the town's own: the shared HUD CSS hides `.action` while a place is open.
+- **Where the thumbs go (Dec 15, after the father's play-test).** The joystick starts anywhere in the lower half of the
+  column (`src/core/input.ts`, `ZONE = 0.5`: y >= 422 on 390 x 844) and a button there swallows the touch, so nothing
+  she needs while steering sits down there: the "where to?" pin is in the top band, top right (60 px, ring 4 px, 12 px
+  from the edge); the horn (64 px) is on the right edge of the play rect just above the half-way line
+  (`bottom: calc(50% + 14px)`) and steps aside while the sheet is open (it would sit on a place button); the Christmas
+  chip sits left of the pin. Only the context button is in the thumb zone (bottom right), and only while parked or when a
+  quest or the present stand asks for it.
+- **Where to?** The pin (top right) opens a sheet of place pictures in the play rect; tap one and arrows on the road lead
+  there along the roads (road graph + Dijkstra); tap again to clear; arriving clears it. The sheet sits BELOW the quest
+  strip when one is up (`TownUi.layoutSheet()`, run every frame while open: top = strip bottom + 10 px, else play-top + 12),
+  so the title and every place stay readable and tappable.
 - **Pickups** (stars and squishy bubbles) at `pickups` (or ~30 generated along the roads), driven
   through to collect; they come back each day. Squishies count at once (`save.squishies`); stars
   are banked through `leave()` (pending ones are kept in the slice until then).
@@ -51,7 +65,7 @@ their GPU memory is freed (the JS model cache in `core/models` keeps the parsed 
   says "Doggy!" to Baxter. No hard collision with friends; the camera keeps the friend she is next
   to inside the play rect (bubble included).
 - **Things to do** (one input each, nothing to fail, "Done" always there; buttons bottom-right,
-  up to two stacked, "Car" bottom-left): Fetch (by the ball near the gate: flick up to throw, a tap
+  up to two stacked; the "Get in" car pill is in the top band, top right): Fetch (by the ball near the gate: flick up to throw, a tap
   is a gentle throw; Baxter runs, brings it back, jumps; unlimited), Catch with Chris (tap any time
   while the ball comes = catch; a miss rolls to her feet; flick or tap to throw back; streak), Tag
   with Harper (steer to catch her, high-five jump, then Harper chases gently; the stick is slowed
@@ -88,8 +102,7 @@ their GPU memory is freed (the JS model cache in `core/models` keeps the parsed 
 Built from simple three.js shapes in code (no Blender). `scene.buildXmas()` makes both; save slice `slice.xmas`
 (`{day, state, stops, delivered, treeDay}`, reset when the game day changes: `readXmas`).
 - **Deliver presents**: a present stand (boxes + a "Presents" sign, first free spot of `STAND_AT`, now
-  (-16, -4.6) near home) with a gold ring. Car in the ring: a red "Presents" button replaces the horn
-  (so Car-side buttons stay at two). Tap: a sleigh-red sack of presents sits on the car's back, three of the
+  (-16, -4.6) near home) with a gold ring. Car in the ring: a red "Presents" button (bottom right) shows and the horn steps aside. Tap: a sleigh-red sack of presents sits on the car's back, three of the
   places (seeded by the day) get a soft red ring + bobbing present at the kerb, red road arrows lead to the
   next, chip "🎁 n/3" in the top band (right). Driving into a ring: the car settles (mode `gift`), the present
   hops to the doorstep with sparkles, "Thank you, Arianna!" bubble, chip counts up; third: a finish card with
@@ -110,8 +123,8 @@ Built from simple three.js shapes in code (no Blender). `scene.buildXmas()` make
 
 ## Hooks (`window.__town`, in `scene.ts` `hooks()`)
 `data()` (town data in use + `carRadius`, `parkArea`, `pickupsUsed`), `teleport(x, z, yaw)`,
-`pickCar(id)`, `route(placeId)` (road way points), `where(id | null)`, `horn()`, `press('goin' |
-'backcar')`, `actionAt()` / `cardAt(carId)` (game px for real taps), `roadDist(x, z)`,
+`pickCar(id)`, `route(placeId)` (road way points), `where(id | null)`, `horn()`, `press('goin' | 'getout' |
+'backcar')`, `actionAt()` / `cardAt(carId)` / `boxes()` (game px for real taps), `roadDist(x, z)`,
 `warnings()`, `forceDrive()` (tests: back in the car at once), `scene`. `__lt.state()` gives the
 scene snapshot (mode, car, ring, girl, baxter, pickups, pending stars, guide, action...).
 
@@ -132,6 +145,8 @@ at one spot (buttons 56 px+, reachable, 12 px apart), each thing to do from its 
 input, Done, walking away, "Car" mid-activity, stars two at most, freeing on driving off; a shorter
 pass at 600 x 800. About 4 minutes. `p` is in the default list now; after the sweep of 25 spots
 (each also standing still 3 s) never more than two buttons are in the thumb zone anywhere in the park.
+`--only h` (default too): the pin and horn are out of the lower half (and a real drag from either bottom corner steers),
+and with the shoe quest's strip up the "Where to?" sheet opens below it (title and all seven places visible, tappable).
 `--only x` (default too): Christmas with real touches at 390 x 844: stand button, sack, chip, three
 deliveries, finish card (+2 stars net of pick-up stars), not offered again that day, offered on the next day;
 the Lights game (five bulbs inside the play rect, 56 px+, real taps, +1 star once, tree stays lit).
@@ -170,3 +185,6 @@ the Lights game (five bulbs inside the play rect, 56 px+, real taps, +1 star onc
 - The car World builds a 0.2 m walk grid over the whole map at load (unused by the car): some load
   time on the phone; measure.
 - Rings on both lanes at the same x (tennis / school) sit close together; their signs overlap a bit.
+- Stale quest strip: after she parks at the quest's own place the strip still says "Drive to the shoe store" until she is inside (the
+  quest manager sets it; `src/game/quests`).
+- The "Get in" pill (top right) is a stretch for a thumb on a tall phone; it is the price of keeping the walking thumb's corners free.

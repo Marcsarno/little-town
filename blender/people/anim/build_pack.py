@@ -77,6 +77,29 @@ def strike_info(g, c):
             "reach": [round(-p.x, 3), round(-p.y, 3), round(p.z, 3)]}
 
 
+def hold_info(g, c):
+    """A prop held in a hand socket and pointed at a place on the head (the toothbrush at her mouth): the
+    prop's long axis (grip to working end) and the way its working face looks (toward her teeth), both as
+    unit vectors in the socket's own axes (glTF: the socket has the hand bone's axes), measured on the
+    reference child at the clip's time `at`; `reach`: metres from the socket to the working end."""
+    h = c["hold"]
+    s = h["side"]
+    J = g.J
+    out, root, _h, _b = clips.solve(g, c["fn"](g, h.get("at", 0.0)))
+    Rw, pw = solve.fk(g, out, root)
+    hand = "hand." + s
+    sock = pw[hand] + Rw[hand] @ ((J[hand] - J["forearm." + s]).normalized() * moves.SOCKET)
+    to = h["to"]
+    m = pw["head"] + Rw["head"] @ Vector((-to[0], -to[1], to[2]))
+    a = (m - sock).normalized()
+    f = Rw["head"] @ Vector((0, 1, 0))          # toward the back of her head: the bristles look at her teeth
+    f = (f - a * f.dot(a)).normalized()
+    gl = lambda v: [round(v.x, 4), round(v.z, 4), round(-v.y, 4)]
+    Ri = Rw[hand].inverted()
+    return {"socket": "socket_hand_" + s, "axis": gl(Ri @ a), "face": gl(Ri @ f), "reach": h["reach"],
+            "to_head": [round(-to[0], 4), round(to[2], 4), round(to[1], 4)], "measured": round((m - sock).length, 4)}
+
+
 def main():
     a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d
@@ -106,7 +129,7 @@ def main():
     for name, c in moves.CLIPS.items():
         e = table[name]
         entry = {"loop": c["loop"], "length": e["length"], "events": c.get("events", {})}
-        for k in ("ik", "lying", "root", "pair", "travel", "end_yaw", "props", "seat", "note", "plant", "touch", "mat", "pivot"):
+        for k in ("ik", "lying", "root", "pair", "travel", "end_yaw", "props", "seat", "note", "plant", "touch", "mat", "pivot", "hands"):
             if c.get(k) is not None:
                 entry[k] = c[k]
         if c.get("lying"):
@@ -116,6 +139,8 @@ def main():
                              for i in range(nfr + 1)]
         if c.get("strike"):
             entry.update(strike_info(g, c))
+        if c.get("hold"):
+            entry["hold"] = hold_info(g, c)
         sp = c.get("speed")
         if sp == "walk":
             sp = round(clips.gait_speed(g, clips.WALK), 3)

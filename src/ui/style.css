@@ -113,42 +113,42 @@ html, body {
 .bump { animation: bump 0.45s cubic-bezier(0.3, 1.8, 0.5, 1); }
 @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.3); } 100% { transform: scale(1); } }
 
-/* ---- thumb zone: the one context button, bottom right (at least 64 px tall) */
+/* ---- thumb zone: the ONE action button (docs/INTERACTION.md). Always the same place and the same size,
+   bottom right; only its picture and word change. Nothing else tappable is next to it or under it (the back
+   button is bottom left and only shows in an activity, when this one is hidden). */
 .action {
   position: absolute;
   right: calc(var(--safe-r) + 16px);
   bottom: calc(var(--safe-b) + 22px);
-  max-width: calc(100% - 32px);
-  min-height: 72px;
+  width: min(212px, calc(56% - 16px));
+  height: 92px;
   box-sizing: border-box;
   pointer-events: auto;
+  touch-action: none;
   display: flex;
   align-items: center;
   gap: calc(var(--u) * 1.2);
-  padding: calc(var(--u) * 1.2) calc(var(--u) * 3.2) calc(var(--u) * 1.2) calc(var(--u) * 2);
-  border: none;
-  border-radius: 999px;
+  padding: 0 calc(var(--u) * 2) 0 calc(var(--u) * 1.8);
+  border: 4px solid rgba(255, 255, 255, 0.95);
+  border-radius: 30px;
   background: linear-gradient(#ff8fb1, #f2678f);
   color: white;
-  font: 800 calc(var(--u) * 3.6) / 1.05 var(--font);
+  font: 800 calc(var(--u) * 3) / 1.05 var(--font);
   text-align: left;
   box-shadow: 0 calc(var(--u) * 0.8) 0 #c94a72, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(74, 47, 60, 0.3);
   text-shadow: 0 2px 0 rgba(150, 40, 80, 0.4);
-  animation: pulse 1.1s ease-in-out infinite;
+  animation: pulse 1.6s ease-in-out infinite;
 }
+.action span { flex: 1; overflow-wrap: anywhere; }
+.action.pressed { animation: none; transform: translateY(4px) scale(0.97); filter: brightness(0.94); }
 .action[data-id='goodnight'] {
   background: linear-gradient(#8fa6ff, #6a7ee8);
   box-shadow: 0 calc(var(--u) * 0.8) 0 #4c5cc0, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(40, 40, 90, 0.3);
   text-shadow: 0 2px 0 rgba(40, 40, 120, 0.4);
 }
-.action svg { width: calc(var(--u) * 6); height: calc(var(--u) * 6); }
-/* with the back button showing, the context button keeps to the right half */
-.back:not([hidden]) ~ .action { max-width: calc(52% - 16px); }
+.action svg { width: calc(var(--u) * 7); height: calc(var(--u) * 7); flex: none; }
 .action[hidden], .note[hidden], .title[hidden] { display: none; }
-/* two things to do at one spot: the station's button keeps the bottom-right place, the other
-   action stands above it (still in the thumb zone) */
-.hud.two .action:not(.station2) { bottom: calc(var(--safe-b) + 22px + 72px + 18px); }
-@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.09); } }
+@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
 
 .note {
   position: absolute;
@@ -262,7 +262,7 @@ html, body {
 
 /* ---------------------------------------------------------------- stations */
 .emo { font-style: normal; font-family: 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif; line-height: 1; }
-.action .emo { font-size: calc(var(--u) * 5.4); }
+.action .emo { font-size: calc(var(--u) * 5.6); flex: none; }
 .action[data-kind='night'] {
   background: linear-gradient(#8fa6ff, #6a7ee8);
   box-shadow: 0 calc(var(--u) * 0.8) 0 #4c5cc0, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(40, 40, 90, 0.3);
@@ -499,3 +499,30 @@ html, body {
 .fam-bubble.in { animation: fam-pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .fam-bubble.out { opacity: 0; transition: opacity 0.25s; }
 @keyframes fam-pop { from { opacity: 0; scale: 0.5; } to { opacity: 1; scale: 1; } }
+
+/* ---- Baxter's tutorial (src/game/tutorial.ts): the Skip button, top right in the top band (the jobs button
+   steps aside meanwhile), far from the action button */
+.tut-skip {
+  position: absolute;
+  right: calc(var(--safe-r, 0px) + 12px);
+  top: calc(var(--band-top) + 4px);
+  min-width: 96px;
+  height: 56px;
+  box-sizing: border-box;
+  z-index: 6;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 248, 238, 0.95);
+  color: #6a4fb0;
+  font: 800 22px/1 var(--font);
+  box-shadow: 0 4px 0 rgba(74, 47, 60, 0.18);
+}
+.tut-skip[hidden] { display: none; }
+.tut-skip .emo { font-size: 22px; }
+#game.tutorial .jobs-btn, #game.tutorial .card { display: none; }

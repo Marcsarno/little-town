@@ -13,7 +13,15 @@ Her head (measured from public/models/arianna.glb, rest pose): the hair is close
 centred (0, 0, 0.97) with radii (0.215, 0.235, 0.225); the top of the hair is z = 1.195. The
 ponytail hangs behind the head down to about z = 0.6, up to y = +0.30; the back of the torso is at
 y = +0.10 between z = 0.45 and 0.6; sockets (rest): head (0, -0.01, 1.195), back (0, 0.10, 0.598),
-hand_R (-0.264, 0.045, 0.434) (her right hand is on -X)."""
+hand_R (-0.264, 0.045, 0.434) (her right hand is on -X).
+
+Head items that hug the hair (bow, cat ears, tiara, flower crown, antlers) are fitted to the measured hair
+surface (head_surface.json, made by head_fit.mjs from arianna.glb: the head was reshaped, it is no longer
+that ellipsoid, and it is a little lopsided) and are PRE-SHRUNK by the factor the game grows them by
+(HEAD_SCALE in src/game/look.ts, FIT_K below): the game scales a head item about the middle of its
+underside, which lifted bands and bows off the hair; these are authored at their final size, snug on the
+hair, then shrunk by 1/k about that same point, so after the game's k they land exactly on the hair.
+If look.ts changes HEAD_SCALE, change FIT_K to match and rebuild."""
 import json
 import math
 import os
@@ -38,17 +46,68 @@ HC = Vector((0.0, 0.0, 0.97))          # head (hair) ellipsoid centre
 HR = Vector((0.215, 0.235, 0.225))     # and radii
 SOCK = {'socket_head': (0.0, -0.01, 1.195), 'socket_back': (0.0, 0.10, 0.598), 'socket_hand_R': (-0.264, 0.045, 0.434)}
 
+# the game's HEAD_SCALE (src/game/look.ts) for the items fitted to the measured hair
+FIT_K = {'head_bow': 1.4, 'head_cat_ears': 1.35, 'head_tiara': 1.4, 'head_flowers': 1.3, 'head_antlers': 1.2}
+_HS = json.load(open(os.path.join(HERE, 'head_surface.json')))
+HCM = Vector(_HS['C'])                 # centre of the measured table
+MEAS = [False]                         # True while a fitted item is being built: surf / normal / ring use the measured hair
+CUR_K = [1.0]
+
+
+def hrad(d):
+    """Radius of the measured hair surface from HCM along the direction d (bilinear in the table)."""
+    d = Vector(d).normalized()
+    az = math.degrees(math.atan2(d.y, d.x)) % 360.0
+    el = math.degrees(math.asin(max(-1.0, min(1.0, d.z))))
+    rows = _HS['r']
+    fe = max(0.0, min(len(rows) - 1.0, (el - _HS['EL0']) / _HS['DEL']))
+    fa = az / _HS['DAZ']
+    e0 = int(fe)
+    e1 = min(e0 + 1, len(rows) - 1)
+    a0 = int(fa) % len(rows[0])
+    a1 = (a0 + 1) % len(rows[0])
+    te, ta = fe - e0, fa - int(fa)
+    top = rows[e0][a0] * (1 - ta) + rows[e0][a1] * ta
+    bot = rows[e1][a0] * (1 - ta) + rows[e1][a1] * ta
+    return top * (1 - te) + bot * te
+
+
+def _f(p):
+    q = p - HCM
+    return q.length - hrad(q)
+
+
+def horiz_r(zz, a):
+    """Horizontal distance from the head axis to the measured hair at height zz, towards angle a."""
+    ax = Vector((0.0, HCM.y, zz))
+    d = Vector((math.cos(a), math.sin(a), 0.0))
+    lo, hi = 0.0, 0.4
+    for _ in range(30):
+        mid = (lo + hi) / 2
+        if _f(ax + d * mid) < 0:
+            lo = mid
+        else:
+            hi = mid
+    return max(0.03, lo)
+
 
 # ------------------------------------------------------------------------------- head helpers
 
 def surf(d, out=0.0):
     """Point on the hair ellipsoid along direction d from its centre, `out` m further out."""
     d = Vector(d).normalized()
+    if MEAS[0]:
+        return HCM + d * (hrad(d) + out)
     t = 1.0 / math.sqrt((d.x / HR.x) ** 2 + (d.y / HR.y) ** 2 + (d.z / HR.z) ** 2)
     return HC + d * (t + out)
 
 
 def normal(p):
+    if MEAS[0]:
+        e = 0.004
+        g = Vector((_f(p + Vector((e, 0, 0))) - _f(p - Vector((e, 0, 0))), _f(p + Vector((0, e, 0))) - _f(p - Vector((0, e, 0))),
+                    _f(p + Vector((0, 0, e))) - _f(p - Vector((0, 0, e)))))
+        return g.normalized()
     q = p - HC
     return Vector((q.x / HR.x ** 2, q.y / HR.y ** 2, q.z / HR.z ** 2)).normalized()
 
@@ -60,8 +119,12 @@ def ring(z, out, n=48, a0=0.0, a1=2 * PI, tilt=0.0, back=0.0):
     for k in range(n + (0 if a1 - a0 >= 2 * PI - 1e-6 else 1)):
         a = a0 + (a1 - a0) * k / n
         zz = z - tilt * math.sin(a)          # a = -90 deg is her front (-Y)
-        f = max(0.05, 1 - ((zz - HC.z) / HR.z) ** 2) ** 0.5
         o = out + back * max(0.0, math.sin(a))
+        if MEAS[0]:
+            r = horiz_r(zz, a) + o
+            pts.append(Vector((math.cos(a) * r, HCM.y + math.sin(a) * r, zz)))
+            continue
+        f = max(0.05, 1 - ((zz - HC.z) / HR.z) ** 2) ** 0.5
         pts.append(Vector((math.cos(a) * (HR.x * f + o), math.sin(a) * (HR.y * f + o), zz)))
     return pts
 
@@ -95,14 +158,47 @@ def ring_tube(pts, r, col, segs=10):
 ITEMS = []   # (id, tab, socket, stars, label, icon)
 
 
+def pre_shrink(pieces, k):
+    """The game grows a head item by k about the middle of its underside (look.ts growHeadItem): author it at its final
+    size, then shrink it by 1/k about that same point so it comes out right."""
+    lo = Vector((1e9, 1e9, 1e9))
+    hi = Vector((-1e9, -1e9, -1e9))
+    for p in pieces:
+        for v in p.bm.verts:
+            lo = Vector((min(lo.x, v.co.x), min(lo.y, v.co.y), min(lo.z, v.co.z)))
+            hi = Vector((max(hi.x, v.co.x), max(hi.y, v.co.y), max(hi.z, v.co.z)))
+    piv = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
+    for p in pieces:
+        p.bend(lambda v: piv + (v - piv) / k)
+    return pieces
+
+
+def fitted(iid):
+    """Build an item against the measured hair, at the size the game shows it (K = the game's growth); item() then pre-shrinks it."""
+    def deco(f):
+        def run():
+            MEAS[0], CUR_K[0] = True, FIT_K[iid]
+            try:
+                f()
+            finally:
+                MEAS[0], CUR_K[0] = False, 1.0
+        run.__name__ = f.__name__
+        return run
+    return deco
+
+
 def item(iid, tab, socket, stars, label, icon, pieces):
+    if iid in FIT_K:
+        pieces = pre_shrink(pieces, FIT_K[iid])
     C.make(iid, pieces, origin=SOCK[socket])
-    ITEMS.append({'id': iid, 'node': iid, 'tab': tab, 'socket': socket, 'stars': stars, 'label': label, 'icon': icon})
+    ITEMS.append({'id': iid, 'node': iid, 'tab': tab, 'socket': socket, 'stars': stars, 'label': label, 'icon': icon, **({'preShrink': FIT_K[iid]} if iid in FIT_K else {})})
 
 
+@fitted('head_bow')
 def hair_bow():
     """A big soft bow standing on top of her head, a little to her left, ribbon tails behind."""
-    c = surf((0.33, 0.05, 0.94), 0.005)
+    K = CUR_K[0]
+    c = surf((0.33, 0.05, 0.94), 0.003 * K)
     pcs = []
     for sx in (-1, 1):
         lobe = sh.ball(0.06, sub=3, col='#F25C8C', sx=1.45, sy=0.55, sz=1.0)
@@ -117,8 +213,7 @@ def hair_bow():
     for (x, z) in ((-0.1, 0.02), (-0.06, -0.025), (0.07, 0.03), (0.11, -0.012)):
         pcs.append(sh.ball(0.009, sub=1, col='white', sy=0.4).at(x, -0.034, z + 0.012))
     m = frame_to(None, normal(c), (0, -1, 0))
-    item('head_bow', 'head', 'socket_head', 0, 'Hair bow', '🎀', [place(p, m, c) for p in pcs])
-
+    item('head_bow', 'head', 'socket_head', 0, 'Hair bow', '🎀', [place(p.scale(K), m, c) for p in pcs])
 
 def santa_hat():
     """Red Santa hat: white fur band round her head, a soft cone that flops back to her right,
@@ -161,44 +256,48 @@ def santa_hat():
     item('head_santa', 'head', 'socket_head', 0, 'Santa hat', '🎅', [band, cone, pom])
 
 
+@fitted('head_tiara')
 def tiara():
     """A gold tiara across the front of her hair: five rounded points, pink and blue gems."""
+    K = CUR_K[0]
     a0, a1 = math.radians(-160), math.radians(-20)
-    path = ring(1.095, 0.008, n=20, a0=a0, a1=a1, tilt=-0.012)
-    pcs = [sh.tube(path, r=0.011, segs=8, col='#F6C445')]
+    path = ring(1.095, 0.008 * K, n=20, a0=a0, a1=a1, tilt=-0.012)
+    pcs = [sh.tube(path, r=0.011 * K, segs=8, col='#F6C445')]
     heights = [0.045, 0.065, 0.095, 0.065, 0.045]
     gems = ['#8FC8EE', '#F49AB8', '#F25C8C', '#F49AB8', '#8FC8EE']
     for i, h in enumerate(heights):
         a = a0 + (a1 - a0) * (0.1 + 0.8 * i / 4)
-        f = max(0.05, 1 - ((1.095 + 0.012 * math.sin(a) - HC.z) / HR.z) ** 2) ** 0.5
-        base = Vector((math.cos(a) * (HR.x * f + 0.008), math.sin(a) * (HR.y * f + 0.008), 1.095 + 0.012 * math.sin(a)))
+        zz = 1.095 + 0.012 * math.sin(a)
+        r = horiz_r(zz, a) + 0.008 * K
+        base = Vector((math.cos(a) * r, HCM.y + math.sin(a) * r, zz))
         up = (normal(base) * 0.45 + Vector((0, 0, 1)) * 0.55).normalized()
         spike = sh.lathe([(0, 0), (0.024, 0), (0.016, h * 0.45), (0.007, h * 0.85), (0, h)], segs=12, col='#F6C445', r=0.004)
-        spike.scale(1.0, 0.5, 1.0)
+        spike.scale(1.0, 0.5, 1.0).scale(K)
         m = frame_to(None, up, (0, -1, 0))
         pcs.append(place(spike, m, base))
-        gem = sh.ball(0.014 if i != 2 else 0.02, sub=2, col=gems[i])
-        pcs.append(place(gem, m, base + up * (h + 0.006)))
+        gem = sh.ball((0.014 if i != 2 else 0.02) * K, sub=2, col=gems[i])
+        pcs.append(place(gem, m, base + up * (h + 0.006) * K))
         if i == 2:
-            pcs.append(place(sh.ball(0.016, sub=2, col='#F25C8C', sy=0.6), m, base + up * 0.03 + normal(base) * 0.008))
+            pcs.append(place(sh.ball(0.016 * K, sub=2, col='#F25C8C', sy=0.6), m, base + up * 0.03 * K + normal(base) * 0.008 * K))
     item('head_tiara', 'head', 'socket_head', 10, 'Tiara', '👑', pcs)
 
-
 def headband(col, y=0.03, out=0.012, r=0.012):
+    K = CUR_K[0]
     pts = []
     for k in range(25):
-        f = -1.25 + 2.5 * k / 24
+        f = -1.17 + 2.34 * k / 24
         d = Vector((math.sin(f), y, math.cos(f)))
-        pts.append(surf(d, out))
-    return sh.tube(pts, r=r, segs=8, col=col)
+        pts.append(surf(d, out * K))
+    return sh.tube(pts, r=r * K, segs=8, col=col)
 
-
+@fitted('head_cat_ears')
 def cat_ears():
     """A pink headband with two soft cat ears (light pink inside)."""
+    K = CUR_K[0]
     pcs = [headband('#F07FA8')]
     for sx in (-1, 1):
         d = Vector((sx * 0.52, 0.03, 0.85))
-        base = surf(d, 0.008)
+        base = surf(d, 0.008 * K)
         tri = [(-0.058, 0.0), (0.058, 0.0), (0.012, 0.11), (-0.006, 0.112)]
         outer = sh.prism(tri, 0.034, bevel=0.012, seg=2, col='#F07FA8')
         outer.rot(90, 0, 0)            # stand it up: the outline in the XZ plane, thickness along Y
@@ -206,12 +305,11 @@ def cat_ears():
         inner.rot(90, 0, 0).at(0, -0.016, 0)
         up = (normal(base) * 0.5 + Vector((0, 0, 1)) * 0.5).normalized()
         m = frame_to(None, up, (0, -1, 0))
-        for s in (outer, inner):
+        for s_ in (outer, inner):
             if sx > 0:
-                s.scale(-1, 1, 1)
-            pcs.append(place(s, m, base - up * 0.01))
+                s_.scale(-1, 1, 1)
+            pcs.append(place(s_.scale(K), m, base - up * 0.01 * K))
     item('head_cat_ears', 'head', 'socket_head', 2, 'Cat ears', '🐱', pcs)
-
 
 SUN_OUT = 0.034    # the sun hat's crown stands this far off the hair ellipsoid (the hair bulges 1.3 cm)
 # Hats get more room at the back: the game tips her head 15 degrees chin-up for the high camera and
@@ -338,11 +436,13 @@ def cap():
     item('head_cap', 'head', 'socket_head', 46, 'Cap', '🧢', [dome, band, vis, star, btn])
 
 
+@fitted('head_flowers')
 def flower_crown():
     """A green vine round her head with nine little flowers and leaves."""
+    K = CUR_K[0]
     z0 = 1.085
-    loop = ring(z0, 0.012, n=40, tilt=0.025)
-    pcs = [sh.tube(closed(loop), r=0.009, segs=6, col='#5DA84E', caps=False)]
+    loop = ring(z0, 0.012 * K, n=40, tilt=0.025)
+    pcs = [sh.tube(closed(loop), r=0.009 * K, segs=6, col='#5DA84E', caps=False)]
     cols = ['#F49AB8', '#FFFDF8', '#FFD34D', '#C9A6F0', '#F49AB8', '#FFFDF8', '#FFB070', '#C9A6F0', '#FFD34D']
     n = 9
     for i in range(n):
@@ -353,42 +453,43 @@ def flower_crown():
         for k in range(5):
             a = 2 * PI * k / 5 + i
             pet = sh.ball(0.019, sub=2, col=petal_col, sx=1.5, sy=0.95, sz=0.45).rot(0, 0, math.degrees(a)).at(math.cos(a) * 0.024, math.sin(a) * 0.024, 0)
-            pcs.append(place(pet, m, p + nrm * 0.008))
-        pcs.append(place(sh.ball(0.013, sub=2, col='#FFC23A' if petal_col != '#FFD34D' else '#F08A3C', sz=0.7), m, p + nrm * 0.014))
+            pcs.append(place(pet.scale(K), m, p + nrm * 0.008 * K))
+        pcs.append(place(sh.ball(0.013 * K, sub=2, col='#FFC23A' if petal_col != '#FFD34D' else '#F08A3C', sz=0.7), m, p + nrm * 0.014 * K))
         # a leaf between this flower and the next
         q = loop[int(round((i + 0.5) * 40 / n)) % 40]
         lm = frame_to(None, (normal(q) * 0.7 + Vector((0, 0, 0.3))).normalized(), (0, 0, 1))
-        leaf = sh.ball(0.02, sub=2, col='#6FBF5E', sx=1.7, sy=0.8, sz=0.3).rot(0, 0, 35 if i % 2 else -35)
-        pcs.append(place(leaf, lm, q + normal(q) * 0.006))
+        leaf = sh.ball(0.02, sub=2, col='#6FBF5E', sx=1.7, sy=0.8, sz=0.3).rot(0, 0, 35 if i % 2 else -35).scale(K)   # (scaled after: ball() picks its detail from the radius)
+        pcs.append(place(leaf, lm, q + normal(q) * 0.006 * K))
     item('head_flowers', 'head', 'socket_head', 22, 'Flower crown', '🌸', pcs)
 
-
+@fitted('head_antlers')
 def antlers():
     """Reindeer antlers on a red headband, with a little holly sprig."""
+    K = CUR_K[0]
     pcs = [headband('#D63A3F', r=0.014)]
+    V = lambda x, y, z: Vector((x, y, z)) * K
     for sx in (-1, 1):
         base = surf(Vector((sx * 0.42, 0.02, 0.9)), 0.0)
-        beam = [base + Vector((0, 0, -0.01)), base + Vector((sx * 0.03, 0.0, 0.07)), base + Vector((sx * 0.07, 0.01, 0.14)),
-                base + Vector((sx * 0.1, 0.01, 0.2)), base + Vector((sx * 0.105, 0.0, 0.245))]
-        pcs.append(sh.tube(beam, r=[0.024, 0.021, 0.018, 0.015, 0.012], segs=10, col='#B98153'))
-        pcs.append(sh.ball(0.012, sub=2, col='#B98153').at(*beam[-1]))
-        tine1 = [beam[2], beam[2] + Vector((-sx * 0.035, -0.01, 0.07)), beam[2] + Vector((-sx * 0.045, -0.012, 0.11))]
-        pcs.append(sh.tube(tine1, r=[0.014, 0.012, 0.01], segs=8, col='#B98153'))
-        pcs.append(sh.ball(0.01, sub=1, col='#B98153').at(*tine1[-1]))
-        tine2 = [beam[1], beam[1] + Vector((sx * 0.06, -0.02, 0.035)), beam[1] + Vector((sx * 0.09, -0.025, 0.05))]
-        pcs.append(sh.tube(tine2, r=[0.013, 0.011, 0.009], segs=8, col='#B98153'))
-        pcs.append(sh.ball(0.009, sub=1, col='#B98153').at(*tine2[-1]))
+        beam = [base + V(0, 0, -0.01), base + V(sx * 0.03, 0.0, 0.07), base + V(sx * 0.07, 0.01, 0.14),
+                base + V(sx * 0.1, 0.01, 0.2), base + V(sx * 0.105, 0.0, 0.245)]
+        pcs.append(sh.tube(beam, r=[0.024 * K, 0.021 * K, 0.018 * K, 0.015 * K, 0.012 * K], segs=10, col='#B98153'))
+        pcs.append(sh.ball(0.012 * K, sub=2, col='#B98153').at(*beam[-1]))
+        tine1 = [beam[2], beam[2] + V(-sx * 0.035, -0.01, 0.07), beam[2] + V(-sx * 0.045, -0.012, 0.11)]
+        pcs.append(sh.tube(tine1, r=[0.014 * K, 0.012 * K, 0.01 * K], segs=8, col='#B98153'))
+        pcs.append(sh.ball(0.01 * K, sub=1, col='#B98153').at(*tine1[-1]))
+        tine2 = [beam[1], beam[1] + V(sx * 0.06, -0.02, 0.035), beam[1] + V(sx * 0.09, -0.025, 0.05)]
+        pcs.append(sh.tube(tine2, r=[0.013 * K, 0.011 * K, 0.009 * K], segs=8, col='#B98153'))
+        pcs.append(sh.ball(0.009 * K, sub=1, col='#B98153').at(*tine2[-1]))
     # holly on her left side of the band
-    hp = surf(Vector((0.62, -0.05, 0.75)), 0.016)
+    hp = surf(Vector((0.62, -0.05, 0.75)), 0.016 * K)
     m = frame_to(None, normal(hp), (0, 0, 1))
     for k, a in enumerate((-30, 40, 150)):
-        leaf = sh.ball(0.022, sub=2, col='#3F8A5A', sx=1.6, sy=0.8, sz=0.35).rot(0, 0, a)
-        pcs.append(place(leaf, m, hp + Vector((0, 0, 0))))
+        leaf = sh.ball(0.022 * K, sub=2, col='#3F8A5A', sx=1.6, sy=0.8, sz=0.35).rot(0, 0, a)
+        pcs.append(place(leaf, m, hp))
     for k in range(3):
         a = 2 * PI * k / 3
-        pcs.append(place(sh.ball(0.011, sub=2, col='#E8333B'), m, hp + Vector((0, 0, 0)) + normal(hp) * 0.012 + Vector((math.cos(a) * 0.011, 0, math.sin(a) * 0.011))))
+        pcs.append(place(sh.ball(0.011 * K, sub=2, col='#E8333B'), m, hp + normal(hp) * 0.012 * K + Vector((math.cos(a) * 0.011, 0, math.sin(a) * 0.011)) * K))
     item('head_antlers', 'head', 'socket_head', 6, 'Reindeer antlers', '🦌', pcs)
-
 
 def backpack():
     """A little lilac backpack low on her back (under the ponytail), pink pocket, a yellow star."""

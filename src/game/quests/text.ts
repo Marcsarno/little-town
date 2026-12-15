@@ -32,6 +32,23 @@ export const FACE: Record<Who, string> = {
   kayla: '👩‍🦰', harper: '🧒', theo: '🧢', clerk: '🙋', nora: '👩‍🏫', rafa: '🥋',
 };
 
+/**
+ * Baxter's tutorial (src/game/tutorial.ts, docs/INTERACTION.md): the first Play only, under 40 seconds, Baxter says
+ * it all. Its one rule: when you don't know what to do, follow Baxter.
+ */
+export const TUTORIAL = {
+  hi: 'Woof! Hi, Ari! Follow me!',
+  sparkle: 'Sparkles mean: something to do!',
+  pet: 'Pet me! Tap the big button!',
+  petButton: 'Pet Baxter',
+  petted: 'Woof! I love you!',
+  lead: 'Lost? Just follow me!',
+  skip: 'Skip',
+};
+
+/** The action button's word when she stands by the quest giver (the "!" over them does the same). */
+export const TALK = { label: 'Talk', icon: '💬' };
+
 export const TEXT = {
   // ---------------------------------------------------------------- 1 shoe
   shoe: {
@@ -51,6 +68,7 @@ export const TEXT = {
     },
     bin: {
       strip: 'Drop it in the bin',
+      button: 'Throw away',
       flies: 'Bzz! Yay!',
       after: [['arianna', 'Bye-bye, stinky shoe!']] as Line[],
     },
