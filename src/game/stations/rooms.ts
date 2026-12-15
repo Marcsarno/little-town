@@ -5,7 +5,8 @@ import { audio } from '../../core/audio';
 import { save } from '../../core/save';
 import { seeded, shuffle } from '../../core/rng';
 import { ball, box, cone, cyl, group, mat, setWorldPos, setWorldQuat, worldPos } from './kit';
-import { at, boing, handPoint, hop, popIn, popOut, tilt } from './moves';
+import { at, boing, gripInHand, handPoint, hop, letGo, mouthPoint, popIn, popOut, tilt } from './moves';
+import { addPackClips } from '../clip-pack';
 import type { Activity, ActivityCtx, Step, TouchApi } from './types';
 import { blob, pawPrint, WipeLayer } from './wipe';
 
@@ -464,44 +465,56 @@ export const teeth: Activity = {
   ],
   steps(c) {
     const brush = c.part('brush'), cup = c.part('cup'), foam = c.part('foam'), tap = c.part('tap_water');
-    const mouth = () => handPoint(c, 0.93, 0.13);
+    // her mouth from her head bone (not a fixed height: the old 0.93 was at her eyes)
+    const mouth = () => mouthPoint(c);
     const brushHome = worldPos(brush), cupHome = worldPos(cup);
     const bq0 = brush.getWorldQuaternion(new THREE.Quaternion());
-    // held at her mouth: lying across, bristles toward her
-    const bqMouth = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), c.forward.clone().negate()).multiply(bq0);
-    const b0 = brush.position.clone();
+    // the brushing clip when the pack has it (another builder is making `brush_teeth`); 'wave' as today until then
+    let clip = 'wave';
+    const ready = addPackClips(c.player.actor, ['brush_teeth']).then((n) => { if (n.includes('brush_teeth')) clip = 'brush_teeth'; }).catch(() => {});
+    let held = false;
+    let r0 = new THREE.Euler();
     return [
       {
         gesture: { kind: 'tap' }, target: brush,
         async react() {
           audio.pop(1.3);
-          c.player.actor.play('wave');
-          await Promise.all([
-            hop(c, brush, mouth().addScaledVector(c.right, 0.04).addScaledVector(c.forward, 0.12), 0.15, 0.45),
-            c.tween(0.45, (k) => setWorldQuat(brush, bq0.clone().slerp(bqMouth, k))),
-          ]);
+          await ready;
+          // the brush hops into her right hand and stays there (in the hand socket): it never floats at her face
+          const hand = c.player.actor.model.getObjectByName('socket_hand_R');
+          if (hand) await hop(c, brush, hand.getWorldPosition(new THREE.Vector3()), 0.12, 0.3);
+          held = gripInHand(c, brush, 'R', 0.3);
+          r0 = brush.rotation.clone();
+          c.player.actor.play(clip);
+          if (!held) await hop(c, brush, handPoint(c, 0.85, 0.2), 0.15, 0.3);
         },
       },
       {
         gesture: { kind: 'rub', amount: 650 }, target: brush,
         begin() {
-          b0.copy(brush.position);
+          c.player.actor.play(clip);
           c.scene.attach(foam);
           foam.position.copy(mouth());
           foam.visible = true;
           foam.scale.setScalar(0.01);
         },
         progress(k) {
-          brush.position.copy(b0).addScaledVector(c.right, Math.sin(k * 60) * 0.035);
+          // with the clip her hand does the scrubbing; without it the brush wiggles in her hand
+          if (held && clip !== 'brush_teeth') brush.rotation.set(r0.x + Math.sin(k * 60) * 0.25, r0.y, r0.z);
+          foam.position.copy(mouth());
           foam.scale.setScalar(Math.max(0.01, Math.min(1.4, k * 1.6)));
           if (Math.random() < 0.25) audio.scrub();
           if (Math.random() < 0.08) c.fx.burst(mouth(), 0xffffff, 2);
         },
         async react() {
-          brush.position.copy(b0);
+          if (held) brush.rotation.copy(r0);
           audio.sparkle(0.06);
           c.fx.burst(mouth(), 0xffffff, 10);
-          await Promise.all([hop(c, brush, brushHome, 0.15, 0.4), c.tween(0.4, (k) => setWorldQuat(brush, bqMouth.clone().slerp(bq0, k)))]);
+          letGo(c, brush);
+          held = false;
+          const bq = brush.getWorldQuaternion(new THREE.Quaternion());
+          await Promise.all([hop(c, brush, brushHome, 0.15, 0.4), c.tween(0.4, (k) => setWorldQuat(brush, bq.clone().slerp(bq0, k)))]);
+          c.player.actor.play('idle');
         },
       },
       {

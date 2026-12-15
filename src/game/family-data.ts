@@ -58,13 +58,15 @@ export interface Spot { x: number; z: number; yaw: number; seat?: number }
  * Where each person lives. Chosen to be off every station spot and elf hiding place (at least 0.6 m),
  * out of doorways and out of the way she walks between rooms.
  *  - mom: the kitchen counter next to the stove, back to the room until she turns to say hello
- *  - dad: the yellow armchair in the living room (its seat faces the camera; the sofa faces the TV)
+ *  - dad: the yellow armchair in the living room. The chair is turned 205 degrees in blender (rooms_north.py), so its seat
+ *    faces north-north-west, away from the camera (yaw -2.705): he sits on the cushion facing the way it faces, with his
+ *    back to the chair back (it was yaw -0.72 before, which put him through the back)
  *  - lilah: the playroom: two beanbags and the floor between them
  *  - djadju, babcia: standing on the living-room floor north of the coffee table, talking
  */
 export const SPOTS = {
   mom: { x: 7.5, z: -4.95, yaw: Math.PI },
-  dad: { x: 1.58, z: -2.28, yaw: -0.72, seat: 0.45 } as Spot,
+  dad: { x: 1.54, z: -2.32, yaw: -2.705, seat: 0.45 } as Spot,
   lilah: [
     { x: 0.05, z: 4.75, yaw: 0.35, seat: 0.37 },
     { x: 1.0, z: 4.2, yaw: 0 },

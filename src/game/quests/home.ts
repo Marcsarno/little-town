@@ -81,9 +81,9 @@ const SOCK_REACH = 0.95;
 const HEAD_SOCK: FamilyId = 'lilah';
 
 /** The cookie quest: Gumdrop sits on the back of the armchair, right behind Dad, for the burp. */
-const ELF_BURP_SPOT = { pos: [1.86, 0.82, -2.66] as [number, number, number], yaw: -0.72 };
+const ELF_BURP_SPOT = { pos: [1.7, 0.84, -1.98] as [number, number, number], yaw: -2.705 };
 /** The snore quest: Djadju asleep in the yellow armchair; Dad reads at the kitchen table meanwhile. */
-const DJADJU_CHAIR = { x: 1.58, z: -2.28, yaw: -0.72, clip: 'sit', seat: 0.45, asleep: true };
+const DJADJU_CHAIR = { x: 1.54, z: -2.32, yaw: -2.705, clip: 'sit', seat: 0.45, asleep: true };
 const DAD_KITCHEN = { x: 5.45, z: -3.74, yaw: 0, clip: 'read_sit', seat: 0.47 };
 const DJADJU_UP = { x: 1.25, z: -1.75, yaw: -0.5, clip: 'idle' };
 /** The art quest: Lilah by her scribbled wall, very proud, a marker in her hand; Mom comes to look at the end. */

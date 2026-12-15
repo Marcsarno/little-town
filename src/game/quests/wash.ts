@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { audio } from '../../core/audio';
 import { ball, box, cyl, group, setWorldPos } from '../stations/kit';
 import { handPoint, hop, popOut } from '../stations/moves';
+import { addPackClips } from '../clip-pack';
 import type { Activity, ActivityCtx, StationEntry, StationId } from '../stations/types';
 
 /** The sink when the house gives no teeth station (the fallback table's teeth spot). */
@@ -30,13 +31,30 @@ export const wash: Activity = {
   ],
   steps(c: ActivityCtx) {
     const sp = c.part('soap'), tap = c.part('tap'), wat = c.part('tap_water'), sd = c.part('suds');
-    const hands = () => handPoint(c, 0.92, 0.42);   // over the basin (she is on the step stool)
+    // the hand-washing clip when the pack has it (another builder is making `wash_hands`); without it the soap
+    // floats over the basin and rubs there, as before
+    let clip = false;
+    const ready = addPackClips(c.player.actor, ['wash_hands']).then((n) => { clip = n.includes('wash_hands'); }).catch(() => {});
+    const model = c.player.actor.model;
+    const sockR = () => model.getObjectByName('socket_hand_R'), sockL = () => model.getObjectByName('socket_hand_L');
+    const over = () => handPoint(c, 0.92, 0.42);   // over the basin (she is on the step stool)
+    // between her two hands while the clip plays, else over the basin
+    const hands = () => {
+      const r = sockR(), l = sockL();
+      if (!clip || !r || !l) return over();
+      return r.getWorldPosition(new THREE.Vector3()).add(l.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
+    };
+    let inHand = false;
     return [
       {
         gesture: { kind: 'tap' }, target: sp,
         async react() {
           audio.pop(1.4);
+          await ready;
+          if (clip) c.player.actor.play('wash_hands');
           await hop(c, sp, hands(), 0.15, 0.45);
+          const r = sockR();
+          if (clip && r) { r.attach(sp); sp.position.set(0, 0, 0); inHand = true; }
         },
       },
       {
@@ -48,7 +66,7 @@ export const wash: Activity = {
           sd.scale.setScalar(0.01);
         },
         progress(k) {
-          setWorldPos(sp, hands().addScaledVector(c.right, Math.sin(k * 50) * 0.04));
+          if (!inHand) setWorldPos(sp, hands().addScaledVector(c.right, Math.sin(k * 50) * 0.04));
           sd.position.copy(hands());
           sd.scale.setScalar(Math.max(0.01, Math.min(1.6, k * 1.9)));
           if (Math.random() < 0.25) audio.scrub();
@@ -57,6 +75,7 @@ export const wash: Activity = {
         async react() {
           audio.bubbles(4);
           c.fx.burst(hands(), 0xffffff, 10);
+          if (inHand) { c.scene.attach(sp); inHand = false; }
           await hop(c, sp, c.local(0.2, 0.87, 0.5), 0.12, 0.4);
         },
       },
@@ -73,6 +92,7 @@ export const wash: Activity = {
           await c.wait(0.5);
           wat.visible = false;
           tap.rotation.y -= 0.8;
+          if (clip) c.player.actor.play('idle');
         },
       },
     ];

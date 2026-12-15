@@ -805,29 +805,37 @@ def kick_round(g, t):
 
 
 def block_high(g, t):
-    """High block: she dips at the knees, squares up, tucks her chin and puts both forearms out in
-    front of her face, wrists together. (Her arms are short and her head is big: her hands cannot
-    get above her forehead, so the block meets the noodle in front of the face, not over the head.)"""
+    """High block: both arms shoot out and up from the cheeks into a wedge in front of her face
+    (mittens up, wrists side by side), she sits down into her knees, squares up and leans back away
+    from the swing with her chin tucked behind her hands; the noodle pushes the wedge down a little,
+    she shoves it back up, peeks over it and comes back to the guard. (Her arms are short and her
+    head is big: her hands cannot get above her forehead, so the block is made by getting the arms
+    out and the head down behind them.)"""
     G = _guard(g)
-    up = over(G, pelvis=(-0.012, -0.012, 0.396), hips=(10, 6, 0), spine=(2, 4, 0), chest=(2, 2, 0), neck=(-6, 4, 0), head=(-8, 6, 0),
-              wR=(0.07, 0.175, 0.17), wL=(-0.075, 0.175, 0.17), elR=(0.8, 0.3, -1), elL=(0.8, 0.3, -1),
-              handR=(-20, 0), handL=(-20, 0), blink=0.6)
-    give = over(up, pelvis=(-0.012, -0.018, 0.388), wR=(0.07, 0.165, 0.155), wL=(-0.075, 0.165, 0.155), blink=1.0)
+    up = over(G, pelvis=(-0.012, -0.02, 0.374), hips=(9, -3, 0), spine=(2, -4, 0), chest=(2, -5, 0), neck=(-5, 2, 0), head=(-8, 3, 0),
+              wR=(0.052, 0.178, 0.186), wL=(-0.056, 0.180, 0.186), elR=(1.0, 0.2, -0.6), elL=(1.0, 0.2, -0.6),
+              handR=(42, 0), handL=(42, 0), blink=0.7)
+    give = over(up, pelvis=(-0.012, -0.03, 0.358), chest=(2, -7, 0), neck=(-5, 5, 0),
+                wR=(0.056, 0.165, 0.160), wL=(-0.060, 0.167, 0.160), handR=(30, 0), handL=(30, 0), blink=1.0)
+    push = over(up, pelvis=(-0.012, -0.018, 0.380), wR=(0.052, 0.182, 0.190), wL=(-0.056, 0.184, 0.190), blink=0.6)
     # (the hold is not a freeze: she peeks over her fists as she comes up out of the dip)
-    peek = over(up, pelvis=(-0.012, -0.01, 0.401), head=(-8, 2, 0), blink=0.0)
-    keys = [(0.0, G), (0.16, up), (0.24, give), (0.34, up), (0.44, peek, "hold"), (0.6667, G)]
+    peek = over(up, pelvis=(-0.012, -0.012, 0.394), hips=(14, 1, 0), chest=(3, -2, 0), neck=(-8, 2, 0), head=(-12, 0, 0),
+                wR=(0.07, 0.170, 0.165), wL=(-0.09, 0.165, 0.180), handR=(28, 0), handL=(28, 0), blink=0.0)
+    keys = [(0.0, G), (0.16, up), (0.24, give), (0.34, push), (0.46, peek), (0.6667, G)]
     return curve(keys, t)
 
 
 def block_body(g, t):
-    """Body block: the elbows drop to the front of the ribs, the forearms stand up in front of the
-    body, she crunches a little and bends her knees; the fists stay under the chin."""
+    """Body block: a low parry. The lead arm sweeps down and across in front of her tummy (fist at
+    belt height), the rear elbow drops onto the ribs with the fist under the chin, she crunches
+    forward over it, turns the lead side in a little and sits into her knees; then back to the guard."""
     G = _guard(g)
-    cov = over(G, pelvis=(-0.012, -0.012, 0.398), hips=(18, 12, 0), spine=(4, 12, 0), chest=(4, 8, 0), neck=(-12, 2, 0), head=(-16, 4, 0),
-               wR=(0.105, 0.17, 0.10), wL=(-0.125, 0.165, 0.10), elR=(0.5, 0.5, -1), elL=(0.5, 0.5, -1), handR=(20, 0), handL=(20, 0))
-    give = over(cov, pelvis=(-0.012, -0.02, 0.392), spine=(4, 15, 0))
-    ease = over(cov, pelvis=(-0.012, -0.009, 0.402), spine=(4, 9, 0))
-    keys = [(0.0, G), (0.16, cov), (0.24, give), (0.34, cov), (0.44, ease, "hold"), (0.6667, G)]
+    cov = over(G, pelvis=(-0.012, -0.02, 0.385), hips=(30, 13, 0), spine=(6, 13, 0), chest=(8, 9, 0), neck=(-20, -6, 0), head=(-24, -8, 0),
+               wR=(0.10, 0.150, 0.085), wL=(-0.035, 0.150, -0.060), elR=(0.4, 0.2, -1), elL=(1.0, -0.2, 0.2),
+               handR=(20, 0), handL=(-10, 0))
+    give = over(cov, pelvis=(-0.012, -0.03, 0.375), spine=(6, 17, 0), wL=(-0.045, 0.130, -0.045))
+    ease = over(cov, pelvis=(-0.012, -0.015, 0.392), spine=(6, 10, 0), wL=(-0.04, 0.155, -0.05))
+    keys = [(0.0, G), (0.16, cov), (0.24, give), (0.34, cov), (0.46, ease), (0.6667, G)]
     return curve(keys, t)
 
 
@@ -1359,12 +1367,12 @@ def wash_hands_done(g, t):
     hold = dict(wRw=w0["wRw"], wLw=w0["wLw"], elR=w0["elR"], elL=w0["elL"], pwR=0.0, pwL=0.0, handR=(0, 0), handL=(0, 0))
     st = over(stand(g, 0.105), **hold)
     lean = dict(drop=0.03, hip=(0, -0.05, 0), hips=(0, 8, 0), spine=(0, 4, 0), chest=(0, 2, 0), neck=(0, -2, 0), head=(0, -2, 0))
-    up = over(st, armR=(36, 58, 44, 112), armL=(36, 58, 44, 112), handR=(35, 0), handL=(35, 0), **lean)
-    up["drop"] = 0.015
-    dn = over(st, armR=(30, 62, 30, 44), armL=(30, 62, 30, 44), handR=(-45, 0), handL=(-45, 0), **lean)
-    dn["drop"] = 0.045
-    up2 = over(up, armR=(34, 56, 40, 100), armL=(34, 56, 40, 100), handR=(25, 0), handL=(25, 0), head=(0, 4, 0))
-    dn2 = over(dn, armR=(30, 58, 30, 50), armL=(30, 58, 30, 50), head=(0, 6, 0))
+    up = over(st, armR=(50, 50, 66, 128), armL=(50, 50, 66, 128), handR=(45, 0), handL=(45, 0), **lean)
+    up["drop"] = 0.012
+    dn = over(st, armR=(40, 52, 46, 38), armL=(40, 52, 46, 38), handR=(-60, 0), handL=(-60, 0), **lean)
+    dn["drop"] = 0.05
+    up2 = over(up, armR=(48, 48, 62, 118), armL=(48, 48, 62, 118), handR=(35, 0), handL=(35, 0), head=(0, 4, 0))
+    dn2 = over(dn, armR=(40, 50, 46, 42), armL=(40, 50, 46, 42), head=(0, 6, 0))
     rest = over(st, drop=0.01, armR=(a[0] + 8, 20, a[2] + 8, 40), armL=(a[0] + 8, 20, a[2] + 8, 40))
     keys = [(0.0, w0), (0.2, up), (0.33, dn), (0.47, up2), (0.6, dn2), (0.78, rest), (1.2, st)]
     return with_blink(curve(keys, t), t, (0.9,))

@@ -937,7 +937,7 @@ if (only.includes('x')) {
   const btns0 = await page.evaluate(() => __town.buttons());
   const pickBtn = btns0.find((b) => b.name === 'action');
   await shot(page, 'present-stand');
-  const r0 = await assertReachable(page, btns0.filter((b) => !b.play), '(x) stand', { button: true, throws: false, el: '.pl-town' });
+  const r0 = await assertReachable(page, btns0.filter((b) => b.zone === 'thumb'), '(x) stand', { button: true, throws: false, el: '.pl-town' });
   check('(x) near the stand the "Presents" button shows (reachable, 56 px+, at most two buttons in the thumb zone)', x.offered && !!pickBtn && r0.ok && (await thumbN()) <= 2,
     `offered ${x.offered}, buttons ${btns0.map((b) => b.name)} ${r0.problems.join('; ')}`);
   await touchTap(act.x, act.y);

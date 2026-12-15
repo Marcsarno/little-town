@@ -59,3 +59,57 @@ export function handPoint(c: ActivityCtx, height = 0.85, ahead = 0.28) {
   const p = c.player.pos;
   return new THREE.Vector3(p.x + c.forward.x * ahead, height, p.z + c.forward.z * ahead);
 }
+
+/**
+ * Hold a thing in her hand: parented to the hand socket (`socket_hand_R` / `_L`), its long side along the
+ * socket's +Y (the way a held thing points, as the racket and the noodle hang), the grip `grip` of the way up from
+ * its handle end, its world size kept. The toothbrush (bristles at the far end from its origin) and any stick-like
+ * prop. Returns false (and leaves it where it is) when the model has no such socket.
+ */
+export function gripInHand(c: ActivityCtx, o: THREE.Object3D, side: 'R' | 'L' = 'R', grip = 0.3) {
+  const sock = c.player.actor.model.getObjectByName(`socket_hand_${side}`);
+  if (!sock) return false;
+  // the thing's own box (its local frame, without its current turn) tells its long side and its far end
+  const q0 = o.quaternion.clone(), p0 = o.position.clone(), s0 = o.scale.clone(), parent = o.parent;
+  o.removeFromParent();
+  o.position.set(0, 0, 0);
+  o.quaternion.identity();
+  o.scale.set(1, 1, 1);
+  o.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(o);
+  if (parent) { parent.add(o); o.position.copy(p0); o.quaternion.copy(q0); o.scale.copy(s0); }
+  const size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+  const axis = size.x >= size.y && size.x >= size.z ? 'x' : size.y >= size.z ? 'y' : 'z';
+  const dir = new THREE.Vector3();
+  dir[axis] = Math.abs(box.max[axis]) >= Math.abs(box.min[axis]) ? 1 : -1;   // toward the far end (the bristles)
+  const worldScale = o.getWorldScale(new THREE.Vector3()).x;
+  sock.add(o);
+  const k = worldScale / Math.max(1e-4, sock.getWorldScale(new THREE.Vector3()).x);
+  o.scale.setScalar(k);
+  o.quaternion.setFromUnitVectors(dir, new THREE.Vector3(0, 1, 0));
+  // the grip point (grip of the way from the handle end) at the socket
+  const handleEnd = mid.clone().addScaledVector(dir, -size[axis] / 2);
+  const gripPt = handleEnd.addScaledVector(dir, size[axis] * grip);
+  o.position.copy(gripPt.applyQuaternion(o.quaternion).multiplyScalar(-k));
+  return true;
+}
+
+/** Let go of a held thing: back into the scene where it is now (world place kept). */
+export function letGo(c: ActivityCtx, o: THREE.Object3D) {
+  c.scene.attach(o);
+}
+
+/**
+ * Her mouth (world), from her head bone and the head socket, a little in front of her face. Falls back to a
+ * height above where she stands.
+ */
+export function mouthPoint(c: ActivityCtx) {
+  const m = c.player.actor.model;
+  const head = m.getObjectByName('head'), top = m.getObjectByName('socket_head');
+  const p = c.player.pos;
+  if (!head) return new THREE.Vector3(p.x + c.forward.x * 0.12, p.y + 0.95, p.z + c.forward.z * 0.12);
+  const h = head.getWorldPosition(new THREE.Vector3());
+  const t = top ? top.getWorldPosition(new THREE.Vector3()) : h.clone().setY(h.y + 0.3);
+  // the head is about a third of her: the mouth sits a quarter of the way from the head bone to the crown
+  return h.lerp(t, 0.22).addScaledVector(c.forward, 0.13);
+}
