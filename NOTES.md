@@ -359,3 +359,54 @@ part g (the "game" label, 23 lines), anatomy 22/47.
 
 **Next:** the user plays the live build first. Then, in the order they choose: the dojo combo pad game (Opus), head
 reshapes for the seven above (Fable), blocks, the polish lists.
+
+## State on Dec 15, 2026 (night): the play-test feedback round ("wave 5")
+
+**What the user said after playing the full build (their words, shortened):** Baxter running up at the start is
+great, "I think he should be the tutorial. You can choose to skip"; "items you can interact with should have a small
+shimmer. Think like a dead Mob in world of Warcraft that has loot. Once you loot, the shimmer goes away. Same with
+activities. Once you do it once, it goes away until the next day"; "I found myself accidentally tapping things
+constantly because of button placement... when I tried to throw the shoe away, I accidentally played fetch"; the
+shoe "is huge, and doesn't look like a shoe"; "making an action button that's obvious needs work"; Dad clips through
+his chair and "is way to heavy. I'm actually tall and skinny"; tooth brushing and hand washing had no animations;
+"Getting in about out of the car to a store needs to be simplified"; the location button sat where the joystick
+thumb goes. Then: "have Baxter sort or guide you from quest to quest. So you never feel lost." And: "How good are
+your sound effects and music? That's a huge part of a good game... I have suno if needed."
+
+**Built in answer (all in the repo; see the commit log from `8166ac8` on):**
+- **One action button** (`src/game/action.ts`, `src/ui/hud.ts`, rules in `docs/INTERACTION.md`): one fixed button,
+  a quest's thing beats ordinary activities, the label never changes under a finger, buttons fire on release. The
+  fetch accident: the bin had no button of its own and "Play fetch" was the only button 0.69 m away.
+- **Shimmer** (`src/game/shimmer.ts`): sparkles on things you can use at home; gone once done, back the next day.
+  Not yet in town, park, school or the shops.
+- **Baxter is the tutorial** (`src/game/tutorial.ts`): skippable, shown once (`tutorialDone` in the save).
+- **Baxter the guide** (`docs/QUESTS.md` last section, `src/game/quests/guide.ts`): leads to the next quest step,
+  looks back, paw-print trail, tapping the quest strip whistles him, waits at the garage door with a picture of the
+  place when the step is in town, sleeps in his bed when nothing is left. NOT built: riding in the car and pointing
+  the way, the guide inside places (points 6 town half and 7).
+- **Sinks:** she stands on the step stool; `brush_teeth`, `wash_hands` and their `_done` clips with the brush in her
+  hand (`src/game/stations/moves.ts`, `rooms.ts`, `src/game/quests/wash.ts`; wiring facts in `docs/CLIPS_HANDOFF.md`).
+- **Town flow** (`docs/places/town.md`): pin top right, horn on the right edge, "Where to?" below the quest strip,
+  one "Go in" tap at a shop and back in the car on leaving, one "Get out" at the park. The joystick can start
+  anywhere in the lower half of the screen.
+- **Props:** `shoe_stinky` is a 24 cm strap shoe; keepsakes redone; hats fitted to head surfaces
+  (`blender/props/wardrobe/head_fit.mjs`).
+- **Clip pack: 54 clips** (new: brush_teeth(+_done), wash_hands(+_done), hold_nose, fan_air, laugh, sneak, whisper,
+  sleep_sit, carry_far; blocks redone; repairs to high_five, throw, hug, kick_ball, clap, tennis feet).
+- **Dad is tall and slim** (1.78 m, was 1.65; `blender/people/parents/marc.py`, pass notes in
+  `blender/people/heroes/PASSES.md`), and the heads of Dad, Lilah, both coaches, Chris, Djadju and Babcia were
+  levelled. The concept sheet still draws him stocky: the sheet is wrong about his build, by the user's word.
+- **Export tool:** `node tools/export-character.mjs --name arianna --out <file.glb>` writes one GLB with the model
+  and all 64 clips fitted to its body (the user asked for a downloadable file).
+- **Sound plan:** `docs/AUDIO_PLAN.md` (Suno tracks per place, a sung theme, recorded and CC0 effects, a sound-board
+  page). Nothing built; waiting on the user's tracks and three answers.
+
+**Known weak spots after this round:** Dad faces away from the camera in his chair (the chair is turned in the
+house model); the sink basin is ghosted while she washes; Mom faces the counter so `hold_nose` is hard to see;
+`fan_air` unused; tennis stroke arm paths still pop; kids' walk ankle; Dad's brows hidden by his level cap brim;
+`shoes_new` reward pair still in the old dome style; tiara tilts; Dad not checked in the car or his bed; `carry`,
+`carry_far`, `sneak` slide a little on Dad's longer legs; Lilah cannot reach her face with the shared clips.
+
+**Next (queue):** Baxter guide in the car and inside places plus shimmer outside the home (Opus); the dojo
+tap-the-pads combo game (Opus, `docs/DOJO_COMBOS.md` sections 4 and 5); sound-board page then file music (Sonnet);
+small polish list above (Sonnet); tennis arm paths and kids' ankle (Fable).
