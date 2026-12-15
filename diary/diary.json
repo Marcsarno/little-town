@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-15T03:33:26Z",
+ "updated": "2026-12-15T13:12:46Z",
  "streams": [
   {
    "id": "plan",
@@ -2334,6 +2334,42 @@
      "w": 764,
      "h": 574,
      "caption": "All ten keepsakes on the bedroom shelf"
+    }
+   ]
+  },
+  {
+   "n": 75,
+   "at": "2026-12-15T13:12:46Z",
+   "stream": "people",
+   "kind": "render",
+   "title": "Animation redo: a new walk, and punches and kicks on a bag",
+   "text": [
+    "After the first play, two things had to change: Arianna's walk, and the jiu-jitsu class, where legs were bending the wrong way. The cause of the bad legs was found in the code that fits each move to each body: it could fold a knee or elbow backwards on a body with different proportions. That is fixed, and a new check now measures every joint in every move. The belt tying, the belt ceremony and the partner grappling are gone. In their place the class has a standing bag and real strikes: jab, cross, hook, round kick, front kick and two blocks, each starting and ending in guard. Everyone has a new walk and run. Still weak: both kicks land low on the bag, the blocks look too much like the guard, and the walk is a quick short step that looks hurried on the grown-ups. The viewer below now plays all the new moves."
+   ],
+   "images": [
+    {
+     "src": "img/075-animation-redo-a-new-walk-and-pu-1.jpg",
+     "w": 1800,
+     "h": 1594,
+     "caption": "Every strike on the bag: guard, contact, recover, back to guard"
+    },
+    {
+     "src": "img/075-animation-redo-a-new-walk-and-pu-2.jpg",
+     "w": 1800,
+     "h": 939,
+     "caption": "The new walk, Arianna and Dad, one full cycle"
+    },
+    {
+     "src": "img/075-animation-redo-a-new-walk-and-pu-3.jpg",
+     "w": 1800,
+     "h": 686,
+     "caption": "Arianna's walk before and after"
+    },
+    {
+     "src": "img/075-animation-redo-a-new-walk-and-pu-4.jpg",
+     "w": 1136,
+     "h": 834,
+     "caption": "The warm-up moves that stay in the class"
     }
    ]
   }
