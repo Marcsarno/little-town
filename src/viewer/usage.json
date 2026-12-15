@@ -38,13 +38,17 @@
   "bark": {
    "used": true,
    "where": [
-    "home Baxter: update"
+    "home Baxter: update",
+    "home: do catch"
    ],
    "places": [
-    "home Baxter"
+    "home Baxter",
+    "home"
    ],
    "sites": [
-    "src/game/baxter.ts:97"
+    "src/game/baxter.ts:97",
+    "src/game/quests/home.ts:1379",
+    "src/game/quests/home.ts:1401"
    ],
    "source": "scan"
   },
@@ -106,7 +110,7 @@
    ],
    "sites": [
     "src/places/dojo/people.ts:23",
-    "src/places/dojo/scene.ts:786"
+    "src/places/dojo/scene.ts:787"
    ],
    "source": "scan"
   },
@@ -164,15 +168,18 @@
     "home dress-up: pick",
     "home family: play game",
     "home: find elf",
+    "home: do catch",
     "home: custom",
     "home: reward",
     "home job: steps",
     "home job: celebrate",
     "home dress-up: cheer",
+    "jiu-jitsu: do fresh",
     "jiu-jitsu: bow out",
     "jiu-jitsu: finish",
     "school: finish",
     "school: kick",
+    "school: do cage",
     "school: cheer",
     "game: run gag",
     "tennis: do basket",
@@ -199,19 +206,22 @@
     "src/game/decor-ui.ts:137",
     "src/game/family.ts:1053",
     "src/game/home-scene.ts:305",
-    "src/game/quests/home.ts:1225",
-    "src/game/quests/home.ts:1244",
-    "src/game/quests/home.ts:1683",
+    "src/game/quests/home.ts:1433",
+    "src/game/quests/home.ts:1517",
+    "src/game/quests/home.ts:1536",
+    "src/game/quests/home.ts:1977",
     "src/game/stations/rooms.ts:326",
     "src/game/stations/system.ts:601",
     "src/game/stations/system.ts:611",
     "src/game/wardrobe-ui.ts:516",
-    "src/places/dojo/scene.ts:490",
-    "src/places/dojo/scene.ts:836",
+    "src/places/dojo/quest.ts:98",
+    "src/places/dojo/scene.ts:491",
+    "src/places/dojo/scene.ts:837",
     "src/places/school/activities.ts:600",
     "src/places/school/activities.ts:789",
     "src/places/school/activities.ts:804",
-    "src/places/school/scene.ts:354",
+    "src/places/school/quest.ts:578",
+    "src/places/school/scene.ts:400",
     "src/places/shoe_store/scene.ts:426",
     "src/places/tennis/quest.ts:107",
     "src/places/tennis/quest.ts:158",
@@ -220,7 +230,7 @@
     "src/places/tennis/scene.ts:644",
     "src/places/tennis/scene.ts:823",
     "src/places/tennis/scene.ts:1165",
-    "src/places/town/quest.ts:700"
+    "src/places/town/quest.ts:702"
    ],
    "source": "scan"
   },
@@ -238,6 +248,7 @@
     "school: finish",
     "school: kick",
     "school: people",
+    "school: do cage",
     "school: choose",
     "school: back to class",
     "school: update",
@@ -277,19 +288,20 @@
     "src/game/family.ts:1040",
     "src/game/family.ts:1041",
     "src/game/family.ts:1042",
-    "src/places/dojo/scene.ts:491",
     "src/places/dojo/scene.ts:492",
-    "src/places/dojo/scene.ts:810",
+    "src/places/dojo/scene.ts:493",
+    "src/places/dojo/scene.ts:811",
     "src/places/school/activities.ts:388",
     "src/places/school/activities.ts:438",
     "src/places/school/activities.ts:605",
     "src/places/school/activities.ts:790",
     "src/places/school/people.ts:15",
     "src/places/school/people.ts:16",
-    "src/places/school/scene.ts:242",
-    "src/places/school/scene.ts:244",
-    "src/places/school/scene.ts:338",
-    "src/places/school/scene.ts:443",
+    "src/places/school/quest.ts:579",
+    "src/places/school/scene.ts:288",
+    "src/places/school/scene.ts:290",
+    "src/places/school/scene.ts:384",
+    "src/places/school/scene.ts:498",
     "src/places/shoe_store/scene.ts:48",
     "src/places/shoe_store/scene.ts:381",
     "src/places/shoe_store/scene.ts:458",
@@ -309,9 +321,9 @@
     "src/places/town/park.ts:413",
     "src/places/town/park.ts:484",
     "src/places/town/park.ts:508",
-    "src/places/town/quest.ts:338",
-    "src/places/town/quest.ts:426",
-    "src/places/town/quest.ts:817"
+    "src/places/town/quest.ts:340",
+    "src/places/town/quest.ts:428",
+    "src/places/town/quest.ts:824"
    ],
    "source": "scan"
   },
@@ -347,11 +359,11 @@
     "jiu-jitsu"
    ],
    "sites": [
-    "src/places/dojo/scene.ts:752",
-    "src/places/dojo/scene.ts:767",
-    "src/places/dojo/scene.ts:783",
-    "src/places/dojo/scene.ts:1210",
-    "src/places/dojo/scene.ts:1211"
+    "src/places/dojo/scene.ts:753",
+    "src/places/dojo/scene.ts:768",
+    "src/places/dojo/scene.ts:784",
+    "src/places/dojo/scene.ts:1211",
+    "src/places/dojo/scene.ts:1212"
    ],
    "source": "scan"
   },
@@ -361,6 +373,7 @@
     "home family: target y",
     "home family: greeting",
     "school: people",
+    "school: quest kit",
     "school: to recess",
     "school: cheer",
     "school: kids",
@@ -383,16 +396,17 @@
     "src/game/family.ts:751",
     "src/game/family.ts:811",
     "src/places/school/people.ts:15",
-    "src/places/school/scene.ts:299",
-    "src/places/school/scene.ts:353",
-    "src/places/school/scene.ts:375",
-    "src/places/school/scene.ts:378",
+    "src/places/school/scene.ts:173",
+    "src/places/school/scene.ts:345",
+    "src/places/school/scene.ts:399",
+    "src/places/school/scene.ts:421",
+    "src/places/school/scene.ts:424",
     "src/places/shoe_store/scene.ts:48",
     "src/places/town/park-toys.ts:588",
     "src/places/town/park.ts:482",
     "src/places/town/park.ts:508",
     "src/places/town/park.ts:795",
-    "src/places/town/quest.ts:817"
+    "src/places/town/quest.ts:824"
    ],
    "source": "scan"
   },
@@ -430,8 +444,8 @@
     "src/places/tennis/scene.ts:1150",
     "src/places/tennis/scene.ts:1151",
     "src/places/town/park-data.ts:23",
-    "src/places/town/quest.ts:643",
-    "src/places/town/quest.ts:818"
+    "src/places/town/quest.ts:645",
+    "src/places/town/quest.ts:825"
    ],
    "source": "scan"
   },
@@ -475,6 +489,9 @@
     "home family: play game",
     "home: give reach",
     "home: do bin",
+    "home: place dog",
+    "home: clear gi",
+    "home: do catch",
     "home: party",
     "home: clear world",
     "home job: steps",
@@ -486,6 +503,7 @@
     "jiu-jitsu: extents",
     "jiu-jitsu: measure",
     "jiu-jitsu: load person",
+    "jiu-jitsu: do fresh",
     "jiu-jitsu: bow out",
     "jiu-jitsu: to warm spots",
     "jiu-jitsu: frame warm",
@@ -494,6 +512,7 @@
     "jiu-jitsu: finish",
     "school: playable",
     "school: stand up",
+    "school: do pencils",
     "school: update friends",
     "school: to classroom",
     "school: teacher say",
@@ -547,14 +566,19 @@
     "src/game/family.ts:1035",
     "src/game/family.ts:1036",
     "src/game/family.ts:1051",
-    "src/game/quests/home.ts:82",
-    "src/game/quests/home.ts:84",
-    "src/game/quests/home.ts:87",
-    "src/game/quests/home.ts:95",
-    "src/game/quests/home.ts:101",
-    "src/game/quests/home.ts:990",
-    "src/game/quests/home.ts:1273",
-    "src/game/quests/home.ts:1456",
+    "src/game/quests/home.ts:83",
+    "src/game/quests/home.ts:85",
+    "src/game/quests/home.ts:88",
+    "src/game/quests/home.ts:96",
+    "src/game/quests/home.ts:102",
+    "src/game/quests/home.ts:1010",
+    "src/game/quests/home.ts:1174",
+    "src/game/quests/home.ts:1286",
+    "src/game/quests/home.ts:1388",
+    "src/game/quests/home.ts:1442",
+    "src/game/quests/home.ts:1443",
+    "src/game/quests/home.ts:1565",
+    "src/game/quests/home.ts:1749",
     "src/game/stations/fun.ts:307",
     "src/game/stations/kitchen.ts:604",
     "src/game/stations/rooms.ts:519",
@@ -567,25 +591,29 @@
     "src/places/dojo/people.ts:170",
     "src/places/dojo/people.ts:196",
     "src/places/dojo/people.ts:233",
-    "src/places/dojo/scene.ts:462",
-    "src/places/dojo/scene.ts:475",
-    "src/places/dojo/scene.ts:495",
-    "src/places/dojo/scene.ts:543",
-    "src/places/dojo/scene.ts:566",
-    "src/places/dojo/scene.ts:604",
-    "src/places/dojo/scene.ts:780",
-    "src/places/dojo/scene.ts:789",
-    "src/places/dojo/scene.ts:812",
-    "src/places/dojo/scene.ts:835",
+    "src/places/dojo/quest.ts:74",
+    "src/places/dojo/quest.ts:75",
+    "src/places/dojo/quest.ts:98",
+    "src/places/dojo/scene.ts:463",
+    "src/places/dojo/scene.ts:476",
+    "src/places/dojo/scene.ts:496",
+    "src/places/dojo/scene.ts:544",
+    "src/places/dojo/scene.ts:567",
+    "src/places/dojo/scene.ts:605",
+    "src/places/dojo/scene.ts:781",
+    "src/places/dojo/scene.ts:790",
+    "src/places/dojo/scene.ts:813",
+    "src/places/dojo/scene.ts:836",
     "src/places/school/people.ts:72",
     "src/places/school/people.ts:111",
     "src/places/school/people.ts:112",
+    "src/places/school/quest.ts:279",
     "src/places/school/recess.ts:360",
-    "src/places/school/scene.ts:164",
-    "src/places/school/scene.ts:165",
-    "src/places/school/scene.ts:215",
-    "src/places/school/scene.ts:217",
-    "src/places/school/scene.ts:239",
+    "src/places/school/scene.ts:205",
+    "src/places/school/scene.ts:206",
+    "src/places/school/scene.ts:261",
+    "src/places/school/scene.ts:263",
+    "src/places/school/scene.ts:285",
     "src/places/shoe_store/scene.ts:422",
     "src/places/shoe_store/scene.ts:433",
     "src/places/squishy_shop/pippa.ts:67",
@@ -648,15 +676,15 @@
    ],
    "sites": [
     "src/places/dojo/people.ts:153",
-    "src/places/dojo/scene.ts:543",
-    "src/places/dojo/scene.ts:545",
-    "src/places/dojo/scene.ts:553",
-    "src/places/dojo/scene.ts:563",
-    "src/places/dojo/scene.ts:609",
-    "src/places/dojo/scene.ts:622",
-    "src/places/dojo/scene.ts:632",
-    "src/places/dojo/scene.ts:636",
-    "src/places/dojo/scene.ts:708"
+    "src/places/dojo/scene.ts:544",
+    "src/places/dojo/scene.ts:546",
+    "src/places/dojo/scene.ts:554",
+    "src/places/dojo/scene.ts:564",
+    "src/places/dojo/scene.ts:610",
+    "src/places/dojo/scene.ts:623",
+    "src/places/dojo/scene.ts:633",
+    "src/places/dojo/scene.ts:637",
+    "src/places/dojo/scene.ts:709"
    ],
    "source": "scan"
   },
@@ -669,6 +697,7 @@
     "home: do frame",
     "home: do mom art",
     "home: distract",
+    "home: do catch",
     "home: custom",
     "home: party",
     "home job: steps",
@@ -700,11 +729,12 @@
     "src/game/baxter.ts:40",
     "src/game/family.ts:438",
     "src/game/family.ts:1052",
-    "src/game/quests/home.ts:658",
-    "src/game/quests/home.ts:729",
-    "src/game/quests/home.ts:946",
-    "src/game/quests/home.ts:1213",
-    "src/game/quests/home.ts:1305",
+    "src/game/quests/home.ts:678",
+    "src/game/quests/home.ts:749",
+    "src/game/quests/home.ts:966",
+    "src/game/quests/home.ts:1376",
+    "src/game/quests/home.ts:1505",
+    "src/game/quests/home.ts:1597",
     "src/game/stations/fun.ts:450",
     "src/game/stations/rooms.ts:611",
     "src/game/stations/rooms.ts:634",
@@ -718,8 +748,8 @@
     "src/places/town/park-data.ts:23",
     "src/places/town/park.ts:412",
     "src/places/town/park.ts:484",
-    "src/places/town/quest.ts:658",
-    "src/places/town/quest.ts:818",
+    "src/places/town/quest.ts:660",
+    "src/places/town/quest.ts:825",
     "src/places/town/scene.ts:545"
    ],
    "source": "scan"
@@ -782,19 +812,22 @@
     "home family: routine",
     "home: distract",
     "home: update shoe",
+    "jiu-jitsu: do fresh",
     "squishy shop: update",
     "park: routine"
    ],
    "places": [
     "home family",
     "home",
+    "jiu-jitsu",
     "squishy shop",
     "park"
    ],
    "sites": [
     "src/game/family.ts:602",
-    "src/game/quests/home.ts:953",
-    "src/game/quests/home.ts:1118",
+    "src/game/quests/home.ts:973",
+    "src/game/quests/home.ts:1138",
+    "src/places/dojo/quest.ts:85",
     "src/places/squishy_shop/pippa.ts:313",
     "src/places/town/park.ts:414"
    ],
@@ -805,6 +838,8 @@
    "where": [
     "home family: routine",
     "school: people",
+    "school: do clues",
+    "school: answer",
     "school: choose",
     "game: scene",
     "squishy shop: pippa",
@@ -823,9 +858,11 @@
     "src/game/family.ts:615",
     "src/places/school/people.ts:15",
     "src/places/school/people.ts:16",
-    "src/places/school/scene.ts:240",
-    "src/places/school/scene.ts:241",
-    "src/places/school/scene.ts:256",
+    "src/places/school/quest.ts:345",
+    "src/places/school/quest.ts:440",
+    "src/places/school/scene.ts:286",
+    "src/places/school/scene.ts:287",
+    "src/places/school/scene.ts:302",
     "src/places/shoe_store/scene.ts:48",
     "src/places/squishy_shop/pippa.ts:18",
     "src/places/tennis/people.ts:17",
@@ -858,15 +895,18 @@
    "where": [
     "home: collect",
     "home: do frame",
+    "school: do pencils",
     "game: tap box"
    ],
    "places": [
     "home",
+    "school",
     "game"
    ],
    "sites": [
-    "src/game/quests/home.ts:543",
-    "src/game/quests/home.ts:677",
+    "src/game/quests/home.ts:563",
+    "src/game/quests/home.ts:697",
+    "src/places/school/quest.ts:279",
     "src/places/shoe_store/scene.ts:471"
    ],
    "source": "scan"
@@ -924,8 +964,8 @@
     "home"
    ],
    "sites": [
-    "src/game/quests/home.ts:1170",
-    "src/game/quests/home.ts:1171"
+    "src/game/quests/home.ts:1462",
+    "src/game/quests/home.ts:1463"
    ],
    "source": "scan"
   },
@@ -965,11 +1005,11 @@
     "src/game/family.ts:439",
     "src/game/family.ts:575",
     "src/game/family.ts:747",
-    "src/game/quests/home.ts:81",
+    "src/game/quests/home.ts:82",
     "src/places/school/people.ts:15",
     "src/places/school/people.ts:98",
-    "src/places/school/scene.ts:159",
-    "src/places/school/scene.ts:381"
+    "src/places/school/scene.ts:200",
+    "src/places/school/scene.ts:427"
    ],
    "source": "scan"
   },
@@ -1019,6 +1059,7 @@
   "seiza": {
    "used": true,
    "where": [
+    "jiu-jitsu: do fresh",
     "jiu-jitsu: line up",
     "jiu-jitsu: bow in",
     "jiu-jitsu: bow out",
@@ -1030,15 +1071,17 @@
     "jiu-jitsu"
    ],
    "sites": [
-    "src/places/dojo/scene.ts:400",
+    "src/places/dojo/quest.ts:105",
+    "src/places/dojo/quest.ts:112",
     "src/places/dojo/scene.ts:401",
-    "src/places/dojo/scene.ts:445",
-    "src/places/dojo/scene.ts:452",
-    "src/places/dojo/scene.ts:464",
-    "src/places/dojo/scene.ts:543",
-    "src/places/dojo/scene.ts:835",
-    "src/places/dojo/scene.ts:885",
-    "src/places/dojo/scene.ts:886"
+    "src/places/dojo/scene.ts:402",
+    "src/places/dojo/scene.ts:446",
+    "src/places/dojo/scene.ts:453",
+    "src/places/dojo/scene.ts:465",
+    "src/places/dojo/scene.ts:544",
+    "src/places/dojo/scene.ts:836",
+    "src/places/dojo/scene.ts:886",
+    "src/places/dojo/scene.ts:887"
    ],
    "source": "scan"
   },
@@ -1103,8 +1146,8 @@
     "src/game/family.ts:591",
     "src/game/family.ts:747",
     "src/game/family.ts:751",
-    "src/game/quests/home.ts:80",
-    "src/game/quests/home.ts:1153",
+    "src/game/quests/home.ts:81",
+    "src/game/quests/home.ts:1202",
     "src/game/stations/fun.ts:356",
     "src/game/stations/rooms.ts:656",
     "src/game/stations/rooms.ts:657",
@@ -1116,10 +1159,10 @@
     "src/places/school/people.ts:67",
     "src/places/school/people.ts:72",
     "src/places/school/people.ts:78",
-    "src/places/school/scene.ts:157",
-    "src/places/school/scene.ts:158",
-    "src/places/school/scene.ts:363",
-    "src/places/school/scene.ts:381",
+    "src/places/school/scene.ts:198",
+    "src/places/school/scene.ts:199",
+    "src/places/school/scene.ts:409",
+    "src/places/school/scene.ts:427",
     "src/places/town/park-toys.ts:220",
     "src/places/town/park-toys.ts:305",
     "src/places/town/park-toys.ts:588",
@@ -1148,13 +1191,16 @@
   "sleep": {
    "used": true,
    "where": [
-    "home: place dog"
+    "home: place dog",
+    "home: do catch"
    ],
    "places": [
     "home"
    ],
    "sites": [
-    "src/game/quests/home.ts:1153"
+    "src/game/quests/home.ts:1202",
+    "src/game/quests/home.ts:1418",
+    "src/game/quests/home.ts:1419"
    ],
    "source": "scan"
   },
@@ -1185,7 +1231,7 @@
     "home job"
    ],
    "sites": [
-    "src/game/quests/home.ts:1210",
+    "src/game/quests/home.ts:1502",
     "src/game/stations/fun.ts:432",
     "src/game/stations/kitchen.ts:596"
    ],
@@ -1256,10 +1302,12 @@
    "where": [
     "home family: set base",
     "home family: routine",
+    "jiu-jitsu: do fresh",
     "jiu-jitsu: bow in",
     "jiu-jitsu: warm move",
     "jiu-jitsu: bag time",
     "school: people",
+    "school: do clues",
     "school: teacher say",
     "game: scene",
     "squishy shop: pippa",
@@ -1282,11 +1330,13 @@
    "sites": [
     "src/game/family.ts:577",
     "src/game/family.ts:610",
-    "src/places/dojo/scene.ts:449",
-    "src/places/dojo/scene.ts:623",
-    "src/places/dojo/scene.ts:786",
+    "src/places/dojo/quest.ts:85",
+    "src/places/dojo/scene.ts:450",
+    "src/places/dojo/scene.ts:624",
+    "src/places/dojo/scene.ts:787",
     "src/places/school/people.ts:16",
-    "src/places/school/scene.ts:215",
+    "src/places/school/quest.ts:336",
+    "src/places/school/scene.ts:261",
     "src/places/shoe_store/scene.ts:48",
     "src/places/squishy_shop/pippa.ts:18",
     "src/places/tennis/people.ts:17",
@@ -1294,7 +1344,7 @@
     "src/places/town/park.ts:349",
     "src/places/town/park.ts:402",
     "src/places/town/park.ts:403",
-    "src/places/town/quest.ts:817"
+    "src/places/town/quest.ts:824"
    ],
    "source": "scan"
   },
@@ -1474,6 +1524,9 @@
    "where": [
     "home family: greeting",
     "home job: steps",
+    "school: do clues",
+    "school: answer",
+    "school: do cage",
     "school: high five",
     "school: update friends",
     "school: choose",
@@ -1496,13 +1549,17 @@
     "src/game/family.ts:811",
     "src/game/stations/fun.ts:415",
     "src/game/stations/rooms.ts:478",
+    "src/places/school/quest.ts:336",
+    "src/places/school/quest.ts:345",
+    "src/places/school/quest.ts:440",
+    "src/places/school/quest.ts:579",
     "src/places/school/recess.ts:288",
     "src/places/school/recess.ts:364",
-    "src/places/school/scene.ts:240",
-    "src/places/school/scene.ts:241",
-    "src/places/school/scene.ts:296",
-    "src/places/school/scene.ts:338",
-    "src/places/school/scene.ts:354",
+    "src/places/school/scene.ts:286",
+    "src/places/school/scene.ts:287",
+    "src/places/school/scene.ts:342",
+    "src/places/school/scene.ts:384",
+    "src/places/school/scene.ts:400",
     "src/places/squishy_shop/pippa.ts:115",
     "src/places/town/park.ts:484",
     "src/places/town/scene.ts:560"

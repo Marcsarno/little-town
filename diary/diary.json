@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-15T15:03:31Z",
+ "updated": "2026-12-15T15:20:14Z",
  "streams": [
   {
    "id": "plan",
@@ -2442,6 +2442,48 @@
      "w": 1800,
      "h": 782,
      "caption": "Found, fed, back in his cage, then the lesson starts"
+    }
+   ]
+  },
+  {
+   "n": 78,
+   "at": "2026-12-15T15:20:14Z",
+   "stream": "people",
+   "kind": "render",
+   "title": "Heads level, a real walk, and punches with the body behind them",
+   "text": [
+    "Three fixes from the second look at the viewer. First, every character seemed to be looking up. The cause was shared: the game tipped every head up about 15 degrees in every move, so faces could be seen from the high camera. Now the head only tips when a character is facing the camera from below it, and is level from the side and from behind. Arianna's own head also leaned back, so her chin, jaw and face were reshaped to match the side view on her sheet; her front view is almost unchanged, and this was approved before it went in. Seven others still read a little chin-up from their own shape, worst first: Dad, Lilah, the tennis coach, Chris, the jiu-jitsu coach, Djadju and Babcia. Second, the walk was redone for everyone with a heel strike, a roll and a toe-off. Arianna covers the same ground with a longer, slower step, and the grown-ups take about one second per two steps instead of half a second, so nobody looks hurried. Third, the jab, cross and hook now load a little, turn the hips and shoulders and shift weight into the bag before returning to guard. The kicks were liked and are untouched. Still weak: three of the kids bend the ankle a touch too far at push-off, and the blocks still look much like the guard. The viewer below has all of it."
+   ],
+   "images": [
+    {
+     "src": "img/078-heads-level-a-real-walk-and-punc-1.jpg",
+     "w": 1497,
+     "h": 1600,
+     "caption": "Arianna's head: her sheet, before, now; the bottom rows are the game, old then new"
+    },
+    {
+     "src": "img/078-heads-level-a-real-walk-and-punc-2.jpg",
+     "w": 1800,
+     "h": 943,
+     "caption": "Everyone in profile after the shared fix, with who still needs a reshape"
+    },
+    {
+     "src": "img/078-heads-level-a-real-walk-and-punc-3.jpg",
+     "w": 1600,
+     "h": 942,
+     "caption": "The walk, Arianna and Dad, old then new"
+    },
+    {
+     "src": "img/078-heads-level-a-real-walk-and-punc-4.jpg",
+     "w": 1800,
+     "h": 1766,
+     "caption": "Walking at home from the game's own camera"
+    },
+    {
+     "src": "img/078-heads-level-a-real-walk-and-punc-5.jpg",
+     "w": 1800,
+     "h": 746,
+     "caption": "The cross on the bag: side, three-quarter and from above"
     }
    ]
   }
