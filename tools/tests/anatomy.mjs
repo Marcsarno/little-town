@@ -29,12 +29,15 @@
 //   bone_len    a bone changing length (more than 1%: a scale track or a broken fit)
 //   sink        any part of the body more than 1.5 cm under the mat (scaled by height)
 //   float       nothing on the mat (lowest point above 2.5 cm) in a clip that does not jump or sit on a seat; or
-//               a shoe the reference person has on the mat hangs above it on this person; or a part the clip
+//               a shoe the reference person has on the mat hangs above it on this person (in a clip that says
+//               where its feet are planted, json `plant`: only inside those spans; outside them a foot is
+//               leaving the mat or landing, and a shorter foot leaves a frame sooner); or a part the clip
 //               says is planted (json `plant`) is off the mat
 //   slide       a shoe on the mat skating (its stillest sole point travels more than 3 cm while it is down;
 //               travelling loops are measured against their own ground speed); a planted part (json `plant`)
 //               drifting more than 2.5 cm (a foot the clip says turns on the spot, json `pivot`, may turn and
-//               rise on its toes: then one point of it has to stay put on the mat within 2.5 cm)
+//               rise on its toes: then one point of it has to stay put on the mat within 2.5 cm, and that
+//               replaces the summed path of the stillest sole point for that foot in that span)
 //   self_hit    a hand, forearm, shin or foot inside the head, ribcage or pelvis by more than 2.5 cm (not a shin
 //               or foot against the seat while that knee is folded past 120: sitting on the heels is soft contact)
 //   pair_hit    pair clips, both people placed as the gym places them: one body inside the other's head,
@@ -581,6 +584,11 @@ function analyse(c, name, info, ref) {
   if (ref && ref !== c && ref.clips[name] && !lying) {
     const rl = ref.__footLow?.[name];
     if (rl) for (const S of ['L', 'R']) for (let f = 0; f <= n; f++) {
+      // (a clip that says where its feet are planted, json `plant`, is held to that: the planted checks above.
+      // Outside those spans a foot is leaving the mat or coming down, and a foot shorter than the reference
+      // shoe leaves a frame sooner: holding its toes down would pull the leg straight and snap the knee)
+      const spans = info.plant?.[S];
+      if (spans && !spans.some(([t0, t1]) => f >= Math.ceil(t0 * FPS) && f <= Math.floor(t1 * FPS))) continue;
       if (rl[S][f] < 0.01 && footLow[S][f] > LIMIT.float * s) hit('float', f, footLow[S][f] * 100, `shoe${S} hangs where ${REF}'s is down (cm)`);
     }
   }

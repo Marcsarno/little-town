@@ -7,7 +7,23 @@ import type { QuestDef } from './types';
 const T = TEXT;
 
 export const QUESTS: QuestDef[] = [
-  { id: 'shoe', n: 1, title: T.shoe.title, giver: 'babcia', stars: 3, bubbles: 6, keepsake: 'keep_shoe', keepName: T.shoe.keepsake, keepIcon: '👟', intro: [], steps: [] },
+  {
+    id: 'shoe', n: 1, title: T.shoe.title, giver: 'babcia', stars: 3, bubbles: 6, keepsake: 'keep_shoe', keepName: T.shoe.keepsake, keepIcon: '👟',
+    // Babcia's shoe: the grandparents come over for it
+    cast: ['djadju', 'babcia'],
+    intro: T.shoe.intro,
+    steps: [
+      // she carries the stinky shoe out to the yard; everyone she passes reacts (home.ts doStink)
+      { id: 'outside', kind: 'custom', custom: 'outside', carry: 'shoe_stinky', icon: '🦨', strip: T.shoe.outside.strip, after: T.shoe.outside.after },
+      // the bin by the yard fence: the lid flips, flies cheer (home.ts doBin)
+      { id: 'bin', kind: 'custom', custom: 'bin', carry: 'shoe_stinky', icon: '🗑️', strip: T.shoe.bin.strip, after: T.shoe.bin.after },
+      // a quest-only station at the bathroom sink (src/game/quests/wash.ts)
+      { id: 'wash', kind: 'station', station: 'wash', button: T.shoe.wash.button, icon: '🧼', strip: T.shoe.wash.strip, after: T.shoe.wash.after },
+      // the shoe store place (src/places/shoe_store/quest.ts): three silly pairs, then the box
+      { id: 'store', kind: 'custom', custom: 'shoes', where: 'shoe_store', icon: '👟', strip: T.shoe.store.strip, after: T.shoe.store.after },
+      { id: 'give', kind: 'give', to: { person: 'babcia' }, carry: 'shoe_box', custom: 'shoes_on', icon: '👵', strip: T.shoe.give.strip, after: T.shoe.give.after },
+    ],
+  },
   {
     id: 'cookies', n: 2, title: T.cookies.title, giver: 'dad', stars: 2, bubbles: 5, keepsake: 'keep_cookie', keepName: T.cookies.keepsake, keepIcon: '🍪',
     intro: T.cookies.intro,
@@ -48,8 +64,27 @@ export const QUESTS: QuestDef[] = [
       { id: 'mom', kind: 'custom', custom: 'mom_art', icon: '👩', strip: T.art.mom.strip },
     ],
   },
-  { id: 'ducks', n: 6, title: T.ducks.title, giver: 'arianna', stars: 3, bubbles: 6, keepsake: 'keep_duck', keepName: T.ducks.keepsake, keepIcon: '🦆', intro: [], steps: [] },
-  { id: 'balls', n: 7, title: T.balls.title, giver: 'arianna', stars: 3, bubbles: 6, keepsake: 'keep_ball', keepName: T.balls.keepsake, keepIcon: '🎾', intro: [], steps: [] },
+  {
+    // all in the town (src/places/town/quest.ts): Kayla waits by the north road with four ducks
+    id: 'ducks', n: 6, title: T.ducks.title, giver: 'kayla', giverAt: 'town', call: T.ducks.call, callIcon: '🦆',
+    stars: 3, bubbles: 6, keepsake: 'keep_duck', keepName: T.ducks.keepsake, keepIcon: '🦆',
+    intro: T.ducks.intro,
+    steps: [
+      { id: 'honk', kind: 'act', where: 'town', custom: 'honk', button: T.ducks.honk.button, icon: '📯', strip: T.ducks.honk.strip, after: T.ducks.honk.after },
+      { id: 'lead', kind: 'lead', where: 'town', icon: '🦆', strip: T.ducks.lead.strip },
+      { id: 'splash', kind: 'custom', custom: 'splash', where: 'town', icon: '💦', strip: T.ducks.splash.strip, after: T.ducks.splash.after },
+    ],
+  },
+  {
+    // Coach Theo gives it at the tennis club; the balls are out in the town; the basket is back at the club
+    id: 'balls', n: 7, title: T.balls.title, giver: 'theo', giverAt: 'tennis', call: T.balls.call, callIcon: '🎾',
+    stars: 3, bubbles: 6, keepsake: 'keep_ball', keepName: T.balls.keepsake, keepIcon: '🎾',
+    intro: T.balls.intro,
+    steps: [
+      { id: 'find', kind: 'collect', where: 'town', find: 'balls', count: 6, icon: '🎾', strip: T.balls.find.strip, after: T.balls.find.all },
+      { id: 'hit', kind: 'custom', custom: 'basket', where: 'tennis', count: 6, icon: '🧺', strip: T.balls.hit.strip, after: T.balls.hit.after },
+    ],
+  },
   { id: 'gi', n: 8, title: T.gi.title, giver: 'mom', stars: 3, bubbles: 6, keepsake: 'keep_soap', keepName: T.gi.keepsake, keepIcon: '🧼', intro: [], steps: [] },
   { id: 'hamster', n: 9, title: T.hamster.title, giver: 'arianna', stars: 3, bubbles: 6, keepsake: 'keep_hamster', keepName: T.hamster.keepsake, keepIcon: '🐹', intro: [], steps: [] },
   {

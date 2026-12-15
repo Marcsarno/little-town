@@ -6,7 +6,9 @@ import type * as THREE from 'three';
 import type { Line } from './text';
 
 /** Who can talk or be a giver. */
-export type Who = 'mom' | 'dad' | 'lilah' | 'djadju' | 'babcia' | 'gumdrop' | 'baxter' | 'arianna';
+export type Who = 'mom' | 'dad' | 'lilah' | 'djadju' | 'babcia' | 'gumdrop' | 'baxter' | 'arianna'
+  /** People out in the town and the places: Kayla and Harper (the park), Coach Theo (tennis), the shoe store's clerk. */
+  | 'kayla' | 'harper' | 'theo' | 'clerk';
 
 /**
  * A thing a step points at. The scene the step is in turns it into a place in its world.
@@ -74,6 +76,14 @@ export interface QuestDef {
   keepIcon: string;
   /** People who must be at home while the quest is offered or on (the grandparents come to visit for it). */
   cast?: Who[];
+  /**
+   * Where the giver waits with the "!" when it is not the home: 'town' (Kayla by the road) or a place id
+   * ('tennis'). Anywhere else the strip says `call` and the way there shows (the guide, the "!" on a door).
+   */
+  giverAt?: string;
+  /** The strip that calls her to a giver somewhere else ("Kayla wants you by the park"). */
+  call?: string;
+  callIcon?: string;
   intro: Line[];
   steps: StepDef[];
 }

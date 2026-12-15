@@ -27,6 +27,7 @@ import { TownUi } from './ui';
 import { readXmas, Xmas, type XmasSave } from './xmas';
 import { XmasUi } from './xmas-ui';
 import { greyTree, REAL_TREE, TreeLights } from './xmas-tree';
+import './quest';
 
 type Mode = 'pick' | 'drive' | 'arrive' | 'hop' | 'out' | 'enter' | 'foot' | 'board' | 'gift';
 
@@ -110,10 +111,38 @@ export class TownScene implements GameScene {
   private xmasUi!: XmasUi;
   tree: TreeLights | null = null;
 
+  // ---- the quests' hooks (src/places/town/quest.ts sets them; the town calls them)
+  /** The quest adapter's frame step. */
+  questTick: ((dt: number) => void) | null = null;
+  /** Where the arrows lead while no place is picked in "where to?" (a giver, the next ball, the pond). */
+  questTarget: { x: number; z: number; color: number } | null = null;
+  /** The car stops and the stick is ignored (a quest line is up). */
+  questHold = false;
+  /** A gentle top speed while ducks follow (m/s), or null. */
+  questCap: number | null = null;
+  /** No parking ring catches her (the duck parade). */
+  questNoRings = false;
+  /** The camera looks between the car and this point while held (a giver by the road). */
+  questLook: { x: number; z: number } | null = null;
+  /** The big button pressed with a quest id ('q:...'). */
+  questAction: ((id: string) => void) | null = null;
+  /** The horn was honked. */
+  questHorn: (() => void) | null = null;
+
   constructor(private ctx: PlaceContext) {}
 
   get camera() {
     return this.cam.camera;
+  }
+
+  /** What the quest adapter needs of the town (its stage, the town's buttons, effects, roads). */
+  questKit() {
+    return {
+      stage: this.ctx.stage, ui: this.ui, fx: this.fx, graph: this.graph, world: this.world,
+      project: (x: number, y: number, z: number) => this.projectPoint(x, y, z),
+      refreshHud: () => this.refreshHud(),
+      mode: () => this.mode,
+    };
   }
 
   private warn = (m: string) => {
@@ -382,6 +411,7 @@ export class TownScene implements GameScene {
     sfx.horn();
     this.ui.honk();
     this.driver.pitch.kick(0.15);
+    this.questHorn?.();
     return true;
   }
 
@@ -401,7 +431,7 @@ export class TownScene implements GameScene {
     this.renderCarPictures();
     if (this.mode === 'pick') this.ui.showPicker(true, (this.slice.car as CarId) || null);
     else this.setMode('drive');
-    this.ui.on('action', (id) => void (id === 'goin' ? this.goIn() : id === 'xmaspick' ? this.pickPresents() : this.backToCar()));
+    this.ui.on('action', (id) => void (id.startsWith('q:') ? this.questAction?.(id) : id === 'goin' ? this.goIn() : id === 'xmaspick' ? this.pickPresents() : this.backToCar()));
     this.frameCam();
     this.cam.snap(this.driver.x, this.driver.z);
     this.light.follow(this.cam.target);
@@ -633,7 +663,9 @@ export class TownScene implements GameScene {
     const stick = this.ctx.input.stick;
     const d = this.driver;
     const px = d.x, pz = d.z;
+    if (this.mode === 'drive') d.hold = this.questHold;
     d.update(dt, this.mode === 'drive' ? stick : { x: 0, y: 0 });
+    if (this.questCap !== null && d.v > this.questCap) d.v = this.questCap;
     this.syncCar();
     this.car.pose(d.rolled, d.steerVis, d.roll.x, d.pitch.x);
     for (const l of this.car.lights) l.visible = true;
@@ -651,7 +683,7 @@ export class TownScene implements GameScene {
           // catches her if she slows down in it)
           const target = this.ui.selected === r.place.id, other = this.ui.selected !== null && !target;
           const inRing = dist < RING_R * 0.85, slow = Math.abs(d.v) < 3;
-          if (r.armed && inRing && (target || slow || (!other && dist < 1.0))) { this.arrive(r); break; }
+          if (r.armed && inRing && !this.questNoRings && (target || slow || (!other && dist < 1.0))) { this.arrive(r); break; }
         }
         break;
       }
@@ -687,6 +719,7 @@ export class TownScene implements GameScene {
     if (this.park && (this.mode === 'foot' || this.mode === 'board')) this.park.update(dt, this.mode === 'foot', stick);
 
     this.updatePickups(dt);
+    this.questTick?.(dt);
     this.updateRings(dt);
     this.updateXmas(dt);
     this.updateGuide(dt);
@@ -702,6 +735,11 @@ export class TownScene implements GameScene {
       const v = this.park?.view() ?? { x: p.x, z: p.z, zoom: 1 };
       this.cam.zoomWish = 1 + (v.zoom - 1) * this.cam.foot;
       this.cam.update(dt, v.x, v.z, 0, 0);
+    } else if (this.questLook && this.mode === 'drive' && this.questHold) {
+      // a quest line by the road: the car and who talks both in the picture
+      this.cam.foot = Math.max(0, this.cam.foot - dt * 1.5);
+      this.cam.spotWish = 0.6;
+      this.cam.update(dt, (d.x + this.questLook.x) / 2, (d.z + this.questLook.z) / 2, 0, 0);
     } else if (this.atRing && this.mode !== 'drive') {
       // parked at a place: aim between the car and the door so the door (and its sign) stays in the play rect
       this.cam.foot = Math.max(0, this.cam.foot - dt * 1.5);
@@ -808,8 +846,9 @@ export class TownScene implements GameScene {
     const id = this.ui.selected;
     const place = id ? this.data.places.find((p) => p.id === id) : null;
     // with no place picked, the arrows lead to the next present of the Christmas job
-    const gift = !place && this.mode === 'drive' ? this.xmas.target(this.driver.x, this.driver.z) : null;
-    const target = place ? { x: place.park[0], z: place.park[1], color: lookOf(place.id, place.name).color } : gift ? { x: gift.x, z: gift.z, color: gift.color } : null;
+    const gift = !place && !this.questTarget && this.mode === 'drive' ? this.xmas.target(this.driver.x, this.driver.z) : null;
+    const quest = !place ? this.questTarget : null;
+    const target = place ? { x: place.park[0], z: place.park[1], color: lookOf(place.id, place.name).color } : quest ?? (gift ? { x: gift.x, z: gift.z, color: gift.color } : null);
     if (!target || this.mode !== 'drive') {
       this.arrows.count = 0;
       return;

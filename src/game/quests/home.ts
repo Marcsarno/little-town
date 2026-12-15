@@ -28,6 +28,7 @@ import { questById } from './defs';
 import { quests, stripFor } from './manager';
 import { loadQuestProps, makeProp, propsNeeded, sock, SOCK_COLORS } from './props';
 import { FRAME_SPOT, SCRUB_ENTRY, scribbleLayer, scrub } from './scrub';
+import { wash, washEntry } from './wash';
 import { KeepsakeShelf } from './shelf';
 import { TEXT, UI, type Line } from './text';
 import type { Place3, QuestDef, QuestScene, Ref, Reward, StepDef, Who } from './types';
@@ -96,9 +97,26 @@ const PARTY_HER = { x: 0.95, z: -0.05 };
 const PARTY_SPOTS: Partial<Record<FamilyId, { x: number; z: number }>> = {
   dad: { x: 0.3, z: -1.2 }, lilah: { x: 1.0, z: -1.45 }, djadju: { x: -0.4, z: -0.7 }, babcia: { x: 0.15, z: 0.15 },
 };
+/** The shoe quest: Babcia stands in the living room holding her shoe out; Baxter sits very still beside her. */
+const BABCIA_SHOE = { x: 0.15, z: 0.15, yaw: 0, clip: 'idle' };
+const BAXTER_GUILTY = { x: 0.85, z: 0.35, yaw: -0.3 };
+/** Outside: past the kitchen door into the yard. */
+const YARD_DOOR = { x: 8.0, z: -3.0 };
+const YARD_IN = 8.45;
+/** The wheelie bin by the yard fence, and where she stands to drop the shoe in. */
+const BIN = { x: 9.75, z: -0.8, yaw: 0 };   // the open patch just inside the yard door (the candy-cane posts at x 10.55 cut the far side off)
+const BIN_STAND = { x: 9.0, z: -0.8 };
+const BIN_REACH = 0.75;
+/** At the end Baxter hides under the coffee table, only his tail showing (toward the camera). */
+const UNDER_TABLE = { x: -0.85, z: -3.25, yaw: Math.PI };
+/** Who says what when the stink goes by (once each, when she passes within this many metres). */
+const STINK_NEAR = 2.6;
 const COFFEE_TABLE = { present: [-1.2, 0.395, -3.28] as [number, number, number], cake: [-0.45, 0.395, -3.3] as [number, number, number] };
 
 interface Wait { test: () => boolean; res: () => void }
+
+/** A happy little burst in four colours. */
+const d_burst = (fx: Fx, at: THREE.Vector3) => { for (const c of [0xff7aa8, 0xffd34d, 0x7cc8ff, 0x8fe08a]) fx.burst(at, c, 8); };
 interface Balloon { i: number; o: THREE.Object3D; state: 'bunch' | 'held' | 'tied'; base: THREE.Vector3 }
 interface Find { id: string; o: THREE.Object3D; got: boolean; on: FamilyId | null; reach: number; tw: number }
 interface Puff { s: THREE.Sprite; v: THREE.Vector3; age: number; life: number; size: number }
@@ -158,6 +176,26 @@ export class HomeQuests implements QuestScene {
   private hidden: THREE.Object3D[] = [];
   private hats: THREE.Object3D[] = [];
   private zzz: HTMLDivElement;
+  // the shoe quest
+  private babciaShoe: THREE.Object3D | null = null;
+  private bin: THREE.Object3D | null = null;
+  private binLid: THREE.Object3D | null = null;
+  private flies: { o: THREE.Object3D; a: number; r: number; h: number; t: number }[] = [];
+  private cheer: THREE.Sprite | null = null;
+  private stink = false;
+  private reacted = new Set<string>();
+  private guilty = false;
+  private hiding = false;
+  private dogKey = '';
+  private newShoes: THREE.Object3D | null = null;
+  private stinkTex = glyphTexture((g) => {
+    // a little green cloud
+    g.fillStyle = 'rgba(126, 200, 80, 0.85)';
+    for (const [x, y, r] of [[22, 36, 14], [36, 30, 16], [46, 40, 12], [30, 44, 12]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = 'rgba(200, 240, 150, 0.7)';
+    g.beginPath(); g.arc(30, 30, 6, 0, Math.PI * 2); g.fill();
+  });
+  private stinkMat = new THREE.SpriteMaterial({ map: this.stinkTex, transparent: true, depthWrite: false, toneMapped: false });
   private stationWant: { id: string; variant?: string; label?: string; icon: string; res: () => void } | null = null;
   private elfWant: (() => void) | null = null;
   private carried: THREE.Object3D | null = null;
@@ -208,6 +246,8 @@ export class HomeQuests implements QuestScene {
     d.scene.add(this.arrow);
     d.stations.onDone = (id) => this.stationDone(id);
     d.stations.addQuest(scrub, SCRUB_ENTRY);
+    // the shoe quest's hand wash: the teeth station's sink
+    d.stations.addQuest(wash, washEntry(d.stations.get('teeth')?.entry ?? null));
     // the Zzz of a sleeper: big letters beside the head, kept inside the play rect (DOM, like the "!")
     this.zzz = document.createElement('div');
     this.zzz.className = 'q-zzz';
@@ -281,6 +321,7 @@ export class HomeQuests implements QuestScene {
 
   offer(def: QuestDef | null): Promise<void> | null {
     if (!def) { this.offering = null; return null; }
+    if (def.id === 'shoe') void this.ready();   // Babcia holds her shoe out while she offers
     return new Promise<void>((res) => (this.offering = { def, res, walking: false }));
   }
 
@@ -359,6 +400,8 @@ export class HomeQuests implements QuestScene {
         else if (step.custom === 'frame') await this.doFrame(def, step, index);
         else if (step.custom === 'mom_art') await this.doMomArt(def, index);
         else if (step.custom === 'balloons') await this.doBalloons(def, step, index);
+        else if (step.custom === 'outside') await this.doOutside(def, index);
+        else if (step.custom === 'bin') await this.doBin(def, index);
         else this.done(def, index);
         break;
       default:
@@ -918,6 +961,199 @@ export class HomeQuests implements QuestScene {
   /** Lines for the tests (quest events that are not speech). */
   private log: string[] = [];
 
+  // ------------------------------------------------------------------ the shoe quest
+  /** "Take the shoe outside": she carries it (both arms), a green stink trails, everyone she passes says so. */
+  private async doOutside(def: QuestDef, index: number) {
+    this.stink = true;
+    this.reacted.clear();
+    const w = this.d.world;
+    this.guide = () => ({ at: new THREE.Vector3(YARD_DOOR.x + 0.6, 1.7, YARD_DOOR.z), floor: w.nearestFree(YARD_DOOR.x + 0.8, YARD_DOOR.z), name: 'spot:yard' });
+    await this.until(() => !this.d.busy() && this.d.player.pos.x > YARD_IN);
+    this.done(def, index);
+  }
+
+  /** "Drop it in the bin": walk up to the bin; the lid flips open, the shoe drops in, the flies cheer. */
+  private async doBin(def: QuestDef, index: number) {
+    this.stink = true;
+    this.showBin();
+    this.guide = () => ({ at: new THREE.Vector3(BIN.x, 1.05, BIN.z), floor: BIN_STAND, name: 'spot:bin' });
+    await this.until(() => !this.d.busy() && !this.talking && Math.hypot(this.d.player.pos.x - BIN_STAND.x, this.d.player.pos.z - BIN_STAND.z) < BIN_REACH);
+    if (!this.live) return;
+    this.guide = null;
+    const p = this.d.player, a = p.actor;
+    p.locked = true;
+    a.yaw = Math.atan2(BIN.x - p.pos.x, BIN.z - p.pos.z);
+    // the shoe leaves her arms
+    const shoe = this.carried;
+    this.carried = null;
+    a.carry = null;
+    a.play('idle');
+    const lid = this.binLid;
+    const open = (k: number) => { if (lid) lid.rotation.x = -1.9 * k; };
+    audio.tone({ freq: 240, to: 160, dur: 0.18, vol: 0.1, type: 'square', lp: 900 });
+    await this.anim(0.3, open);
+    if (shoe) {
+      this.d.scene.attach(shoe);
+      const from = shoe.getWorldPosition(new THREE.Vector3()), to = new THREE.Vector3(BIN.x, 0.55, BIN.z);
+      await this.anim(0.45, (k) => {
+        shoe.position.lerpVectors(from, to, k).setY(from.y + (to.y - from.y) * k + Math.sin(Math.PI * k) * 0.45);
+        shoe.rotation.x = k * 3;
+      });
+      shoe.removeFromParent();
+    }
+    this.stink = false;
+    audio.tone({ freq: 140, to: 90, dur: 0.2, vol: 0.12, type: 'triangle' });
+    await this.anim(0.25, (k) => open(1 - k));
+    // the flies cheer: three of them loop over the lid, a "Bzz! Yay!" pops up
+    this.makeFlies();
+    this.log.push('bin');
+    p.locked = false;
+    this.done(def, index);
+    await this.wait(1.2);
+  }
+
+  private showBin() {
+    if (this.bin) return;
+    const o = this.prop('bin');
+    o.position.set(BIN.x, 0, BIN.z);
+    o.rotation.y = BIN.yaw;
+    o.name = 'quest_bin';
+    let lid = o.getObjectByName('bin_lid');
+    if (!lid && this.asset?.scene.getObjectByName('bin_lid')) {
+      lid = this.prop('bin_lid');
+      lid.position.set(0, 0.6, -0.22);
+      o.add(lid);
+    }
+    this.binLid = lid ?? null;
+    this.d.scene.add(o);
+    this.bin = o;
+  }
+
+  private makeFlies() {
+    for (const f of this.flies) f.o.removeFromParent();
+    this.flies = [];
+    const body = new THREE.MeshStandardMaterial({ color: 0x2a2630, roughness: 0.5 });
+    const wing = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
+    for (let i = 0; i < 3; i++) {
+      const g = new THREE.Group();
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), body);
+      b.scale.set(1, 0.8, 1.3);
+      for (const sx of [-1, 1]) {
+        const w = new THREE.Mesh(new THREE.CircleGeometry(0.035, 10), wing);
+        w.position.set(sx * 0.035, 0.03, 0);
+        w.rotation.set(-Math.PI / 2, 0, sx * 0.5);
+        w.name = 'wing';
+        g.add(w);
+      }
+      g.add(b);
+      g.name = `quest_fly_${i}`;
+      this.d.scene.add(g);
+      this.flies.push({ o: g, a: (i / 3) * Math.PI * 2, r: 0.25 + i * 0.08, h: 0.85 + i * 0.12, t: 0 });
+    }
+    // "Bzz! Yay!" over the bin
+    const tex = glyphTexture((g) => {
+      g.font = '900 15px ui-rounded, Arial Rounded MT Bold, sans-serif';
+      g.textAlign = 'center';
+      g.lineWidth = 4;
+      g.strokeStyle = '#ffffff';
+      g.fillStyle = '#4a2f3c';
+      g.strokeText(TEXT.shoe.bin.flies, 32, 36);
+      g.fillText(TEXT.shoe.bin.flies, 32, 36);
+    });
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+    sp.position.set(BIN.x, 1.45, BIN.z);
+    sp.scale.setScalar(0.9);
+    sp.renderOrder = 12;
+    sp.userData.noOcclude = true;
+    this.d.scene.add(sp);
+    this.cheer = sp;
+    for (let i = 0; i < 5; i++) audio.tone({ freq: 210 + i * 18, to: 260 + i * 20, dur: 0.12, vol: 0.05, type: 'sawtooth', lp: 1400, when: i * 0.13 });
+  }
+
+  /** Every frame in the shoe quest: the stink, the reactions, the flies, Baxter's spot. */
+  private updateShoe(dt: number) {
+    const d = this.d, f = d.family;
+    const act = this.activeDef(), a = save.quests.active;
+    const offeringShoe = this.offering?.def.id === 'shoe' && !a;
+    // while she offers: Babcia in the living room holding her shoe out; Baxter sits very still
+    if (offeringShoe && f && this.assetDone && f.actorOf('babcia') && !this.arriving) {
+      f.questPose('babcia', { ...BABCIA_SHOE });
+      if (!this.babciaShoe) {
+        const hand = f.actorOf('babcia')!.model.getObjectByName('socket_hand_R');
+        const o = this.prop('shoe_stinky');
+        o.name = 'babcia_shoe';
+        if (hand) { o.scale.setScalar(1 / Math.max(0.3, hand.getWorldScale(new THREE.Vector3()).x)); hand.add(o); }
+        else { o.position.set(BABCIA_SHOE.x + 0.3, 0.9, BABCIA_SHOE.z + 0.3); d.scene.add(o); }
+        this.babciaShoe = o;
+      }
+      this.guilty = true;
+    }
+    if (act?.id === 'shoe' && a && a.step >= 0 && this.babciaShoe) { this.babciaShoe.removeFromParent(); this.babciaShoe = null; }
+    const shoeOn = act?.id === 'shoe' && !!a;
+    if (!shoeOn && !offeringShoe) return;
+    this.placeDog();
+    // the green stink trails from the shoe she carries
+    if (this.stink && this.carried && Math.random() < dt * 6) {
+      const p = this.carried.getWorldPosition(new THREE.Vector3());
+      this.puff(this.stinkMat, p.setY(p.y + 0.12), new THREE.Vector3((Math.random() - 0.5) * 0.25, 0.25, (Math.random() - 0.5) * 0.25), 0.3);
+    }
+    if (this.babciaShoe && Math.random() < dt * 3) {
+      const p = this.babciaShoe.getWorldPosition(new THREE.Vector3());
+      this.puff(this.stinkMat, p.setY(p.y + 0.1), new THREE.Vector3((Math.random() - 0.5) * 0.2, 0.22, 0), 0.26);
+    }
+    // everyone she passes with the stinky shoe says so (once each); Djadju's glasses fog up
+    if (this.stink && this.carried && f && !d.busy()) {
+      const p = d.player.pos;
+      for (const m of f.members) {
+        if (this.reacted.has(m.id) || m.id === 'babcia') continue;
+        const at = f.posOf(m.id);
+        if (!at || Math.hypot(at.x - p.x, at.z - p.z) > STINK_NEAR) continue;
+        const text = TEXT.shoe.outside.react[m.id];
+        if (!text || !f.react(m.id, text)) continue;
+        this.reacted.add(m.id);
+        this.log.push(`react_${m.id}`);
+        audio.pop(0.8, 0.1);
+        const h = f.headOf(m.id);
+        if (h) d.fx.burst(h.setY(h.y - 0.12), m.id === 'djadju' ? 0xffffff : 0x9fdc6a, m.id === 'djadju' ? 16 : 8);
+        void f.playOnce(m.id, 'look_around');
+      }
+    }
+    // the flies loop over the bin and the cheer floats up and fades
+    for (const fl of this.flies) {
+      fl.t += dt;
+      fl.a += dt * 5;
+      fl.o.position.set(BIN.x + Math.cos(fl.a) * fl.r, fl.h + Math.sin(fl.t * 7) * 0.06, BIN.z + Math.sin(fl.a) * fl.r);
+      fl.o.rotation.y = -fl.a;
+      for (const w of fl.o.children) if (w.name === 'wing') w.rotation.z = Math.sign(w.position.x) * (0.5 + Math.sin(fl.t * 60) * 0.5);
+    }
+    if (this.flies.length && this.flies[0].t > 3.2) { for (const fl of this.flies) fl.o.removeFromParent(); this.flies = []; }
+    if (this.cheer) {
+      const m = this.cheer.material;
+      this.cheer.position.y += dt * 0.15;
+      m.opacity = Math.max(0, m.opacity - dt * 0.3);
+      if (m.opacity <= 0) { this.cheer.removeFromParent(); m.map?.dispose(); m.dispose(); this.cheer = null; }
+    }
+  }
+
+  /** Baxter: sitting still by Babcia (guilty), or under the coffee table with only his tail out (hiding). */
+  private placeDog() {
+    const b = this.d.baxter;
+    const key = this.hiding ? 'hide' : this.guilty ? 'guilty' : '';
+    if (!key) return;
+    if (this.d.busy()) return;
+    b.follow = false;
+    if (key !== this.dogKey) {
+      this.dogKey = key;
+      const s = this.hiding ? UNDER_TABLE : BAXTER_GUILTY;
+      b.actor.stop();
+      b.actor.object.position.set(s.x, 0, s.z);
+      b.actor.yaw = s.yaw;
+      if (this.hiding) this.d.fx.burst(new THREE.Vector3(s.x, 0.3, s.z + 0.4), 0xffffff, 8);
+    }
+    const clip = this.hiding ? 'sleep' : 'sit';
+    if (!b.actor.busy && b.actor.current !== clip) { b.actor.rest = clip; b.actor.play(clip); }
+  }
+
   // ------------------------------------------------------------------ the jokes after a hand-over / a button
   private async custom(name: string, after: Line[]) {
     const f = this.d.family;
@@ -993,6 +1229,26 @@ export class HomeQuests implements QuestScene {
         break;
       }
       case 'party': await this.party(after); break;
+      case 'shoes_on': {
+        // Babcia puts her new shoes on (at her feet) and is very happy; Baxter hides under the coffee table
+        const b = f?.actorOf('babcia');
+        if (b) {
+          const o = this.prop('shoes_new');
+          const fw = new THREE.Vector3(Math.sin(b.yaw), 0, Math.cos(b.yaw));
+          o.position.set(b.object.position.x + fw.x * 0.12, 0.005, b.object.position.z + fw.z * 0.12);
+          o.rotation.y = b.yaw;
+          o.name = 'shoes_new';
+          this.d.scene.add(o);
+          this.newShoes = o;
+          d_burst(this.d.fx, o.position.clone().setY(0.15));
+          void f?.playOnce('babcia', 'cheer');
+        }
+        await this.talk(after.slice(0, 1));
+        this.hiding = true;
+        this.placeDog();
+        await this.talk(after.slice(1));
+        break;
+      }
       default:
         await this.talk(after);
     }
@@ -1026,6 +1282,7 @@ export class HomeQuests implements QuestScene {
     p.place(her.x, her.z, Math.atan2(PARTY_MOM.x - her.x, PARTY_MOM.z - her.z));
     d.baxter.place(her.x + 0.6, her.z + 0.2);
     await this.wait(0.15);
+    this.strip(TEXT.surprise.party.during, '🎉');
     await this.anim(0.35, (k) => d.hud.setFade(1 - k));
     // everyone pops up, one after the other
     for (const id of ids) {
@@ -1098,6 +1355,13 @@ export class HomeQuests implements QuestScene {
       if (step <= 1 && !this.sleepZ.includes(this.elfHead)) this.sleepZ.push(this.elfHead);
     }
     if (def.id === 'socks' && step === 0 && !this.finds.length) this.hideSocks();
+    if (def.id === 'shoe') {
+      // Babcia waits in the living room the whole quest; Baxter sits still until he hides at the end
+      f?.questPose('babcia', { ...BABCIA_SHOE });
+      this.guilty = step <= 4;
+      if (step <= 1) this.showBin();
+      this.stink = step <= 1;
+    }
     if (def.id === 'snore') {
       if (step <= 3) {
         f?.questPose('djadju', { ...DJADJU_CHAIR });
@@ -1182,6 +1446,16 @@ export class HomeQuests implements QuestScene {
     this.alarm = null;
     this.alarmBtn = null;
     this.distracted.clear();
+    // the shoe quest
+    for (const o of [this.babciaShoe, this.bin, this.newShoes, this.cheer]) o?.removeFromParent();
+    for (const fl of this.flies) fl.o.removeFromParent();
+    this.babciaShoe = this.bin = this.binLid = this.newShoes = this.cheer = null;
+    this.flies = [];
+    this.stink = false;
+    this.reacted.clear();
+    if (this.guilty || this.hiding) { this.d.baxter.follow = true; this.d.baxter.actor.rest = 'idle'; this.d.baxter.actor.play('idle'); }
+    this.guilty = this.hiding = false;
+    this.dogKey = '';
     for (const id of ['mom', 'lilah', 'babcia'] as FamilyId[]) { f?.stopWalk(id); f?.questPose(id, null); }
   }
 
@@ -1271,7 +1545,7 @@ export class HomeQuests implements QuestScene {
         const b = this.d.baxter.pos;
         return { at: b.clone().setY(0.9), floor: { x: b.x, z: b.z }, name: 'baxter' };
       }
-      if (who === 'arianna') return null;
+      if (!isFamily(who)) return null;
       const a = this.d.family?.actorOf(who);
       const head = this.d.family?.headOf(who);
       if (!a || !head) return null;
@@ -1308,7 +1582,7 @@ export class HomeQuests implements QuestScene {
     if (who === 'gumdrop') { const e = this.d.elf.object.position; return new THREE.Vector3(e.x, e.y + 0.4, e.z); }
     if (who === 'baxter') { const b = this.d.baxter.pos; return new THREE.Vector3(b.x, 0.5, b.z); }
     if (who === 'arianna') { const p = this.d.player.pos; return new THREE.Vector3(p.x, 1.25, p.z); }
-    return this.d.family?.headOf(who) ?? null;
+    return isFamily(who) ? this.d.family?.headOf(who) ?? null : null;
   }
 
   // ------------------------------------------------------------------ taps
@@ -1482,6 +1756,7 @@ export class HomeQuests implements QuestScene {
     // the surprise: Mom gets curious a few seconds into the cake step (and again when a balloon is up)
     if (act?.id === 'surprise' && step?.id === 'cake' && !this.distracted.has('cake') && !this.alarm && !d.busy() && !this.talking && this.t - this.stepT > 3) void this.distract();
     this.updateBalloons();
+    this.updateShoe(dt);
 
     this.updateCrumbs(dt);
     this.updateFx(dt);
@@ -1603,6 +1878,13 @@ export class HomeQuests implements QuestScene {
     // the strip (hidden while a station's close-up is on: the station's own label says the same in the top band)
     const st = this.alarm ?? this.stripText;   // "Quick! Distract Mom!" while she is on her way
     ui.setStrip(busy || !st ? null : st.text, st?.icon ?? '', this.alarm ? null : this.count);
+    // the family's hello bubbles: below the strip, and held back while a quest line shows
+    if (d.family) {
+      d.family.topLimit = ui.strip.hidden ? 0 : ui.stripBottom() + 4;
+      const line = !!(this.talking || this.quip);
+      if (line && !d.family.quiet) d.family.hush();
+      d.family.quiet = line || !!this.alarm;
+    }
     // the "!" over the giver
     const o = this.offering;
     let bang: { x: number; y: number } | null = null;
@@ -1612,7 +1894,7 @@ export class HomeQuests implements QuestScene {
         const s = this.toScreen(h.setY(h.y + 0.12));
         const play = d.stage.playRect();
         // a head just above the play rect (a tall grown-up near the top) still gets its "!" at the top edge
-        if (!s.behind && s.x > 24 && s.x < d.stage.width - 24 && s.y > play.y - 90 && s.y < play.y + play.h) bang = { x: Math.max(40, Math.min(d.stage.width - 40, s.x + 44)), y: Math.max(play.y + 64, Math.min(play.y + play.h - 4, s.y + 34)) };   // beside the head: a hello bubble above it never covers the "!"
+        if (!s.behind && s.x > 24 && s.x < d.stage.width - 24 && s.y > play.y - 90 && s.y < play.y + play.h) bang = { x: Math.max(40, Math.min(d.stage.width - 40, s.x + 44)), y: Math.max(play.y + 78, Math.min(play.y + play.h - 4, s.y + 34)) };   // (78: the bounce lifts it 12 px) beside the head: a hello bubble above it never covers the "!"
       }
     }
     ui.placeBang(bang);
@@ -1784,6 +2066,17 @@ export class HomeQuests implements QuestScene {
       rings: this.rings.filter((r) => r.visible).map((r) => ({ name: r.name, x: r.position.x, z: r.position.z })),
       table: this.table.map((o) => o.name),
       hats: this.hats.length,
+      shoe: {
+        babcia: !!this.babciaShoe,
+        bin: this.bin ? { x: this.bin.position.x, z: this.bin.position.z, lid: this.binLid ? Math.round(this.binLid.rotation.x * 100) / 100 : null, box: this.box(this.bin, 'bin') } : null,
+        flies: this.flies.length,
+        stink: this.stink,
+        reacted: [...this.reacted],
+        guilty: this.guilty,
+        hiding: this.hiding,
+        newShoes: this.newShoes ? (() => { const w = this.newShoes.getWorldPosition(new THREE.Vector3()); return { x: w.x, y: w.y, z: w.z }; })() : null,
+        dog: { x: d.baxter.pos.x, z: d.baxter.pos.z, clip: d.baxter.actor.current },
+      },
     };
   }
 

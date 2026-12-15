@@ -56,7 +56,8 @@ export class QuestManager {
   /** People who must be at home today for the quest on offer or on (the grandparents visit for it). */
   castToday(): Who[] {
     const def = this.active ?? this.offered()?.def ?? null;
-    return def ? [def.giver, ...(def.cast ?? [])] : [];
+    // a giver out in the town or a place does not come to the house
+    return def ? [...(def.giverAt ? [] : [def.giver]), ...(def.cast ?? [])] : [];
   }
 
   /** A scene is on screen: run quests there. Replaces the scene before (its adapter is disposed). */
@@ -90,6 +91,14 @@ export class QuestManager {
         sc.strip(null);
         const o = this.offered();
         if (!o) { sc.offer(null); return; }
+        // a giver who waits somewhere else (Kayla in the town, Coach Theo at the club): the strip calls her there
+        const at = o.def.giverAt;
+        if (at && at !== sc.where) {
+          sc.offer(null);
+          sc.strip(o.def.call ?? `${UI.driveTo} ${(PLACE_TITLES[at] ?? at).toLowerCase()}`, o.def.callIcon ?? '❗');
+          sc.wayTo(at);
+          return;
+        }
         const tapped = sc.offer(o.def);
         if (!tapped) return;            // the giver is not here: nothing to offer in this scene
         await tapped;
@@ -180,7 +189,7 @@ export class QuestManager {
     const o = this.offered();
     return {
       active: a ? { ...a, got: [...a.got], step: a.step, stepId: def?.steps[a.step]?.id ?? null, steps: def?.steps.length ?? 0 } : null,
-      offered: o ? { id: o.def.id, replay: o.replay, giver: o.def.giver } : null,
+      offered: o ? { id: o.def.id, replay: o.replay, giver: o.def.giver, giverAt: o.def.giverAt ?? 'home' } : null,
       done: [...save.quests.done],
       times: { ...save.quests.times },
       keepsakes: [...save.quests.keepsakes],

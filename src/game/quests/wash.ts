@@ -1,0 +1,80 @@
+// The shoe quest's "Wash your hands" (docs/QUESTS.md 3, quest 1): a quest-only station (StationSystem.addQuest)
+// at the bathroom sink, on the teeth station's own spot (it wins the spot while its step is on). Three easy
+// steps, the feel of the other stations: tap the soap (it hops into her hands), rub (bubbles grow round her
+// hands), tap the tap (the water rinses the bubbles away, sparkle). Nothing can go wrong.
+import * as THREE from 'three';
+import { audio } from '../../core/audio';
+import { ball, box, cyl, group, setWorldPos } from '../stations/kit';
+import { handPoint, hop, popOut } from '../stations/moves';
+import type { Activity, ActivityCtx, StationEntry, StationId } from '../stations/types';
+
+/** The sink when the house gives no teeth station (the fallback table's teeth spot). */
+export const WASH_FALLBACK: StationEntry = { id: 'wash' as StationId, room: 'bathroom', pos: [-6.85, 3.25], yaw: -Math.PI / 2, focus: [-7.55, 0.86, 3.25], radius: 0.9 };
+
+/** The wash station's spot: the teeth station's (same sink). */
+export const washEntry = (teeth: StationEntry | null): StationEntry => (teeth ? { ...teeth, id: 'wash' as StationId } : WASH_FALLBACK);
+
+const soap = () => group('soap', box(0.09, 0.035, 0.055, 0xff9ec4), box(0.05, 0.006, 0.03, 0xffd6e6).translateY(0.036));
+const suds = () => group('suds', ball(0.05, 0xffffff), ball(0.04, 0xf3faff).translateX(0.06), ball(0.038, 0xffffff).translateX(-0.055).translateY(0.01), ball(0.03, 0xe3f2fd).translateY(0.045));
+const water = () => group('tap_water', cyl(0.014, 0.014, 0.16, new THREE.MeshStandardMaterial({ color: 0x9be3ff, transparent: true, opacity: 0.75 })));
+const knob = () => group('tap', cyl(0.03, 0.03, 0.05, 0x9aa7b8), box(0.08, 0.016, 0.02, 0xc9d3df).translateY(0.05));
+
+export const wash: Activity = {
+  id: 'wash' as StationId, side: 120, pitch: 40, fov: 50, label: 'Wash hands', icon: '🧼', room: 'bathroom', view: 1.0,
+  frame: (c) => [c.part('soap'), c.part('tap'), c.local(-0.2, 0.86, 0.5), c.local(0.22, 0.86, 0.5), c.local(0, 1.15, 0.15), c.local(0, 0.7, 0.15)],
+  parts: () => [
+    { name: 'soap', at: [0.2, 0.87, 0.5], rotY: 0.4, make: soap },
+    { name: 'tap', at: [0, 0.9, 0.66], make: knob },
+    { name: 'tap_water', at: [0, 0.9, 0.62], hidden: true, make: water },
+    { name: 'suds', at: [0, 0.85, 0.3], hidden: true, make: suds },
+  ],
+  steps(c: ActivityCtx) {
+    const sp = c.part('soap'), tap = c.part('tap'), wat = c.part('tap_water'), sd = c.part('suds');
+    const hands = () => handPoint(c, 0.82, 0.24);
+    return [
+      {
+        gesture: { kind: 'tap' }, target: sp,
+        async react() {
+          audio.pop(1.4);
+          await hop(c, sp, hands(), 0.15, 0.45);
+        },
+      },
+      {
+        gesture: { kind: 'rub', amount: 520 }, target: sp,
+        begin() {
+          c.scene.attach(sd);
+          sd.position.copy(hands());
+          sd.visible = true;
+          sd.scale.setScalar(0.01);
+        },
+        progress(k) {
+          setWorldPos(sp, hands().addScaledVector(c.right, Math.sin(k * 50) * 0.04));
+          sd.position.copy(hands());
+          sd.scale.setScalar(Math.max(0.01, Math.min(1.6, k * 1.9)));
+          if (Math.random() < 0.25) audio.scrub();
+          if (Math.random() < 0.1) c.fx.burst(hands(), 0xffffff, 2);
+        },
+        async react() {
+          audio.bubbles(4);
+          c.fx.burst(hands(), 0xffffff, 10);
+          await hop(c, sp, c.local(0.2, 0.87, 0.5), 0.12, 0.4);
+        },
+      },
+      {
+        gesture: { kind: 'tap' }, target: tap,
+        async react() {
+          wat.visible = true;
+          audio.splash(0.18, 0.9);
+          tap.rotation.y += 0.8;
+          await c.wait(0.4);
+          await popOut(c, sd, 0.4);
+          audio.sparkle(0.14);
+          for (let i = 0; i < 3; i++) c.fx.burst(hands().setY(0.9 + i * 0.05), 0xfff8c4, 8);
+          await c.wait(0.5);
+          wat.visible = false;
+          tap.rotation.y -= 0.8;
+        },
+      },
+    ];
+  },
+};

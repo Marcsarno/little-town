@@ -829,6 +829,156 @@ async function surprise(g, opts = {}) {
   await rewardCard(g, id, { stars: before.stars, squishies: before.squishies }, { stars: 3, bubbles: 8, keepsake: 'keep_hat' }, opts);
 }
 
+// ------------------------------------------------------------------ quest 1: shoe (home, the shoe store)
+const T3 = {
+  shoe: { strips: ['Take the shoe outside', 'Drop it in the bin', 'Wash your hands', 'Pick shoes for Babcia', 'Bring them to Babcia'], away: 'Drive to the shoe store' },
+  ducks: { call: 'Kayla wants you by the park', strips: ['Honk to call the ducks', 'Lead them to the pond', 'Splash!'] },
+  balls: { call: 'Coach Theo needs you', strips: ['Find 6 balls in town', 'Hit them back in the basket'] },
+};
+const store = (g) => g.page.evaluate(() => __shoe_store.state());
+const storeBoxes = (g) => g.page.evaluate(() => __shoe_store.boxes());
+/** In the shoe store: a real tap on a pair; a picture mid-gag; back on the table. */
+/** Until the store takes taps again (she is back by the table, no gag on). */
+async function storeReady(g) {
+  for (let t = 0; t < 10; t += 0.2) { const s = await store(g); if (s.mode === 'shop' && !s.gag && s.her.clip === 'idle') return true; await g.tick(0.2); }
+  return false;
+}
+async function tryPair(g, name, opts) {
+  await storeReady(g);
+  const b = (await storeBoxes(g)).pairs[name];
+  if (!b) { check(`${g.tag} store: the pair ${name} has a touch box`, false, ''); return; }
+  await g.reach(`store ${name}`, [{ name, x: b.x, y: b.y, w: b.w, h: b.h }]);
+  await g.tapBox(b);
+  let mid = false;
+  for (let t = 0; t < 8 && !mid; t += 0.2) { await g.tick(0.2); if ((await store(g)).gag === name) mid = true; }
+  if (mid) { await g.tick(0.5); if (opts.pics) await g.shot(`gag-${name}`); }
+  for (let t = 0; t < 12; t += 0.3) { const s = await store(g); if (!s.gag && s.mode !== 'trying' && s.tries.includes(name)) break; await g.tick(0.3); }
+  const s = await store(g), q = await g.q();
+  check(`${g.tag} store: a tap on ${name}: she tries them (a gag), the clerk laughs, the pair goes back`, mid && s.tries.includes(name) && !s.gag && (q.place?.said ?? []).some((x) => x.length > 0), `mid ${mid} ${JSON.stringify(s)} said ${JSON.stringify(q.place?.said?.slice(-2))}`);
+}
+async function shoe(g, opts = {}) {
+  const id = 'shoe';
+  let fam = await g.page.evaluate(() => __lt.family(false));
+  const ba = fam.find((m) => m.id === 'babcia');
+  let h = await g.h();
+  check(`${g.tag} shoe: Babcia holds the stinky shoe out, Baxter sits looking guilty`, h.shoe.babcia && h.shoe.guilty, JSON.stringify(h.shoe));
+  if (opts.pics) { await g.teleport((ba?.x ?? 0.15) + 0.2, (ba?.z ?? 0.15) + 1.6); await g.tick(1); await g.shot('babcia-holds-the-shoe'); }
+  if (!(await startFromBang(g, id, [(ba?.x ?? 0.15) + 0.1, (ba?.z ?? 0.15) + 1.3], opts))) return;
+  // 1 outside, a green cloud, the family say pee-yoo
+  await g.stripIs('shoe 1', T3.shoe.strips[0]);
+  h = await g.h();
+  check(`${g.tag} shoe 1: she carries the stinky shoe, the stink cloud is on, Babcia's hands are empty`, h.carry === 'shoe_stinky' && h.shoe.stink && !h.shoe.babcia, JSON.stringify({ carry: h.carry, shoe: h.shoe }));
+  await g.way('shoe 1', 'spot:yard', null);
+  fam = await g.page.evaluate(() => __lt.family(false));
+  let reactShot = false;
+  for (const m of fam.filter((x) => x.id !== 'babcia')) {
+    await g.teleport(m.x + 0.9, m.z + 0.9);
+    for (let t = 0; t < 1.6; t += 0.2) {
+      await g.tick(0.2);
+      const hh = await g.h();
+      if (!reactShot && hh.shoe.reacted.length && opts.pics) { await g.page.waitForTimeout(400); await g.shot('family-pee-yoo'); reactShot = true; }
+    }
+  }
+  h = await g.h();
+  check(`${g.tag} shoe 1: family she passes react (Pee-yoo!, a step back): ${h.shoe.reacted.join(',')}`, h.shoe.reacted.length >= 2, JSON.stringify(h.shoe.reacted));
+  if (opts.reload) {
+    await g.reload();
+    await g.tick(1.5);
+    h = await g.h();
+    check(`${g.tag} shoe 1: a reload mid-step: the shoe still in her arms, same step`, (await g.q()).active?.stepId === 'outside' && h.carry === 'shoe_stinky' && (h.strip ?? '').includes(T3.shoe.strips[0]), `carry ${h.carry} strip ${h.strip}`);
+  }
+  await g.walkTo(8.3, -3.0);
+  await g.page.evaluate(() => __lt.stick(1, 0));
+  await g.tick(0.8);
+  await g.page.evaluate(() => __lt.stick(0, 0));
+  await g.talk('shoe 1 after', { first: 3 });
+  // 2 the bin (the lid flips, flies cheer)
+  await g.stripIs('shoe 2', T3.shoe.strips[1]);
+  await g.way('shoe 2', 'spot:bin', [4.0, -1.9]);
+  h = await g.h();
+  check(`${g.tag} shoe 2: the bin stands in the yard`, !!h.shoe.bin, JSON.stringify(h.shoe.bin));
+  if (opts.pics) await g.shot('yard-bin');
+  await g.walkTo(9.0, -0.8, 0.5);
+  let open = false;
+  for (let t = 0; t < 4; t += 0.2) { await g.tick(0.2); const hh = await g.h(); if (hh.shoe.bin?.lid != null && hh.shoe.bin.lid < -0.6) { if (!open && opts.pics) await g.shot('bin-lid-open'); open = true; } if (hh.shoe.flies) break; }
+  await g.tick(0.6);
+  h = await g.h();
+  if (opts.pics) await g.shot('flies-cheer');
+  check(`${g.tag} shoe 2: the lid flips open, in it goes, flies cheer`, open && h.shoe.flies >= 2 && h.carry !== 'shoe_stinky' && h.events.includes('bin'), JSON.stringify({ open, shoe: h.shoe, carry: h.carry, said: h.said.slice(-3) }));
+  await g.talk('shoe 2 after', { first: 3 });
+  // 3 wash hands (the bathroom sink)
+  await g.stripIs('shoe 3', T3.shoe.strips[2]);
+  h = await g.h();
+  check(`${g.tag} shoe 3: no more stink`, !h.shoe.stink, JSON.stringify(h.shoe));
+  await g.way('shoe 3', 'station:wash', [3.0, -2.0]);
+  const wf = (await g.h()).guide?.floor ?? { x: -7.05, z: 3.25 };
+  await g.walkTo(wf.x, wf.z, 0.5);
+  if (await g.pressButton('station', 'shoe 3 Wash hands')) {
+    await g.tick(3);
+    await g.runStation('shoe 3 wash', opts.pics ? 'wash-hands' : null);
+  }
+  await g.talk('shoe 3 after', { first: 4 });
+  check(`${g.tag} shoe 3: the sink counts for the quest`, (await g.q()).active?.stepId === 'store', JSON.stringify((await g.q()).active));
+  // 4 the shoe store
+  await g.stripIs('shoe 4 home', T3.shoe.away);
+  await g.way('shoe 4 home', 'door:garage', [-5.0, -2.0]);
+  if (!(await driveOut(g, 'shoe 4'))) return;
+  await placeStrip(g, 'shoe 4 in town', T3.shoe.away);
+  let s = await g.st(), q = await g.q();
+  check(`${g.tag} shoe 4: in town the where-to guide is set to the shoe store`, s.guide === 'shoe_store' && q.place?.guideTo === 'shoe_store', `guide ${s.guide} ${JSON.stringify(q.place?.guideTo)}`);
+  if (opts.pics) await g.shot('town-to-the-shoe-store');
+  if (opts.reload) {
+    await g.reload();
+    await g.tick(1);
+    q = await g.q();
+    check(`${g.tag} shoe 4: a reload in town: home, same step, the strip says where`, (await where(g)).at === 'home' && q.active?.stepId === 'store' && (q.home?.strip ?? '').includes(T3.shoe.away), `${JSON.stringify(q.active)} strip ${q.home?.strip}`);
+    if (!(await driveOut(g, 'shoe 4 again'))) return;
+  }
+  const inStore = await driveIn(g, 'shoe_store', '__shoe_store');
+  check(`${g.tag} shoe 4: into the shoe store by a real "Go in"`, inStore, JSON.stringify(await where(g)));
+  await g.tick(2);
+  await placeStrip(g, 'shoe 4 in the store', T3.shoe.strips[3]);
+  q = await g.q();
+  check(`${g.tag} shoe 4: the clerk asks, the box is on offer`, (await store(g)).boxOn && q.place.said.some((x) => x.includes('Babcia')), JSON.stringify({ said: q.place?.said, s: await store(g) }));
+  if (opts.pics) await g.shot('store-with-quest');
+  for (const n of ['shoes_clown', 'shoes_flippers', 'shoes_skates']) await tryPair(g, n, opts);
+  await storeReady(g);
+  const bb = (await storeBoxes(g)).box;
+  if (bb) { await g.reach('shoe 4 the box', [{ name: 'box', ...bb }]); await g.tapBox(bb); }
+  let opened = false;
+  for (let t = 0; t < 4; t += 0.2) { await g.tick(0.2); if ((await store(g)).boxOpen) { if (!opened) { await g.tick(0.4); if (opts.pics) await g.shot('box-opens-new-shoes'); } opened = true; break; } }
+  q = await g.q();
+  check(`${g.tag} shoe 4: a tap on the box opens it: "Perfect for Babcia!"`, opened && q.place.said.some((x) => x.includes('Perfect for Babcia')), JSON.stringify({ opened, said: q.place?.said?.slice(-3) }));
+  const l4 = await g.talk('shoe 4 after', { first: 10 });
+  for (let t = 0; t < 8 && (await g.q()).active?.stepId === 'store'; t += 0.3) await g.tick(0.3);
+  s = await store(g); q = await g.q();
+  if (opts.pics) await g.shot('box-in-her-arms');
+  check(`${g.tag} shoe 4: the box goes on the counter, she picks it up: the step is done`, q.active?.stepId === 'give' && s.view === 'counter', `${JSON.stringify(q.active)} ${JSON.stringify(s)} ${JSON.stringify(l4)}`);
+  await placeStrip(g, 'shoe 4 after', 'Go home');
+  const bye = (await storeBoxes(g)).bye;
+  const band = (await g.lay()).topBand;
+  check(`${g.tag} shoe store: "Bye!" sits in the top band (portrait rule), >= 56 px tall`, bye.y >= band.y - 0.5 && bye.y + bye.h <= band.y + band.h + 0.5 && bye.h >= 56 && bye.x + bye.w <= band.x + band.w + 0.5, `bye ${JSON.stringify(bye)} band ${JSON.stringify(band)}`);
+  await g.tapBox(bye);
+  await waitSwitch(g); await waitHook(g, '__town'); await g.tick(0.5);
+  check(`${g.tag} shoe 4: "Bye!" goes back to town`, (await where(g)).at === 'town', JSON.stringify(await where(g)));
+  await leaveTo(g, 'home');
+  // 5 give (Babcia puts them on, Baxter hides)
+  await g.stripIs('shoe 5', T3.shoe.strips[4]);
+  h = await g.h();
+  check(`${g.tag} shoe 5: she carries the shoe box home`, h.carry === 'shoe_box', `carry ${h.carry}`);
+  if (opts.pics) await g.shot('carry-box-home');
+  await g.way('shoe 5', 'babcia', [5.0, -2.0]);
+  fam = await g.page.evaluate(() => __lt.family(false));
+  const ba2 = fam.find((m) => m.id === 'babcia');
+  const before = await g.st();
+  await g.walkTo(ba2.x + 0.2, ba2.z + 0.9);
+  const l5 = await g.talk('shoe 5 give', { first: 6, shotOn: opts.pics ? '' : null, shotName: 'babcia-new-shoes' });
+  h = await g.h();
+  check(`${g.tag} shoe 5: Babcia puts the new shoes on, Baxter hides under the table`, !!h.shoe.newShoes && h.shoe.hiding && l5.length >= 2, JSON.stringify({ shoe: h.shoe, l5 }));
+  if (opts.pics) { await g.teleport(-0.6, -1.4); await g.tick(0.8); await g.shot('baxter-under-the-table'); }
+  await rewardCard(g, id, { stars: before.stars, squishies: before.squishies }, { stars: 3, bubbles: 6, keepsake: 'keep_shoe' }, opts);
+}
+
 const finishAll = async (g) => {
   check(`${g.tag}: two thumb buttons at most, sampled through the quests`, g.thumbMax <= 2, g.thumbWorst ?? '');
   check(`${g.tag}: quest text is 18 px or more`, g.fontMin >= 18, `${g.fontMin}px ${g.fontWorst}`);
@@ -840,8 +990,11 @@ const finishAll = async (g) => {
 try {
   if (run('a')) {
     const g = await Game.open('a');
+    // a fresh save offers the shoe first (part l plays it); here it is done, so cookies come next
+    await g.page.evaluate(() => __lt.setQuests({ done: ['shoe'], keepsakes: ['keep_shoe'], times: { shoe: 1 } }));
+    await g.reload();
     const q0 = await g.q();
-    check('a: a fresh save has the quests part, nothing on, cookies offered first (quest 1 is not built yet)', !q0.active && q0.offered?.id === 'cookies' && q0.done.length === 0, JSON.stringify(q0.offered));
+    check('a: with the shoe done, nothing on, cookies offered next', !q0.active && q0.offered?.id === 'cookies' && q0.done.length === 1, JSON.stringify(q0.offered));
     await cookies(g, { pics: true });
     await socks(g, { pics: true, order: ['head', 'piano', 'fridge', 'tree', 'plant'] });
     const q1 = await g.q();
@@ -852,7 +1005,7 @@ try {
     await g.teleport(-7.0, -4.2);
     await g.tick(1);
     const sh = (await g.h()).shelf;
-    check('a: the shelf holds the three keepsakes, each in its own cubby', sh.length === 3 && new Set(sh.map((x) => x.slot)).size === 3, JSON.stringify(sh.map((x) => [x.id, x.slot])));
+    check('a: the shelf holds the four keepsakes (the shoe too), each in its own cubby', sh.length === 4 && new Set(sh.map((x) => x.slot)).size === 3, JSON.stringify(sh.map((x) => [x.id, x.slot])));
     await g.shot('shelf-three');
     const q2 = await g.q();
     check('a: all three built quests done, times counted once each', ['cookies', 'socks', 'snore'].every((x) => q2.done.includes(x) && q2.times[x] === 1), JSON.stringify(q2.times));
@@ -1107,6 +1260,51 @@ try {
     check('k: the shelf holds every keepsake the props file has, one per cubby', sh.length >= 5 && new Set(sh.map((x) => x.slot)).size === sh.length, JSON.stringify(sh.map((x) => [x.id, x.slot])));
     check('k: each keepsake fits its cubby (0.17 w x 0.22 h)', sh.every((f) => f.size && f.size.w <= 0.17 + 1e-3 && f.size.h <= 0.22 + 1e-3), JSON.stringify(sh.map((f) => [f.id, f.size])));
     await g.shot('shelf-all');
+    await finishAll(g);
+    await g.close();
+  }
+
+  // ------------------------------------------------------------------ l: quest 1 shoe from a fresh save (home, town, the store, reloads)
+  if (run('l')) {
+    const g = await Game.open('l');
+    const q0 = await g.q();
+    check('l: a fresh save offers the shoe first (Babcia)', !q0.active && q0.offered?.id === 'shoe' && q0.offered.giver === 'babcia' && q0.done.length === 0, JSON.stringify(q0.offered));
+    await shoe(g, { pics: true, reload: true });
+    const q1 = await g.q();
+    check('l: after the shoe, cookies are offered', q1.offered?.id === 'cookies', JSON.stringify(q1.offered));
+    await finishAll(g);
+    await g.close();
+  }
+
+  // ------------------------------------------------------------------ m: the shoe store with no quest
+  if (run('m')) {
+    const g = await Game.open('m');
+    await g.page.evaluate(() => __lt.setQuests({ done: ['shoe'], keepsakes: ['keep_shoe'], times: { shoe: 1 } }));
+    await g.reload();
+    if (await driveOut(g, 'm')) {
+      const ok = await driveIn(g, 'shoe_store', '__shoe_store');
+      check('m: with no quest the shoe store is open: "Go in" works', ok, JSON.stringify(await where(g)));
+      await g.tick(2.5);
+      const q = await g.q();
+      const sb = await storeBoxes(g);
+      check('m: no strip, the clerk says hello, the box is not on offer', !q.place?.strip && (q.place?.said ?? []).length > 0 && !(await store(g)).boxOn, JSON.stringify({ strip: q.place?.strip, said: q.place?.said }));
+      const pr = sb.playRect;
+      const all = [...Object.entries(sb.pairs).map(([name, b]) => ({ name, ...b })), ...(sb.box ? [{ name: 'box', ...sb.box }] : []), ...Object.entries(sb.pokes).filter(([, b]) => b).map(([name, b]) => ({ name, ...b }))];
+      check('m: every pair, the box and the poke things are inside the play rect', all.every((b) => b.x >= 0 && b.y >= pr.y && b.x + b.w <= pr.x + pr.w + 0.5 && b.y + b.h <= pr.y + pr.h + 0.5), JSON.stringify(all.filter((b) => !(b.x >= 0 && b.y >= pr.y && b.x + b.w <= pr.x + pr.w + 0.5 && b.y + b.h <= pr.y + pr.h + 0.5)).map((b) => [b.name, Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h)])));
+      await g.shot('store-no-quest');
+      await tryPair(g, 'shoes_skates', { pics: false });
+      await storeReady(g);
+      const box2 = (await storeBoxes(g)).box;
+      if (box2) {
+        await g.tapBox(box2);
+        await g.tick(1.5);
+        const s = await store(g);
+        check('m: with no quest a tap on the box only wiggles it (it stays closed)', !s.boxOpen && (await g.q()).active == null, JSON.stringify(s));
+      }
+      const poke = Object.entries(sb.pokes).find(([, b]) => b);
+      if (poke) { await g.tapBox(poke[1]); await g.tick(1); }
+      await g.sample('m store');
+    }
     await finishAll(g);
     await g.close();
   }

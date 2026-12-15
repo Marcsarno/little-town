@@ -210,6 +210,8 @@ export class Family {
   visiting: boolean;
   /** While true nobody says hello (a quest's speech bubble is up). */
   quiet = false;
+  /** Column px: hello bubbles stay below this (the quest strip's bottom edge; 0 = no strip). */
+  topLimit = 0;
   /** People a quest holds in a pose (no routine, no hello, no together-button), see questPose(). */
   private posed = new Map<FamilyId, QuestPose>();
   /** People who turn to face her while a quest talks to her. */
@@ -448,6 +450,19 @@ export class Family {
     return { el, t: 0, text: '', w: 0, h: 0 };
   }
 
+  /** A quest moment: a person says a short line in their bubble now (not while a quest holds them in a pose). */
+  react(id: FamilyId, text: string, secs = 2.2) {
+    const m = this.members.find((x) => x.id === id);
+    if (!m?.actor || this.posed.has(id) || m.shown < 1 || m.appear < 1) return false;
+    this.say(m, text, secs);
+    return true;
+  }
+
+  /** Hide every hello bubble now (a quest line is starting). */
+  hush() {
+    for (const m of this.members) if (m.bubble && !m.bubble.el.hidden) { m.bubble.el.hidden = true; m.bubble.t = 0; }
+  }
+
   private say(m: Member, text: string, secs = 2.6) {
     const b = m.bubble;
     if (!b) return;
@@ -476,10 +491,11 @@ export class Family {
       const hx = ((this.v.x + 1) / 2) * st.width, hy = ((1 - this.v.y) / 2) * st.height;
       let side = false;
       let x = hx - b.w / 2, y = hy - b.h - 14;
-      if (y < play.y + 4) {
+      const top = Math.max(play.y + 4, this.topLimit);   // never under the quest strip
+      if (y < top) {
         // no room above the head (a person far up the screen): beside the head instead, so it never covers the face
         side = true;
-        y = Math.max(play.y + 4, hy - 4);
+        y = Math.max(top, hy - 4);
         x = hx + 34;
         if (x + b.w > st.width - 8) x = hx - 34 - b.w;
       }

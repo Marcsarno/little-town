@@ -411,8 +411,15 @@ function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: R
         const refLow = Pr[ft].y + footLow(ref.foot[s], Wr[ft]);
         const w = 1 - smooth(0.01, 0.05, refLow);
         // (only where the clip itself says the foot is planted, json `plant`: a foot peeling off the mat
-        // for a kick is near it too, and is not to pull the hips down)
-        stands[s] = !onMat && (info.plant?.[s] ?? []).some(([t0, t1]) => times[f] >= t0 - 1e-3 && times[f] <= t1 + 1e-3) ? w : 0;
+        // for a kick is near it too, and is not to pull the hips down. `planted` fades over a tenth of a
+        // second either side of a span, so nothing switches between two frames)
+        let planted = 0;
+        for (const [t0, t1] of info.plant?.[s] ?? []) {
+          const out = Math.max(t0 - times[f], times[f] - t1, 0);
+          planted = Math.max(planted, 1 - smooth(1 / 60, 0.1 + 1 / 60, out));
+        }
+        stands[s] = onMat ? 0 : w * planted;
+        const free = A[s].clone();
         if (w > 0) A[s].y += w * (refLow - (A[s].y + footLow(dst.foot[s], Wr[ft])));
         if (w > 0 && info.pivot?.[s]) {
           // a foot that turns on the spot or rises on its toes (a strike's pivot) does it about the ball of
@@ -428,6 +435,23 @@ function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: R
           vA.sub(vB).applyQuaternion(Wr[0]);
           A[s].x += w * vA.x;
           A[s].z += w * vA.z;
+        }
+        if (w > 0 && info.plant && !onMat && planted < 1) {
+          // a foot near the mat that the clip does not call planted here is leaving it or coming down
+          // (a kick): a foot shorter than the baked one is not to pull the leg straight to keep its toes
+          // on the mat (the knee would snap as it lets go). It leaves a moment sooner instead: the leg
+          // is stretched no further than the baked leg was (and a little)
+          const th = I('thigh' + s), sh = I('shin' + s);
+          const eRef = Pr[ft].distanceTo(Pr[th]) / (ref.off[sh].length() + ref.off[ft].length());
+          const lim = Math.min(0.995, eRef + 0.03) * (dst.off[sh].length() + dst.off[ft].length());
+          if (A[s].distanceTo(Pc[th]) > lim) {
+            let lo = 0, hi = 1;
+            for (let i = 0; i < 6; i++) {
+              const u = (lo + hi) / 2;
+              if (v2.copy(A[s]).lerp(free, u).distanceTo(Pc[th]) > lim) lo = u; else hi = u;
+            }
+            A[s].lerp(free, hi * (1 - planted));
+          }
         }
         if (onMat || info.pivot) {
           // on the mat a foot in the air keeps the baked leg's shape instead (knees to the chest in a

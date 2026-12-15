@@ -60,7 +60,8 @@ async function draw([model, partner, clip, t, view, first]) {
   const S = (window.__sheet ??= { actors: {}, frames: {} });
   const get = async (m, slot) => (S.actors[m + slot] ??= await P.actor(m));
   const a = await get(model, 'a');
-  const inf = P.info(clip);
+  // (a person's own clip, walk or run, is not in the pack: its length is in the person's sidecar)
+  const inf = P.info(clip) ?? { length: a.clip(clip).length, loop: true };
   const b = inf.pair ? await get(partner ?? model, 'b') : null;
   sc.paused = true;
   for (const o of [...sc.scene.children]) if (o.name?.startsWith('actor_')) o.removeFromParent();
@@ -129,9 +130,15 @@ async function draw([model, partner, clip, t, view, first]) {
   return { w: st.width, h: st.height };
 }
 
+/** A person's own clip (walk, run: every person has their own, made for their legs). */
+const ownLength = (person, clip) => page.evaluate(async ([m, c]) => { const a = await __pack.actor(m); return a && a.has(c) ? a.clip(c).length : null; }, [person, clip]);
 for (const clip of clips) {
-  const i = info[clip];
-  if (!i) { console.log('no clip', clip); continue; }
+  let i = info[clip];
+  if (!i) {
+    const len = await ownLength(people[0], clip);
+    if (!len) { console.log('no clip', clip); continue; }
+    i = { length: len, loop: true, own: true };
+  }
   const dur = i.length;
   const ts = [...Array(n).keys()].map((k) => (i.loop ? (dur * k) / n : (dur * k) / (n - 1)));
   const marks = {};
@@ -143,9 +150,12 @@ for (const clip of clips) {
   const rowsBy = {};
   for (const person of people) {
     const cells = (rowsBy[person] = []);
+    // an own clip has its own length on every person: the same phases of the cycle
+    const k = i.own ? ((await ownLength(person, clip)) ?? dur) / dur : 1;
     for (const view of views) {
       const row = [];
-      for (const [j, t] of ts.entries()) {
+      for (const [j, t0] of ts.entries()) {
+        const t = t0 * k;
         const f = `${tmp}/${clip}_${person}_${view}_${j}.png`;
         const size = await page.evaluate(draw, [person, partnerOpt, clip, t, view, j === 0]);
         const col = await page.evaluate(() => { const r = __lt.layout().column; return { x: r.x, y: r.y }; });

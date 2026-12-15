@@ -1,26 +1,29 @@
-// Tests for the place `dojo`, the jiu-jitsu class (docs/places/dojo.md, docs/PORTRAIT.md), in headless Chromium.
-// Exit code 1 on any failure.
+// Tests for the place `dojo`, the martial arts class (docs/places/dojo.md, docs/DOJO_COMBOS.md, docs/PORTRAIT.md), in
+// headless Chromium. Exit code 1 on any failure.
 //   npx vite build --outDir <dir> --emptyOutDir && node tools/tests/dojo.mjs --dist <dir> [--shots <dir>] [--only a,b,...]
+// The class: bow in -> warm-up (two solo moves on the beat) -> Bag time (the stand-in: one button throws a jab-cross at
+// the bag, five rounds) -> bow out (the stripe, or the next belt, appears on her) -> end card.
 // a: arriving at 390x844: the real models are in use (coach_dojo, the four kids in gis; arianna_gi when it exists, else
 //    arianna, reported as usingGi), the clip pack plays on them, the kids' belts are recoloured; the bow-in UI
 // b: a whole class at 390x844 with REAL touches (CDP touch events -> pointer events): the Bow button, the beat button on
-//    the closing ring, swipes the way of the arrow (one wrong swipe first: the arrow comes back bigger, nothing fails);
-//    every step in order; in the warm-up and the drills Arianna is 110 px+ tall and her posed body inside the play rect;
-//    both girls inside the play rect in every pair clip; the coach inside it while he shows a move; buttons 56 px+ and
-//    inside the column; text 18 px+; the stripe on her belt at the knot; the "Stripe 1 of 4!" card and its one big
-//    button (real tap) leaves once with 2 stars and next 'town'; the save slice; a picture of every step, two mid-move
-//    frames of pair drills
-// c: no input at all: the class still reaches the stripe card (beats play themselves after two misses, the arrows after
-//    a wait, the Bow button presses itself); no fail words anywhere
-// d: the graduation: setProgress({ stripes: 4 }) before the class starts turns it into the graduation; the family loads
-//    and sits on the bench; the coach ties the yellow belt (it turns yellow at the knot); confetti, a hug; the card says
-//    "Yellow belt!", 3 stars, the save has belt yellow with 0 stripes; three pictures
+//    the closing ring, the bag button; every step in order; in the warm-up and at the bag Arianna is 110 px+ tall and
+//    her posed body inside the play rect; the bag (the real model) inside it too; whoever shows a move inside it;
+//    buttons 56 px+ and inside the column; text 18 px+; every bag round lands two hits and rocks the bag; the stripe
+//    appears on her belt; the "Stripe 1 of 4!" card and its one big button (real tap) leaves once with 2 stars and next
+//    'town'; the save slice; a picture of every step
+// c: no input at all: the class still reaches the stripe card (beats play themselves after two misses, the bag rounds
+//    and the Bow button after a wait); no fail words anywhere
+// d: the fifth class: setProgress({ stripes: 4 }) before the class starts; the same steps; at the end her belt turns
+//    yellow (no ceremony), confetti; the card says "Yellow belt!", 3 stars, the save has belt yellow with 0 stripes
 // e: a whole class at 600x800 with real touches (the same layout checks; the room-edge check samples the camera at every
 //    picture moment, with or without --shots)
 // f: skipStep walks every step to the card; taps before the ring has closed far enough wait for the next tap
+// g: the strikes at the bag (hook __dojo.hit): each of jab, cross, hook, kick_front, kick_round at its `contact` time
+//    has its striking point on the bag's surface (measured on her bones, within 6 cm), a picture of each; the five
+//    chains of docs/DOJO_COMBOS.md flow: no hand or foot jumps between two frames, she never stands frozen between two
+//    strikes, the bag is hit once per strike, she ends in the guard; with --shots, frames of every chain
 // Every picture moment (with or without --shots) also checks that the camera sees the room at the play rect's four
-// corners (floor, wall, mat), never the empty space past the room's edges. The stripe / belt tie: both heads inside
-// the play rect and overlapping by under 15% of the smaller, Arianna 250 px+ tall; the hero shot after it: her belt
+// corners (floor, wall, mat), never the empty space past the room's edges. The hero shot after the bow out: her belt
 // 40 px+ wide on screen.
 import fs from 'node:fs';
 import { launch, openGame, realErrors, serveDist } from '../lib.mjs';
@@ -28,7 +31,7 @@ import { PHONE, WIDE, assertReachable, layout as colLayout, toClient } from '../
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const only = opt('--only', 'a,b,c,d,e,f').split(',');
+const only = opt('--only', 'a,b,c,d,e,f,g').split(',');
 const dist = opt('--dist', null);
 const shots = opt('--shots', null);
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -90,44 +93,11 @@ async function tapAt(g, x, y) {
   await g.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-const PAIR = /^jj_(grip_pull|sweep|escape)_[ab]$/;
-const DIRS = { up: [0, -1], down: [0, 1], right: [1, 0], left: [-1, 0] };
-/** A real touch swipe (CDP touch events) from the middle of the screen's lower part, 150 px the given way. */
-async function swipe(g, dir, len = 150) {
-  const { page, cdp } = g;
-  const lay = await colLayout(page);
-  const f = await page.evaluate(() => __dojo.swipeFrom());
-  const [dx, dy] = DIRS[dir];
-  const from = { x: f.x - dx * len * 0.5, y: f.y - dy * len * 0.5 };
-  const a = toClient(lay, from.x, from.y);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a.x, y: a.y, id: 1 }] });
-  for (let i = 1; i <= 5; i++) {
-    const p = toClient(lay, from.x + dx * len * (i / 5), from.y + dy * len * (i / 5));
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: p.x, y: p.y, id: 1 }] });
-  }
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-}
-
 /** The room-edge check for the pictures since the last call. */
 function edgeCheck(label) {
   check(`${label} no shot shows past the room's floor and walls (${edgeLog.checked} shots checked, the play rect's four corners)`, edgeLog.checked > 0 && edgeLog.misses.length === 0, edgeLog.misses.slice(0, 4).join(' | '));
   edgeLog.checked = 0;
   edgeLog.misses = [];
-}
-
-/** Overlap of two boxes as a share of the smaller one. */
-const overlapShare = (a, b) => {
-  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-  return w > 0 && h > 0 ? (w * h) / Math.min(a.w * a.h, b.w * b.h) : 0;
-};
-
-/** At the knot: both faces show (heads inside the play rect, overlapping < 15%), she is 250 px+ tall. */
-async function tieCheck(page, label) {
-  const b = await page.evaluate(() => __dojo.boxes());
-  const share = b.herHead && b.coachHead ? overlapShare(b.herHead, b.coachHead) : 1;
-  check(`${label} at the knot both heads are in the play rect and overlap ${(share * 100).toFixed(0)}% (< 15%); she is ${b.ariannaPose.h.toFixed(0)} px tall (250+)`,
-    inside(b.herHead, b.playRect, 1) && inside(b.coachHead, b.playRect, 1) && share < 0.15 && b.ariannaPose.h >= 250,
-    `her head ${fmt(b.herHead)}, coach head ${fmt(b.coachHead)}, her ${fmt(b.ariannaPose)}`);
 }
 
 /** The hero shot: her belt (and stripes) 40 px+ wide on screen, her whole body in the play rect. */
@@ -161,15 +131,15 @@ async function checkUi(page, label) {
 }
 
 /**
- * Play a whole class like a child: the Bow button, the beat button when the ring has nearly closed, a swipe the way
- * of the arrow (the first arrow gets one wrong swipe first). Checks sizes and boxes on the way.
+ * Play a whole class like a child: the Bow button, the beat button when the ring has nearly closed, the bag button
+ * each round. Checks sizes and boxes on the way.
  */
-async function playClass(g, label, { tag = '', pictures = true, wrongOnce = true } = {}) {
+async function playClass(g, label, { tag = '', pictures = true } = {}) {
   const { page } = g;
   const bad = [];
-  const sizes = { herMin: Infinity, herAt: '', herOut: [], pairOut: [], coachOut: [], pairFrames: 0, beatsTapped: 0, swipes: 0, bows: 0, wrong: 0 };
+  const sizes = { herMin: Infinity, herAt: '', herOut: [], bagOut: [], demoOut: [], beatsTapped: 0, rounds: 0, bows: 0, tiltMax: 0, bagFrames: 0 };
   const stepsSeen = [];
-  let pairShots = 0, frames = 0, lastBeatKey = '', lastArrowKey = '', wrongDone = !wrongOnce, demoChecked = 0, s = await st(page);
+  let frames = 0, lastBeatKey = '', lastRound = -1, demoChecked = 0, s = await st(page);
   const shotKeys = new Set();
   const maxFrames = 60 * 420;
   while (frames < maxFrames) {
@@ -180,51 +150,45 @@ async function playClass(g, label, { tag = '', pictures = true, wrongOnce = true
       stepsSeen.push(s.step);
       bad.push(...(await checkUi(page, `${label} ${s.step}`)));
     }
-    const live = ['warmup', 'drill', 'roll', 'show'].includes(s.step);
-    // sizes and boxes while she is at work: each beat, each arrow, each pair clip
-    if (live && (s.beat || s.arrow || s.pairClip) && frames % 6 === 0) {
+    const live = ['warmup', 'bag'].includes(s.step);
+    // sizes and boxes while she is at work: each beat, each bag round and strike
+    if (live && (s.beat || s.waiting === 'hit' || s.bag.strike) && frames % 6 === 0) {
       const b = await page.evaluate(() => __dojo.boxes());
       const where = `${s.step} ${s.move} ${s.clips.her}`;
-      if (s.beat || s.arrow) {
-        if (b.arianna.h < sizes.herMin) { sizes.herMin = b.arianna.h; sizes.herAt = where; }
-        if (!inside(b.ariannaPose, b.playRect, 1)) sizes.herOut.push(`${where} ${fmt(b.ariannaPose)}`);
-      }
-      if (s.pairClip && PAIR.test(s.clips.her)) {
-        sizes.pairFrames++;
-        if (!inside(b.ariannaPose, b.playRect, 1) || !inside(b.mayaPose, b.playRect, 1)) sizes.pairOut.push(`${where} her ${fmt(b.ariannaPose)} maya ${fmt(b.mayaPose)}`);
-        if (b.arianna.h < sizes.herMin) { sizes.herMin = b.arianna.h; sizes.herAt = where; }
+      if (b.arianna.h < sizes.herMin) { sizes.herMin = b.arianna.h; sizes.herAt = where; }
+      if (!inside(b.ariannaPose, b.playRect, 1)) sizes.herOut.push(`${where} ${fmt(b.ariannaPose)}`);
+      if (s.step === 'bag') {
+        sizes.bagFrames++;
+        if (!inside(b.bag, b.playRect, 1)) sizes.bagOut.push(`${where} ${fmt(b.bag)}`);
       }
     }
-    // the coach while he shows a move (warm-up demo, drill demo); walking over and the
-    // ready stance are skipped (the camera is still gliding onto him then)
-    if (live && s.demo && !/^(walk|idle|jj_stance|seiza)/.test(s.clips.coach) && frames % 6 === 0) {
-      const b = await page.evaluate(() => __dojo.boxes());
+    if (s.step === 'bag') sizes.tiltMax = Math.max(sizes.tiltMax, Math.abs(s.bag.tilt));
+    // whoever shows a move (the coach, Leo for the forward roll); walking over and the ready stance are
+    // skipped (the camera is still gliding onto him then)
+    if (s.step === 'warmup' && s.demo && !/^(walk|idle|jj_stance|seiza)/.test(s.clips.demo) && frames % 6 === 0) {
+      const b = await page.evaluate(() => __dojo.scene.poseBox(__dojo.scene.demoBy ?? __dojo.scene.coach));
+      const r = await page.evaluate(() => __dojo.boxes().playRect);
       demoChecked++;
-      if (!inside(b.coachPose, b.playRect, 1)) sizes.coachOut.push(`${s.step} ${s.clips.coach} ${fmt(b.coachPose)}`);
+      if (!inside(b, r, 1)) sizes.demoOut.push(`${s.clips.demo} by ${s.demoBy ?? 'coach'} ${fmt(b)}`);
     }
-    // pictures: each step once it has settled, each warm-up move, the first two pair clips mid-move
+    // pictures: each step once it has settled, each warm-up move, the bag before a round and mid-combo
     if (pictures) {
       const k = `${s.step}:${s.move}`;
-      if ((s.beat || s.arrow || s.waiting === 'bow') && !shotKeys.has(k)) {
+      if ((s.beat || s.waiting === 'hit' || s.waiting === 'bow') && !shotKeys.has(k)) {
         shotKeys.add(k);
         await shot(page, `${tag}${s.step}${s.move ? '-' + s.move : ''}`, 250);
       }
-      if (s.pairClip && pairShots < 2 && PAIR.test(s.clips.her)) {
-        await tick(page, 1.0);
-        frames += 60;
-        pairShots++;
-        await shot(page, `${tag}pair-mid-${pairShots}`);
+      if (s.bag.strike === 'cross' && !shotKeys.has('cross')) {
+        shotKeys.add('cross');
+        await tick(page, 0.2);
+        frames += 12;
+        await shot(page, `${tag}bag-cross`);
       }
     }
-    if (s.pairClip === 'belt_tie' && s.knotAt > 0 && !shotKeys.has('stripe')) {
-      shotKeys.add('stripe');
-      await tieCheck(page, label);
-      if (pictures) await shot(page, `${tag}stripe-tied`);
-    }
-    if (s.shot === 'hero' && !shotKeys.has('hero')) {
+    if (s.shot === 'hero' && s.awardAt > 0 && !shotKeys.has('hero')) {
       shotKeys.add('hero');
-      await tick(page, 1.0);   // the camera eases onto her
-      frames += 60;
+      await tick(page, 0.6);   // the camera has eased onto her; the stripe has just appeared
+      frames += 36;
       await heroCheck(page, label, s.usingGi);
       if (pictures) await shot(page, `${tag}stripe-hero`, 150);
     }
@@ -233,7 +197,7 @@ async function playClass(g, label, { tag = '', pictures = true, wrongOnce = true
       await tick(page, 0.4);
       frames += 24;
       const b = await page.evaluate(() => __dojo.boxes());
-      if (s.usingGi) check(`${label} the belt close-up: the new stripe (dark on the white belt) is ${b.herStripes ? b.herStripes.w.toFixed(0) : 0} px wide (8+; the model's stripe is 3.5 cm), inside the play rect`, b.herStripes && b.herStripes.w >= 8 && inside(b.herStripes, b.playRect, 1), `stripes ${fmt(b.herStripes)}, belt ${fmt(b.herBelt)}`);
+      if (s.usingGi) check(`${label} the belt close-up: the new stripe (dark on the white belt) is ${b.herStripes ? b.herStripes.w.toFixed(0) : 0} px wide (8+; the model's stripe is 3.5 cm), inside the play rect`, b.herStripes && b.herStripes.w >= 8 && inside(b.herStripes, b.playRect, 1), fmt(b.herStripes));
       if (pictures) await shot(page, `${tag}stripe-closeup`, 150);
     }
     // a child's touches
@@ -258,36 +222,30 @@ async function playClass(g, label, { tag = '', pictures = true, wrongOnce = true
           sizes.beatsTapped++;
         }
       }
-    } else if (s.arrow) {
-      const key = `${s.step}-${s.move}-${s.swipesOk}-${s.swipesWrong}-${s.autoSwipes}`;
-      if (key !== lastArrowKey) {
-        lastArrowKey = key;
-        await tick(page, 0.3);
-        if (!wrongDone) {
-          wrongDone = true;
-          await swipe(g, s.arrow === 'up' ? 'down' : 'up');
-          sizes.wrong++;
-          const s2 = await step(page, 4);
-          const big = await page.evaluate(() => document.querySelector('.pl-dojo-arrow')?.classList.contains('big'));
-          check(`${label} a wrong-way swipe just shows the arrow again, bigger (no fail)`, s2.arrow === s.arrow && big && s2.swipesWrong === 1 && !s2.ended, `arrow ${s2.arrow}, big ${big}`);
-          if (pictures) await shot(page, `${tag}arrow-bigger`, 200);
-          lastArrowKey = `${s2.step}-${s2.move}-${s2.swipesOk}-${s2.swipesWrong}-${s2.autoSwipes}`;
-        }
-        await swipe(g, s.arrow);
-        sizes.swipes++;
+    } else if (s.waiting === 'hit' && s.bag.round !== lastRound) {
+      lastRound = s.bag.round;
+      await tick(page, 0.3);
+      frames += 18;
+      const b = await page.evaluate(() => __dojo.boxes());
+      const btn = b.buttons.find((x) => /Jab/.test(x.name));
+      if (btn) {
+        const r = await assertReachable(page, [{ ...btn, name: 'Jab, cross' }], `${label} bag`, { button: true, el: '.pl-dojo-btn', throws: false });
+        bad.push(...r.problems);
+        await tapAt(g, btn.x + btn.w / 2, btn.y + btn.h / 2);
+        sizes.rounds++;
       }
     }
   }
-  check(`${label} the class finished with real touches (${sizes.bows} bows, ${sizes.beatsTapped} beat taps, ${sizes.swipes} swipes; ${(frames / 60).toFixed(0)} s)`, s.ended, `step ${s.step}`);
-  check(`${label} every step was reached in order`, JSON.stringify(stepsSeen) === JSON.stringify([...s.steps]) && s.stepLog.join() === s.steps.join(), `seen ${stepsSeen.join()}`);
-  check(`${label} the taps landed on the beat (${s.perfect} perfect, ${s.good} good, ${s.autoReps} auto) and the swipes played the moves (${s.swipesOk} ok, ${s.autoSwipes} auto)`,
-    s.perfect + s.good >= 10 && s.autoReps === 0 && s.swipesOk >= 9 && s.autoSwipes === 0, JSON.stringify({ perfect: s.perfect, good: s.good, auto: s.autoReps, ok: s.swipesOk }));
-  check(`${label} warm-up and drills: Arianna is 110 px+ tall (min ${sizes.herMin.toFixed(0)} at ${sizes.herAt}) and her posed body inside the play rect`, sizes.herMin >= 110 && sizes.herOut.length === 0, sizes.herOut.slice(0, 3).join(' | '));
-  check(`${label} both girls inside the play rect in every pair-clip frame checked (${sizes.pairFrames})`, sizes.pairFrames > 20 && sizes.pairOut.length === 0, sizes.pairOut.slice(0, 3).join(' | '));
-  check(`${label} the coach inside the play rect while he shows the moves (${demoChecked} frames)`, demoChecked > 5 && sizes.coachOut.length === 0, sizes.coachOut.slice(0, 3).join(' | '));
+  check(`${label} the class finished with real touches (${sizes.bows} bows, ${sizes.beatsTapped} beat taps, ${sizes.rounds} bag rounds; ${(frames / 60).toFixed(0)} s)`, s.ended, `step ${s.step}`);
+  check(`${label} every step was reached in order (bow in, warm-up, bag time, bow out)`, JSON.stringify(stepsSeen) === JSON.stringify([...s.steps]) && s.stepLog.join() === 'bow_in,warmup,bag,bow_out', `seen ${stepsSeen.join()}`);
+  check(`${label} the taps landed on the beat (${s.perfect} perfect, ${s.good} good, ${s.autoReps} auto)`, s.perfect + s.good >= 6 && s.autoReps === 0, JSON.stringify({ perfect: s.perfect, good: s.good, auto: s.autoReps }));
+  check(`${label} Bag time: ${s.bag.rounds} rounds by her own taps (${s.bag.auto} played themselves), ${s.bag.hits} hits on the bag (two a round), it rocked (${(sizes.tiltMax * 57.3).toFixed(1)} degrees at most, under 12)`,
+    sizes.rounds === s.bag.rounds && s.bag.auto === 0 && s.bag.hits === 2 * s.bag.rounds && sizes.tiltMax > 0.01 && sizes.tiltMax < 0.21, JSON.stringify(s.bag));
+  check(`${label} the bag is the real model and inside the play rect in every frame checked (${sizes.bagFrames})`, s.bag.model === 'dojo_props.glb' && sizes.bagFrames > 10 && sizes.bagOut.length === 0, `${s.bag.model}; ${sizes.bagOut.slice(0, 3).join(' | ')}`);
+  check(`${label} warm-up and bag: Arianna is 110 px+ tall (min ${sizes.herMin.toFixed(0)} at ${sizes.herAt}) and her posed body inside the play rect`, sizes.herMin >= 110 && sizes.herOut.length === 0, sizes.herOut.slice(0, 3).join(' | '));
+  check(`${label} whoever shows a move is inside the play rect (${demoChecked} frames)`, demoChecked > 5 && sizes.demoOut.length === 0, sizes.demoOut.slice(0, 3).join(' | '));
   check(`${label} UI: nothing outside the column, buttons 56 px+ and reachable, text 18 px+, her belt clear of the HUD`, bad.length === 0, bad.slice(0, 3).join(' | '));
-  check(`${label} the teamwork meter filled in the friendly roll`, s.teamwork === 1);
-  check(`${label} the sounds played (bell, beat, mat, whoosh, slap, stripe)`, ['bell', 'beat', 'mat', 'whoosh', 'slap', 'stripe'].every((k) => s.sounds[k] > 0), JSON.stringify(s.sounds));
+  check(`${label} the sounds played (bell, beat, mat, stripe)`, ['bell', 'beat', 'mat', 'stripe'].every((k) => s.sounds[k] > 0), JSON.stringify(s.sounds));
   return s;
 }
 
@@ -343,7 +301,7 @@ if (only.includes('a')) {
 if (only.includes('b')) {
   const g = await open(PHONE);
   const s = await playClass(g, '(b) 390x844');
-  check('(b) a stripe was tied on at the knot and saved (1 stripe, 1 class, 2 stars), the top band shows it', s.knotAt > 0 && s.slice.stripes === 1 && s.slice.classes === 1 && s.slice.stars === 2 && s.beltShown.stripes === 1 && s.stripes === 1, JSON.stringify(s.slice));
+  check('(b) the stripe appeared on her at the bow out and is saved (1 stripe, 1 class, 2 stars), the top band shows it', s.awardAt > 0 && !s.newBelt && s.slice.stripes === 1 && s.slice.classes === 1 && s.slice.stars === 2 && s.beltShown.stripes === 1 && s.stripes === 1, JSON.stringify(s.slice));
   if (s.usingGi) check('(b) the stripe shows on her gi belt (stripe_1)', s.stripeShown === 1);
   await endCard(g, '(b) 390x844', s, { stars: 2, title: 'Stripe 1 of 4!' });
   edgeCheck('(b) 390x844');
@@ -364,82 +322,50 @@ if (only.includes('c')) {
     if (s.hint) hint = true;
     if (s.say) said.add(s.say);
   }
-  check(`(c) with no touch at all the class still reaches the stripe card (${s.time.toFixed(0)} s of game time)`, s.ended && s.stepLog.join() === 'bow_in,warmup,drill,roll,bow_out' && s.slice.stripes === 1, `step ${s.step}`);
-  check(`(c) no touch: the moves played anyway (${s.autoReps} beats, ${s.autoSwipes} swipes) and the hand hint showed`, s.autoReps >= 10 && s.autoSwipes >= 9 && hint, JSON.stringify({ auto: s.autoReps, swipes: s.autoSwipes, hint }));
+  check(`(c) with no touch at all the class still reaches the stripe card (${s.time.toFixed(0)} s of game time)`, s.ended && s.stepLog.join() === 'bow_in,warmup,bag,bow_out' && s.slice.stripes === 1, `step ${s.step}`);
+  check(`(c) no touch: the moves played anyway (${s.autoReps} beats, ${s.bag.auto} bag rounds, ${s.bag.hits} hits) and the hand hint showed`, s.autoReps >= 6 && s.bag.auto === s.bag.rounds && s.bag.hits === 2 * s.bag.rounds && hint, JSON.stringify({ auto: s.autoReps, bag: s.bag, hint }));
   await page.waitForTimeout(300);
   const all = await page.evaluate(() => document.querySelector('.pl-dojo')?.textContent ?? '');
   check('(c) never a "you lose", "wrong" or "fail" anywhere', ![...said, all].some((x) => /\blos[te]\b|lose|loser|wrong|fail/i.test(x)), [...said].join(' / '));
-  check('(c) the class takes about three minutes or more of game time without input, and moves on', s.time > 120 && s.time < 400, `${s.time.toFixed(0)} s`);
+  check('(c) the class takes between one and five minutes of game time without input, and moves on', s.time > 60 && s.time < 300, `${s.time.toFixed(0)} s`);
   const errs = errorsOf(g.log);
   check('(c) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await page.close();
 }
 
-// ------------------------------------------------------------------ (d) the graduation
+// ------------------------------------------------------------------ (d) the fifth class: the next belt
 if (only.includes('d')) {
   const g = await open(PHONE);
   const { page } = g;
   let s = await page.evaluate(() => __dojo.setProgress({ stripes: 4 }));
-  check('(d) setProgress({ stripes: 4 }) before the class gets going turns it into the graduation', s.graduation && s.steps.join() === 'bow_in,show,belt,bow_out' && s.stripes === 4, s.steps.join());
-  for (let i = 0; i < 200 && !s.familyReady; i++) { await page.waitForTimeout(100); s = await step(page, 2); }
-  check('(d) the family (mom, dad, Lilah, Djadju, Babcia) is loaded for it and sits on the bench', s.familyReady && s.family.length === 5, s.family.join());
-  const famBest = {};
-  let knotSeen = false, heroSeen = false, beltSeen = false, famShots = 0, colourBefore = s.herBeltColor, colourAtKnot = null, beltAtKnot = null, hugged = false, seated = 0, famSize = 0, lastShot = '';
+  check('(d) setProgress({ stripes: 4 }) before the class gets going: the same class, and it ends with the next belt', s.graduation && s.steps.join() === 'bow_in,warmup,bag,bow_out' && s.stripes === 4, s.steps.join());
+  const colourBefore = s.herBeltColor;
+  let heroSeen = false, beltSeen = false, colourAtAward = null, beltAtAward = null;
   for (let i = 0; i < 60 * 300 && !s.ended; i++) {
     s = await step(page, 3);
-    if (s.waiting === 'bow' || (s.beat && s.beat.toClose < 0.1)) await page.evaluate(() => __dojo.tap());
-    if (s.arrow) await page.evaluate((d) => __dojo.swipe(d), s.arrow);
-    if (s.shot === 'family' && lastShot !== 'family') {
-      famShots++;
-      await tick(page, 0.9);   // the camera eases onto the bench
-      if (famShots === 1) seated = await page.evaluate(() => __dojo.scene.family.filter((p) => /sit|seated/.test(p.actor.current)).length);
-      await shot(page, famShots === 1 ? 'grad-1-family-bench' : 'grad-4-family-cheers', 200);
-    }
-    if (s.shot === 'family' && famShots === 1 && i % 4 === 0) {
-      // the pan along the bench: each of them seen with the face in the play rect, big enough to know
-      const b = await page.evaluate(() => __dojo.boxes());
-      for (const h of b.familyHeads) if (h.w > 0 && inside(h, b.playRect, 1)) famBest[h.id] = Math.max(famBest[h.id] ?? 0, h.w);
-    }
-    lastShot = s.shot;
-    if (s.knotAt > 0 && !knotSeen) {
-      knotSeen = true;
-      colourAtKnot = s.herBeltColor;
-      beltAtKnot = s.beltShown;
-      await tieCheck(page, '(d) graduation');
-      await shot(page, 'grad-2-belt-tie');
-    }
-    if (s.shot === 'hero' && !heroSeen) {
+    if (s.waiting === 'bow' || s.waiting === 'hit' || (s.beat && s.beat.toClose < 0.1)) await page.evaluate(() => __dojo.tap());
+    if (s.awardAt > 0 && colourAtAward === null) { colourAtAward = s.herBeltColor; beltAtAward = s.beltShown; }
+    if (s.shot === 'hero' && s.awardAt > 0 && !heroSeen) {
       heroSeen = true;
-      await tick(page, 1.0);
-      await heroCheck(page, '(d) graduation', s.usingGi);
-      await shot(page, 'grad-3-yellow-hero', 150);
+      await tick(page, 0.6);
+      await heroCheck(page, '(d) new belt', s.usingGi);
+      await shot(page, 'belt-1-yellow-hero', 150);
     }
     if (s.shot === 'belt' && !beltSeen) {
       beltSeen = true;
       await tick(page, 0.4);
       const b = await page.evaluate(() => __dojo.boxes());
       if (s.usingGi) check(`(d) the belt close-up: the yellow belt is ${b.herBelt ? b.herBelt.w.toFixed(0) : 0} px wide (100+), inside the play rect`, b.herBelt && b.herBelt.w >= 100 && inside(b.herBelt, b.playRect, 1), fmt(b.herBelt));
-      await shot(page, 'grad-3b-belt-closeup', 150);
-    }
-    if (s.clips.her === 'hug' && !hugged) {
-      hugged = true;
-      await tick(page, 1.0);
-      const b = await page.evaluate(() => __dojo.boxes());
-      const mom = b.family.find((f) => f.id === 'mom');
-      check(`(d) the hug with Mom is close: Mom ${mom ? mom.h.toFixed(0) : 0} px tall (230+), Arianna ${b.ariannaPose.h.toFixed(0)} (180+), both inside the play rect`, mom && mom.h >= 230 && b.ariannaPose.h >= 180 && inside(b.ariannaPose, b.playRect, 1) && inside(mom, b.playRect, 1), `her ${fmt(b.ariannaPose)} mom ${fmt(mom)}`);
-      await shot(page, 'grad-5-hug');
+      await shot(page, 'belt-2-closeup', 150);
     }
   }
-  famSize = Math.min(...['mom', 'dad', 'lilah', 'djadju', 'babcia'].map((id) => famBest[id] ?? 0));
-  check(`(d) the family shot pans along the bench: all five seated, each face seen in the play rect at ${famSize.toFixed(0)} px+ wide (30+)`, seated === 5 && famSize >= 30, `seated ${seated}, best head widths ${JSON.stringify(famBest)}`);
-  check('(d) the family is shown twice (at the bow-in, cheering after the belt)', famShots >= 2, `${famShots}`);
-  check('(d) the graduation ran to the card (bow in, show, new belt, bow out)', s.ended && s.stepLog.join() === 'bow_in,show,belt,bow_out', s.stepLog.join());
-  check(`(d) at the knot her belt turned yellow (${s.usingGi ? 'on her gi: ' + colourBefore + ' -> ' + colourAtKnot : 'in the top band: ' + JSON.stringify(beltAtKnot)})`,
-    s.usingGi ? colourAtKnot === '#ffcf2e' && colourBefore !== colourAtKnot : beltAtKnot?.belt === 'yellow', '');
+  check('(d) the class ran to the card (bow in, warm-up, bag time, bow out), no ceremony step', s.ended && s.stepLog.join() === 'bow_in,warmup,bag,bow_out', s.stepLog.join());
+  check(`(d) at the bow out her belt turned yellow (${s.usingGi ? 'on her gi: ' + colourBefore + ' -> ' + colourAtAward : 'in the top band: ' + JSON.stringify(beltAtAward)})`,
+    s.newBelt && (s.usingGi ? colourAtAward === '#ffcf2e' && colourBefore !== colourAtAward : beltAtAward?.belt === 'yellow'), '');
   check('(d) the yellow belt is saved: belt yellow, 0 stripes, graduations [yellow], 3 stars', s.slice.belt === 'yellow' && s.slice.stripes === 0 && s.slice.graduations.join() === 'yellow' && s.stars === 3, JSON.stringify(s.slice));
-  check('(d) confetti, the family cheering and a hug with Mom', s.sounds.fanfare > 0 && s.sounds.family > 0 && hugged);
-  await endCard(g, '(d) graduation', s, { stars: 3, title: 'Yellow belt!', tag: 'grad-' });
-  edgeCheck('(d) graduation');
+  check('(d) a fanfare and confetti for the new belt', s.sounds.fanfare > 0, JSON.stringify(s.sounds));
+  await endCard(g, '(d) new belt', s, { stars: 3, title: 'Yellow belt!', tag: 'belt-' });
+  edgeCheck('(d) new belt');
   const errs = errorsOf(g.log);
   check('(d) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await page.close();
@@ -448,7 +374,7 @@ if (only.includes('d')) {
 // ------------------------------------------------------------------ (e) the widest column
 if (only.includes('e')) {
   const g = await open(WIDE);
-  const s = await playClass(g, '(e) 600x800', { tag: 'wide-', pictures: true, wrongOnce: false });
+  const s = await playClass(g, '(e) 600x800', { tag: 'wide-', pictures: true });
   await endCard(g, '(e) 600x800', s, { stars: 2, title: 'Stripe 1 of 4!', tag: 'wide-' });
   edgeCheck('(e) 600x800');
   const errs = errorsOf(g.log);
@@ -478,9 +404,84 @@ if (only.includes('f')) {
     await page.evaluate(() => __dojo.skipStep());
     s = await step(page, 4);
   }
-  check('(f) skipStep walks all five steps to the card', order.join() === 'bow_in,warmup,drill,roll,bow_out' && s.ended && s.slice.stripes === 1, `${order.join()} ended ${s.ended}`);
+  check('(f) skipStep walks all four steps to the card', order.join() === 'bow_in,warmup,bag,bow_out' && s.ended && s.slice.stripes === 1, `${order.join()} ended ${s.ended}`);
   const errs = errorsOf(g.log);
   check('(f) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
+  await page.close();
+}
+
+// ------------------------------------------------------------------ (g) the strikes at the bag, the chains
+if (only.includes('g')) {
+  const g = await open(PHONE, '&audit=1');
+  const { page } = g;
+  /** Her striking point (the pack json's `strike`: a bone and a point on it) and the bag, in the room. */
+  const probe = (clip) => page.evaluate((clip) => {
+    const sc = __dojo.scene, m = sc.her.actor.model;
+    m.updateMatrixWorld(true);
+    const info = window.__pack?.info ? __pack.info(clip) : null;
+    const pos = (n) => { const o = m.getObjectByName(n); return o ? o.getWorldPosition(new sc.her.pos.constructor()) : null; };
+    const pts = {};
+    for (const n of ['handL', 'handR', 'footL', 'footR', 'hips']) { const p = pos(n); if (p) pts[n] = [p.x, p.y, p.z]; }
+    let tip = null;
+    if (info?.strike) {
+      const o = m.getObjectByName(info.strike.bone);
+      if (o) { const p = o.localToWorld(new sc.her.pos.constructor(...info.strike.point)); tip = [p.x, p.y, p.z]; }
+    }
+    const s = __dojo.state();
+    return { pts, tip, bag: s.bag, clip: s.clips.her, y: sc.her.pos.y };
+  }, clip);
+  const strikes = ['jab', 'cross', 'hook', 'kick_front', 'kick_round'];
+  const gaps = [];
+  await tick(page, 2.5);   // the step card has gone
+  for (const c of strikes) {
+    const h = await page.evaluate((c) => __dojo.hit([c]), c);
+    const at = h.strikes[0].contact;
+    await tick(page, at);
+    const p = await probe(c);
+    const tip = p.tip ?? p.pts[/kick/.test(c) ? 'footR' : c === 'cross' ? 'handR' : 'handL'];
+    const gap = Math.hypot(tip[0] - p.bag.at[0], tip[2] - p.bag.at[1]) - p.bag.radius;
+    gaps.push({ c, gap, h: tip[1] - p.y, hits: p.bag.hits, measured: p.tip ? 'point' : 'joint' });
+    await shot(page, `bag-${c}-contact`);
+    await tick(page, h.length - at + 0.4);
+  }
+  check(`(g) each strike's point is on the bag at its contact: ${gaps.map((x) => `${x.c} ${(x.gap * 100).toFixed(1)} cm at ${(x.h * 100).toFixed(0)} cm up`).join(', ')} (gap to the surface, -6 to +3 cm; minus = pressed in)`,
+    gaps.every((x) => x.gap > -0.06 && x.gap < 0.03), JSON.stringify(gaps.map((x) => x.measured)));
+  const chains = [['jab', 'cross'], ['jab', 'cross', 'hook'], ['jab', 'cross', 'kick_round'], ['kick_front', 'jab', 'cross'], ['jab', 'cross', 'block_high', 'cross']];
+  for (const ch of chains) {
+    const name = ch.join('-');
+    const hits0 = (await st(page)).bag.hits;
+    const h = await page.evaluate((ch) => __dojo.hit(ch), ch);
+    const n = Math.round((h.length + 0.3) * 60);
+    let prev = null, jump = 0, jumpAt = '', still = 0, stillMax = 0, lastClip = '';
+    const seen = [], moved = [];
+    for (let f = 0; f < n; f++) {
+      const s = await step(page, 1);
+      const p = await probe(null);
+      if (p.clip !== lastClip) { seen.push(p.clip); lastClip = p.clip; }
+      if (prev) {
+        let d = 0;
+        for (const k of ['handL', 'handR', 'footL', 'footR']) d = Math.max(d, Math.hypot(p.pts[k][0] - prev.pts[k][0], p.pts[k][1] - prev.pts[k][1], p.pts[k][2] - prev.pts[k][2]));
+        if (d > jump) { jump = d; jumpAt = `${(f / 60).toFixed(2)} s in ${p.clip}`; }
+        moved.push({ d, at: `${(f / 60).toFixed(2)} s in ${p.clip}` });
+        // frozen: nothing moves a millimetre (the guard's own bounce moves more than that)
+        still = d < 0.0005 && f < h.length * 60 ? still + 1 : 0;
+        stillMax = Math.max(stillMax, still);
+      }
+      prev = p;
+      if (shots && f % 6 === 3 && f < h.length * 60) await shot(page, `chain-${name}-${String(f).padStart(3, '0')}`);
+      void s;
+    }
+    const s = await st(page);
+    const want = ch.filter((c) => !/block/.test(c)).length;
+    // a pop: one frame in which a hand or foot moves far more than in the frames either side of it (a fast
+    // punch or kick speeds up and slows down over several frames; a jump between two clips does not)
+    const pops = moved.filter((m, i) => i > 0 && i < moved.length - 1 && m.d > 0.03 + 2.5 * Math.max(moved[i - 1].d, moved[i + 1].d));
+    check(`(g) chain ${name}: ${(h.length).toFixed(2)} s, every strike plays in turn (${seen.join(' > ')}), ${s.bag.hits - hits0} hits on the bag (${want}), no pop (the fastest hand or foot moves ${(jump * 100).toFixed(1)} cm in a frame at ${jumpAt}, under 14, and no frame stands out from its neighbours), never frozen (${stillMax} still frames, under 6), ends in the guard`,
+      ch.every((c) => seen.includes(c)) && s.bag.hits - hits0 === want && jump < 0.14 && pops.length === 0 && stillMax < 6 && s.clips.her === 'guard', pops.slice(0, 3).map((m) => `${(m.d * 100).toFixed(1)} cm at ${m.at}`).join(' | '));
+  }
+  edgeCheck('(g) at the bag');
+  const errs = errorsOf(g.log);
+  check('(g) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await page.close();
 }
 

@@ -1,0 +1,230 @@
+// The quests' common part for the scenes that are not the home (the town, the shoe store, the tennis club):
+// the strip under the top band, the "!" over a giver (a real button here: a tap on it starts the quest),
+// lines in speech bubbles (one tap anywhere to go on: a see-through catcher over the play rect takes that tap,
+// so it never steers the car or swings a racket), little quips that go by themselves, and the reward card.
+// Game time comes from update(dt) (the scene calls it every frame), so tests can fast-forward.
+// A scene's adapter extends this and says where heads are on the screen (head()).
+import { audio } from '../../core/audio';
+import type { Stage } from '../../core/stage';
+import { QuietScene } from './adapters';
+import type { Line } from './text';
+import type { QuestDef, Reward, Who } from './types';
+import { QuestUi, type Box } from './ui';
+
+interface Wait { test: () => boolean; res: () => void }
+
+export abstract class AwayQuests extends QuietScene {
+  readonly ui: QuestUi;
+  protected t = 0;
+  protected live = true;
+  private waits: Wait[] = [];
+  private catcher: HTMLDivElement;
+  /** A line waiting for her tap. */
+  protected talking: { who: Who; res: () => void; t: number } | null = null;
+  /** A line that goes by itself. */
+  protected quip: { who: Who; t: number } | null = null;
+  private offering: { who: Who; res: () => void } | null = null;
+  protected stripKey: { text: string; icon: string } | null = null;
+  /** The strip's counter (2/6), or null. */
+  protected count: string | null = null;
+  protected said: string[] = [];
+
+  constructor(where: string, protected stage: Stage) {
+    super(where);
+    this.ui = new QuestUi(stage);
+    // the "!" is a button out here (nothing else in these scenes listens for taps on people)
+    this.ui.bang.classList.add('tap');
+    this.ui.bang.addEventListener('pointerdown', (e) => {
+      if (!this.offering || this.ui.bang.hidden) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const o = this.offering;
+      this.offering = null;
+      this.ui.placeBang(null);
+      audio.sparkle(0.1);
+      o.res();
+    });
+    const c = document.createElement('div');
+    c.className = 'q-catch';
+    c.hidden = true;
+    c.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.talking && this.talking.t > 0.3) this.talking.res();
+    });
+    stage.container.insertBefore(c, stage.container.querySelector('.hud'));
+    this.catcher = c;
+  }
+
+  /** Where a person's head is on the screen (column px), or null when not on screen. */
+  protected abstract head(who: Who): { x: number; y: number } | null;
+
+  // ------------------------------------------------------------------ game-time waits
+  protected until(test: () => boolean) {
+    return new Promise<void>((res) => this.waits.push({ test, res }));
+  }
+
+  protected wait(s: number) {
+    const end = this.t + s;
+    return this.until(() => this.t >= end);
+  }
+
+  /** f(k) once a frame for `dur` seconds of game time, k 0..1 (ends on exactly 1). */
+  protected async anim(dur: number, f: (k: number) => void) {
+    const t0 = this.t;
+    f(0);
+    while (this.live && this.t - t0 < dur) {
+      await this.until(() => true);
+      f(Math.min(1, (this.t - t0) / dur));
+    }
+    f(1);
+  }
+
+  // ------------------------------------------------------------------ QuestScene
+  strip(text: string | null, icon = '') {
+    this.stripKey = text === null ? null : { text, icon };
+    if (text === null) this.count = null;
+  }
+
+  offer(def: QuestDef | null): Promise<void> | null {
+    if (!def) { this.offering = null; return null; }
+    if (!this.canOffer(def)) return null;
+    return new Promise<void>((res) => (this.offering = { who: def.giver, res }));
+  }
+
+  /** Is the giver of `def` here (the scene says)? */
+  protected canOffer(_def: QuestDef) {
+    return false;
+  }
+
+  /** Who the "!" is over now (tests), or null. */
+  get offeredBy() {
+    return this.offering?.who ?? null;
+  }
+
+  async talk(lines: Line[]) {
+    this.onTalk(true);
+    for (const [who, text] of lines) {
+      if (!this.live) break;
+      this.quip = null;
+      this.ui.showSay(who, text);
+      this.said.push(text);
+      audio.pop(who === 'arianna' ? 1.5 : 1.1, 0.12);
+      await new Promise<void>((res) => (this.talking = { who, res, t: 0 }));
+      this.talking = null;
+      this.ui.hideSay();
+    }
+    this.talking = null;
+    if (this.live) this.onTalk(false);
+  }
+
+  /** Lines start (true) or end: the scene holds what it must (the car stops). */
+  protected onTalk(_on: boolean) {}
+
+  /** A line that goes away by itself (no tap). */
+  protected say(who: Who, text: string, secs = 2.4) {
+    if (this.talking) return;
+    this.quip = { who, t: secs };
+    this.said.push(text);
+    this.ui.showSay(who, text, true);
+  }
+
+  async reward(def: QuestDef, r: Reward) {
+    this.onReward(def, r);
+    audio.jingle();
+    setTimeout(() => audio.sparkle(0.14), 400);
+    await this.ui.showCard({ title: def.title, replay: r.replay, stars: r.stars, bubbles: r.bubbles, keepName: r.keepsake ? def.keepName : null, keepIcon: def.keepIcon });
+    this.afterReward(def, r);
+  }
+
+  /** The card is about to show (confetti, a cheer, the counters). */
+  protected onReward(_def: QuestDef, _r: Reward) {}
+  /** The card was tapped away. */
+  protected afterReward(_def: QuestDef, _r: Reward) {}
+
+  // ------------------------------------------------------------------ frame
+  update(dt: number) {
+    if (!this.live) return;
+    this.t += dt;
+    if (this.talking) this.talking.t += dt;
+    for (const w of this.waits.slice()) if (w.test()) { this.waits.splice(this.waits.indexOf(w), 1); w.res(); }
+    if (!this.live) return;
+    this.frame(dt);
+    this.updateUi(dt);
+  }
+
+  /** The adapter's own frame work (before the DOM is placed). */
+  protected frame(_dt: number) {}
+
+  /** The strip, the "!", the bubble, the catcher. */
+  protected updateUi(dt: number) {
+    const ui = this.ui;
+    const hide = this.hidden();
+    const st = this.stripKey;
+    ui.setStrip(hide || !st ? null : st.text, st?.icon ?? '', this.count);
+    let bang: { x: number; y: number } | null = null;
+    if (this.offering && !hide && !this.talking) {
+      const h = this.head(this.offering.who);
+      const play = this.stage.playRect();
+      if (h) bang = { x: Math.max(40, Math.min(this.stage.width - 40, h.x + 40)), y: Math.max(ui.stripBottom() + 80, Math.min(play.y + play.h - 8, h.y + 30)) };   // 80: the 64 px touch box plus the 12 px bounce
+    }
+    ui.placeBang(bang);
+    if (this.quip) {
+      this.quip.t -= dt;
+      if (this.quip.t <= 0 && !this.talking) { this.quip = null; ui.hideSay(); }
+    }
+    const who = this.talking?.who ?? this.quip?.who ?? null;
+    if (who && !ui.say.hidden) ui.placeSay(this.head(who));
+    if (hide && !ui.say.hidden && !this.talking) ui.hideSay();
+    // the catcher covers the play rect while a line waits for a tap
+    const c = this.catcher;
+    c.hidden = !this.talking;
+    if (this.talking) {
+      const p = this.stage.playRect();
+      Object.assign(c.style, { left: `${p.x}px`, top: `${p.y}px`, width: `${p.w}px`, height: `${p.h}px` });
+    }
+  }
+
+  /** Everything quest-ish hidden now (the scene is busy with its own thing)? */
+  protected hidden() {
+    return false;
+  }
+
+  /** A DOM box (column px). */
+  protected boxOf(el: Element | null): Box | null {
+    if (!el || (el as HTMLElement).hidden) return null;
+    const r = el.getBoundingClientRect(), c = this.stage.container.getBoundingClientRect();
+    return { x: r.left - c.left, y: r.top - c.top, w: r.width, h: r.height };
+  }
+
+  /** The common test view. */
+  protected baseDescribe() {
+    return {
+      where: this.where,
+      strip: this.ui.stripText,
+      stripBox: this.boxOf(this.ui.strip),
+      count: this.count,
+      bang: this.ui.bangBox(),
+      offeredBy: this.offeredBy,
+      say: this.ui.say.hidden ? null : { who: this.ui.sayWho, text: this.ui.sayText, quip: this.ui.sayQuip, box: this.ui.sayBox() },
+      talking: !!this.talking,
+      card: this.ui.cardOpen ? this.boxOf(this.ui.card) : null,
+      said: this.said.slice(-12),
+    };
+  }
+
+  /** Tests: tap the line on (the catcher), like a finger would. */
+  tapLine() {
+    if (!this.talking) return false;
+    this.talking.res();
+    return true;
+  }
+
+  dispose() {
+    this.live = false;
+    this.waits = [];
+    this.offering = null;
+    this.catcher.remove();
+    this.ui.dispose();
+  }
+}

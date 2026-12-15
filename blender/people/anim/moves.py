@@ -738,7 +738,7 @@ def kick_round(g, t):
     G = _guard(g)
     step = over(G, pelvis=(-0.012, 0.02, 0.392), hips=(2, 6, 0), spine=(0, 4, 0), chest=(2, 4, 0), neck=(2, -2, 0), head=(4, -4, 0))
     step.update(PV(g, "L", tl, -8, 4))
-    step.update(PV(g, "R", tr, 34, 24))
+    step.update(PV(g, "R", tr, 39, 22))
     chamber = over(G, pelvis=(0.045, 0.13, 0.47), hips=(-44, 2, -23), spine=(12, 2, 11), chest=(14, 2, 8), neck=(8, 0, 2), head=(12, 0, 2),
                    wR=_g(GR, 0.0, 0.0, -0.01), wL=_g(GL, 0.0, -0.01, 0.0), legR=CH_LEG, plR=0.0)
     chamber.update(PV(g, "L", tl, -34, 12))
@@ -747,20 +747,20 @@ def kick_round(g, t):
     hit.update(PV(g, "L", tl, -45, 12))
     back = over(chamber, pelvis=(0.04, 0.125, 0.466))
     back.update(PV(g, "L", tl, -30, 10))
-    # the foot peels off the mat behind her before the knee comes round, and comes down behind her
-    # again before it is set down (both by the place of the foot: the change between a leg posed by its
-    # joints and a foot with a place happens in the air)
-    peel = over(G, pelvis=(0.0, 0.05, 0.415), hips=(-12, 4, -5), spine=(4, 3, 3), chest=(6, 3, 3), neck=(4, -1, 1), head=(6, -2, 1))
-    peel.update(_air(g, "R", 0.165, -0.12, 0.215, 30, 48))
+    # the foot peels off the mat behind her before the knee comes round (by the joints: the ankle straight
+    # above where it stood, toes down and clear of the mat, so the change from a placed foot is small),
+    # and comes down behind her again before it is set down (by the place of the foot, toes down)
+    peel = over(G, pelvis=(0.0, 0.05, 0.415), hips=(-12, 4, -5), spine=(4, 3, 3), chest=(6, 3, 3), neck=(4, -1, 1), head=(6, -2, 1),
+                legR=(-11, 20, 80, 0, 29), plR=0.0)
     peel.update(PV(g, "L", tl, -18, 8))
     tuck = over(G, pelvis=(0.0, 0.05, 0.414), hips=(-10, 4, -4), spine=(4, 3, 3), chest=(6, 3, 3), neck=(4, -1, 1), head=(6, -2, 1))
-    tuck.update(_air(g, "R", 0.15, -0.07, 0.235, 24, 26))
+    tuck.update(_air(g, "R", 0.15, -0.07, 0.26, 24, 62))
     tuck.update(PV(g, "L", tl, -14, 6))
     down = over(G, pelvis=(-0.025, 0.02, 0.408), hips=(10, 6, 0))
     down.update(PV(g, "R", tr, 30, 18))
     down.update(PV(g, "L", tl, -6, 4))
-    keys = [(0.0, G), (0.15, step, "hold"), (0.23, peel), (0.35, chamber), (0.47, hit, "hold"), (0.5, hit, "hold"), (0.65, back), (0.77, tuck),
-            (0.88, down, "hold"), (1.0, G)]
+    keys = [(0.0, G), (0.15, step, "hold"), (0.22, peel), (0.35, chamber), (0.47, hit, "hold"), (0.5, hit, "hold"), (0.65, back), (0.77, tuck),
+            (0.89, down, "hold"), (1.0, G)]
     return curve(keys, t)
 
 
@@ -773,7 +773,9 @@ def block_high(g, t):
               wR=(0.07, 0.175, 0.17), wL=(-0.075, 0.175, 0.17), elR=(0.8, 0.3, -1), elL=(0.8, 0.3, -1),
               handR=(-20, 0), handL=(-20, 0), blink=0.6)
     give = over(up, pelvis=(-0.012, -0.018, 0.388), wR=(0.07, 0.165, 0.155), wL=(-0.075, 0.165, 0.155), blink=1.0)
-    keys = [(0.0, G), (0.16, up), (0.24, give), (0.34, up, "hold"), (0.44, up, "hold"), (0.6667, G)]
+    # (the hold is not a freeze: she peeks over her fists as she comes up out of the dip)
+    peek = over(up, pelvis=(-0.012, -0.01, 0.401), head=(-8, 2, 0), blink=0.0)
+    keys = [(0.0, G), (0.16, up), (0.24, give), (0.34, up), (0.44, peek, "hold"), (0.6667, G)]
     return curve(keys, t)
 
 
@@ -784,7 +786,8 @@ def block_body(g, t):
     cov = over(G, pelvis=(-0.012, -0.012, 0.398), hips=(18, 12, 0), spine=(4, 12, 0), chest=(4, 8, 0), neck=(-12, 2, 0), head=(-16, 4, 0),
                wR=(0.105, 0.17, 0.10), wL=(-0.125, 0.165, 0.10), elR=(0.5, 0.5, -1), elL=(0.5, 0.5, -1), handR=(20, 0), handL=(20, 0))
     give = over(cov, pelvis=(-0.012, -0.02, 0.392), spine=(4, 15, 0))
-    keys = [(0.0, G), (0.16, cov), (0.24, give), (0.34, cov, "hold"), (0.44, cov, "hold"), (0.6667, G)]
+    ease = over(cov, pelvis=(-0.012, -0.009, 0.402), spine=(4, 9, 0))
+    keys = [(0.0, G), (0.16, cov), (0.24, give), (0.34, cov), (0.44, ease, "hold"), (0.6667, G)]
     return curve(keys, t)
 
 

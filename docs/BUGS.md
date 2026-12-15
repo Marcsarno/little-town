@@ -40,3 +40,18 @@ Still open (cosmetic, nothing blocks play):
 - The school lesson question bubble covers the top of the whiteboard word at 600x800 (the word stays readable); answers cover the desks by design.
 - The "turn me upright" phone hint in the side of a sideways phone shows as a small grey tile in headless Chromium (no colour emoji font there); real phones draw the emoji.
 - Not measured: a real phone (all timings here are software WebGL), the live Vercel host.
+
+## Animation redo (Dec 15, 2026): the walk, the dojo class, the anatomy audit
+Found and fixed:
+- **Arianna's walk was the run clip in slow motion.** Her `walk` and `run` were baked for 0.43 and 1.32 m/s, the stick moves her at 1.0 to 2.4 m/s, and `Actor.locomote` picks the clip by the middle of the two clip speeds: at half push she played `run` at three quarters speed, and the 0.9 s `walk` was only ever seen for a step. Both gaits also slid their feet and folded the ankles on all 20 bodies. New gait in `blender/people/lib/clips.py` (cycle 0.53 s walk, 0.4 s run, heel strike, toe-off, arm swing, speeds 0.99 and 2.38 m/s on Arianna); all 21 people were rebuilt from their scripts.
+- **Knees and elbows bending the wrong way, shoes through the mat, sliding feet in the dojo clips** came from the run-time fitting (`src/game/clip-pack.ts` `retarget`) and from poses that asked for more reach than the legs have. The fitting now lowers the hips when a planted foot cannot reach, keeps a foot in the air in the baked leg's shape, pivots a turning foot about its ball, and lets a shorter foot leave the mat a frame early instead of straightening the knee; the solo warm-up clips were re-authored.
+- **The belt ceremony, the partner drills and their clips are gone** (owner's decision): `belt_tie`, `belt_receive`, `jj_grip_pull_a/b`, `jj_sweep_a/b`, `jj_escape_a/b`, and `technical_standup` (not used, and it did not pass). The class is bow in, warm-up, Bag time, bow out; the stripe appears on her belt and the fifth class changes its colour.
+- New check `tools/tests/anatomy.mjs` measures every pack clip and each person's own walk and run on the fitted run-time poses (joint limits, bone lengths, feet through or above the mat, sliding, limbs inside the body, one-frame jumps).
+
+Still open:
+- `kick_round` on `coach_dojo` (the tallest body with the shortest feet): the landing leg straightens 58 degrees in one frame and the thigh jerks 26 degrees at 0.83 s. The coach does not kick in the class today; the five children pass.
+- Warm-up clips that still have one-frame jerks on one body: `breakfall_back` (leo_gi, thighs at 0.87 s), `roll_forward` (arianna_gi thighs at 0.47 s, leo_gi feet at 1.1 s), `shrimp` (coach_dojo, right shin at 0.9 s).
+- Clips outside the dojo that fail the audit and were not re-authored: all six `tennis_*`, `clap`, `hug`, `high_five`, `jump`, `hand_up`, `read_sit`, `sweep_mop`, `carry`, `throw`, `catch`, `kick_ball`, `swing_sit`, `slide_sit`, `jump_rope` (mostly a forearm inside the ribs, a sliding foot, a one-frame jerk); counts are in the audit's table (`--table`).
+- The new walk is a quick patter (short stance, a brief float): 32 cm legs have to cover 1.0 m/s. A calmer walk needs a lower slowest stick speed (`src/game/player.ts` `MIN_WALK`).
+- Family and town people who are moved slower than their new walk speed play it at the slowest rate the actor allows (`src/game/actor.ts`); whether their feet slide there was not measured.
+- The noodle is a model (`dojo_props.glb`) but is not yet in the coach's hand; Bag time is a stand-in (one button) until the mini-game is built.

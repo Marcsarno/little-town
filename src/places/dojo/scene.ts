@@ -513,6 +513,7 @@ export class DojoScene implements GameScene {
   private frameHero() {
     const at = this.her.pos, yaw = this.her.actor.yaw;
     const b = placeBox(this.her.extents('idle'), at, yaw).union(placeBox(this.her.extents('cheer'), at, yaw));
+    b.expandByScalar(0.08);   // her toes and her hair reach past the joints the extents are made of
     return { boxes: [b], view: viewOf(yaw, 0.55, 0.16, 44) };
   }
 
@@ -772,7 +773,9 @@ export class DojoScene implements GameScene {
     const at = this.bagSpot(her);
     this.say(LINES.bag, 2.4);
     this.shoot('bag', () => this.frameBag());
-    const list: [Person, number, number, number][] = [[her, at.x, at.z, EAST], [coach, BAG_AT[0] + 0.75, BAG_AT[1] - 0.75, -2.2]];
+    // the coach stands behind the bag, a little to her right, where the bag camera sees him; he faces her
+    const cx = BAG_AT[0] + 0.45, cz = BAG_AT[1] - 0.95;
+    const list: [Person, number, number, number][] = [[her, at.x, at.z, EAST], [coach, cx, cz, Math.atan2(at.x - cx, at.z - cz)]];
     for (const k of this.kids.values()) list.push([k, BAG_ROW[k.id][0], BAG_ROW[k.id][1], EAST]);
     for (const [p] of list) { p.actor.rest = 'idle'; p.play('idle', 1, 0.4); }
     yield* this.gather(list, 7);

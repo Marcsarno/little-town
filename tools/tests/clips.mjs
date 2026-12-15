@@ -56,7 +56,7 @@ const list = await page.evaluate(() => __clips.list());
 const packClips = onlyClips ?? list.pack;
 
 if (only.includes('a')) {
-  check('a: the pack has its 41 clips', list.pack.length === 41, `${list.pack.length}`);
+  check('a: the pack has its 43 clips', list.pack.length === 43, `${list.pack.length}`);
   const missing = PEOPLE.filter((p) => !list.people.includes(p));
   check('a: the viewer has the six people', missing.length === 0, missing.join(', '));
   const lacks = [];
@@ -133,7 +133,7 @@ if (only.includes('c')) {
   check('c: hands meet (clap, two-handed backhand)', fails.hands.length === 0, fails.hands.slice(0, 6).join('; '));
   check('c: no console error playing every clip', errorsOf(log).length === 0, errorsOf(log).slice(0, 3).join(' | '));
   if (shots) {
-    const sample = ['tennis_forehand', 'clap', 'roll_forward', 'jj_grip_pull_a'];
+    const sample = ['tennis_forehand', 'clap', 'roll_forward', 'cross'];
     for (const person of PEOPLE) {
       for (const clip of sample) {
         const info = list.info[clip];

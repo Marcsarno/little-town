@@ -81,44 +81,43 @@ anything else a person cannot walk through). Spawns are `[x, y, z, yaw]`, yaw 0 
 The GLB's empties win where both exist; the json is the fallback.
 
 ## The place (notes)
-Open with `?place=dojo&nosave=1` (`&stripes=4` starts a graduation, `&belt=yellow` sets the
-belt). Code: `src/places/dojo/` (`scene.ts` runs the class as coroutines driven from
-`update()`, `people.ts` loads and poses people, `camera.ts` fits the camera to the people's
-posed boxes, `room.ts` reads the empties, `ui.ts` + `style.css` the buttons, bubble, meter
-and belt badge, `data.ts` moves/lines/cast, `progress.ts` the save). Test:
-`node tools/tests/dojo.mjs --dist <build> [--shots <dir>] [--only a,b,c,d,e,f]`.
+Open with `?place=dojo&nosave=1` (`&stripes=4`: this class ends with the next belt, `&belt=yellow`
+sets the belt). Code: `src/places/dojo/` (`scene.ts` runs the class as coroutines driven from
+`update()`, `people.ts` loads and poses people, `bag.ts` the bag (loads `dojo_props`, rocks its
+column on a damped spring), `camera.ts` fits the camera to the people's posed boxes, `room.ts`
+reads the empties, `ui.ts` + `style.css` the buttons, bubble and belt badge, `data.ts`
+moves/lines/cast, `progress.ts` the save). Test:
+`node tools/tests/dojo.mjs --dist <build> [--shots <dir>] [--only a,b,c,d,e,f,g]`.
+The design of the striking game is `docs/DOJO_COMBOS.md`; what is in the game today is its
+stand-in (step 3 below). The grappling drills with Maya, the friendly roll, the belt-tying
+ceremony and the family on the bench were removed on Dec 15, 2026 (the owner's decision).
 
-### A class (about 2 minutes with taps; it also finishes with no input at all)
+### A class (about a minute and a half with taps; it also finishes with no input at all)
 1. **Bow in**: the class kneels in seiza on `line_up_1..5` (Arianna on 5), Coach Rafa says
    hello, one big Bow button; everyone bows (auto-bows after 10 s).
-2. **Warm-up**: three moves picked by class number from break-fall, forward roll, shrimp,
-   bridge, technical stand-up; coach shows each once, then 4 reps: a ring closes on a big
-   round button, tap near the close for Perfect!/Good! A miss: the coach counts again with
-   a slower ring; after two misses the rep plays anyway. Each move has a small drawn
-   pictogram (`MOVE_ICONS` in `data.ts`) on the strip and the button. The class stands in
-   two staggered rows (Arianna in the middle of the front row) seen from the front-left,
-   so faces read three-quarter front; the coach's demo is seen side-on.
-3. **Move of the day** with Maya: grip-and-pull (swipe down), sweep (swipe sideways),
-   escape (swipe up), cycling by class. Coach shows it with Leo, then 3 reps alternating
-   who does `_a`; a wrong swipe makes the arrow bigger ("This way!"), none for 9 s plays it.
-   High five after each rep.
-4. **Friendly roll**: Arianna and Maya take turns with the three drill moves; each swipe
-   fills a shared teamwork meter (6 moves), then they bow to each other. No winner.
-5. **Bow out + stripe**: seiza line, bow, the coach ties a stripe on her belt (`belt_tie` /
-   `belt_receive`, the stripe appears at `knot`). The tie is shot side-on from her front
-   side, close (she is 250 px+ tall; the coach kneels 0.12 m further off than the clip's
-   fit so their heads stay apart). After the knot (`done`) he steps aside and the camera
-   eases to a hero shot of her alone, front three-quarter, cheering with the belt, then cuts
-   to a close look at her belt ("Look! Stripe number n!"). Then the card "Stripe n of 4!",
-   +2 stars, one button back to town.
+2. **Warm-up**: two moves picked by class number from break-fall, forward roll, shrimp,
+   bridge; the coach shows each once (Leo shows the forward roll: the coach is too tall to
+   roll well), then 4 reps: a ring closes on a big round button, tap near the close for
+   Perfect!/Good! A miss: the coach counts again with a slower ring; after two misses the rep
+   plays anyway. Each move has a small drawn pictogram (`MOVE_ICONS` in `data.ts`) on the strip
+   and the button. The class stands in two staggered rows (Arianna in the middle of the front
+   row) seen from the front-left, so faces read three-quarter front; the demo is seen side-on.
+3. **Bag time** (the stand-in for the combo game): the bag stands at (-2.3, -2.2) on the mat.
+   Arianna stands in `guard` west of it, facing east, as far back as her own jab reaches
+   (`packFit(actor, 'jab').reach.z` plus the bag's radius), the class behind her in guard, the
+   coach behind the bag (`call_combo`). Five rounds: one big button "Jab, cross!"; a tap (or 7 s
+   without one) throws `jab` then `cross` as a chain (`chain()` in `scene.ts`: the next strike
+   starts 0.12 s before the last one ends with a 0.1 s fade, then back to the `guard` loop); at
+   each `contact` the bag rocks away from her and thumps; the class throws the same at the air
+   a beat behind. A praise word after each round. No fail state.
+4. **Bow out**: seiza line, bow, the bell. Then everyone stands, the camera eases to her
+   alone (front three-quarter) and the stripe just appears on her belt (a sparkle, "Stripe n!",
+   the class claps, she cheers), then a close look at the belt ("Look! Stripe number n!"). Then
+   the card "Stripe n of 4!", +2 stars, one button back to town.
 
-After 4 stripes the next class is the **graduation**: steps 2-4 become a short show (one
-warm-up move, one drill demo). The family (Djadju, Babcia, Dad, Lilah, Mom; loaded only
-then) sits on `bench_seat_0..4`. It is told in close shots: the family clapping on the bench
-(at the bow-in), the tie in front of the bench (same rule as the stripe), the belt turning
-yellow at `knot` in the hero shot (confetti, the family behind her), the family cheering,
-then a close hug with Mom; card "Yellow belt!", +3 stars. Then stripes start again toward
-orange and on through the belts.
+After 4 stripes the next class ends with the **next belt** instead: the same class, and at the
+bow out her belt changes colour (fanfare, confetti, "Yellow belt!"); the card says "Yellow
+belt!", +3 stars. Then stripes start again toward orange and on through the belts.
 
 Camera rules: every shot is fitted to the people's boxes inside the play rect, below the
 strip, the bubble and a 46 px band where the pop words go (solid, outlined, wrapped in the
@@ -131,15 +130,26 @@ the belt's bar colour); without
 that model she trains in her everyday `arianna` and the belt shows only in the top band.
 
 Save slice `dojo`: classes, stripes, belt, bestStreak, graduations, stars. Test hook
-`window.__dojo` (state, boxes, tap, swipe, skipStep, fastForward, setProgress).
+`window.__dojo`: `state()`, `boxes()`, `tap()` (the Bow button, a beat, a bag round),
+`hit(clips)` (stops the class, stands her in guard at the bag and throws the chain; returns each
+strike's start and contact time, her `reach`, her spot, the bag's place and radius), `skipStep()`,
+`fastForward(s)`, `setProgress(p)`, `edges()`.
+
+### The bag and the noodle (`public/models/dojo_props.glb` + `.json`)
+Made by `blender/places/dojo/props.py` (run it like the other model scripts; about 110 KB). Not
+part of `dojo.glb`, so the room model stays as it is. `dojo_bag`: the round weighted base (0.3 m
+radius, navy with a gold band), origin on the floor. `dojo_bag_column`: its child, the padded
+column (coral, radius 0.15 m, top 1.47 m above the floor) with two target rings (0.68 m and
+0.46 m up: where Arianna's punches and kicks land), origin at its foot 0.22 m up: the game rocks
+it by turning it there (`Bag.hit(dx, dz, strength)`). `noodle`: the coach's foam noodle, 1.1 m,
+origin at the grip, length along +Y; it is not hung in the coach's hand yet (the combo game
+does that: parent it to `socket_hand_R` with its position zeroed).
 
 ### What `dojo.glb` should gain or change
 - `bench_dog` is at z 3.0 in the model, the spec says 3.5 (Baxter is not used yet).
 - Named empties for the class so the code needs no hard-coded spots: `warm_0..4` (the
   warm-up rows, now x 0.04..1.7, z -0.5..1.2, facing west), `coach_warm` (-1.7, 0.04, -0.9,
-  facing east), `drill_spot` (0.35, 0.04, 1.0), `demo_spot` (-0.4, 0.04, -0.6),
-  `watch_0..5` (the kids' sitting spots along the north edge), and `grad_spot`
-  (-3.9, 0.04, 0.5, facing east) where the belt is tied in front of the bench.
+  facing east), `demo_spot` (-0.4, 0.04, -0.6), `bag_spot` (-2.3, 0.04, -2.2).
 - Taller walls on the north, east and west sides would let
   the low close shots look up a little without the room clamp tilting them down.
 - `arianna_gi` (not this room, but it matters here): the stripes are white bands 3.5 cm

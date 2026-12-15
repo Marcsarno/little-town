@@ -2,7 +2,8 @@
 // (docs/QUESTS.md section 1: at most about 8 short words a bubble, second-grade words, funny first,
 // never mean, nobody is told off; Baxter and Gumdrop are never in trouble, they are just silly).
 //
-// A line is [who, text]. who: mom, dad, lilah, djadju, babcia, gumdrop, baxter, arianna.
+// A line is [who, text]. who: mom, dad, lilah, djadju, babcia, gumdrop, baxter, arianna, and out in town
+// kayla, harper, theo (Coach Theo) and clerk (the shoe store).
 // `strip` is what the quest strip under the top band says for a step (3 to 6 words).
 // `say` is said when the step begins (one tap each to go on), `after` when it is done.
 // `quips` are little lines she says by herself while she does a step (they go away on their own).
@@ -28,11 +29,55 @@ export const UI = {
 /** Who is talking: a small face in front of every bubble, for a reader who is just starting. */
 export const FACE: Record<Who, string> = {
   mom: '👩', dad: '👨', lilah: '👧', djadju: '👴', babcia: '👵', gumdrop: '🧝', baxter: '🐶', arianna: '😊',
+  kayla: '👩‍🦰', harper: '🧒', theo: '🧢', clerk: '🙋',
 };
 
 export const TEXT = {
-  // ---------------------------------------------------------------- 1 shoe (later builder)
-  shoe: { title: 'The Shoe Situation', keepsake: 'A tiny golden shoe' },
+  // ---------------------------------------------------------------- 1 shoe
+  shoe: {
+    title: 'The Shoe Situation',
+    keepsake: 'A tiny golden shoe',
+    intro: [
+      ['babcia', 'Ari! Look in my shoe!'],
+      ['babcia', 'Baxter made a stinky surprise!'],
+      ['arianna', 'Pee-yoo! Baxter!'],
+      ['baxter', '...'],
+    ] as Line[],
+    outside: {
+      strip: 'Take the shoe outside',
+      /** What each of the family says when the stink goes by (once each). */
+      react: { mom: 'Pee-yoo!', dad: 'Hold it far away!', lilah: 'Stinky! Stinky!', djadju: 'My glasses are foggy!', babcia: 'Hurry, Ari!' } as Record<string, string>,
+      after: [['arianna', 'Fresh air! Phew!']] as Line[],
+    },
+    bin: {
+      strip: 'Drop it in the bin',
+      flies: 'Bzz! Yay!',
+      after: [['arianna', 'Bye-bye, stinky shoe!']] as Line[],
+    },
+    wash: {
+      strip: 'Wash your hands',
+      button: 'Wash hands',
+      after: [['arianna', 'Squeaky clean!']] as Line[],
+    },
+    store: {
+      strip: 'Pick shoes for Babcia',
+      ask: 'Shoes for Babcia? Try some!',
+      /** The clerk laughs at each silly pair. */
+      laugh: { shoes_clown: 'Honk honk! Ha ha!', shoes_flippers: 'Ha! For the pool!', shoes_skates: 'Whee! Too fast!' } as Record<string, string>,
+      box: 'Perfect for Babcia!',
+      after: [['arianna', 'Babcia will love them!']] as Line[],
+      /** The store with no quest on. */
+      hello: 'Hi! Try on some shoes!',
+    },
+    give: {
+      strip: 'Bring them to Babcia',
+      after: [
+        ['babcia', 'So comfy! Thank you, Ari!'],
+        ['arianna', 'Where is Baxter?'],
+        ['arianna', 'I see your tail, Baxter!'],
+      ] as Line[],
+    },
+  },
 
   // ---------------------------------------------------------------- 2 cookies
   cookies: {
@@ -181,8 +226,58 @@ export const TEXT = {
   },
 
   // ---------------------------------------------------------------- 6..9 (later builders)
-  ducks: { title: 'The Duck Parade', keepsake: 'A rubber duck' },
-  balls: { title: "Coach Theo's Runaway Balls", keepsake: 'A sparkly tennis ball' },
+  // ---------------------------------------------------------------- 6 ducks (in the town, Kayla)
+  ducks: {
+    title: 'The Duck Parade',
+    keepsake: 'A rubber duck',
+    call: 'Kayla wants you by the park',
+    intro: [
+      ['kayla', 'Ari! The ducks walked out!'],
+      ['kayla', 'They think you are their mama!'],
+      ['arianna', 'Come on, ducks! To the pond!'],
+    ] as Line[],
+    honk: {
+      strip: 'Honk to call the ducks',
+      button: 'Honk',
+      after: [['kayla', 'Quack quack! Here they come!']] as Line[],
+    },
+    lead: {
+      strip: 'Lead them to the pond',
+      wait: 'Wait for the ducks',
+      wander: 'Little duck! Come back!',
+      wanderStrip: 'Honk for the little duck',
+      back: 'Good duck!',
+    },
+    splash: {
+      strip: 'Splash!',
+      after: [['kayla', 'You did it! Bye, ducks!']] as Line[],
+    },
+  },
+  // ---------------------------------------------------------------- 7 balls (Coach Theo at the tennis club)
+  balls: {
+    title: "Coach Theo's Runaway Balls",
+    keepsake: 'A sparkly tennis ball',
+    call: 'Coach Theo needs you',
+    intro: [
+      ['theo', 'Oh no! My ball basket tipped!'],
+      ['theo', 'The balls rolled all over town!'],
+      ['arianna', 'I will find them all!'],
+    ] as Line[],
+    find: {
+      strip: 'Find 6 balls in town',
+      pond: 'Splash! One was in the pond!',
+      harper: 'My ball! Trade for a high five?',
+      button: 'High five',
+      thanks: 'Yay! Here you go!',
+      got: 'Got one!',
+      all: [['arianna', 'All six! Back to Coach Theo!']] as Line[],
+    },
+    hit: {
+      strip: 'Hit them back in the basket',
+      cheer: ['In it!', 'Great shot!', 'Yes!', 'Super!', 'Wow!', 'All six!'],
+      after: [['theo', 'Thank you, Ari! You are a star!']] as Line[],
+    },
+  },
   gi: { title: 'Stinky Gi Day', keepsake: 'A bar of soap' },
   hamster: { title: 'Professor Nibbles Escapes', keepsake: 'A tiny hamster' },
   // ---------------------------------------------------------------- 10 surprise
@@ -226,6 +321,8 @@ export const TEXT = {
     },
     party: {
       strip: 'Bring Mom in',
+      /** The strip once everyone has popped up. */
+      during: 'Surprise!',
       button: 'Come in, Mom!',
       call: [['arianna', 'Mom! Come in! Quick!'], ['mom', 'Okay, okay! What is it?']] as Line[],
       after: [
@@ -241,9 +338,12 @@ export const TEXT = {
 
 /** Lines a replay starts with instead of the intro (the first time's intro would not make sense twice). */
 export const REPLAY_INTRO: Partial<Record<string, Line[]>> = {
+  shoe: [['babcia', 'Oh no! My shoe AGAIN!'], ['arianna', 'Baxter! Not again!']],
   cookies: [['dad', 'Oh no! My cookies AGAIN!'], ['arianna', 'I know who did it!']],
   socks: [['mom', 'The socks ran away again!'], ['arianna', 'Sock hunt time!']],
   snore: [['djadju', 'SNNNORRRK...'], ['babcia', 'Lunch again! Wake him, Ari!']],
   art: [['lilah', 'I made MORE art!'], ['arianna', 'Oh no! Not the wall again!']],
+  ducks: [['kayla', 'The ducks are out again!'], ['arianna', 'Duck parade time!']],
+  balls: [['theo', 'Oops! The balls rolled away again!'], ['arianna', 'I will find them!']],
   surprise: [['dad', 'Psst! Another party for Mom!'], ['dad', "Shh! It's a secret!"], ['arianna', 'Surprise time!']],
 };

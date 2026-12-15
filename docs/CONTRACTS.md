@@ -50,6 +50,12 @@ this file; if a rule is wrong for your job, say so in your report instead of wor
 - Sidecar json: `{ "height": 1.2, "clips": { "walk": { "loop": true, "speed": 1.15 },
   "cheer": { "loop": false }, ... } }` where `speed` is the ground speed in m/s at which the
   feet do not slide.
+- `walk` and `run` (redone Dec 15, 2026; `blender/people/lib/clips.py` `WALK`, `RUN`, `_gait`): one
+  cycle is 0.5333 s (walk) and 0.4 s (run) on everyone; the stride is sized to the legs, so the
+  `speed` differs per person: Arianna 0.99 and 2.38 m/s (made for the player's 1.0 m/s half push and
+  2.4 m/s full push, `src/game/player.ts`), Lilah 0.47 / 1.13, Harper 0.62 / 1.50, Mom 1.31 / 3.14.
+  `Actor.locomote` plays `walk` below the middle of the two speeds and `run` above it. A person
+  model must be rebuilt from its script to get a changed gait (the clips are baked per person).
 - Attach points as empty nodes parented to bones: `socket_hand_R`, `socket_hand_L`,
   `socket_head`, `socket_back`.
 
@@ -149,9 +155,12 @@ back sensibly when one is missing, so these are wanted, not blocking:
 
 ## Clip pack (added Dec 14, 2026)
 Every person shares the 22-bone skeleton, so the extra moves live in ONE pack that plays on any
-person, present or future: `public/models/anim_people.glb` (the skeleton and 41 clips, no mesh,
+person, present or future: `public/models/anim_people.glb` (the skeleton and 43 clips, no mesh,
 about 600 KB) and `public/models/anim_people.json` (per clip: `length` s, `loop`, `events`, and
-retarget hints). The ten contract clips above stay in each person's own GLB, unchanged.
+retarget hints: `ik`, `lying`, `mat`, `root`, `seat`, `travel`, `speed`, `props`, and for feet
+`plant` (spans in s a foot stands), `pivot` (spans it turns on the ball of the foot), for strikes
+`strike` (bone and point on it) and `reach` (that point at the event, Arianna, x right / y forward /
+z up from her spot); the file also holds Arianna's `foot` and `body` points). The ten contract clips above stay in each person's own GLB, unchanged.
 - Made by `blender/people/anim/build_pack.py` (clips written in `anim/moves.py` with the shared
   solver `lib/clips.py` plus `anim/solve.py`'s wrist/aim keys; baked on Arianna's bones
   `anim/ref_skeleton.json`; `anim/slim_glb.py` keeps rotations as int16, root translation, eye
@@ -161,35 +170,57 @@ retarget hints). The ten contract clips above stay in each person's own GLB, unc
   puts on the mat (flat, toes, heel) keeps its lowest point where the baked shoe had it; a knee on
   the mat keeps its baked (scaled) height; arms copy directions or (json `ik`) IK to wrist targets,
   two hands from one bone keep a hand-sized gap so they meet; hair follow-through as in Blender.
+  A `pivot` foot turns about its own ball (feet are not in proportion to legs); in a `plant` span a
+  leg too short to reach its foot brings the hips down instead of lifting the foot; in a clip with
+  `pivot` feet a leg in the air (a kick) keeps the baked leg's shape from this person's own hip.
 - Use: `await addPackClips(actor, names?)` (an Actor gets the clips; `Actor.addClips`), then
   `actor.play(name)` / `await actor.playOnce(name)`; `packEvent(clip, 'contact')` seconds;
   `packInfo(clip)` the json entry; `packFit(actor, clip)` the distances fitted to that person:
   `offset` (pair partner, Vector3), `travel` (Vector3, add to the position at the end), `endYaw`,
-  `seat` (m), `speed` (m/s at timeScale 1), `k` (her leg length over Arianna's).
+  `seat` (m), `speed` (m/s at timeScale 1), `k` (her leg length over Arianna's), `reach` (a strike's
+  point at its event for THIS person, Vector3 in her frame, three.js axes: x her left, y up, z
+  forward; null for other clips. Stand her `reach.z` plus the bag's radius from the bag's axis).
 - Clips (s; L = loop; events in s). Tennis (right-handed, racket in `socket_hand_R` as
   `places/tennis/strokes.ts` hangs it): `tennis_ready` 0.8 L, `tennis_shuffle` 0.5 L (side-steps to
   her right; timeScale -1 steps left; `speed`), `tennis_forehand` 1.13 contact 0.44,
   `tennis_backhand` 1.13 (two hands) contact 0.46, `tennis_serve` 1.8 toss 0.5 contact 0.98,
-  `tennis_volley` 0.73 contact 0.26. Jiu-jitsu: `bow` 1.8 down 0.95, `seiza` 3.0 L (kneeling, toes
-  tucked), `jj_stance` 2.0 L, `breakfall_back` 2.0 slap 1.15 (ends on her back), `roll_forward`
-  2.0 (`travel` 0.75 m forward), `shrimp` 1.2 (on the back to on the back, travel 0.2 m toward her
-  head), `bridge` 1.5 top 0.75, `technical_standup` 2.1 post 0.35 up 1.75 (sitting to stance),
-  `belt_tie` 3.8 knot 2.2 done 2.55 (coach kneels) with `belt_receive` 3.8 look 2.45 cheer 3.4.
+  `tennis_volley` 0.73 contact 0.26. Dojo, solo: `bow` 1.8 down 0.95, `seiza` 3.0 L (kneeling, toes
+  tucked), `jj_stance` 2.0 L, `breakfall_back` 2.6 slap 1.15 (ends on her back), `roll_forward`
+  2.0 (`travel` 0.75 m forward), `shrimp` 1.6 (on the back to on the back, travel 0.2 m toward her
+  head), `bridge` 1.5 top 0.75.
+  Dojo, striking (docs/DOJO_COMBOS.md; orthodox: left foot and left hand lead; every strike starts
+  and ends in the guard pose, so they chain: start the next one 0.12 s before the last one ends
+  with a 0.1 s fade): `guard` 0.8 L, `jab` 0.47 contact 0.13, `cross` 0.57 contact 0.22, `hook`
+  0.53 contact 0.20 (lead hand), `kick_front` 1.0 contact 0.47 (rear leg, ball of the foot),
+  `kick_round` 1.0 contact 0.47 (rear leg, instep, lands on the bag's right side as she sees it),
+  `block_high` 0.67 block 0.16, `block_body` 0.67 block 0.16, `oops` 1.1 bonk 0.1 (a soft bonk on
+  the head, eyes shut, back to the guard). On Arianna the punches land 0.69 m up and 0.46 m in
+  front of her spot, the kicks 0.46 to 0.51 m up. The coach (noodle in `socket_hand_R`):
+  `noodle_swing` 1.9 windup 0.55 swing 0.95 hit 1.2, `call_combo` 2.4 point 0.4 one 1.27 two 1.57
+  three 1.87 (points with his left arm at a bag on his left, counts on that hand).
   Social/home/school: `talk` 2.4 L, `nod` 0.93, `clap` 0.5 L clap 0.25, `hug` 2.3 squeeze 1.05,
   `high_five` 1.2 slap 0.58, `jump` 1.0 takeoff 0.36 land 0.62, `hand_up` 2.0 L (seated),
   `read_sit` 4.0 L page 2.75 (seated, book in both hands), `stir` 1.2 L (bowl L, spoon R),
-  `sweep_mop` 1.6 L, `carry` 0.9 L (box in both arms, walk `speed`), `kneel_pet` 2.4 L.
+  `sweep_mop` 1.6 L, `carry` 0.53 L (box in both arms, walk `speed`), `kneel_pet` 2.4 L.
   Playground: `throw` 1.3 release 0.62, `catch` 1.3 catch 0.5, `kick_ball` 1.3 contact 0.56,
   `swing_sit` 2.0 L (`seat`), `slide_sit` 1.2 L (`seat`), `jump_rope` 0.6 L land 0.45,
-  `tag_run` 0.57 L (run `speed`). Seated clips sit at json `seat` (Arianna; `packFit` scales it).
-- Pairs (two people facing, 0.6 m apart on Arianna, `pair.offset` in the first one's frame,
-  `pair.yaw` the partner's turn; scale with `packFit(...).offset`; start both clips together):
-  `jj_grip_pull_a` grip 0.6 pull 1.0 / `jj_grip_pull_b` step 1.35 (2.4 s), `jj_sweep_a` sweep 0.95
-  / `jj_sweep_b` slap 2.05, ends on the back (3.0 s), `jj_escape_a` break 0.85 / `jj_escape_b`
-  let_go 0.9 (2.6 s; b starts 0.26 m behind a, facing the same way, in a bear hug; a ends 0.3 m to
-  her left, turned to face b: `travel`, `end_yaw`).
+  `tag_run` 0.4 L (run `speed`). Seated clips sit at json `seat` (Arianna; `packFit` scales it).
+- Removed Dec 15, 2026 (the owner cut the grappling drills and the belt ceremony): `belt_tie`,
+  `belt_receive`, `jj_grip_pull_a/b`, `jj_sweep_a/b`, `jj_escape_a/b`, `technical_standup`. The pack
+  has no pair clips now (the json `pair` key and `packFit(...).offset` remain for a future one).
+- The gym's bag and the coach's noodle: `public/models/dojo_props.glb` + `.json` (made by
+  `blender/places/dojo/props.py`): `dojo_bag` (the weighted base, origin on the floor),
+  `dojo_bag_column` (its child, the padded column, origin at its foot 0.22 m up so the game rocks it
+  by turning it; radius 0.15 m, top 1.47 m, target rings 0.68 and 0.46 m up), `noodle` (1.1 m, origin
+  at the grip, length along +Y; zero its position and parent it to `socket_hand_R`).
 - `lying` clips have no chin-up tip and no foot-on-floor rule. Names are a contract: places use
   them as written; new clips are added to `moves.py`, never renamed.
 - The viewer place `?place=clips&nosave=1` (`src/places/clips/`) shows any clip on any person
   (two for pairs); it exists only with that URL and is never in "Where to?". Tests:
   `node tools/tests/clips.mjs --dist <dir>`.
+- Every clip is audited for anatomy on the poses the game shows (after the fitting, on every
+  person that plays it): `node tools/tests/anatomy.mjs --dist <dir> [--only clips] [--people ids]
+  [--table] [--json file]`. It needs a build opened with `?audit=1`. Its header lists the checks
+  (knees and elbows bend one way and not past their range, ankles, hip twist, spine and neck range,
+  bone lengths, body parts through each other or through the mat, floating and sliding feet, a foot
+  that pivots keeps one point still, pops between two frames, loops that close).

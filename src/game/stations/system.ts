@@ -275,7 +275,8 @@ export class StationSystem {
   /** The station she is standing at (within its radius), or null. */
   nearest(p: THREE.Vector3): Station | null {
     let best: Station | null = null, bd = Infinity;
-    for (const st of [...this.list, ...this.quest.filter((q) => this.questOn.has(q.id))]) {
+    // a quest station first: on the same spot as an everyday one (the shoe quest's sink) it wins
+    for (const st of [...this.quest.filter((q) => this.questOn.has(q.id)), ...this.list]) {
       const dd = Math.hypot(p.x - st.entry.pos[0], p.z - st.entry.pos[1]);
       if (dd < st.entry.radius && dd < bd) { bd = dd; best = st; }
     }

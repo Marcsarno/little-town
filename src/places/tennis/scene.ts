@@ -31,6 +31,8 @@ import { moveRacket } from './strokes';
 import { Scoreboard } from './scoreboard';
 import { Targets, type TargetId } from './targets';
 import { TennisUi } from './ui';
+import { quests } from '../../game/quests/manager';
+import './quest';
 
 type StepId = 'warmup' | 'targets' | 'backhand' | 'serve' | 'rally';
 interface StepDef { id: StepId; title: string; icon: string; balls: number; line: string }
@@ -149,7 +151,50 @@ export class TennisScene implements GameScene {
   private finger: { id: number; x0: number; y0: number; t0: number; fired: boolean } | null = null;
   private highFive = { slapped: false, started: false, t: 0 };
 
+  // ---- the quests (quest.ts: Coach Theo's runaway balls)
+  /** A quest wants the club: no lesson until questRelease() (Coach Theo gives his quest; the basket drill). */
+  held = false;
+  /** Every swipe while held goes to the quest. */
+  questSwipe: ((sw: Swipe) => void) | null = null;
+  /** The quest adapter's frame step. */
+  questTick: ((dt: number) => void) | null = null;
+
   constructor(private ctx: PlaceContext) {}
+
+  /** Does the quest on offer or on need the club (then the lesson waits)? */
+  private questWants() {
+    const a = save.quests.active;
+    if (a) return (quests.active?.steps[a.step]?.where ?? 'home') === 'tennis';
+    return quests.offered()?.def.giverAt === 'tennis';
+  }
+
+  /** What the quest adapter needs of the club. */
+  questKit() {
+    const self = this;
+    return {
+      stage: this.ctx.stage, hud: this.ctx.hud, scene: this.scene, fx: this.fx, her: this.her, coach: this.coach,
+      screen: (p: THREE.Vector3) => this.screen(p),
+      spot: (n: string) => this.spot(n),
+      /** Walk her / the coach to a spot (null: stay). */
+      place(her: THREE.Vector3 | null, coach: THREE.Vector3 | null) {
+        if (her) { self.herGoal.copy(her); self.herBy = self.time + 1.4; }
+        if (coach) { self.coachGoal.copy(coach); self.coachBy = self.time + 1.4; }
+      },
+      sfx,
+    };
+  }
+
+  /** The quest is done with the club: the lesson starts. */
+  questRelease() {
+    if (!this.held) return;
+    this.held = false;
+    this.startStep(0);
+  }
+
+  /** "Back to town" while the quest holds the lesson. */
+  questBack() {
+    if (this.held) this.back();
+  }
 
   // ------------------------------------------------------------------ load
   async load() {
@@ -219,7 +264,16 @@ export class TennisScene implements GameScene {
     this.ctx.hud.setCounts({ stars: save.stars, squishies: save.squishies, day: save.day });
     this.ctx.hud.setAction(null);
     this.ctx.input.capture = this.capture;
-    this.startStep(0);
+    this.held = this.questWants();
+    if (!this.held) this.startStep(0);
+    else {
+      // Coach Theo waits at the net for her (his quest); no lesson for now
+      this.herGoal.copy(this.spot('player_spot'));
+      this.herBy = this.time + 1.6;
+      this.coachGoal.set(-0.7, 0, -2.6);
+      this.coachBy = this.time + 1.6;
+      this.coach.actor.play('idle');
+    }
     this.frame(true);
     (window as unknown as { __tennis: unknown }).__tennis = this.hooks();
   }
@@ -276,6 +330,7 @@ export class TennisScene implements GameScene {
   /** Every swipe (or tap) lands here; `swing()` in the test hook too. */
   private onSwipe(sw: Swipe) {
     this.touched();
+    if (this.held) { this.questSwipe?.(sw); return; }
     if (this.phase !== 'play') { this.shadowSwing(); return; }
     if (this.bp === 'ready') { this.serve(sw); return; }
     if (this.swing) return;
@@ -832,9 +887,10 @@ export class TennisScene implements GameScene {
   }
 
   private back() {
-    if (this.phase !== 'end') return;
+    if (this.phase !== 'end' && !this.held) return;
+    const stars = this.held ? 0 : this.take;
     this.phase = 'left';
-    this.ctx.leave({ stars: this.take, next: 'town' });
+    this.ctx.leave({ stars, next: 'town' });
   }
 
   /** The words on the scoreboard: the step and its count, the score in the game, "Great lesson!" at the end (painted only when they change). */
@@ -843,7 +899,7 @@ export class TennisScene implements GameScene {
     if (!b) return;
     const d = this.def;
     if (this.phase === 'end' || this.phase === 'left') b.set(['Great lesson!']);
-    else if (!d) b.set(['Tennis!']);
+    else if (!d || this.held) b.set(['Tennis!']);
     else if (d.id === 'rally') b.set([`Arianna ${this.score[0]} - ${this.score[1]} Coach Theo`]);
     else b.set([this.boardTitle || d.title, `${Math.min(this.fed, d.balls)}/${d.balls}`]);
   }
@@ -856,7 +912,8 @@ export class TennisScene implements GameScene {
     const d = this.def;
     this.updateBoard();
 
-    if (this.phase === 'intro') {
+    if (this.held) { /* the quest has the club: no lesson phases */ }
+    else if (this.phase === 'intro') {
       const facing = Math.abs(Math.atan2(Math.sin(this.her.actor.yaw - HER_YAW), Math.cos(this.her.actor.yaw - HER_YAW))) < 0.25;
       if (this.phaseT > 2.1 && facing && this.near(this.her, this.herGoal, 0.25) && this.near(this.coach, this.coachGoal, 0.4)) {
         this.phase = 'play';
@@ -953,6 +1010,7 @@ export class TennisScene implements GameScene {
     // a ball that went past her and out of the picture is done with
     if (this.bp === 'dead' && this.ball.visible && this.ball.mode === 'flying' && !this.ballInView()) this.ball.hide();
     this.ui.update(dt, this.ctx.stage.width, this.ctx.stage.height);
+    this.questTick?.(dt);
   }
 
   /** The play phase: feeds, misses, the next ball, the step's end. */

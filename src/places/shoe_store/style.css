@@ -1,0 +1,18 @@
+/* The shoe store (src/places/shoe_store/scene.ts): only "Bye!" in the top band; the rest is the 3D shop. */
+.pl-shoe_store { position: absolute; inset: 0; pointer-events: none; }
+.pl-shoe_store-leave {
+  position: absolute;
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(#ffffff, #f1e6ff);
+  color: #6a4fb0;
+  font: 800 22px / 1 var(--font);
+  box-shadow: 0 4px 0 #b9a6e6, 0 8px 12px rgba(74, 47, 60, 0.25);
+}
+.pl-shoe_store-leave i { font-style: normal; font-size: 26px; line-height: 1; }

@@ -180,3 +180,10 @@
 .q-zzz.loud b { color: #5560ff; }
 .q-zzz.loud b:nth-child(3) { font-size: 54px; }
 @keyframes q-zzz { 0% { opacity: 0.6; translate: 0 4px; scale: 0.9; } 100% { opacity: 1; translate: 4px -5px; scale: 1.1; } }
+
+/* out in the town and the places the "!" is a button (a tap on it starts the quest) */
+.q-bang.tap { pointer-events: auto; cursor: pointer; }
+.q-bang.tap::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; }
+/* while a line waits for a tap: a see-through cover over the play rect takes the tap (not the car, not a swing) */
+.q-catch { position: absolute; z-index: 3; background: transparent; }
+.q-catch[hidden] { display: none; }
