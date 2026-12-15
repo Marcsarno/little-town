@@ -574,7 +574,7 @@ PUNCH = BAG_D - BAG_R - FIST
 # the fists in the guard, in the chest's frame (it is turned a third to her right): the rear fist by
 # the jaw with its elbow beside the ribs (her arms are too short to tuck it in front of them), the
 # lead fist beside the lead cheek
-GR, GL = (0.115, 0.15, 0.12), (-0.19, 0.12, 0.20)
+GR, GL = (0.122, 0.15, 0.12), (-0.19, 0.12, 0.20)
 
 
 def _g(base, dr=0.0, df=0.0, dz=0.0):
@@ -678,14 +678,14 @@ def cross(g, t):
     tl, tr = _tips(g)
     G = _guard(g)
     load = over(G, pelvis=(-0.006, -0.022, 0.405), hips=(29, 9, 0), spine=(6, 5, 0), chest=(10, 5, 0), neck=(-19, -2, 0), head=(-26, -5, 0),
-                wR=_g(GR, 0.01, -0.015, -0.005), wL=_stay(GL, 10))
+                wR=_g(GR, 0.02, -0.015, -0.005), wL=_stay(GL, 10))
     load.update(PV(g, "R", tr, 45, 9))
     drive = over(G, pelvis=(-0.022, 0.022, 0.396), hips=(2, 10, 0), spine=(0, 5, 0), chest=(4, 4, -2), neck=(-2, -2, 0), head=(-4, -5, 0),
                  wRw=(0.015, PUNCH, HI), pwR=0.3, elR=(0.45, -0.1, -1), handR=(8, -30), wL=(-0.12, 0.15, 0.20))
     drive.update(PV(g, "R", tr, 24, 24))
     out = over(G, pelvis=(-0.030, 0.045, 0.388), hips=(-14, 11, 0), spine=(-8, 5, 0), chest=(-14, 4, -6), neck=(13, -1, 0), head=(23, -3, 4),
                wRw=(0.015, PUNCH, HI), pwR=1.0, elR=(0.5, 0.0, -1), handR=(0, -70),
-               wL=(-0.048, 0.136, 0.18))
+               wL=(-0.070, 0.150, 0.18))
     out.update(PV(g, "R", tr, 10, 32))
     back = over(G, pelvis=(-0.018, 0.012, 0.412), hips=(18, 8, 0), wR=_g(GR, -0.02, 0.02, 0.02))
     back.update(PV(g, "R", tr, 36, 20))
@@ -981,7 +981,7 @@ def hand_up(g, t):
     s = math.sin(w)
     p = _seated_base(g)
     p.update(spine=(0, 8, -5 + 1.5 * s), chest=(4 * s, 4, -7), head=(-4 + 3 * s, -10, 8 + 2 * s),
-             armR=(146 + 6 * math.sin(2 * w), 10, 166 + 12 * math.sin(2 * w), 12), handR=(10 * math.sin(2 * w + 0.6), 0),
+             armR=(137 + 6 * math.sin(2 * w), 10, 157 + 12 * math.sin(2 * w), 12), handR=(10 * math.sin(2 * w + 0.6), 0),
              armL=(g.a0 * 0.5, 40, g.f0 * 0.3, 80), hip=(0.01 * s, 0, 0.0))
     return with_blink(p, t, (1.4,))
 

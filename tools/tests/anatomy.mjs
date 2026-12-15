@@ -361,6 +361,7 @@ function analyse(c, name, info, ref) {
   const lows = [];
   const sv = new Float32Array(c.nv * 3);
   const footLow = { L: [], R: [] };
+  const ankLog = {};   // --verbose: the ankle angle frame by frame (and the limit where it is under it)
   const footPts = { L: [], R: [] };
   const partLow = {};
   let prevSv = null;
@@ -409,6 +410,7 @@ function analyse(c, name, info, ref) {
       const ank = deg(ang(mul(d2, -1), toe));
       // (the calf muscle that stops a straight-legged ankle crosses the knee: it is slack by about 40 degrees of knee bend)
       const ankMin = LIMIT.ankleMin - (LIMIT.ankleMin - LIMIT.ankleBent) * Math.min(1, flex / 40);
+      (ankLog[S] ??= []).push(`${ank.toFixed(0)}${ank < ankMin ? '<' + ankMin.toFixed(0) : ''}`);
       if (ank < ankMin) hit('ankle', f, ank, `ankle${S} folded up (shin to foot, 90 = standing; limit 68 straight-legged to 52 knee bent)`);
       const roll = 90 - deg(ang(mrot(M, off(f, 'foot' + S), [1, 0, 0]), d2));
       if (Math.abs(roll) > LIMIT.ankleRoll) hit('ankle', f, roll, `ankle${S} rolled over sideways`);
@@ -523,6 +525,7 @@ function analyse(c, name, info, ref) {
       // frame by frame: how low each shoe is (cm) and how far its stillest low point left the ground's own travel (cm)
       const row = (S) => footPts[S].map((p, i) => `${(footLow[S][i + 1] * 100).toFixed(1)}${p ? '/' + (Math.hypot(p.dx - drift[0], p.dz - drift[1]) * 100).toFixed(1) : ''}`).join(' ');
       console.log(`    ${c.model} ${name}: ground ${(Math.hypot(drift[0], drift[1]) * FPS).toFixed(3)} m/s; low/slide per frame  L ${row('L')}  |  R ${row('R')}`);
+      console.log(`    ${c.model} ${name}: ankle (shin to foot, degrees)  L ${(ankLog.L ?? []).join(' ')}  |  R ${(ankLog.R ?? []).join(' ')}`);
     }
     for (const S of ['L', 'R']) {
       let run = 0, start = 0;
@@ -586,7 +589,9 @@ function analyse(c, name, info, ref) {
     }
   }
   // ---- a shoe the reference person has on the mat must be on it here too
-  if (ref && ref !== c && ref.clips[name] && !lying) {
+  // (a clip each person has their own bake of, with their own length, such as the walk since Dec 2026, is not in step
+  // with the reference person's frame for frame: nothing to compare)
+  if (ref && ref !== c && ref.clips[name] && !lying && ref.__footLow?.[name]?.L.length === footLow.L.length) {
     const rl = ref.__footLow?.[name];
     if (rl) for (const S of ['L', 'R']) for (let f = 0; f <= n; f++) {
       // (a clip that says where its feet are planted, json `plant`, is held to that: the planted checks above.

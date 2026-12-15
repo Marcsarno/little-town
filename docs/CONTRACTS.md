@@ -58,6 +58,9 @@ this file; if a rule is wrong for your job, say so in your report instead of wor
   Arianna 0.999 m/s (the player's walk is 1.0 m/s, `src/game/player.ts` MIN_WALK), her gi model
   0.924 (bare feet), Lilah 0.361, Harper 0.584, Dad 1.11, Mom 1.02, Babcia 0.926, Djadju 0.90.
   Clip lengths differ per person: read `length` from the sidecar, never assume one.
+  The swinging foot leaves from rest and is over its landing spot, moving back with the floor, for
+  the last seventh of the swing: it comes straight down on its heel (no skim). The roll uses the
+  shoe as modelled (`WALK_SHOE` in `clips.py` where the solver's shoe lengths are off).
   `run` is unchanged: 0.4 s on everyone, `speed` 2.38 for Arianna (`RUN`, `_gait`).
   `Actor.locomote(speed)` plays `walk` below the middle of the two speeds and `run` above it, at a
   playback rate of speed / sidecar speed (held between 0.5 and 1.6 for the walk), so the feet keep

@@ -128,6 +128,11 @@ blender42 -b --factory-startup -P blender/people/rebake.py -- --out public/model
 made per body: cycle, step and speed follow the legs and the shoes, so `length` and `speed` differ
 from person to person; `g.name` (set by the pipeline and by `rebake.py`) tells it who is a
 grandparent.
+The walk rolls over the real heel end and toe tip of each shoe: `WALK_SHOE` in `lib/clips.py` holds
+those two lengths (measured at floor level on the model) for the bodies whose builder gives the
+solver none (Mom) or numbers more than 8 mm off; after reshaping a shoe, measure again. The anatomy
+audit's `--verbose` prints each shoe's height and slide and each ankle's angle frame by frame.
+
 
 A complete example builder is `chars/dummy.py` (a rig-test figure built like Arianna):
 `blender42 -b --factory-startup -P blender/people/make_person.py -- --builder blender/people/chars/dummy.py --name dummy --height 1.2 --out /tmp/x --review /tmp/x`.

@@ -396,6 +396,15 @@ def _gait(g, t, C, lean, pump, bounce, base_drop, flight):
 #     hips where that costs the least height (walk_cfg finds both for each body).
 HIP_REF = 0.403            # the reference child's hip joint height (m)
 ELDERS = ("babcia", "djadju")
+# shoes (or bare feet) measured on the model: where the sole's lowest centimetre ends in front of and
+# behind the ankle (m), for the bodies whose builder gives the solver no such lengths (mom) or lengths
+# more than 8 mm off. The walk rolls over the real heel and the real toe tip; the other clips keep the
+# solver's own numbers, so they stay as they were baked.
+WALK_SHOE = {
+    "arianna_gi": (0.150, 0.056), "chris": (0.257, 0.131), "coach_dojo": (0.173, 0.066), "coach_tennis": (0.219, 0.089),
+    "djadju": (0.219, 0.088), "harper": (0.127, 0.050), "kayla": (0.196, 0.093), "leo_gi": (0.150, 0.066),
+    "lilah": (0.127, 0.072), "maya_gi": (0.130, 0.057), "mom": (0.185, 0.093), "sam_gi": (0.132, 0.058),
+    "teacher": (0.201, 0.064), "zoe_gi": (0.137, 0.058)}
 
 
 def _walk_foot(g, c, p):
@@ -412,22 +421,36 @@ def _walk_foot(g, c, p):
             a = 0.0
         else:
             u = (p - c["heel_off"]) / (st - c["heel_off"])
-            a = A * (0.3 * u + 0.7 * u * u)                          # the heel peels up, fastest as the toe leaves
+            a = A * (0.45 * u + 0.55 * u * u)                        # the heel peels up, fastest as the toe leaves
     else:
         # the swing: the foot leaves gently, overtakes the body and lands already moving back with the floor
         u = (p - st) / (1 - st)
         m = -2 * S * (1 - st) / st
-        x = ((2 * u ** 3 - 3 * u * u + 1) * -S + (u ** 3 - 2 * u * u + u) * m * c["drag"]
-             + (-2 * u ** 3 + 3 * u * u) * S + (u ** 3 - u * u) * m * c["whip"])
+        # (over the floor it starts and ends at rest: the toe leaves the spot it pushed from, and the foot
+        # is already above its landing spot, travelling back with the floor, for the last part of the swing:
+        # it comes straight down on its heel and never skims forward close to the floor)
+        w = min(1.0, max(0.0, (u - c["hold"]) / (c["land"] - c["hold"])))
+        x = -S + m * u + (2 * S - m) * (3 * w * w - 2 * w ** 3)
         # it hangs toes-down from the ankle as the knee folds, comes level as it passes the other leg
         # and lifts its toes for the heel strike
-        a = A * (1 - ease(u / 0.78)) + c["kick"] * math.sin(math.pi * min(1.0, u / 0.5)) - B * ease((u - 0.56) / 0.38)
-        cl = c["clear"] * math.sin(math.pi * u ** 0.8) ** 1.2       # the lowest point of the sole over the floor
+        a = A * (1 - ease(u / 0.9)) + c["kick"] * math.sin(math.pi * min(1.0, u / 0.6)) - B * ease((u - 0.62) / 0.32)
+        # the lowest point of the sole over the floor: up quickly, still well clear when the foot arrives
+        # over its landing spot (`touch` of the full clearance), then straight down
+        pk = 0.5 ** 1.25
+        if u < pk:
+            cl = math.sin(math.pi * u ** 0.8) ** 1.2
+        elif u < c["land"]:
+            cl = 1 - (1 - c["touch"]) * ease((u - pk) / (c["land"] - pk))
+        else:
+            cl = c["touch"] * (1 - (u - c["land"]) / (1 - c["land"])) ** 1.2
+        cl *= c["clear"]
     r = math.radians(abs(a))
     if a > 0:
-        x += g.toe * (1 - math.cos(r)) + g.ank * math.sin(r)
+        x += c["toe"] * (1 - math.cos(r)) + g.ank * math.sin(r)
+        cl += math.sin(r) * (c["toe"] - g.toe)
     else:
-        x -= g.heel * (1 - math.cos(r)) + g.ank * math.sin(r)
+        x -= c["heel"] * (1 - math.cos(r)) + g.ank * math.sin(r)
+        cl += math.sin(r) * (c["heel"] - g.heel)
     return x, cl - g.ank * (1 - math.cos(r)), a
 
 
@@ -493,13 +516,14 @@ def walk_cfg(g):
     T0 = WALK["T"] * (hip / HIP_REF) ** (0.75 if hip > HIP_REF else 0.35)
     n = 2 * int(round(min(max(T0, 0.6), 16 / 15) * FPS / 2)) + (2 if old else 0)
     T = n / FPS
+    toe, heel = WALK_SHOE.get(g.name, (g.toe, g.heel))
     step = (0.80 * g.L + 0.40 * (g.toe + g.heel)) * (1 - 0.45 * tod) * (1 - 0.08 * old)
     st = 0.60 - 0.02 * kid + 0.02 * old
     c = dict(T=T, frames=n, st=st, step=step, speed=2 * step / T, S=step * st,
-             flat=0.13 * st, heel_off=0.56 * st,
-             off=lerp(lerp(36.0, 32.0, kid), 20.0, tod) - 5 * old, strike=lerp(lerp(15.0, 13.0, kid), 7.0, tod) - 3 * old,
-             kick=5.0, drag=0.2, whip=0.85,
-             clear=g.L * (lerp(lerp(0.085, 0.11, kid), 0.15, tod) - 0.025 * old),
+             flat=0.13 * st, heel_off=0.42 * st, toe=toe, heel=heel,
+             off=lerp(lerp(38.0, 50.0, kid), 40.0, tod) - 2 * old, strike=lerp(lerp(15.0, 13.0, kid), 7.0, tod) - 3 * old,
+             kick=lerp(lerp(10.0, 19.0, kid), 25.0, tod) + 2 * old, hold=0.04, land=0.86, touch=0.6,
+             clear=g.L * (lerp(lerp(0.085, 0.11, kid), 0.15, tod) - 0.012 * old),
              bob=lerp(0.018, 0.026, kid) - 0.004 * old, sway=lerp(0.045, 0.05, kid) + 0.008 * old,
              yaw=lerp(5.0, 6.0, kid) - 1.5 * old, counter=lerp(5.0, 6.5, kid) - 1.5 * old, list=lerp(2.5, 3.0, kid) - 0.5 * old,
              lean=lerp(3.0, 2.5, kid) + 1.5 * old,
