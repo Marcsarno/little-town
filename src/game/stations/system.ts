@@ -124,7 +124,7 @@ export class Station {
 
     const notes: string[] = [];
     if (this.provisional && !given) notes.push(mark ? 'no house.json entry (standing on its empty)' : 'no house.json entry or empty (provisional spot)');
-    if (this.missing.length) notes.push(`no ${this.missing.map((m) => `st_${id}_${m}`).join(', ')} (placeholders)`);
+    if (this.missing.length && !given) notes.push(`no ${this.missing.map((m) => `st_${id}_${m}`).join(', ')} (placeholders)`);
     if (notes.length) console.warn(`[art] station "${id}": ${notes.join('; ')}`);
   }
 

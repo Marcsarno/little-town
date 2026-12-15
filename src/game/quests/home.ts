@@ -81,7 +81,7 @@ const DAD_KITCHEN = { x: 5.45, z: -3.74, yaw: 0, clip: 'read_sit', seat: 0.47 };
 const DJADJU_UP = { x: 1.25, z: -1.75, yaw: -0.5, clip: 'idle' };
 /** The art quest: Lilah by her scribbled wall, very proud, a marker in her hand; Mom comes to look at the end. */
 const LILAH_ART = { x: 1.75, z: 2.2, yaw: 0.55, clip: 'idle' };
-const MOM_ART = { x: 1.75, z: 3.0 };
+const MOM_ART = { x: 1.6, z: 2.7 };
 /** The surprise: Mom out in the garden; the kitchen door she walks to when she gets curious. */
 const MOM_YARD = { x: 12.0, z: -4.6, yaw: Math.PI / 2, clip: 'idle' };
 const MOM_DOOR = { x: 8.45, z: -3.0 };
@@ -90,10 +90,11 @@ const BALLOON_BUNCH = { x: 0.75, z: -0.35 };
 const BALLOON_SPOTS: [number, number][] = [[-2.2, -4.35], [0.45, -4.75], [-1.75, -0.5]];
 const BALLOON_REACH = 0.75;
 /** The party: Mom in the middle of the living room, everyone pops up in front of the fireplace. */
-const PARTY_MOM = { x: 0.45, z: -2.95, yaw: Math.PI, clip: 'idle' };
-const PARTY_HER = { x: 1.0, z: -1.35 };
+// the party: everyone close together on the open floor south of the sofa, so the room camera sees them all
+const PARTY_MOM = { x: 1.8, z: -0.85, yaw: Math.atan2(0.35 - 1.8, -0.6 + 0.85), clip: 'idle' };
+const PARTY_HER = { x: 0.95, z: -0.05 };
 const PARTY_SPOTS: Partial<Record<FamilyId, { x: number; z: number }>> = {
-  dad: { x: -0.65, z: -4.3 }, lilah: { x: 0.35, z: -4.4 }, djadju: { x: -1.6, z: -4.3 }, babcia: { x: 1.2, z: -4.25 },
+  dad: { x: 0.3, z: -1.2 }, lilah: { x: 1.0, z: -1.45 }, djadju: { x: -0.4, z: -0.7 }, babcia: { x: 0.15, z: 0.15 },
 };
 const COFFEE_TABLE = { present: [-1.2, 0.395, -3.28] as [number, number, number], cake: [-0.45, 0.395, -3.3] as [number, number, number] };
 
@@ -673,6 +674,7 @@ export class HomeQuests implements QuestScene {
   private async doMomArt(def: QuestDef, index: number) {
     const f = this.d.family;
     this.guide = null;
+    await Promise.race([this.until(() => !!f?.actorOf('mom')), this.wait(8)]);   // after a reload: her model first
     if (f?.actorOf('mom')) {
       await Promise.race([f.walkTo('mom', MOM_ART.x, MOM_ART.z, 1.6, true), this.wait(10)]);
       const mom = f.actorOf('mom');
@@ -1013,10 +1015,11 @@ export class HomeQuests implements QuestScene {
         if (!a) continue;
         f.stopWalk(id);
         f.questPose(id, { x: at.x, z: at.z, yaw: Math.atan2(PARTY_MOM.x - at.x, PARTY_MOM.z - at.z), clip: 'idle' });
-        a.object.scale.setScalar(0.01);
         ids.push(id);
       }
+      // the hats go on at full size (their scale is worked out from the head's), then everyone hides to pop up
       for (const id of ['mom', ...ids] as FamilyId[]) this.hatOn(f.actorOf(id));
+      for (const id of ids) f.actorOf(id)!.object.scale.setScalar(0.01);
     }
     this.hatOn(p.actor);
     const her = d.world.nearestFree(PARTY_HER.x, PARTY_HER.z);
@@ -1054,8 +1057,10 @@ export class HomeQuests implements QuestScene {
     const head = a?.model.getObjectByName('socket_head');
     if (!head) return;
     const h = this.prop('party_hat');
-    h.scale.setScalar(0.9 / Math.max(0.01, head.getWorldScale(new THREE.Vector3()).x));
-    h.position.set(0, 0.06 / Math.max(0.01, head.getWorldScale(new THREE.Vector3()).x), 0);
+    head.updateWorldMatrix(true, false);
+    const k = Math.max(0.01, head.getWorldScale(new THREE.Vector3()).x);
+    h.scale.setScalar(0.9 / k);
+    h.position.set(0, 0.06 / k, 0);
     h.rotation.z = -0.15;
     head.add(h);
     this.hats.push(h);
@@ -1640,7 +1645,7 @@ export class HomeQuests implements QuestScene {
     const s = this.toScreen(h);
     const st = this.d.stage, play = st.playRect();
     const top = this.ui.stripBottom() + 6;
-    const w = 96, hh = 84;
+    const w = 104, hh = 92;
     if (s.behind || s.x < -40 || s.x > st.width + 40 || s.y < play.y - 160 || s.y > play.y + play.h) { z.hidden = true; return; }
     // beside the head (to the right, or the left near the right edge), never above the strip or off the column
     let x = s.x + 26;

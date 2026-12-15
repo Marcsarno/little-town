@@ -295,6 +295,12 @@ export class Family {
     m.walk = true;
     if (m.bubble) m.bubble.el.hidden = true;
     const w = this.d.world, goal = w.nearestFree(x, z);
+    // someone standing in furniture (Mom at her counter) first steps out of it, free of the colliders
+    const p0 = a.object.position, out = w.nearestFree(p0.x, p0.z);
+    if (Math.hypot(out.x - p0.x, out.z - p0.z) > 0.02) {
+      await a.moveTo(out.x, out.z, speed, null);
+      if (this.disposed || m.walkId !== my) return;
+    }
     const route = w.clearLine(a.object.position, goal) ? [goal] : [...w.path(a.object.position, goal), goal];
     for (const leg of route) {
       if (this.disposed || m.walkId !== my) return;

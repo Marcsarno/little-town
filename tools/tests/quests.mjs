@@ -240,6 +240,7 @@ class Game {
       a = (await this.st()).stations.active;
     }
     if (a?.phase === 'free') {
+      if (shotName) { await this.tick(0.6); await this.shot(`${shotName}-done`); }   // the finished dish
       const b = (await this.lay()).hud.back;
       if (b) await this.tapBox(b); else await this.page.evaluate(() => __lt.press('back'));
     }
@@ -319,6 +320,7 @@ async function rewardCard(g, id, before, want, opts) {
   if (want.keepsake) {
     const k = q.home.shelf.find((x) => x.id === want.keepsake);
     check(`${g.tag} ${id}: ${want.keepsake} is on the shelf (cubby ${k?.slot}) and saved`, !!k && q.keepsakes.includes(want.keepsake), JSON.stringify(q.home.shelf.map((x) => x.id)));
+    if (opts.noShelf) return;
     // go and look at it, tap it: it wobbles
     await g.teleport(-7.0, -4.2);
     await g.tick(0.8);
@@ -1045,27 +1047,29 @@ try {
     const before = await g.st();
     await g.walkTo(mom.x - 0.9, mom.z + 0.6);
     await g.talk('j socks give', { first: 6 });
-    await rewardCard(g, 'socks', { stars: before.stars, squishies: before.squishies }, { stars: 2, bubbles: 5, keepsake: 'keep_sock' }, {});
+    await rewardCard(g, 'socks', { stars: before.stars, squishies: before.squishies }, { stars: 2, bubbles: 5, keepsake: 'keep_sock' }, { noShelf: true });
     const q1 = await g.q();
     check('j: snore is offered next, the same day', q1.offered?.id === 'snore' && (await g.st()).day === s0.day, JSON.stringify(q1.offered));
     const bell = await g.until((q) => q.home?.events?.includes('doorbell'), 10);
     check('j: the doorbell rings for the cast', !!bell, JSON.stringify((await g.h()).events));
+    // the line comes as they are shown (she stays where she is: walking on would take the bubble away)
+    let line = null;
+    for (let t = 0; t < 14 && !line; t += 0.2) {
+      const h = await g.h();
+      if ((h.say?.text ?? '').includes('Babcia and Djadju are here!')) { line = h.say; await g.page.waitForTimeout(450); await g.shot('doorbell-line'); }
+      else await g.tick(0.2);
+    }
+    check('j: one line: "Babcia and Djadju are here!" (a bubble that stays while she stands)', !!line, JSON.stringify((await g.h()).said.slice(-3)));
     await g.teleport(-2.2, 3.6);
-    let walked = null, line = null;
-    for (let t = 0; t < 12 && !(walked && line); t += 0.3) {
+    let walked = null;
+    for (let t = 0; t < 10 && !walked; t += 0.3) {
       await g.tick(0.3);
       fam = await g.page.evaluate(() => __lt.family(false));
       const gp = fam.filter((m) => m.id === 'djadju' || m.id === 'babcia');
-      if (!walked && gp.length === 2 && gp.every((m) => m.loaded && m.z > 2.5)) walked = gp;
-      const h = await g.h();
-      if (!line && (h.say?.text ?? '').includes('Babcia and Djadju are here!')) {
-        line = h.say;
-        await g.page.waitForTimeout(450);
-        await g.shot('doorbell-arrival');
-      }
+      if (gp.length === 2 && gp.every((m) => m.loaded && m.z > 2.5)) walked = gp;
     }
+    await g.shot('doorbell-arrival');
     check('j: Djadju and Babcia come in at the front door', !!walked, JSON.stringify(fam.map((m) => [m.id, +m.x.toFixed(1), +m.z.toFixed(1)])));
-    check('j: one line: "Babcia and Djadju are here!" (shown while they come in)', !!line, JSON.stringify((await g.h()).said.slice(-3)));
     for (let t = 0; t < 16 && (await g.h()).arriving; t += 0.5) await g.tick(0.5);
     fam = await g.page.evaluate(() => __lt.family(false));
     const dj = fam.find((m) => m.id === 'djadju'), ba = fam.find((m) => m.id === 'babcia');
