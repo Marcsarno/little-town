@@ -42,7 +42,7 @@ current (empty) scene and returns `(parts, joints, sockets, meta)`:
   A-pose about **30-40 degrees from vertical** (elbows nearly straight, mitten palms facing
   the body). Any angle in that range works: the solver measures each bone's rest direction
   from the joints. The model is built at its real height (contract heights: Arianna 1.20,
-  Lilah 0.82, Mom 1.55, Dad 1.65, Gumdrop 0.36).
+  Lilah 0.82, Mom 1.55, Dad 1.78 (1.65 until the slim rebuild, see `heroes/PASSES.md`), Gumdrop 0.36).
 - **`parts`**: a list of `lib.geo.Part(obj, color, rule, group, mat="matte", cmode="vertex", ao=True)`:
   - `obj` - a Blender mesh object (any transform; it is applied). Smooth-shaded, closed
     where possible, enough segments that nothing looks faceted.

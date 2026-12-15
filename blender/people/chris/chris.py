@@ -37,13 +37,20 @@ def skull():
     cranium = ellipsoid((0, 0.008, 1.512), (0.150, 0.170, 0.162), power=2.35)
     face = ellipsoid((0, -0.040, 1.405), (0.134, 0.150, 0.130), power=2.5)
     cheeks = mirror_x(ellipsoid((0.080, -0.120, 1.402), (0.060, 0.064, 0.050)))
-    muzzle = ellipsoid((0, -0.140, 1.385), (0.092, 0.062, 0.046))
-    chin = ellipsoid((0, -0.150, 1.326), (0.072, 0.058, 0.048))
+    # round 3 (level profile): the mouth and chin stood 2.5 to 3 cm in front of the brow and the underside of the
+    # jaw ran flat to the neck. Muzzle back 1 cm, chin back 2.2 cm (the sheet's own jaw is further forward still:
+    # the director asked for a level face), and the jaw line climbs 10 degrees towards the ear (JAW_LINE).
+    muzzle = ellipsoid((0, -0.130, 1.385), (0.092, 0.062, 0.046))
+    chin = ellipsoid((0, -0.128, 1.326), (0.072, 0.058, 0.048))
     brow = ellipsoid((0, -0.092, 1.556), (0.112, 0.062, 0.044))
     # a flatter mask round the eyes and brows, so the eyes do not wrap round the head and
     # tilt (and look cross) when the game camera looks down on him
     plate = ellipsoid((0, -0.108, 1.528), (0.114, 0.062, 0.070), power=3.6)
-    return union(cranium, face, cheeks, muzzle, chin, brow, plate, k=0.04)
+    f = union(cranium, face, cheeks, muzzle, chin, brow, plate, k=0.04)
+    return both(f, halfspace(*JAW_LINE), k=0.022)
+
+
+JAW_LINE = ((0.0, -0.150, 1.272), (0.0, 0.174, -0.985))
 
 
 MOUTH = {"hw": 0.078, "z_top": 1.387, "z_cor": 1.4065, "z_bot": 1.3546}

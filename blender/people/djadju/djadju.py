@@ -68,19 +68,25 @@ def band_z(zfn, half, base, depth=0.006):
 CRANIUM = ellipsoid((0, 0.015, 1.405), (0.130, 0.152, 0.122))
 
 
+BROW_RIDGE = ((0.0, -0.085, 1.424), (0.095, 0.090, 0.030))
+
+
 def skull():
     cranium = CRANIUM
     forehead = ellipsoid((0, -0.055, 1.420), (0.112, 0.112, 0.088))
     face = ellipsoid((0, -0.035, 1.304), (0.131, 0.146, 0.098), power=2.1)
     cheeks = mirror_x(ellipsoid((0.075, -0.118, 1.302), (0.060, 0.062, 0.049)))
-    chin = ellipsoid((0, -0.145, 1.248), (0.052, 0.046, 0.034))
-    jowl = ellipsoid((0, -0.085, 1.240), (0.082, 0.108, 0.046))
+    # level-profile pass: the mouth and chin stood 2.5 cm in front of the brow. Chin back 14 mm, jowl 12 mm, and a
+    # low ridge under the brows (BROW_RIDGE, as on the sheet's side view) brings the brow 6 mm forward.
+    chin = ellipsoid((0, -0.131, 1.248), (0.052, 0.046, 0.034))
+    jowl = ellipsoid((0, -0.085, 1.240), (0.082, 0.096, 0.046))
     under = ellipsoid((0, -0.098, 1.212), (0.066, 0.078, 0.042))          # the soft double chin
     # a flatter band across the eyes and brows: on a round face the game camera (50 degrees up) sees the inner
     # ends of the eyes and brows lower than the outer ends, and that reads as a frown
     band = ellipsoid((0, -0.062, 1.385), (0.115, 0.095, 0.078), power=2.6)
     f = union(cranium, forehead, face, k=0.04)
     f = union(f, band, k=0.03)
+    f = union(f, ellipsoid(*BROW_RIDGE), k=0.015)
     f = union(f, cheeks, k=0.03)
     f = union(f, chin, k=0.024)
     f = union(f, jowl, k=0.020)

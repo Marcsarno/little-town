@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import { audio } from '../../core/audio';
 import { ball, box, cyl, group, setWorldPos } from '../stations/kit';
-import { handPoint, hop, popOut } from '../stations/moves';
-import { addPackClips } from '../clip-pack';
+import { handPoint, hop, popOut, sinkStand, STOOL, stepUp, stoolToSink } from '../stations/moves';
+import { addPackClips, packEvent } from '../clip-pack';
 import type { Activity, ActivityCtx, StationEntry, StationId } from '../stations/types';
 
 /** The sink when the house gives no teeth station (the fallback table's teeth spot). */
@@ -22,9 +22,11 @@ const knob = () => group('tap', cyl(0.03, 0.03, 0.05, 0x9aa7b8), box(0.08, 0.016
 
 export const wash: Activity = {
   id: 'wash' as StationId, side: 120, pitch: 40, fov: 50, label: 'Wash hands', icon: '🧼', room: 'bathroom', view: 1.0,
-  // she stays on her step stool at the station's spot with the clip too (moving her the clip's `hands` distance
-  // toward the basin took her off the stool and into the sink); her hands then meet over the basin's near half
-  frame: (c) => [c.part('soap'), c.part('tap'), c.local(-0.2, 0.86, 0.5), c.local(0.22, 0.86, 0.5), c.local(0, 1.15, 0.15), c.local(0, 0.7, 0.15)],
+  // she stands ON the step stool, moved nearer the sink (moves.ts STOOL, docs/CLIPS_HANDOFF.md): the clip's
+  // hands then meet over the basin
+  frame: (c) => [c.part('soap'), c.part('tap'), c.local(-0.2, 0.86, 0.5), c.local(0.22, 0.86, 0.5), c.local(0, 1.15 + STOOL.up, 0.15 + STOOL.toward), c.local(0, 0.7 + STOOL.up, 0.15 + STOOL.toward)],
+  stand: sinkStand,
+  prepare: (c) => stoolToSink(c),
   parts: () => [
     { name: 'soap', at: [0.2, 0.87, 0.5], rotY: 0.4, make: soap },
     { name: 'tap', at: [0, 0.9, 0.66], make: knob },
@@ -35,11 +37,14 @@ export const wash: Activity = {
     const sp = c.part('soap'), tap = c.part('tap'), wat = c.part('tap_water'), sd = c.part('suds');
     // the hand-washing clip when the pack has it (another builder is making `wash_hands`); without it the soap
     // floats over the basin and rubs there, as before
-    let clip = false;
-    const ready = addPackClips(c.player.actor, ['wash_hands']).then((n) => { clip = n.includes('wash_hands'); }).catch(() => {});
+    let clip = false, done = false;
+    const ready = addPackClips(c.player.actor, ['wash_hands', 'wash_hands_done']).then((n) => {
+      clip = n.includes('wash_hands');
+      done = n.includes('wash_hands_done');
+    }).catch(() => {});
     const model = c.player.actor.model;
     const sockR = () => model.getObjectByName('socket_hand_R'), sockL = () => model.getObjectByName('socket_hand_L');
-    const over = () => handPoint(c, 0.92, 0.42);   // over the basin (she is on the step stool)
+    const over = () => handPoint(c, 0.92, 0.22);   // over the basin (she is on the step stool, STOOL.toward nearer)
     // between her two hands while the clip plays, else over the basin
     const hands = () => {
       const r = sockR(), l = sockL();
@@ -50,6 +55,7 @@ export const wash: Activity = {
     return [
       {
         gesture: { kind: 'tap' }, target: sp,
+        begin: () => void stepUp(c),
         async react() {
           audio.pop(1.4);
           await ready;
@@ -94,6 +100,14 @@ export const wash: Activity = {
           await c.wait(0.5);
           wat.visible = false;
           tap.rotation.y -= 0.8;
+          if (clip && done) {
+            // two flicks shake the water off (a splash at each of the clip's `shake` events)
+            for (const ev of ['shake', 'shake2']) {
+              const t = packEvent('wash_hands_done', ev);
+              if (t !== undefined) void c.wait(t).then(() => { audio.splash(0.1, 0.25); c.fx.burst(hands(), 0x9be3ff, 8); });
+            }
+            await c.player.actor.playOnce('wash_hands_done');
+          }
           if (clip) c.player.actor.play('idle');
         },
       },

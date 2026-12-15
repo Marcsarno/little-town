@@ -182,6 +182,52 @@ grid, compared as outlines over the sheet's side view, three look-compare-adjust
 - Still off the sheet: in profile the eye is a thin sliver (the sheet's wraps round the head), the
   fringe's lower edge is a blunt lip about 1 cm thick, the back of the hair is up to 2 cm fuller.
 
+## Dad rebuilt tall and slim, and six more heads levelled in profile
+
+The father's review: "He is way too heavy. I'm actually tall and skinny", and "every character does that
+same chin up sort of looking up style face". Pictures: `art/review/people/dad_slim_before_after.png`,
+`dad_slim_gamecam.png`, `dad_slim_head_profile.png`, `head_<name>_before_after.png` (six),
+`heads_cast_profile_after.png`. Nothing in `lib/`, the clip pack or the game was edited.
+
+### Dad (`parents/marc.py`, export: `parents/export.py -- marc`)
+
+- 1.65 m -> **1.78 m**. The body is written in the new frame (`TZ(z)` maps the sheet's torso heights);
+  the head is still modelled in the sheet's 1.65 m frame and placed by `head_place` (scale 0.95 about
+  the head joint).
+- Measured on the exported files (old -> new, metres): shoulder joints 0.45 -> 0.355 apart, width
+  over the sleeves 0.67 -> 0.53, chest 0.45 x 0.35 -> 0.34 x 0.235, waist 0.45 x 0.36 -> 0.32 x 0.22,
+  hips 0.43 -> 0.32, hip joint 0.66 -> 0.77, knee 0.38 -> 0.43, upper arm 0.17 -> 0.12 wide, thigh
+  0.22 -> 0.15 wide, hand 0.16 x 0.27 -> 0.13 x 0.22, boot 0.27 x 0.37 -> 0.21 x 0.32, head
+  0.35 x 0.41 x 0.42 -> 0.33 x 0.37 x 0.39, neck joint to head joint 9 -> 12 cm.
+- Sidecar: `seat_height` 0.383 -> 0.433; walk 1.0667 s at 1.259 m/s (was 1.11; step 0.67 m), run 0.4 s
+  at 3.505 m/s (was 3.173). `META.butt` 0.095.
+- Head: the cap's edge sits level (`cap_edge` table, 1.6 cm higher at the front, 5.6 cm at the back),
+  the brim is level (`BRIM_SLOPE` -0.03), 2.7 cm shorter and thinner, so the game's high camera still
+  sees the eyes; the beard is tucked under the face (`tuck` plane after the strand grooves) and the
+  moustache sits 11 mm further back; the sideburn is its own azimuth band in `beard_region()` (the
+  old z(azimuth) boundary tore into shards once the cap edge was raised).
+- Still off the sheet: the sheet's brim is raised and its beard juts forward (both read as chin-up in
+  the game, so they are not followed); from the side the beard is a flatter wedge than the sheet's
+  round one; from the game camera the brim hides the brows.
+
+### The six heads (same method as Arianna's pass 8)
+
+Each head's fields were sampled on a grid and the front-most point per height compared with the
+sheet's side view (the two coaches have no sheet: upright face plane, chin tucked). Eyes, joints,
+sockets and the outline from the front are unchanged (largest joint move: 0.3 mm, Lilah's hair chain).
+
+| who | file | what changed |
+|---|---|---|
+| Lilah | `lilah/lilah.py` | `BROW_PAD` fills the forehead (0.5 to 1 cm), a second dome ball and thicker fringe keys carry the hair to the sheet's line, `LEFT` lock fuller, `CHIN_TUCK` (0.6 cm) and `JAW_LINE` (the jaw climbs 14 degrees to the ear; it ran flat to the back of the head) |
+| Tennis coach | `cast/coach_tennis.py` | visor band level (`BAND_TILT` 0, it climbed 7 degrees), brim 9 mm lower and 6 mm shorter, jaw and chin back 1.2 to 1.5 cm, brow pad, rising jaw line |
+| Chris | `chris/chris.py` | muzzle back 0.6 cm, chin back 1.2 to 1.5 cm at the surface, `JAW_LINE` climbs 10 degrees. The sheet's own jaw is further forward (4.5 cm in front of the brow); the model's is now 1.5 cm |
+| Dojo coach | `cast/coach_dojo.py` | jaw and chin back about 1 cm, brow pad, rising jaw line |
+| Djadju | `djadju/djadju.py` | chin back 14 mm and jowl 12 mm in the code (0.6 to 0.9 cm at the surface), `BROW_RIDGE` (6 mm) |
+| Babcia | `babcia/babcia.py` | muzzle and chin back 5 mm, `BROW_PAD` (7 to 9 mm) |
+
+Still weak: Lilah's thicker fringe throws a soft dark band across her forehead in a level front view
+(not from the game camera); Chris keeps a heavy lower face; Djadju's and Babcia's changes are small.
+
 ## Work-arounds for the shared library (nothing in `lib/` was edited)
 
 - Sleep with a ponytail: the library keeps the hair chain rigid while lying down and then lifts

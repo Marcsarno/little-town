@@ -61,14 +61,20 @@ class Theo(B.Person):
         forehead = ellipsoid((0, -0.050, 1.580), (0.106, 0.104, 0.088))
         face = ellipsoid((0, -0.036, 1.468), (0.110, 0.132, 0.102), power=2.2)
         cheeks = mirror_x(ellipsoid((0.062, -0.108, 1.458), (0.050, 0.054, 0.044)))
-        jaw = ellipsoid((0, -0.060, 1.410), (0.084, 0.102, 0.056), power=2.6)
-        chin = ellipsoid((0, -0.124, 1.394), (0.046, 0.042, 0.036))
+        # pass 2 (level profile): the chin stood 1.5 cm in front of the forehead and the underside of the jaw ran
+        # flat to the neck, which read as a lifted chin. The jaw and chin are tucked 1.4 cm, a pad fills the brow
+        # ridge, and the jaw line climbs towards the ear. The outline from the front is unchanged.
+        jaw = ellipsoid((0, -0.060, 1.410), (0.084, 0.090, 0.056), power=2.6)
+        chin = ellipsoid((0, -0.110, 1.394), (0.046, 0.042, 0.036))
         band = ellipsoid((0, -0.058, 1.546), (0.108, 0.092, 0.074), power=2.6)
+        brow = ellipsoid((0, -0.070, 1.590), (0.092, 0.094, 0.050))
         f = union(CRANIUM, forehead, face, k=0.04)
         f = union(f, band, k=0.03)
+        f = union(f, brow, k=0.02)
         f = union(f, cheeks, k=0.03)
         f = union(f, jaw, k=0.022)
-        return union(f, chin, k=0.022)
+        f = union(f, chin, k=0.022)
+        return both(f, halfspace((0, -0.125, 1.350), (0, 0.208, -0.978)), k=0.022)
 
     def nose(self):
         ball = ellipsoid((0, -0.164, 1.474), (0.031, 0.027, 0.026))
@@ -120,7 +126,7 @@ class Theo(B.Person):
             rad.append(0.0088)
         return B.bumps(f, pts, rad, k=0.006)
 
-    BAND_Z0, BAND_TILT = 1.626, -0.12
+    BAND_Z0, BAND_TILT = 1.634, 0.0      # pass 2: the band is level (it climbed 7 degrees to the front, so the visor read as tipped up)
 
     def band_z(self, y):
         return self.BAND_Z0 + self.BAND_TILT * y
@@ -141,10 +147,10 @@ class Theo(B.Person):
         out = lambda p: sdf.norm(np.array([p[0], p[1] + 0.01, 0.0]))
         band = B.closed_band(ring, 0.0165, 0.0052, out, m=3)
         # the brim: a thin curved plate, its back edge inside the band
-        front, _ok = sdf.ray_surface(cap, np.array([[0.0, -0.02, 1.640]]), np.array([[0, -1.0, 0]]), 0.4)
+        front, _ok = sdf.ray_surface(cap, np.array([[0.0, -0.02, self.BAND_Z0 + 0.004]]), np.array([[0, -1.0, 0]]), 0.4)
         pf = front[0]
         R = sdf.rot_matrix((8, 0, 0))
-        plate = ellipsoid(pf + np.array([0.0, -0.004, -0.008]), (0.110, 0.062, 0.0050), R, power=2.2)
+        plate = ellipsoid(pf + np.array([0.0, -0.001, -0.008]), (0.110, 0.056, 0.0050), R, power=2.2)   # pass 2: 9 mm lower with the band, so 9 mm shorter
         # curve it: the sides drop a little
         bend = lambda P: plate(np.column_stack([P[:, 0], P[:, 1], P[:, 2] + 2.2 * P[:, 0] ** 2]).astype(F32))
         brim = cut(bend, grow(cap, 0.003), k=0.002)

@@ -51,6 +51,35 @@ export async function tilt(c: ActivityCtx, o: THREE.Object3D, angle: number, hol
   await c.tween(0.3, (k) => (o.rotation[axis] = r0 + angle * (1 - k)));
 }
 
+/**
+ * The bathroom sink's step stool (docs/CLIPS_HANDOFF.md "At the bathroom sink"): the brushing and washing clips
+ * are made for her standing ON the stool, 0.40 m from the sink's axis. The house has the stool and the station
+ * spot 0.605 m out, so the house's `step_stool` is moved STOOL.toward m nearer the sink (once, from `prepare`)
+ * and she stands on its top, STOOL.up m above the floor.
+ */
+export const STOOL = { toward: 0.2, up: 0.21 };
+
+/** Move the house's step stool nearer the sink, once (the activity's `prepare`; safe to call again). */
+export function stoolToSink(c: ActivityCtx) {
+  const s = c.scene.getObjectByName('step_stool');
+  if (!s || s.userData.toSink) return;
+  s.userData.toSink = true;
+  const w = worldPos(s).addScaledVector(c.forward, STOOL.toward);
+  setWorldPos(s, w);
+}
+
+/** Where she stands at the sink: on the stool (the activity's `stand`). */
+export const sinkStand = (c: ActivityCtx) => ({ at: c.local(0, 0, STOOL.toward), face: c.local(0, 0, 2) });
+
+/** She steps up onto the stool (a little hop); back down to the floor when the activity ends or is left. */
+export async function stepUp(c: ActivityCtx) {
+  const o = c.player.actor.object;
+  if (o.position.y > STOOL.up - 0.01) return;
+  c.cleanup(() => { o.position.y = 0; });
+  await c.tween(0.25, (k) => { o.position.y = STOOL.up * k + Math.sin(k * Math.PI) * 0.08; });
+  o.position.y = STOOL.up;
+}
+
 /** Where the floor is under a world point, raised by `y`. */
 export const at = (v: THREE.Vector3, y: number) => new THREE.Vector3(v.x, y, v.z);
 

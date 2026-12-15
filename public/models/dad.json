@@ -1,5 +1,5 @@
 {
- "height": 1.65,
+ "height": 1.78,
  "clips": {
   "idle": {
    "loop": true,
@@ -8,12 +8,12 @@
   "walk": {
    "loop": true,
    "length": 1.0667,
-   "speed": 1.11
+   "speed": 1.259
   },
   "run": {
    "loop": true,
    "length": 0.4,
-   "speed": 3.173
+   "speed": 3.505
   },
   "cheer": {
    "loop": false,
@@ -51,5 +51,5 @@
   "socket_hand_R",
   "socket_head"
  ],
- "seat_height": 0.383
+ "seat_height": 0.433
 }

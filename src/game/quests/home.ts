@@ -133,6 +133,8 @@ const BIN_REACH = 1.1;
 const UNDER_TABLE = { x: -0.2, z: 2.5, yaw: Math.PI };   // the little round table south of Babcia (in view while she gives the shoes): nose under it, tail out the south side
 /** Who says what when the stink goes by (once each, when she passes within this many metres). */
 const STINK_NEAR = 2.6;
+/** Their "Pee-yoo" move when the stink goes by (pack clips; the others look round: Dad sits, Lilah may be on a beanbag, and these clips stand). */
+const STINK_CLIP: Partial<Record<string, string>> = { mom: 'hold_nose' };
 /**
  * Stinky Gi Day: where Baxter waits with the belt, and where he runs each time she gets close (the open yard round the
  * clothesline; no run crosses the line), the last one is where he flops. TAG: how close counts as caught.
@@ -528,12 +530,13 @@ export class HomeQuests implements QuestScene {
     if (this.alarmBtn) { const b = this.alarmBtn; return { key: 'quest:alarm', id: 'quest', tier: 0, depth: 0, look: b.look, press: b.press }; }
     const b = this.button;
     if (b) return { key: b.key, id: 'quest', tier: 0, depth: b.depth(), look: b.look, press: b.press };
-    // "Talk" to a giver with the "!" is not a step's target: Gumdrop found (tier 1) goes first, then Talk, then
-    // the ordinary things (the "!" itself can always be tapped)
+    // "Talk" to a giver with the "!" is not a step's target: an ordinary thing (tier 2, the nearest wins, its
+    // reach a little longer than a hug's), so Gumdrop found goes first and Dad's High five is not taken over by
+    // Babcia's "!" two metres away (the "!" itself can always be tapped)
     const o = this.offering;
     if (o && !o.walking && !this.arriving && (!isFamily(o.def.giver) || this.d.family?.shownNow(o.def.giver))) {
       const depth = this.depth({ person: o.def.giver }, giveReach(o.def.giver) + 0.4);
-      return { key: `quest:talk:${o.def.id}`, id: 'quest', tier: 1.5, depth, look: { icon: TALK.icon, label: TALK.label, kind: 'quest' }, press: () => void this.startOffer(o) };
+      return { key: `quest:talk:${o.def.id}`, id: 'quest', tier: 2, depth, look: { icon: TALK.icon, label: TALK.label, kind: 'quest' }, press: () => void this.startOffer(o) };
     }
     return null;
   }
@@ -1187,6 +1190,15 @@ export class HomeQuests implements QuestScene {
     const shoeOn = act?.id === 'shoe' && !!a;
     if (!shoeOn && !offeringShoe) return;
     this.placeDog();
+    // at arm's length: the shoe between her two hands (carry_far)
+    const her = d.player.actor;
+    if (this.carried?.name === 'shoe_stinky' && her.carry === 'carry_far') {
+      const r = her.model.getObjectByName('socket_hand_R'), l = her.model.getObjectByName('socket_hand_L');
+      if (r && l) {
+        const mid = r.getWorldPosition(new THREE.Vector3()).add(l.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
+        this.carried.position.copy(her.object.worldToLocal(mid.setY(mid.y - 0.03)));
+      }
+    }
     // the green stink trails from the shoe she carries
     if (this.stink && this.carried && Math.random() < dt * 6) {
       const p = this.carried.getWorldPosition(new THREE.Vector3());
@@ -1210,7 +1222,11 @@ export class HomeQuests implements QuestScene {
         audio.pop(0.8, 0.1);
         const h = f.headOf(m.id);
         if (h) d.fx.burst(h.setY(h.y - 0.12), m.id === 'djadju' ? 0xffffff : 0x9fdc6a, m.id === 'djadju' ? 16 : 8);
-        void f.playOnce(m.id, 'look_around');
+        // Mom (standing at the counter) holds her nose; the others look round as before
+        const clip = STINK_CLIP[m.id];
+        const who = f.actorOf(m.id);
+        if (clip && who) void addPackClips(who, [clip]).then((n) => void f.playOnce(m.id, n.includes(clip) ? clip : 'look_around'));
+        else void f.playOnce(m.id, 'look_around');
       }
     }
     // the flies loop over the bin and the cheer floats up and fades
@@ -1891,6 +1907,13 @@ export class HomeQuests implements QuestScene {
       const hand = a.model.getObjectByName('socket_hand_R');
       if (hand) { o.scale.setScalar(1.3 * ownScale(hand)); hand.add(o); }
       else { o.position.set(0.18, 0.62, 0.22); a.object.add(o); }
+    } else if (name === 'shoe_stinky') {
+      // the stinky shoe at arm's length (`carry_far`: arms straight out, leaning back, face turned away); it sits
+      // between her two hands every frame (updateShoe), the usual both-arms carry until the clip is in
+      o.position.set(0, 0.6, 0.24);
+      a.object.add(o);
+      a.carry = 'carry';
+      void addPackClips(a, ['carry', 'carry_far']).then((n) => { if (this.carried === o && n.includes('carry_far')) a.carry = 'carry_far'; });
     } else {
       // in both arms in front of her
       o.position.set(0, 0.6, 0.24);

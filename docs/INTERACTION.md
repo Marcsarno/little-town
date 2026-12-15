@@ -53,8 +53,9 @@ moved the first one up, so the button under her thumb changed place.
   one- or two-word verb, a slow pulse. `Hud.secondAction` is always null: there is never a second button.
 - **Who wins** (`ActionPicker.pick`): every frame the scene offers candidates
   `{ key, id, tier, depth, keep?, look, press }`.
-  - Tiers: -1 the tutorial's "Pet Baxter", 0 a quest step's thing, 1 Gumdrop found, 1.5 "Talk" to a giver
-    with the "!", 2 everything else (chores, views, family, Good night, the doors).
+  - Tiers: -1 the tutorial's "Pet Baxter", 0 a quest step's thing, 1 Gumdrop found, 2 everything else
+    (chores, views, family, Good night, the doors, and "Talk" to a giver with the "!": not a step's thing yet,
+    so the nearest wins and Babcia's "!" two metres off does not take Dad's High five).
   - Among things in range (`depth <= 1`), the lowest tier wins, then the smallest depth.
   - Rule (a): a quest thing in range beats fetch, a chore, a hello.
 - **The label never switches under her finger** (rule b): the button keeps its current thing until she walks

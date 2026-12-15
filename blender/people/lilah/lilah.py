@@ -71,11 +71,22 @@ def torus(c, n, R, r, flat=1.0):
 
 # ---------------------------------------------------------------------------------- head
 
+# Pass 2 (level profile). Measured against the sheet's side view the first head leaned back about 7 degrees:
+# the forehead and fringe sat 0.5 to 1.5 cm behind the sheet, the chin 0.5 to 0.8 cm in front of it, and
+# the underside of the jaw ran flat to the back of the head where the sheet's jaw line climbs to the ear.
+BROW_PAD = ((0.0, -0.085, 0.632), (0.122, 0.094, 0.055))      # fills the forehead up to the sheet's line
+CHIN_TUCK = ((0.0, -0.183, 0.470), (0.0, -0.653, -0.757))     # the chin's front (the smooth cut lands on the sheet's points (-0.177, 0.470) and (-0.148, 0.445))
+JAW_LINE = ((0.0, -0.137, 0.431), (0.0, 0.2425, -0.970))      # under the jaw: rises 14 degrees towards the ear
+
+
 def skull():
     cranium = ellipsoid((0, -0.020, 0.610), (0.150, 0.156, 0.137))
     jaw = ellipsoid((0, -0.048, 0.523), (0.136, 0.124, 0.083), power=2.5)
     cheeks = ellipsoid((0, -0.100, 0.502), (0.132, 0.084, 0.061), power=2.5)
-    return union(cranium, jaw, cheeks, k=0.05)
+    f = union(cranium, jaw, cheeks, k=0.05)
+    f = union(f, ellipsoid(*BROW_PAD), k=0.022)
+    f = both(f, halfspace(*CHIN_TUCK), k=0.016)
+    return both(f, halfspace(*JAW_LINE), k=0.020)
 
 
 NOSE = (0.0, -0.186, 0.531)
@@ -99,7 +110,9 @@ def neck():
 
 
 def dome():
-    return ellipsoid((0, -0.012, 0.602), (0.161, 0.160, 0.156))
+    # pass 2: a second, narrower ball 8 mm further forward carries the fringe out to the sheet's profile
+    # (the first dome's front stood 1.5 cm behind it at the top of the forehead); the outline from the front is the first ball's
+    return union(ellipsoid((0, -0.012, 0.602), (0.161, 0.160, 0.156)), ellipsoid((0, -0.020, 0.604), (0.150, 0.160, 0.152)), k=0.010)
 
 
 _DOME = dome()
@@ -150,23 +163,23 @@ def groove(f, pts, r=0.006, lift=0.003, k=0.006, fade=2, up=None):
 # The fringe: two layers swept from the part on her left, across the forehead, to her right
 # temple. (azimuth, elevation, half width, half thickness, proud of the dome)
 SWOOP1 = [(46, 58, 0.020, 0.016, 0.004),
-          (20, 54, 0.026, 0.018, 0.010),
-          (-2, 49, 0.027, 0.019, 0.014),
-          (-29, 37, 0.029, 0.020, 0.018),
+          (20, 54, 0.026, 0.018, 0.013),
+          (-2, 49, 0.027, 0.019, 0.018),
+          (-29, 37, 0.029, 0.020, 0.020),
           (-52, 24, 0.031, 0.021, 0.020),
           (-74, 15, 0.026, 0.019, 0.018),
           (-90, 9, 0.015, 0.014, 0.011),
           (-99, 5, 0.006, 0.008, 0.005)]
 SWOOP2 = [(36, 44, 0.014, 0.013, 0.004),
-          (5, 31, 0.022, 0.016, 0.012),
-          (-16, 24, 0.026, 0.016, 0.013),
+          (5, 31, 0.022, 0.016, 0.015),
+          (-16, 24, 0.026, 0.016, 0.015),
           (-33, 14, 0.027, 0.016, 0.014),
           (-49, 5, 0.024, 0.016, 0.014),
           (-66, 2, 0.018, 0.014, 0.011),
           (-82, 2, 0.008, 0.009, 0.006)]
-LEFT = [(38, 52, 0.022, 0.014, 0.004),
-        (49, 34, 0.030, 0.015, 0.008),
-        (61, 14, 0.029, 0.015, 0.008),
+LEFT = [(38, 52, 0.022, 0.014, 0.008),          # pass 2: fuller, so the bare side of her forehead does not fall away in profile
+        (49, 34, 0.030, 0.015, 0.014),
+        (61, 14, 0.029, 0.015, 0.012),
         (73, -6, 0.020, 0.012, 0.006),
         (80, -18, 0.011, 0.009, 0.003)]
 TIE_AZ, TIE_EL = 128.0, 55.0          # where the ponytail leaves the head: high, behind her left ear

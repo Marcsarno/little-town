@@ -58,14 +58,20 @@ class Rafa(B.Person):
         forehead = ellipsoid((0, -0.052, 1.536), (0.112, 0.108, 0.086))
         face = ellipsoid((0, -0.038, 1.424), (0.128, 0.140, 0.096), power=2.2)
         cheeks = mirror_x(ellipsoid((0.072, -0.112, 1.414), (0.060, 0.060, 0.050)))
-        jaw = ellipsoid((0, -0.066, 1.372), (0.104, 0.110, 0.054), power=2.7)
-        chin = ellipsoid((0, -0.128, 1.360), (0.052, 0.042, 0.035))
+        # pass 2 (level profile): the jaw and chin stood about 1.5 cm in front of the brow and the underside of the
+        # jaw ran flat to the neck. Jaw back 1.6 cm, chin back 1.2 cm, a pad fills the brow ridge, and the jaw line
+        # climbs towards the ear. The outline from the front is unchanged.
+        jaw = ellipsoid((0, -0.066, 1.372), (0.104, 0.094, 0.054), power=2.7)
+        chin = ellipsoid((0, -0.116, 1.360), (0.052, 0.042, 0.035))
         band = ellipsoid((0, -0.060, 1.502), (0.113, 0.094, 0.076), power=2.6)
+        brow = ellipsoid((0, -0.072, 1.546), (0.096, 0.096, 0.046))
         f = union(cranium, forehead, face, k=0.04)
         f = union(f, band, k=0.03)
+        f = union(f, brow, k=0.02)
         f = union(f, cheeks, k=0.03)
         f = union(f, jaw, k=0.022)
-        return union(f, chin, k=0.022)
+        f = union(f, chin, k=0.022)
+        return both(f, halfspace((0, -0.125, 1.314), (0, 0.208, -0.978)), k=0.022)
 
     def nose(self):
         ball = ellipsoid((0, -0.168, 1.432), (0.033, 0.030, 0.029))

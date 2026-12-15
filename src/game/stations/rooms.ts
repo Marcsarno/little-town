@@ -5,8 +5,8 @@ import { audio } from '../../core/audio';
 import { save } from '../../core/save';
 import { seeded, shuffle } from '../../core/rng';
 import { ball, box, cone, cyl, group, mat, setWorldPos, setWorldQuat, worldPos } from './kit';
-import { at, boing, gripInHand, handPoint, hop, letGo, mouthPoint, popIn, popOut, tilt, type Hold } from './moves';
-import { addPackClips, packInfo } from '../clip-pack';
+import { at, boing, gripInHand, handPoint, hop, letGo, mouthPoint, popIn, popOut, sinkStand, STOOL, stepUp, stoolToSink, tilt, type Hold } from './moves';
+import { addPackClips, packEvent, packInfo } from '../clip-pack';
 import type { Activity, ActivityCtx, Step, TouchApi } from './types';
 import { blob, pawPrint, WipeLayer } from './wipe';
 
@@ -452,11 +452,18 @@ const toyPh = (i: number) => {
 
 // ------------------------------------------------------------------ teeth
 export const teeth: Activity = {
-  id: 'teeth', side: 120, pitch: 22, fov: 60, girlInFrame: false, label: 'Brush teeth', icon: '🪥', room: 'bathroom', view: 1.25,
-  // the sink things and her face (she is the show)
-  // the brush lies by the cup: her tool, not in its way
-  props: (c) => [c.part('brush')],
-  frame: (c) => [c.part('brush'), c.part('cup'), c.local(-0.16, 1.28, 0), c.local(0.16, 1.28, 0), c.local(0, 1.28, 0.16), c.local(0, 1.28, -0.12), c.local(0, 0.7, 0.2)],
+  id: 'teeth', side: -150, pitch: 22, fov: 60, girlInFrame: false, label: 'Brush teeth', icon: '🪥', room: 'bathroom', view: 1.25,
+  // seen from her front right (side -150): the brush in her right hand at her mouth faces the camera (from the
+  // left her head hid it). The sink things and her face (she is the show); she stands on the step stool (STOOL: the clips are made
+  // for that), so her head is STOOL.up higher and STOOL.toward nearer the sink than the station's spot
+  // the brush lies by the cup: her tool, not in its way; the foam on her mouth sits on the brush's bristles
+  props: (c) => [c.part('brush'), c.part('foam')],
+  frame: (c) => {
+    const z = STOOL.toward, y = STOOL.up;
+    return [c.part('brush'), c.part('cup'), c.local(-0.16, 1.28 + y, z), c.local(0.16, 1.28 + y, z), c.local(0, 1.28 + y, z + 0.16), c.local(0, 1.28 + y, z - 0.12), c.local(0, 0.7 + y, z + 0.2)];
+  },
+  stand: sinkStand,
+  prepare: (c) => stoolToSink(c),
   parts: () => [
     { name: 'brush', at: [0.22, 0.86, 0.55], rotY: 1.2, make: () => group('brush', box(0.015, 0.012, 0.16, 0x4dd0e1), box(0.018, 0.02, 0.035, 0xffffff).translateZ(0.07).translateY(0.01)) },
     { name: 'cup', at: [-0.2, 0.86, 0.6], make: () => group('cup', cyl(0.035, 0.03, 0.09, 0xff80ab)) },
@@ -467,16 +474,23 @@ export const teeth: Activity = {
     const brush = c.part('brush'), cup = c.part('cup'), foam = c.part('foam'), tap = c.part('tap_water');
     // her mouth from her head bone (not a fixed height: the old 0.93 was at her eyes)
     const mouth = () => mouthPoint(c);
+    // the foam sits on her lips, its middle a little toward the camera from the mouth point (else, small at the
+    // start, it is inside her face while her head tips side to side)
+    const foamAt = () => mouth().addScaledVector(c.toCamera(), 0.07);
     const brushHome = worldPos(brush), cupHome = worldPos(cup);
     const bq0 = brush.getWorldQuaternion(new THREE.Quaternion());
     // the brushing clip when the pack has it (another builder is making `brush_teeth`); 'wave' as today until then
-    let clip = 'wave';
-    const ready = addPackClips(c.player.actor, ['brush_teeth']).then((n) => { if (n.includes('brush_teeth')) clip = 'brush_teeth'; }).catch(() => {});
+    let clip = 'wave', done = false;
+    const ready = addPackClips(c.player.actor, ['brush_teeth', 'brush_teeth_done']).then((n) => {
+      if (n.includes('brush_teeth')) clip = 'brush_teeth';
+      done = n.includes('brush_teeth_done');
+    }).catch(() => {});
     let held = false;
     let r0 = new THREE.Euler();
     return [
       {
         gesture: { kind: 'tap' }, target: brush,
+        begin: () => void stepUp(c),
         async react() {
           audio.pop(1.3);
           await ready;
@@ -492,18 +506,22 @@ export const teeth: Activity = {
         },
       },
       {
-        gesture: { kind: 'rub', amount: 650 }, target: brush,
+        // scrub on the foam at her mouth (it grows as she rubs): the brush is in her fist, which the camera
+        // cannot see past from any side
+        gesture: { kind: 'rub', amount: 650 }, target: foam,
         begin() {
           c.player.actor.play(clip);
           c.scene.attach(foam);
-          foam.position.copy(mouth());
+          foam.position.copy(foamAt());
           foam.visible = true;
           foam.scale.setScalar(0.01);
+          // the foam stays on her mouth while she moves (the smile at the mirror) until she rinses
+          c.every(() => { if (foam.visible) foam.position.copy(foamAt()); });
         },
         progress(k) {
           // with the clip her hand does the scrubbing; without it the brush wiggles in her hand
           if (held && clip !== 'brush_teeth') brush.rotation.set(r0.x + Math.sin(k * 60) * 0.25, r0.y, r0.z);
-          foam.position.copy(mouth());
+          foam.position.copy(foamAt());
           foam.scale.setScalar(Math.max(0.01, Math.min(1.4, k * 1.6)));
           if (Math.random() < 0.25) audio.scrub();
           if (Math.random() < 0.08) c.fx.burst(mouth(), 0xffffff, 2);
@@ -512,6 +530,12 @@ export const teeth: Activity = {
           if (held) brush.rotation.copy(r0);
           audio.sparkle(0.06);
           c.fx.burst(mouth(), 0xffffff, 10);
+          if (clip === 'brush_teeth' && done && held) {
+            // brush out, held up, a big smile at the mirror (event `smile`), then the brush goes back
+            const smile = packEvent('brush_teeth_done', 'smile') ?? 0.5;
+            void c.wait(smile).then(() => { audio.sparkle(0.1); c.fx.burst(mouth(), 0xfff8c4, 8); });
+            await c.player.actor.playOnce('brush_teeth_done');
+          }
           letGo(c, brush);
           held = false;
           const bq = brush.getWorldQuaternion(new THREE.Quaternion());

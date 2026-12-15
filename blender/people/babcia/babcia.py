@@ -41,15 +41,21 @@ def radial_up(p):
 
 # ---------------------------------------------------------------------------------- head
 
+BROW_PAD = ((0.0, -0.060, 1.358), (0.085, 0.082, 0.040))
+
+
 def skull():
     cranium = ellipsoid((0, 0.020, 1.335), (0.124, 0.146, 0.130))
     face = ellipsoid((0, -0.015, 1.248), (0.113, 0.122, 0.108), power=2.1)
     brow = ellipsoid((0, -0.036, 1.362), (0.104, 0.094, 0.074))
     cheeks = mirror_x(ellipsoid((0.066, -0.080, 1.240), (0.052, 0.060, 0.052)))
-    muzzle = ellipsoid((0, -0.105, 1.221), (0.062, 0.050, 0.042))
-    chin = ellipsoid((0, -0.100, 1.180), (0.040, 0.046, 0.034))
+    # level-profile pass: the mouth and chin stood 1.8 cm in front of the brow (the face leaned back a touch).
+    # Muzzle and chin back 5 mm, and a low pad under the brows (BROW_PAD) brings them 7 mm forward.
+    muzzle = ellipsoid((0, -0.100, 1.221), (0.062, 0.050, 0.042))
+    chin = ellipsoid((0, -0.095, 1.180), (0.040, 0.046, 0.034))
     jowl = ellipsoid((0, -0.045, 1.172), (0.070, 0.084, 0.036))
     f = union(union(cranium, brow, k=0.03), face, k=0.05)
+    f = union(f, ellipsoid(*BROW_PAD), k=0.015)
     f = union(f, cheeks, k=0.035)
     f = union(f, muzzle, chin, k=0.03)
     return union(f, jowl, k=0.035)

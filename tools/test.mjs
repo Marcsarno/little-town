@@ -385,10 +385,17 @@ async function fingerRun(page, id, size) {
   const spot = await page.evaluate((id) => { const s = __lt.stations().find((x) => x.id === id); return s.pos; }, id);
   await page.evaluate(([x, z]) => __lt.teleport(x, z), spot);
   await play(page, 0.3);
-  // the station's own button, tapped for real: the only button there, or bottom right of two when
-  // another action shares the spot (Gumdrop in the toy box, bedtime by the bed)
-  const here = await st(page);
-  const sel = here.action === 'station' ? '.action:not(.station2)' : here.action2 === 'station' ? '.station2' : null;
+  // the station's own button, tapped for real. There is only ever one button (docs/INTERACTION.md):
+  // when Gumdrop hides at the spot (the toy box) her Found comes first; it is tapped for real too, and
+  // then the one button must turn into the station's
+  let here = await st(page);
+  if (here.action === 'found') {
+    const fb = await elBox(page, '.action');
+    if (fb) { const pf = client(fb.x + fb.w / 2, fb.y + fb.h / 2); await m.click(pf.x, pf.y); }
+    await play(page, 2.5);
+    here = await st(page);
+  }
+  const sel = here.action === 'station' && !here.action2 ? '.action' : null;
   if (!sel) return { problems: [`${size} ${id}: no station button at its spot (buttons ${here.action}, ${here.action2})`], steps: 0, gestures: 0, stars: 0, ended: false };
   const btn = await elBox(page, sel);
   const rb = await assertReachable(page, [btn], `${size} ${id}: station button`, { button: true, el: sel, min: 56, throws: false });
@@ -884,10 +891,20 @@ if (only.includes('n')) {
     return false;
   }, n);
   const open = async (day) => {
-    // the family's own day, outside any quest that calls the grandparents: a new save starts with the shoe quest
-    // (Babcia's), so it is marked done first (a saved game, reloaded), and the next quest (cookies, Dad's) calls no one
+    // the family's own day, outside any quest: a new save starts with the shoe quest (Babcia's), so it is marked
+    // done first (a saved game, reloaded). With ONE button (docs/INTERACTION.md) a giver's "!" puts "Talk" on the
+    // button by that person (the next quest, cookies, is Dad's), so every built quest is marked done and today's
+    // replay is used up too: no "!" anywhere, the hello and its button are the family's own
     const g = await fresh(`day=${day}`, PHONE);
-    await g.page.evaluate(() => __lt.setQuests({ done: ['shoe'], keepsakes: ['keep_shoe'], times: { shoe: 1 } }));
+    await g.page.evaluate((day) => {
+      __lt.setQuests({ done: ['shoe'], keepsakes: ['keep_shoe'], times: { shoe: 1 } });
+      for (let i = 0; i < 40; i++) {
+        const q = __lt.quests();
+        if (!q.offered || q.offered.replay) break;
+        __lt.setQuests({ done: [...q.done, q.offered.id] });
+      }
+      __lt.setQuests({ replayDay: day });
+    }, day);
     await g.page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
     await g.page.waitForFunction(() => window.__lt, null, { timeout: 120000 });
     await g.page.evaluate(() => window.__lt.ready);
