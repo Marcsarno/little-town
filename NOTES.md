@@ -450,3 +450,48 @@ starts by itself) and the pin box 1 px tolerance; `quests.mjs` shoe 4; `load.mjs
 The full run is too long for one background job (killed at about 50 min): run it in two halves.
 
 Music: the father will make it himself (Suno). Nothing to build until he sends tracks (`docs/AUDIO_PLAN.md`).
+
+## State on Dec 16, 2026 (afternoon): the "first three minutes" build goes online (`50cda56`)
+
+**What changed since the build the father called "kind of terrible" (`814fd15`):**
+- One guide only. Baxter's paw prints show only after she taps Baxter and picks "Show me"; everything else that
+  sparkles dims to 15% while he leads; the dotted sparkle line to the elf is gone (his hiding spot shimmers after
+  25 s instead); the mop's mud prints show only during the mop step. One off-screen badge (Baxter's face), never two.
+- The big action button names and does every step. Bath, teeth, wash hands, make the bed and feed Baxter are
+  3-step close-ups ("Bubbles!" / "Scrub Baxter!" (hold) / "Rinse him!", "Grab the brush!" / "Brush brush!" (hold) /
+  "Rinse!", and so on) with a ring and a ghost hand on the thing itself from the first frame, a number per step,
+  three stars and confetti. Button is 200 x 92 px, labels 21 to 29 px.
+- Arms out of faces: `src/game/clip-pack.ts` has a self-collision guard (arms are pushed out of the head and
+  body when a clip is fitted, and during cross-fades in `actor.ts`); sleeve skin weights fixed on the children
+  and Babcia; `tools/tests/noclip.mjs` measures every frame. Arianna, Arianna in her gi, Mom and Dad: 210 of 256
+  clip pairs were over 5 mm before (worst 174 mm), 8 of 256 after (worst 29 mm, none in the face). Others: 307 of
+  320 before, 93 of 320 after; Lilah is not guarded yet (64 of 64).
+- Dad's armchair is turned 130 degrees so he faces the camera; he steps out of it by a via point
+  (`family-data.ts`). Lilah sits on the front edge of the beanbag.
+- Also in this build, built earlier and never online before: hints on every home task, "Play again", "Start over"
+  on the title, tap-Baxter help card, town auto-drive, the dojo combo pad game, hints in tennis / school / shoe
+  store / squishy shop.
+
+**Director's review of the final build (clean copy of `50cda56`):** play reel of the first 161 s, 322 frames at
+0.5 s, 27 sheets, every sheet looked at, 0 console errors. Suites: home 116/116, quests 680/680, town 123/123,
+school 99/99, squishy shop 43/43, tennis 52/52, dojo 73/73, sound 43/43. Failing, all understood:
+`flow.mjs` 65/71 (the (f) recess steps are stale: the toy now starts by itself); `load.mjs` 45/51 (section j
+teleports to the garage door while the opening Baxter lesson is still running, so no "Drive out" button; the
+flow suite does the same door after the lesson and passes); `spin.mjs` 2 + 2 hits (tennis_serve forearm,
+wash_hands_done upper arm: small arm snaps from the guard); `clips.mjs` 18/19 (expects the 78-clip pack; the
+pack has 54 until the new-moves work is resumed).
+
+**Known weak, not fixed (honest list):** the bath arm moves and the food pour are stand-ins (`stir`,
+`wash_hands`), no real scrub / pour / handheld-shower clips; in the teeth close-up one camera frame passes through
+the wall on the way in, and the "done" smile turns her head away; the food bag is set down on top of Baxter;
+Babcia is off screen during the give and the quest end card; Gumdrop is mostly hidden behind Djadju's head in the
+chair; Djadju's shins go through the chair front (`DJADJU_CHAIR` to about (1.48, -2.15), untested); Mom's hug arms
+cross Arianna's head; `read_sit` is poor; `player.ts` stride constants do not match the walk clips (0.366 walk,
+0.476 run measured); the guard costs 0.35 to 1.9 s per body at load on a desktop, not measured on a phone; debug
+hooks (`Guard.trace`, `guardTune`) are still in `clip-pack.ts`.
+
+**The father's complaint about cost (Dec 16), and the working rule that follows; keep it:** "Everything you do
+seems to be taking a tremendous amount of time, tremendous amount of credits, with not a ton of value at the end
+of it." Promise made: no new work until he has played this build. After that, ONE fix helper at a time, working
+only on what he reports from playing. The ten new quests (design in `docs/QUESTS.md`), the 28 new moves (partial
+files in `blender/people/anim/`, `blender/baxter/`, unreviewed) and the prop touch-ups stay stopped until he asks.

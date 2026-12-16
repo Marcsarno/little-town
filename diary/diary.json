@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-15T21:52:21Z",
+ "updated": "2026-12-16T15:30:02Z",
  "streams": [
   {
    "id": "plan",
@@ -2532,6 +2532,44 @@
      "w": 1800,
      "h": 648,
      "caption": "Town: pin at the top, one tap into a shop"
+    }
+   ]
+  },
+  {
+   "n": 80,
+   "at": "2026-12-16T15:30:02Z",
+   "stream": "engine",
+   "kind": "milestone",
+   "title": "The first three minutes, played frame by frame",
+   "text": [
+    "The father played the last build and called it kind of terrible: two trails to follow, no prompt for how to bath Baxter or pick up the toothbrush, and arms passing through faces. He also asked why the checking had not caught it. The answer was that every review had looked at still pictures of staged moments, never at continuous play. So this round was reviewed differently: a robot played the first three minutes with real taps and a picture was taken every half second, 322 in all, and every one was looked at before the build went online.",
+    "What changed. There is one guide now: Baxter's paw prints, and only after she taps him and picks Show me. The big button names and does every step, and the bath, teeth, hand washing, bed and feeding are three-step close-ups with a ring and a hand on the thing to touch. A guard in the animation fitting pushes arms out of the head and body; for Arianna, Mom and Dad, 210 of 256 moves were over the line before and 8 are now, none of them in the face. Dad's armchair was turned so he faces the camera.",
+    "Still weak: the bath and pouring arm moves are stand-ins, one camera frame passes through a wall on the way into the teeth close-up, Lilah is not guarded yet, and the grandfather's shins go through his chair."
+   ],
+   "images": [
+    {
+     "src": "img/080-the-first-three-minutes-played-f-1.jpg",
+     "w": 1560,
+     "h": 1242,
+     "caption": "Baxter's bath, half a second per frame: Scrub (hold), then Rinse"
+    },
+    {
+     "src": "img/080-the-first-three-minutes-played-f-2.jpg",
+     "w": 1560,
+     "h": 1242,
+     "caption": "Brush teeth: Grab the brush, Brush brush, with the brush at her mouth"
+    },
+    {
+     "src": "img/080-the-first-three-minutes-played-f-3.jpg",
+     "w": 1560,
+     "h": 1242,
+     "caption": "Feed Baxter: she pours with her own hands and he comes to eat"
+    },
+    {
+     "src": "img/080-the-first-three-minutes-played-f-4.jpg",
+     "w": 1800,
+     "h": 1399,
+     "caption": "The cheer before and after the guard: hands off the head"
     }
    ]
   }
