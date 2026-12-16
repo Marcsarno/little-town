@@ -194,3 +194,131 @@ Baxter is the quest compass. There is never a moment with a quest step open and 
    tail down is welcome.
 9. Never nagging: no sound more than once every several seconds, no blocking, she can ignore him and play; he just
    keeps offering.
+
+## The next ten quests, 11 to 20 (director's design, Dec 16, 2026)
+The father, Dec 16: "I want you to think of 10 more additional quests that are fun and interesting. Create them,
+animate them, make them interesting, add some cinematic camera movement to it. Make sure you double check and you
+screenshot the animations to make sure things don't clip or it's weird."
+
+Everything in sections 1 and 2 still holds (one quest at a time, no failing, three to five steps, about five
+minutes, rewards in stars and bubbles plus a keepsake). They come after the first ten, in this order. Each one has
+**one cinematic beat** (marked CAM) and at least one new move.
+
+**The quest camera (shared kit, new):** five shots any quest can ask for by name: `dolly` (glide toward a subject),
+`orbit` (a slow part-circle round a subject), `crane` (rise and tilt up or down), `pullback` (slowly back and up to
+show everyone), and `slowmo` (time slows to about a quarter for under a second on a hit, a flip, a splash). Rules:
+eased in and out, never through a wall, furniture or a person, 1 to 4 seconds, a tap anywhere skips it, the HUD
+hides during it, and it always hands back to the normal play view before she has to do anything. A beat never
+starts while she is steering.
+
+| # | id | giver | stars | bubbles | keepsake |
+|---|---|---|---|---|---|
+| 11 | `bathrun` | Mom | 3 | 6 | `keep_duckie` (a rubber duck wearing a shower cap) |
+| 12 | `pancake` | Djadju | 3 | 6 | `keep_pancake` (a tiny pancake with a smile of syrup) |
+| 13 | `tooth` | Lilah | 3 | 6 | `keep_tooth` (a little tooth box with a star) |
+| 14 | `kite` | Dad | 3 | 6 | `keep_kite` (a mini kite on a stick) |
+| 15 | `ballbot` | Coach Theo | 3 | 7 | `keep_robot` (a tiny ball robot with a dizzy face) |
+| 16 | `bigsquish` | Pippa (squishy shop) | 3 | 8 | `keep_squish` (a mini version of the giant squishy) |
+| 17 | `showtell` | Ms. Nora | 3 | 6 | `keep_ribbon` (a gold star ribbon) |
+| 18 | `stripe` | the jiu-jitsu coach | 4 | 7 | `keep_board` (half of the board she broke) |
+| 19 | `snack` | her own tummy (a rumble bubble over Arianna at night) | 2 | 5 | `keep_spoon` (a tiny golden spoon) |
+| 20 | `photo` | Mom | 4 | 8 | `keep_photo` (the family photo in a frame) |
+
+11. **Baxter's Bath Escape** (`bathrun`). Mom says the word "bath". Baxter's ears go up, he freezes, and he is gone.
+    Steps: "Find Baxter" (three hiding places, each a joke, each given away by something: behind the curtain with
+    his tail out, in the play tent with two eyes glowing, in the laundry basket with underpants on his head) ->
+    "Carry him to the tub" (he goes stiff as a plank in her arms, legs straight out; family members he passes
+    salute him) -> "Scrub scrub!" (the bath station; he gets a bubble beard and a bubble hat) -> CAM `slowmo` +
+    `orbit`: he climbs out and does the big wet-dog shake; everyone in the room throws their arms up, and Dad is
+    left dripping behind his book -> "Dry him off" (towel rub; he comes out as a round puffball).
+    New: Baxter moves `stiff_carried`, `shake_off`, `puff` (scale in code); people moves `shield_face`,
+    `drip_wet`; props `towel`, `undies`, `bubble_beard` (or code), `shower_cap`.
+12. **The Giant Pancake** (`pancake`). Djadju: "When I was a boy, I flipped a pancake to the moon!"
+    Steps: "Mix the batter" (stir) -> "Flip it!" (swipe up three times; each flip goes higher; Djadju counts) ->
+    CAM `crane` + `slowmo`: the third flip, the camera rises with the pancake... and it sticks to the ceiling.
+    Everyone looks up -> "Get it down" (poke it with the broom; it peels off slowly and lands on Djadju's head
+    like a beret; he does not notice) -> "Eat pancakes!" (the family at the table, one big bite each).
+    New: moves `flip_pan`, `look_up`, `eat_sit`, `poke_up`; props `pan`, `pancake`, `pancake_stack`, `syrup`.
+13. **Lilah's Lost Tooth** (`tooth`). Lilah grins with a gap: "My toof fell out! And now it is LOST!"
+    Steps: "Find Lilah's tooth" (it twinkles; three places to look, the first two are jokes: under the sofa
+    cushion there is a coin, a sock and a very old cookie; in Baxter's bowl there is his bone; the tooth is stuck
+    in an apple on the kitchen table) -> "Put it in the tooth box" -> night falls -> "Tiptoe! Lilah is asleep"
+    (sneak to her pillow) -> CAM `dolly` along a moonbeam: Gumdrop glides in wearing paper fairy wings, swaps the
+    box for a shiny coin, and winks at the camera -> morning: Lilah holds the coin up, gap-toothed.
+    New: moves `point`, `yawn`, `hold_up` (holding a small thing up high, proud); props `tooth`, `tooth_box`,
+    `coin`, `fairy_wings`, `apple_bitten`.
+14. **Kite Day** (`kite`). Dad, at the door with a kite: "Windy day! Let's fly!"
+    Steps: "Drive to the park" (Dad rides along) -> "Run!" (she runs holding the string; CAM `crane`: the kite
+    lifts off and the camera rises with it over the park) -> a gust: the kite lands in the big tree -> "Shake the
+    tree" (each shake drops something that is not the kite: a ball, a sock, an acorn that bonks Dad's cap, a very
+    surprised duck; then the kite) -> "Fly it through the clouds" (drag left and right to steer it through five
+    cloud rings; Dad cheers).
+    New: moves `kite_hold` (arms up on a string, leaning back, looking up; loop), `shake_tree` (two hands push,
+    push); props `kite`, `kite_spool`, `acorn`, `cloud_ring`.
+15. **The Ball Robot Goes Bonkers** (`ballbot`). Coach Theo's new ball machine will not stop. Balls everywhere.
+    Coach Theo is hiding behind the bench with a bucket on his head.
+    Steps: "Go to the tennis club" -> "Hit 6 balls back" (they come slowly, one at a time, each swipe sends one
+    back and dents the robot a little; it gets dizzier) -> "Hit the red button!" (one big shot at the glowing
+    button; CAM `slowmo` + `dolly` on the winning ball) -> the robot goes "pfff", sits down, and rolls one last
+    slow ball that bonks the bucket off Coach Theo's head -> "High five, Coach!"
+    New: move `duck_cover` (crouch, hands over head; loop); props `ball_machine` (with a face panel: normal,
+    dizzy, asleep), `bucket`.
+16. **The Giant Squishy** (`bigsquish`). Pippa ordered a "large" squishy. It is the size of a car and stuck in the
+    shop door.
+    Steps: "Drive to the squishy shop" -> "Push! 1, 2, 3!" (tap on the count with Pippa; it squeezes thinner and
+    thinner) -> CAM `slowmo`: pop! It shoots out and bounces away down the street -> "Follow that squishy!" (it
+    bounces ahead through town; the car follows by auto-drive or she drives; CAM a low chase view on the long
+    bounce) -> it lands in the park pond and soaks up the water -> "Squeeze it!" (tap: it squirts a rainbow arc
+    over Harper and the ducks, who love it) -> it rides home on the car roof to Pippa.
+    New: moves `push` (lean and push with both hands; loop), `squeeze_hug` (big two-arm squeeze); prop
+    `giant_squishy` (squash and stretch in code).
+17. **Show and Tell** (`showtell`). Ms. Nora: "Tomorrow is show and tell! Bring something special."
+    Steps: "Pick what to show" (at home, three choices: Baxter, her squishy collection, her tennis racket and gi
+    belt) -> "Drive to school" -> CAM `dolly` from the back of the class to her at the front: her knees wobble ->
+    "Take a big breath" (hold the button, a balloon meter fills, let go) -> "Tell the class" (three picture cards
+    to tap in order; each is a short reading line about what she brought) -> the class claps. If she brought
+    Baxter he has eaten Ms. Nora's sandwich; if squishies, the whole class squeezes one; if the racket and belt,
+    a classmate asks for a high five.
+    New: moves `nervous` (knees wobble, hands twist; loop), `deep_breath`, `present_show` (holds a thing out to
+    the side, proud; loop); props `sandwich`, `sandwich_bitten`.
+18. **The Stripe** (`stripe`). The jiu-jitsu coach: "Today you can earn a stripe."
+    Steps: "Go to jiu-jitsu" -> "Show three combos" (three combos of the pad game, her best ones) -> "Break the
+    board!" (the coach holds a board; a ring closes on it, she taps when it glows; any tap works, a good one gets
+    extra sparkles; CAM `slowmo` + low `orbit` on her front kick going through the board) -> "Bow" -> the coach
+    wraps a stripe on her belt; the class cheers; she carries half the board home.
+    New: move `hold_board` (the coach, braced, arms out; loop); props `board`, `board_half_l`, `board_half_r`,
+    `belt_stripe`. Uses `kick_front` exactly as it is.
+19. **Midnight Snack Mission** (`snack`). Night. Her tummy rumbles so loudly that the bed shakes.
+    Steps: "Tiptoe to the kitchen" (sneak; Djadju snores in his chair: the floor creaks, so she moves while the
+    "Zzz" is loud and freezes when it stops; nothing bad happens if she does not, he just mumbles "pierogi") ->
+    "Open the freezer" -> Dad is already there behind the door with a spoon: "Shh!" -> then Mom tiptoes in, then
+    Babcia, then Djadju: everyone had the same idea, everyone says "Shh!" -> CAM `pullback`: the whole family on
+    the kitchen floor in the freezer light, sharing one tub -> "Share the ice cream" (a spoon for each, tap who
+    is next; Baxter gets the lid).
+    New: moves `shush` (finger to lips), `eat_spoon_sit` (sitting on the floor, spoon to mouth; loop),
+    `sit_floor` (cross-legged; loop), `freeze_step` (caught mid-step, one foot up; hold); props `ice_cream_tub`,
+    `spoon`, `tub_lid`.
+20. **The Family Photo** (`photo`). Mom has a camera on a tripod: "One nice photo. Just ONE."
+    Steps: "Gather everyone" (each one is busy: Djadju asleep, Lilah hiding in the tent, Dad reading, Babcia
+    cooking, Baxter chasing his tail; a tap each and they come) -> "Sit on the sofa" (CAM `dolly` to the tripod
+    view) -> "Say cheese!" (the shutter button glows when everyone is ready; the first three photos go wrong in
+    funny ways and are shown as little prints: Baxter jumps in front, Lilah sneezes, Gumdrop photobombs upside
+    down) -> the fourth is perfect: flash, CAM hold -> the real picture of that moment (rendered from the game)
+    hangs in a frame on the living-room wall and is the keepsake.
+    New: moves `pose_photo` (arm round the next person or a peace sign; hold), `sneeze`, `chase_tail` (Baxter),
+    `jump_in` (Baxter leaps toward the camera); props `camera_tripod`, `photo_frame`, `photo_print`.
+
+**Keepsakes 11 to 20** go on a second cubby shelf beside the first (same model, placed in code).
+
+**New moves, all in the shared pack** (`anim_people`), each checked in pictures on Arianna, Dad, Mom, Lilah and
+Djadju for hands or arms through the body or face, feet sliding or floating, and heads snapping:
+`shield_face`, `drip_wet`, `flip_pan`, `look_up`, `eat_sit`, `poke_up`, `point`, `yawn`, `hold_up`, `kite_hold`,
+`shake_tree`, `duck_cover`, `push`, `squeeze_hug`, `nervous`, `deep_breath`, `present_show`, `hold_board`, `shush`,
+`eat_spoon_sit`, `sit_floor`, `freeze_step`, `pose_photo`, `sneeze`. Baxter: `stiff_carried`, `shake_off`,
+`chase_tail`, `jump_in`.
+
+**New props** (`quest_props_2.glb` + `.json`, same contract as section 4, a second file so the first stays small):
+the props named above plus the ten keepsakes.
+
+**Build order:** props and moves first (two builders, in parallel); then quests 11, 12, 13, 19, 20 (home) with the
+quest camera kit; then 14, 15, 16, 17, 18 (town and places).
