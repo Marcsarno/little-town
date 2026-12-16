@@ -19,7 +19,7 @@ import type { Actor } from './actor';
 import { makeFamily } from './cast';
 import { addPackClips, loadClipPack, packEvent, packFit } from './clip-pack';
 import type { World } from './collision';
-import { ACTIONS, CLOSEUP_AWAY, CLOSEUP_LINE, DAD_BACK, DAD_BEND, DAD_STEP_TO, FAMILY_HEIGHT, FAMILY_IDS, FAMILY_NAME, GREET_COOLDOWN, LINES, NOTICE, REACH, SPOTS, visitDay, type FamilyId, type Spot } from './family-data';
+import { ACTIONS, CLOSEUP_AWAY, CLOSEUP_LINE, DAD_BACK, DAD_BEND, DAD_STEP_TO, DAD_STEP_VIA, FAMILY_HEIGHT, FAMILY_IDS, FAMILY_NAME, GREET_COOLDOWN, LINES, NOTICE, REACH, SEAT_UNDER, SPOTS, visitDay, type FamilyId, type Spot } from './family-data';
 import { roomAt, type HouseData } from './house-data';
 import type { Player } from './player';
 
@@ -557,6 +557,8 @@ export class Family {
   /** The seat height a clip is made for on this person (m above the floor of the sitting surface). */
   private seatOf(m: Member, clip: string) {
     const a = m.actor!;
+    const under = SEAT_UNDER[m.id];
+    if (under !== undefined && (clip === 'sit' || clip === 'read_sit' || clip === 'hand_up')) return under;   // measured (family-data.ts)
     if (clip === 'sit') return a.sidecar.seat_height ?? 0.2 * (a.sidecar.height ?? 1);
     return packFit(a, clip)?.seat ?? 0.2;
   }
@@ -935,7 +937,7 @@ export class Family {
         if (Math.hypot(hp.x - route[leg].x, hp.z - route[leg].z) > 0.06) { void her.moveTo(route[leg].x, route[leg].z, this.d.player.walkSpeed * 1.25, w); return false; }
       }
       return true;
-    }, 3);
+    }, 5);   // (5 s: Dad's step-off is north of his chair, so she may have to come round it)
     her.stop();
     // both stand facing each other square on
     for (let t = 0; t < 0.22; t += this.dt) {
@@ -997,8 +999,11 @@ export class Family {
     for (const p of m.props) p.visible = false;
     a.rest = 'idle';
     a.play('idle', 1, 0.15);
-    void a.moveTo(out.x, out.z, 1.6, null);
-    yield* this.until(() => !a.moving, 2.5);
+    // over the front of the seat, round the chair's right front corner, out onto the open floor (family-data.ts)
+    for (const q of [...DAD_STEP_VIA, out]) {
+      void a.moveTo(q.x, q.z, 1.6, null);
+      yield* this.until(() => !a.moving, 2.5);
+    }
     a.stop();
     const at = new THREE.Vector3(out.x, 0, out.z);
     yield* this.meet(m, at, this.hf ? this.hf.gap + DAD_BACK + this.gapTweak : this.gap(m, 'high_five', 0.6), this.hf?.shift ?? 0, true);
@@ -1025,6 +1030,13 @@ export class Family {
       }
       yield;
     }
+    // she is free at once; he walks back the way he came (round the chair's corner, not through it), then sits down again
+    this.d.player.scripted = false;
+    for (const q of [...DAD_STEP_VIA].reverse()) {
+      void a.moveTo(q.x, q.z, 1.6, null);
+      yield* this.until(() => !a.moving, 2.5);
+    }
+    a.stop();
   }
 
   private *playGame(m: Member): Seq {

@@ -144,6 +144,13 @@ if (run('scenes')) {
   }, [id, maxS]);
   await driveTo('park');
   await tickGame(page, 2);
+  // she arrives in the car: one big "Get out" button, then she walks (the real tap, as tools/tests/flow.mjs getOut() does)
+  const getOutBox = await page.evaluate(() => __town.boxes().action);
+  if (getOutBox) {
+    const colG = await page.evaluate(() => __lt.layout().column);
+    await page.mouse.click(colG.x + getOutBox.x + getOutBox.w / 2, colG.y + getOutBox.y + getOutBox.h / 2);
+    await tickGame(page, 2.5);
+  }
   const okPark = await waitScene(page, 'park');
   s = await ms(page);
   check('on foot in the park: scene park (the town tune thinned out, 96 bpm, bird ambience)', okPark && s.tune === 'park' && s.bpm === 96, await sceneNow(page) + ' mode ' + (await page.evaluate(() => __lt.state().mode)));

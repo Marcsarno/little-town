@@ -77,8 +77,24 @@ export const SPOTS = {
   babcia: { x: -0.5, z: -4.4, yaw: -1.15 },
 };
 
-/** Where Dad steps to when he stands up for the high five: open floor in front of his chair, clear of the sofa. */
-export const DAD_STEP_TO = { x: 1.15, z: -1.0 };
+/**
+ * How Dad gets out of his chair for the high five. The chair faces north-north-west, so its front is the narrow strip
+ * between it and the north furniture (it used to be (1.15, -1.0): BEHIND the chair, so he walked through it). He
+ * steps out over the front of the seat (the first point), follows that strip round the chair's right front corner
+ * (the second), and stands on the open floor east of the chair (DAD_STEP_TO), where she can reach him from the south
+ * and stand beside him. After the slap he walks the same way back. All points are clear of the chair, the sofa and the
+ * north furniture for a body of radius 0.25.
+ */
+export const DAD_STEP_VIA = [{ x: 1.2, z: -3.1 }, { x: 1.95, z: -3.2 }];
+export const DAD_STEP_TO = { x: 2.6, z: -2.3 };
+
+/**
+ * The height (m above the soles) of the underside of a seated person's bottom and thighs in the seated clips, measured
+ * on the model itself (lowest skinned vertex under the hips, soles at 0). The clip pack's own `seat` (leg length x
+ * Arianna's) is 0.52 for Dad's new, taller body, which sank him 7 cm into the cushion with his feet through the
+ * floor; this is where his body really sits. `SPOTS.dad.seat` is then the height of the top of the cushion's plush.
+ */
+export const SEAT_UNDER: Partial<Record<FamilyId, number>> = { dad: 0.381 };
 
 /** How far down to her hand Dad bends for the high five: 1 = hands at one height (a deep bow), less looks softer. */
 export const DAD_BEND = 0.65;

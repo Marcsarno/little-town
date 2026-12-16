@@ -23,7 +23,7 @@ sh.dispose();                                             // on the scene's exit
 ```
 
 - 'normal' is soft white-gold (things to do); 'gold' is warmer (the quest's things).
-- `size` scales the spread: 1 is about 0.22 m round the point; use 0.6 for a small pickup.
+- `size` scales the spread: 1 is about 0.3 m round the point; use 0.6 for a small pickup.
 - Whether a thing is "done today" is the caller's rule. At home (`HomeScene.updateShimmer`):
   - `st:<id>`: each station not done today, at its focus point. Gold when a quest step wants it. Never on the
     one that is running.
@@ -32,7 +32,7 @@ sh.dispose();                                             // on the scene's exit
     target (a station, the bin, a person), and every find not found yet.
 - The old star markers over stations are off at home (`StationSystem.markers = false`). Other scenes that use
   the station system keep them.
-- Cost (docs/PERF.md): ONE `THREE.Points` draw call for everything, 7 sparkles × 48 slots, additive blending,
+- Cost (docs/PERF.md): ONE `THREE.Points` draw call for everything, 7 sparkles × 48 slots (one of the 7 is a slow soft glow on the thing), normal alpha blending in amber and white-gold (it reads on the cream floor too),
   no depth write. The motion is computed in the vertex shader from a per-sparkle seed. Each frame the CPU
   writes only an anchor and a fade per slot. No allocation per frame.
 
@@ -53,8 +53,9 @@ moved the first one up, so the button under her thumb changed place.
   one- or two-word verb, a slow pulse. `Hud.secondAction` is always null: there is never a second button.
 - **Who wins** (`ActionPicker.pick`): every frame the scene offers candidates
   `{ key, id, tier, depth, keep?, look, press }`.
-  - Tiers: -1 the tutorial's "Pet Baxter", 0 a quest step's thing, 1 Gumdrop found, 2 everything else
-    (chores, views, family, Good night, the doors, and "Talk" to a giver with the "!": not a step's thing yet,
+  - Tiers: -1 the tutorial's "Pet Baxter" and Good night right at the bed (within 1.25 m of the bed spot; it ends the day, so the
+    "Make the bed" chore beside it must never hide it; farther out it is an ordinary thing), 0 a quest step's thing, 1 Gumdrop found, 2 everything else
+    (chores, views, family, the doors, and "Talk" to a giver with the "!": not a step's thing yet,
     so the nearest wins and Babcia's "!" two metres off does not take Dad's High five).
   - Among things in range (`depth <= 1`), the lowest tier wins, then the smallest depth.
   - Rule (a): a quest thing in range beats fetch, a chore, a hello.

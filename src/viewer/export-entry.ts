@@ -1,6 +1,5 @@
 // Page for tools/export-character.mjs: builds one character's own clips + the clip pack fitted to its body
 // (the same tracks the game plays) and exports them as one binary glTF. Not part of the game.
-import * as THREE from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { loadModel } from '../core/models';
 import { loadClipPack } from '../game/clip-pack';

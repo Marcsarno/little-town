@@ -45,38 +45,53 @@ const FADE_S = 0.6;
 
 const VERT = /* glsl */ `
   attribute vec3 anchor;
-  attribute vec4 seed;     // x: phase 0..1, y: angle 0..1, z: radius 0..1, w: twinkle speed
-  attribute vec2 look;     // x: fade 0..1, y: kind (0 normal, 1 gold) ; size in seed.z's range via 'spread'
+  attribute vec4 seed;     // x: phase 0..1 (its integer part x PER is the sparkle's index), y: angle 0..1, z: radius 0..1, w: twinkle speed
+  attribute vec2 look;     // x: fade 0..1, y: kind (0 normal, 1 gold)
   attribute float spread;
   uniform float time;
   uniform float px;        // point size scale (pixel ratio x viewport height)
   varying float vA;
   varying float vGold;
+  varying float vHalo;
   void main() {
-    float k = fract(time * (0.18 + seed.w * 0.08) + seed.x);         // 0..1 rise
-    float ang = (seed.y + time * 0.05 * (seed.w - 0.5)) * 6.2832;
-    float r = (0.35 + 0.65 * seed.z) * 0.22 * spread;
-    vec3 p = anchor + vec3(cos(ang) * r, (k - 0.35) * 0.32 * spread, sin(ang) * r);
+    float halo = 1.0 - step(1.0, seed.x * ${PER}.0);                      // sparkle 0 is a slow soft glow sitting on the thing
+    float k = fract(time * (0.2 + seed.w * 0.1) + seed.x);           // 0..1 rise
+    float ang = (seed.y + time * 0.06 * (seed.w - 0.5)) * 6.2832;
+    float r = (0.3 + 0.7 * seed.z) * 0.3 * spread * (1.0 - halo);
+    float gold = look.y;
+    float big = spread * (1.0 + 0.35 * gold);                        // quest things are the bigger gold kind
+    vec3 p = anchor + vec3(cos(ang) * r, halo * 0.08 + (1.0 - halo) * (k - 0.3) * 0.5 * spread, sin(ang) * r);
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
-    float tw = 0.55 + 0.45 * sin(time * (3.0 + seed.w * 4.0) + seed.y * 40.0);
-    vA = look.x * sin(3.14159 * k) * tw;
-    vGold = look.y;
-    gl_PointSize = px * (0.05 + 0.04 * seed.z) * (0.75 + 0.5 * tw) * spread / max(0.1, -mv.z);
+    float tw = 0.5 + 0.5 * sin(time * (3.0 + seed.w * 4.0) + seed.y * 40.0);
+    float life = sin(3.14159 * k);
+    vA = look.x * mix(life * (0.35 + 0.65 * tw), 0.45 + 0.25 * sin(time * 2.2 + seed.y * 9.0), halo);
+    vGold = gold;
+    vHalo = halo;
+    float size = mix(0.15 + 0.08 * seed.z, 0.34, halo) * mix(0.7 + 0.5 * tw, 1.0, halo);
+    gl_PointSize = clamp(px * size * big / max(0.1, -mv.z), 2.0, 90.0);
   }
 `;
 const FRAG = /* glsl */ `
   varying float vA;
   varying float vGold;
+  varying float vHalo;
   void main() {
     vec2 q = gl_PointCoord * 2.0 - 1.0;
-    // a little four-point star: a soft core plus two thin rays
-    float core = exp(-dot(q, q) * 9.0) + 0.35 * exp(-dot(q, q) * 2.5);
-    float rays = exp(-abs(q.x) * 14.0) * exp(-abs(q.y) * 2.2) + exp(-abs(q.y) * 14.0) * exp(-abs(q.x) * 2.2);
-    float a = clamp(core * 1.2 + rays * 0.8, 0.0, 1.0) * vA;
-    if (a < 0.01) discard;
-    vec3 c = mix(vec3(1.0, 0.97, 0.86), vec3(1.0, 0.82, 0.32), vGold);
-    gl_FragColor = vec4(c, a);
+    float d = dot(q, q);
+    // a four-point star: a bright core plus two long thin rays; the halo is only a soft round glow
+    float core = exp(-d * 8.0) + 0.4 * exp(-d * 2.2);
+    float rays = exp(-abs(q.x) * 9.0) * exp(-abs(q.y) * 1.3) + exp(-abs(q.y) * 9.0) * exp(-abs(q.x) * 1.3);
+    float s = clamp(core + rays * 0.9, 0.0, 1.0);
+    float glow = exp(-d * 3.2);
+    float shape = mix(s, glow, vHalo);
+    float a = shape * vA * mix(1.9, 0.8, vHalo);
+    if (a < 0.02) discard;
+    // warm amber at the edge, white-gold in the middle: it reads on the cream floor as well as on the dark rug
+    vec3 edge = mix(vec3(1.0, 0.62, 0.08), vec3(1.0, 0.5, 0.02), vGold);
+    vec3 mid = mix(vec3(1.0, 0.96, 0.74), vec3(1.0, 0.88, 0.4), vGold);
+    vec3 c = mix(edge, mid, mix(smoothstep(0.5, 1.0, shape), 0.0, vHalo));
+    gl_FragColor = vec4(c, clamp(a, 0.0, 1.0));
   }
 `;
 
@@ -114,7 +129,7 @@ export class Shimmer {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
     this.mat = new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, depthTest: true,
-      blending: THREE.AdditiveBlending, uniforms: { time: { value: 0 }, px: { value: 800 } },
+      blending: THREE.NormalBlending, uniforms: { time: { value: 0 }, px: { value: 800 } },
     });
     this.points = new THREE.Points(g, this.mat);
     this.points.name = 'shimmer';

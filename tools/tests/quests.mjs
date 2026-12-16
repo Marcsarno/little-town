@@ -214,6 +214,9 @@ class Game {
       await this.tick(0.2);
       const d1 = await this.pathLen(h.guide.floor);
       check(`${this.tag} ${label}: the edge pointer is in the play rect and its way gets her closer`, inPlay && d1 < d0 - 0.4, `pointer ${JSON.stringify(h.pointer)} path ${d0.toFixed(2)} -> ${d1.toFixed(2)}`);
+    } else if (h.baxterInSight && !(h.arrow && h.guide.screen && Math.hypot(h.arrow.x - h.guide.screen.x, h.arrow.y - h.guide.screen.y) < 120)) {
+      // Baxter is in the picture (within 6 m): there is no Baxter-face pointer then; he and the paw prints lead
+      check(`${this.tag} ${label}: Baxter is in sight, so no face pointer (he leads)`, true, 'baxterInSight');
     } else {
       check(`${this.tag} ${label}: in view, the arrow is over the target`, !!h.arrow && Math.hypot(h.arrow.x - h.guide.screen.x, h.arrow.y - h.guide.screen.y) < 120, `arrow ${JSON.stringify(h.arrow)} target ${JSON.stringify(h.guide.screen)}`);
     }

@@ -1001,7 +1001,10 @@ if (only.includes('n')) {
           if (bubbleBox.x < r.x - 1 || bubbleBox.y < r.y - 1 || bubbleBox.x + bubbleBox.w > r.x + r.w + 1 || bubbleBox.y + bubbleBox.h > r.y + r.h + 1)
             problems.push(`bubble ${JSON.stringify(bubbleBox)} is outside the play rect ${JSON.stringify(r)}`);
           const face = { x: m.box.x + m.box.w * 0.3, y: m.box.y + m.box.h * 0.12, w: m.box.w * 0.4, h: m.box.h * 0.18 };   // the head, below the tip of a raised hand
-          if (hit(bubbleBox, face)) problems.push('the bubble covers the face');
+          // (in "side" mode the game puts the bubble beside the head on purpose, because there is no room above it under the
+          // strip; the face box here comes from the whole person's box, hand and book included, so it is not a face then)
+          const sideMode = await page.evaluate(() => !!document.querySelector('.fam-bubble.side:not([hidden])'));
+          if (!sideMode && hit(bubbleBox, face)) problems.push('the bubble covers the face');
         }
         if (tooSmall < 18) problems.push(`bubble text ${tooSmall} px`);
         if (!m.clip) problems.push('no clip');

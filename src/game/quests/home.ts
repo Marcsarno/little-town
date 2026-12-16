@@ -2380,7 +2380,8 @@ export class HomeQuests implements QuestScene {
       ui.placeSay(on ? s : null);
     }
     // the way pointer: off the screen or round a corner, a big arrow shows which way
-    ui.placePointer(this.guideOn() ? this.pointerFor() : null);
+    // (a Baxter-face pointer is only for when he is NOT in the picture: off screen or more than 6 m away)
+    ui.placePointer(this.guideOn() && !this.baxterInSight() ? this.pointerFor() : null);
     this.placeZzz(busy);
   }
 
@@ -2430,6 +2431,14 @@ export class HomeQuests implements QuestScene {
   }
 
   /** Where the way pointer goes: toward the next corner of the path (a door), at the screen edge if that is off screen. */
+  /** Is Baxter himself in the picture (on screen, in the play rect) and within 6 m of her? Then no pointer to him. */
+  private baxterInSight() {
+    const d = this.d, b = d.baxter.pos, p = d.player.pos;
+    if (Math.hypot(b.x - p.x, b.z - p.z) > 6) return false;
+    const s = this.toScreen(new THREE.Vector3(b.x, 0.4, b.z)), play = d.stage.playRect();
+    return !s.behind && s.x > 0 && s.x < d.stage.width && s.y > play.y && s.y < play.y + play.h;
+  }
+
   private pointerFor(): { x: number; y: number; angle: number } | null {
     const tgt = this.guide?.();
     if (!tgt) return null;
@@ -2499,6 +2508,7 @@ export class HomeQuests implements QuestScene {
       strip: this.ui.stripText,
       stripBox: this.ui.strip.hidden ? null : (() => { const r = this.ui.strip.getBoundingClientRect(), c = d.stage.container.getBoundingClientRect(); return { x: r.left - c.left, y: r.top - c.top, w: r.width, h: r.height }; })(),
       bang: this.ui.bangBox(),
+      baxterInSight: this.baxterInSight(),
       offering: this.offering ? this.offering.def.id : null,
       say: this.ui.say.hidden ? null : { who: this.ui.sayWho, text: this.ui.sayText, quip: this.ui.sayQuip, box: this.ui.sayBox() },
       talking: !!this.talking,

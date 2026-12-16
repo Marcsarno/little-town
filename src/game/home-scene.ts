@@ -44,6 +44,8 @@ import { REACH } from './family-data';
 
 const FIND_RADIUS = 1.3;
 const BED_RADIUS = 1.6;
+/** Within this (m) of the bed spot Good night beats everything else (tier -1); the bed itself keeps her about 1.1 m off it, and the bed station's own spot is 1.4 m away. */
+const BED_CORE = 1.25;
 const PICKUP_RADIUS = 0.5;
 const DOOR_RADIUS = 1.1;
 const HINT_SOFT = 25;
@@ -456,7 +458,12 @@ export class HomeScene implements GameScene {
     }
     if (this.found || save.outingDoneToday) {
       const [bx, , bz] = this.data.spawns.bed;
-      out.push({ key: 'goodnight', id: 'goodnight', tier: 2, depth: Math.hypot(p.x - bx, p.z - bz) / BED_RADIUS, look: HUD_ACTIONS.goodnight, press: () => void this.goodNight() });
+      // Right at her bed (within BED_CORE of the bed spot) Good night is tier -1: it ends the day, so the "Make the bed"
+      // chore (its own spot is 1.4 m away) or a quest's thing standing beside it must never hide it. Farther out, in the
+      // rest of the bed's range, it is an ordinary thing and the nearest wins, so the bed station's own spot still says
+      // "Make the bed".
+      const bd = Math.hypot(p.x - bx, p.z - bz);
+      out.push({ key: 'goodnight', id: 'goodnight', tier: bd < BED_CORE ? -1 : 2, depth: bd / BED_RADIUS, look: HUD_ACTIONS.goodnight, press: () => void this.goodNight() });
     }
     if (this.townOk && this.router) {
       for (const d of this.data.doors ?? []) {

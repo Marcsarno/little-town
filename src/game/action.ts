@@ -4,7 +4,7 @@
 //
 // Rules:
 //  (a) a quest's thing in range wins over ordinary things (tier 0 beats tier 1 beats tier 2; the tutorial's
-//      "Pet Baxter" is tier -1);
+//      "Pet Baxter" and Good night right at the bed are tier -1);
 //  (b) the label never switches under her finger: the button keeps its current thing until she walks away from
 //      it (out of its `keep` range) or it stops being offered. Only a quest thing may take over from an ordinary
 //      one, and never while her finger is on the button;
@@ -17,7 +17,7 @@ export interface ActionCandidate {
   key: string;
   /** The hud action id: the button's id for `Hud.on` and the tests ('quest', 'station', 'found', ...). */
   id: string;
-  /** -1 the tutorial, 0 a quest step's thing, 1 Gumdrop found, 2 everything else ("Talk" to a giver with the "!" included: the nearest wins). */
+  /** -1 the tutorial and Good night right at the bed (within 1.25 m; nothing may block the end of the day), 0 a quest step's thing, 1 Gumdrop found, 2 everything else ("Talk" to a giver with the "!" included: the nearest wins). */
   tier: number;
   /** 0 at the spot .. 1 at the edge of its range; > 1 out of range (only the current thing is kept that far). */
   depth: number;

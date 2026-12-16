@@ -42,7 +42,7 @@ export interface GuideDeps {
 const AHEAD = 2.0;          // m he keeps in front of her along the path
 const ARRIVE = 1.9;         // m from the target: he goes and sits beside it
 const TROT = 1.7, RUN = 3.2;
-const PRINT_EVERY = 0.32;   // m of his travel between paw prints
+const PRINT_EVERY = 0.5;    // m of his travel between paw prints
 const PRINTS = 22;          // the pooled paw prints (one draw call)
 const PRINT_LIFE = 9;       // s a print lasts
 const LOST_AFTER = 6;       // s of her not getting closer before he comes back for her
@@ -74,19 +74,20 @@ const PAW_FRAG = /* glsl */ `
 `;
 
 function pawTexture() {
-  const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
+  const c = Object.assign(document.createElement('canvas'), { width: 96, height: 96 });
   const g = c.getContext('2d')!;
-  const glow = g.createRadialGradient(32, 34, 4, 32, 34, 30);
-  glow.addColorStop(0, 'rgba(255, 236, 160, 0.55)');
-  glow.addColorStop(1, 'rgba(255, 236, 160, 0)');
+  // a soft warm glow under the print, then a gold paw with a darker amber rim (reads on the wood and on the pink rug)
+  const glow = g.createRadialGradient(48, 52, 6, 48, 52, 46);
+  glow.addColorStop(0, 'rgba(255, 205, 90, 0.7)');
+  glow.addColorStop(1, 'rgba(255, 205, 90, 0)');
   g.fillStyle = glow;
-  g.fillRect(0, 0, 64, 64);
-  g.fillStyle = '#fff6d6';
-  g.strokeStyle = 'rgba(214, 150, 60, 0.9)';
-  g.lineWidth = 2;
+  g.fillRect(0, 0, 96, 96);
+  g.fillStyle = '#ffd35c';
+  g.strokeStyle = 'rgba(176, 92, 18, 0.95)';
+  g.lineWidth = 3;
   const blob = (x: number, y: number, rx: number, ry: number) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); g.stroke(); };
-  blob(32, 40, 11, 9);
-  blob(19, 26, 5, 6); blob(28, 19, 5, 6.5); blob(37, 19, 5, 6.5); blob(46, 26, 5, 6);
+  blob(48, 60, 17, 14);
+  blob(28, 38, 7.5, 9); blob(42, 28, 7.5, 10); blob(56, 28, 7.5, 10); blob(70, 38, 7.5, 9);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -103,7 +104,7 @@ class PawTrail {
   private tex = pawTexture();
 
   constructor(scene: THREE.Object3D) {
-    const geo = new THREE.PlaneGeometry(0.14, 0.14).rotateX(-Math.PI / 2);
+    const geo = new THREE.PlaneGeometry(0.3, 0.3).rotateX(-Math.PI / 2);
     this.alpha = new THREE.InstancedBufferAttribute(new Float32Array(PRINTS), 1).setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('alpha', this.alpha);
     const mat = new THREE.ShaderMaterial({ vertexShader: PAW_VERT, fragmentShader: PAW_FRAG, uniforms: { map: { value: this.tex } }, transparent: true, depthWrite: false, toneMapped: false });
@@ -121,24 +122,24 @@ class PawTrail {
     const i = this.next;
     this.next = (this.next + 1) % PRINTS;
     this.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw + Math.PI);
-    this.m.compose(new THREE.Vector3(x, 0.015, z), this.q, new THREE.Vector3(1, 1, 1));
+    this.m.compose(new THREE.Vector3(x, 0.03, z), this.q, new THREE.Vector3(1, 1, 1));
     this.mesh.setMatrixAt(i, this.m);
     this.mesh.instanceMatrix.needsUpdate = true;
     this.age[i] = PRINT_LIFE - life;
     this.where[i] = { x, z };
   }
 
-  /** A trail along a path (points from her toward the target), a print every 0.35 m, left and right. */
+  /** A trail along a path (points from her toward the target), a print every 0.5 m, left and right. */
   along(pts: P2[], maxLen = 4.5) {
     let side = 1, done = 0;
     for (let k = 1; k < pts.length && done < maxLen; k++) {
       const a = pts[k - 1], b = pts[k];
       const len = Math.hypot(b.x - a.x, b.z - a.z);
       const yaw = Math.atan2(b.x - a.x, b.z - a.z);
-      for (let s = 0.35; s < len && done < maxLen; s += 0.35, done += 0.35) {
+      for (let s = 0.5; s < len && done < maxLen; s += 0.5, done += 0.5) {
         const t = s / len;
         side = -side;
-        this.drop(a.x + (b.x - a.x) * t + Math.cos(yaw) * 0.05 * side, a.z + (b.z - a.z) * t - Math.sin(yaw) * 0.05 * side, yaw, 4);
+        this.drop(a.x + (b.x - a.x) * t + Math.cos(yaw) * 0.08 * side, a.z + (b.z - a.z) * t - Math.sin(yaw) * 0.08 * side, yaw, 4);
       }
     }
   }
@@ -360,7 +361,7 @@ export class BaxterGuide {
       this.travelled = 0;
       this.side = -this.side;
       const yaw = Math.atan2(p.x - this.last.x, p.z - this.last.z);
-      this.prints.drop(p.x + Math.cos(yaw) * 0.05 * this.side, p.z - Math.sin(yaw) * 0.05 * this.side, yaw);
+      this.prints.drop(p.x + Math.cos(yaw) * 0.08 * this.side, p.z - Math.sin(yaw) * 0.08 * this.side, yaw);
     }
     this.last.copy(p);
   }
