@@ -1,7 +1,7 @@
 {
  "version": 1,
  "note": "Quest props 2 (blender/props/quest2/build.py), quests 11 to 20 and ten keepsakes. One object per name, origin at the base centre (hand-held things at the grip; worn things: see each note), facing +Z, metres. size = [width, height, depth] including child parts; min / max are the local bounds in glTF axes. Objects sit on a grid in the file only so a viewer shows them all: zero the position. Picture quads (*_picture) are UV-mapped 0..1 (v up, the front face) with the plain white \"board\" material so code can show a picture.",
- "triangles": 89146,
+ "triangles": 88738,
  "objects": {
   "towel": {
    "size": [
@@ -354,19 +354,19 @@
    "size": [
     0.317,
     0.057,
-    0.262
+    0.263
    ],
    "min": [
     -0.148,
     -0.027,
-    -0.137
+    -0.138
    ],
    "max": [
     0.169,
     0.03,
     0.125
    ],
-   "triangles": 2734,
+   "triangles": 2326,
    "origin": "base centre",
    "note": "a sock, a coin and an old cookie, one pile"
   },
