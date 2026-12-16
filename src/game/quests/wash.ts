@@ -22,6 +22,9 @@ const knob = () => group('tap', cyl(0.03, 0.03, 0.05, 0x9aa7b8), box(0.08, 0.016
 
 export const wash: Activity = {
   id: 'wash' as StationId, side: 120, pitch: 40, fov: 50, label: 'Wash hands', icon: '🧼', room: 'bathroom', view: 1.0,
+  // one cut to the close-up once she is on the stool (easing in, the camera passed through the bathroom wall)
+  cut: true,
+  settle: (c) => stepUp(c),
   // she stands ON the step stool, moved nearer the sink (moves.ts STOOL, docs/CLIPS_HANDOFF.md): the clip's
   // hands then meet over the basin
   frame: (c) => [c.part('soap'), c.part('tap'), c.local(-0.2, 0.86, 0.5), c.local(0.22, 0.86, 0.5), c.local(0, 1.15 + STOOL.up, 0.15 + STOOL.toward), c.local(0, 0.7 + STOOL.up, 0.15 + STOOL.toward)],
@@ -66,7 +69,7 @@ export const wash: Activity = {
         },
       },
       {
-        gesture: { kind: 'rub', amount: 520 }, target: sp, caption: 'Rub rub!', icon: '🫧',
+        gesture: { kind: 'rub', amount: 520 }, target: sp, caption: 'Rub rub!', icon: '🫧', hintOn: 'button',   // a ring on her hands sat on her chest
         begin() {
           c.scene.attach(sd);
           sd.position.copy(hands());
@@ -82,7 +85,7 @@ export const wash: Activity = {
         },
         async react() {
           audio.bubbles(4);
-          c.fx.burst(hands(), 0xffffff, 10);
+          c.fx.burst(hands().setY(hands().y - 0.05), 0xffffff, 4);   // small: big bursts rose over her face
           if (inHand) { c.scene.attach(sp); inHand = false; }
           await hop(c, sp, c.local(0.2, 0.87, 0.5), 0.12, 0.4);
         },
@@ -96,7 +99,7 @@ export const wash: Activity = {
           await c.wait(0.4);
           await popOut(c, sd, 0.4);
           audio.sparkle(0.14);
-          for (let i = 0; i < 3; i++) c.fx.burst(hands().setY(0.9 + i * 0.05), 0xfff8c4, 8);
+          for (let i = 0; i < 2; i++) c.fx.burst(hands().setY(hands().y - 0.05), 0xfff8c4, 3);
           await c.wait(0.5);
           wat.visible = false;
           tap.rotation.y -= 0.8;
@@ -104,7 +107,7 @@ export const wash: Activity = {
             // two flicks shake the water off (a splash at each of the clip's `shake` events)
             for (const ev of ['shake', 'shake2']) {
               const t = packEvent('wash_hands_done', ev);
-              if (t !== undefined) void c.wait(t).then(() => { audio.splash(0.1, 0.25); c.fx.burst(hands(), 0x9be3ff, 8); });
+              if (t !== undefined) void c.wait(t).then(() => { audio.splash(0.1, 0.25); c.fx.burst(hands(), 0x9be3ff, 3); });
             }
             await c.player.actor.playOnce('wash_hands_done');
           }

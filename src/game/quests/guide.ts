@@ -411,6 +411,11 @@ export class BaxterGuide {
     return this.pathOn;
   }
 
+  /** The name of the thing he leads to now (`station:mop`, `babcia`, ...), or null. */
+  get goalName() {
+    return (this.target ?? this.extra)?.name ?? null;
+  }
+
   /** The tutorial's thumb hint: a point `m` metres ahead of her along the way (null when no way shows). */
   wayAhead(m: number) {
     return this.pathOn ? this.prints.ahead(m) : null;

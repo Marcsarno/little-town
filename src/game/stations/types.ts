@@ -82,6 +82,11 @@ export interface Step {
    * caption, so the button and the ring never say two different things.
    */
   icon?: string;
+  /**
+   * 'button': the ring, the caption and the ghost hand go on the big button (press and hold it), not on the thing; for
+   * a step whose thing is on her face (the brush at her mouth), so nothing covers her face.
+   */
+  hintOn?: 'button';
   /** How far a wipe is (0..1, its own finish at 1), for the big meter; rub and hold steps have one by default. */
   meter?(): number;
   /** The house reacts after the gesture; the next step waits for it. */
@@ -98,6 +103,8 @@ export interface PartSpec {
   /** Parent part (name) for children such as dirt on a plate or plant stages. */
   parent?: string;
   hidden?: boolean;
+  /** Made in code on purpose (a small handheld prop with no house model yet): not reported as a missing placeholder. */
+  code?: boolean;
   make(): THREE.Object3D;
 }
 
@@ -159,6 +166,13 @@ export interface Activity {
   margin?: number;
   /** Close-up field of view in degrees (default 40; wider brings the camera in, e.g. inside a small bathroom). */
   fov?: number;
+  /**
+   * A hard cut to the close-up once she is at her spot and in her pose (`settle`), instead of the camera easing in
+   * while she walks (a close-up that passes through a wall on the way, like the sink's).
+   */
+  cut?: boolean;
+  /** With `cut`: put her in her pose at the spot before the cut (step onto the stool). */
+  settle?(c: ActivityCtx): Promise<void> | void;
   /**
    * Where she stands for the close-up (world point on the floor) and what she faces; default: the
    * station's spot, facing the station's way. Chosen so that she covers no target from the camera.

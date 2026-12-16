@@ -49,8 +49,9 @@ moved the first one up, so the button under her thumb changed place.
 
 ### The rules now
 
-- **ONE button**, always in the same place: bottom right of the thumb zone, 212 × 92 px, big emoji and a
-  one- or two-word verb, a slow pulse. `Hud.secondAction` is always null: there is never a second button.
+- **ONE button**, always in the same place: bottom right of the thumb zone, 200 × 92 px (it was 212 and its left
+  end lay over `Back`), a picture and a one- or two-word verb at 21 to 29 px (never under 20 px at 390 wide; the
+  word takes two lines, three at the smallest size, rather than shrinking further), a slow pulse. `Hud.secondAction` is always null: there is never a second button.
 - **Who wins** (`ActionPicker.pick`): every frame the scene offers candidates
   `{ key, id, tier, depth, keep?, look, press }`.
   - Tiers: -1 the tutorial's "Pet Baxter" and Good night right at the bed (within 1.25 m of the bed spot; it ends the day, so the
@@ -282,6 +283,19 @@ action button or something."
 |---|---|---|
 | Pet Baxter (tutorial) | "Pet Baxter" | one press: hop, woof, hearts |
 | Make the bed | "Pull it up!" (swipe) / "Fluff the pillows!" / "Teddy to bed!" | was 5 steps (smooth, pull, two pillows, teddy) |
-| Brush teeth | "Grab the brush!" / "Brush brush!" (hold) / "Rinse!" | |
-| Baxter's bath | "Bubbles!" / "Scrub Baxter!" (hold) / "Rinse him!" | |
-| Wash hands (shoe quest) | "Grab the soap!" / "Rub rub!" (hold) / "Rinse!" | |
+| Brush teeth | "Grab the brush!" / "Brush brush!" (hold) / "Rinse!" | one cut to the close-up once she is on the stool (`Activity.cut`, `settle`); her head and both shoulders framed; the brushing hint is on the button (`Step.hintOn`), never a ring on her face; small foam at the mouth; no sparkles on her face |
+| Baxter's bath | "Bubbles!" / "Scrub Baxter!" (hold) / "Rinse him!" | she stands at the tub's rim beside him, seen from the far side of the tub (her face to the camera, her arms reaching away from it); Baxter sits side-on a little to her right; `stir` + a bubble bottle pours, `wash_hands` + a sponge scrubs while held, `stir` + a hand sprayer rinses (the nearest pack clips); one cut in |
+| Wash hands (shoe quest) | "Grab the soap!" / "Rub rub!" (hold) / "Rinse!" | one cut in, like teeth; the rub hint is on the button too (a ring on her hands sat on her chest); small bursts only, low at her hands |
+
+### Second review (the director, Dec 16)
+
+- The carried quest thing is put away while any task that is not the quest's own runs (hidden, her arms free,
+  its smell stopped; `QuestHome.stowCarry`). A smell is small wisps rising from the thing and drifting away from
+  her (`wisp`), never a cloud on her face.
+- Where-to-go signs at any moment: Baxter's paw prints (only after she asked), one beacon on the thing (the
+  guide's beacon, or the quest's arrow when no way shows), and the Baxter-face pointer at the edge when the thing
+  is off screen. The quest arrow hides while that pointer shows. The mop's muddy prints in the hall show only when the
+  mop is the thing to do (Baxter leads to it, or the mop task runs; `HomeScene.mudPrints`, `Guide.goalName`): any
+  other time they read as a second line.
+- The step hint for a thing on her face goes on the big button's picture (ring and hand pressing it), so the word
+  stays readable and her face clear.

@@ -217,7 +217,8 @@ export class Tutorial {
         d.guide.setTarget(null);   // he comes to her side
         this.say(TUTORIAL.pet);
         const box = d.hud.boxes().action;
-        if (box && d.hud.currentAction === 'tutorial') d.hud.hand({ x: box.x + box.w * 0.35, y: box.y + box.h * 0.4 }, 'tap');
+        // on the button's picture, not on its word
+        if (box && d.hud.currentAction === 'tutorial') d.hud.hand({ x: box.x + 34, y: box.y + box.h * 0.45 }, 'tap');
         else d.hud.hand(null);
         break;
       }

@@ -118,17 +118,17 @@ html, body {
    button is bottom left and only shows in an activity, when this one is hidden). */
 .action {
   position: absolute;
-  right: calc(var(--safe-r) + 16px);
+  right: calc(var(--safe-r) + 10px);
   bottom: calc(var(--safe-b) + 22px);
-  width: min(212px, calc(56% - 16px));
+  width: min(200px, calc(52% - 10px));
   height: 92px;
   box-sizing: border-box;
   pointer-events: auto;
   touch-action: none;
   display: flex;
   align-items: center;
-  gap: calc(var(--u) * 1.2);
-  padding: 0 calc(var(--u) * 2) 0 calc(var(--u) * 1.8);
+  gap: calc(var(--u) * 0.6);
+  padding: 0 calc(var(--u) * 0.9) 0 calc(var(--u) * 1.1);
   border: 4px solid rgba(255, 255, 255, 0.95);
   border-radius: 30px;
   background: linear-gradient(#ff8fb1, #f2678f);
@@ -139,14 +139,14 @@ html, body {
   text-shadow: 0 2px 0 rgba(150, 40, 80, 0.4);
   animation: pulse 1.6s ease-in-out infinite;
 }
-.action span { flex: 1; min-width: 0; max-height: 2.2em; overflow: hidden; overflow-wrap: normal; word-break: normal; hyphens: none; }
+.action span { flex: 1; min-width: 0; max-height: 2.25em; overflow: hidden; overflow-wrap: normal; word-break: normal; hyphens: none; }
 .action.pressed { animation: none; transform: translateY(4px) scale(0.97); filter: brightness(0.94); }
 .action[data-id='goodnight'] {
   background: linear-gradient(#8fa6ff, #6a7ee8);
   box-shadow: 0 calc(var(--u) * 0.8) 0 #4c5cc0, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(40, 40, 90, 0.3);
   text-shadow: 0 2px 0 rgba(40, 40, 120, 0.4);
 }
-.action svg { width: calc(var(--u) * 7); height: calc(var(--u) * 7); flex: none; }
+.action svg { width: calc(var(--u) * 5.4); height: calc(var(--u) * 5.4); flex: none; }
 .action[hidden], .note[hidden], .title[hidden] { display: none; }
 @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
 
@@ -262,7 +262,9 @@ html, body {
 
 /* ---------------------------------------------------------------- stations */
 .emo { font-style: normal; font-family: 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif; line-height: 1; }
-.action .emo { font-size: calc(var(--u) * 5.6); flex: none; }
+.action .emo { font-size: calc(var(--u) * 4.4); flex: none; }
+/* the label is the size of "Back" or near it (the director: about 11 px looked tiny); a long one takes three lines */
+.action span.long { max-height: 3.3em; }
 .action[data-kind='night'] {
   background: linear-gradient(#8fa6ff, #6a7ee8);
   box-shadow: 0 calc(var(--u) * 0.8) 0 #4c5cc0, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(40, 40, 90, 0.3);
@@ -310,7 +312,7 @@ html, body {
   display: flex;
   align-items: center;
   gap: calc(var(--u) * 1);
-  padding: calc(var(--u) * 1.2) calc(var(--u) * 3) calc(var(--u) * 1.2) calc(var(--u) * 2);
+  padding: calc(var(--u) * 1.2) calc(var(--u) * 2) calc(var(--u) * 1.2) calc(var(--u) * 1.5);
   border: none;
   border-radius: 999px;
   background: linear-gradient(#ffffff, #f1e6ff);

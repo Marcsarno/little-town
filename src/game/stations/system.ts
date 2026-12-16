@@ -104,7 +104,7 @@ export class Station {
         this.real.add(spec.name);
         continue;
       }
-      this.missing.push(spec.name);
+      if (!spec.code) this.missing.push(spec.name);
       const o = spec.make();
       o.name = `ph_${id}_${spec.name}`;
       o.visible = !spec.hidden;
@@ -419,6 +419,15 @@ export class StationSystem {
     if (step.auto !== undefined) { this.hint.clear(); return; }
     const g = step.gesture.kind as HintGesture;
     const dir = this.swipeDir(step);
+    if (step.hintOn === 'button') {
+      // the ring and the hand on the big button: press and hold it (her face stays clear)
+      this.hint.show({
+        target: () => (this.run?.steps[this.run.index] === step && this.run.phase === 'steps' ? this.buttonIcon() : null),
+        gesture: 'hold',
+        // no caption: the button says it (a caption above it sat on the meter)
+      });
+      return;
+    }
     this.hint.show({
       target: () => (this.run?.steps[this.run.index] === step && this.run.phase === 'steps' ? this.hintBox(step) : null),
       gesture: g,
@@ -567,7 +576,7 @@ export class StationSystem {
     // walk to the spot and turn to face the work; the camera eases in meanwhile
     const a = d.player.actor;
     const sx = stand.at.x, sz = stand.at.z;
-    void clock.tween(EASE, (k) => (d.follow.shotBlend = k));
+    if (!act.cut) void clock.tween(EASE, (k) => (d.follow.shotBlend = k));
     if (Math.hypot(a.object.position.x - sx, a.object.position.z - sz) > 0.06) {
       await Promise.race([a.moveTo(sx, sz, d.player.walkSpeed, d.world), new Promise<void>((res) => void clock.tween(2.5, () => {}).then(res))]);
       a.stop();
@@ -578,6 +587,13 @@ export class StationSystem {
     await ctx.tween(0.25, (k) => a.turnTo(y0 + angleTo(y0, stand.yaw) * k, 1, 1e9));
     a.yaw = stand.yaw;
     if (!live.on) return false;
+    if (act.cut) {
+      // in her pose first, then one clean cut to the close-up (no frames of the camera inside a wall)
+      await act.settle?.(ctx);
+      if (!live.on) return false;
+      d.follow.shotBlend = 1;
+      d.follow.refresh();
+    }
     d.hud.showBack(true);
     d.hud.setTask(opts.label ?? st.activity.label, opts.icon ?? st.activity.icon);
 
@@ -695,7 +711,20 @@ export class StationSystem {
     if (mode === 'hold') {
       if (step.target === null || this.hit(step.target, aim.x, aim.y) !== null) { r.holding = GHOST; this.hint.touched(); }
     } else this.capture.down(GHOST, aim.x, aim.y);
-    this.hint.finger(aim);
+    this.hint.finger(this.fingerOf(step, aim));
+  }
+
+  /** Where the hint's hand sits while the button does a step: on the thing, or pressing the button (hintOn). */
+  private fingerOf(step: Step, p: { x: number; y: number }) {
+    if (step.hintOn !== 'button') return p;
+    const b = this.buttonIcon();
+    return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : p;
+  }
+
+  /** The big button's picture end (a hint on the button sits there, so its word stays readable). */
+  private buttonIcon() {
+    const b = this.d.hud.actionBox();
+    return b ? { x: b.x + 4, y: b.y + 12, w: 60, h: b.h - 24 } : null;
   }
 
   /** The button's finger, every frame: it does the motion on the thing while the button is held. */
@@ -753,7 +782,7 @@ export class StationSystem {
       }
     }
     if (this.ghost !== gh) return;   // the step finished on this move
-    this.hint.finger({ x: gh.x, y: gh.y });
+    this.hint.finger(this.fingerOf(step, { x: gh.x, y: gh.y }));
     if (!gh.held && gh.t >= gh.min) this.endGhost();
   }
 
@@ -1073,7 +1102,9 @@ export class StationSystem {
     const area = this.areaOf(step);
     return {
       x: c.x, y: c.y, kind: step.gesture.kind, dir: dir ? { x: dir.x, y: dir.y } : null, index: r.index, of: r.steps.length, boxes, area, phase: r.phase,
-      occlusion: r.phase === 'steps' ? this.occlusion(step) : [], girl: { ...this.girlOnScreen(), framed: r.st.activity.girlInFrame !== false },
+      // a step whose hint is on the big button (the foam on her mouth) is done there: the thing on her face is not a target to see past her
+      onButton: step.hintOn === 'button',
+      occlusion: r.phase === 'steps' && step.hintOn !== 'button' ? this.occlusion(step) : [], girl: { ...this.girlOnScreen(), framed: r.st.activity.girlInFrame !== false },
     };
   }
 

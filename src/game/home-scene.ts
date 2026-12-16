@@ -623,12 +623,12 @@ export class HomeScene implements GameScene {
   private updateShimmer(dt: number) {
     const sh = this.shimmer;
     const on = new Set<string>();
-    if (!this.leaving) {
-      const runId = this.stations.run?.st.id ?? null;
+    // a close-up is on: no sparkles in it at all (the sink's other station sat in the picture, and the quest's gold
+    // sparkles on the sink ringed her face while she washed her hands)
+    if (!this.leaving && !this.stations.run) {
       for (const st of this.stations.list) {
         const want = this.quest?.stationQuest(st.id);
         if (save.stationsToday.includes(st.id) && !want) continue;
-        if (runId) continue;   // a close-up is on: no sparkles in it (the sink's other station sat in the picture)
         const id = `st:${st.id}`;
         on.add(id);
         const f = st.focus;
@@ -649,9 +649,32 @@ export class HomeScene implements GameScene {
     sh.keep('', on);
     // while Baxter's way shows, every ordinary sparkle goes down to about 15% (the way and its beacon are the guide)
     sh.dim(this.guide.showing ? 0.15 : 1);
+    // the hall's muddy paw prints (the mop's mess) read as a second line to follow: they show only when the mop is
+    // the thing to do now (Baxter leads there, or the mop task runs)
+    this.mudPrints(this.guide.goalName !== 'station:mop');
     const cam = this.camera as THREE.PerspectiveCamera;
     const h = this.ctx.stage.height * this.ctx.stage.ratio;
     sh.update(dt, h / (2 * Math.tan(THREE.MathUtils.degToRad((cam.fov ?? 50) / 2))));
+  }
+
+  /**
+   * The mop station's four house prints shrunk away while `hide` (and back after); left alone during another task, shown in
+   * the mop task. By scale, not
+   * `visible` (the house's room pass sets that every frame); a task's own `restore()` puts the scale back anyway.
+   */
+  private mudPrints(hide: boolean) {
+    const st = this.stations.get('mop');
+    if (!st) return;
+    if (this.stations.busy) {
+      if (this.stations.run?.st.id !== 'mop') return;
+      hide = false;   // her own task: the mess is there to mop
+    }
+    for (const [name, o] of st.parts) {
+      if (!name.startsWith('print_')) continue;
+      const s0 = (o.userData.mudScale ??= o.scale.clone()) as THREE.Vector3;
+      if (hide) o.scale.setScalar(1e-4);
+      else if (o.scale.x < 1e-3) o.scale.copy(s0);
+    }
   }
 
   // ------------------------------------------------------------------ frame

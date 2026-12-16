@@ -455,8 +455,13 @@ const toyPh = (i: number) => {
 };
 
 // ------------------------------------------------------------------ teeth
+/** The toothpaste foam: how far under the mouth point it sits (m) and its biggest scale (was 1.4: a blob on her nose). */
+const FOAM_DOWN = 0.03, FOAM_MAX = 0.7;
 export const teeth: Activity = {
   id: 'teeth', side: -150, pitch: 22, fov: 60, girlInFrame: false, label: 'Brush teeth', icon: '🪥', room: 'bathroom', view: 1.25,
+  // one cut to the close-up once she is on the stool (the camera easing in went through the wall on the way)
+  cut: true,
+  settle: (c) => stepUp(c),
   // seen from her front right (side -150): the brush in her right hand at her mouth faces the camera (from the
   // left her head hid it). The sink things and her face (she is the show); she stands on the step stool (STOOL: the clips are made
   // for that), so her head is STOOL.up higher and STOOL.toward nearer the sink than the station's spot
@@ -464,7 +469,9 @@ export const teeth: Activity = {
   props: (c) => [c.part('brush'), c.part('foam')],
   frame: (c) => {
     const z = STOOL.toward, y = STOOL.up;
-    return [c.part('brush'), c.part('cup'), c.local(-0.16, 1.28 + y, z), c.local(0.16, 1.28 + y, z), c.local(0, 1.28 + y, z + 0.16), c.local(0, 1.28 + y, z - 0.12), c.local(0, 0.7 + y, z + 0.2)];
+    // her head and both shoulders (the right edge cut her arm off), the brush and the cup
+    return [c.part('brush'), c.part('cup'), c.local(-0.16, 1.28 + y, z), c.local(0.16, 1.28 + y, z), c.local(0, 1.28 + y, z + 0.16), c.local(0, 1.28 + y, z - 0.12), c.local(0, 0.7 + y, z + 0.2),
+      c.local(0.26, 0.95 + y, z), c.local(-0.26, 0.95 + y, z)];
   },
   stand: sinkStand,
   prepare: (c) => stoolToSink(c),
@@ -480,7 +487,8 @@ export const teeth: Activity = {
     const mouth = () => mouthPoint(c);
     // the foam sits on her lips, its middle a little toward the camera from the mouth point (else, small at the
     // start, it is inside her face while her head tips side to side)
-    const foamAt = () => mouth().addScaledVector(c.toCamera(), 0.07);
+    // (small, and a little under the mouth point: at full size on the mouth point it sat on her nose)
+    const foamAt = () => mouth().add(new THREE.Vector3(0, -FOAM_DOWN, 0)).addScaledVector(c.toCamera(), 0.045);
     const brushHome = worldPos(brush), cupHome = worldPos(cup);
     const bq0 = brush.getWorldQuaternion(new THREE.Quaternion());
     // the brushing clip when the pack has it (another builder is making `brush_teeth`); 'wave' as today until then
@@ -512,7 +520,8 @@ export const teeth: Activity = {
       {
         // scrub on the foam at her mouth (it grows as she rubs): the brush is in her fist, which the camera
         // cannot see past from any side
-        gesture: { kind: 'rub', amount: 520 }, target: foam, caption: 'Brush brush!', icon: '🫧',
+        // the hint is on the big button (press and hold): a ring on her mouth covered her face
+        gesture: { kind: 'rub', amount: 520 }, target: foam, caption: 'Brush brush!', icon: '🫧', hintOn: 'button',
         begin() {
           c.player.actor.play(clip);
           c.scene.attach(foam);
@@ -526,18 +535,17 @@ export const teeth: Activity = {
           // with the clip her hand does the scrubbing; without it the brush wiggles in her hand
           if (held && clip !== 'brush_teeth') brush.rotation.set(r0.x + Math.sin(k * 60) * 0.25, r0.y, r0.z);
           foam.position.copy(foamAt());
-          foam.scale.setScalar(Math.max(0.01, Math.min(1.4, k * 1.6)));
+          foam.scale.setScalar(Math.max(0.01, Math.min(FOAM_MAX, k * 1.2)));
           if (Math.random() < 0.25) audio.scrub();
-          if (Math.random() < 0.08) c.fx.burst(mouth(), 0xffffff, 2);
         },
         async react() {
           if (held) brush.rotation.copy(r0);
           audio.sparkle(0.06);
-          c.fx.burst(mouth(), 0xffffff, 10);
+          // no sparkles here: at her mouth, beside it or at the cup, they puffed up over her face
           if (clip === 'brush_teeth' && done && held) {
             // brush out, held up, a big smile at the mirror (event `smile`), then the brush goes back
             const smile = packEvent('brush_teeth_done', 'smile') ?? 0.5;
-            void c.wait(smile).then(() => { audio.sparkle(0.1); c.fx.burst(mouth(), 0xfff8c4, 8); });
+            void c.wait(smile).then(() => audio.sparkle(0.1));
             await c.player.actor.playOnce('brush_teeth_done');
           }
           letGo(c, brush);
@@ -554,7 +562,8 @@ export const teeth: Activity = {
           audio.splash(0.15, 0.8);
           await c.wait(0.5);
           tap.visible = false;
-          await hop(c, cup, mouth(), 0.12, 0.4);
+          // at the corner of her mouth, a little low (on the mouth point the cup covered her nose)
+          await hop(c, cup, mouth().addScaledVector(c.right, 0.08).add(new THREE.Vector3(0, -0.07, 0)), 0.12, 0.4);
           await tilt(c, cup, 0.9, 0.35, 'z');
           audio.bubbles(5);
           await popOut(c, foam, 0.3);
@@ -570,27 +579,49 @@ export const teeth: Activity = {
 const bubbleCluster = (i: number) => group(`bubbles_${i}`, ball(0.07, 0xf3faff), ball(0.05, 0xe3f2fd).translateX(0.07), ball(0.045, 0xffffff).translateX(-0.05).translateZ(0.04));
 const BUBBLES: [number, number][] = [[-0.25, 0.8], [0.1, 0.85], [0.3, 0.95], [-0.1, 1.05], [0.2, 0.7], [-0.3, 1.0]];
 
-/** Where Baxter sits in the tub. */
+/** Where Baxter sits in the tub: the house's mark, a little nearer her side (so her hands reach him over the rim). */
 function dogInTub(c: ActivityCtx) {
   const mark = c.house.getObjectByName('station_bath_dog');
-  if (mark) return worldPos(mark);
-  const w = worldPos(c.part('water'));
-  return new THREE.Vector3(w.x, Math.max(0, w.y - 0.22), w.z);
+  const p = mark ? worldPos(mark) : (() => { const w = worldPos(c.part('water')); return new THREE.Vector3(w.x, Math.max(0, w.y - 0.22), w.z); })();
+  return p.addScaledVector(c.forward, -BATH_NEAR).addScaledVector(c.right, BATH_SIDE);
 }
+/** How much nearer her the dog sits than the house's mark (m), and how far to her right (his head clear of her face). */
+const BATH_NEAR = 0.06, BATH_SIDE = 0.18;
+/** Where she stands: at the tub's rim, level with Baxter, facing him over the water (station-local). */
+const BATH_STAND = { x: -0.1, z: 0.23 };
+
+/**
+ * Her arms do the step with clips the pack has (anim_people.json; none is made for a bath, these are the nearest):
+ * `stir` (one hand swirls, the other holds a bottle) pours the bubbles, `wash_hands` (hands rubbing together in front
+ * at tub height) scrubs while the button is held, `stir` again with the little sprayer rinses. Missing clips: idle.
+ */
+const BATH_CLIPS = ['stir', 'wash_hands'];
 
 export const bath: Activity = {
-  // looking down the tub from its head end; she stands at its foot, facing Baxter (and the camera)
-  id: 'bath', dog: true, side: 90, pitch: 60, label: "Baxter's bath", icon: '🛁', room: 'bathroom', view: 1.5,
-  stand: (c) => ({ at: c.local(-1.25, 0, 0.4), face: c.local(0, 0, 0.2) }),
-  frame: (c) => [c.part('water'), c.part('shower'), c.part('duck'), dogInTub(c).add(new THREE.Vector3(0, 0.55, 0))],
+  // seen from the far side of the tub, a little above: her face over the rim, Baxter in the water in front of her
+  // (her arms reach toward the camera and away from her face, so nothing crosses it)
+  id: 'bath', dog: true, side: 180, pitch: 48, fov: 46, label: "Baxter's bath", icon: '🛁', room: 'bathroom', view: 1.5,
+  // the camera is beyond the tub's wall: one cut once she is at the rim (easing in showed the wall half-faded)
+  cut: true,
+  stand: (c) => ({ at: c.local(BATH_STAND.x, 0, BATH_STAND.z), face: c.local(BATH_STAND.x, 0, 2) }),
+  frame: (c) => {
+    const d = dogInTub(c), up = new THREE.Vector3(0, 1, 0);
+    const her = c.local(BATH_STAND.x, 0, BATH_STAND.z);
+    return [d.clone().addScaledVector(c.right, 0.45).setY(0.5), d.clone().addScaledVector(c.right, -0.45).setY(0.5), d.clone().addScaledVector(up, 0.6),
+      her.clone().setY(1.3), her.clone().setY(0.55).addScaledVector(c.right, 0.3), her.clone().setY(0.55).addScaledVector(c.right, -0.3)];
+  },
   // what floats in the water or sits in it may be in front of the water
-  props: (c) => [c.part('duck'), ...BUBBLES.map((_, i) => c.part(`bubbles_${i}`)), c.baxter.actor.object, ...['toy_boat', 'floating_bubbles', 'bubble_bottles'].map((n) => c.house.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o)],
+  props: (c) => [c.part('duck'), ...BUBBLES.map((_, i) => c.part(`bubbles_${i}`)), c.baxter.actor.object, c.part('bottle'), c.part('sponge'), c.part('sprayer'), ...['toy_boat', 'floating_bubbles', 'bubble_bottles'].map((n) => c.house.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o)],
   parts: () => [
     { name: 'water', at: [0, 0.38, 0.85], make: () => group('water', box(0.5, 0.02, 1.1, new THREE.MeshStandardMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.75 }))) },
     ...BUBBLES.map(([x, z], i) => ({ name: `bubbles_${i}`, at: [x, 0.39, z] as [number, number, number], hidden: true, make: () => bubbleCluster(i) })),
     { name: 'shower', at: [0.5, 0.55, 1.15], make: () => group('shower', cyl(0.012, 0.012, 0.5, 0xb0bec5), cyl(0.05, 0.03, 0.04, 0xb0bec5).translateY(0.5)) },
     { name: 'duck', at: [-0.15, 0.39, 0.6], make: () => group('duck', ball(0.045, 0xffeb3b), ball(0.03, 0xffeb3b).translateY(0.05).translateZ(0.03)) },
     { name: 'towel', at: [0.7, 0, 0.1], make: () => group('towel', box(0.35, 0.02, 0.25, 0x80cbc4)) },
+    // her three bath things (in her hands only while their step plays)
+    { name: 'bottle', at: [0.25, 0.5, 0.3], hidden: true, code: true, make: () => group('bottle', cyl(0.035, 0.035, 0.12, 0xff8fb1), cyl(0.015, 0.015, 0.03, 0xffffff).translateY(0.075)) },
+    { name: 'sponge', at: [0.25, 0.5, 0.3], hidden: true, code: true, make: () => group('sponge', box(0.1, 0.05, 0.07, 0xffd54f)) },
+    { name: 'sprayer', at: [0.25, 0.5, 0.3], hidden: true, code: true, make: () => group('sprayer', cyl(0.014, 0.014, 0.12, 0xb0bec5), cyl(0.035, 0.022, 0.035, 0xcfd8dc).translateY(0.075)) },
   ],
   variant(c, name) {
     // the art quest: Baxter is covered in Lilah's crayon stripes, so the bath water turns every colour
@@ -618,56 +649,98 @@ export const bath: Activity = {
     });
   },
   steps(c) {
-    const water = c.part('water'), shower = c.part('shower'), duck = c.part('duck');
+    const water = c.part('water'), duck = c.part('duck');
+    const bottle = c.part('bottle'), sponge = c.part('sponge'), sprayer = c.part('sprayer');
     const dog = c.baxter.actor;
+    const her = c.player.actor;
     const bub = (i: number) => c.part(`bubbles_${i}`);
     let dogReady: Promise<void> = Promise.resolve();
+    let have: string[] = [];
+    const clips = addPackClips(her, BATH_CLIPS).then((n) => { have = n; }).catch(() => {});
+    const play = (clip: string) => { if (have.includes(clip)) her.play(clip); else her.play('idle'); };
+    /** A thing into her hand (its own size), shown. */
+    const take = (o: THREE.Object3D, side: 'R' | 'L') => {
+      o.visible = true;
+      if (!gripInHand(c, o, side, 0.4)) setWorldPos(o, handPoint(c, 0.7, 0.3));
+    };
+    const putAway = (o: THREE.Object3D) => { letGo(c, o); o.visible = false; };
+    c.cleanup(() => { for (const o of [bottle, sponge, sprayer]) { if (o.parent !== c.scene) letGo(c, o); o.visible = false; } });
+    // scrubbing: her hands rub while the button (or her finger) keeps it going, and rest when it stops
+    let rubT = -1;
+    c.every((dt) => {
+      if (rubT < 0) return;
+      rubT += dt;
+      if (rubT > 0.3 && her.current === 'wash_hands') her.play('idle');
+    });
     return [
       {
-        // one tap fills the tub with bubbles (it was two taps on the same water doing the same thing)
+        // one tap: she pours the bubble bath in and swishes the water (Baxter hops in meanwhile)
         gesture: { kind: 'tap' }, target: water, caption: 'Bubbles!', icon: '🫧',
         begin() {
           dogReady = dogIn(c);
         },
         async react() {
-          await dogReady;   // the scrubbing waits until he is sitting in the tub
+          await clips;
+          take(bottle, 'L');
+          play('stir');
           audio.bubbles(6);
+          // the bubbles come out of the bottle over the water, then the tub foams up
+          const mouth = () => worldPos(bottle).setY(worldPos(bottle).y + 0.08);
+          for (let i = 0; i < 4; i++) void c.wait(i * 0.12).then(() => c.fx.burst(mouth(), 0xffffff, 5));
+          await dogReady;   // the scrubbing waits until he is sitting in the tub
           void boing(c, duck);
           audio.squeak(0.7);
           await Promise.all([0, 1, 2, 3, 4, 5].map((i) => c.wait(i * 0.06).then(() => popIn(c, bub(i)))));
+          putAway(bottle);
+          her.play('idle');
         },
       },
       {
         gesture: { kind: 'rub', amount: 560 }, target: dog.object, caption: 'Scrub Baxter!', icon: '🧽',
+        begin() {
+          take(sponge, 'R');
+          rubT = 1;
+        },
         progress(k) {
+          if (her.current !== 'wash_hands') play('wash_hands');
+          rubT = 0;
           if (Math.random() < 0.3) {
             audio.scrub();
+            // foam on his back (low: sparkles rising from higher up drifted over her face)
             const p = dog.object.position;
-            c.fx.burst(new THREE.Vector3(p.x, p.y + 0.35, p.z), 0xffffff, 3);
+            c.fx.burst(new THREE.Vector3(p.x, p.y + 0.22, p.z), 0xffffff, 2);
           }
           if (k > 0.5 && dog.current !== 'jump' && Math.random() < 0.01) void dog.playOnce('jump');
         },
         async react() {
+          rubT = -1;
+          her.play('idle');
+          putAway(sponge);
           audio.bubbles(8);
           audio.bark();
           await c.wait(0.3);
         },
       },
       {
-        gesture: { kind: 'tap' }, target: shower, caption: 'Rinse him!', icon: '🚿',
+        // the little sprayer: water from her hand onto him, the bubbles wash away
+        gesture: { kind: 'tap' }, target: dog.object, caption: 'Rinse him!', icon: '🚿',
         async react() {
-          const head = worldPos(shower).add(new THREE.Vector3(0, 0.5, 0));
-          const tilted = tilt(c, shower, -0.5, 1.4, 'z');
+          take(sprayer, 'R');
+          play('stir');
           audio.splash(0.22, 1.5);
           const done = c.tween(1.8, (k) => {
-            if (Math.random() < 0.6) c.fx.burst(head.clone().lerp(dog.object.position.clone().setY(0.6), 0.6), 0x8fd8ff, 3);
+            // the spray lands on his back (not between them: drops rose over her face)
+            if (Math.random() < 0.5) c.fx.burst(dog.object.position.clone().setY(dog.object.position.y + 0.25), 0x8fd8ff, 2);
             for (let i = 0; i < 6; i++) bub(i).scale.setScalar(Math.max(0.001, 1 - k));
           });
-          await Promise.all([tilted, done]);
+          await done;
+          putAway(sprayer);
+          her.play('idle');
           for (let i = 0; i < 6; i++) { bub(i).visible = false; bub(i).scale.setScalar(1); }
           await dogOut(c);
           audio.bark();
-          c.fx.burst(dog.object.position.clone().setY(0.4), 0x8fd8ff, 20);
+          // a small splash at his feet (a big one at 0.4 m rose over her face beside him)
+          c.fx.burst(dog.object.position.clone().setY(0.1), 0x8fd8ff, 8);
           await dog.playOnce('jump');
           void water;
         },
@@ -689,7 +762,8 @@ async function dogIn(c: ActivityCtx) {
     b.pos.lerpVectors(from, tub, k);
     b.pos.y = from.y + (tub.y - from.y) * k + Math.sin(Math.PI * k) * 0.45;
   });
-  b.actor.yaw = Math.atan2(-c.forward.x, -c.forward.z);
+  // side-on to her (and the camera), so her hands on his back show and he does not hide her
+  b.actor.yaw = Math.atan2(c.right.x, c.right.z);
   b.actor.rest = 'sit';
   b.actor.play('sit');
 }

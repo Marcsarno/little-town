@@ -47,6 +47,10 @@ export class Occluders {
     }
   }
 
+  /** The camera last frame, and whether a close-up was on (to see a hard cut). */
+  private lastCam: THREE.Vector3 | null = null;
+  private wasClose = false;
+
   /**
    * Fade whatever crosses the segments from the camera to each target point. The last `keep` metres
    * before a target are ignored (so the furniture she is working at stays solid).
@@ -66,7 +70,23 @@ export class Occluders {
         if (p && p.distanceTo(cam) < len) it.want = FADED;
       }
     }
-    const k = damp(10, dt);
+    // in a close-up, a faded thing in the line of sight that is small or hangs off the floor (the bathroom's
+    // floating bubbles, a lamp, bottles on a shelf) goes away outright: at 22% it read as a ghost disc on her head.
+    // Walls and big furniture standing on the floor stay faded.
+    if (close) {
+      const sz = new THREE.Vector3();
+      for (const it of this.items) {
+        if (it.want !== FADED) continue;
+        it.box.getSize(sz);
+        if (Math.max(sz.x, sz.y, sz.z) < 1.2 || (it.box.min.y > 0.3 && Math.max(sz.x, sz.z) < 2.5)) it.want = 0;
+      }
+    }
+    // a hard cut (the camera jumped): everything takes its new look at once, no wall fading out in front of her
+    // (or a close-up's foreground starts hiding a frame or two after the cut: that snaps too)
+    const cut = (this.lastCam !== null && this.lastCam.distanceToSquared(cam) > 0.8 * 0.8) || (!!close && !this.wasClose);
+    this.lastCam = (this.lastCam ?? new THREE.Vector3()).copy(cam);
+    this.wasClose = !!close;
+    const k = cut ? 1 : damp(10, dt);
     this.faded = [];
     for (const it of this.items) {
       if (it.want < 1) this.faded.push(it.o.name);

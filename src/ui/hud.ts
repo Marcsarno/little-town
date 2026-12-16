@@ -243,7 +243,7 @@ export class Hud {
     void this.action.offsetWidth;
     this.action.classList.add('coach');
     const r = this.action.getBoundingClientRect(), c = this.root.getBoundingClientRect();
-    this.hand({ x: r.left - c.left + r.width * 0.32, y: r.top - c.top + r.height * 0.42 }, 'tap');
+    this.hand({ x: r.left - c.left + 34, y: r.top - c.top + r.height * 0.45 }, 'tap');   // on the picture: the word stays readable
     this.coachT = seconds;
     return true;
   }
@@ -327,10 +327,14 @@ export class Hud {
   private fitLabel() {
     const span = this.action.querySelector('span');
     if (!span) return;
-    for (const k of [3, 2.7, 2.45, 2.2]) {
+    // never under 20 px on a 390 px column (--u is 8 px there): "Back" is 32 px
+    span.classList.remove('long');
+    for (const k of [3.6, 3.3, 3, 2.7, 2.6]) {
       span.style.fontSize = `calc(var(--u) * ${k})`;
-      // one line per word at most two lines tall, and no word wider than the room it has
-      if (span.scrollWidth <= span.clientWidth + 1 && span.scrollHeight <= span.clientHeight + 1) break;
+      if (k === 2.6) span.classList.add('long');
+      // at most two lines (three at the smallest size), and no word wider than the room it has
+      // (3 px of height slack: the text shadow and descenders stick out a little)
+      if (span.scrollWidth <= span.clientWidth + 1 && span.scrollHeight <= span.clientHeight + 3) break;
     }
   }
 
@@ -481,6 +485,13 @@ export class Hud {
   }
 
   /** On-screen boxes (column px) of the HUD parts that are showing, for layout checks. */
+  /** The big button's box (hud px, the column's), or null while it is hidden: a hint can sit on it. */
+  actionBox() {
+    if (this.action.hidden) return null;
+    const r = this.action.getBoundingClientRect(), c = this.root.getBoundingClientRect();
+    return { x: r.left - c.left, y: r.top - c.top, w: r.width, h: r.height };
+  }
+
   boxes() {
     const root = this.root.getBoundingClientRect();
     const out: Record<string, { x: number; y: number; w: number; h: number }> = {};

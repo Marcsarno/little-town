@@ -150,7 +150,7 @@ interface Wait { test: () => boolean; res: () => void }
 const d_burst = (fx: Fx, at: THREE.Vector3) => { for (const c of [0xff7aa8, 0xffd34d, 0x7cc8ff, 0x8fe08a]) fx.burst(at, c, 8); };
 interface Balloon { i: number; o: THREE.Object3D; state: 'bunch' | 'held' | 'tied'; base: THREE.Vector3 }
 interface Find { id: string; o: THREE.Object3D; got: boolean; on: FamilyId | null; reach: number; tw: number }
-interface Puff { s: THREE.Sprite; v: THREE.Vector3; age: number; life: number; size: number }
+interface Puff { s: THREE.Sprite; v: THREE.Vector3; age: number; life: number; size: number; fx: boolean }
 interface Crumb { o: THREE.Object3D; p: THREE.Vector3; eaten: number; passed: number }
 
 /** A canvas sprite texture with a glyph (Zzz letters, the smell's wavy line). */
@@ -1149,7 +1149,7 @@ export class HomeQuests implements QuestScene {
     }
     // "Bzz! Yay!" over the bin
     const tex = glyphTexture((g) => {
-      g.font = '900 15px ui-rounded, Arial Rounded MT Bold, sans-serif';
+      g.font = '900 12px ui-rounded, Arial Rounded MT Bold, sans-serif';   // 15 px ran off the 64 px canvas
       g.textAlign = 'center';
       g.lineWidth = 4;
       g.strokeStyle = '#ffffff';
@@ -1200,14 +1200,8 @@ export class HomeQuests implements QuestScene {
       }
     }
     // the green stink trails from the shoe she carries
-    if (this.stink && this.carried && Math.random() < dt * 6) {
-      const p = this.carried.getWorldPosition(new THREE.Vector3());
-      this.puff(this.stinkMat, p.setY(p.y + 0.12), new THREE.Vector3((Math.random() - 0.5) * 0.25, 0.25, (Math.random() - 0.5) * 0.25), 0.3);
-    }
-    if (this.babciaShoe && Math.random() < dt * 3) {
-      const p = this.babciaShoe.getWorldPosition(new THREE.Vector3());
-      this.puff(this.stinkMat, p.setY(p.y + 0.1), new THREE.Vector3((Math.random() - 0.5) * 0.2, 0.22, 0), 0.26);
-    }
+    if (this.stink && this.carried) this.wisp(this.carried, dt, 4);
+    if (this.babciaShoe) this.wisp(this.babciaShoe, dt, 3);
     // everyone she passes with the stinky shoe says so (once each); Djadju's glasses fog up
     if (this.stink && this.carried && f && !d.busy()) {
       const p = d.player.pos;
@@ -1423,7 +1417,7 @@ export class HomeQuests implements QuestScene {
     const stinky = offering ? this.giBag : a?.step === 0 && this.carried?.visible ? this.carried : a?.step === 0 && run === 'washer' && this.gi?.gi.visible ? this.gi.gi : null;
     if (stinky) {
       const p = stinky.getWorldPosition(new THREE.Vector3());
-      if (Math.random() < dt * 5) this.puff(this.stinkMat, p.clone().setY(p.y + 0.15), new THREE.Vector3((Math.random() - 0.5) * 0.25, 0.25, (Math.random() - 0.5) * 0.25), 0.28);
+      this.wisp(stinky, dt, 4);
       if (!this.giFly) this.giFly = this.makeFly();
       const fl = this.giFly;
       fl.a += dt * 4.5;
@@ -2201,6 +2195,7 @@ export class HomeQuests implements QuestScene {
 
     this.updateCrumbs(dt);
     this.updateFx(dt);
+    this.stowCarry();
     this.shelf.update(dt);
     this.updateUi(dt);
     this.steerGuide();
@@ -2323,7 +2318,8 @@ export class HomeQuests implements QuestScene {
     this.puffs = this.puffs.filter((x) => x.age < x.life);
     // the arrow bounces over the thing to go to (not while Baxter's way shows: then its beacon is the one mark)
     const g = this.arrow;
-    const show = this.guideOn() && !this.d.guide?.showing;
+    // (and not while the Baxter-face pointer at the edge shows the way: one sign at a time)
+    const show = this.guideOn() && !this.d.guide?.showing && !this.ui.pointerAt();
     const tgt = show ? this.guide!() : null;
     g.visible = !!tgt;
     if (tgt) {
@@ -2332,15 +2328,52 @@ export class HomeQuests implements QuestScene {
     }
   }
 
-  private puff(mat: THREE.SpriteMaterial, at: THREE.Vector3, v: THREE.Vector3, size: number) {
+  /**
+   * The stink belongs to the stinky thing (the director: a face-sized cloud sat on her head): small wisps rise
+   * from just above it and drift away from her, each at most about the thing's own size, gone within a second.
+   */
+  private wisp(from: THREE.Object3D, dt: number, rate: number) {
+    if (Math.random() >= dt * rate) return;
+    const p = from.getWorldPosition(new THREE.Vector3());
+    const her = this.d.player.pos;
+    const away = new THREE.Vector3(p.x - her.x, 0, p.z - her.z);
+    if (away.lengthSq() > 1e-4) away.normalize().multiplyScalar(0.12);
+    this.puff(this.stinkMat, p.setY(p.y + 0.08), new THREE.Vector3(away.x + (Math.random() - 0.5) * 0.06, 0.2, away.z + (Math.random() - 0.5) * 0.06), 0.12, 1.1);
+  }
+
+  /** A station task that is not the quest's own is running: the carried thing and its smell are put away. */
+  private putAway() {
+    const r = this.d.stations.run;
+    return !!r && !this.d.stations.questOn.has(r.st.id);
+  }
+
+  /** While a task runs (putAway) the carried thing is hidden and her arms are free; back as it was after. */
+  private stowCarry() {
+    const away = this.putAway();
+    const a = this.d.player.actor;
+    if (away && this.carried && !this.stowed) {
+      this.stowed = { o: this.carried, carry: a.carry, visible: this.carried.visible };
+      this.carried.visible = false;
+      a.carry = null;
+    } else if (this.stowed && (!away || this.carried !== this.stowed.o)) {
+      if (this.carried === this.stowed.o) { this.carried.visible = this.stowed.visible; a.carry = this.stowed.carry; }
+      this.stowed = null;
+    } else if (this.stowed && this.carried) this.carried.visible = false;
+    for (const q of this.puffs) if (q.fx) q.s.visible = !away;
+  }
+  private stowed: { o: THREE.Object3D; carry: Actor['carry']; visible: boolean } | null = null;
+
+  private puff(mat: THREE.SpriteMaterial, at: THREE.Vector3, v: THREE.Vector3, size: number, life = 1.8) {
     if (this.puffs.length > 40) return;
+    const fx = mat === this.stinkMat || mat === this.smellMat;
+    if (fx && this.putAway()) return;
     const s = new THREE.Sprite(mat.clone());
     s.userData.noOcclude = true;
     s.renderOrder = 12;
     s.position.copy(at);
     s.scale.setScalar(0.01);
     this.d.scene.add(s);
-    this.puffs.push({ s, v, age: 0, life: 1.8, size });
+    this.puffs.push({ s, v, age: 0, life, size, fx });
   }
 
   /** One snore: a rumble she hears across the house (softer far away) and the living room's things wobble. */
