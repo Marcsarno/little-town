@@ -434,10 +434,12 @@ async function fingerRun(page, id, size) {
         // no touch for 6.5 s: the hand points at the thing, and nothing has moved on without her
         hinted = true;
         await play(page, 6.5);
-        const h = await page.evaluate(() => { const e = document.querySelector('.hand'); return e && !e.hidden ? { x: parseFloat(e.style.left), y: parseFloat(e.style.top) } : null; });
+        // the task hint (src/game/hint.ts): the ghost hand and the ring on the thing (or on the dirtiest spot of a wipe)
+        const h = await page.evaluate(() => { const e = document.querySelector('.hint-hand'); return e && !e.hidden ? { x: parseFloat(e.style.left), y: parseFloat(e.style.top) } : null; });
+        const ring = (await page.evaluate(() => __lt.hint())).ring;
         const still = await page.evaluate(() => __lt.stationTarget());
-        const inBox = h && boxes.some((b) => h.x >= b.x - 1 && h.x <= b.x + b.w + 1 && h.y >= b.y - 1 && h.y <= b.y + b.h + 1);
-        if (!inBox) problems.push(`${label}: no hint hand on the target after 6.5 s (hand ${JSON.stringify(h)})`);
+        const near = (q) => q && boxes.some((b) => q.x >= b.x - 1 && q.x <= b.x + b.w + 1 && q.y >= b.y - 1 && q.y <= b.y + b.h + 1);
+        if (!near(h) || !near(ring)) problems.push(`${label}: no hint hand and ring on the target after 6.5 s (hand ${JSON.stringify(h)}, ring ${JSON.stringify(ring)})`);
         if (!still || still.index !== t.index) problems.push(`${label}: the step moved on by itself while she waited`);
       }
     }
@@ -1577,6 +1579,23 @@ if (only.includes('y')) {
     await page.evaluate(() => { __lt.setManual(true); __lt.press('play'); });
     await tick(page, 1);
     await page.evaluate(() => __lt.teleport(-5.3, -3.4));   // the bedroom, far from the kitchen
+    // following him is optional (docs/INTERACTION.md "Tap Baxter for help"): he does not lead by himself; a real tap
+    // on him opens his card, and a real tap on "Show me!" sets him off
+    await tick(page, 3);
+    const gIdle = await page.evaluate(() => __lt.guide());
+    let hb = null;
+    for (let i = 0; i < 10 && !hb; i++) { hb = (await page.evaluate(() => __lt.help())).baxter; if (!hb) await tick(page, 0.5); }
+    if (hb) { const lay = await layout(page); const c = toClient(lay, hb.x + hb.w / 2, hb.y + hb.h / 2); await page.mouse.click(c.x, c.y); }
+    await tick(page, 0.3);
+    await page.waitForTimeout(450);   // the card's pop-in (CSS, real time)
+    const h1 = await page.evaluate(() => __lt.help());
+    const show = await page.evaluate(() => { const r = document.querySelector('.bx-help .show')?.getBoundingClientRect(); return r && { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height }; });
+    if (show) await page.mouse.click(show.x, show.y);
+    await tick(page, 0.2);
+    const h2 = await page.evaluate(() => __lt.help());
+    check('(y) Baxter does not lead by himself; a real tap on him opens his help card (what is next), "Show me!" sets him off',
+      gIdle.asked === 'no' && gIdle.mode !== 'lead' && h1.open && !!h1.text && !!show && show.h >= 56 && !h2.open && h2.last === 'show' && (await page.evaluate(() => __lt.guide())).asked === 'show',
+      `before ${gIdle.mode}/${gIdle.asked}, box ${JSON.stringify(hb)}, card ${JSON.stringify(h1)}, show ${JSON.stringify(show)}, after ${JSON.stringify(h2)}`);
     let g0 = null;
     for (let i = 0; i < 20; i++) { await tick(page, 0.5); g0 = await page.evaluate(() => __lt.guide()); if (g0.target && g0.mode === 'lead') break; }
     const tgt = g0.target;
@@ -1609,6 +1628,50 @@ if (only.includes('y')) {
     check('(y) a real tap on the quest strip calls Baxter (whistle)', ev.includes('whistle'), `strip ${JSON.stringify(q?.stripBox)}, events ${ev.slice(-4)}`);
     const errs = realErrors(log).filter((e) => !/GL Driver|GPU stall/.test(e) && !e.includes('[art]'));
     check('(y) no console errors in the tutorial and the guide', !errs.length, errs.slice(0, 3).join(' | '));
+    await page.close();
+  }
+  // (4) starting over (docs/INTERACTION.md "Play again and Start over"): a real tap on a finished quest's "Play again"
+  // on the jobs card restarts it at step 1 as a replay; the title's Start over wipes the game only after a 2 s hold
+  {
+    const { page, log } = await openGame(browser, base, { query: '' });
+    const tapSel = async (sel) => { const b = await page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel); if (b) await page.mouse.click(b.x, b.y); return !!b; };
+    await page.evaluate(() => { __lt.setQuests({ done: ['shoe', 'cookies'], times: { shoe: 1, cookies: 1 }, keepsakes: ['keep_shoe', 'keep_cookie'], active: null }); __lt.setStars(7); });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__lt);
+    await page.evaluate(() => __lt.ready);
+    await page.evaluate(() => { __lt.setManual(true); __lt.press('play'); });
+    await tick(page, 2);
+    await page.evaluate(() => __lt.press('jobs'));
+    const tapped = await tapSel('.qgrid [data-quest="cookies"][data-what="again"]');
+    await tick(page, 1);
+    const q = await page.evaluate(() => __lt.quests());
+    check('(y) a real tap on "Play again" (jobs card) restarts the finished cookie quest at its first step, as a replay',
+      tapped && q.active?.id === 'cookies' && q.active.step === 0 && q.active.replay === true, `tapped ${tapped}, active ${JSON.stringify(q.active)}`);
+    // Start over: open the card on the title, a 1 s hold does nothing, a 2 s hold clears the save (day 1, tutorial again)
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__lt);
+    await page.evaluate(() => __lt.ready);
+    await tapSel('.title-reset');
+    const w = await page.evaluate(() => { const r = document.querySelector('.reset-card .wipe')?.getBoundingClientRect(); return r && { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    let short = null, wiped = null;
+    if (w) {
+      await page.mouse.move(w.x, w.y);
+      await page.mouse.down();
+      await page.waitForTimeout(1000);
+      await page.mouse.up();
+      short = await page.evaluate(() => ({ card: __lt.resetCard(), saved: !!localStorage.getItem('little-town-save-v1') }));
+      await page.mouse.down();
+      const nav = page.waitForNavigation({ timeout: 20000 }).catch(() => null);
+      await page.waitForTimeout(2600);
+      await nav;
+      await page.waitForFunction(() => window.__lt);
+      await page.evaluate(() => __lt.ready);
+      wiped = await page.evaluate(() => ({ save: localStorage.getItem('little-town-save-v1'), day: __lt.state().day, stars: __lt.state().stars }));
+    }
+    check('(y) Start over (title): a 1 s hold keeps the game; a 2 s hold clears the save and starts day 1 with 0 stars',
+      !!short && short.card.open && short.saved && !!wiped && wiped.save === null && wiped.day === 1 && wiped.stars === 0, `card ${!!w}, 1 s ${JSON.stringify(short)}, 2 s ${JSON.stringify(wiped)}`);
+    const errs = realErrors(log).filter((e) => !/GL Driver|GPU stall/.test(e) && !e.includes('[art]'));
+    check('(y) no console errors in Play again and Start over', !errs.length, errs.slice(0, 3).join(' | '));
     await page.close();
   }
 }

@@ -36,7 +36,7 @@ export const FACE: Record<Who, string> = {
 
 /**
  * Baxter's tutorial (src/game/tutorial.ts, docs/INTERACTION.md): the first Play only, under 40 seconds, Baxter says
- * it all. Its one rule: when you don't know what to do, follow Baxter.
+ * it all. Its one rule: when you don't know what to do, tap Baxter (he shows the way if she wants).
  */
 export const TUTORIAL = {
   hi: 'Woof! Hi, Ari! Follow me!',
@@ -44,7 +44,7 @@ export const TUTORIAL = {
   pet: 'Pet me! Tap the big button!',
   petButton: 'Pet Baxter',
   petted: 'Woof! I love you!',
-  lead: 'Lost? Just follow me!',
+  lead: 'Lost? Tap me for help!',
   skip: 'Skip',
 };
 

@@ -7,6 +7,7 @@
 // lands on it and slides becomes the joystick, and a label that has just changed ignores a finger that lands
 // in its first moments (it walks instead), so walking past things never starts them by accident.
 import './style.css';
+import { resetSave, save, writeSave } from '../core/save';
 
 const ICON = {
   star: '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17l-5.7 3.1 1.2-6.4L2.8 9.3l6.4-.8z" fill="#ffd34d" stroke="#e8a317" stroke-width="1.4" stroke-linejoin="round"/></svg>',
@@ -29,6 +30,12 @@ export const ACTIONS: Record<ActionId, ActionLook> = {
 /** One of today's little jobs on the card. */
 export interface JobView { id: string; icon: string; label: string; done: boolean }
 
+/** A quest on the card: a finished one can be played again, the one she is on can be started over. */
+export interface QuestView { id: string; icon: string; title: string; state: 'done' | 'active' }
+
+/** How long (s) the grown-up holds "Start over" before the whole game is wiped. */
+export const RESET_HOLD = 2;
+
 export type HandKind = 'tap' | 'rub' | 'hold' | 'swipe';
 
 /** A finger landing on a label younger than this (game s) walks instead (the label changed under her thumb). */
@@ -48,6 +55,15 @@ export class Hud {
   private armT = 0;
   /** A finger on the action button: where it landed (column px), and the thing it landed on. */
   private held: { id: number; x: number; y: number; key: string } | null = null;
+  /** A quest button on the card was pressed (the home scene restarts the quest). */
+  onQuest: ((id: string, what: 'again' | 'restart') => void) | null = null;
+  /** Called just before the jobs card opens (the home scene fills in the quests). */
+  beforeCard: (() => void) | null = null;
+  private questKey = '';
+  /** The title's Start over card: the hold under way (real seconds), for the ring and the tests. */
+  private resetHold: { t0: number; raf: number } | null = null;
+  /** Set when the save was wiped (the page reloads). */
+  wiped = false;
   /** Hand a finger to the joystick (main.ts wires it to Input.adopt). */
   toStick: ((pointerId: number, x: number, y: number) => void) | null = null;
   private note: HTMLDivElement;
@@ -75,7 +91,7 @@ export class Hud {
         <div class="pill day" data-c="day">${ICON.sun}<span>1</span></div>
       </div>
       <button class="jobs-btn" data-id="jobs" hidden><i class="emo">📋</i><span>0/3</span></button>
-      <div class="card" hidden><b>Today's little jobs</b><ul></ul></div>
+      <div class="card" hidden><b>Today's little jobs</b><ul></ul><div class="quests" hidden><b>Quests</b><div class="qgrid"></div></div></div>
       <div class="task" hidden></div>
       <div class="hand" hidden><i class="emo">👆</i></div>
       <button class="back" data-id="back" hidden><i class="emo">↩️</i><span>Back</span></button>
@@ -85,6 +101,13 @@ export class Hud {
       <div class="title">
         <h1><span>Little</span><span>Town</span><small>starring Arianna</small></h1>
         <button class="play" data-id="play" disabled><span>Play</span></button>
+        <button class="title-reset" data-id="reset"><i class="emo">↺</i><span>Start over</span></button>
+        <div class="reset-card" hidden>
+          <p>Start a new game?<br><small>Everything goes back to day 1.</small></p>
+          <button class="keep"><span>Keep playing</span></button>
+          <button class="wipe"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18"/><circle class="fill" cx="22" cy="22" r="18"/></svg><span>Start over</span><small>hold</small></button>
+          <button class="lesson"><i class="emo">🐶</i><span>Show Baxter's lesson again</span></button>
+        </div>
       </div>`;
     container.appendChild(root);
     const q = <T extends HTMLElement>(s: string) => root.querySelector(s) as T;
@@ -106,8 +129,12 @@ export class Hud {
     this.card.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
+      // a quest's "Play again" / "Start this quest over"; anywhere else closes the card
+      const q = (e.target as HTMLElement).closest('[data-quest]') as HTMLElement | null;
       this.card.hidden = true;
+      if (q) this.onQuest?.(q.dataset.quest!, q.dataset.what === 'restart' ? 'restart' : 'again');
     });
+    this.wireReset();
     this.wireAction(container);
     for (const b of [this.play, this.back, this.jobsBtn]) {
       // act the moment the finger lands (fast for small hands); keep the touch away from the joystick
@@ -180,7 +207,9 @@ export class Hud {
       : id === 'jobs' ? !this.jobsBtn.hidden
       : id === this.actionId;
     if (id === 'jobs' && visible) {
+      if (this.card.hidden) this.beforeCard?.();
       this.card.hidden = !this.card.hidden;
+      if (!this.card.hidden) this.fitCard();
       return true;
     }
     const f = this.handlers.get(id);
@@ -232,7 +261,22 @@ export class Hud {
       this.action.dataset.id = id;
       this.action.dataset.kind = l.kind ?? '';
       this.action.innerHTML = `${pic(l.icon)}<span>${l.label}</span>`;
+      this.fitLabel();
       this.bump(this.action);
+    }
+  }
+
+  /**
+   * The label wraps only between words ("Make pancak/es" broke inside a word); a word too long for the button
+   * makes the whole label smaller instead.
+   */
+  private fitLabel() {
+    const span = this.action.querySelector('span');
+    if (!span) return;
+    for (const k of [3, 2.7, 2.45, 2.2]) {
+      span.style.fontSize = `calc(var(--u) * ${k})`;
+      // one line per word at most two lines tall, and no word wider than the room it has
+      if (span.scrollWidth <= span.clientWidth + 1 && span.scrollHeight <= span.clientHeight + 1) break;
     }
   }
 
@@ -264,6 +308,96 @@ export class Hud {
       ? `<li class="outing ${outing.done ? 'done' : ''}" data-job="${outing.id}">${pic(outing.icon)}<span>${outing.label}</span><em>${outing.done ? '✔' : ''}</em></li>`
       : '');
     if (more) this.bump(this.jobsBtn);
+  }
+
+  /** The quests on the card: finished ones get "Play again", the one she is on "Start this quest over". */
+  setQuests(list: QuestView[]) {
+    const key = JSON.stringify(list);
+    if (key === this.questKey) return;
+    this.questKey = key;
+    const box = this.card.querySelector('.quests') as HTMLDivElement;
+    box.hidden = list.length === 0;
+    const active = list.filter((q) => q.state === 'active'), done = list.filter((q) => q.state === 'done');
+    box.querySelector('.qgrid')!.innerHTML =
+      active.map((q) => `<button class="q-over" data-quest="${q.id}" data-what="restart">${pic(q.icon)}<span>${q.title}</span><small>↺ Start this quest over</small></button>`).join('') +
+      (done.length ? `<i class="q-againhead">↻ Play again</i><div class="q-tiles">` +
+        done.map((q) => `<button class="q-again" data-quest="${q.id}" data-what="again" aria-label="Play again: ${q.title}">${pic(q.icon)}<small>↻</small></button>`).join('') +
+        '</div>' : '');
+  }
+
+  /** The card must fit the play rect without scrolling (a touch anywhere closes it): squeeze the job rows if not. */
+  private fitCard() {
+    this.card.classList.remove('tight');
+    if (this.card.scrollHeight > this.card.clientHeight + 1) this.card.classList.add('tight');
+  }
+
+  /** The title's "Start over" (for the grown-up): a card with a big "Keep playing" and a 2 s hold to wipe the game. */
+  private wireReset() {
+    const open = this.title.querySelector('.title-reset') as HTMLButtonElement;
+    const card = this.title.querySelector('.reset-card') as HTMLDivElement;
+    const wipe = card.querySelector('.wipe') as HTMLButtonElement;
+    const lesson = card.querySelector('.lesson') as HTMLButtonElement;
+    const stop = (e: Event) => { e.preventDefault(); e.stopPropagation(); };
+    open.addEventListener('pointerdown', (e) => { stop(e); this.showReset(true); });
+    card.addEventListener('pointerdown', stop);
+    card.querySelector('.keep')!.addEventListener('pointerdown', (e) => { stop(e); this.showReset(false); });
+    lesson.addEventListener('pointerdown', (e) => {
+      stop(e);
+      // Baxter's tutorial once more on the next Play; nothing else changes
+      save.tutorialDone = false;
+      writeSave();
+      lesson.classList.add('done');
+      lesson.querySelector('span')!.textContent = 'Baxter will show you!';
+      setTimeout(() => this.showReset(false), 900);
+    });
+    wipe.addEventListener('pointerdown', (e) => {
+      stop(e);
+      if (this.resetHold) return;
+      try { wipe.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+      const t0 = performance.now();
+      const tick = () => {
+        const k = Math.min(1, (performance.now() - t0) / (RESET_HOLD * 1000));
+        wipe.style.setProperty('--k', String(k));
+        if (k >= 1) { this.resetHold = null; this.wipeGame(); return; }
+        if (this.resetHold) this.resetHold.raf = requestAnimationFrame(tick);
+      };
+      this.resetHold = { t0, raf: requestAnimationFrame(tick) };
+    });
+    const let_go = () => {
+      if (!this.resetHold) return;
+      cancelAnimationFrame(this.resetHold.raf);
+      this.resetHold = null;
+      wipe.style.setProperty('--k', '0');
+    };
+    wipe.addEventListener('pointerup', let_go);
+    wipe.addEventListener('pointercancel', let_go);
+    wipe.addEventListener('pointerleave', let_go);
+  }
+
+  /** Open or close the title's Start over card. */
+  showReset(on: boolean) {
+    const card = this.title.querySelector('.reset-card') as HTMLDivElement;
+    card.hidden = !on;
+    this.title.classList.toggle('resetting', on);
+    if (on) {
+      const lesson = card.querySelector('.lesson') as HTMLButtonElement;
+      lesson.classList.remove('done');
+      lesson.querySelector('span')!.textContent = "Show Baxter's lesson again";
+    }
+  }
+
+  /** The hold is done: the whole save goes (the tutorial flag too) and the game starts again at day 1. */
+  private wipeGame() {
+    this.wiped = true;
+    resetSave();
+    location.reload();
+  }
+
+  /** The Start over card, for the tests: open, and how far the hold ring is. */
+  resetState() {
+    const card = this.title.querySelector('.reset-card') as HTMLDivElement;
+    const wipe = card.querySelector('.wipe') as HTMLElement;
+    return { open: !card.hidden && !this.title.hidden, hold: parseFloat(wipe.style.getPropertyValue('--k') || '0'), holding: !!this.resetHold };
   }
 
   get jobsCardOpen() {

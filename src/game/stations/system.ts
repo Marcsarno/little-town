@@ -9,7 +9,7 @@ import { save, writeSave } from '../../core/save';
 import { totalStars } from '../stars';
 import type { Stage } from '../../core/stage';
 import { clock, damp } from '../../core/tween';
-import type { HandKind, Hud } from '../../ui/hud';
+import type { Hud } from '../../ui/hud';
 import type { Baxter } from '../baxter';
 import type { World } from '../collision';
 import type { FollowCamera } from '../follow-camera';
@@ -23,6 +23,7 @@ import { jobsForDay } from './jobs';
 import { cook, dishes, feed } from './kitchen';
 import { fitShot, framePoints, inset } from './frame';
 import { setOpacity, worldPos } from './kit';
+import { Hint, type HintBox, type HintGesture } from '../hint';
 import { bath, bed, mop, teeth, tidy } from './rooms';
 import { STATION_IDS, type Activity, type ActivityCtx, type ScreenBox, type StationEntry, type StationId, type Step, type TouchApi } from './types';
 
@@ -32,7 +33,6 @@ const CLOSE_FOV = 40;
 const CLOSE_PITCH = THREE.MathUtils.degToRad(52);
 const CLOSE_SIDE = THREE.MathUtils.degToRad(40);   // from behind her shoulder, so she does not hide the work
 const EASE = 0.6;          // s, camera in and out
-const HINT_AFTER = 6;      // s without progress before the hand shows where to touch (docs/PORTRAIT.md 4)
 const MARGIN = 24;         // px between the working area and the play rect's edges
 const MIN_BOX = 64;        // px: every target's touch box is at least this big (the rule says 56)
 const PAD = 14;            // px of forgiveness around a touch box
@@ -186,7 +186,16 @@ interface Run {
   fitKey: string;
   cleanups: (() => void)[];
   fov: number;
+  /** Steps finished so far (the default count), the rub / hold progress of this step, the last touch (column px). */
+  doneSteps: number;
+  k: number;
+  touchAt: { x: number; y: number } | null;
+  tally: { icon: string; of: number; done(): number } | null;
+  tallyShown: number;
 }
+
+/** The hint's verb for a gesture when a step names none (at most four words, never the only instruction). */
+const CAPTION: Record<string, string> = { tap: 'Tap!', hold: 'Hold it!', rub: 'Rub rub!', swipe: 'Swipe!' };
 
 export class StationSystem {
   readonly list: Station[] = [];
@@ -200,8 +209,11 @@ export class StationSystem {
   bonusGiven = false;
   /** Told when an activity is finished (its celebration), first time today or a replay (quests listen). */
   onDone: ((id: string) => void) | null = null;
+  /** The task hints (src/game/hint.ts): the ring on the thing, the ghost hand, the count, the answers. */
+  readonly hint: Hint;
 
   constructor(private d: Deps) {
+    this.hint = new Hint(d.stage.container, () => d.stage.playRect());
     for (const id of STATION_IDS) {
       try {
         this.list.push(new Station(ACTIVITIES[id], d));
@@ -338,13 +350,55 @@ export class StationSystem {
       if (step.gesture.kind === 'hold' && r.holding !== null) {
         r.held += dt;
         r.lastInput = r.t;
+        this.hint.touched();
         const k = Math.min(1, r.held / step.gesture.seconds);
+        r.k = k;
         step.progress?.(k);
         if (k >= 1) this.complete();
       }
-      if (r.phase === 'steps' && r.t - r.lastInput > HINT_AFTER && step.auto === undefined) this.showHand(step);
-      else if (r.t - r.lastInput <= HINT_AFTER) this.d.hud.hand(null);
-    } else this.d.hud.hand(null);
+    }
+    // the big count (a rising number where she touched when it goes up) and the meter of a rub, hold or wipe
+    if (r.phase === 'walk' || r.phase === 'leaving') { this.hint.update(dt); return; }
+    if (r.tally) {
+      const done = Math.min(r.tally.of, r.tally.done());
+      if (done > r.tallyShown) {
+        const at = r.touchAt ?? this.ringCentre();
+        if (at) this.hint.good(at.x, at.y - 30, String(done));
+      }
+      r.tallyShown = done;
+      this.hint.setTally({ icon: r.tally.icon, of: r.tally.of, done });
+    }
+    const st = r.phase === 'steps' ? step : null;
+    this.hint.setMeter(st?.meter ? st.meter() : st && (st.gesture.kind === 'rub' || st.gesture.kind === 'hold') && st.auto === undefined ? r.k : null);
+    this.hint.update(dt);
+  }
+
+  private ringCentre() {
+    const h = this.hint.describe().ring;
+    return h ? { x: h.x, y: h.y } : null;
+  }
+
+  /** Where the hint ring goes for a step: its own aim point, else its first target's touch box, else the area's middle. */
+  private hintBox(step: Step): HintBox | null {
+    const own = step.aim?.(this.api);
+    if (own) return { x: own.x - 48, y: own.y - 48, w: 96, h: 96 };
+    const t = this.targetsOf(step)[0];
+    if (t) return this.screenBox(t);
+    const a = this.areaOf(step);
+    return a ? { x: a.x + a.w / 2 - 48, y: a.y + a.h / 2 - 48, w: 96, h: 96 } : null;
+  }
+
+  /** The hint for the step that has just begun (nothing for a step that plays by itself). */
+  private showHint(step: Step) {
+    if (step.auto !== undefined) { this.hint.clear(); return; }
+    const g = step.gesture.kind as HintGesture;
+    const dir = this.swipeDir(step);
+    this.hint.show({
+      target: () => (this.run?.steps[this.run.index] === step && this.run.phase === 'steps' ? this.hintBox(step) : null),
+      gesture: g,
+      dir: dir ? { x: dir.x, y: dir.y } : undefined,
+      caption: step.caption ?? CAPTION[g],
+    });
   }
 
   /** The working area of an activity: what it names, or every part plus her hands. */
@@ -460,8 +514,10 @@ export class StationSystem {
       st, ctx, live, steps: [], index: 0, phase: 'walk', every: [], resolveStep: null, resolveFree: null, lastInput: 0, t: 0,
       ptr: null, holding: null, held: 0, wantLook: new THREE.Vector3(), shotDir, shotDist: 2,
       points: [], girl: [], frameObjs: [], rest: new THREE.Vector3(), fitKey: '', cleanups: [], fov,
+      doneSteps: 0, k: 0, touchAt: null, tally: null, tallyShown: 0,
     };
     this.run = r;
+    this.hint.end();
     if (opts.variant) act.variant?.(ctx, opts.variant);
     const stand = this.standOf(st, ctx, act);
     const area = this.workArea(st, ctx, stand.at, act);
@@ -499,6 +555,11 @@ export class StationSystem {
 
     r.steps = st.activity.steps(ctx);
     const free = st.activity.freePlay ? r.steps.pop() ?? null : null;
+    {
+      const nSteps = r.steps.filter((x) => x.auto === undefined).length;
+      r.tally = st.activity.tally?.(ctx) ?? (nSteps > 1 ? { icon: '⭐', of: nSteps, done: () => r.doneSteps } : null);
+      r.tallyShown = 0;
+    }
     for (r.index = 0; r.index < r.steps.length; r.index++) {
       const step = r.steps[r.index];
       r.phase = 'steps';
@@ -506,14 +567,16 @@ export class StationSystem {
       r.ptr = null;
       r.holding = null;
       r.held = 0;
+      r.k = 0;
       step.begin?.();
+      this.showHint(step);
       await new Promise<void>((res) => {
         r.resolveStep = res;
         if (step.auto !== undefined) void clock.tween(step.auto, () => {}).then(() => { if (r.resolveStep === res) this.complete(); });
       });
       if (!live.on) return false;
       r.phase = 'react';
-      d.hud.hand(null);
+      this.hint.clear();
       if (step.react) await step.react();
       if (!live.on) return false;
       if (r.index < r.steps.length - 1) audio.ding(1 + r.index * 0.03);
@@ -521,6 +584,8 @@ export class StationSystem {
 
     // celebration
     r.phase = 'celebrate';
+    this.hint.clear();
+    this.hint.setMeter(null);
     this.celebrate(st);
     await ctx.wait(1.4);
     if (!live.on) return false;
@@ -541,7 +606,12 @@ export class StationSystem {
     const r = this.run;
     if (!r || r.phase !== 'steps') return false;
     const step = r.steps[r.index];
-    if (step.gesture.kind === 'rub' || step.gesture.kind === 'hold') step.progress?.(1);
+    if (step.gesture.kind === 'rub' || step.gesture.kind === 'hold') { step.progress?.(1); r.k = 1; }
+    if (step.auto === undefined) {
+      r.doneSteps++;
+      const at = r.touchAt;
+      this.hint.good(at?.x, at?.y);
+    }
     const res = r.resolveStep;
     r.resolveStep = null;
     r.ptr = null;
@@ -572,7 +642,7 @@ export class StationSystem {
     r.every = [];
     for (const fn of r.cleanups.splice(0)) fn();
     d.input.capture = null;
-    d.hud.hand(null);
+    this.hint.end();
     d.hud.showBack(false);
     d.hud.setTask(null);
     const st = r.st;
@@ -726,7 +796,8 @@ export class StationSystem {
     floor: (x, y, h = 0) => this.floorAt(x, y, h),
     plane: (x, y, n, p) => this.planeAt(x, y, n, p),
     screen: (v) => this.toScreen(v),
-    progress: () => { if (this.run) this.run.lastInput = this.run.t; },
+    progress: () => { if (this.run) { this.run.lastInput = this.run.t; this.hint.touched(); } },
+    good: (x, y, label) => this.hint.good(x, y, label),
   };
 
   /** Wanted swipe direction on screen (unit, y down), or null for any. */
@@ -765,19 +836,12 @@ export class StationSystem {
     return { x: a.x + a.w / 2, y: a.y + a.h / 2 };
   }
 
-  private showHand(step: Step) {
-    const c = this.aimOf(step);
-    const kind: HandKind = step.gesture.kind;
-    const dir = this.swipeDir(step) ?? new THREE.Vector2(0, -1);
-    this.d.hud.hand({ x: c.x, y: c.y }, kind, { x: dir.x, y: dir.y });
-  }
-
   /** A gentle "not quite": the thing to touch wobbles and the hand shows where. */
   private nudge(step: Step) {
     const t = this.targetsOf(step)[0];
     if (t) this.d.poke(t);
     audio.pop(0.7, 0.12);
-    if (this.run) this.run.lastInput = this.run.t - HINT_AFTER - 0.01;
+    this.hint.wrong();
   }
 
   /** Where the current step wants a touch, in column px, with every target's touch box (tests drive real pointer events with it). */
@@ -940,10 +1004,11 @@ export class StationSystem {
       if (!r || (r.phase !== 'steps' && r.phase !== 'free')) return;
       const step = r.steps[r.index];
       r.lastInput = r.t;
-      this.d.hud.hand(null);
+      r.touchAt = { x, y };
       if (step.touch) {
         r.ptr = { id, x, y, sx: x, sy: y, travel: 0, turned: false };
         if (!step.touch(x, y, this.api)) this.nudge(step);
+        else this.hint.touched();
         return;
       }
       if (r.phase === 'free') return;
@@ -953,10 +1018,13 @@ export class StationSystem {
         if (on) this.complete();
         else this.nudge(step);
       } else if (g.kind === 'hold') {
-        if (on) { r.holding = id; r.held = 0; }
+        if (on) { r.holding = id; r.held = 0; this.hint.touched(); }
         else this.nudge(step);
       } else {
         r.ptr = { id, x, y, sx: x, sy: y, travel: 0, turned: false };
+        // a swipe or a rub that starts on the thing is right so far; far off it, the ring shows where
+        if (step.target === null || this.hit(step.target, x, y, PAD + 30) !== null) this.hint.touched();
+        else this.nudge(step);
       }
     },
     move: (id, x, y) => {
@@ -975,8 +1043,12 @@ export class StationSystem {
         const seg = Math.hypot(x - p.x, y - p.y);
         if (step.target === null || this.hit(step.target, x, y, PAD + 30) !== null) {
           r.lastInput = r.t;
+          r.touchAt = { x, y };
+          this.hint.touched();
+          // progress is kept between strokes: lifting the finger never loses any of it
           p.travel += seg;
-          const k = Math.min(1, p.travel / g.amount);
+          const k = Math.min(1, r.k + seg / g.amount);
+          r.k = k;
           step.progress?.(k);
           if (k >= 1) this.complete();
         }

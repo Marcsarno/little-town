@@ -156,3 +156,14 @@ and barks near it; when she drives herself `placeNavPointer()` puts the Baxter-f
 (`QuestUi.placePointer`) on the play-rect edge toward the place (hidden once it is on screen). All of it is off while
 `assist.on` is false (`__lt.setManual(true)` in the hook-driven suites; `?assist=1` or `__lt.assist(true)` turns it
 back on). A quest `q:*` action may replace "Let's go". `describe()` adds `questPlace` and `pointer`.
+
+## Play again / Start this quest over (Dec 16)
+
+- `QuestManager.restart(id, replay)`: sets `active = { id, step: 0, got: [], replay, day }`, saves, logs
+  `id:again` or `id:over`. A finished quest restarts as a replay (no keepsake twice); "start over" keeps the
+  quest's own replay flag.
+- `HomeScene.questAgain(id, what)` does it from the jobs card: the old `HomeQuests` adapter is detached (it is
+  disposed for good), a new one is made (`makeQuest()`) and attached, so the quest starts from its first beat.
+  The card's list comes from `HomeScene.questList()` through `hud.beforeCard`.
+- `QuestUi.placePointer(at, size = 48)`: the second argument is the pointer's size in px (the town can pass 72
+  for the car); it scales the face and arrow through the CSS variable `--ps`.

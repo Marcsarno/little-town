@@ -13,7 +13,7 @@ import { nextDay, save, writeSave } from '../core/save';
 import { totalStars } from './stars';
 import { CLOSEUP_AWAY, CLOSEUP_LINE } from './family-data';
 import type { Stage } from '../core/stage';
-import { ACTIONS as HUD_ACTIONS, type Hud } from '../ui/hud';
+import { ACTIONS as HUD_ACTIONS, type Hud, type QuestView } from '../ui/hud';
 import { PLACE_ICON, type HomeDoor, type Router } from './router';
 import { Actor } from './actor';
 import { Baxter } from './baxter';
@@ -36,9 +36,11 @@ import { Squishy } from './squishy';
 import { Wobbler } from './wobble';
 import { HomeQuests } from './quests/home';
 import { quests } from './quests/manager';
+import { builtQuests, questById } from './quests/defs';
 import { ActionPicker, type ActionCandidate } from './action';
 import { Shimmer } from './shimmer';
 import { BaxterGuide } from './quests/guide';
+import { HelpCard, type HelpNext } from './quests/help';
 import { Tutorial } from './tutorial';
 import { REACH } from './family-data';
 
@@ -92,6 +94,8 @@ export class HomeScene implements GameScene {
   shimmer!: Shimmer;
   /** Baxter the guide (src/game/quests/guide.ts). */
   guide!: BaxterGuide;
+  /** Tap Baxter for help: his small card (src/game/quests/help.ts). */
+  help!: HelpCard;
   /** Baxter's tutorial on the first Play (src/game/tutorial.ts). */
   tutorial!: Tutorial;
   private tutorialTried = false;
@@ -152,6 +156,7 @@ export class HomeScene implements GameScene {
     this.occluders = new Occluders(this.house);
     this.shimmer = new Shimmer(this.scene);
     this.guide = new BaxterGuide({ scene: this.scene, world: this.world, baxter: this.baxter, player: this.player, stage: this.ctx.stage, camera: () => this.camera });
+    this.help = new HelpCard(this.ctx.stage);
     this.stations = new StationSystem({
       scene: this.scene, house: this.house, data: this.data, world: this.world, fx: this.fx, player: this.player, baxter: this.baxter,
       follow: this.follow, hud: this.ctx.hud, input: this.ctx.input, stage: this.ctx.stage, poke: (o) => this.wobbler.poke(o, 0.6),
@@ -173,19 +178,7 @@ export class HomeScene implements GameScene {
       });
       void this.family.start();
     }
-    this.quest = new HomeQuests({
-      scene: this.scene, house: this.house, data: this.data, world: this.world, fx: this.fx, player: this.player, baxter: this.baxter,
-      elf: this.elf, family: this.family, stations: this.stations, stage: this.ctx.stage, hud: this.ctx.hud,
-      camera: () => this.camera,
-      busy: () => this.stations.busy || this.views.busy || !!this.family?.busy || this.leaving || this.ctx.hud.titleOpen || this.tutorial.blocking,
-      poke: (o) => this.wobbler.poke(o, 0.6),
-      guide: this.guide,
-      elfFound: () => this.found,
-      findElf: () => {
-        if (!this.found) this.findElf();
-        else { void this.elf.playOnce('caught'); audio.pop(1.4); this.quest?.onElf(); }
-      },
-    });
+    this.quest = this.makeQuest();
     this.tutorial = new Tutorial({
       stage: this.ctx.stage, hud: this.ctx.hud, player: this.player, baxter: this.baxter, guide: this.guide, stations: this.stations,
       world: this.world, fx: this.fx, camera: () => this.camera,
@@ -265,8 +258,57 @@ export class HomeScene implements GameScene {
     }
   }
 
+  /** The home's quest adapter (a fresh one also restarts a quest from its first step: questAgain). */
+  private makeQuest() {
+    return new HomeQuests({
+      scene: this.scene, house: this.house, data: this.data, world: this.world, fx: this.fx, player: this.player, baxter: this.baxter,
+      elf: this.elf, family: this.family, stations: this.stations, stage: this.ctx.stage, hud: this.ctx.hud,
+      camera: () => this.camera,
+      busy: () => this.stations.busy || this.views.busy || !!this.family?.busy || this.leaving || this.ctx.hud.titleOpen || this.tutorial.blocking,
+      poke: (o) => this.wobbler.poke(o, 0.6),
+      guide: this.guide,
+      elfFound: () => this.found,
+      findElf: () => {
+        if (!this.found) this.findElf();
+        else { void this.elf.playOnce('caught'); audio.pop(1.4); this.quest?.onElf(); }
+      },
+    });
+  }
+
+  /** The quests on the jobs card: every finished one (Play again) and the one she is on (Start this quest over). */
+  private questList(): QuestView[] {
+    const q = save.quests;
+    const out: QuestView[] = [];
+    const a = q.active ? questById(q.active.id) : null;
+    if (a) out.push({ id: a.id, icon: a.keepIcon, title: a.title, state: 'active' });
+    for (const def of builtQuests()) if (q.done.includes(def.id) && def.id !== a?.id) out.push({ id: def.id, icon: def.keepIcon, title: def.title, state: 'done' });
+    return out;
+  }
+
+  /**
+   * "Play again" (a finished quest, any time: the fun and the small replay reward, never the keepsake twice) or
+   * "Start this quest over" (she is stuck): the quest goes back to its first step at once, and a fresh home
+   * adapter runs it from there exactly as after a reload; Baxter then leads to it as for any quest.
+   */
+  questAgain(id: string, what: 'again' | 'restart') {
+    if (this.stations.busy || this.views.busy || this.family?.busy || this.leaving || this.tutorial.blocking) return false;
+    const def = questById(id);
+    if (!def || !def.steps.length) return false;
+    const a = save.quests.active;
+    quests.restart(id, what === 'again' ? true : a?.id === id ? a.replay : save.quests.done.includes(id));
+    if (this.quest) quests.detach(this.quest);
+    this.player.locked = false;
+    this.quest = this.makeQuest();
+    quests.attach(this.quest);
+    audio.sparkle(0.1);
+    this.fx.burst(this.player.pos.clone().setY(1.1), 0xfff2a8, 16);
+    return true;
+  }
+
   enter() {
     this.ctx.input.onTap = (x, y) => this.tap(x, y);
+    this.ctx.hud.onQuest = (id, what) => void this.questAgain(id, what);
+    this.ctx.hud.beforeCard = () => this.ctx.hud.setQuests(this.questList());
     // the one action button: whatever thing the picker holds now (its id is the button's id, for the tests)
     for (const id of ['found', 'goodnight', 'station', 'family', 'quest', 'out', 'tutorial']) {
       this.ctx.hud.on(id, () => {
@@ -410,9 +452,13 @@ export class HomeScene implements GameScene {
     if (y > play.y + play.h) { this.quest?.tapLine(); return; }
     if (this.tutorial.tap()) return;
     if (this.quest?.tap(x, y)) return;   // a quest line, the "!", a hidden sock, the keepsake shelf
+    if (this.quest?.pointerHit(x, y) && this.openHelp()) return;   // his face pointer at the edge is him too
     this.ray.setFromCamera(new THREE.Vector2((x / st.width) * 2 - 1, -(y / st.height) * 2 + 1), this.camera);
     const targets: THREE.Object3D[] = [this.elf.object, this.baxter.actor.object, this.house, ...this.squishies.map((s) => s.object)];
     const hit = this.ray.intersectObjects(targets, true).find((h) => h.object.visible);
+    // a tap on (or near) Baxter is help (petting him is the action button when she stands by him)
+    const onElf = !!hit && (() => { for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) if (o === this.elf.object) return true; return false; })();
+    if (!onElf && this.onBaxter(x, y) && this.openHelp()) return;
     if (!hit) return;
     const owner = (root: THREE.Object3D) => {
       for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) if (o === root) return true;
@@ -440,6 +486,59 @@ export class HomeScene implements GameScene {
       audio.pop(0.8 + Math.random() * 0.5);
       this.fx.burst(hit.point, 0xfff2a8, 8);
     }
+  }
+
+  // ------------------------------------------------------------------ tap Baxter for help
+  /** Baxter's touch box on screen: his projected box grown to at least 110 px round his middle (a generous target). */
+  baxterBox() {
+    const o = this.baxter.actor.object;
+    if (!o.visible) return null;
+    const bb = new THREE.Box3().setFromObject(o);
+    const st = this.ctx.stage;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const cx of [bb.min.x, bb.max.x]) for (const cy of [bb.min.y, bb.max.y]) for (const cz of [bb.min.z, bb.max.z]) {
+      const q = new THREE.Vector3(cx, cy, cz).project(this.camera);
+      if (q.z > 1) return null;
+      const sx = ((q.x + 1) / 2) * st.width, sy = ((1 - q.y) / 2) * st.height;
+      x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+    }
+    const hw = Math.max(55, (x1 - x0) / 2 + 12), hh = Math.max(55, (y1 - y0) / 2 + 12);
+    return { x: (x0 + x1) / 2 - hw, y: (y0 + y1) / 2 - hh, w: hw * 2, h: hh * 2 };
+  }
+
+  private onBaxter(x: number, y: number) {
+    const b = this.baxterBox();
+    return !!b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+  }
+
+  /** Nothing else needs the screen: no close-up, no line or reward card, no tutorial, no jobs card, no together-moment. */
+  private helpAllowed() {
+    return !this.stations.busy && !this.views.busy && !this.leaving && !this.family?.busy && !this.ctx.hud.titleOpen
+      && !this.ctx.hud.jobsCardOpen && !(this.quest?.lineBusy() ?? false) && !this.tutorial.blocking;
+  }
+
+  /** What is next, for the card: the quest's step, else a sparkling thing not done today (the nearest), else all done. */
+  private helpNext(): { next: HelpNext; to: { x: number; z: number; name: string } | null } {
+    const q = this.quest?.helpNext();
+    if (q) return { next: q, to: null };
+    const p = this.player.pos;
+    const todo = this.stations.list.filter((s) => !save.stationsToday.includes(s.id))
+      .sort((a, b) => Math.hypot(a.entry.pos[0] - p.x, a.entry.pos[1] - p.z) - Math.hypot(b.entry.pos[0] - p.x, b.entry.pos[1] - p.z))[0];
+    if (todo) {
+      const w = todo.activity.label.split(/\s+/);
+      return { next: { icon: todo.activity.icon, text: w.length <= 3 ? `Next: ${todo.activity.label}` : w.slice(0, 5).join(' '), canShow: true }, to: { x: todo.entry.pos[0], z: todo.entry.pos[1], name: `station:${todo.id}` } };
+    }
+    return { next: { icon: '🌟', text: 'All done! Play anything!', canShow: false }, to: null };
+  }
+
+  /** She tapped Baxter: he comes to her and his card opens. */
+  openHelp() {
+    if (this.help.isOpen || !this.helpAllowed()) return false;
+    const { next, to } = this.helpNext();
+    this.guide.come();
+    audio.bark();
+    this.help.open(next, () => { this.guide.show(to); });
+    return true;
   }
 
   // ------------------------------------------------------------------ the action button
@@ -562,7 +661,8 @@ export class HomeScene implements GameScene {
       if (Tutorial.wanted()) this.tutorial.start();
     }
     this.tutorial.update(dt, busy || !!this.family?.busy || this.leaving);
-    this.guide.update(dt, busy || !!this.family?.busy || this.leaving || hud.titleOpen || lineBusy);
+    this.guide.update(dt, busy || !!this.family?.busy || this.leaving || hud.titleOpen || lineBusy || this.help.isOpen);
+    if (this.help.isOpen && !this.helpAllowed()) this.help.close();   // never under a close-up, a line or a reward card
 
     this.frameCamera();
     this.views.update(dt);
@@ -583,7 +683,10 @@ export class HomeScene implements GameScene {
   }
 
   exit() {
+    this.ctx.hud.onQuest = null;
+    this.ctx.hud.beforeCard = null;
     this.tutorial.dispose();
+    this.help.close();
     this.guide.dispose();
     if (this.quest) quests.detach(this.quest);
     this.quest = null;
@@ -598,6 +701,7 @@ export class HomeScene implements GameScene {
     this.family?.dispose();
     this.fx.dispose();
     this.shimmer.dispose();
+    this.help.dispose();
     for (const s of this.squishies) s.dispose();
     for (const st of this.stations.list) st.root.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     this.scene.traverse((o) => {

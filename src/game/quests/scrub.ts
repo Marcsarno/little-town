@@ -20,8 +20,8 @@ const PIANO = { z0: 2.68, z1: 3.52, y1: 0.62 };
 
 export const SCRUB_ENTRY: StationEntry = { id: 'scrub', room: 'playroom', pos: [2.3, 2.15], yaw: Math.PI / 2, focus: [ART_WALL.x, 0.6, 2.75], radius: 0.9 };
 
-const BRUSH = 0.09;        // m, the sponge's wiping radius
-const CLEAN_ENOUGH = 0.9;
+const BRUSH = 0.12;        // m, the sponge's wiping radius (was 0.09: too many strokes for her)
+const CLEAN_ENOUGH = 0.8;  // the rest sparkles away (was 0.9)
 
 /** Lilah's crayons: loops, zigzags, a sun, a stick dog, hearts and her name. Drawn in wall terms (p right, q down, px). */
 function drawScribbles(g: CanvasRenderingContext2D, W: number, H: number) {
@@ -135,7 +135,8 @@ export const scrub: Activity = {
       api.done();
     };
     return [{
-      gesture: { kind: 'rub', amount: 1 }, target: null,
+      gesture: { kind: 'rub', amount: 1 }, target: null, caption: 'Scrub it off!',
+      meter: () => Math.min(1, layer.clean / CLEAN_ENOUGH),
       begin() {
         void hop(c, sp, new THREE.Vector3(a.x - 0.04, 0.55, c.entry.pos[1]), 0.2, 0.45).then(() => at(new THREE.Vector3(a.x, 0.55, c.entry.pos[1])));
       },

@@ -28,6 +28,10 @@ function tableSpot(c: ActivityCtx) {
 
 const stackY = (i: number) => 0.018 + i * 0.021;
 
+/** The quest version of this run of the stove (for the count's picture) and how many are on the plate. */
+const cookRun = new WeakMap<ActivityCtx, { variant: string; served: number }>();
+const COOK_ICON: Record<string, string> = { cookies: '🍪', pierogi: '🥟', cake: '🎂' };
+
 export const cook: Activity = {
   // from her right, looking along the worktop: bowl, pan and plate run down the tall screen
   id: 'cook', side: 72, pitch: 66, label: 'Make pancakes', icon: '🥞', room: 'kitchen', view: 1.25,
@@ -60,8 +64,13 @@ export const cook: Activity = {
       p.scale.setScalar(1);
     }
   },
+  tally: (c) => {
+    const run = cookRun.get(c);
+    return { icon: COOK_ICON[run?.variant ?? ''] ?? '🥞', of: 3, done: () => run?.served ?? 0 };
+  },
   variant(c, name) {
     // a quest bakes cookies or cooks pierogi: the three pancakes look like that for this run only
+    cookRun.set(c, { variant: name, served: 0 });
     const look = VARIANTS[name];
     if (!look) return;
     for (let i = 0; i < 3; i++) {
@@ -85,11 +94,14 @@ export const cook: Activity = {
   steps(c) {
     const pan = c.part('pan'), bowl = c.part('bowl'), ladle = c.part('ladle'), plate = c.part('plate');
     const panTop = () => at(worldPos(pan), worldPos(pan).y + 0.035);
+    const run = cookRun.get(c) ?? { variant: '', served: 0 };
+    run.served = 0;
+    cookRun.set(c, run);
     const out: Step[] = [];
     for (let i = 0; i < 3; i++) {
       const cake = c.part(`pancake_${i}`);
       out.push({
-        gesture: { kind: 'tap' }, target: bowl,
+        gesture: { kind: 'tap' }, target: bowl, caption: 'Scoop the batter!',
         async react() {
           const l0 = worldPos(ladle);
           void boing(c, bowl);
@@ -100,12 +112,12 @@ export const cook: Activity = {
           cake.position.copy(panTop());
           cake.rotation.set(0, 0, 0);
           const s0 = new THREE.Vector3(1, 1, 1);
-          await c.tween(1.0, (k) => cake.scale.set(0.15 + 0.85 * k, 0.4 + 0.6 * k, 0.15 + 0.85 * k).multiply(s0));
+          await c.tween(0.6, (k) => cake.scale.set(0.15 + 0.85 * k, 0.4 + 0.6 * k, 0.15 + 0.85 * k).multiply(s0));
           await hop(c, ladle, l0, 0.1, 0.3);
         },
       });
       out.push({
-        gesture: { kind: 'swipe', dir: 'up' }, target: pan,
+        gesture: { kind: 'swipe', dir: 'up' }, target: pan, caption: 'Flip it!',
         async react() {
           audio.whoosh(1.4);
           const p0 = panTop();
@@ -121,10 +133,11 @@ export const cook: Activity = {
         },
       });
       out.push({
-        gesture: { kind: 'tap' }, target: plate,
+        gesture: { kind: 'tap' }, target: plate, caption: 'Onto the plate!',
         async react() {
           const top = worldPos(plate);
           await hop(c, cake, at(top, top.y + stackY(i)), 0.2, 0.45);
+          run.served = i + 1;
           cake.rotation.y = i * 0.7;
           audio.pop(1.2 + i * 0.15);
           void boing(c, cake, 0.25);
@@ -199,7 +212,7 @@ const dirtyPlate = (i: number) => group(`plate_${i}`, disc(0.11, 0xffffff, 0.014
 const dirt = () => group('dirt', disc(0.05, 0x9b7653, 0.005), disc(0.03, 0x7d5b3d, 0.005).translateX(0.04).translateZ(0.02));
 const COUNTER = 0.78;    // m, kitchen worktop height
 const SCRUB = 0.042;     // m, the sponge's wiping radius on a plate
-const SPARKLING = 0.88;
+const SPARKLING = 0.8;     // clean enough: the rest sparkles away (shorter for small hands; was 0.88)
 
 const FOODS: ((g: CanvasRenderingContext2D, W: number, H: number, rng: Rng) => void)[] = [
   // ketchup and fries crumbs
@@ -315,9 +328,8 @@ function extraPlate(c: ActivityCtx) {
 
 /** Today's plates, bottom of the stack first. */
 function todaysPlates(c: ActivityCtx) {
-  const list = [0, 1, 2].map((i) => c.part(`plate_${i}`));
-  if (save.day % 2 === 0) list.push(extraPlate(c));
-  return list;
+  // three plates every day (a fourth on even days made the job too long for her)
+  return [0, 1, 2].map((i) => c.part(`plate_${i}`));
 }
 const dirtOf = (c: ActivityCtx, plate: THREE.Object3D): THREE.Object3D[] => {
   const i = [0, 1, 2].find((k) => c.part(`plate_${k}`) === plate);
@@ -333,6 +345,9 @@ function liftRack(c: ActivityCtx) {
   const b = new THREE.Box3().setFromObject(rack);
   if (b.min.y < COUNTER - 0.2) setWorldPos(rack, worldPos(rack).add(new THREE.Vector3(0, COUNTER - b.min.y, 0)));
 }
+
+/** Plates in the rack so far this run (the count). */
+const dishesClean = new WeakMap<ActivityCtx, number>();
 
 const rackBox = (c: ActivityCtx) => new THREE.Box3().setFromObject(c.part('rack'));
 const UP = new THREE.Vector3(0, 1, 0);
@@ -365,6 +380,7 @@ export const dishes: Activity = {
   // sink beside it, out of the picture
   id: 'dishes', side: 0, pitch: 38, label: 'Wash up', icon: '🍽️', room: 'kitchen', view: 0.8,
   girlInFrame: false,
+  tally: (c) => ({ icon: '🍽️', of: todaysPlates(c).length, done: () => dishesClean.get(c) ?? 0 }),
   stand: (c) => ({ at: c.local(0.45, 0, 0.1), face: c.local(0, 0, 0.8) }),
   parts: () => [
     ...[0, 1, 2].map((i) => ({ name: `plate_${i}`, at: [-0.04 + i * 0.03, S - 0.06 + i * 0.022, 0.68] as [number, number, number], make: () => dirtyPlate(i) })),
@@ -408,6 +424,7 @@ export const dishes: Activity = {
     c.cleanup(() => bubbles.dispose());
     const spongeHome = worldPos(sponge), spongeQ = sponge.getWorldQuaternion(new THREE.Quaternion()), spongeS = sponge.scale.clone();
     let rackSlot = 0;
+    dishesClean.set(c, 0);
     // each plate gets today's food painted on while it still lies flat in the sink, then comes up out
     // of the sink to face her; the next one comes up while the last goes to the rack, so the step it
     // belongs to never starts with its plate out of the picture
@@ -460,7 +477,8 @@ export const dishes: Activity = {
         api?.done();
       };
       return {
-        gesture: { kind: 'rub', amount: 1 }, target: plate,
+        gesture: { kind: 'rub', amount: 1 }, target: plate, caption: 'Scrub it clean!',
+        meter: () => Math.min(1, (layers[n]?.clean ?? 0) / SPARKLING),
         begin() {
           void lift(n).then(() => { if (c.live && !last) park(); });
           sponge.scale.copy(spongeS).multiplyScalar(0.8);
@@ -515,6 +533,7 @@ export const dishes: Activity = {
           if (!c.live) return;
           audio.pop(1.3 + n * 0.1);
           const slot = rackSlot++;
+          dishesClean.set(c, rackSlot);
           const q0 = plate.getWorldQuaternion(new THREE.Quaternion());
           const qr = rackQuat(c, flats[n]);
           await Promise.all([hop(c, plate, rackSpot(c, slot), 0.12, 0.5), c.tween(0.5, (k) => setWorldQuat(plate, q0.clone().slerp(qr, k)))]);
@@ -564,23 +583,20 @@ export const feed: Activity = {
     };
     return [
       {
-        gesture: { kind: 'tap' }, target: bag,
+        gesture: { kind: 'tap' }, target: bag, caption: 'Pour the food!',
         react: () => pour(bag, food, () => audio.rattle(), (k) => { kib.visible = true; kib.scale.copy(kibS).multiplyScalar(Math.max(0.01, k * 0.6)); }, 0xb5763d),
       },
       {
-        gesture: { kind: 'tap' }, target: bag,
+        gesture: { kind: 'tap' }, target: bag, caption: 'More food!',
         react: () => pour(bag, food, () => audio.rattle(), (k) => kib.scale.copy(kibS).multiplyScalar(0.6 + 0.4 * k), 0xb5763d),
       },
       {
-        gesture: { kind: 'tap' }, target: jug,
-        react: () => pour(jug, drink, () => audio.splash(0.2, 0.9), (k) => { water.visible = true; water.scale.copy(watS).multiplyScalar(Math.max(0.01, k)); }, 0x9be3ff),
-      },
-      {
-        gesture: { kind: 'tap' }, target: food,
-        async react() {
+        // the water last; then Baxter barks thank you (the old fourth tap on the bowl did only that)
+        gesture: { kind: 'tap' }, target: jug, caption: 'Pour the water!',
+        react: async () => {
+          await pour(jug, drink, () => audio.splash(0.2, 0.9), (k) => { water.visible = true; water.scale.copy(watS).multiplyScalar(Math.max(0.01, k)); }, 0x9be3ff);
           audio.bark();
           void boing(c, food);
-          await c.wait(0.3);
         },
       },
     ];

@@ -7,7 +7,8 @@
 //   2. sparkle "Sparkles mean: something to do!" He sits by it. A tap anywhere (or a few seconds) goes on.
 //   3. pet     "Pet me! Tap the big button!" The action button says "Pet Baxter"; a hand points at it. Pressing it:
 //              a happy hop, a woof, hearts. "Woof! I love you!"
-//   4. lead    "Lost? Just follow me!" The tutorial is done (saved); Baxter the guide leads her to the quest's "!".
+//   4. lead    "Lost? Tap me for help!" The tutorial is done (saved). From here following him is optional: a tap
+//              on him opens his help card (src/game/quests/help.ts) with what is next and "Show me!".
 // A "Skip" button (top right, nowhere near the action button) is there the whole time. Shown once: finished or
 // skipped, `save.tutorialDone` is set and it never comes back. No fail states and no timers she can lose to.
 // While steps 1-3 run the quests wait (`blocking`), so nothing else talks over Baxter.
@@ -187,6 +188,7 @@ export class Tutorial {
       case 'follow': {
         const st = this.station!;
         d.guide.setTarget({ x: st.entry.pos[0], z: st.entry.pos[1], name: `station:${st.id}` });
+        if (!d.guide.leading) d.guide.show();   // the guide leads only when asked: here the tutorial asks
         this.say(TUTORIAL.hi);
         this.walked += Math.hypot(p.x - this.lastPos.x, p.z - this.lastPos.z);
         this.lastPos.copy(p);

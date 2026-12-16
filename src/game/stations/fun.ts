@@ -46,8 +46,11 @@ export const tree: Activity = {
     }
     glow(c.part('star'), 1.6);
   },
+  tally: (c) => ({ icon: '🎄', of: 7, done: () => treeHung.get(c) ?? 0 }),
   steps(c) {
-    // tap the box: the next bauble pops up into her hand; tap the glowing spot: it hangs there
+    // tap the glowing spot on the tree: the next bauble jumps out of the box, up into her hand and onto that
+    // spot (it was two taps a bauble, the box and then the spot: thirteen taps, and "tap the box" was not clear)
+    treeHung.set(c, 0);
     const dot = makeGlowDot();
     dot.visible = false;
     c.scene.add(dot);
@@ -63,38 +66,35 @@ export const tree: Activity = {
     for (let i = 0; i < 6; i++) {
       const b = c.part(`bauble_${i}`), slot = c.part(`slot_${i}`);
       out.push({
-        gesture: { kind: 'tap' }, target: box,
-        async react() {
-          audio.pop(1 + i * 0.08);
-          void boing(c, box, 0.3);
-          const p = handPoint(c, 1.0, 0.35);
-          const s0 = b.scale.clone();
-          await Promise.all([hop(c, b, p, 0.25, 0.35), c.tween(0.35, (k) => b.scale.copy(s0).multiplyScalar(1 + 0.6 * k))]);
-          glow(b, 0.4);
-          audio.sparkle(0.05);
-        },
-      });
-      out.push({
-        gesture: { kind: 'tap' }, target: dot,
+        gesture: { kind: 'tap' }, target: dot, caption: i === 0 ? 'Tap the sparkle!' : 'Hang it here!',
         begin() {
           dot.position.copy(worldPos(slot));
           dot.visible = true;
         },
         async react() {
           dot.visible = false;
+          audio.pop(1 + i * 0.08);
+          void boing(c, box, 0.3);
+          // out of the box, a quick stop in her hand, then onto the spot
+          const s0 = b.scale.clone();
+          await Promise.all([hop(c, b, handPoint(c, 1.0, 0.35), 0.2, 0.25), c.tween(0.25, (k) => b.scale.copy(s0).multiplyScalar(1 + 0.4 * k))]);
+          glow(b, 0.4);
           const s1 = b.scale.clone();
-          await Promise.all([hop(c, b, worldPos(slot).add(new THREE.Vector3(0, -0.04, 0)), 0.15, 0.45), c.tween(0.45, (k) => b.scale.copy(s1).multiplyScalar(1 - (0.6 / 1.6) * k))]);
+          await Promise.all([hop(c, b, worldPos(slot).add(new THREE.Vector3(0, -0.04, 0)), 0.15, 0.35), c.tween(0.35, (k) => b.scale.copy(s1).multiplyScalar(1 / 1.4 + (1 - 1 / 1.4) * (1 - k)))]);
+          b.scale.copy(s0);
           glow(b, 0);
           audio.ding(0.9 + i * 0.05);
           c.fx.burst(worldPos(slot), BAUBLE_COLORS[i], 8);
+          treeHung.set(c, i + 1);
         },
       });
     }
     const star = c.part('star');
     out.push({
-      gesture: { kind: 'tap' }, target: star,
+      gesture: { kind: 'tap' }, target: star, caption: 'Light the star!',
       async react() {
         audio.sparkle(0.12);
+        treeHung.set(c, 7);
         await c.tween(0.8, (k) => glow(star, k * 1.6));
         c.fx.burst(worldPos(star), 0xfff176, 30);
       },
@@ -102,6 +102,9 @@ export const tree: Activity = {
     return out;
   },
 };
+
+/** Baubles hung (and the star) so far this run (the count). */
+const treeHung = new WeakMap<ActivityCtx, number>();
 
 // ------------------------------------------------------------------ piano
 const TUNE = [0, 2, 4, 2, 0];   // C E G E C
@@ -115,6 +118,7 @@ export const piano: Activity = {
   stand: (c) => ({ at: c.local(0, 0, -0.45), face: c.local(0, 0, 1) }),
   frame: (c) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => c.part(`key_${i}`)),
   props: (c) => [c.house.getObjectByName('toy_piano')].filter((o): o is THREE.Object3D => !!o),
+  tally: (c) => ({ icon: '🎵', of: TUNE.length, done: () => pianoNotes.get(c) ?? 0 }),
   parts: () => [
     ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({
       name: `key_${i}`, at: [(i - 3.5) * KEY_W, 0.43, 0.62] as [number, number, number],
@@ -145,8 +149,9 @@ export const piano: Activity = {
       });
       return best;
     };
-    return TUNE.map((n): Step => ({
-      gesture: { kind: 'tap' }, target: keys[n],
+    pianoNotes.set(c, 0);
+    return TUNE.map((n, j): Step => ({
+      gesture: { kind: 'tap' }, target: keys[n], caption: j === 0 ? 'Play this key!' : 'This one!',
       begin() { lit = n; },
       touch(x, y, api) {
         // the glowing key wins inside its own touch box; elsewhere the nearest key plays
@@ -155,6 +160,7 @@ export const piano: Activity = {
         press(i);
         if (i === n) {
           lit = -1;
+          pianoNotes.set(c, j + 1);
           api.done();
         }
         return true;
@@ -175,6 +181,9 @@ export const piano: Activity = {
   },
 };
 
+/** Notes of the tune played so far (the count). */
+const pianoNotes = new WeakMap<ActivityCtx, number>();
+
 // ------------------------------------------------------------------ water
 const STAGE_COLORS = [0x8bc34a, 0x66bb6a, 0x43a047];
 const plantStage = (i: number, s: number) => {
@@ -188,6 +197,7 @@ export const water: Activity = {
   frame: (c) => [c.part('can'), ...[0, 1, 2, 3].map((i) => c.part(`plant_${i}`))],
   // the can she waters with hovers over each plant: her tool, not in its way
   props: (c) => [c.part('can')],
+  tally: (c) => ({ icon: '🌱', of: PLANTS, done: () => watered.get(c) ?? 0 }),
   parts: () => [
     { name: 'can', at: [-0.4, 0, 0.25], make: () => group('can', cyl(0.07, 0.08, 0.16, 0x4fc3f7), box(0.02, 0.02, 0.14, 0x4fc3f7).translateY(0.1).translateZ(0.1).rotateX(-0.6)) },
     { name: 'tap', at: [-0.6, 0, 0.6], make: () => group('tap', box(0.06, 0.45, 0.06, 0x8d6e63), box(0.05, 0.04, 0.08, 0xb0bec5).translateY(0.4).translateZ(0.05)) },
@@ -203,8 +213,9 @@ export const water: Activity = {
     const can = c.part('can'), tap = c.part('tap');
     const canHome = worldPos(can);
     // tap the can: it hops to the garden tap, fills up and comes back
+    watered.set(c, 0);
     const out: Step[] = [{
-      gesture: { kind: 'tap' }, target: can,
+      gesture: { kind: 'tap' }, target: can, caption: 'Fill the can!',
       async react() {
         const t = worldPos(tap);
         await hop(c, can, at(t, 0).addScaledVector(c.right, 0.12).addScaledVector(c.forward, -0.1), 0.2, 0.4);
@@ -218,7 +229,7 @@ export const water: Activity = {
       const plant = c.part(`plant_${i}`);
       let p = new THREE.Vector3();
       out.push({
-        gesture: { kind: 'hold', seconds: 1.1 }, target: plant,
+        gesture: { kind: 'hold', seconds: 1.1 }, target: plant, caption: i === 0 ? 'Hold to water!' : 'Hold!',
         begin() {
           p = worldPos(plant);
           void hop(c, can, at(p, p.y + 0.3).addScaledVector(c.forward, -0.12), 0.15, 0.4).then(() => c.tween(0.2, (k) => (can.rotation.x = 0.7 * k)));
@@ -229,6 +240,7 @@ export const water: Activity = {
         },
         async react() {
           can.rotation.x = 0;
+          watered.set(c, i + 1);
           audio.ding(1 + i * 0.06);
           c.fx.burst(at(p, p.y + 0.1), 0xa5d6a7, 6);
           await c.wait(0.1);
@@ -237,6 +249,7 @@ export const water: Activity = {
     }
     out[out.length - 1].react = async () => {
       can.rotation.x = 0;
+      watered.set(c, PLANTS);
       audio.ding(1.2);
       await hop(c, can, canHome, 0.2, 0.4);
       // the garden grows a stage per day it is watered (only once a day counts)
@@ -260,6 +273,9 @@ export const water: Activity = {
   },
 };
 
+/** Plants watered so far this run (the count). */
+const watered = new WeakMap<ActivityCtx, number>();
+
 function showStage(c: ActivityCtx, i: number, s: number) {
   for (let k = 0; k < 3; k++) c.part(`plant_${i}_s${k}`).visible = k === s;
 }
@@ -271,6 +287,7 @@ const ROPE = 1.85;
 export const swing: Activity = {
   id: 'swing', side: 25, pitch: 38, label: 'Go on the swing', icon: '🌳', room: 'yard', view: 2.6,
   frame: (c) => [c.part('seat'), c.local(0, 1.25, 0), c.local(0, 0, 0)],
+  tally: (c) => ({ icon: '💨', of: 6, done: () => swingPushes.get(c) ?? 0 }),
   parts: () => [
     {
       name: 'tree', at: [0, 0, 0.6],
@@ -326,8 +343,11 @@ export const swing: Activity = {
         c.fx.burst(sitPoint().add(new THREE.Vector3(0, 0.5, 0)), 0xfff59d, 10);
       }
     });
+    swingPushes.set(c, 0);
     const push: Step = {
-      gesture: { kind: 'tap' }, target: null,
+      // a tap anywhere pushes; the ring and the hand show it on her, on the seat
+      gesture: { kind: 'tap' }, target: null, caption: 'Push!',
+      aim: (api) => api.screen(sitPoint().add(new THREE.Vector3(0, 0.35, 0))),
       touch(_x, _y, api) {
         if (t - lastPush < 0.45) return true;   // too quick: just keep swinging
         api.done();
@@ -336,6 +356,7 @@ export const swing: Activity = {
       async react() {
         lastPush = t;
         pushes++;
+        swingPushes.set(c, pushes);
         amp = Math.min(0.75, amp + 0.13);
         audio.whoosh(0.7 + pushes * 0.08);
         await c.wait(0.1);
@@ -343,7 +364,9 @@ export const swing: Activity = {
     };
     return [
       {
-        gesture: { kind: 'tap' }, target: seat,
+        gesture: { kind: 'tap' }, target: seat, caption: 'Hop on!',
+        // the ring on the seat board itself (the seat part also holds the long ropes)
+        aim: (api) => api.screen(sitPoint()),
         async react() {
           // climb on: turn round, sit, and the seat carries her
           const from = actor.object.position.clone();
@@ -379,12 +402,18 @@ export const swing: Activity = {
   },
 };
 
+/** Pushes so far this run (the count). */
+const swingPushes = new WeakMap<ActivityCtx, number>();
+
 /** Ask the running swing to ease to a stop and let her go (see the every() loop above). */
 function swingStop(c: ActivityCtx) {
   (c as unknown as { swingStop?: () => void }).swingStop?.();
 }
 
 // ------------------------------------------------------------------ fetch
+/** Balls brought back so far this run (the count). */
+const fetched = new WeakMap<ActivityCtx, number>();
+
 /** Where the ball waits: in front of her and to her right, so her head never hides it. */
 const ballSpot = (c: ActivityCtx) => c.local(0.42, 0.06, 0.42);
 
@@ -394,11 +423,16 @@ export const fetch: Activity = {
   // the ball, and the lawn ahead where it lands
   frame: (c) => [c.part('ball'), c.local(-0.9, 0, 2.6), c.local(0.9, 0, 2.6)],
   parts: () => [{ name: 'ball', at: [0.25, 0, 0.35], make: () => group('ball', ball(0.06, 0xd4e157)) }],
+  tally: (c) => ({ icon: '🎾', of: 3, done: () => fetched.get(c) ?? 0 }),
   prepare(c) {
     const b = c.part('ball');
     c.scene.attach(b);
     const box = new THREE.Box3().setFromObject(b);
     b.position.copy(ballSpot(c)).setY(b.position.y - box.min.y);
+    // he is still on his way (or stuck behind a door): he arrives at once, beside her, so the first throw has a
+    // dog to chase and the camera never follows him into the house
+    const at = c.local(-0.55, 0, 0.45);
+    if (c.baxter.pos.distanceTo(at) > 2.5) c.baxter.place(at.x, at.z, Math.atan2(c.forward.x, c.forward.z));
   },
   steps(c) {
     const b = c.part('ball');
@@ -416,7 +450,7 @@ export const fetch: Activity = {
       audio.whoosh(1.2);
       c.scene.attach(b);
       dog.follow = false;
-      const chase = dog.actor.moveTo(land.x, land.z, 3.2, c.world);
+      const chase = dog.actor.moveTo(land.x, land.z, 4.0, c.world);   // quick: the wait between throws stays short
       const pt = new THREE.Vector3();
       await c.tween(1.0, (k) => {
         pt.lerpVectors(from, to, k);
@@ -429,7 +463,8 @@ export const fetch: Activity = {
       await chase;
       if (!c.live) return;
       // pick it up
-      await dog.actor.playOnce('sniff').then(() => undefined);
+      // a quick sniff (the whole clip is about 2 s, a long wait between throws)
+      await Promise.race([dog.actor.playOnce('sniff').then(() => undefined), c.wait(0.8)]);
       if (mouth) {
         mouth.attach(b);
         b.position.set(0, 0, 0);
@@ -439,21 +474,23 @@ export const fetch: Activity = {
       }
       audio.bark();
       const back = c.world.nearestFree(p.x + c.forward.x * 0.7, p.z + c.forward.z * 0.7);
-      const follow = () => c.look(dog.pos.clone().setY(0.3).lerp(c.player.pos.clone().setY(0.4), 0.5));
-      c.every(follow);
-      await dog.actor.moveTo(back.x, back.z, 3.0, c.world);
+      let watching = true;   // the camera follows him back, then lets go (it kept following him before)
+      c.every(() => { if (watching) c.look(dog.pos.clone().setY(0.3).lerp(c.player.pos.clone().setY(0.4), 0.5)); });
+      await dog.actor.moveTo(back.x, back.z, 3.8, c.world);
       dog.actor.yaw = Math.atan2(p.x - dog.pos.x, p.z - dog.pos.z);
       // drop it at her feet
       c.scene.attach(b);
       b.quaternion.identity();   // upright again: the ball's origin is its bottom, so a turned ball would sink into the lawn
       await hop(c, b, ballSpot(c), 0.15, 0.35);
       void dog.actor.playOnce('jump');
+      watching = false;
       c.look(null);
     };
+    fetched.set(c, 0);
     return [0, 1, 2].map((n): Step => ({
-      gesture: { kind: 'swipe', dir: 'up' }, target: b,
+      gesture: { kind: 'swipe', dir: 'up' }, target: b, caption: n === 0 ? 'Throw the ball!' : 'Again!',
       swiped(dx) { side = Math.max(-1, Math.min(1, dx * 2)); },
-      react: () => throwOnce(n),
+      react: () => throwOnce(n).then(() => void fetched.set(c, n + 1)),
     }));
   },
 };

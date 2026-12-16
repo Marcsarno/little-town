@@ -152,6 +152,10 @@ export function installHooks(d: Deps) {
     },
     /** Where the current step wants a touch (game px), the gesture and the swipe direction. */
     stationTarget: () => home().stations.targetOnScreen(),
+    /** The task hint (src/game/hint.ts): ring, ghost hand, caption, count, meter, answers given. */
+    hint: () => home().stations.hint.describe(),
+    /** Baxter's help card (open, tip, last button, text, box) and his touch box on screen (stage px). */
+    help: () => ({ ...home().help.describe(), baxter: home().baxterBox() }),
     /** Today's little jobs. */
     jobs: () => home().stations.snapshot(),
     /** The family at home: each person's id, room, place, state, clip, whether loaded, on-screen box and bubble. */
@@ -199,6 +203,10 @@ export function installHooks(d: Deps) {
     },
     /** Move the speech on to the next line (as a tap does); false if no line is waiting for a tap. */
     questNext: () => home().quest?.next() ?? false,
+    /** "Play again" / "Start this quest over" as the jobs card's buttons do; false if it cannot now. */
+    questAgain: (id: string, what: 'again' | 'restart' = 'again') => home().questAgain(id, what),
+    /** The title's Start over card: open, the hold ring (0..1). */
+    resetCard: () => d.hud.resetState(),
     /** Replace the quests part of the save (tests: start mid-way, or as an old save without it). */
     setQuests(slice: Partial<QuestSave> | null) {
       if (slice === null) {

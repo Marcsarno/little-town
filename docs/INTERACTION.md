@@ -90,7 +90,7 @@ words are in `src/game/quests/text.ts` `TUTORIAL`):
 | follow | "Woof! Hi, Ari! Follow me!" | a hand shows the thumb sliding; he trots ahead to the nearest sparkling chore | she has followed him there |
 | sparkle | "Sparkles mean: something to do!" | he sits by the sparkle | a tap, or 4.5 s |
 | pet | "Pet me! Tap the big button!" | the action button says "🐶 Pet Baxter" (tier -1) | she presses it: a hop, a woof, hearts, "Woof! I love you!" |
-| lead | "Lost? Just follow me!" | the guide takes over and leads to the first quest's "!" (Babcia and the shoe) | done |
+| lead | "Lost? Tap me for help!" | done; from here a tap on him opens his help card (section 8) | done |
 
 - A **Skip** button is in the top band on the right (where the jobs pill is; the pill hides while the
   tutorial runs) the whole time.
@@ -100,7 +100,8 @@ words are in `src/game/quests/text.ts` `TUTORIAL`):
 
 ## 4. Baxter the guide (`src/game/quests/guide.ts`)
 
-The quest compass. The rule she learns in the tutorial: "when you don't know what to do, follow Baxter".
+The quest compass. The rule she learns in the tutorial: "when you don't know what to do, tap Baxter". Since Dec 16
+he leads only when she asks (section 8); the bullets below are how he leads then.
 
 ```ts
 const g = new BaxterGuide({ scene, world, baxter, player, stage, camera });
@@ -117,8 +118,8 @@ g.update(dt, busy); g.describe(); g.dispose();
   she gets closer). Near the target (1.9 m) he sits beside it.
 - **Paw prints.** A short trail of soft prints: one InstancedMesh of 22 pooled prints, one draw call. They
   fade after 9 s, and faster where she walks.
-- **Lost.** If she stands about or wanders off for 6 s, he runs back, circles her with a "Woof!" (at most
-  every 8 s) and sets off again.
+- **Lost.** (Dec 16) If she goes her own way for 6 s he stops leading and comes along as her dog (he used to run
+  back and circle her with a "Woof!": that nagged).
 - **Held.** When a quest acts with him (guilty by Babcia, the belt chase, hiding, a walk), he does not lead:
   the paw prints alone show the way. Quest acting comes first.
 - **The strip calls him.** A tap on the quest strip calls Baxter (`whistle`).
@@ -146,3 +147,87 @@ itself always has them on.
   day; the tutorial starts, a real tap on Skip ends it, and it is not shown again after a reload; the guide
   leads to the stove and sits; the paw prints show and fade; a tap on the strip whistles.
 - `tools/tests/quests.mjs` (l) checks the bin's "Throw away" wins over fetch.
+
+## 5. Task audit (Dec 16)
+
+Dad's playtest: "you don't know what to tap or what to do". Every station task and every quest step with its own
+close-up was captured 1 s after it starts with no input (390x844). Before: no task showed what to touch at that
+moment (the ghost hand came only after 6 s of nothing; no ring, no count). One line each: what she must do, and
+whether a child would know from the first-second picture. Worst first.
+
+| Task | What she must do | Before (1 s picture) | Now |
+|---|---|---|---|
+| tree | tap a bauble in the box, then a branch, 6 times, then the star (13 taps) | no: "tap the box" not visible, no count | one glowing dot per bauble (6 taps) + star, 🎄 0/7 count |
+| mop | rub the mud prints | no: nothing says where or how long; lifting the finger lost the progress | ring on the mud, hand rubs, meter; progress kept between strokes; bigger brush |
+| scrub (art quest) | rub the scribbles off the wall | no: same as mop | ring, hand, meter, bigger brush |
+| dishes | scrub each plate clean (3 or 4) | no: where to rub unclear, no count | ring on the stain, 🍽️ count, meter; always 3 plates; done at 80 % |
+| swing | tap the seat to sit, then push 6 times | no: push had no target | ring on the seat ("Hop on!"), then on her ("Push!"), 💨 0/6 |
+| fetch | swipe the ball up 3 times | no: swipe invisible, ball small | ring on the ball, hand swipes up, 🎾 count; Baxter there from the start, quicker runs |
+| bed | swipe the cover, pull it up, tap the pillow, the teddy | no: swipes invisible | ring + hand per step, captions, stars |
+| bath | tap the water twice (same thing), rub Baxter, rinse | partly: water obvious, 2nd tap pointless | one bubbles tap, ring + hand on Baxter, meter |
+| feed | tap the food, more food, the water, the bowl | partly: 4th tap meaningless | 3 steps, captions, ring |
+| teeth | tap the brush (small, at the edge), rub, rinse | no: brush hard to find | ring on the brush, hand, meter, shorter rub |
+| cook | scoop, flip, plate, 3 pancakes | partly: pan visible, order unclear | ring per step, 🥞 count, quicker pancake |
+| tidy | drag/tap 5 toys into the box | partly: toys visible, box not obviously the goal | ring on the next toy, 🧸 count |
+| water | fill the can, hold over each plant | partly: "hold" unclear | ring, hand holds, 🌱 count, meter |
+| piano | tap the glowing key 5 times | yes (keys light up) | ring on the key, 🎵 count |
+| wash (gi quest) | tap soap, rub hands, rinse | partly | ring, hand, meter, captions |
+| washer (gi quest) | gi in, soap, door | partly | ring + caption per step |
+| hang (gi quest) | tap the pegs | partly | ring + caption per peg |
+
+All of it is one shared module, `src/game/hint.ts` (below), driven by the station runner, so every activity
+(and any new one) gets it without its own code.
+
+## 6. Task hints (`src/game/hint.ts`, `hint.css`)
+
+One DOM layer over the play rect, owned by the station runner (`StationSystem.hint`).
+
+- `show({ target, gesture, dir?, caption? })`: a breathing ring on the exact target (follows it every frame,
+  64-150 px), a short caption (3-4 words, never the only instruction), and a ghost hand that does the gesture
+  (tap, hold, rub, swipe in `dir`) 0.35 s after the step starts and again after 3 s with no progress (`IDLE`).
+  The hand goes the moment she does the right thing (`touched()`).
+- `good(x, y, label?)`: sparkles and a rising word where she touched (every correct touch answers at once).
+- `wrong()`: a soft wobble of the ring on the right target; never a sound or a penalty.
+- `setTally({ icon, of, done })`: the big count in the thumb zone (icons, or "icon 3 / 7" past 5);
+  `setMeter(k)`: a fill bar for rubs and holds. `clear()` between steps, `end()` when the activity ends.
+- Activities feed it from data: `Step.caption`, `Step.meter()`, `Activity.tally(c)`. Defaults: a caption per
+  gesture ("Tap!", "Hold it!", "Rub rub!", "Swipe!"), a star per step as the tally.
+- Test hook: `__lt.hint()` (ring, hand, caption, tally, meter boxes, counts). `tools/test.mjs` (h, l) checks the
+  hand and ring are on the target after 6.5 s of no input for every station.
+
+## 7. Play again and Start over
+
+- **Quest list** (the jobs card, clipboard pill top right): under "Quests", the quest she is on has a full-width
+  "↺ Start this quest over"; every finished quest has a tile (its picture and ↻) under "↻ Play again". A tap
+  restarts it from the first step at once (`HomeScene.questAgain` -> `QuestManager.restart`); a replay gives the
+  fun and the small replay reward, never the keepsake twice. Baxter guides it like any active quest. Refused (no-op)
+  while an activity, a close-up or a family moment is running. The card squeezes its job rows (`.card.tight`)
+  so everything fits without scrolling (a touch anywhere closes the card).
+- **Start over** (title screen, small button bottom left, for the grown-up): a card "Start a new game? Everything
+  goes back to day 1." with a big "Keep playing" and a smaller "Start over" that must be held 2 s (a ring fills;
+  letting go early does nothing). It clears the whole save, tutorial flag included (`resetSave()` in
+  `src/core/save.ts`), and reloads into day 1. "Show Baxter's lesson again" on the same card only clears the
+  tutorial flag (no wipe).
+- Hooks: `__lt.questAgain(id, 'again' | 'restart')`, `__lt.resetCard()`. Smoke checks in `tools/test.mjs` (y).
+
+## 8. Tap Baxter for help (Dec 16; `src/game/quests/help.ts`, `guide.ts`)
+
+The father: "you don't have to follow Baxter, but he can guide you ... tap him and a little thing will pop up".
+
+- **Following him is optional.** The guide leads only when she asks ("Show me!" on his card, or a tap on the quest
+  strip), and for about 3.5 s after a reward (a few steps toward the next thing, a look back). If she goes her own
+  way for 6 s he stops leading and comes along as her dog: no running back for her, no barking at her (the old
+  "fetch" circle is gone). He never moves the camera. The tutorial's follow step asks him itself; its last line is
+  now "Lost? Tap me for help!".
+- **A tap on him** (his projected box grown to at least 110 px; also his face pointer at the screen edge) makes him
+  come to her and opens one small card in the play rect: his face, "Woof!", a picture and at most five words of
+  what is next (the quest step's strip words, "Talk to Dad!" for an offered quest, else the nearest station not done
+  today, "Next: Play the piano", else "All done! Play anything!"), and two big buttons: "🐾 Show me!" (he leads
+  there with the paw trail) and "OK!" (closes). A small "How to play" shows three picture tips in the same card,
+  one tap each: thumb down here to walk (a little phone with the lower half lit), the big button does it, sparkles
+  mean something to do.
+- The card closes on a tap outside it, and closes itself when a close-up, a quest line, a reward card, the jobs
+  card, a family moment or the tutorial needs the screen; it never opens during those. Petting him stays on the
+  action button ("Pet Baxter" when she stands by him).
+- Hooks: `__lt.help()` (open, tip, last button, text, card box, Baxter's touch box), `__lt.guide().asked`
+  ('no' | 'brief' | 'show'). Smoke check in `tools/test.mjs` (y).

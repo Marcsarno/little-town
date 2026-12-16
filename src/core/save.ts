@@ -124,11 +124,24 @@ if (params.day !== null && params.day >= 1 && params.day !== save.day) {
   clearToday();
 }
 
+let wiped = false;
+
 export function writeSave() {
-  if (params.nosave) return;
+  if (params.nosave || wiped) return;
   try {
     localStorage.setItem(KEY, JSON.stringify(save));
   } catch { /* private mode or full storage: the game still plays */ }
+}
+
+/**
+ * Start over (the title's Start over card, held for 2 s): the whole save goes, the tutorial flag with it, and
+ * nothing is written again before the page reloads into day 1.
+ */
+export function resetSave() {
+  wiped = true;
+  try {
+    localStorage.removeItem(KEY);
+  } catch { /* private mode: nothing was stored */ }
 }
 
 /** Start the next morning. */

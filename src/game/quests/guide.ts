@@ -1,18 +1,21 @@
-// Baxter the guide (docs/QUESTS.md "Baxter the guide", docs/INTERACTION.md): the quest compass. The rule she
-// learns once, in the tutorial: "when you don't know what to do, follow Baxter".
+// Baxter the guide (docs/QUESTS.md "Baxter the guide", docs/INTERACTION.md): the quest compass. Following him is
+// always optional (the father, Dec 16): he leads only when she asks (tap him: "Show me!", or tap the quest strip),
+// and for a few steps after a reward; the rest of the time he is just her dog and comes along wherever she goes.
 //
-// While something has a target he trots ahead of her along the walkable path (about 2 m in front), stops,
-// looks back and wags (faster the closer she is to the target), leaves a short trail of soft glowing paw prints
-// that fade behind her, and at the target sits beside it. If she stands about or wanders off for a while he
-// runs back, circles her once with a "Woof!" and sets off again. A quest that uses Baxter himself (he is guilty
-// or hiding, he has the belt, a station needs him) holds him: then the paw prints alone carry the way.
+// While he leads he trots ahead of her along the walkable path (about 2 m in front), stops, looks back and wags
+// (faster the closer she is to the target), leaves a short trail of soft glowing paw prints that fade behind her,
+// and at the target sits beside it. If she goes her own way instead he simply stops leading and comes along (no
+// running back, no barking at her). A quest that uses Baxter himself (he is guilty or hiding, he has the belt, a
+// station needs him) holds him: then the paw prints alone carry the way, when she asked.
 //
 // The API, for the home now and for a place later (a place makes one with its own world and dog):
 //   const g = new BaxterGuide({ scene, world, baxter, player, stage, camera });
 //   g.setTarget({ x, z, name } | null)   every frame: where the way goes (null: nothing to lead to, he just follows)
 //   g.setDoor({ x, z, icon } | null)     the way goes out of the house: he sits by that door with a little picture
 //   g.hold(true | false)                 a quest is using Baxter himself: no leading (the paw prints still show the way)
-//   g.whistle()                          "come here": he runs to her and leads again (the quest strip is the whistle)
+//   g.show(t?)                           she asked ("Show me!"): he leads to the target (or to t when nothing else is on)
+//   g.whistle()                          the quest strip: a whistle, then show()
+//   g.come()                             she tapped him: he stops whatever he does and comes to her side
 //   await g.sniff()                      after a reward card: sniff sniff, a "!" pops over him, then he leads on
 //   g.rest({ x, z, yaw })                nothing left today: he flops into his bed with a "Zzz" (she wakes him by coming over)
 //   g.update(dt) every frame; g.describe() for tests; g.dispose() on exit
@@ -45,7 +48,8 @@ const TROT = 1.7, RUN = 3.2;
 const PRINT_EVERY = 0.5;    // m of his travel between paw prints
 const PRINTS = 22;          // the pooled paw prints (one draw call)
 const PRINT_LIFE = 9;       // s a print lasts
-const LOST_AFTER = 6;       // s of her not getting closer before he comes back for her
+const LOST_AFTER = 6;       // s of her not getting closer before he stops leading (she went her own way)
+const BRIEF = 3.5;          // s he leads on his own after a reward (a few steps, a look back), then just follows
 const BARK_GAP = 8;         // s between his barks (never nagging)
 
 type Mode = 'off' | 'lead' | 'sit' | 'fetch' | 'door' | 'sniff' | 'rest' | 'held';
@@ -203,6 +207,12 @@ export class BaxterGuide {
   /** Was Baxter told to follow by us (so we give him back exactly once). */
   private driving = false;
   private last = new THREE.Vector3();
+  /** Leading only when asked: 'show' (she asked), 'brief' (a few steps after a reward), 'no' (he is her dog). */
+  private asked: 'no' | 'brief' | 'show' = 'no';
+  private askT = 0;
+  private askName = '';
+  /** A place to lead to when no quest gives one (a sparkling station, from the help card). */
+  private extra: GuideTarget | null = null;
 
   constructor(private d: GuideDeps) {
     this.prints = new PawTrail(d.scene);
@@ -225,16 +235,47 @@ export class BaxterGuide {
     this.held = on;
   }
 
-  /** The quest strip was tapped: he comes running and leads again. */
+  /** The quest strip was tapped: a whistle, and he leads (as "Show me!"). */
   whistle() {
     if (!assist.on) return false;
     audio.tone({ freq: 1400, to: 2100, dur: 0.16, vol: 0.06, type: 'sine' });
     audio.tone({ freq: 1500, to: 2300, dur: 0.18, vol: 0.06, type: 'sine', when: 0.2 });
+    return this.show();
+  }
+
+  /** She asked ("Show me!"): he leads to the target, or to `t` when no quest gives one. */
+  show(t: GuideTarget | null = null) {
+    if (!assist.on) return false;
+    this.extra = t;
+    this.asked = 'show';
+    this.askT = 0;
+    this.askName = '';
     this.bed = null;
-    this.lost = LOST_AFTER;   // as if she were lost: he runs to her, circles, then leads
-    this.bestDist = Infinity;
     if (this.mode === 'rest') this.mode = 'off';
+    this.lost = 0;
+    this.bestDist = Infinity;
+    this.bark();
     return true;
+  }
+
+  /** She tapped him: he stops leading (or sleeping) and comes to her side as her dog. */
+  come() {
+    this.stopLeading();
+    this.bed = null;
+    if (this.mode === 'rest') { this.mode = 'off'; this.d.baxter.actor.rest = 'idle'; }
+    this.giveDog();
+    this.d.baxter.follow = true;
+  }
+
+  /** He is leading right now (she asked, or the few steps after a reward). */
+  get leading() {
+    return this.asked !== 'no';
+  }
+
+  private stopLeading() {
+    this.asked = 'no';
+    this.extra = null;
+    this.askName = '';
   }
 
   /** After a reward card: sniff sniff, the "!" pops over him; then he leads on (setTarget decides where). */
@@ -252,6 +293,8 @@ export class BaxterGuide {
     await a.playOnce('jump');
     this.sniffing = false;
     this.showBadge('');
+    // a few steps toward the next thing and a look back; then he is her dog again unless she asks
+    if (this.asked === 'no') { this.asked = 'brief'; this.askT = 0; this.askName = ''; }
   }
 
   /** Nothing left today: he trots to his bed and flops down ("Zzz"). She wakes him by coming over. */
@@ -391,7 +434,7 @@ export class BaxterGuide {
     if (this.held || busy) {
       // the quest acts with him, or something else is on: the paw prints carry the way
       if (this.mode !== 'held') { this.mode = 'held'; this.giveDog(); this.showBadge(''); }
-      if (this.held && !busy && this.target) {
+      if (this.held && !busy && this.target && this.asked !== 'no') {
         this.heldTrailT -= dt;
         if (this.heldTrailT <= 0) {
           this.heldTrailT = 3;
@@ -401,8 +444,16 @@ export class BaxterGuide {
       return;
     }
 
-    const goal = this.target ?? (this.door ? { x: this.door.x, z: this.door.z, name: 'door' } : null);
-    if (!goal) {
+    const goal = this.target ?? this.extra ?? (this.door ? { x: this.door.x, z: this.door.z, name: 'door' } : null);
+    // leading only when she asked (or just after a reward); a new target (the step is done) ends it
+    if (goal && this.asked !== 'no') {
+      this.askT += dt;
+      if (!this.askName) this.askName = goal.name;
+      else if (goal.name !== this.askName) this.stopLeading();
+      if (this.asked === 'brief' && this.askT > BRIEF) this.stopLeading();
+    }
+    if (!goal || this.asked === 'no') {
+      if (!goal) this.stopLeading();
       if (this.mode !== 'off') { this.mode = 'off'; this.giveDog(); a.rest = 'idle'; this.showBadge(''); }
       return;
     }
@@ -412,10 +463,11 @@ export class BaxterGuide {
     // is she getting closer? (else after a while he comes back for her)
     if (herDist < this.bestDist - 0.3) { this.bestDist = herDist; this.lost = 0; }
     else this.lost += dt;
-    if (this.mode !== 'fetch' && this.lost > LOST_AFTER && herDist > ARRIVE + 0.6 && dogHer > 1.2) {
-      this.mode = 'fetch';
-      const r = 0.75;
-      this.fetchPts = [0, 1, 2, 3, 0].map((k) => this.d.world.nearestFree(her.x + Math.cos(k * 1.57) * r, her.z + Math.sin(k * 1.57) * r));
+    // she went her own way: no running back for her (that nagged); he stops leading and comes along
+    if (this.asked === 'show' && this.lost > LOST_AFTER && herDist > ARRIVE + 0.6 && dogHer > 1.2) {
+      this.stopLeading();
+      this.mode = 'off'; this.giveDog(); a.rest = 'idle'; this.showBadge('');
+      return;
     }
 
     if (this.mode === 'fetch') {
@@ -482,7 +534,7 @@ export class BaxterGuide {
   describe() {
     const b = this.d.baxter.pos;
     return {
-      on: assist.on, mode: this.mode, held: this.held, target: this.target, door: this.door,
+      on: assist.on, mode: this.mode, held: this.held, target: this.target ?? this.extra, door: this.door, asked: this.asked,
       dog: { x: +b.x.toFixed(2), z: +b.z.toFixed(2), clip: this.d.baxter.actor.current },
       prints: this.prints.count(), badge: this.badge.hidden ? null : this.badgeText,
     };

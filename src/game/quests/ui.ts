@@ -162,9 +162,14 @@ export class QuestUi {
   }
 
   /** The way pointer at (x, y) column px turned to `angle` (radians, 0 = right, screen y down), or hidden. */
-  placePointer(at: { x: number; y: number; angle: number } | null) {
+  /**
+   * The Baxter-face way pointer at (x, y) with its arrow turned to `angle`; null hides it. `size`: the face's
+   * size in px (default 48; the town shows it bigger in the car, about 72). The arrow ring scales with it.
+   */
+  placePointer(at: { x: number; y: number; angle: number } | null, size = 48) {
     this.pointer.hidden = !at;
     if (!at) return;
+    this.pointer.style.setProperty('--ps', (size / 48).toFixed(3));
     this.pointerAngle = at.angle;
     this.pointer.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
     (this.pointer.querySelector('.arr') as SVGElement | null)?.style.setProperty('rotate', `${at.angle.toFixed(3)}rad`);

@@ -50,7 +50,7 @@ export const bed: Activity = {
     const s0 = messy.scale.clone(), y0 = messy.position.y;
     return [
       {
-        gesture: { kind: 'swipe', dir: c.right.clone() }, target: messy,
+        gesture: { kind: 'swipe', dir: c.right.clone() }, target: messy, caption: 'Smooth it out!',
         async react() {
           audio.whoosh(0.8);
           // flatter, but it stays on top of the mattress (it does not sink into it)
@@ -61,7 +61,7 @@ export const bed: Activity = {
         },
       },
       {
-        gesture: { kind: 'swipe', dir: pull }, target: messy,
+        gesture: { kind: 'swipe', dir: pull }, target: messy, caption: 'Pull it up!',
         async react() {
           audio.whoosh(1.1);
           messy.visible = false;
@@ -74,7 +74,7 @@ export const bed: Activity = {
         },
       },
       ...[0, 1].map((k): Step => ({
-        gesture: { kind: 'tap' }, target: c.part(`pillow_${k}`),
+        gesture: { kind: 'tap' }, target: c.part(`pillow_${k}`), caption: 'Fluff the pillow!',
         async react() {
           audio.pop(0.9 + k * 0.2);
           void boing(c, c.part(`pillow_${k}`), 0.45);
@@ -82,7 +82,7 @@ export const bed: Activity = {
         },
       })),
       {
-        gesture: { kind: 'tap' }, target: c.part('teddy'),
+        gesture: { kind: 'tap' }, target: c.part('teddy'), caption: 'Teddy to bed!',
         async react() {
           audio.squeak(0.8);
           const t = c.part('teddy');
@@ -299,6 +299,7 @@ export const tidy: Activity = {
     return pts;
   },
   props: (c) => [c.part('lid')],
+  tally: (c) => ({ icon: '🧸', of: 5, done: () => tidyIn.get(c) ?? 0 }),
   prepare(c, done) {
     layToys(c, done);
     if (done) lidSwing(c)(lidRoom(c));
@@ -315,6 +316,7 @@ export const tidy: Activity = {
     const rolled = new Set<THREE.Object3D>();
     const cheeky = save.day % 2 === 0 ? 2 : 1;   // how many of the last toys roll away once
     let landed = 0;
+    tidyIn.set(c, 0);
     let held: { toy: THREE.Object3D; x: number; y: number; drag: boolean } | null = null;
     const me = c.player.actor;
     // where each toy comes to rest in the box (a little heap on its inside floor)
@@ -335,6 +337,7 @@ export const tidy: Activity = {
         await Promise.all([hop(c, t, slot(k), 0.45 + Math.random() * 0.15, 0.55, Math.PI * 2), c.tween(0.55, (q) => t.scale.setScalar(s0 * (1 - 0.3 * q)))]);
         if (!c.live) return;
         landed++;
+        tidyIn.set(c, landed);
         audio.pop(0.9 + landed * 0.12);
         c.fx.burst(bx.top.clone().setY(bx.top.y + 0.12), [0xfff2a8, 0xffc1e3, 0xb3e5fc][landed % 3], 10);
         if (bx.obj) void boing(c, bx.obj, 0.3);
@@ -374,7 +377,7 @@ export const tidy: Activity = {
       void boing(c, t, 0.3);
     };
     const step: Step = {
-      gesture: { kind: 'tap' },
+      gesture: { kind: 'tap' }, caption: 'Toys in the box!',
       get target() { return [...left][0] ?? null; },
       targets: () => [...left].filter((t) => t !== held?.toy),
       touch(x, y, api) {
@@ -440,6 +443,9 @@ export const tidy: Activity = {
   },
 };
 
+/** Toys in the box so far this run (the count). */
+const tidyIn = new WeakMap<ActivityCtx, number>();
+
 const toyPh = (i: number) => {
   switch (i) {
     case 0: return group('toy_0', ball(0.07, 0xff7043));
@@ -489,7 +495,7 @@ export const teeth: Activity = {
     let r0 = new THREE.Euler();
     return [
       {
-        gesture: { kind: 'tap' }, target: brush,
+        gesture: { kind: 'tap' }, target: brush, caption: 'Grab the brush!',
         begin: () => void stepUp(c),
         async react() {
           audio.pop(1.3);
@@ -508,7 +514,7 @@ export const teeth: Activity = {
       {
         // scrub on the foam at her mouth (it grows as she rubs): the brush is in her fist, which the camera
         // cannot see past from any side
-        gesture: { kind: 'rub', amount: 650 }, target: foam,
+        gesture: { kind: 'rub', amount: 520 }, target: foam, caption: 'Brush brush!',
         begin() {
           c.player.actor.play(clip);
           c.scene.attach(foam);
@@ -544,7 +550,7 @@ export const teeth: Activity = {
         },
       },
       {
-        gesture: { kind: 'tap' }, target: cup,
+        gesture: { kind: 'tap' }, target: cup, caption: 'Rinse!',
         async react() {
           tap.visible = true;
           audio.splash(0.15, 0.8);
@@ -620,27 +626,21 @@ export const bath: Activity = {
     let dogReady: Promise<void> = Promise.resolve();
     return [
       {
-        gesture: { kind: 'tap' }, target: water,
+        // one tap fills the tub with bubbles (it was two taps on the same water doing the same thing)
+        gesture: { kind: 'tap' }, target: water, caption: 'Bubbles!',
         begin() {
           dogReady = dogIn(c);
         },
         async react() {
           await dogReady;   // the scrubbing waits until he is sitting in the tub
-          audio.bubbles(5);
-          await Promise.all([popIn(c, bub(0)), popIn(c, bub(1)), popIn(c, bub(2))]);
-        },
-      },
-      {
-        gesture: { kind: 'tap' }, target: water,
-        async react() {
           audio.bubbles(6);
           void boing(c, duck);
           audio.squeak(0.7);
-          await Promise.all([popIn(c, bub(3)), popIn(c, bub(4)), popIn(c, bub(5))]);
+          await Promise.all([0, 1, 2, 3, 4, 5].map((i) => c.wait(i * 0.06).then(() => popIn(c, bub(i)))));
         },
       },
       {
-        gesture: { kind: 'rub', amount: 700 }, target: dog.object,
+        gesture: { kind: 'rub', amount: 560 }, target: dog.object, caption: 'Scrub Baxter!',
         progress(k) {
           if (Math.random() < 0.3) {
             audio.scrub();
@@ -656,7 +656,7 @@ export const bath: Activity = {
         },
       },
       {
-        gesture: { kind: 'tap' }, target: shower,
+        gesture: { kind: 'tap' }, target: shower, caption: 'Rinse him!',
         async react() {
           const head = worldPos(shower).add(new THREE.Vector3(0, 0.5, 0));
           const tilted = tilt(c, shower, -0.5, 1.4, 'z');
@@ -716,8 +716,8 @@ async function dogOut(c: ActivityCtx) {
 /** The muddy stretch, station-local: r along the hall (toward the camera), f across it. */
 const PATCH = { r0: -1.05, r1: 0.35, f0: 0.08, f1: 0.95 };
 const MOP_STAND = { r: -1.45, f: 0.52 };
-const BRUSH = 0.12;      // m, the mop's wiping radius
-const CLEAN_ENOUGH = 0.9;
+const BRUSH = 0.15;      // m, the mop's wiping radius (was 0.12: too many strokes for her)
+const CLEAN_ENOUGH = 0.8;   // the last bits sparkle away by themselves (was 0.9)
 
 const pawPh = (i: number) =>
   group(`print_${i}`, ...[[0, 0, 0.05], ...[-1.5, -0.5, 0.5, 1.5].map((k) => [k * 0.028, 0.055 - Math.abs(k) * 0.01, 0.018])].map(([x, z, r]) => {
@@ -838,7 +838,8 @@ export const mop: Activity = {
       api?.done();
     };
     return [{
-      gesture: { kind: 'rub', amount: 1 }, target: null,
+      gesture: { kind: 'rub', amount: 1 }, target: null, caption: 'Mop the mud!',
+      meter: () => Math.min(1, layer.clean / CLEAN_ENOUGH),
       begin() {
         void hop(c, m, ready, 0.25, 0.5).then(() => place(ready));
       },

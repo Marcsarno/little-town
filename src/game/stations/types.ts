@@ -48,6 +48,8 @@ export interface TouchApi {
   screen(v: THREE.Vector3): { x: number; y: number };
   /** Tell the runner the touch made progress (holds the hint back). */
   progress(): void;
+  /** A right touch landed (sparkles at x, y; default: on the thing), with an optional rising word or number. */
+  good(x?: number, y?: number, label?: string): void;
 }
 
 export interface Step {
@@ -73,6 +75,10 @@ export interface Step {
   aim?(api: TouchApi): { x: number; y: number } | null;
   /** Finishes by itself after this many seconds (no gesture needed). */
   auto?: number;
+  /** At most four words beside the hint ring (src/game/hint.ts); default: the gesture's verb. */
+  caption?: string;
+  /** How far a wipe is (0..1, its own finish at 1), for the big meter; rub and hold steps have one by default. */
+  meter?(): number;
   /** The house reacts after the gesture; the next step waits for it. */
   react?(): Promise<void>;
 }
@@ -166,6 +172,11 @@ export interface Activity {
   /** Set the house to how it looks today (done = finished today). Called after parts are reset. */
   prepare?(c: ActivityCtx, done: boolean): void;
   steps(c: ActivityCtx): Step[];
+  /**
+   * The task's count for the big progress row (src/game/hint.ts): `of` pictures of `icon`, `done()` filled in.
+   * Default: one star per step.
+   */
+  tally?(c: ActivityCtx): { icon: string; of: number; done(): number };
   /** After the celebration (still in the close-up): free play until "back" (piano). */
   freePlay?: boolean;
   /** After the celebration, before the camera eases back (the swing slows down). */

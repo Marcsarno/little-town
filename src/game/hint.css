@@ -1,0 +1,148 @@
+/* The task hints (src/game/hint.ts): ring on the thing, ghost hand, caption, sparkle pops, the count and the meter.
+   No touches anywhere in this layer. */
+.hint { position: absolute; inset: 0; pointer-events: none; z-index: 6; font-family: var(--font); }
+.hint [hidden] { display: none !important; }
+
+.hint-ring {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.hint-ring::before, .hint-ring i {
+  content: '';
+  position: absolute;
+  left: calc(var(--d) / -2);
+  top: calc(var(--d) / -2);
+  width: var(--d);
+  height: var(--d);
+  box-sizing: border-box;
+  border-radius: 50%;
+}
+/* a bright gold ring that breathes, with a soft glow inside: "this one!" */
+.hint-ring::before {
+  border: 5px solid #ffd34d;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 0 18px 6px rgba(255, 215, 90, 0.75), inset 0 0 22px rgba(255, 240, 170, 0.65);
+  animation: hint-breathe 1.1s ease-in-out infinite;
+}
+/* and a ripple going out from it */
+.hint-ring i {
+  border: 4px solid rgba(255, 255, 255, 0.9);
+  animation: hint-ripple 1.4s ease-out infinite;
+}
+.hint-ring.wobble::before { animation: hint-wobble 0.45s ease-in-out; border-color: #ff9ec4; }
+@keyframes hint-breathe { 0%, 100% { transform: scale(0.94); } 50% { transform: scale(1.08); } }
+@keyframes hint-ripple { 0% { transform: scale(0.85); opacity: 0.9; } 100% { transform: scale(1.45); opacity: 0; } }
+@keyframes hint-wobble {
+  0%, 100% { transform: translateX(0) scale(1.05); }
+  20% { transform: translateX(-9px) scale(1.12); }
+  40% { transform: translateX(8px) scale(1.12); }
+  60% { transform: translateX(-6px) scale(1.08); }
+  80% { transform: translateX(4px) scale(1.06); }
+}
+
+.hint-hand { position: absolute; width: 0; height: 0; }
+.hint-hand i {
+  position: absolute;
+  /* the fingertip of the emoji sits on the anchor */
+  left: -18px;
+  top: -6px;
+  font-size: 58px;
+  line-height: 1;
+  filter: drop-shadow(0 4px 4px rgba(74, 47, 60, 0.4));
+  opacity: 0.92;
+}
+
+.hint-cap {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 6px 14px 7px;
+  border-radius: 999px;
+  background: rgba(255, 248, 238, 0.96);
+  color: var(--ink);
+  font-weight: 900;
+  font-size: 19px;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 rgba(74, 47, 60, 0.18);
+}
+.hint-cap[data-side='below'] { transform: translate(-50%, 0); }
+
+.hint-pop { position: absolute; width: 0; height: 0; }
+.hint-pop b {
+  position: absolute;
+  left: -10px;
+  top: -12px;
+  font-size: 22px;
+  color: var(--c);
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
+  animation: hint-burst 0.8s ease-out forwards;
+}
+.hint-pop em {
+  position: absolute;
+  left: 0;
+  top: -20px;
+  transform: translateX(-50%);
+  font-style: normal;
+  font-weight: 900;
+  font-size: 34px;
+  color: #fff;
+  -webkit-text-stroke: 2px #e36d8f;
+  paint-order: stroke fill;
+  white-space: nowrap;
+  animation: hint-rise 0.95s ease-out forwards;
+}
+@keyframes hint-burst { 0% { transform: translate(0, 0) scale(0.4); opacity: 1; } 100% { transform: translate(var(--x), var(--y)) scale(1.1); opacity: 0; } }
+@keyframes hint-rise { 0% { transform: translate(-50%, 6px) scale(0.6); opacity: 0; } 25% { opacity: 1; transform: translate(-50%, -8px) scale(1.15); } 100% { transform: translate(-50%, -60px) scale(1); opacity: 0; } }
+
+/* the task's progress, big, in the thumb zone on the right (the back button is on the left; the action button
+   is hidden while a task runs) */
+.hint-tally, .hint-meter {
+  position: absolute;
+  right: calc(var(--safe-r, 0px) + 14px);
+  box-sizing: border-box;
+  max-width: calc(50% - 22px);
+  border: 4px solid rgba(255, 255, 255, 0.95);
+  border-radius: 26px;
+  background: rgba(255, 248, 238, 0.94);
+  box-shadow: 0 5px 0 rgba(74, 47, 60, 0.18);
+}
+.hint-tally {
+  bottom: calc(var(--safe-b, 0px) + 26px);
+  height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 10px;
+}
+.hint-tally .emo { font-size: 30px; filter: grayscale(1) opacity(0.45); transition: filter 0.2s; font-style: normal; }
+.hint-tally .emo.on { filter: none; }
+.hint-tally[data-n='5'] .emo { font-size: 25px; }
+.hint-tally[data-n='4'] .emo { font-size: 28px; }
+.hint-tally .emo.new { animation: hint-in 0.5s ease-out; }
+.hint-tally.many .emo { filter: none; font-size: 36px; }
+.hint-tally.many span { font-weight: 900; font-size: 26px; color: var(--ink); margin-left: 6px; }
+.hint-tally.many b { font-size: 38px; }
+.hint-tally.bump { animation: hint-bump 0.45s ease-out; }
+@keyframes hint-in { 0% { transform: scale(0.3); } 60% { transform: scale(1.5); } 100% { transform: scale(1); } }
+@keyframes hint-bump { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }
+
+.hint-meter {
+  bottom: calc(var(--safe-b, 0px) + 26px);
+  width: 176px;
+  height: 46px;
+  padding: 7px;
+  overflow: visible;
+}
+/* above the count when both show */
+.hint-tally:not([hidden]) ~ .hint-meter, .hint-meter:has(~ .hint-tally:not([hidden])) { bottom: calc(var(--safe-b, 0px) + 112px); }
+.hint-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7fe0a0, #44c27a);
+  box-shadow: inset 0 -3px 0 rgba(20, 110, 60, 0.3);
+  transition: width 0.15s;
+}
+.hint-meter .emo { position: absolute; right: -14px; top: -16px; font-size: 30px; font-style: normal; opacity: 0.35; transition: opacity 0.2s, transform 0.2s; }
+.hint-meter.full .emo { opacity: 1; transform: scale(1.3); }

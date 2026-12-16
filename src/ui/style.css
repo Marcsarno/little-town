@@ -139,7 +139,7 @@ html, body {
   text-shadow: 0 2px 0 rgba(150, 40, 80, 0.4);
   animation: pulse 1.6s ease-in-out infinite;
 }
-.action span { flex: 1; overflow-wrap: anywhere; }
+.action span { flex: 1; min-width: 0; max-height: 2.2em; overflow: hidden; overflow-wrap: normal; word-break: normal; hyphens: none; }
 .action.pressed { animation: none; transform: translateY(4px) scale(0.97); filter: brightness(0.94); }
 .action[data-id='goodnight'] {
   background: linear-gradient(#8fa6ff, #6a7ee8);
@@ -526,3 +526,136 @@ html, body {
 .tut-skip[hidden] { display: none; }
 .tut-skip .emo { font-size: 22px; }
 #game.tutorial .jobs-btn, #game.tutorial .card { display: none; }
+
+/* ---- the quests on the jobs card: "Play again" for a finished quest, "Start this quest over" for the one she
+   is on (src/game/home-scene.ts questAgain). Every button is at least 56 px tall. */
+.card .quests { margin-top: calc(var(--u) * 1); border-top: calc(var(--u) * 0.3) dotted #f5c79a; padding-top: calc(var(--u) * 1); }
+.card .qgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.card .qgrid button {
+  min-height: 60px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 6px;
+  padding: 6px 8px;
+  border: 3px solid #fff;
+  border-radius: 16px;
+  background: linear-gradient(#b8ecff, #7fd0f0);
+  box-shadow: 0 4px 0 #4aa7cc;
+  color: var(--ink);
+  font: 800 15px / 1.05 var(--font);
+  text-align: left;
+}
+.card .qgrid button .emo { grid-row: 1 / 3; font-size: 30px; }
+.card .qgrid button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .qgrid button small { font-size: 15px; font-weight: 900; color: #1f6f92; white-space: nowrap; }
+.card .qgrid .q-over { grid-column: 1 / 3; background: linear-gradient(#ffe08a, #ffc94d); box-shadow: 0 4px 0 #d9a21c; }
+.card .qgrid .q-over small { color: #8a5a00; }
+/* finished quests: one small tile each (her quest's picture and a replay arrow) under one "Play again" heading,
+   so ten finished quests still fit in two rows */
+.card .q-againhead { grid-column: 1 / 3; font: 900 16px / 1 var(--font); font-style: normal; color: #1f6f92; margin-top: 2px; }
+.card .q-tiles { grid-column: 1 / 3; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.card .q-tiles .q-again { position: relative; display: flex; justify-content: center; min-height: 58px; padding: 4px; }
+.card .q-tiles .q-again .emo { font-size: 32px; }
+.card .q-tiles .q-again small {
+  position: absolute; right: -4px; bottom: -6px; width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center; background: #fff; color: #1f6f92; font-size: 16px; box-shadow: 0 2px 0 #4aa7cc;
+}
+/* not room for everything: the job rows get smaller (they are not buttons: a touch anywhere closes the card) */
+.card.tight li { padding-top: 1px; padding-bottom: 1px; font-size: calc(var(--u) * 2.6); }
+.card.tight li .emo { font-size: calc(var(--u) * 3.2); }
+.card.tight li em { width: calc(var(--u) * 3); height: calc(var(--u) * 3); font-size: calc(var(--u) * 2); }
+.card.tight li.outing { margin-top: 2px; padding-top: 3px; }
+.card.tight b { margin-bottom: 2px; font-size: calc(var(--u) * 2.8); }
+.card.tight .quests { margin-top: 4px; padding-top: 4px; }
+/* the quest strip and Baxter's pointer would sit on top of the open card */
+body:has(.card:not([hidden])) .q-strip, body:has(.card:not([hidden])) .q-pointer { visibility: hidden; }
+
+/* ---- the title's Start over (for the grown-up): small but findable, bottom left; its card asks first and the
+   wipe needs a 2 s hold (a ring fills), so a child cannot lose her game by accident */
+.title-reset {
+  position: absolute;
+  z-index: 1;
+  left: calc(var(--safe-l) + 14px);
+  bottom: calc(var(--safe-b) + 14px);
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px 0 10px;
+  pointer-events: auto;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 999px;
+  background: rgba(255, 248, 238, 0.85);
+  color: #8a4b5c;
+  font: 800 15px / 1 var(--font);
+}
+.title-reset .emo { font-size: 22px; font-style: normal; }
+.title.resetting .play, .title.resetting .title-reset { visibility: hidden; }
+.reset-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(340px, calc(100% - 32px));
+  box-sizing: border-box;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 18px 18px 16px;
+  border-radius: 24px;
+  background: #fffdf4;
+  border: 4px solid #f5b46b;
+  box-shadow: 0 8px 0 rgba(74, 47, 60, 0.16), 0 14px 30px rgba(74, 47, 60, 0.25);
+  color: var(--ink);
+  font-family: var(--font);
+  text-align: center;
+}
+.reset-card p { margin: 0 0 4px; font-weight: 900; font-size: 24px; line-height: 1.2; }
+.reset-card p small { font-weight: 700; font-size: 18px; color: #8a6a74; }
+.reset-card button { border: none; font-family: var(--font); color: var(--ink); }
+.reset-card .keep {
+  min-height: 76px;
+  border-radius: 999px;
+  background: linear-gradient(#7fe0a0, #44c27a);
+  color: #fff;
+  font-weight: 900;
+  font-size: 30px;
+  text-shadow: 0 3px 0 rgba(20, 110, 60, 0.45);
+  box-shadow: 0 6px 0 #2c9a5c;
+}
+.reset-card .wipe {
+  --k: 0;
+  align-self: center;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 18px 6px 8px;
+  border-radius: 999px;
+  background: #f6e3e8;
+  font-weight: 800;
+  font-size: 18px;
+  color: #9b3d57;
+}
+.reset-card .wipe small { font-size: 14px; font-weight: 700; color: #b07a88; }
+.reset-card .wipe svg { width: 44px; height: 44px; transform: rotate(-90deg); }
+.reset-card .wipe circle { fill: none; stroke: #e7c3cd; stroke-width: 5; }
+.reset-card .wipe circle.fill { stroke: #e0466e; stroke-linecap: round; stroke-dasharray: 113.1; stroke-dashoffset: calc(113.1px * (1 - var(--k))); }
+.reset-card .lesson {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 16px;
+  background: #e6f6ff;
+  font-weight: 800;
+  font-size: 18px;
+}
+.reset-card .lesson .emo { font-size: 26px; font-style: normal; }
+.reset-card .lesson.done { background: #d9f7e3; }
+.reset-card[hidden], .card .quests[hidden] { display: none; }

@@ -78,7 +78,7 @@ export function washerStation(get: () => GiWorld | null): Activity {
       c.cleanup(() => { for (const b of foam) { b.removeFromParent(); b.geometry.dispose(); (b.material as THREE.Material).dispose(); } });
       return [
         {
-          gesture: { kind: 'tap' }, target: w.gi,
+          gesture: { kind: 'tap' }, target: w.gi, caption: 'Put it in!',
           begin() {
             // the bag goes on the machine, the door swings open
             w.carry(false);
@@ -94,7 +94,7 @@ export function washerStation(get: () => GiWorld | null): Activity {
           },
         },
         {
-          gesture: { kind: 'tap' }, target: w.soap,
+          gesture: { kind: 'tap' }, target: w.soap, caption: 'Add the soap!',
           async react() {
             const home = v3(w.soap);
             await hop(c, w.soap, c.local(0, 0.98, 0.7), 0.2, 0.4);
@@ -143,7 +143,7 @@ export function washerStation(get: () => GiWorld | null): Activity {
           },
         },
         {
-          gesture: { kind: 'tap' }, target: w.door ?? w.washer,
+          gesture: { kind: 'tap' }, target: w.door ?? w.washer, caption: 'Open the door!',
           async react() {
             audio.tone({ freq: 180, to: 260, dur: 0.15, vol: 0.1, type: 'triangle' });
             await c.tween(0.3, (k) => setDoor(w, k));
@@ -176,7 +176,7 @@ export function hangStation(get: () => GiWorld | null): Activity {
     steps(c: ActivityCtx) {
       const w = W();
       const pegStep = (i: number) => ({
-        gesture: { kind: 'tap' as const }, target: w.pegs[i],
+        gesture: { kind: 'tap' as const }, target: w.pegs[i], caption: 'Peg it!',
         begin() {
           if (i > 0) return;
           // the gi flies from her arms onto the line

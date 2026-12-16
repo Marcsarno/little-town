@@ -930,7 +930,7 @@ export class Family {
     let leg = 0;
     if (Math.hypot(hp.x - free.x, hp.z - free.z) > 0.05) void her.moveTo(route[0].x, route[0].z, this.d.player.walkSpeed * 1.25, w);
     yield* this.until(() => {
-      a.faceToward(hp.x, hp.z, this.dt, 10);
+      if (!a.moving) a.faceToward(hp.x, hp.z, this.dt, 10);   // (Dad may still be stepping out of his chair)
       if (her.moving) return false;
       // next leg of the way round (a beanbag, a chair)
       while (++leg < route.length) {
@@ -942,7 +942,7 @@ export class Family {
     // both stand facing each other square on
     for (let t = 0; t < 0.22; t += this.dt) {
       her.faceToward(a.object.position.x, a.object.position.z, this.dt, 16);
-      a.faceToward(hp.x, hp.z, this.dt, 16);
+      if (!a.moving) a.faceToward(hp.x, hp.z, this.dt, 16);
       yield;
     }
   }
@@ -1000,13 +1000,29 @@ export class Family {
     a.rest = 'idle';
     a.play('idle', 1, 0.15);
     // over the front of the seat, round the chair's right front corner, out onto the open floor (family-data.ts)
-    for (const q of [...DAD_STEP_VIA, out]) {
-      void a.moveTo(q.x, q.z, 1.6, null);
-      yield* this.until(() => !a.moving, 2.5);
-    }
-    a.stop();
+    // (a brisk step, and she walks to her spot WHILE he does: she used to wait for him, 5.4 s in all)
+    const self = this;
+    const walk = (function* (): Seq {
+      for (const q of [...DAD_STEP_VIA, out]) {
+        void a.moveTo(q.x, q.z, 2.4, null);
+        yield* self.until(() => !a.moving, 2.5);
+      }
+      a.stop();
+    })();
     const at = new THREE.Vector3(out.x, 0, out.z);
-    yield* this.meet(m, at, this.hf ? this.hf.gap + DAD_BACK + this.gapTweak : this.gap(m, 'high_five', 0.6), this.hf?.shift ?? 0, true);
+    const meet = this.meet(m, at, this.hf ? this.hf.gap + DAD_BACK + this.gapTweak : this.gap(m, 'high_five', 0.6), this.hf?.shift ?? 0, true);
+    for (let wd = false, md = false; ;) {
+      if (!wd) wd = !!walk.next().done;
+      if (!md) md = !!meet.next().done;
+      if (wd && md) break;
+      yield;
+    }
+    // square on again if he got there last
+    for (let t = 0; t < 0.15; t += this.dt) {
+      her.faceToward(a.object.position.x, a.object.position.z, this.dt, 16);
+      a.faceToward(her.object.position.x, her.object.position.z, this.dt, 16);
+      yield;
+    }
     const slap = packEvent('high_five', 'slap') ?? 0.58;
     void her.playOnce('high_five');
     void a.playOnce('high_five');

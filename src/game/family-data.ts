@@ -96,7 +96,8 @@ export const DAD_STEP_TO = { x: 2.6, z: -2.3 };
  */
 export const SEAT_UNDER: Partial<Record<FamilyId, number>> = { dad: 0.381 };
 
-/** How far down to her hand Dad bends for the high five: 1 = hands at one height (a deep bow), less looks softer. */
-export const DAD_BEND = 0.65;
+/** How far down to her hand Dad bends for the high five: 1 = hands at one height (a deep bow), less looks softer.
+ *  (0.65 left the hands 0.30 m apart at the slap, his 0.27 m above hers; 0.85 brings them together.) */
+export const DAD_BEND = 0.85;
 /** ... and he stands this much (m) farther from her than where the hands meet, so the two faces stay apart in the picture. */
 export const DAD_BACK = 0.07;

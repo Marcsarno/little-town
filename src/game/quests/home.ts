@@ -1624,7 +1624,8 @@ export class HomeQuests implements QuestScene {
           this.d.scene.add(o);
           this.newShoes = o;
           d_burst(this.d.fx, o.position.clone().setY(0.15));
-          void f?.playOnce('babcia', 'cheer');
+          // she laughs (the pack's unused 'laugh' clip; a cheer if it is not there)
+          void addPackClips(b, ['laugh']).then((n) => void f?.playOnce('babcia', n.includes('laugh') ? 'laugh' : 'cheer'));
         }
         await this.talk(after.slice(0, 1));
         this.hiding = true;
@@ -2029,6 +2030,30 @@ export class HomeQuests implements QuestScene {
   private stripBoxNow() {
     const r = this.ui.strip.getBoundingClientRect(), c = this.d.stage.container.getBoundingClientRect();
     return { x: r.left - c.left, y: r.top - c.top, w: r.width, h: Math.max(56, r.height) };
+  }
+
+  /**
+   * Baxter's help card (src/game/quests/help.ts): what is next in the quest, in a few words with its picture, or
+   * null when no quest is on or offered. `canShow`: there is somewhere he can lead to.
+   */
+  helpNext(): { icon: string; text: string; canShow: boolean } | null {
+    const words = (t: string) => t.split(/\s+/).filter(Boolean);
+    const short = (t: string) => { const w = words(t); return w.length <= 3 ? `Next: ${t}` : w.slice(0, 5).join(' '); };
+    const o = this.offering;
+    if (o && !save.quests.active) {
+      const who = String(o.def.giver);
+      const name = who.charAt(0).toUpperCase() + who.slice(1);
+      return { icon: '❗', text: o.def.giverAt ? `Go see ${name}!` : `Talk to ${name}!`, canShow: true };
+    }
+    const st = this.alarm ?? this.stripText;
+    if (!save.quests.active || !st) return null;
+    return { icon: st.icon || '⭐', text: short(st.text.replace(/[.!]+$/, '')), canShow: !!this.guide };
+  }
+
+  /** Is (x, y) on Baxter's face pointer at the screen edge (a tap there is a tap on him)? */
+  pointerHit(x: number, y: number) {
+    const p = this.ui.pointerAt();
+    return !!p && Math.hypot(x - p.x, y - p.y) < 44;
   }
 
   /** Is (x, y) on a person's figure on screen? */

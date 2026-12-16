@@ -144,6 +144,17 @@ export class QuestManager {
     this.log.push(`${def.id}:start`);
   }
 
+  /**
+   * "Play again" / "Start this quest over" (the jobs card): this quest goes back to its first step now, whatever
+   * was on (a quest left half-way is offered again later from its start). `replay`: the small replay reward at the
+   * end, never the keepsake twice. The scene's adapter is then made afresh by the scene (HomeScene.questAgain).
+   */
+  restart(id: string, replay: boolean) {
+    save.quests.active = { id, step: 0, got: [], replay, day: save.day };
+    writeSave();
+    this.log.push(`${id}:${replay ? 'again' : 'over'}`);
+  }
+
   /** The step's job is done: the next step is where a reload resumes (called by the scene before its joke). */
   stepDone(id: string, index: number) {
     const a = save.quests.active;
