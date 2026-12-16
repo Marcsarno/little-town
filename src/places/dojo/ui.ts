@@ -101,6 +101,18 @@ export class DojoUi {
     this.strip.innerHTML = `<i class="emo">${icon}</i><b>${esc(title)}</b><span class="dots">${dots}</span>`;
   }
 
+  /** Bag time: the strip shows a star per combo of the class, lit as they are done. */
+  setStripStars(icon: string, title: string, total: number, done: number) {
+    this.strip.hidden = false;
+    const stars = Array.from({ length: total }, (_, i) => `<i class="${i < done ? (i === done - 1 ? 'on pop' : 'on') : ''}">\u2B50</i>`).join('');
+    this.strip.innerHTML = `<i class="emo">${icon}</i><b>${esc(title)}</b><span class="stars" data-done="${done}" data-total="${total}">${stars}</span>`;
+  }
+
+  /** The bubble sits under the combo bar (Bag time) or in its usual place. */
+  sayLower(on: boolean) {
+    this.say.classList.toggle('lower', on);
+  }
+
   // ------------------------------------------------------------------ the coach's bubble
   speak(text: string, seconds = 2.8) {
     this.sayText = text;

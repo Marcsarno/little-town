@@ -21,18 +21,21 @@ import { packEvent, packFit, packInfo } from '../../game/clip-pack';
 import { Fx } from '../../game/fx';
 import type { GameScene } from '../../game/scene-manager';
 import type { PlaceContext } from '../registry';
-import { Glide, fit, placeBox, type View } from './camera';
+import { Cine, Glide, fit, lookShot, placeBox, type CineKey, type Shot, type View } from './camera';
 import { Bag } from './bag';
 import {
-  BAG_COMBO, BAG_PUSH, BAG_ROUNDS, BELTS, CHAIN_FADE, CHAIN_OVERLAP, COACH, KIDS, LINES, PARTNER, REPS, ROLL_KID, STRIKES, STRIPES_PER_BELT, WARMUPS,
+  BAG_PUSH, BELTS, CHAIN_FADE, CHAIN_OVERLAP, COACH, KIDS, LINES, PARTNER, REPS, ROLL_KID, STRIKES, STRIPES_PER_BELT, WARMUPS,
   belt as beltInfo, beltColor, nextBelt, warmupsFor, type WarmMove,
 } from './data';
-import { COACH_PACK, Person, loadArianna, loadPerson } from './people';
+import { COACH_PACK, Person, attachNoodle, loadArianna, loadPerson } from './people';
 import { finishClass, graduate, graduationDue, loadProgress, setProgress, type DojoSave } from './progress';
 import { loadRoom, type Room } from './room';
 import { played, sfx } from './sfx';
 import { DojoUi, type Box } from './ui';
 import { dojoQuestHold } from './quest';
+import { MOVES, classPlan, knownBefore, padFits, padsOf, type ClassPlan, type MoveId, type PadId } from './combo';
+import { Pads } from './pads';
+import { Shimmer } from '../../game/shimmer';
 
 type Co = Generator<void, void, number>;
 type StepId = 'bow_in' | 'warmup' | 'bag' | 'bow_out';
@@ -40,13 +43,16 @@ const CLASS_STEPS: StepId[] = ['bow_in', 'warmup', 'bag', 'bow_out'];
 const STEP_INFO: Record<StepId, { title: string; icon: string; line: string }> = {
   bow_in: { title: 'Bow in', icon: '🙇', line: 'Say hello to Coach Rafa!' },
   warmup: { title: 'Warm-up', icon: '🤸', line: 'Tap when the ring closes!' },
-  bag: { title: 'Bag time', icon: '🥊', line: 'Tap to hit the bag!' },
+  bag: { title: 'Bag time', icon: '🥊', line: 'Watch Coach, then tap the pads!' },
   bow_out: { title: 'Bow out', icon: '🙇', line: 'Thank you, Coach!' },
 };
 
 const IDLE_HINT = 6;        // seconds without progress before the hand shows
 const AUTO_BOW = 10;        // the Bow button presses itself after this (never stuck)
-const AUTO_HIT = 7;         // a bag round plays by itself after this
+const AUTO_HIT = 7;         // a move she does not tap plays by itself after this (never stuck)
+const PAD_HINT = 3;         // seconds without a tap before the ghost hand shows the pad
+/** The noodle's swing (noodle_swing events): the wind-up is the cue, `hit` is where it meets her guard. */
+const NOODLE_UP = 0.95, NOODLE_HIT = 1.2;
 const UP = new THREE.Vector3(0, 1, 0);
 const WEST = -Math.PI / 2, EAST = Math.PI / 2;
 
@@ -56,8 +62,9 @@ const WEST = -Math.PI / 2, EAST = Math.PI / 2;
  * Arianna in the middle of the front row, Maya and Sam either side, Leo and Zoe behind the gaps.
  */
 const WARM: Record<string, [number, number]> = {
-  arianna: [0.6, 0.6], maya: [0.04, 0.03], sam: [1.16, 1.17], leo: [1.15, -0.49], zoe: [1.7, 0.09],
+  arianna: [0.6, 0.6], maya: [-0.17, -0.2], sam: [1.37, 1.4], leo: [1.45, -0.72], zoe: [2.05, 0.08],
 };
+// (spread out so a break-fall's head lands at least 0.8 m from anyone's feet: it falls east, about 0.9 m)
 const COACH_WARM: [number, number] = [-1.7, -0.9];
 /**
  * Bag time. The bag stands by the back wall, behind everything the other shots look at. She stands west of
@@ -105,6 +112,8 @@ export class DojoScene implements GameScene {
   private coach!: Person;
   private kids = new Map<string, Person>();
   private bag!: Bag;
+  /** The coach's foam noodle (in his right hand at the bag). */
+  private noodle: THREE.Object3D | null = null;
   private usingGi = false;
 
   private time = 0;
@@ -135,6 +144,44 @@ export class DojoScene implements GameScene {
   private bowT = -1;
   private bowers: Person[] = [];
   private bellSwing = 0;
+
+  // time and the camera's moves
+  /** Game time runs at this rate (slow motion on the last hit of a combo). */
+  private timeScale = 1;
+  /** Slow motion between these game times. */
+  private slowWin: { from: number; to: number } | null = null;
+  /** A cinematic camera move playing now (null: the camera follows the framing). */
+  private cine: Cine | null = null;
+  private cineLog: { name: string; at: number; dur: number; skipped: boolean }[] = [];
+  private realTime = 0;
+
+  // Bag time: the combo game (docs/DOJO_COMBOS.md 4 and 5)
+  private pads!: Pads;
+  private plan: ClassPlan | null = null;
+  /** Moves she knows now (their pads show). */
+  private known = new Set<MoveId>();
+  private comboI = 0;
+  private combo: MoveId[] = [];
+  /** Moves of this combo tapped right so far. */
+  private expect = 0;
+  /** Moves of this combo she has started to throw. */
+  private thrown = 0;
+  /** Right taps waiting for her body to get to them (a fast child's taps are never lost). */
+  private queue: MoveId[] = [];
+  /** Her turn: the pads take taps. */
+  private turn = false;
+  /** The combo again, slower: the next pad glows, a wrong pad only wobbles, the noodle waits at the top. */
+  private guided = false;
+  private missed: 'wrong' | 'late' | null = null;
+  private lastInput = 0;
+  private busyUntil = 0;
+  private strikeEnd = 0;
+  private noodleRun: { t: number; speed: number; hit: boolean; blockAt: number | null; at: number } | null = null;
+  private kidBusy = new Map<Person, number>();
+  /** The loot sparkle (src/game/shimmer.ts): gold on her gi while the gi quest has the gym, the bag until she hits it. */
+  private shimmer!: Shimmer;
+  private questHeld = false;
+  private bagStats = { combos: 0, done: 0, retries: 0, wrongs: 0, bonks: 0, blocks: 0, taps: 0, finishers: 0, perfect: 0, log: [] as string[] };
 
   // input
   private finger: { id: number } | null = null;
@@ -186,6 +233,7 @@ export class DojoScene implements GameScene {
     this.light.follow(new THREE.Vector3(0, 0, 0));
     this.light.hemi.intensity = 1.9;
     this.fx = new Fx(this.scene);
+    this.shimmer = new Shimmer(this.scene);
     this.her = she.her;
     this.usingGi = she.usingGi;
     this.coach = coach;
@@ -196,11 +244,15 @@ export class DojoScene implements GameScene {
     });
     for (const p of this.people()) this.scene.add(p.object);
     this.dressHer();
-    const clips = ['idle', 'jj_stance', 'seiza', 'bow', 'breakfall_back', 'roll_forward', 'shrimp', 'bridge', 'guard', ...STRIKES, 'cheer'];
+    const clips = ['idle', 'jj_stance', 'seiza', 'bow', 'breakfall_back', 'roll_forward', 'shrimp', 'bridge', 'guard', ...STRIKES, 'block_high', 'oops', 'cheer', 'call_combo', 'noodle_swing', 'high_five'];
     for (const p of this.people()) await p.measure(clips);
+    this.noodle = await attachNoodle(coach);
+    if (this.noodle) this.noodle.visible = false;
     this.ui = new DojoUi(this.ctx.stage.container);
     this.ui.onButton = (id) => this.button(id);
     this.ui.onBeat = () => this.tap();
+    this.pads = new Pads(this.ui.root);
+    this.pads.onPad = (id) => this.padTap(id);
     this.glide = new Glide(this.camera);
     this.lineUp(true);
   }
@@ -246,6 +298,7 @@ export class DojoScene implements GameScene {
   dispose() {
     this.ui.dispose();
     this.fx.dispose();
+    this.shimmer.dispose();
     this.light.sun.shadow.map?.dispose();
     const w = window as unknown as { __dojo?: { scene: unknown } };
     if (w.__dojo && w.__dojo.scene === this) delete w.__dojo;
@@ -269,6 +322,8 @@ export class DojoScene implements GameScene {
 
   private tap() {
     if (this.left) return;
+    // a tap skips a camera move
+    if (this.cine && !this.cine.done) { this.cine.skip(); this.slowWin = null; const l = this.cineLog[this.cineLog.length - 1]; if (l) l.skipped = true; }
     this.tapAt = this.time;
     this.everTapped = true;
     this.ui.hint(null);
@@ -314,11 +369,11 @@ export class DojoScene implements GameScene {
   }
 
   /** Run to a spot (far) or glide there (near); the coroutine waits until everyone in `ps` is there. */
-  private *gather(list: [Person, number, number, number][], max = 5): Co {
+  private *gather(list: [Person, number, number, number][], max = 5, speed = 1.3): Co {
     for (const [p, x, z, yaw] of list) {
       this.thenSit.delete(p);
       const d = Math.hypot(p.pos.x - x, p.pos.z - z);
-      if (d > 0.9) p.go(x, z, yaw);
+      if (d > 0.9) p.go(x, z, yaw, speed);
       else this.slide(p, x, z, yaw, 0.35 + d * 0.4);
     }
     yield* this.until(() => list.every(([p]) => p.settled && !this.slides.some((s) => s.p === p)), max);
@@ -332,7 +387,9 @@ export class DojoScene implements GameScene {
     this.stepLog.push({ id, at: this.time });
     const info = STEP_INFO[id];
     this.ui.setStrip(info.icon, info.title, this.steps.length, i);
-    this.ui.showBanner(info.icon, info.title, info.line, 1.8);
+    // the very first card waits for the opening camera move (it would hide the line)
+    if (id === 'bow_in' && this.time < 0.01) this.later(1.5, () => { if (this.stepI === 0 && !this.ended) this.ui.showBanner(info.icon, info.title, info.line, 1.8); });
+    else this.ui.showBanner(info.icon, info.title, info.line, 1.8);
     this.clearInput();
     this.co = this.stepCo(id);
     this.co.next(0);
@@ -375,22 +432,27 @@ export class DojoScene implements GameScene {
     this.timers = [];
     this.bowT = -1;
     this.kneelAll(0);
+    this.turn = false;
+    this.pads.hide();
+    this.ui.sayLower(false);
+    this.cine = null;
+    this.slowWin = null;
+    this.noodleRun = null;
     this.nextStep();
     return true;
   }
 
   // ------------------------------------------------------------------ 1 bow in / 5 bow out: the line
   private lineSpots(): [Person, number, number, number][] {
-    const order = ['leo', 'zoe', 'sam', 'maya'];
-    const dx = 0;
+    // she kneels in the middle of the line, facing the coach (in the line shot she is in the middle of the
+    // picture, not at its edge): Leo, Zoe, Arianna, Sam, Maya from the west end
+    const order = ['leo', 'zoe', 'arianna', 'sam', 'maya'];
     const out: [Person, number, number, number][] = order.map((id, i) => {
       const s = this.room.spot('line_up_' + (i + 1));
-      return [this.kid(id), s.pos.x + dx, s.pos.z, s.yaw];
+      return [id === 'arianna' ? this.her : this.kid(id), s.pos.x, s.pos.z, s.yaw];
     });
-    const s5 = this.room.spot('line_up_5');
-    out.push([this.her, s5.pos.x + dx, s5.pos.z, s5.yaw]);
     const c = this.room.spot('coach_spot');
-    out.push([this.coach, c.pos.x + 0.5 + dx, c.pos.z - 0.2, c.yaw]);
+    out.push([this.coach, c.pos.x + 0.5, c.pos.z - 0.2, c.yaw]);
     return out;
   }
 
@@ -402,6 +464,23 @@ export class DojoScene implements GameScene {
       p.actor.rest = 'seiza';
     }
     this.shoot('line', () => this.frameLine());
+  }
+
+  /**
+   * The opening: the camera starts low in front of the west end of the kneeling line and glides along the faces
+   * to her in the middle, then up to the line shot (1.5 s; it stays between the line and the coach's back, above
+   * his head on the way up).
+   */
+  private lineGlide() {
+    const line = this.lineSpots();
+    const first = line[0][0], her = this.her;
+    const fwd = (p: Person) => new THREE.Vector3(Math.sin(p.actor.yaw), 0, Math.cos(p.actor.yaw));
+    const head = (p: Person) => p.pos.clone().add(new THREE.Vector3(0, 0.62, 0));
+    // (the coach kneels 1.5 m in front of her: the camera keeps within 1.15 m of the line, west of him)
+    const k0 = lookShot(first.pos.clone().addScaledVector(fwd(first), 1.1).add(new THREE.Vector3(-0.9, 0.72, 0)), head(first).add(new THREE.Vector3(0.5, -0.05, 0)), 54);
+    const k1 = lookShot(her.pos.clone().addScaledVector(fwd(her), 1.15).add(new THREE.Vector3(-0.8, 1.15, 0)), head(her), 54);
+    this.glide.hold(k0);
+    this.startCine('line-glide', [k0, k1, this.playShot], 1.5);
   }
 
   private frameLine() {
@@ -441,7 +520,9 @@ export class DojoScene implements GameScene {
   }
 
   private *bowIn(): Co {
-    this.lineUp(this.time < 0.01);
+    const opening = this.time < 0.01;
+    this.lineUp(opening);
+    if (opening) this.lineGlide();
     if (this.time > 0.01) yield* this.gather(this.lineSpots());
     for (const [p] of this.lineSpots()) { p.play('seiza', 1, 0.5); p.actor.rest = 'seiza'; }
     this.bellSwing = 1;
@@ -499,6 +580,82 @@ export class DojoScene implements GameScene {
     yield* this.wait(1.6);
     this.shoot('hero', () => this.frameHero(), true);
     yield* this.wait(0.4);
+    yield* this.highFive();
+  }
+
+  /**
+   * The end of the class: Coach Rafa comes over and gives her a high five while the camera goes round her, from
+   * her front to the side where both their faces show (1.4 s, eased); then he steps aside for the end card.
+   */
+  private *highFive(): Co {
+    const her = this.her, coach = this.coach;
+    const yaw = her.actor.yaw;
+    const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    // She steps out of the line and turns side-on; he comes to her other side. The camera looks from the front
+    // (the way the line faces), so it sees them both in profile, her right hand (the high-five hand) on the near
+    // side, and the other kids stay behind them.
+    // The clip is made for two people of one size 0.6 m apart. He is a grown-up, so he stands further off and
+    // leans down to her (the kneeling-bow bend on his spine, about 0.5 rad; more and his head meets hers): his hand
+    // comes to 0.24 m above hers (measured: at the slap her right hand is 0.33 m in front of her at 0.84 m; his,
+    // upright, 0.56 m in front of him at 1.29 m; leaning, 0.67 m at 1.08 m). A grown-up-to-kid clip would fix it.
+    const herYaw = wrap(yaw + Math.PI / 2);
+    const dir = new THREE.Vector3(Math.sin(herYaw), 0, Math.cos(herYaw));
+    const herAt = her.pos.clone().addScaledVector(fwd, 0.75).addScaledVector(dir, -0.3);
+    const spot = herAt.clone().addScaledVector(dir, 1.0);
+    const face = wrap(herYaw + Math.PI);
+    const camYaw = wrap(yaw + 0.2);
+    her.actor.rest = 'idle';
+    her.go(herAt.x, herAt.z, herYaw, 0.9);
+    coach.actor.rest = 'idle';
+    coach.go(spot.x, spot.z, face, 1.2);
+    this.shoot('high5', () => {
+      const boxes = [placeBox(her.extents('idle'), herAt, herYaw).union(placeBox(her.extents('high_five'), herAt, herYaw)),
+        placeBox(coach.extents('idle'), spot, face)];
+      return { boxes, view: { yaw: camYaw, pitch: 0.16, fov: 40 }, margin: 14 };
+    });
+    yield;
+    // the camera's way round her: an arc about the middle of the two, from where it is to the side view
+    const C = herAt.clone().lerp(spot, 0.5).setY(her.pos.y + 0.75);
+    const from = this.camNow(), to = this.glide.target;
+    if (to) {
+      const a0 = Math.atan2(from.pos.x - C.x, from.pos.z - C.z), a1 = Math.atan2(to.pos.x - C.x, to.pos.z - C.z);
+      const r0 = Math.hypot(from.pos.x - C.x, from.pos.z - C.z), r1 = Math.hypot(to.pos.x - C.x, to.pos.z - C.z);
+      const da = wrap(a1 - a0);
+      const keys: CineKey[] = [from];
+      for (let i = 1; i < 6; i++) {
+        const f = i / 6, a = a0 + da * f, r = r0 + (r1 - r0) * f;
+        const p = new THREE.Vector3(C.x + Math.sin(a) * r, from.pos.y + (to.pos.y - from.pos.y) * f, C.z + Math.cos(a) * r);
+        keys.push(lookShot(p, C, from.fov + (to.fov - from.fov) * f));
+      }
+      keys.push(this.playShot);
+      this.startCine('high-five-orbit', keys, 1.4);
+    }
+    yield* this.until(() => coach.settled && her.settled, 3);
+    coach.place(spot.x, spot.z, face, coach.pos.y);
+    her.place(herAt.x, herAt.z, herYaw, her.pos.y);
+    her.play('high_five', 1, 0.2);
+    coach.play('high_five', 1, 0.2);
+    const slap = packEvent('high_five', 'slap') ?? 0.58;
+    this.later(slap, () => {
+      sfx.slap();
+      this.fx.burst(herAt.clone().addScaledVector(dir, 0.36).setY(her.pos.y + 0.86), 0xfff2a8, 24);
+      this.say('High five! Great job, Arianna!', 2);
+    });
+    // his bend: down by the slap, held, up again as the clip ends
+    const len = this.len('high_five');
+    for (let t = 0; t < len + 0.1; t += yield) {
+      const k = t < slap ? smooth(t / (slap * 0.8)) : 1 - smooth((t - slap - 0.25) / (len - slap - 0.25));
+      coach.kneelBow = 0.65 * k;
+    }
+    coach.kneelBow = 0;
+    yield* this.untilCine(1);
+    her.play('cheer', 1, 0.3);
+    coach.play('idle', 1, 0.3);
+    // she turns to the camera to cheer; he steps back a little and claps along
+    her.go(herAt.x, herAt.z, yaw, 0.9);
+    const aside = spot.clone().addScaledVector(dir, 0.3);
+    coach.go(aside.x, aside.z, wrap(yaw - 0.5), 1.2);
+    yield* this.wait(0.5);
   }
 
   /** Her belt close: the knot, the tails and the stripes on the bar. */
@@ -726,7 +883,7 @@ export class DojoScene implements GameScene {
     }
   }
 
-  // ------------------------------------------------------------------ 3 bag time (the stand-in)
+  // ------------------------------------------------------------------ 3 bag time: the combo pad game
   /** Where a person stands to reach the bag with their own arms: the spot, facing east. */
   private bagSpot(p: Person): THREE.Vector3 {
     // the fist lands on the column's near side: stand that far back (the jab and the cross reach the same)
@@ -735,38 +892,81 @@ export class DojoScene implements GameScene {
     return new THREE.Vector3(BAG_AT[0] - d, this.room.matTop, BAG_AT[1]);
   }
 
+  /**
+   * Where the coach stands at the bag (x, z, yaw): beside it, its far side, facing her, the bag on his left (he
+   * points at it in `call_combo`), so that at the `hit` of `noodle_swing` the noodle's end is just in front of
+   * her face, where her block puts her forearms. Measured on the coach with his noodle (the noodle's end at `hit`
+   * is 1.11 m in front of him, 0.52 m to his left, 1.02 m up): standing 0.9 m east and 1.0 m north of her,
+   * turned 60 degrees west of south.
+   */
+  private coachBagSpot(): [number, number, number] {
+    const at = this.bagSpot(this.her);
+    const yaw = -Math.PI / 3;
+    const F = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), L = new THREE.Vector3(F.z, 0, -F.x);
+    const tip = at.clone().add(new THREE.Vector3(0.2, 0, 0));   // in front of her face, toward the bag
+    const c = tip.addScaledVector(F, -1.11).addScaledVector(L, -0.52);
+    return [c.x, c.z, yaw];
+  }
+
   private frameBag() {
     const at = this.bagSpot(this.her);
     const her = placeBox(this.her.extents('guard'), at, EAST);
     for (const c of STRIKES) her.union(placeBox(this.her.extents(c), at, EAST));
-    return { boxes: [her, this.bag.box()], view: VIEWS.bag, margin: 10 };
+    const [cx, cz, cy] = this.coachBagSpot();
+    // the coach's whole body (his head too) is in the picture; the noodle at the top of his swing may leave it
+    const coach = placeBox(this.coach.extents('idle'), new THREE.Vector3(cx, this.room.matTop, cz), cy);
+    return { boxes: [her, this.bag.box(), coach], view: VIEWS.bag, margin: 10 };
   }
 
   /**
-   * Throw a chain of strikes: each starts a moment before the last one ends and cross-fades into it (both
-   * are near the guard there), the bag rocks at each contact; ends back in the guard loop.
+   * Throw a chain of strikes (the class shadow-boxing behind her, and the test hook): each starts a moment before
+   * the last one ends and cross-fades into it, the bag rocks at each contact; ends back in the guard loop.
    */
   private *chain(p: Person, clips: string[], bag = true): Co {
-    const dir = new THREE.Vector3(Math.sin(p.actor.yaw), 0, Math.cos(p.actor.yaw));
     for (let i = 0; i < clips.length; i++) {
       const c = clips[i];
       if (p.actor.current === c) p.actor.play('guard', 1, 0);
       p.play(c, 1, i === 0 ? 0.08 : CHAIN_FADE);
       if (p === this.her) this.strike = c;
       const hit = packEvent(c, 'contact');
-      if (bag && hit !== undefined) {
-        this.later(hit, () => {
-          // a round kick comes from her right: the bag goes a little to her left as well
-          const side = c === 'kick_round' ? 0.5 : c === 'hook' ? -0.4 : 0;
-          this.bag.hit(dir.x + dir.z * side, dir.z - dir.x * side, BAG_PUSH[c] ?? 0.5);
-          this.bagHits++;
-          sfx.mat(0.5 + 0.5 * (BAG_PUSH[c] ?? 0.5));
-        });
-      }
+      if (bag && hit !== undefined) this.later(hit, () => this.contact(c, false));
       yield* this.wait(Math.max(0.3, this.len(c) - (i < clips.length - 1 ? CHAIN_OVERLAP : 0.06)));
     }
     p.play('guard', 1, 0.12);
     if (p === this.her) this.strike = '';
+  }
+
+  /** Where her strike meets the bag (the clip's fitted reach, on her spot). */
+  private contactPoint(clip: string) {
+    const r = packFit(this.her.actor, clip)?.reach;
+    const local = r ? r.clone() : new THREE.Vector3(0, 0.7, 0.47);
+    return this.her.pos.clone().add(rot(local, this.her.actor.yaw));
+  }
+
+  /** A strike lands: the bag swings away from her, a dust puff, a thump, a little kick of the camera. */
+  private contact(clip: string, finisher: boolean) {
+    const yaw = this.her.actor.yaw;
+    const dir = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    // a round kick comes from her right: the bag goes a little to her left as well; a hook from her left
+    const side = clip === 'kick_round' ? 0.5 : clip === 'hook' ? -0.4 : 0;
+    const push = BAG_PUSH[clip] ?? 0.5;
+    this.bag.hit(dir.x + dir.z * side, dir.z - dir.x * side, push);
+    this.bagHits++;
+    sfx.thump(push);
+    const at = this.contactPoint(clip);
+    at.x = Math.max(at.x, this.bag.object.position.x - this.bag.radius - 0.02);
+    this.fx.burst(at, 0xfff3dc, finisher ? 16 : 8);
+    this.glide.kick(finisher ? 1 : 0.35 + 0.35 * push);
+  }
+
+  /** The class behind her throws the same move a beat later, at the air (never two at once on a kid). */
+  private mirror(clip: string) {
+    for (const k of this.kids.values()) {
+      if ((this.kidBusy.get(k) ?? 0) > this.time) continue;
+      const d = 0.1 + Math.random() * 0.16;
+      this.kidBusy.set(k, this.time + d + this.len(clip));
+      this.later(d, () => { if (this.steps[this.stepI] === 'bag') this.spawn(this.chain(k, [clip], false)); });
+    }
   }
 
   private *bagTime(): Co {
@@ -774,44 +974,329 @@ export class DojoScene implements GameScene {
     const at = this.bagSpot(her);
     this.say(LINES.bag, 2.4);
     this.shoot('bag', () => this.frameBag());
-    // the coach stands behind the bag, a little to her right, where the bag camera sees him; he faces her
-    const cx = BAG_AT[0] + 0.45, cz = BAG_AT[1] - 0.95;
-    const list: [Person, number, number, number][] = [[her, at.x, at.z, EAST], [coach, cx, cz, Math.atan2(at.x - cx, at.z - cz)]];
+    const [cx, cz, cyaw] = this.coachBagSpot();
+    const list: [Person, number, number, number][] = [[her, at.x, at.z, EAST], [coach, cx, cz, cyaw]];
     for (const k of this.kids.values()) list.push([k, BAG_ROW[k.id][0], BAG_ROW[k.id][1], EAST]);
     for (const [p] of list) { p.actor.rest = 'idle'; p.play('idle', 1, 0.4); }
-    yield* this.gather(list, 7);
+    yield* this.gather(list, 4, 2.2);
     her.place(at.x, at.z, EAST, her.pos.y);
+    coach.place(cx, cz, cyaw, coach.pos.y);
+    if (this.noodle) this.noodle.visible = true;
     for (const [p] of list) if (p !== coach) { p.actor.rest = 'guard'; p.play('guard', 1, 0.3); }
-    yield* this.wait(0.7);
-    // the coach shows what to do: he points at the bag and counts it
-    coach.play(coach.actor.has('call_combo') ? 'call_combo' : 'talk', 1, 0.3);
-    this.say(LINES.bagShow, 3);
-    yield* this.wait(1.6);
-    this.later(1.0, () => { if (this.steps[this.stepI] === 'bag') coach.play('idle', 1, 0.4); });
-    for (this.bagRound = 0; this.bagRound < BAG_ROUNDS; this.bagRound++) {
-      this.tapAt = null;
-      this.ui.button('hit', '🥊', 'Jab, cross!');
-      this.waitKind = 'hit';
-      this.waitSince = this.time;
-      let waited = 0;
-      while (this.tapAt === null && this.pressed !== 'hit' && waited < AUTO_HIT) waited += yield;
-      if (this.tapAt === null && this.pressed !== 'hit') this.bagAuto++;
-      this.pressed = null;
-      this.tapAt = null;
-      this.waitKind = null;
-      this.ui.button(null);
-      // the class throws it too, a beat behind, at the air
-      for (const k of this.kids.values()) this.later(0.12 + Math.random() * 0.2, () => { this.spawn(this.chain(k, BAG_COMBO, false)); });
-      yield* this.chain(her, BAG_COMBO);
-      const head = this.wordAt(her.pos.clone().add(new THREE.Vector3(0, her.height * 1.05, 0)));
-      this.ui.popWord(pick(LINES.bagPraise), head.x, head.y, this.bagRound === BAG_ROUNDS - 1 ? 'gold' : 'good');
-      yield* this.wait(0.25);
+    // the camera comes down to her bag
+    const near = this.playShot();
+    if (near) {
+      const back = new THREE.Vector3(Math.sin(VIEWS.bag.yaw), 0, Math.cos(VIEWS.bag.yaw));
+      const high = lookShot(near.pos.clone().addScaledVector(back, 1.6).add(new THREE.Vector3(0, 1.5, 0)), this.bag.object.position.clone().add(new THREE.Vector3(-0.3, 0.5, 0)), near.fov + 6);
+      this.startCine('to-bag', [this.camNow(), high, this.playShot], 1.4, [0, 0.35, 1.4]);
     }
+    yield* this.untilCine();
+    // the class plan: which combos, and the pads she has
+    const plan = classPlan(this.classNo);
+    this.plan = plan;
+    this.known = knownBefore(this.classNo);
+    this.bagStats.combos = plan.combos.length;
+    this.ui.setStripStars('🥊', 'Bag time', plan.combos.length, 0);
+    this.ui.sayLower(true);
+    this.layoutPads();
+    let beat = plan.beat;
+    for (this.comboI = 0; this.comboI < plan.combos.length; this.comboI++) {
+      const combo = plan.combos[this.comboI];
+      this.combo = combo;
+      this.bagRound = this.comboI;
+      // a move she has not had yet: its pad comes in with "New!"
+      const fresh = combo.filter((m) => !this.known.has(m));
+      if (fresh.length) {
+        for (const m of fresh) this.known.add(m);
+        this.layoutPads();
+        for (const m of fresh) this.pads.markNew(MOVES[m].pad, true);
+        sfx.stripe();
+        this.say(`New move: ${MOVES[fresh[0]].name}!`, 1.8);
+        yield* this.wait(1.0);
+      }
+      this.guided = false;
+      let tries = 0;
+      while (true) {
+        yield* this.callCombo(combo, this.guided ? beat * 1.4 : beat);
+        yield* this.herTurn(fresh.length > 0 || this.comboI < 2);
+        if (!this.missed) break;
+        tries++;
+        this.bagStats.retries++;
+        this.guided = true;
+      }
+      for (const m of fresh) this.pads.markNew(MOVES[m].pad, false);
+      yield* this.celebrate(tries === 0);
+      beat = Math.max(0.34, beat * 0.97);
+    }
+    this.pads.hide();
+    this.ui.sayLower(false);
     this.say(LINES.bagDone, 2);
-    coach.play('clap', 1, 0.3);
+    coach.play('nod', 1, 0.3);
     yield* this.wait(1.2);
+    if (this.noodle) this.noodle.visible = false;
     for (const [p] of list) { p.actor.rest = 'idle'; p.play('idle', 1, 0.5); }
     yield* this.wait(0.5);
+  }
+
+  /** The pads for the moves she knows, in the thumb zone. */
+  private layoutPads() {
+    const st = this.ctx.stage;
+    const all = new Set(this.known);
+    for (const c of this.plan?.combos ?? []) for (const m of c) all.add(m);
+    this.pads.layout(st.width, st.thumbZone(), padsOf(all), padsOf(this.known));
+  }
+
+  /** The coach calls the combo: he points at the bag and counts, its pictures pop up one by one in the bar. */
+  private *callCombo(combo: MoveId[], beat: number): Co {
+    this.turn = false;
+    this.pads.setEnabled(false);
+    this.pads.hint(null);
+    this.ui.clearWords();
+    const pr = this.ctx.stage.playRect();
+    this.pads.bar0(combo, pr.y + 54, this.ctx.stage.width);
+    const k = combo.find((m) => m === 'kick' || m === 'front');
+    if (k === 'kick' || k === 'front') this.pads.setKick(k);
+    this.coach.play('call_combo', 1, 0.2);
+    const words: string[] = [];
+    yield* this.wait(this.guided ? 0.6 : 0.4);
+    if (this.guided) this.say('Slower this time!', 1.2);
+    for (let i = 0; i < combo.length; i++) {
+      if (i) yield* this.wait(beat);
+      this.pads.callTile(i);
+      sfx.call(i);
+      words.push(MOVES[combo[i]].name + '!');
+      this.say(words.join(' '), 1.2 + beat * (combo.length - i));
+    }
+    yield* this.wait(beat * 0.9);
+    if (this.plan?.memory && !this.guided) this.pads.hideTiles();
+  }
+
+  /** The pad of the move she is to tap next (null when she has tapped them all). */
+  private nextPad(): PadId | null {
+    return this.expect < this.combo.length ? MOVES[this.combo[this.expect]].pad : null;
+  }
+
+  /** The hint on the next pad: the ring (guided, or with the hand after a pause), the ghost hand. */
+  private padHint(hand: boolean) {
+    const p = this.nextPad();
+    if (!p) { this.pads.hint(null); return; }
+    const m = this.combo[this.expect];
+    if (m === 'kick' || m === 'front') this.pads.setKick(m);
+    this.pads.hint(p, hand);
+  }
+
+  /** A pad touched (the moment it is touched; buffered: the move waits for her body if it is still busy). */
+  private padTap(id: PadId) {
+    if (!this.turn || this.ended || this.left) return;
+    this.lastInput = this.time;
+    this.everTapped = true;
+    this.bagStats.taps++;
+    if (this.expect >= this.combo.length || this.missed) return;
+    const want = this.combo[this.expect];
+    if (padFits(id, want)) {
+      this.accept(want, false);
+      this.pads.flash(id);
+      return;
+    }
+    // the wrong pad: it wobbles; the first time the combo goes again slower, guided it just shows the right one
+    this.pads.wobble(id);
+    sfx.again();
+    this.bagStats.wrongs++;
+    if (this.guided) { this.padHint(true); return; }
+    this.missed = 'wrong';
+    this.bagStats.log.push(`wrong ${id} for ${want}`);
+    this.pads.setEnabled(false);
+    this.pads.hint(null);
+    this.say(`Oops! ${MOVES[want].name} first!`, 2);
+  }
+
+  /** A right move: into the queue, its tile lights, the next pad gets ready. */
+  private accept(m: MoveId, auto: boolean) {
+    this.queue.push(m);
+    this.expect++;
+    if (auto) this.bagAuto++;
+    sfx.pad(this.expect - 1);
+    this.pads.tileNow(this.expect);
+    if (this.expect >= this.combo.length) this.pads.hint(null);
+    else if (this.guided) this.padHint(false);
+    else this.pads.hint(null);
+  }
+
+  /** Her turn: taps go into the queue, her body throws them one after the other with the real clips. */
+  private *herTurn(intro: boolean): Co {
+    const her = this.her, coach = this.coach;
+    this.expect = 0;
+    this.thrown = 0;
+    this.queue = [];
+    this.missed = null;
+    this.noodleRun = null;
+    this.busyUntil = this.time;
+    this.strikeEnd = this.time;
+    this.lastInput = this.time;
+    this.turn = true;
+    this.pads.setEnabled(true);
+    this.pads.tileNow(0);
+    this.padHint(intro);
+    if (!intro && !this.guided) this.pads.hint(null);
+    let handShown = intro;
+    let guardOn = true;
+    let missAt = -1;
+    while (true) {
+      const dt: number = yield;
+      const now = this.time;
+      const n = this.combo.length;
+      const nk = this.combo.slice(this.expect).find((m) => m === 'kick' || m === 'front');
+      if (nk === 'kick' || nk === 'front') this.pads.setKick(nk);
+      // no taps at all for a while: the move plays by itself (she is never stuck)
+      if (!this.missed && this.expect < n && this.queue.length === 0 && now - this.lastInput > AUTO_HIT && !(this.noodleRun && !this.guided)) {
+        this.lastInput = now;
+        this.accept(this.combo[this.expect], true);
+      }
+      // a pause: the ghost hand shows the pad to tap
+      if (!this.missed && this.expect < n && now - this.lastInput > PAD_HINT && !handShown) { this.padHint(true); handShown = true; }
+      if (now - this.lastInput < 0.05) handShown = false;
+      // the noodle: it comes when the block is the next thing to happen
+      const nr = this.noodleRun;
+      if (!nr && !this.missed && this.thrown < n && this.combo[this.thrown] === 'block' && now >= this.busyUntil - 0.25) {
+        this.noodleRun = { t: 0, speed: this.guided ? 0.8 : 1, hit: false, blockAt: null, at: now };
+        coach.play('noodle_swing', this.noodleRun.speed, 0.15);
+        if (this.expect <= this.thrown) { this.pads.hint('block', true); handShown = true; this.say('Block!', 1.4); }
+      }
+      if (nr) {
+        const blockIn = this.expect > this.thrown || nr.blockAt !== null;
+        // guided: he waits at the top of the swing until she taps Block
+        if (this.guided && !blockIn && nr.t >= NOODLE_UP) { nr.t = NOODLE_UP; coach.play('noodle_swing', 0); }
+        else { if (coach.actor.current === 'noodle_swing') coach.play('noodle_swing', nr.speed); nr.t += dt * nr.speed; }
+        if (!nr.hit && nr.t >= NOODLE_HIT) {
+          nr.hit = true;
+          if (nr.blockAt !== null) {
+            this.bagStats.blocks++;
+            sfx.boing();
+            const w = her.pos.clone().add(new THREE.Vector3(0.18, 0.85, 0));
+            this.fx.burst(w, 0xbff0c8, 14);
+            this.glide.kick(0.5);
+            this.popOver('Block!', 'good');
+          } else if (!this.missed) {
+            // too late: a soft bonk, a giggle, and the same combo again, slower
+            this.bagStats.bonks++;
+            this.missed = 'late';
+            this.bagStats.log.push('late block');
+            her.play('oops', 1, 0.08);
+            sfx.bonk();
+            this.glide.kick(0.4);
+            this.pads.setEnabled(false);
+            this.pads.hint(null);
+            this.say('Bonk! Hands up next time!', 2);
+            this.strikeEnd = now + this.len('oops') - 0.1;
+            this.busyUntil = this.strikeEnd;
+          }
+        }
+        if (nr.t >= this.len('noodle_swing')) this.noodleRun = null;
+      }
+      // the next move in the queue, once her body is ready for it
+      if (!this.missed && this.queue.length && now >= this.busyUntil) {
+        const m = this.queue[0];
+        if (m === 'block') {
+          const run = this.noodleRun;
+          const left = run ? (NOODLE_HIT - run.t) / run.speed : Infinity;
+          const ev = packEvent('block_high', 'block') ?? 0.16;
+          if (run && !run.hit && left <= ev + 0.04) {
+            this.queue.shift();
+            this.startMove(m);
+            run.blockAt = now + ev;
+            guardOn = false;
+          }
+        } else {
+          this.queue.shift();
+          this.startMove(m);
+          guardOn = false;
+        }
+      }
+      // back to the guard when nothing more is coming
+      if (!guardOn && now >= this.strikeEnd && !this.queue.length) {
+        if ((this.missed as string | null) !== 'late') her.play('guard', 1, 0.12);
+        this.strike = '';
+        guardOn = true;
+      }
+      // done: every move thrown, the last one over, the noodle down
+      if (!this.missed && this.expect >= n && this.thrown >= n && now >= this.strikeEnd && (!this.noodleRun || this.noodleRun.hit)) break;
+      // a miss: let the move in the air finish, then the wobble, then the combo again
+      const miss = this.missed as 'wrong' | 'late' | null;
+      if (miss) {
+        this.queue = [];
+        if (missAt < 0 && now >= this.strikeEnd) {
+          missAt = now;
+          if (miss === 'wrong') { her.play('oops', 1, 0.12); sfx.again(); }
+        }
+        if (missAt >= 0 && now - missAt >= (miss === 'wrong' ? this.len('oops') - 0.15 : 0)) break;
+      }
+    }
+    this.turn = false;
+    this.pads.setEnabled(false);
+    this.pads.hint(null);
+    her.play('guard', 1, 0.2);
+    this.strike = '';
+    if (this.noodleRun) { yield* this.until(() => !this.noodleRun || this.noodleRun.t >= this.len('noodle_swing') - 0.05, 2); this.noodleRun = null; }
+  }
+
+  /** Throw one move now (the real clip; the bag reacts at its contact). The last of a combo gets the slow-motion shot. */
+  private startMove(m: MoveId) {
+    const her = this.her;
+    const clip = MOVES[m].clip;
+    const first = this.thrown === 0;
+    if (her.actor.current === clip) her.actor.play('guard', 1, 0);
+    her.play(clip, 1, first ? 0.08 : CHAIN_FADE);
+    this.strike = clip;
+    this.thrown++;
+    this.bagStats.log.push(clip);
+    const last = this.thrown === this.combo.length && this.expect === this.combo.length;
+    const c = packEvent(clip, 'contact');
+    const fin = last && c !== undefined && this.combo.length > 1;
+    if (c !== undefined) this.later(c, () => this.contact(clip, fin));
+    this.mirror(clip);
+    const len = this.len(clip);
+    this.busyUntil = this.time + Math.max(0.3, len - CHAIN_OVERLAP);
+    this.strikeEnd = this.time + len - 0.06;
+    if (fin) this.finisher(clip, c!);
+  }
+
+  /**
+   * The last hit of a combo: the camera swings down low beside her (0.3 s), time slows round the contact, it
+   * rests there a moment and glides back up to the play view. Under 1.5 s in all; a tap skips it.
+   */
+  private finisher(clip: string, contact: number) {
+    this.bagStats.finishers++;
+    const st = this.ctx.stage, her = this.her;
+    const at = this.bagSpot(her);
+    // a low camera (looking a little up) from the open south side, a little toward the bag: her whole body, the
+    // strike and the bag fill the screen; the pads step aside while it plays (nothing to tap then)
+    const boxes = [placeBox(her.extents('guard'), at, EAST).union(placeBox(her.extents(clip), at, EAST)), this.bag.box()];
+    const pr = st.playRect(), tz = st.thumbZone();
+    const rect = { x: 0, y: pr.y + 140, w: st.width, h: tz.y + tz.h - 16 - (pr.y + 140) };
+    const low = fit(boxes, { yaw: 0.42, pitch: -0.1, fov: 40 }, st.width, st.height, rect, 6);
+    this.slowWin = { from: this.time + contact - 0.1, to: this.time + contact + 0.08 };
+    const tHit = contact - 0.1 + 0.1 / 0.33;
+    const rest = tHit + 0.08 / 0.33 + 0.12;
+    this.startCine('finisher', [this.camNow(), low, low, this.playShot], rest + 0.42, [0, Math.min(0.3, tHit - 0.05), rest, rest + 0.42]);
+  }
+
+  /** A combo done: a star, the bar glows, a word, the coach nods. */
+  private *celebrate(clean: boolean): Co {
+    yield* this.untilCine(2);
+    this.bagStats.done++;
+    if (clean) this.bagStats.perfect++;
+    this.ui.setStripStars('🥊', 'Bag time', this.bagStats.combos, this.bagStats.done);
+    this.pads.barDone(true);
+    const last = this.comboI === (this.plan?.combos.length ?? 1) - 1;
+    sfx.combo(last);
+    const top = this.bag.object.position.clone().add(new THREE.Vector3(0, this.bag.height + 0.1, 0));
+    this.fx.burst(top, 0xffe27a, last ? 40 : 22);
+    if (last) this.fx.confettiAt(top, 80);
+    this.popOver(clean ? (this.combo.length > 1 ? 'Perfect!' : pick(LINES.bagPraise)) : pick(LINES.bagPraise), clean ? 'gold' : 'good');
+    this.coach.play('nod', 1, 0.25);
+    yield* this.wait(last ? 1.2 : 0.8);
+    this.pads.barDone(false);
+    this.pads.hideBar();
   }
 
   /** Run a side script next to the class script (a kid's own combo). */
@@ -850,7 +1335,14 @@ export class DojoScene implements GameScene {
   }
 
   // ------------------------------------------------------------------ per frame
-  update(dt: number) {
+  update(realDt: number) {
+    this.realTime += realDt;
+    // slow motion: game time runs slower inside the window (eased in and out)
+    const want = this.slowWin && this.time >= this.slowWin.from && this.time < this.slowWin.to ? 0.33 : 1;
+    if (this.slowWin && this.time >= this.slowWin.to) this.slowWin = null;
+    this.timeScale += (want - this.timeScale) * Math.min(1, realDt * 25);
+    if (Math.abs(this.timeScale - want) < 0.01) this.timeScale = want;
+    const dt = realDt * this.timeScale;
     this.time += dt;
     // timers
     if (this.timers.length) {
@@ -859,7 +1351,8 @@ export class DojoScene implements GameScene {
       for (const t of due) t.fn();
     }
     // the class script (it waits while a quest has the gym: quest.ts)
-    if (this.co && !dojoQuestHold(this, dt)) {
+    this.questHeld = this.co ? dojoQuestHold(this, dt) : false;
+    if (this.co && !this.questHeld) {
       const r = this.co.next(dt);
       if (r.done) { this.co = null; this.nextStep(); }
     }
@@ -895,9 +1388,26 @@ export class DojoScene implements GameScene {
     }
     this.room.flags.forEach((f, i) => (f.rotation.y = Math.sin(this.time * 1.3 + i) * 0.06));
     this.fx.update(dt);
+    this.sparkles(realDt);
     this.hints();
-    this.updateCamera(dt, false);
-    this.ui.update(dt);
+    this.updateCamera(realDt, false);
+    this.ui.update(realDt);
+    this.pads?.root.classList.toggle('cine', this.cine?.name === 'finisher');
+  }
+
+  /**
+   * The shimmer. Gold on her gi while the gi quest holds the class (Coach Rafa comes to her: there is nothing
+   * to walk to or touch in the gym, so no Baxter pointer); the bag sparkles in Bag time until her first strike.
+   */
+  private sparkles(dt: number) {
+    const sh = this.shimmer, her = this.her;
+    if (this.questHeld) sh.set('quest:gi', () => her.pos.clone().setY(her.pos.y + her.height * 0.5), { kind: 'gold', size: 1.2 });
+    else sh.off('quest:gi');
+    const bagOn = this.steps[this.stepI] === 'bag' && !this.ended && this.plan !== null && this.bagStats.taps === 0;
+    if (bagOn) sh.set('do:bag', () => this.bag.object.position.clone().setY(this.room.matTop + 1.05), { kind: 'normal', size: 1.1 });
+    else sh.off('do:bag');
+    const st = this.ctx.stage;
+    sh.update(dt, (st.height * st.ratio) / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))));
   }
 
   private hints() {
@@ -912,7 +1422,8 @@ export class DojoScene implements GameScene {
   /** Where the strip, the meter and the coach's bubble end (column px). */
   private uiTop() {
     const pr = this.ctx.stage.playRect();
-    return pr.y + 104 + (this.ui?.meterShown ? 48 : 0);
+    const bag = this.steps[this.stepI] === 'bag' && !this.ended;
+    return pr.y + (bag ? 134 : 104) + (this.ui?.meterShown ? 48 : 0);
   }
 
   /** The play rect less the strip, the bubble and the pop-word band at its top. */
@@ -938,8 +1449,43 @@ export class DojoScene implements GameScene {
     const view = bump || wide ? { ...f.view, pitch: f.view.pitch + bump, fov: f.view.fov + wide } : f.view;
     const shot = fit(f.boxes, view, st.width, st.height, rect, f.margin ?? 12);
     if (snap || ++this.edgeFrame % 8 === 0) this.clampToRoom(shot);
-    this.glide.set(shot, snap);
-    if (!snap) this.glide.update(dt, 3.2);
+    this.glide.set(shot, snap && !this.cine);
+    if (this.cine) {
+      const pose = this.cine.step(dt);
+      if (pose) this.glide.hold(pose);
+      if (this.cine.done) this.cine = null;
+    } else if (!snap) this.glide.update(dt, 3.2);
+    this.glide.write(dt);
+    // the pictures' side views (test hook `setCam`)
+    const dc = this.debugCam;
+    if (dc) {
+      this.camera.position.set(dc[0], dc[1], dc[2]);
+      this.camera.fov = dc[6];
+      this.camera.lookAt(dc[3], dc[4], dc[5]);
+      this.camera.updateProjectionMatrix();
+      this.camera.updateMatrixWorld(true);
+    }
+  }
+  private debugCam: number[] | null = null;
+
+  /** The play view the framing wants now (the last key of every camera move: it always comes back). */
+  private playShot = (): Shot | null => this.glide.target;
+
+  /** The camera's pose now (the first key of a move). */
+  private camNow(): Shot {
+    const c = this.glide.cur;
+    return { pos: c.pos.clone(), quat: c.quat.clone(), fov: c.fov };
+  }
+
+  /** Start a cinematic move (real seconds, under 1.5 s; a tap skips it). */
+  private startCine(name: string, keys: CineKey[], dur: number, times: number[] | null = null) {
+    this.cine = new Cine(name, keys, Math.min(1.5, dur), times);
+    this.cineLog.push({ name, at: this.time, dur: this.cine.dur, skipped: false });
+  }
+
+  /** Wait (game time) until the camera move is over. */
+  private *untilCine(max = 3): Co {
+    yield* this.until(() => !this.cine, max);
   }
 
   /**
@@ -981,6 +1527,11 @@ export class DojoScene implements GameScene {
   /** A screen point for a pop word: in the band above the people (below the bubble), over `p` sideways. */
   private wordAt(p: THREE.Vector3) {
     const s = this.screen(p);
+    if (this.steps[this.stepI] === 'bag' && !this.ended) {
+      // Bag time: over the bag, under the combo bar and the coach's bubble
+      const b = this.screen(this.bag.object.position.clone().add(new THREE.Vector3(0, this.bag.height + 0.3, 0)));
+      return { x: (s.x + b.x) / 2, y: Math.max(this.ctx.stage.playRect().y + 206, b.y) };
+    }
     return { x: s.x, y: this.uiTop() + WORD_BAND / 2 };
   }
 
@@ -1114,6 +1665,7 @@ export class DojoScene implements GameScene {
     return {
       scene: this.id,
       room: this.room.real ? 'dojo.glb' : 'greybox',
+      shimmer: this.shimmer.describe(),
       step,
       stepIndex: this.stepI,
       steps: [...this.steps],
@@ -1132,8 +1684,14 @@ export class DojoScene implements GameScene {
       move: this.move,
       demo: this.demo,
       demoBy: this.demoBy?.id ?? null,
-      bag: { model: this.bag.real ? 'dojo_props.glb' : 'greybox', round: this.bagRound, rounds: BAG_ROUNDS, hits: this.bagHits, auto: this.bagAuto,
-        tilt: this.bag.tilt, strike: this.strike, at: [this.bag.object.position.x, this.bag.object.position.z], radius: this.bag.radius },
+      bag: { model: this.bag.real ? 'dojo_props.glb' : 'greybox', round: this.bagRound, rounds: this.plan?.combos.length ?? 0, hits: this.bagHits, auto: this.bagAuto,
+        tilt: this.bag.tilt, strike: this.strike, at: [this.bag.object.position.x, this.bag.object.position.z], radius: this.bag.radius,
+        combo: [...this.combo], expect: this.expect, thrown: this.thrown, queue: [...this.queue], turn: this.turn, guided: this.guided, missed: this.missed,
+        next: this.turn ? this.nextPad() : null, known: [...this.known], noodle: this.noodleRun ? { t: this.noodleRun.t, hit: this.noodleRun.hit, blocked: this.noodleRun.blockAt !== null } : null,
+        padHint: this.pads?.hintAt ?? null, bar: this.pads?.barState() ?? [], ...this.bagStats, log: this.bagStats.log.slice(-12) },
+      timeScale: this.timeScale,
+      cine: this.cine ? { name: this.cine.name, t: this.cine.t, dur: this.cine.dur } : null,
+      cines: this.cineLog.map((c) => ({ ...c })),
       waiting: this.waitKind,
       beat: this.beat ? { toClose: this.beat.close - this.time, d: this.beat.d } : null,
       clips: { her: this.her.actor.current, maya: this.maya.actor.current, coach: this.coach.actor.current, demo: (this.demoBy ?? this.coach).actor.current },
@@ -1223,6 +1781,25 @@ export class DojoScene implements GameScene {
         return { strikes: out, length: t, spot: at.toArray(), bag: [...BAG_AT], radius: self.bag.radius };
       },
       skipStep: () => self.skipStep(),
+      /** Bag time's pads: id, the move shown, box (column px), whether they take taps now. */
+      pads: () => self.pads.padBoxes(),
+      barBox: () => self.pads.barBox(),
+      /** Press a pad without a finger (as a touch would). */
+      pad: (id: PadId) => self.padTap(id),
+      /** Pictures from another place: [x, y, z, lookX, lookY, lookZ, fov], or null for the game's camera. */
+      setCam: (c: number[] | null) => {
+        self.debugCam = c;
+        self.glide.write(0);
+        if (c) {
+          self.camera.position.set(c[0], c[1], c[2]);
+          self.camera.fov = c[6];
+          self.camera.lookAt(c[3], c[4], c[5]);
+          self.camera.updateProjectionMatrix();
+          self.camera.updateMatrixWorld(true);
+        }
+      },
+      /** Skip the camera move now (as a tap would). */
+      skipCine: () => self.tap(),
       /** Run the game for `seconds` of game time (60 steps a second). */
       fastForward(seconds: number) {
         const lt = (window as unknown as { __lt?: { tick: (dt: number, draw?: boolean) => void } }).__lt;

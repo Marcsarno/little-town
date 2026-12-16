@@ -87,3 +87,43 @@ class, and their pair clips (`jj_grip_pull_a/b`, `jj_sweep_a/b`, `jj_escape_a/b`
    and `noodle`; contact-sheet review as for the other dojo clips.
 2. A code helper: the mini-game of sections 4 to 6 in `src/places/dojo/`, with the dojo test suite
    extended (every combo playable with real taps, wrong taps never block, pads inside the thumb zone).
+
+## 8. As built (Dec 16, 2026)
+Code: `src/places/dojo/combo.ts` (moves, pads, the ladder), `pads.ts` (the pads, the combo bar, the hint),
+`scene.ts` (`bagTime`, `callCombo`, `herTurn`, `padTap`, `startMove`, `finisher`, `celebrate`, `highFive`),
+`camera.ts` (`Glide`, `Cine`, `lookShot`). Tests: `tools/tests/dojo.mjs` (b, c, d, e, h).
+
+**Pads.** Five picture pads in the thumb zone, 86 px tall, a fixed slot each for the whole class (pads never move):
+top row Jab (1, blue), Hook (3, purple), Cross (2, pink); bottom row Kick (orange, its face shows the round or
+the front kick that is called next), Block (green shield). Only the moves she has had show; a new one comes in
+with "New!". A pad acts on touch-down, with a ripple.
+
+**A combo.** Coach Rafa calls it (`call_combo`): its tiles pop into the bar under the strip one per beat, with a
+call sound and the words in his bubble. Then her turn: each right tap lights its tile and goes into a queue; her
+body throws the queue with the real clips (chained, contact on the clip's event), so a fast child's taps are
+never lost. The bag swings, puffs and thumps at each contact, with a small camera punch-in. The block: when it is
+next, the coach swings the noodle (`noodle_swing`); a Block tap (early ones wait) raises `block_high` just before
+the hit ("Block!", boing). A finished combo: a star in the strip, the bar glows, "Perfect!" or praise.
+
+**Never punishing.** A wrong pad wobbles ("Oops! Jab first!"), she does a little `oops`, and the same combo comes
+again 1.4 times slower and guided (the next pad glows; the noodle waits at the top of its swing for the Block
+tap). A late block is a soft bonk and a giggle, then the same. No tap for 3 s: the ghost hand shows the pad (the
+park's look); 7 s: the move plays by itself.
+
+**The ladder** (`classPlan`; beat 0.56 s, 3% faster each combo, never under 0.34 s):
+- Class 1: J · X · J-X · J-J-X · K · J-X-K · B · J-X-B-X
+- Class 2: J-X · J-J-X · J-X-K · H · J-X-H · B-X · J-X-B · J-X-H-K
+- Class 3: J-X-H · F · F-J-X · J-X-K · J-X-B-X · J-X-H-X · J-X-K-J-X-K
+- Class 4: J-X-K · B-X-H · F-J-X · J-X-H-K · J-X-B-X · J-X-H-X-K · J-J-X-B-X-K
+- Class 5 on: J-X, then six from a pool, shortest first; from class 7 the bar hides the pictures once called.
+(J jab, X cross, H hook, K round kick, F front kick, B block.) Class 1 by taps is about 45 s of Bag time.
+
+**Camera** (every move 1.5 s or less, a tap skips it, back on the play view before she must tap):
+the opening glides low along the kneeling line from Leo to her face, then to the line shot; "to-bag" to the bag
+shot (her, the bag and the coach); a punch-in at each contact; on the last strike of a combo of two or more, a
+low-angle shot of her and the bag at a third speed for 0.2 s (the pads fade out meanwhile); at the end she steps
+out of the line, Coach Rafa comes over and leans down for a high five, the camera swings round to a profile view
+of the two.
+
+**Warm-up.** Kept (two of break-fall, roll, shrimp, bridge); the spots are spread so a break-fall's head lands
+0.7 m+ from anyone's feet. The grappling drills are gone.

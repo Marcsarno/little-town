@@ -58,6 +58,39 @@ export const sfx = {
     [0, 0.14, 0.28, 0.5].forEach((d, i) => audio.tone({ freq: [523, 659, 784, 1046][i], dur: 0.3, vol: 0.18, type: 'triangle', when: d }));
     audio.jingle();
   },
+  /** A strike lands on the bag: a padded thump (louder for kicks). */
+  thump(strength = 0.6) {
+    note('thump');
+    audio.noise({ freq: 220 + 160 * strength, dur: 0.09 + 0.05 * strength, vol: 0.22 + 0.2 * strength });
+    audio.tone({ freq: 95 + 30 * strength, to: 52, dur: 0.14, vol: 0.18 + 0.14 * strength });
+  },
+  /** A pad pressed in the right order: a little rising pop per step. */
+  pad(i = 0) {
+    note('pad');
+    audio.pop(1.15 + 0.09 * Math.min(6, i), 0.22);
+  },
+  /** The coach calls a move: a soft count tick. */
+  call(i = 0) {
+    note('call');
+    audio.tone({ freq: 660 + 80 * Math.min(6, i), dur: 0.08, vol: 0.09, type: 'triangle' });
+  },
+  /** The noodle bounces off her block. */
+  boing() {
+    note('boing');
+    audio.boing(0.8);
+  },
+  /** The noodle bonks her (soft, funny). */
+  bonk() {
+    note('bonk');
+    audio.boing(0.3);
+    audio.tone({ freq: 520, to: 300, dur: 0.18, vol: 0.1, type: 'sine', when: 0.08 });
+  },
+  /** A combo done: a little rising run. */
+  combo(big = false) {
+    note('combo');
+    [0, 0.08, 0.16].forEach((d, i) => audio.tone({ freq: [660, 830, 990][i] * (big ? 1.26 : 1), dur: 0.14, vol: 0.12, type: 'triangle', when: d }));
+    audio.sparkle(0.1);
+  },
   star(n = 0) {
     note('star');
     audio.pop(1.2 + (n % 5) * 0.08, 0.25);

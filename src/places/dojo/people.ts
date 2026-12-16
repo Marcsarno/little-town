@@ -234,6 +234,37 @@ export async function loadPerson(id: string, model: string, H: number, clips = P
   return p;
 }
 
+/**
+ * The coach's foam noodle (dojo_props.glb `noodle`: origin at the grip, its length along +Y) in his right
+ * hand. `noodle_swing` and `call_combo` are made with it there; the clips hold the socket so that its +Z
+ * runs along the noodle (measured: in the coach's resting pose with the noodle, socket +Z points up to his
+ * shoulder, which is where the clip notes put the noodle's end). Returns the noodle, or null without the model.
+ */
+export async function attachNoodle(coach: Person): Promise<THREE.Object3D | null> {
+  const sock = coach.actor.model.getObjectByName('socket_hand_R');
+  if (!sock) return null;
+  const asset = await loadModel('dojo_props');
+  let n: THREE.Object3D | null = null;
+  if (asset) {
+    const src = asset.scene.getObjectByName('noodle');
+    if (src) n = src.clone(true);
+  }
+  if (!n) {
+    const len = 1.1, grip = 0.16;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, len, 14), new THREE.MeshStandardMaterial({ color: 0x5fd0a0, roughness: 0.8 }));
+    m.position.y = len / 2 - grip;
+    n = new THREE.Group();
+    n.add(m);
+  }
+  n.name = 'dojo_noodle';
+  n.position.set(0, 0, 0);
+  // noodle +Y onto socket +Z
+  n.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1));
+  n.traverse((o) => { o.castShadow = true; });
+  sock.add(n);
+  return n;
+}
+
 /** Arianna in her gi (arianna_gi) when that model exists, else in her everyday clothes (arianna). */
 export async function loadArianna(): Promise<{ her: Person; usingGi: boolean }> {
   const gi = await loadModel('arianna_gi');

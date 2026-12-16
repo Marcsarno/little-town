@@ -1,17 +1,20 @@
 // Tests for the place `dojo`, the martial arts class (docs/places/dojo.md, docs/DOJO_COMBOS.md, docs/PORTRAIT.md), in
 // headless Chromium. Exit code 1 on any failure.
 //   npx vite build --outDir <dir> --emptyOutDir && node tools/tests/dojo.mjs --dist <dir> [--shots <dir>] [--only a,b,...]
-// The class: bow in -> warm-up (two solo moves on the beat) -> Bag time (the stand-in: one button throws a jab-cross at
-// the bag, five rounds) -> bow out (the stripe, or the next belt, appears on her) -> end card.
+// The class: bow in -> warm-up (two solo moves on the beat) -> Bag time (the combo pads: Coach calls a combination, she
+// taps the picture pads in order, Arianna throws each strike at the bag; the noodle swings for a block; six to eight
+// combos a class) -> bow out (the stripe, or the next belt, appears on her; a high five) -> end card.
 // a: arriving at 390x844: the real models are in use (coach_dojo, the four kids in gis; arianna_gi when it exists, else
 //    arianna, reported as usingGi), the clip pack plays on them, the kids' belts are recoloured; the bow-in UI
 // b: a whole class at 390x844 with REAL touches (CDP touch events -> pointer events): the Bow button, the beat button on
-//    the closing ring, the bag button; every step in order; in the warm-up and at the bag Arianna is 110 px+ tall and
-//    her posed body inside the play rect; the bag (the real model) inside it too; whoever shows a move inside it;
-//    buttons 56 px+ and inside the column; text 18 px+; every bag round lands two hits and rocks the bag; the stripe
+//    the closing ring, the combo pads (each pad the coach called, in order, as fast as a child taps: the taps are
+//    buffered); every step in order; in the warm-up and at the bag Arianna is 110 px+ tall and her posed body inside
+//    the play rect; the bag (the real model) inside it too; whoever shows a move inside it; buttons 56 px+ and inside
+//    the column; the pads 72 px+, in the thumb zone and not covered; text 18 px+; every combo done first time, one
+//    hit on the bag per strike, the bag rocks; the stripe
 //    appears on her belt; the "Stripe 1 of 4!" card and its one big button (real tap) leaves once with 2 stars and next
 //    'town'; the save slice; a picture of every step
-// c: no input at all: the class still reaches the stripe card (beats play themselves after two misses, the bag rounds
+// c: no input at all: the class still reaches the stripe card (beats play themselves after two misses, the combo moves
 //    and the Bow button after a wait); no fail words anywhere
 // d: the fifth class: setProgress({ stripes: 4 }) before the class starts; the same steps; at the end her belt turns
 //    yellow (no ceremony), confetti; the card says "Yellow belt!", 3 stars, the save has belt yellow with 0 stripes
@@ -22,6 +25,8 @@
 //    has its striking point on the bag's surface (measured on her bones, within 6 cm), a picture of each; the five
 //    chains of docs/DOJO_COMBOS.md flow: no hand or foot jumps between two frames, she never stands frozen between two
 //    strikes, the bag is hit once per strike, she ends in the guard; with --shots, frames of every chain
+// h: the combo pads: a wrong pad wobbles and the same combo comes again, slower and guided (the next pad glows); three
+//    quick taps while her body is still busy are all thrown, in order (the taps are buffered); no console errors
 // Every picture moment (with or without --shots) also checks that the camera sees the room at the play rect's four
 // corners (floor, wall, mat), never the empty space past the room's edges. The hero shot after the bow out: her belt
 // 40 px+ wide on screen.
@@ -31,7 +36,7 @@ import { PHONE, WIDE, assertReachable, layout as colLayout, toClient } from '../
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const only = opt('--only', 'a,b,c,d,e,f,g').split(',');
+const only = opt('--only', 'a,b,c,d,e,f,g,h').split(',');
 const dist = opt('--dist', null);
 const shots = opt('--shots', null);
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -137,9 +142,9 @@ async function checkUi(page, label) {
 async function playClass(g, label, { tag = '', pictures = true } = {}) {
   const { page } = g;
   const bad = [];
-  const sizes = { herMin: Infinity, herAt: '', herOut: [], bagOut: [], demoOut: [], beatsTapped: 0, rounds: 0, bows: 0, tiltMax: 0, bagFrames: 0 };
+  const sizes = { herMin: Infinity, herAt: '', herOut: [], bagOut: [], demoOut: [], beatsTapped: 0, padTaps: 0, padRounds: 0, bows: 0, tiltMax: 0, bagFrames: 0 };
   const stepsSeen = [];
-  let frames = 0, lastBeatKey = '', lastRound = -1, demoChecked = 0, s = await st(page);
+  let frames = 0, lastBeatKey = '', lastPadKey = '', lastRound = -1, demoChecked = 0, s = await st(page);
   const shotKeys = new Set();
   const maxFrames = 60 * 420;
   while (frames < maxFrames) {
@@ -151,8 +156,9 @@ async function playClass(g, label, { tag = '', pictures = true } = {}) {
       bad.push(...(await checkUi(page, `${label} ${s.step}`)));
     }
     const live = ['warmup', 'bag'].includes(s.step);
-    // sizes and boxes while she is at work: each beat, each bag round and strike
-    if (live && (s.beat || s.waiting === 'hit' || s.bag.strike) && frames % 6 === 0) {
+    // sizes and boxes while she is at work: each beat, each bag round and strike (not in a camera move: the
+    // finisher's low-angle shot of the last strike fills the screen while the pads are faded out)
+    if (live && (s.beat || s.bag.turn || s.bag.strike) && !s.cine && frames % 6 === 0) {
       const b = await page.evaluate(() => __dojo.boxes());
       const where = `${s.step} ${s.move} ${s.clips.her}`;
       if (b.arianna.h < sizes.herMin) { sizes.herMin = b.arianna.h; sizes.herAt = where; }
@@ -174,7 +180,7 @@ async function playClass(g, label, { tag = '', pictures = true } = {}) {
     // pictures: each step once it has settled, each warm-up move, the bag before a round and mid-combo
     if (pictures) {
       const k = `${s.step}:${s.move}`;
-      if ((s.beat || s.waiting === 'hit' || s.waiting === 'bow') && !shotKeys.has(k)) {
+      if ((s.beat || (s.bag.turn && s.bag.round === 0) || s.waiting === 'bow') && !shotKeys.has(k)) {
         shotKeys.add(k);
         await shot(page, `${tag}${s.step}${s.move ? '-' + s.move : ''}`, 250);
       }
@@ -222,29 +228,33 @@ async function playClass(g, label, { tag = '', pictures = true } = {}) {
           sizes.beatsTapped++;
         }
       }
-    } else if (s.waiting === 'hit' && s.bag.round !== lastRound) {
-      lastRound = s.bag.round;
-      await tick(page, 0.3);
-      frames += 18;
-      const b = await page.evaluate(() => __dojo.boxes());
-      const btn = b.buttons.find((x) => /Jab/.test(x.name));
-      if (btn) {
-        const r = await assertReachable(page, [{ ...btn, name: 'Jab, cross' }], `${label} bag`, { button: true, el: '.pl-dojo-btn', throws: false });
-        bad.push(...r.problems);
-        await tapAt(g, btn.x + btn.w / 2, btn.y + btn.h / 2);
-        sizes.rounds++;
+    } else if (s.step === 'bag' && s.bag.turn && s.bag.next) {
+      // the pad the coach called next, straight away (a quick child: the taps wait for her body)
+      const key = `${s.bag.round}-${s.bag.retries}-${s.bag.expect}`;
+      if (key !== lastPadKey) {
+        lastPadKey = key;
+        const pads = await page.evaluate(() => __dojo.pads());
+        if (s.bag.round !== lastRound) {
+          lastRound = s.bag.round;
+          sizes.padRounds++;
+          const r = await assertReachable(page, pads.map((p) => ({ ...p.box, name: `pad ${p.id}` })), `${label} pads`, { button: true, min: 72, el: '.pl-dojo-pad', throws: false });
+          bad.push(...r.problems);
+        }
+        const p = pads.find((x) => x.id === s.bag.next);
+        if (p) { await tapAt(g, p.box.x + p.box.w / 2, p.box.y + p.box.h / 2); sizes.padTaps++; }
       }
     }
   }
-  check(`${label} the class finished with real touches (${sizes.bows} bows, ${sizes.beatsTapped} beat taps, ${sizes.rounds} bag rounds; ${(frames / 60).toFixed(0)} s)`, s.ended, `step ${s.step}`);
+  check(`${label} the class finished with real touches (${sizes.bows} bows, ${sizes.beatsTapped} beat taps, ${sizes.padTaps} pad taps in ${sizes.padRounds} combos; ${(frames / 60).toFixed(0)} s)`, s.ended, `step ${s.step}`);
   check(`${label} every step was reached in order (bow in, warm-up, bag time, bow out)`, JSON.stringify(stepsSeen) === JSON.stringify([...s.steps]) && s.stepLog.join() === 'bow_in,warmup,bag,bow_out', `seen ${stepsSeen.join()}`);
   check(`${label} the taps landed on the beat (${s.perfect} perfect, ${s.good} good, ${s.autoReps} auto)`, s.perfect + s.good >= 6 && s.autoReps === 0, JSON.stringify({ perfect: s.perfect, good: s.good, auto: s.autoReps }));
-  check(`${label} Bag time: ${s.bag.rounds} rounds by her own taps (${s.bag.auto} played themselves), ${s.bag.hits} hits on the bag (two a round), it rocked (${(sizes.tiltMax * 57.3).toFixed(1)} degrees at most, under 12)`,
-    sizes.rounds === s.bag.rounds && s.bag.auto === 0 && s.bag.hits === 2 * s.bag.rounds && sizes.tiltMax > 0.01 && sizes.tiltMax < 0.21, JSON.stringify(s.bag));
+  const strikes = await page.evaluate(() => __dojo.scene.plan.combos.flat().filter((m) => m !== 'block').length);
+  check(`${label} Bag time: ${s.bag.done} of ${s.bag.combos} combos done by her own taps (${s.bag.auto} moves played themselves, ${s.bag.retries} again), ${s.bag.blocks} blocks, ${s.bag.hits} hits on the bag (one a strike: ${strikes}), it rocked (${(sizes.tiltMax * 57.3).toFixed(1)} degrees at most, under 12)`,
+    s.bag.combos >= 6 && s.bag.done === s.bag.combos && s.bag.retries === 0 && s.bag.auto === 0 && s.bag.hits === strikes && sizes.tiltMax > 0.01 && sizes.tiltMax < 0.21, JSON.stringify({ ...s.bag, bar: undefined }));
   check(`${label} the bag is the real model and inside the play rect in every frame checked (${sizes.bagFrames})`, s.bag.model === 'dojo_props.glb' && sizes.bagFrames > 10 && sizes.bagOut.length === 0, `${s.bag.model}; ${sizes.bagOut.slice(0, 3).join(' | ')}`);
   check(`${label} warm-up and bag: Arianna is 110 px+ tall (min ${sizes.herMin.toFixed(0)} at ${sizes.herAt}) and her posed body inside the play rect`, sizes.herMin >= 110 && sizes.herOut.length === 0, sizes.herOut.slice(0, 3).join(' | '));
   check(`${label} whoever shows a move is inside the play rect (${demoChecked} frames)`, demoChecked > 5 && sizes.demoOut.length === 0, sizes.demoOut.slice(0, 3).join(' | '));
-  check(`${label} UI: nothing outside the column, buttons 56 px+ and reachable, text 18 px+, her belt clear of the HUD`, bad.length === 0, bad.slice(0, 3).join(' | '));
+  check(`${label} UI: nothing outside the column, buttons 56 px+ and reachable, the pads 72 px+ in the thumb zone (${sizes.padRounds} combos checked), text 18 px+, her belt clear of the HUD`, sizes.padRounds > 0 && bad.length === 0, bad.slice(0, 3).join(' | '));
   check(`${label} the sounds played (bell, beat, mat, stripe)`, ['bell', 'beat', 'mat', 'stripe'].every((k) => s.sounds[k] > 0), JSON.stringify(s.sounds));
   return s;
 }
@@ -323,7 +333,7 @@ if (only.includes('c')) {
     if (s.say) said.add(s.say);
   }
   check(`(c) with no touch at all the class still reaches the stripe card (${s.time.toFixed(0)} s of game time)`, s.ended && s.stepLog.join() === 'bow_in,warmup,bag,bow_out' && s.slice.stripes === 1, `step ${s.step}`);
-  check(`(c) no touch: the moves played anyway (${s.autoReps} beats, ${s.bag.auto} bag rounds, ${s.bag.hits} hits) and the hand hint showed`, s.autoReps >= 6 && s.bag.auto === s.bag.rounds && s.bag.hits === 2 * s.bag.rounds && hint, JSON.stringify({ auto: s.autoReps, bag: s.bag, hint }));
+  check(`(c) no touch: the moves played anyway (${s.autoReps} beats, ${s.bag.auto} combo moves, ${s.bag.done} of ${s.bag.combos} combos, ${s.bag.hits} hits) and the hand hint showed`, s.autoReps >= 6 && s.bag.auto > 0 && s.bag.done === s.bag.combos && s.bag.hits > 0 && hint, JSON.stringify({ auto: s.autoReps, bag: { ...s.bag, bar: undefined }, hint }));
   await page.waitForTimeout(300);
   const all = await page.evaluate(() => document.querySelector('.pl-dojo')?.textContent ?? '');
   check('(c) never a "you lose", "wrong" or "fail" anywhere', ![...said, all].some((x) => /\blos[te]\b|lose|loser|wrong|fail/i.test(x)), [...said].join(' / '));
@@ -343,7 +353,8 @@ if (only.includes('d')) {
   let heroSeen = false, beltSeen = false, colourAtAward = null, beltAtAward = null;
   for (let i = 0; i < 60 * 300 && !s.ended; i++) {
     s = await step(page, 3);
-    if (s.waiting === 'bow' || s.waiting === 'hit' || (s.beat && s.beat.toClose < 0.1)) await page.evaluate(() => __dojo.tap());
+    if (s.waiting === 'bow' || (s.beat && s.beat.toClose < 0.1)) await page.evaluate(() => __dojo.tap());
+    if (s.step === 'bag' && s.bag.turn && s.bag.next) await page.evaluate((id) => __dojo.pad(id), s.bag.next);
     if (s.awardAt > 0 && colourAtAward === null) { colourAtAward = s.herBeltColor; beltAtAward = s.beltShown; }
     if (s.shot === 'hero' && s.awardAt > 0 && !heroSeen) {
       heroSeen = true;
@@ -482,6 +493,47 @@ if (only.includes('g')) {
   edgeCheck('(g) at the bag');
   const errs = errorsOf(g.log);
   check('(g) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
+  await page.close();
+}
+
+// ------------------------------------------------------------------ (h) the combo pads: a wrong tap, buffered taps
+if (only.includes('h')) {
+  const g = await open(PHONE);
+  const { page } = g;
+  await page.evaluate(() => { __dojo.skipStep(); __dojo.skipStep(); });   // to Bag time (class 1: [J] [X] [J,X] [J,J,X] ...)
+  let s = await st(page);
+  const turn = async (round) => { for (let i = 0; i < 900 && !(s.step === 'bag' && s.bag.turn && s.bag.round === round && s.bag.next); i++) s = await step(page, 2); return s.bag.turn; };
+  const padAt = async (id) => (await page.evaluate(() => __dojo.pads())).find((p) => p.id === id)?.box ?? null;
+  const tapPad = async (id) => { const b = await padAt(id); if (b) await tapAt(g, b.x + b.w / 2, b.y + b.h / 2); return !!b; };
+  // the first two combos, one pad each
+  for (const r of [0, 1]) { await turn(r); await tapPad(s.bag.next); }
+  // combo 3 is jab-cross: she taps Cross first
+  await turn(2);
+  const before = { ...s.bag };
+  await tapPad('cross');
+  s = await step(page, 2);
+  const wrong = { missed: s.bag.missed, wrongs: s.bag.wrongs - before.wrongs, say: s.say };
+  // the same combo again, guided: the coach calls it, then the next pad glows before she taps
+  for (let i = 0; i < 900 && !(s.bag.turn && s.bag.guided && s.bag.retries > before.retries); i++) s = await step(page, 2);
+  await tick(page, 0.1);
+  s = await st(page);
+  const glow = s.bag.padHint?.pad ?? null;
+  await shot(page, 'pads-wrong-then-guided', 150);
+  for (let k = 0; k < 2 && s.bag.next; k++) { await tapPad(s.bag.next); s = await step(page, 2); }
+  for (let i = 0; i < 600 && s.bag.round === 2; i++) s = await step(page, 2);
+  check(`(h) a wrong pad: it wobbles, "${wrong.say}", the same jab-cross again, slower and guided (the ${glow} pad glows), and then it is done`,
+    wrong.missed === 'wrong' && wrong.wrongs === 1 && s.bag.retries === before.retries + 1 && glow === 'jab' && s.bag.done === before.done + 1 && s.bag.round === 3, JSON.stringify({ wrong, glow, retries: s.bag.retries, done: s.bag.done, round: s.bag.round }));
+  // combo 4 is jab-jab-cross: three quick taps with no frame between them, while her body is busy with the first
+  await turn(3);
+  const h0 = s.bag.hits, a0 = s.bag.auto;
+  await tapPad('jab'); await tapPad('jab'); await tapPad('cross');
+  s = await step(page, 2);
+  const queued = { expect: s.bag.expect, queue: s.bag.queue.join(','), thrown: s.bag.thrown };
+  for (let i = 0; i < 600 && s.bag.round === 3; i++) s = await step(page, 2);
+  check(`(h) three quick taps while she is still throwing the first: all three wait in turn (${JSON.stringify(queued)}) and all three are thrown, ${s.bag.hits - h0} hits, none played by itself`,
+    queued.expect === 3 && queued.thrown <= 1 && s.bag.hits - h0 === 3 && s.bag.auto === a0 && s.bag.log.slice(-3).join() === 'jab,jab,cross', JSON.stringify({ queued, log: s.bag.log.slice(-4) }));
+  const errs = errorsOf(g.log);
+  check('(h) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await page.close();
 }
 
