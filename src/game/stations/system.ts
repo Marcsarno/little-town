@@ -389,7 +389,7 @@ export class StationSystem {
       const done = Math.min(r.tally.of, r.tally.done());
       if (done > r.tallyShown) {
         const at = r.touchAt ?? this.ringCentre();
-        if (at) this.hint.good(at.x, at.y - 30, String(done));
+        if (at) { const q = this.offFace(at.x, at.y - 30); this.hint.good(q.x, q.y, String(done)); }
       }
       r.tallyShown = done;
       this.hint.setTally({ icon: r.tally.icon, of: r.tally.of, done });
@@ -814,7 +814,8 @@ export class StationSystem {
     if (step.auto === undefined) {
       r.doneSteps++;
       const at = r.touchAt;
-      this.hint.good(at?.x, at?.y);
+      const q = at ? this.offFace(at.x, at.y) : null;
+      this.hint.good(q?.x, q?.y);
     }
     const res = r.resolveStep;
     r.resolveStep = null;
@@ -1162,6 +1163,25 @@ export class StationSystem {
   }
 
   /** Her figure on screen (column px) and the share of it inside the column (1 whole, 0 out of the picture). */
+  /**
+   * A count or a "good!" that would pop on her face (a step done at her mouth, the button's step) goes beside her
+   * head instead, on the side with more room.
+   */
+  offFace(x: number, y: number) {
+    const m = this.d.player.actor.model;
+    const head = m.getObjectByName('head'), top = m.getObjectByName('socket_head');
+    if (!head) return { x, y };
+    const h = head.getWorldPosition(new THREE.Vector3());
+    const t = top ? top.getWorldPosition(new THREE.Vector3()) : h.clone().setY(h.y + 0.3);
+    const a = this.toScreen(h), b = this.toScreen(t);
+    const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const r = Math.max(40, Math.hypot(a.x - b.x, a.y - b.y) * 1.1);
+    if (Math.hypot(x - c.x, y - c.y) > r) return { x, y };
+    const W = this.d.stage.width;
+    const side = c.x < W / 2 ? 1 : -1;
+    return { x: Math.max(30, Math.min(W - 30, c.x + side * (r + 30))), y: c.y };
+  }
+
   girlOnScreen() {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const p of framePoints([this.d.player.actor.object])) {

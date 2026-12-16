@@ -1,5 +1,5 @@
-// Home: Arianna's house in the morning. Find Gumdrop the elf (a sparkle trail helps after 25 s,
-// stronger after 45 s; never a fail), pick up the day's squishies, poke things, and once Gumdrop is
+// Home: Arianna's house in the morning. Find Gumdrop the elf (his spot shimmers after 25 s,
+// no trail on the floor; never a fail), pick up the day's squishies, poke things, and once Gumdrop is
 // found say good night at the bed to start the next day.
 import * as THREE from 'three';
 import { audio } from '../core/audio';
@@ -53,7 +53,6 @@ const DOOR_RADIUS = 1.1;
 const HINT_SOFT = 25;
 /** The big button is coached (a pop and a hand) the first this-many times a guide brings her to a thing, per save. */
 const COACH_TIMES = 2;
-const HINT_STRONG = 45;
 
 export interface SceneContext {
   stage: Stage;
@@ -82,8 +81,6 @@ export class HomeScene implements GameScene {
   private spot!: ElfSpot;
   private found = false;
   private huntTime = 0;
-  /** Gumdrop's hint trail: where it was planned from (it is planned again only when she is well off it). */
-  private trailFrom: { x: number; z: number; level: number } | null = null;
   /** Seconds left to wait for the big button to show after the guide brought her somewhere (then it is coached). */
   private coachWait = 0;
   private squishies: Squishy[] = [];
@@ -382,28 +379,12 @@ export class HomeScene implements GameScene {
   }
 
   private updateHint(dt: number) {
+    // no sparkle line on the floor to Gumdrop, ever (the father: "two lines"): the only line on a floor is Baxter's
+    // paw prints after she asked him. The hunt clock only lights a shimmer on the hiding spot (updateShimmer).
+    if (this.fx.trailOn) this.fx.trail([], 0);
     if (this.found || this.ctx.hud.titleOpen) return;
-    // one guide, never two (docs/INTERACTION.md): no Gumdrop trail in a close-up, in the tutorial or while Baxter's
-    // way shows; and the hunt clock waits meanwhile, so the trail never pops up the moment those end
-    if (this.stations.busy || this.views.busy || this.tutorial.active || this.guide.showing || this.leaving) {
-      if (this.fx.trailOn) this.fx.trail([], 0);
-      this.trailFrom = null;
-      return;
-    }
+    if (this.stations.busy || this.views.busy || this.tutorial.active || this.guide.showing || this.leaving) return;
     this.huntTime += dt;
-    const level = this.huntTime >= HINT_STRONG ? 2 : this.huntTime >= HINT_SOFT ? 1 : 0;
-    if (!level) return;
-    const p = this.player.pos, e = this.elf.object.position;
-    // a calm line: planned once, and again only when she has walked well off its start (it never wiggles)
-    const f = this.trailFrom;
-    if (f && f.level === level && Math.hypot(p.x - f.x, p.z - f.z) < 1.5) return;
-    this.trailFrom = { x: p.x, z: p.z, level };
-    const pts = [new THREE.Vector3(p.x, 0.7, p.z)];
-    const path = this.world.path({ x: p.x, z: p.z }, { x: e.x, z: e.z });
-    for (const q of path) pts.push(new THREE.Vector3(q.x, 0.7, q.z));
-    pts.push(new THREE.Vector3(e.x, e.y + 0.25, e.z));
-    if (this.fx.trailOn !== level) audio.sparkle(level > 1 ? 0.12 : 0.07);
-    this.fx.trail(pts, level);
   }
 
   // ------------------------------------------------------------------ squishies
@@ -639,6 +620,11 @@ export class HomeScene implements GameScene {
         const id = `sq:${sq.id}`;
         on.add(id);
         sh.set(id, () => sq.object.position.clone().setY(sq.object.position.y + 0.12), { size: 0.6 });
+      }
+      // Gumdrop's hiding spot shimmers once she has looked about for a while (no trail to it)
+      if (!this.found && this.huntTime >= HINT_SOFT) {
+        on.add('elf');
+        sh.set('elf', () => this.elf.object.position.clone().setY(this.elf.object.position.y + 0.25), { size: 0.8 });
       }
       for (const t of this.quest?.shimmerTargets() ?? []) {
         if (on.has(`st:${t.id.replace(/^q:station:/, '')}`)) continue;   // a quest station is already gold

@@ -4,7 +4,8 @@ import { audio } from '../../core/audio';
 import { save } from '../../core/save';
 import { seeded, shuffle, type Rng } from '../../core/rng';
 import { ball, box, cyl, disc, group, setWorldPos, setWorldQuat, worldPos } from './kit';
-import { at, boing, hop, tilt } from './moves';
+import { at, boing, gripInHand, handPoint, hop, letGo, tilt } from './moves';
+import { addPackClips } from '../clip-pack';
 import type { Activity, ActivityCtx, Step, TouchApi } from './types';
 import { blob, WipeLayer } from './wipe';
 
@@ -549,20 +550,44 @@ export const dishes: Activity = {
 };
 
 // ------------------------------------------------------------------ feed
+// She stands behind Baxter's two bowls, facing the camera, the food bag at her left and the water jug at her right;
+// Baxter sits beside the food bowl from the first frame, side-on, and starts eating after the second scoop.
+const FEED_STAND = { x: 0, z: 0.3 };
+const FEED_DOG = { x: -0.62, z: 0.82 };
+const FEED_CLIPS = ['stir'];
+
+/** Baxter at his bowl (side-on to the camera, nose to the food), sitting. */
+function dogAtBowl(c: ActivityCtx) {
+  const b = c.baxter;
+  b.follow = false;
+  const p = c.local(FEED_DOG.x, 0, FEED_DOG.z);
+  b.pos.set(p.x, 0, p.z);
+  b.actor.yaw = Math.atan2(c.right.x, c.right.z);
+  b.actor.rest = 'sit';
+  b.actor.play('sit');
+}
+
 export const feed: Activity = {
-  // looking along the wall from the bag's side; she stands past the bowls, facing the camera
-  id: 'feed', side: 90, pitch: 62, label: 'Feed Baxter', icon: '🦴', room: 'kitchen', view: 1.3,
-  stand: (c) => ({ at: c.local(-0.8, 0, 0.45), face: c.local(0.5, 0, 0.45) }),
-  frame: (c) => [c.part('bag'), c.part('jug'), c.part('bowl_food'), c.part('bowl_water')],
-  // the food and water in the bowls are what she pours in, not in their way
-  props: (c) => [c.part('kibble'), c.part('water')],
+  // seen from in front of the bowls, a little above: her face, her hands with the bag or the jug over the bowls, Baxter
+  id: 'feed', dog: true, side: 180, pitch: 55, label: 'Feed Baxter', icon: '🦴', room: 'kitchen', view: 1.3,
+  // one cut once she is behind the bowls and Baxter is at them (no frames of him trotting in)
+  cut: true,
+  settle: (c) => dogAtBowl(c),
+  stand: (c) => ({ at: c.local(FEED_STAND.x, 0, FEED_STAND.z), face: c.local(FEED_STAND.x, 0, 2) }),
+  frame: (c) => {
+    const d = c.local(FEED_DOG.x, 0, FEED_DOG.z), her = c.local(FEED_STAND.x, 0, FEED_STAND.z);
+    return [c.part('bag'), c.part('jug'), c.part('bowl_food'), c.part('bowl_water'), d.clone().setY(0.55), d.clone().addScaledVector(c.right, -0.3).setY(0.1),
+      her.clone().setY(1.3)];
+  },
+  // the food and water in the bowls are what she pours in, not in their way; Baxter sits by them
+  props: (c) => [c.part('kibble'), c.part('water'), c.baxter.actor.object],
   parts: () => [
-    { name: 'bowl_food', at: [-0.2, 0, 0.7], make: () => group('bowl_food', cyl(0.11, 0.09, 0.06, 0xef5350), disc(0.085, 0x8d4b3a, 0.04)) },
-    { name: 'bowl_water', at: [0.2, 0, 0.7], make: () => group('bowl_water', cyl(0.11, 0.09, 0.06, 0x42a5f5), disc(0.085, 0x2c6e9e, 0.04)) },
-    { name: 'kibble', at: [-0.2, 0.045, 0.7], hidden: true, make: () => group('kibble', ...[0, 1, 2, 3, 4, 5, 6].map((k) => ball(0.025, 0xa0522d).translateX(Math.cos(k) * 0.045 * (k % 3)).translateZ(Math.sin(k) * 0.045 * (k % 3)))) },
-    { name: 'water', at: [0.2, 0.05, 0.7], hidden: true, make: () => group('water', disc(0.09, 0x7fd3ff, 0.01)) },
-    { name: 'bag', at: [-0.55, 0, 0.5], make: () => group('bag', box(0.2, 0.3, 0.11, 0x7e57c2), box(0.12, 0.08, 0.115, 0xffd54f).translateY(0.1)) },
-    { name: 'jug', at: [0.55, 0, 0.5], make: () => group('jug', cyl(0.06, 0.07, 0.2, 0x81d4fa), box(0.02, 0.1, 0.05, 0x81d4fa).translateY(0.05).translateX(0.075)) },
+    { name: 'bowl_food', at: [-0.2, 0, 0.75], make: () => group('bowl_food', cyl(0.11, 0.09, 0.06, 0xef5350), disc(0.085, 0x8d4b3a, 0.04)) },
+    { name: 'bowl_water', at: [0.2, 0, 0.75], make: () => group('bowl_water', cyl(0.11, 0.09, 0.06, 0x42a5f5), disc(0.085, 0x2c6e9e, 0.04)) },
+    { name: 'kibble', at: [-0.2, 0.045, 0.75], hidden: true, make: () => group('kibble', ...[0, 1, 2, 3, 4, 5, 6].map((k) => ball(0.025, 0xa0522d).translateX(Math.cos(k) * 0.045 * (k % 3)).translateZ(Math.sin(k) * 0.045 * (k % 3)))) },
+    { name: 'water', at: [0.2, 0.05, 0.75], hidden: true, make: () => group('water', disc(0.09, 0x7fd3ff, 0.01)) },
+    { name: 'bag', at: [-0.42, 0, 0.3], make: () => group('bag', box(0.2, 0.3, 0.11, 0x7e57c2), box(0.12, 0.08, 0.115, 0xffd54f).translateY(0.1)) },
+    { name: 'jug', at: [0.42, 0, 0.3], make: () => group('jug', cyl(0.06, 0.07, 0.2, 0x81d4fa), box(0.02, 0.1, 0.05, 0x81d4fa).translateY(0.05).translateX(0.075)) },
   ],
   prepare(c, done) {
     if (done) c.part('water').visible = true;
@@ -571,30 +596,50 @@ export const feed: Activity = {
     const bag = c.part('bag'), jug = c.part('jug'), food = c.part('bowl_food'), drink = c.part('bowl_water');
     const kib = c.part('kibble'), water = c.part('water');
     const kibS = kib.scale.clone(), watS = water.scale.clone();
-    const pour = async (thing: THREE.Object3D, over: THREE.Object3D, sound: () => void, grow: (k: number) => void, color: number) => {
-      const home = worldPos(thing);
+    const her = c.player.actor, dog = c.baxter.actor;
+    let have: string[] = [];
+    const clips = addPackClips(her, FEED_CLIPS).then((n) => { have = n; }).catch(() => {});
+    const homes = new Map([bag, jug].map((o) => [o, { p: worldPos(o), q: o.getWorldQuaternion(new THREE.Quaternion()) }]));
+    const putBack = (o: THREE.Object3D) => {
+      letGo(c, o);
+      const h = homes.get(o)!;
+      setWorldPos(o, h.p);
+      setWorldQuat(o, h.q);
+    };
+    c.cleanup(() => { for (const o of [bag, jug]) if (o.parent !== c.scene) putBack(o); });
+    // the thing in her hand, her arm out over the bowl (the stirring clip), tipped while it pours
+    const pour = async (thing: THREE.Object3D, side: 'L' | 'R', over: THREE.Object3D, sound: () => void, grow: (k: number) => void, color: number) => {
+      await clips;
+      if (!gripInHand(c, thing, side, 0.3)) setWorldPos(thing, handPoint(c, 0.75, 0.3));
+      if (have.includes('stir')) her.play('stir');
       const top = worldPos(over);
-      await hop(c, thing, at(top, top.y + 0.22).addScaledVector(c.forward, -0.08), 0.2, 0.4);
       sound();
-      const spill = () => c.fx.burst(at(top, top.y + 0.12), color, 4);
+      const spill = () => c.fx.burst(at(top, top.y + 0.08), color, 3);
       spill();
-      await Promise.all([tilt(c, thing, 1.1, 0.6, 'z'), c.tween(1.1, (k) => { grow(k); if (Math.random() < 0.3) spill(); })]);
-      await hop(c, thing, home, 0.15, 0.4);
+      await Promise.all([tilt(c, thing, 1.0, 0.5, 'z'), c.tween(1.1, (k) => { grow(k); if (Math.random() < 0.25) spill(); })]);
+      putBack(thing);
+      her.play('idle');
     };
     return [
       {
-        gesture: { kind: 'tap' }, target: bag, caption: 'Pour the food!',
-        react: () => pour(bag, food, () => audio.rattle(), (k) => { kib.visible = true; kib.scale.copy(kibS).multiplyScalar(Math.max(0.01, k * 0.6)); }, 0xb5763d),
+        gesture: { kind: 'tap' }, target: bag, caption: 'Pour the food!', icon: '🥣',
+        react: () => pour(bag, 'L', food, () => audio.rattle(), (k) => { kib.visible = true; kib.scale.copy(kibS).multiplyScalar(Math.max(0.01, k * 0.6)); }, 0xb5763d),
       },
       {
-        gesture: { kind: 'tap' }, target: bag, caption: 'More food!',
-        react: () => pour(bag, food, () => audio.rattle(), (k) => kib.scale.copy(kibS).multiplyScalar(0.6 + 0.4 * k), 0xb5763d),
-      },
-      {
-        // the water last; then Baxter barks thank you (the old fourth tap on the bowl did only that)
-        gesture: { kind: 'tap' }, target: jug, caption: 'Pour the water!',
+        gesture: { kind: 'tap' }, target: bag, caption: 'More food!', icon: '🥣',
         react: async () => {
-          await pour(jug, drink, () => audio.splash(0.2, 0.9), (k) => { water.visible = true; water.scale.copy(watS).multiplyScalar(Math.max(0.01, k)); }, 0x9be3ff);
+          await pour(bag, 'L', food, () => audio.rattle(), (k) => kib.scale.copy(kibS).multiplyScalar(0.6 + 0.4 * k), 0xb5763d);
+          // nom nom: he gets up and puts his nose in the bowl
+          dog.rest = 'idle';
+          dog.play('sniff');
+          audio.rattle();
+        },
+      },
+      {
+        // the water last; then Baxter barks thank you
+        gesture: { kind: 'tap' }, target: jug, caption: 'Pour the water!', icon: '💧',
+        react: async () => {
+          await pour(jug, 'R', drink, () => audio.splash(0.2, 0.9), (k) => { water.visible = true; water.scale.copy(watS).multiplyScalar(Math.max(0.01, k)); }, 0x9be3ff);
           audio.bark();
           void boing(c, food);
         },
@@ -602,19 +647,18 @@ export const feed: Activity = {
     ];
   },
   after(c) {
-    // Baxter trots to his bowl and eats for a few seconds, then follows her again
+    // Baxter is already at his bowl: he eats the rest for a few seconds, then follows her again
     const b = c.baxter, kib = c.part('kibble');
     const bowl = worldPos(c.part('bowl_food'));
-    const spot = c.world.nearestFree(bowl.x - c.forward.x * 0.35, bowl.z - c.forward.z * 0.35);
     b.follow = false;
-    void b.actor.moveTo(spot.x, spot.z, 2.2, c.world).then(async () => {
-      b.actor.yaw = Math.atan2(bowl.x - b.pos.x, bowl.z - b.pos.z);
-      b.actor.play('sniff');
-      const s0 = kib.scale.clone();
-      await c.tween(3.5, (k) => {
-        kib.scale.copy(s0).multiplyScalar(Math.max(0.001, 1 - k));
-        if (Math.random() < 0.04) audio.rattle();
-      });
+    b.actor.rest = 'idle';
+    b.actor.yaw = Math.atan2(bowl.x - b.pos.x, bowl.z - b.pos.z);
+    b.actor.play('sniff');
+    const s0 = kib.scale.clone();
+    void c.tween(3, (k) => {
+      kib.scale.copy(s0).multiplyScalar(Math.max(0.001, 1 - k));
+      if (Math.random() < 0.04) audio.rattle();
+    }).then(() => {
       kib.visible = false;
       kib.scale.copy(s0);
       b.actor.play('idle');

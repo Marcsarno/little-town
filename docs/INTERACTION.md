@@ -96,8 +96,8 @@ words are in `src/game/quests/text.ts` `TUTORIAL`):
 - A **Skip** button is in the top band on the right (where the jobs pill is; the pill hides while the
   tutorial runs) the whole time.
 - Shown once: finished or skipped, `save.tutorialDone` is set (key `little-town-save-v1`).
-- No fail states, no timers she can lose to. While it runs the quests wait (`Tutorial.blocking`), Gumdrop's hint
-  trail waits, and the big button offers only what Baxter is talking about (`HomeScene.candidates`).
+- No fail states, no timers she can lose to. While it runs the quests wait (`Tutorial.blocking`), Gumdrop's hunt
+  clock waits, and the big button offers only what Baxter is talking about (`HomeScene.candidates`).
 - Its bubble sits centred at the top of the play rect, under the top band, never over her.
 
 ## 4. Baxter the guide (`src/game/quests/guide.ts`)
@@ -254,11 +254,11 @@ action button or something."
   there is exactly one path: `PawPath` (section 4), calm and planned from the route, and one `Beacon` on the
   thing. Baxter trots ahead on that same line.
 - Meanwhile every ordinary sparkle dims to 15 % (`Shimmer.dim`), the quest's pink arrow and the edge pointer
-  hide, Gumdrop's hint trail waits, and the tutorial's thumb hand slides the way the line goes (not toward
+  hide, Gumdrop's hunt clock waits, and the tutorial's thumb hand slides the way the line goes (not toward
   Baxter). With no guide showing nothing changes: the shimmer as before, no path.
-- Gumdrop's hint trail (25 s / 45 s into the hunt) is planned once and again only when she walks 1.5 m off its
-  start (it used to be re-planned every 0.5 s, which made the sparkles jump about); it never shows in the
-  tutorial, in a close-up or while Baxter's way shows, and the hunt clock waits meanwhile.
+- Gumdrop has no trail on the floor (the father: "two lines"): after 25 s of hunting only his hiding spot
+  shimmers. The one line ever drawn on a floor is Baxter's paw prints after she asked him ("Show me!").
+  The hunt clock waits in the tutorial, in a close-up and while Baxter's way shows.
 - At the thing the path ends; the big button offers it. The first two times in a save (`save.coached`) the
   button pops twice with the hand tapping it (`Hud.coach`).
 

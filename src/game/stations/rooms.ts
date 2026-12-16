@@ -14,8 +14,12 @@ import { blob, pawPrint, WipeLayer } from './wipe';
 export const bed: Activity = {
   // looking up the bed from its foot; she stands at its side, half-way up, turned to the duvet
   id: 'bed', side: 0, pitch: 60, label: 'Make the bed', icon: '🛏️', room: 'bedroom', view: 1.6,
+  // one cut once she is at the bed (easing in, she showed see-through for two frames as the camera came past her)
+  cut: true,
   stand: (c) => ({ at: c.local(0.75, 0, 0.35), face: c.local(-0.2, 0, 0.7) }),
-  frame: (c) => [c.part('duvet_messy'), c.part('pillow_0'), c.part('pillow_1'), c.part('teddy')],
+  // the bed and all of her (her head, both shoulders and her feet, with a margin: she was cut by the screen edge)
+  frame: (c) => [c.part('duvet_messy'), c.part('pillow_0'), c.part('pillow_1'), c.part('teddy'),
+    ...[[-0.5, 0.05], [0.5, 0.05], [-0.5, 1.1], [0.5, 1.1], [0, 1.5]].flatMap(([dx, y]) => [c.local(0.75 + dx, y, 0.35), c.local(0.75, y, 0.35 + dx)])],
   parts: () => [
     {
       name: 'duvet_messy', at: [-0.2, 0.45, 0.95],
@@ -562,8 +566,9 @@ export const teeth: Activity = {
           audio.splash(0.15, 0.8);
           await c.wait(0.5);
           tap.visible = false;
-          // at the corner of her mouth, a little low (on the mouth point the cup covered her nose)
-          await hop(c, cup, mouth().addScaledVector(c.right, 0.08).add(new THREE.Vector3(0, -0.07, 0)), 0.12, 0.4);
+          // held under her chin, a little in front of her (no clip brings a cup to the mouth; nearer, it covered her
+          // nose, then her eye and cheek): its rim stays below her mouth
+          await hop(c, cup, mouth().add(new THREE.Vector3(0, -0.2, 0)).addScaledVector(c.toCamera(), 0.08), 0.12, 0.4);
           await tilt(c, cup, 0.9, 0.35, 'z');
           audio.bubbles(5);
           await popOut(c, foam, 0.3);
