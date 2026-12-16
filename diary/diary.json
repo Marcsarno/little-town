@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-15T15:20:14Z",
+ "updated": "2026-12-15T21:52:21Z",
  "streams": [
   {
    "id": "plan",
@@ -2484,6 +2484,54 @@
      "w": 1800,
      "h": 746,
      "caption": "The cross on the bag: side, three-quarter and from above"
+    }
+   ]
+  },
+  {
+   "n": 79,
+   "at": "2026-12-15T21:52:21Z",
+   "stream": "engine",
+   "kind": "milestone",
+   "title": "The play-test round: one button, Baxter the guide, and a tall slim Dad",
+   "text": [
+    "After the first full play the list was clear: too many accidental taps, nothing showing what you can use, a shoe that looked like a boulder, no real tooth brushing or hand washing, too many steps to get from the car into a shop, and Dad far too heavy. This round answers all of it. There is now one action button that never changes under a finger. Baxter is the tutorial (you can skip it) and then leads the way to the next quest with a paw-print trail, waits at the garage door when the quest is in town, and goes to sleep in his bed when nothing is left. She climbs the step stool to brush her teeth and wash her hands. In town the pin moved out of the thumb's way and a shop is one tap from the car. Dad was rebuilt tall and slim, and seven heads that looked chin-up were levelled. Still to come: Baxter riding along in the car, the dojo combo game, and real music."
+   ],
+   "images": [
+    {
+     "src": "img/079-the-play-test-round-one-button-b-1.jpg",
+     "w": 1800,
+     "h": 1187,
+     "caption": "Dad: the sheet, the old model, the new model, and the family together"
+    },
+    {
+     "src": "img/079-the-play-test-round-one-button-b-2.jpg",
+     "w": 1790,
+     "h": 640,
+     "caption": "Baxter is the tutorial"
+    },
+    {
+     "src": "img/079-the-play-test-round-one-button-b-3.jpg",
+     "w": 1790,
+     "h": 640,
+     "caption": "Baxter leads the way: paw trail, waiting at the door, asleep when the day's quests are done"
+    },
+    {
+     "src": "img/079-the-play-test-round-one-button-b-4.jpg",
+     "w": 1491,
+     "h": 640,
+     "caption": "Brushing teeth on the step stool"
+    },
+    {
+     "src": "img/079-the-play-test-round-one-button-b-5.jpg",
+     "w": 1491,
+     "h": 640,
+     "caption": "Washing hands"
+    },
+    {
+     "src": "img/079-the-play-test-round-one-button-b-6.jpg",
+     "w": 1800,
+     "h": 648,
+     "caption": "Town: pin at the top, one tap into a shop"
     }
    ]
   }
