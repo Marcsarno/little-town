@@ -279,6 +279,27 @@ html, body {
   text-shadow: 0 2px 0 rgba(60, 40, 140, 0.45);
 }
 
+/* a task's step on the big button (docs/INTERACTION.md "The big button does the step"): the same place and size,
+   a green "do it" colour; a step to hold fills from the left while it is held; between steps it rests */
+.action[data-kind='step'], .action[data-kind='hold'], .action[data-kind='wait'] {
+  background: linear-gradient(#7ee0a2, #3fbf79);
+  box-shadow: 0 calc(var(--u) * 0.8) 0 #2b8f58, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(74, 47, 60, 0.3);
+  text-shadow: 0 2px 0 rgba(20, 100, 55, 0.45);
+  overflow: hidden;
+}
+.action[data-kind='hold']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: calc(var(--k, 0) * 100%);
+  background: rgba(255, 255, 255, 0.38);
+  pointer-events: none;
+}
+.action[data-kind='hold'] > * { position: relative; }
+.action[data-kind='wait'] { animation: none; filter: saturate(0.5) brightness(0.96); }
+.action.coach { animation: coach 0.7s cubic-bezier(0.3, 1.8, 0.5, 1) 2; }
+@keyframes coach { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.16); } }
+
 .back {
   position: absolute;
   left: calc(var(--safe-l) + 16px);
@@ -408,6 +429,7 @@ html, body {
   width: 0;
   height: 0;
   pointer-events: none;
+  z-index: 4;   /* over the action button it points at (it comes before it in the page) */
 }
 .hand .emo {
   position: absolute;

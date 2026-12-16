@@ -78,23 +78,28 @@ const DOJO = [...DOJO_SOLO, 'roll_forward', ...STRIKES, 'block_high', 'block_bod
   ...DOJO_OLD];
 const TENNIS = ['tennis_ready', 'tennis_shuffle', 'tennis_forehand', 'tennis_backhand', 'tennis_serve', 'tennis_volley', 'clap', 'high_five', 'talk', 'throw', 'nod', 'jump'];
 const SCHOOL_KID = ['hand_up', 'read_sit', 'clap', 'jump', 'high_five', 'tag_run', 'swing_sit', 'slide_sit', 'kick_ball', 'catch', 'nod'];
+// quests 11 to 20 (docs/QUESTS.md, "The next ten quests"): who does which of their moves in the story
+const Q_FAMILY = ['shield_face', 'look_up', 'eat_sit', 'pose_photo'];                    // everyone in the room, at the table, in the photo
+const Q_SNACK = ['shush', 'sit_floor', 'eat_spoon_sit'];                                  // the midnight snack: her and the grown-ups
+const Q_HERS = ['drip_wet', 'flip_pan', 'poke_up', 'point', 'yawn', 'hold_up', 'kite_hold', 'shake_tree', 'duck_cover', 'push', 'squeeze_hug',
+  'nervous', 'deep_breath', 'present_show', 'freeze_step', 'sneeze'];
 const USAGE = {
   // the gym (src/places/dojo/people.ts PACK): the coach shows every warm-up move but the forward roll (Leo
   // shows that one), shows the strikes, and has the noodle
   arianna_gi: [...DOJO, 'belt_receive'],
   maya_gi: DOJO, leo_gi: DOJO, zoe_gi: DOJO, sam_gi: DOJO,
-  coach_dojo: [...DOJO_SOLO, ...STRIKES, 'noodle_swing', 'call_combo', 'clap', 'high_five', 'hug', 'talk', 'nod', ...DOJO_OLD, 'belt_tie'],
+  coach_dojo: [...DOJO_SOLO, ...STRIKES, 'noodle_swing', 'call_combo', 'clap', 'high_five', 'hug', 'talk', 'nod', ...DOJO_OLD, 'belt_tie', 'hold_board'],
   // home (src/game/family.ts), tennis, school, the park (park-data.ts), and the gym's family bench
-  arianna: [...new Set(['hug', 'high_five', 'clap', ...TENNIS, ...SCHOOL_KID, 'throw', 'catch', 'kneel_pet', 'jump', 'tag_run'])],
-  mom: ['stir', 'hug', 'clap', 'talk'],
-  dad: ['read_sit', 'hand_up', 'high_five', 'clap', 'hug', 'talk'],
-  lilah: ['clap', 'jump', 'hand_up', 'hug', 'talk'],
-  djadju: ['talk', 'nod', 'hug', 'clap'],
-  babcia: ['talk', 'nod', 'hug', 'clap'],
-  coach_tennis: TENNIS,
+  arianna: [...new Set(['hug', 'high_five', 'clap', ...TENNIS, ...SCHOOL_KID, 'throw', 'catch', 'kneel_pet', 'jump', 'tag_run', ...Q_FAMILY, ...Q_SNACK, ...Q_HERS])],
+  mom: ['stir', 'hug', 'clap', 'talk', ...Q_FAMILY, ...Q_SNACK],
+  dad: ['read_sit', 'hand_up', 'high_five', 'clap', 'hug', 'talk', ...Q_FAMILY, ...Q_SNACK, 'drip_wet'],
+  lilah: ['clap', 'jump', 'hand_up', 'hug', 'talk', ...Q_FAMILY, 'yawn', 'hold_up', 'sneeze'],
+  djadju: ['talk', 'nod', 'hug', 'clap', ...Q_FAMILY, ...Q_SNACK],
+  babcia: ['talk', 'nod', 'hug', 'clap', ...Q_FAMILY, ...Q_SNACK],
+  coach_tennis: [...TENNIS, 'duck_cover'],
   classmate_maya: SCHOOL_KID, classmate_jo: SCHOOL_KID,
   teacher: ['talk', 'nod', 'clap'],
-  clerk: ['talk', 'nod', 'clap'],
+  clerk: ['talk', 'nod', 'clap', 'push'],
   harper: ['tag_run', 'jump', 'clap', 'high_five'],
   kayla: ['talk', 'nod', 'clap', 'hand_up'],
   chris: ['talk', 'nod', 'throw', 'catch', 'clap'],

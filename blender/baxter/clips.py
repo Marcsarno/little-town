@@ -416,6 +416,214 @@ def sleep(t, dz=0.0):
     return P
 
 
+
+# ---------------------------------------------------------------- the quest clips (quests 11 and 20)
+STIFF_T = 2.0
+
+
+def _plank_legs(P, k=1.0, tw=0.0):
+    """Legs locked straight and stuck out stiff: the front pair forward and down, the hind pair back and
+    down, toes spread; they go with the body, not the floor."""
+    for key, sgn in (("FL", 1), ("FR", -1)):
+        P[key] = {"off": (0.082 * k, 0.034 * k, 0.016 * k * sgn), "pitch": 38 * k + tw, "roll": 0, "body": 1.0}
+    for key, sgn in (("HL", 1), ("HR", -1)):
+        P[key] = {"off": (-0.078 * k, 0.024 * k, 0.016 * k * sgn), "pitch": -34 * k - tw, "body": 1.0}
+    return P
+
+
+def stiff_carried(t):
+    """Carried under her arms and not having it: a rigid plank, legs stuck straight out, ears pinned back,
+    eyes wide, mouth shut. Nothing moves but the tip of his tail (and one slow blink-less glance)."""
+    T = STIFF_T
+    P = {}
+    tw = bump(0.25, 0.45, t) + bump(0.5, 0.7, t) + bump(1.35, 1.55, t)       # the tail tip
+    P["root"] = F(0, 0.0, 0)
+    P["root_rot"] = (0, 0, 0)
+    P["hips"] = (-3, 0, 0)
+    P["spine"] = (0, 0, 0)
+    P["chest"] = (3, 0, 0)
+    P["neck"] = (-16, 0, 0)
+    look = bump(0.9, 1.9, t)
+    P["head"] = (14, 9 * look, 0)
+    P["jaw"] = (0, 0, 0)
+    P["ear_L"] = (-42, 0, 20)
+    P["ear_R"] = (-42, 0, -20)
+    P["eyes"] = 1.35
+    P["tail_1"] = (-58, 0, 0)
+    P["tail_2"] = (-10, 0, 0)
+    P["tail_3"] = (-4, 26 * tw * wave(t, 0.1), 0)
+    _plank_legs(P)
+    return P
+
+
+SHAKE_LEN = 1.6
+SHAKE_P = 5 / FPS            # one shake to and fro: five frames
+
+
+def shake_off(t):
+    """The wet-dog shake: he braces, the shake starts at his head and runs down his body to the tip of his
+    tail, his ears and tail flying a beat behind; he ends with a wag, pleased with himself."""
+    P = {}
+
+    def part(delay):
+        """(to and fro -1..1, how hard 0..1) for a part the shake reaches `delay` seconds after the head."""
+        env = ss(0.22 + delay, 0.42 + delay, t) * (1 - ss(0.95 + delay, 1.22 + delay, t))
+        return wave(t - delay, SHAKE_P) * env, env
+
+    h, eh = part(0.0)
+    c, ec = part(0.09)
+    sp, es = part(0.16)
+    hp, ep = part(0.23)
+    tl, et = part(0.32)
+    ear, ee = part(0.07)
+    brace = ss(0.0, 0.2, t) * (1 - ss(1.25, 1.5, t))
+    after = ss(1.3, 1.5, t)
+    P["root"] = F(0, -0.014 * brace + 0.004 * abs(c), 0.006 * c)
+    P["root_rot"] = (-3 * brace, 0, 5 * c)
+    P["chest"] = (-2 * brace, 3 * c, 13 * c)
+    P["spine"] = (0, -2 * sp, 9 * sp - 6 * c)
+    P["hips"] = (0, -4 * hp, 12 * hp - 4 * c)
+    P["neck"] = (-10 * brace + 4 * after, 5 * h, 20 * h)
+    P["head"] = (-6 * brace + 5 * after, 8 * h, 34 * h)
+    P["jaw"] = (-(3 + 5 * eh + 9 * after), 0, 0)
+    # the ears are thrown out by the shake and trail it
+    P["ear_L"] = (10 * ee, 0, -22 * ee - 30 * ear)
+    P["ear_R"] = (10 * ee, 0, 22 * ee - 30 * ear)
+    P["eyes"] = 1 - 0.9 * ss(0.12, 0.26, t) * (1 - ss(1.22, 1.38, t))
+    wag = tail_wag(t, 0.2, 30 * after, up=-8 * after)
+    P["tail_1"] = (wag["tail_1"][0] - 10 * et, wag["tail_1"][1] + 30 * tl, 0)
+    P["tail_2"] = (0, wag["tail_2"][1] + 34 * wave(t - 0.36, SHAKE_P) * et, 0)
+    P["tail_3"] = (0, wag["tail_3"][1] + 38 * wave(t - 0.40, SHAKE_P) * et, 0)
+    # paws planted a little wider
+    for key, sgn, fwd in (("FL", 1, 0.008), ("FR", -1, 0.008), ("HL", 1, -0.008), ("HR", -1, -0.008)):
+        P[key] = {"off": (fwd * brace, 0, 0.012 * sgn * brace)}
+    return P
+
+
+CHASE_T = 1.2
+CHASE_STEP = 0.2             # a scuttling step of one diagonal pair
+
+
+def _chase_yaw(t):
+    """Degrees turned (to his left) by time t: once round a loop, slowing for the stumble and catching up."""
+    u = (t / CHASE_T) % 1.0
+    n = math.floor(t / CHASE_T + 1e-9)
+    return 360.0 * (n + u - 0.035 * math.sin(2 * math.pi * (u - 0.62)) - 0.035 * math.sin(2 * math.pi * 0.62))
+
+
+def chase_tail(t):
+    """Chasing his tail (loop): bent in a tight C to his left, nose after the tip of his tail, he scuttles
+    round on the spot once a loop; two thirds of the way round a front paw slips, he dips and scrambles on."""
+    T = CHASE_T
+    Jt = _joints()
+    u = (t / T) % 1.0
+    P = {}
+    yaw = _chase_yaw(t)
+    slip = bump(0.60, 0.86, u)
+    snapj = bump(0.08, 0.22, u) + bump(0.36, 0.5, u) + bump(0.9, 1.0, u)
+    bob = wave(t, CHASE_STEP / 2)
+    P["root_rot"] = (-3 - 9 * slip, yaw, 9 - 5 * slip)
+    P["root"] = F(0, -0.016 + 0.004 * bob - 0.022 * slip, 0)
+    P["hips"] = (0, -16, 0)
+    P["spine"] = (0, 12, 0)
+    P["chest"] = (-2, 20, 4)
+    P["neck"] = (-8 + 5 * slip, 30, 6)
+    P["head"] = (-6 + 10 * slip, 30 + 6 * wave(t, 0.3), 14)
+    P["jaw"] = (-(6 + 22 * snapj), 0, 0)
+    fl = wave(t, CHASE_STEP, 0.2)
+    P["ear_L"] = (6 + 8 * fl, 0, -10)
+    P["ear_R"] = (10 + 8 * fl + 20 * slip, 0, 26 + 8 * fl)
+    P["eyes"] = 1.12 + 0.1 * slip
+    P["tail_1"] = (-34, -34, 0)
+    P["tail_2"] = (-8, -26 + 14 * wave(t, 0.15), 0)
+    P["tail_3"] = (-4, -22 + 20 * wave(t, 0.15, 0.2), 0)
+    # each paw stands still on the floor while he turns over it, then hops on; the pairs alternate
+    for key, ph0 in (("FL", 0.0), ("HR", 0.08), ("FR", 0.5), ("HL", 0.58)):
+        kind, s = LEGS[key]
+        rest = Jt[kind + "_paw_" + s]
+        ph = (t / CHASE_STEP - ph0) % 1.0
+        duty = 0.56
+        t_mid = t - (ph - duty / 2) * CHASE_STEP          # the middle of this stance
+
+        def pinned(tt):
+            a = math.radians(-(_chase_yaw(tt) - _chase_yaw(t_mid)))
+            x = rest.x * math.cos(a) - rest.y * math.sin(a)
+            y = rest.x * math.sin(a) + rest.y * math.cos(a)
+            return Vector((x - rest.x, y - rest.y, 0.0))
+
+        if ph < duty:
+            off, lift, pitch = pinned(t), 0.0, 0.0
+        else:
+            k = (ph - duty) / (1 - duty)
+            e = k * k * (3 - 2 * k)
+            a0 = pinned(t_mid + duty / 2 * CHASE_STEP)
+            t_next = t_mid + CHASE_STEP
+            a = math.radians(-(_chase_yaw(t_next - duty / 2 * CHASE_STEP) - _chase_yaw(t_next)))
+            x = rest.x * math.cos(a) - rest.y * math.sin(a)
+            y = rest.x * math.sin(a) + rest.y * math.cos(a)
+            a1 = Vector((x - rest.x, y - rest.y, 0.0))
+            off = a0.lerp(a1, e)
+            lift = 0.024 * math.sin(math.pi * k) ** 0.8
+            pitch = -22 * math.sin(math.pi * k)
+        # (offsets are (fwd, up, side): forward is -y, his left is +x)
+        fwd, side = -off.y, off.x
+        if key == "FR":
+            # the slip: the outside front paw shoots out from under him
+            fwd, side = fwd + 0.012 * slip, side - 0.030 * slip
+        spec = {"off": (fwd, lift, side), "pitch": pitch}
+        P[key] = spec
+    return P
+
+
+JUMP_IN_LEN = 1.0
+JUMP_IN_UP, JUMP_IN_DOWN, JUMP_IN_PEAK = 0.22, 0.64, 0.42
+JUMP_IN_HIGH = 0.24
+
+
+def jump_in(t):
+    """Photobomb: a quick crouch, then he launches up and forward, stretched out flat at the top with his
+    front paws reaching, ears streaming back and his mouth wide open (tongue and all); he comes down front
+    paws first, squashes, and stands wagging. On the spot: the game carries him forward while he is in the air."""
+    P = {}
+    ta, tl = JUMP_IN_UP, JUMP_IN_DOWN
+    crouch = ss(0.0, 0.14, t) * (1 - ss(0.15, ta + 0.02, t))
+    air = 0.0
+    u = 0.0
+    if ta < t < tl:
+        u = (t - ta) / (tl - ta)
+        air = 4 * JUMP_IN_HIGH * u * (1 - u)
+    inair = ss(ta - 0.02, ta + 0.05, t) * (1 - ss(tl - 0.06, tl + 0.01, t))
+    land = bump(tl - 0.02, tl + 0.3, t) if t > tl - 0.02 else 0.0
+    rise = bump(ta - 0.08, JUMP_IN_PEAK, t)                      # nose up on the way up
+    dive = bump(JUMP_IN_PEAK, tl + 0.05, t)                      # nose down on the way down
+    stretch = ss(ta, ta + 0.12, t) * (1 - ss(tl - 0.2, tl - 0.05, t))
+    reach = ss(JUMP_IN_PEAK, tl - 0.08, t) * (1 - ss(tl - 0.03, tl + 0.04, t))     # front paws out for the landing
+    P["root"] = F(0, -0.05 * crouch - 0.036 * land + air)
+    P["root_rot"] = (-7 * crouch + 26 * rise - 17 * dive + 4 * land, 0, 0)
+    P["hips"] = (9 * crouch - 6 * stretch, 0, 0)
+    P["spine"] = (-4 * crouch + 3 * stretch, 0, 0)
+    P["chest"] = (-6 * crouch + 5 * stretch - 4 * land, 0, 0)
+    P["neck"] = (8 * crouch - 12 * rise + 14 * dive + 6 * stretch - 6 * land, 0, 0)
+    P["head"] = (10 * crouch - 10 * rise + 12 * dive + 8 * stretch, 0, 0)
+    P["jaw"] = (-(5 + 33 * ss(ta - 0.03, ta + 0.1, t) * (1 - ss(tl + 0.05, tl + 0.3, t)) + 5 * wave(t, 0.14) * ss(tl + 0.1, 0.9, t)), 0, 0)
+    fly = ss(ta, ta + 0.1, t) * (1 - ss(tl - 0.04, tl + 0.06, t))
+    flop = bump(tl, tl + 0.22, t)
+    P["ear_L"] = (-34 * fly + 22 * flop + 8 * crouch, 0, 12 * fly - 8 * flop)
+    P["ear_R"] = (-34 * fly + 22 * flop + 8 * crouch, 0, -12 * fly + 8 * flop)
+    P["eyes"] = 1 + 0.22 * fly - 0.8 * bump(tl + 0.02, tl + 0.2, t)
+    wag = ss(tl + 0.08, tl + 0.2, t)
+    tw = tail_wag(t, 0.18, 30 * wag, up=-8 * wag)
+    P["tail_1"] = (tw["tail_1"][0] - 30 * fly + 14 * crouch, tw["tail_1"][1], 0)
+    P["tail_2"] = (-8 * fly, tw["tail_2"][1], 0)
+    P["tail_3"] = (-4 * fly, tw["tail_3"][1], 0)
+    for key, sgn in (("FL", 1), ("FR", -1)):
+        P[key] = {"off": (0.062 * stretch + 0.03 * reach, 0.05 * stretch - 0.03 * reach, 0.006 * sgn * stretch),
+                  "pitch": 34 * stretch - 20 * reach, "body": inair}
+    for key, sgn in (("HL", 1), ("HR", -1)):
+        P[key] = {"off": (-0.085 * stretch, 0.035 * stretch, 0.006 * sgn * stretch), "pitch": -40 * stretch, "body": inair}
+    return P
+
+
 # name -> (frames, function, loop, speed m/s or None)
 CLIPS = {
     "idle": (90, idle, True, None),
@@ -427,6 +635,25 @@ CLIPS = {
     "sniff": (60, sniff, True, SNIFF_STROKE / (SNIFF_DUTY * SNIFF_T)),
     "jump": (42, jump, False, None),
     "sleep": (120, sleep, True, None),
+    # quests 11 (bath run) and 20 (the family photo)
+    "stiff_carried": (int(STIFF_T * FPS), stiff_carried, True, None),
+    "shake_off": (int(round(SHAKE_LEN * FPS)), shake_off, False, None),
+    "chase_tail": (int(round(CHASE_T * FPS)), chase_tail, True, None),
+    "jump_in": (int(JUMP_IN_LEN * FPS), jump_in, False, None),
+}
+
+# named moments (seconds) and notes for the sidecar; clips without any have neither key
+EVENTS = {
+    "shake_off": {"spray": 0.6},
+    "jump_in": {"up": JUMP_IN_UP, "peak": JUMP_IN_PEAK, "land": JUMP_IN_DOWN},
+}
+NOTES = {
+    "stiff_carried": "carried: a rigid plank, legs stuck straight out; the origin is still the point under him at paw height "
+                     "(his back is 0.26 m above it): the game lifts and turns him. Only the tail tip moves",
+    "shake_off": "wet-dog shake, head first then down to the tail; the water flies at `spray` (the hardest moment, 0.45 to 1.0 s)",
+    "chase_tail": "turns once round to his left per loop on the spot (the yaw is in the clip); stumbles at 0.72 to 1.0 s",
+    "jump_in": "a leap on the spot, %.2f m high at `peak`: off the floor at `up`, down at `land`; the game carries him "
+               "forward (toward what he faces) between `up` and `land`" % JUMP_IN_HIGH,
 }
 
 
@@ -497,7 +724,11 @@ def bake(arm):
         entry = {"loop": loop, "length": round(frames / FPS, 3)}
         if speed:
             entry["speed"] = round(speed, 3)
+        if name in EVENTS:
+            entry["events"] = EVENTS[name]
+        if name in NOTES:
+            entry["note"] = NOTES[name]
         table[name] = entry
-        print("[clips] %-9s %3d frames  loop=%s  speed=%s  ik_short=%.4f m" % (
+        print("[clips] %-13s %3d frames  loop=%s  speed=%s  ik_short=%.4f m" % (
             name, frames, loop, entry.get("speed"), worst))
     return table

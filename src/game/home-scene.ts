@@ -51,6 +51,8 @@ const BED_CORE = 1.25;
 const PICKUP_RADIUS = 0.5;
 const DOOR_RADIUS = 1.1;
 const HINT_SOFT = 25;
+/** The big button is coached (a pop and a hand) the first this-many times a guide brings her to a thing, per save. */
+const COACH_TIMES = 2;
 const HINT_STRONG = 45;
 
 export interface SceneContext {
@@ -80,7 +82,10 @@ export class HomeScene implements GameScene {
   private spot!: ElfSpot;
   private found = false;
   private huntTime = 0;
-  private trailTimer = 0;
+  /** Gumdrop's hint trail: where it was planned from (it is planned again only when she is well off it). */
+  private trailFrom: { x: number; z: number; level: number } | null = null;
+  /** Seconds left to wait for the big button to show after the guide brought her somewhere (then it is coached). */
+  private coachWait = 0;
   private squishies: Squishy[] = [];
   private ray = new THREE.Raycaster();
   private leaving = false;
@@ -156,6 +161,13 @@ export class HomeScene implements GameScene {
     this.occluders = new Occluders(this.house);
     this.shimmer = new Shimmer(this.scene);
     this.guide = new BaxterGuide({ scene: this.scene, world: this.world, baxter: this.baxter, player: this.player, stage: this.ctx.stage, camera: () => this.camera });
+    // she got where the way went: the big button is the next thing she sees (it pops with a hand the first times)
+    this.guide.onArrive = () => { if ((save.coached ?? 0) < COACH_TIMES) this.coachWait = 2.5; };
+    this.guide.reached = (name) => {
+      const c = this.picker.current;
+      if (!c || c.depth > 1) return false;
+      return name.startsWith('station:') ? c.key === name : c.tier <= 0 || c.key.startsWith('quest:');
+    };
     this.help = new HelpCard(this.ctx.stage);
     this.stations = new StationSystem({
       scene: this.scene, house: this.house, data: this.data, world: this.world, fx: this.fx, player: this.player, baxter: this.baxter,
@@ -318,6 +330,9 @@ export class HomeScene implements GameScene {
       });
     }
     this.ctx.hud.on('back', () => this.stations.back());
+    // in a task the same button does the step she is on (docs/INTERACTION.md "The big button does the step")
+    this.ctx.hud.on('step', () => void this.stations.pressStep());
+    this.ctx.hud.onHold = (on) => this.stations.holdStep(on);
     this.frameCamera();
     this.follow.snap(this.player.pos);
     this.light.follow(this.follow.target);
@@ -368,18 +383,21 @@ export class HomeScene implements GameScene {
 
   private updateHint(dt: number) {
     if (this.found || this.ctx.hud.titleOpen) return;
-    if (this.stations.busy || this.views.busy) {
-      if (this.fx.trailOn) this.fx.trail([], 0);   // no hint trail over an activity
-      this.trailTimer = 0;
+    // one guide, never two (docs/INTERACTION.md): no Gumdrop trail in a close-up, in the tutorial or while Baxter's
+    // way shows; and the hunt clock waits meanwhile, so the trail never pops up the moment those end
+    if (this.stations.busy || this.views.busy || this.tutorial.active || this.guide.showing || this.leaving) {
+      if (this.fx.trailOn) this.fx.trail([], 0);
+      this.trailFrom = null;
       return;
     }
     this.huntTime += dt;
     const level = this.huntTime >= HINT_STRONG ? 2 : this.huntTime >= HINT_SOFT ? 1 : 0;
     if (!level) return;
-    this.trailTimer -= dt;
-    if (this.trailTimer > 0 && this.fx.trailOn === level) return;
-    this.trailTimer = 0.5;
     const p = this.player.pos, e = this.elf.object.position;
+    // a calm line: planned once, and again only when she has walked well off its start (it never wiggles)
+    const f = this.trailFrom;
+    if (f && f.level === level && Math.hypot(p.x - f.x, p.z - f.z) < 1.5) return;
+    this.trailFrom = { x: p.x, z: p.z, level };
     const pts = [new THREE.Vector3(p.x, 0.7, p.z)];
     const path = this.world.path({ x: p.x, z: p.z }, { x: e.x, z: e.z });
     for (const q of path) pts.push(new THREE.Vector3(q.x, 0.7, q.z));
@@ -586,6 +604,12 @@ export class HomeScene implements GameScene {
       const depth = at ? Math.hypot(at.x - p.x, at.z - p.z) / REACH[fv.id] : 1;
       out.push({ key: `family:${fv.id}`, id: 'family', tier: 2, depth, look: { icon: fv.icon, label: fv.label, kind: 'family' }, press: () => { this.family?.act(fv.id); } });
     }
+    // the tutorial's steps 1-3: the button offers only what Baxter is talking about (the thing he led her to, then
+    // "Pet Baxter"), never Gumdrop's Found or a chore she walks past on the way (one invitation at a time)
+    if (this.tutorial.blocking) {
+      const st = this.tutorial.describe().station;
+      return out.filter((c) => c.id === 'tutorial' || (this.tutorial.step === 'sparkle' && c.key === `station:${st}`));
+    }
     return out;
   }
 
@@ -623,6 +647,8 @@ export class HomeScene implements GameScene {
       }
     }
     sh.keep('', on);
+    // while Baxter's way shows, every ordinary sparkle goes down to about 15% (the way and its beacon are the guide)
+    sh.dim(this.guide.showing ? 0.15 : 1);
     const cam = this.camera as THREE.PerspectiveCamera;
     const h = this.ctx.stage.height * this.ctx.stage.ratio;
     sh.update(dt, h / (2 * Math.tan(THREE.MathUtils.degToRad((cam.fov ?? 50) / 2))));
@@ -648,9 +674,18 @@ export class HomeScene implements GameScene {
 
     // the one action button (docs/INTERACTION.md): one thing, picked by tier and depth, kept until she walks away
     const hud = this.ctx.hud;
-    const c = this.pickAction();
-    if (c) hud.setAction(c.id, c.look);
-    else hud.setAction(null);
+    let c: ActionCandidate | null = null;
+    if (this.stations.busy) {
+      // a task: the button is the step she is on (its word is the hint's caption), never another thing
+      this.picker.clear();
+      const s = this.stations.stepAction();
+      if (s) hud.setAction('step', s);
+      else hud.setAction(null);
+    } else {
+      c = this.pickAction();
+      if (c) hud.setAction(c.id, c.look);
+      else hud.setAction(null);
+    }
     this.doorNear = c?.id === 'out' ? (c.key.includes('garage') ? 'garage_door' : 'front') : null;
 
     // the shimmer on things to do; Baxter the guide; the tutorial (first Play only)
@@ -663,6 +698,15 @@ export class HomeScene implements GameScene {
     this.tutorial.update(dt, busy || !!this.family?.busy || this.leaving);
     this.guide.update(dt, busy || !!this.family?.busy || this.leaving || hud.titleOpen || lineBusy || this.help.isOpen);
     if (this.help.isOpen && !this.helpAllowed()) this.help.close();   // never under a close-up, a line or a reward card
+    if (this.coachWait > 0) {
+      // the way ended at the thing: as soon as the big button offers it, it pops once with a hand on it
+      this.coachWait -= dt;
+      if (hud.currentAction && !this.stations.busy && hud.coach()) {
+        this.coachWait = 0;
+        save.coached = (save.coached ?? 0) + 1;
+        writeSave();
+      }
+    }
 
     this.frameCamera();
     this.views.update(dt);
@@ -683,6 +727,7 @@ export class HomeScene implements GameScene {
   }
 
   exit() {
+    this.ctx.hud.onHold = null;
     this.ctx.hud.onQuest = null;
     this.ctx.hud.beforeCard = null;
     this.tutorial.dispose();

@@ -2,8 +2,9 @@
 // be the tutorial. You can choose to skip if you like."). docs/INTERACTION.md.
 //
 // On the first Play, after Baxter has run up to her (that run-up is the game's own following, kept as it was):
-//   1. follow  "Woof! Hi, Ari! Follow me!" He trots off toward a sparkling thing to do; a hand shows the thumb
-//              sliding in the thumb zone. Done when she has followed him there.
+//   1. follow  "Woof! Hi, Ari! Follow me!" One line of paw prints goes from her feet to a sparkling thing to do (a
+//              beacon on it, every other sparkle dimmed) and he trots ahead along it; a hand shows the thumb sliding
+//              in the thumb zone the way the line goes. Done when she has followed it there.
 //   2. sparkle "Sparkles mean: something to do!" He sits by it. A tap anywhere (or a few seconds) goes on.
 //   3. pet     "Pet me! Tap the big button!" The action button says "Pet Baxter"; a hand points at it. Pressing it:
 //              a happy hop, a woof, hearts. "Woof! I love you!"
@@ -148,9 +149,9 @@ export class Tutorial {
   /** The tutorial's thing for the action button ("Pet Baxter"), above everything else while it shows. */
   action(): ActionCandidate | null {
     if (this.step !== 'pet') return null;
-    const b = this.d.baxter.pos, p = this.d.player.pos;
-    const depth = Math.hypot(b.x - p.x, b.z - p.z) / 2.4;
-    return { key: 'tutorial:pet', id: 'tutorial', tier: -1, depth, look: { icon: '🐶', label: TUTORIAL.petButton, kind: 'quest' }, press: () => this.pet() };
+    // always offered while the step is on (he trots to her side meanwhile): Baxter's "Tap the big button!" never
+    // meets a button that says something else
+    return { key: 'tutorial:pet', id: 'tutorial', tier: -1, depth: 0, look: { icon: '🐶', label: TUTORIAL.petButton, kind: 'quest' }, press: () => this.pet() };
   }
 
   private pet() {
@@ -192,14 +193,17 @@ export class Tutorial {
         this.say(TUTORIAL.hi);
         this.walked += Math.hypot(p.x - this.lastPos.x, p.z - this.lastPos.z);
         this.lastPos.copy(p);
-        // the hand shows the thumb sliding in the thumb zone, toward Baxter, until she has walked a little
-        if (this.walked < 0.8 && since > 1.2) {
+        // the hand shows the thumb sliding in the thumb zone, the way the paw prints go, until she has walked a little
+        // (the same way as the one line on the floor: never a second direction)
+        const way = d.guide.wayAhead(1.6);
+        if (this.walked < 0.8 && since > 1.2 && way) {
           const z = d.stage.thumbZone();
-          const s = this.screen(new THREE.Vector3(b.x, 0.3, b.z)), h = this.screen(new THREE.Vector3(p.x, 0.3, p.z));
+          const s = this.screen(new THREE.Vector3(way.x, 0.3, way.z)), h = this.screen(new THREE.Vector3(p.x, 0.3, p.z));
           const dx = s.x - h.x, dy = s.y - h.y, l = Math.hypot(dx, dy) || 1;
           d.hud.hand({ x: d.stage.width * 0.42, y: z.y + z.h * 0.45 }, 'swipe', { x: dx / l, y: dy / l });
         } else d.hud.hand(null);
-        if (Math.hypot(st.entry.pos[0] - p.x, st.entry.pos[1] - p.z) < 2.1) { d.hud.hand(null); this.go('sparkle'); }
+        // there when the way ends at it (the big button then offers it, and pops once with a hand)
+        if (Math.hypot(st.entry.pos[0] - p.x, st.entry.pos[1] - p.z) < 1.0) { d.hud.hand(null); this.go('sparkle'); }
         break;
       }
       case 'sparkle': {

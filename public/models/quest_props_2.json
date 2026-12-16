@@ -1,0 +1,1121 @@
+{
+ "version": 1,
+ "note": "Quest props 2 (blender/props/quest2/build.py), quests 11 to 20 and ten keepsakes. One object per name, origin at the base centre (hand-held things at the grip; worn things: see each note), facing +Z, metres. size = [width, height, depth] including child parts; min / max are the local bounds in glTF axes. Objects sit on a grid in the file only so a viewer shows them all: zero the position. Picture quads (*_picture) are UV-mapped 0..1 (v up, the front face) with the plain white \"board\" material so code can show a picture.",
+ "triangles": 89146,
+ "objects": {
+  "towel": {
+   "size": [
+    0.401,
+    0.073,
+    0.22
+   ],
+   "min": [
+    -0.201,
+    0.0,
+    -0.11
+   ],
+   "max": [
+    0.201,
+    0.073,
+    0.11
+   ],
+   "triangles": 1872,
+   "origin": "base centre",
+   "note": "folded; carry it flat in both hands"
+  },
+  "towel_open": {
+   "size": [
+    0.602,
+    0.559,
+    0.109
+   ],
+   "min": [
+    -0.301,
+    -0.548,
+    -0.022
+   ],
+   "max": [
+    0.301,
+    0.011,
+    0.087
+   ],
+   "triangles": 2174,
+   "origin": "top centre of the towel (the grip line)",
+   "note": "held open between both hands at the two top corners; it sags forward; hangs 0.5 m below the origin"
+  },
+  "undies": {
+   "size": [
+    0.232,
+    0.178,
+    0.157
+   ],
+   "min": [
+    -0.116,
+    -0.003,
+    -0.076
+   ],
+   "max": [
+    0.116,
+    0.174,
+    0.081
+   ],
+   "triangles": 2844,
+   "origin": "base centre = the rim (waistband) centre",
+   "note": "worn upside down on a small dog (Baxter): the red waistband goes round the head, the two leg holes at the top sides are for the ears. Rim at the origin; sink about 0.06 m onto the head"
+  },
+  "shower_cap": {
+   "size": [
+    0.24,
+    0.093,
+    0.266
+   ],
+   "min": [
+    -0.12,
+    -0.017,
+    -0.134
+   ],
+   "max": [
+    0.12,
+    0.076,
+    0.133
+   ],
+   "triangles": 2694,
+   "origin": "base centre = the rim centre",
+   "note": "worn on a dog head, 0.2 m across the frill; bow at the front (+Z)"
+  },
+  "bubble_beard": {
+   "size": [
+    0.194,
+    0.178,
+    0.092
+   ],
+   "min": [
+    -0.096,
+    -0.147,
+    -0.038
+   ],
+   "max": [
+    0.097,
+    0.031,
+    0.054
+   ],
+   "triangles": 2860,
+   "origin": "top centre = the chin",
+   "note": "hangs 0.15 m below the origin; put the origin at the dog's chin (socket_mouth)"
+  },
+  "bubble_hat": {
+   "size": [
+    0.192,
+    0.124,
+    0.19
+   ],
+   "min": [
+    -0.092,
+    -0.007,
+    -0.094
+   ],
+   "max": [
+    0.1,
+    0.117,
+    0.096
+   ],
+   "triangles": 2470,
+   "origin": "base centre = the rim on the head",
+   "note": "worn on a dog head; 0.15 across"
+  },
+  "pan": {
+   "size": [
+    0.255,
+    0.051,
+    0.447
+   ],
+   "min": [
+    -0.128,
+    -0.03,
+    -0.094
+   ],
+   "max": [
+    0.128,
+    0.021,
+    0.353
+   ],
+   "triangles": 1780,
+   "origin": "the grip (middle of the handle)",
+   "note": "held by the handle; the pan head is in front (+Z), 0.4 m long overall, rim 0.04 m high; the pancake sits in it"
+  },
+  "pancake": {
+   "size": [
+    0.219,
+    0.041,
+    0.22
+   ],
+   "min": [
+    -0.109,
+    -0.001,
+    -0.109
+   ],
+   "max": [
+    0.11,
+    0.04,
+    0.11
+   ],
+   "triangles": 820,
+   "origin": "base centre"
+  },
+  "syrup": {
+   "size": [
+    0.117,
+    0.222,
+    0.122
+   ],
+   "min": [
+    -0.058,
+    0.0,
+    -0.058
+   ],
+   "max": [
+    0.058,
+    0.222,
+    0.064
+   ],
+   "triangles": 2004,
+   "origin": "base centre",
+   "note": "hold it around the body"
+  },
+  "pancake_stack": {
+   "size": [
+    0.336,
+    0.174,
+    0.336
+   ],
+   "min": [
+    -0.168,
+    0.0,
+    -0.168
+   ],
+   "max": [
+    0.168,
+    0.174,
+    0.168
+   ],
+   "triangles": 3936,
+   "origin": "base centre"
+  },
+  "pancake_beret": {
+   "size": [
+    0.281,
+    0.11,
+    0.282
+   ],
+   "min": [
+    -0.14,
+    -0.001,
+    -0.142
+   ],
+   "max": [
+    0.14,
+    0.109,
+    0.14
+   ],
+   "triangles": 1652,
+   "origin": "base centre = the open underside, on the head",
+   "note": "worn like a beret on a head up to about 0.19 m wide (Djadju); the underside hollow is 0.17 across; origin at the rim plane, sink about 0.04 m onto the head"
+  },
+  "broom": {
+   "size": [
+    0.188,
+    1.3,
+    0.12
+   ],
+   "min": [
+    -0.094,
+    -0.576,
+    -0.06
+   ],
+   "max": [
+    0.094,
+    0.724,
+    0.06
+   ],
+   "triangles": 1316,
+   "origin": "the grip, 0.5 m above the straw tips",
+   "note": "held upright; the straw head hangs 0.5 m below the origin, the stick goes 0.7 m above it (1.2 m in all); poking up: raise it"
+  },
+  "tooth": {
+   "size": [
+    0.058,
+    0.06,
+    0.04
+   ],
+   "min": [
+    -0.024,
+    0.0,
+    -0.018
+   ],
+   "max": [
+    0.034,
+    0.061,
+    0.021
+   ],
+   "triangles": 1052,
+   "origin": "base centre",
+   "note": "stands on its roots; stick it into apple_bitten's slot or drop it in tooth_box"
+  },
+  "coin": {
+   "size": [
+    0.072,
+    0.009,
+    0.071
+   ],
+   "min": [
+    -0.036,
+    0.0,
+    -0.035
+   ],
+   "max": [
+    0.036,
+    0.009,
+    0.035
+   ],
+   "triangles": 540,
+   "origin": "base centre"
+  },
+  "tooth_box": {
+   "size": [
+    0.111,
+    0.065,
+    0.11
+   ],
+   "min": [
+    -0.055,
+    0.0,
+    -0.055
+   ],
+   "max": [
+    0.055,
+    0.065,
+    0.055
+   ],
+   "triangles": 1788,
+   "origin": "base centre",
+   "note": "the lid is the child object tooth_box_lid (lift it with its origin as the pivot)",
+   "parts": {
+    "tooth_box_lid": {
+     "pivot": [
+      0.0,
+      0.036,
+      -0.0
+     ],
+     "note": "origin = the lid's base centre on the box top: lift it up, or tip it open about its back edge (y +0.052)"
+    }
+   }
+  },
+  "fairy_wings": {
+   "size": [
+    0.325,
+    0.228,
+    0.081
+   ],
+   "min": [
+    -0.163,
+    -0.103,
+    -0.006
+   ],
+   "max": [
+    0.163,
+    0.125,
+    0.075
+   ],
+   "triangles": 2452,
+   "origin": "between the shoulder blades (socket_back)",
+   "note": "paper wings on a string, sized for the game's Gumdrop at her native 0.36 m (span 0.33 m, 0.23 m tall; for a 0.6 m elf scale by 1.67); the two string loops go forward over the arms"
+  },
+  "apple_bitten": {
+   "size": [
+    0.107,
+    0.116,
+    0.109
+   ],
+   "min": [
+    -0.053,
+    0.004,
+    -0.053
+   ],
+   "max": [
+    0.053,
+    0.12,
+    0.056
+   ],
+   "triangles": 1040,
+   "origin": "base centre",
+   "note": "the bite faces +Z; the tooth goes into the little slot inside the bite (about 0.012 m right of centre, 0.056 m up)"
+  },
+  "sofa_junk": {
+   "size": [
+    0.317,
+    0.057,
+    0.262
+   ],
+   "min": [
+    -0.148,
+    -0.027,
+    -0.137
+   ],
+   "max": [
+    0.169,
+    0.03,
+    0.125
+   ],
+   "triangles": 2734,
+   "origin": "base centre",
+   "note": "a sock, a coin and an old cookie, one pile"
+  },
+  "kite": {
+   "size": [
+    0.508,
+    1.374,
+    0.424
+   ],
+   "min": [
+    -0.254,
+    -1.021,
+    -0.023
+   ],
+   "max": [
+    0.254,
+    0.352,
+    0.401
+   ],
+   "triangles": 3116,
+   "origin": "the middle of the sail (where the bridle meets), faces +Z",
+   "note": "classic diamond kite with rainbow rings, 0.5 wide x 0.7 tall; the tail string hangs 0.67 m below the bottom point and has four bows (the child objects kite_tail_0..3); the bridle ring and a short string are in front. Parts: pivot of each bow is where it hangs on the tail string",
+   "parts": {
+    "kite_tail_0": {
+     "pivot": [
+      0.015,
+      -0.41,
+      -0.0
+     ],
+     "note": "a bow on the tail string; wave it by rotating about its local Z (flutter) and X"
+    },
+    "kite_tail_1": {
+     "pivot": [
+      0.002,
+      -0.55,
+      -0.0
+     ],
+     "note": "a bow on the tail string; wave it by rotating about its local Z (flutter) and X"
+    },
+    "kite_tail_2": {
+     "pivot": [
+      -0.017,
+      -0.69,
+      -0.0
+     ],
+     "note": "a bow on the tail string; wave it by rotating about its local Z (flutter) and X"
+    },
+    "kite_tail_3": {
+     "pivot": [
+      0.012,
+      -0.83,
+      -0.0
+     ],
+     "note": "a bow on the tail string; wave it by rotating about its local Z (flutter) and X"
+    }
+   }
+  },
+  "kite_spool": {
+   "size": [
+    0.077,
+    0.284,
+    0.302
+   ],
+   "min": [
+    -0.035,
+    -0.106,
+    -0.061
+   ],
+   "max": [
+    0.043,
+    0.177,
+    0.241
+   ],
+   "triangles": 964,
+   "origin": "the middle of the grip",
+   "note": "hold the grip; the string end curls forward; the spool sits above the hand"
+  },
+  "acorn": {
+   "size": [
+    0.056,
+    0.085,
+    0.057
+   ],
+   "min": [
+    -0.028,
+    -0.002,
+    -0.029
+   ],
+   "max": [
+    0.028,
+    0.083,
+    0.029
+   ],
+   "triangles": 504,
+   "origin": "base centre"
+  },
+  "cloud_ring": {
+   "size": [
+    2.062,
+    2.06,
+    0.554
+   ],
+   "min": [
+    -1.043,
+    -1.046,
+    -0.239
+   ],
+   "max": [
+    1.019,
+    1.014,
+    0.315
+   ],
+   "triangles": 2312,
+   "origin": "the middle of the hole",
+   "note": "fly through the hole along Z; 2.0 m across, hole about 1.2 m; four gold stars on the front rim"
+  },
+  "ball_machine": {
+   "size": [
+    0.702,
+    0.885,
+    0.628
+   ],
+   "min": [
+    -0.351,
+    0.0,
+    -0.284
+   ],
+   "max": [
+    0.351,
+    0.885,
+    0.344
+   ],
+   "triangles": 5806,
+   "origin": "base centre",
+   "note": "friendly tennis ball robot on wheels, 0.9 m tall, faces +Z: hopper of balls on top, the launch tube angled up at the front, big red button on the chest (child ball_machine_button), a face screen with three swappable panels (children ball_machine_face_ok, ball_machine_face_dizzy, ball_machine_face_asleep: show one, hide the others)",
+   "parts": {
+    "ball_machine_button": {
+     "pivot": [
+      0.0,
+      0.285,
+      0.18
+     ],
+     "note": "pivot on the chest at the button base; press it by moving it +Z... i.e. into the body about 0.02 m (local -Y in Blender = glTF +Z; push it back along glTF -Z)"
+    },
+    "ball_machine_face_ok": {
+     "pivot": [
+      0.0,
+      0.5,
+      0.198
+     ],
+     "note": "face panel on the screen, centre pivot; only one visible at a time"
+    },
+    "ball_machine_face_dizzy": {
+     "pivot": [
+      0.0,
+      0.5,
+      0.198
+     ],
+     "note": "face panel on the screen, centre pivot; only one visible at a time"
+    },
+    "ball_machine_face_asleep": {
+     "pivot": [
+      0.0,
+      0.5,
+      0.198
+     ],
+     "note": "face panel on the screen, centre pivot; only one visible at a time"
+    }
+   }
+  },
+  "bucket": {
+   "size": [
+    0.293,
+    0.346,
+    0.293
+   ],
+   "min": [
+    -0.146,
+    0.0,
+    -0.147
+   ],
+   "max": [
+    0.147,
+    0.346,
+    0.147
+   ],
+   "triangles": 824,
+   "origin": "base centre = the open rim",
+   "note": "worn upside down on a man's head (the coach): the rim is at the origin, sink it about 0.13 m below the crown; the bail handle stands up on top; it can be bonked off"
+  },
+  "giant_squishy": {
+   "size": [
+    1.0,
+    0.811,
+    1.051
+   ],
+   "min": [
+    -0.5,
+    -0.299,
+    -0.559
+   ],
+   "max": [
+    0.5,
+    0.512,
+    0.492
+   ],
+   "triangles": 3386,
+   "origin": "its centre (the middle of the body)",
+   "note": "modelled 1 m across (1.0 w x 0.74 h x 0.9 d); squash and stretch it in code; faces +Z; the paws at the front bottom, the tail at the back"
+  },
+  "sandwich": {
+   "size": [
+    0.267,
+    0.159,
+    0.273
+   ],
+   "min": [
+    -0.133,
+    0.0,
+    -0.136
+   ],
+   "max": [
+    0.134,
+    0.159,
+    0.136
+   ],
+   "triangles": 2432,
+   "origin": "base centre",
+   "note": "lies flat; a toothpick flag on top"
+  },
+  "sandwich_bitten": {
+   "size": [
+    0.275,
+    0.159,
+    0.272
+   ],
+   "min": [
+    -0.133,
+    0.0,
+    -0.136
+   ],
+   "max": [
+    0.142,
+    0.159,
+    0.135
+   ],
+   "triangles": 2518,
+   "origin": "base centre",
+   "note": "the same sandwich with a big dog bite out of the front right corner and a drip of drool"
+  },
+  "story_card_0": {
+   "size": [
+    0.2,
+    0.26,
+    0.016
+   ],
+   "min": [
+    -0.1,
+    0.0,
+    -0.006
+   ],
+   "max": [
+    0.1,
+    0.26,
+    0.01
+   ],
+   "triangles": 214,
+   "origin": "base centre",
+   "note": "a blank picture card, 0.2 x 0.26 m, stands on its bottom edge, coloured border; the paper is the plain white \"board\" material with UV 0..1; 1 dot(s) on the border say which card it is"
+  },
+  "story_card_1": {
+   "size": [
+    0.2,
+    0.26,
+    0.016
+   ],
+   "min": [
+    -0.1,
+    0.0,
+    -0.006
+   ],
+   "max": [
+    0.1,
+    0.26,
+    0.01
+   ],
+   "triangles": 256,
+   "origin": "base centre",
+   "note": "a blank picture card, 0.2 x 0.26 m, stands on its bottom edge, coloured border; the paper is the plain white \"board\" material with UV 0..1; 2 dot(s) on the border say which card it is"
+  },
+  "story_card_2": {
+   "size": [
+    0.2,
+    0.26,
+    0.016
+   ],
+   "min": [
+    -0.1,
+    0.0,
+    -0.006
+   ],
+   "max": [
+    0.1,
+    0.26,
+    0.01
+   ],
+   "triangles": 298,
+   "origin": "base centre",
+   "note": "a blank picture card, 0.2 x 0.26 m, stands on its bottom edge, coloured border; the paper is the plain white \"board\" material with UV 0..1; 3 dot(s) on the border say which card it is"
+  },
+  "board": {
+   "size": [
+    0.3,
+    0.3,
+    0.022
+   ],
+   "min": [
+    -0.15,
+    0.0,
+    -0.01
+   ],
+   "max": [
+    0.15,
+    0.3,
+    0.012
+   ],
+   "triangles": 1764,
+   "origin": "base centre",
+   "note": "a pine board 0.3 x 0.3 x 0.02 m held upright, faces +Z; the grain is in vertex colour; the coach holds it by its edges"
+  },
+  "belt_stripe": {
+   "size": [
+    0.12,
+    0.044,
+    0.017
+   ],
+   "min": [
+    -0.06,
+    -0.002,
+    -0.008
+   ],
+   "max": [
+    0.06,
+    0.042,
+    0.009
+   ],
+   "triangles": 204,
+   "origin": "base centre",
+   "note": "a length of black belt with one white tape stripe round it and a gold star; ties on, or hold it up as the prize"
+  },
+  "board_half_l": {
+   "size": [
+    0.166,
+    0.3,
+    0.022
+   ],
+   "min": [
+    -0.15,
+    0.0,
+    -0.01
+   ],
+   "max": [
+    0.016,
+    0.3,
+    0.012
+   ],
+   "triangles": 1210,
+   "origin": "the same origin as `board` (base centre of the whole board): place both halves at the board's position and they make the whole board",
+   "note": "left half of the broken board (x < 0), jagged splintered break edge on its right side; the break line is shared with board_half_r"
+  },
+  "board_half_r": {
+   "size": [
+    0.163,
+    0.3,
+    0.022
+   ],
+   "min": [
+    -0.013,
+    0.0,
+    -0.01
+   ],
+   "max": [
+    0.15,
+    0.3,
+    0.012
+   ],
+   "triangles": 1210,
+   "origin": "the same origin as `board`",
+   "note": "right half of the broken board (x > 0), jagged splintered break edge on its left side"
+  },
+  "ice_cream_tub": {
+   "size": [
+    0.21,
+    0.163,
+    0.214
+   ],
+   "min": [
+    -0.105,
+    0.0,
+    -0.105
+   ],
+   "max": [
+    0.105,
+    0.163,
+    0.109
+   ],
+   "triangles": 2942,
+   "origin": "base centre",
+   "note": "lid off, a strawberry swirl heaped on top; the label strawberry faces +Z"
+  },
+  "tub_lid": {
+   "size": [
+    0.218,
+    0.094,
+    0.218
+   ],
+   "min": [
+    -0.109,
+    0.0,
+    -0.109
+   ],
+   "max": [
+    0.109,
+    0.094,
+    0.109
+   ],
+   "triangles": 1534,
+   "origin": "base centre",
+   "note": "the lid (Baxter gets it); lies flat"
+  },
+  "spoon": {
+   "size": [
+    0.048,
+    0.026,
+    0.242
+   ],
+   "min": [
+    -0.024,
+    -0.015,
+    -0.094
+   ],
+   "max": [
+    0.024,
+    0.011,
+    0.149
+   ],
+   "triangles": 872,
+   "origin": "the grip (the middle of the handle)",
+   "note": "held by the handle, bowl forward (+Z), bowl facing up; 0.22 m long"
+  },
+  "camera_tripod": {
+   "size": [
+    0.748,
+    1.21,
+    0.654
+   ],
+   "min": [
+    -0.374,
+    -0.001,
+    -0.228
+   ],
+   "max": [
+    0.374,
+    1.209,
+    0.426
+   ],
+   "triangles": 2838,
+   "origin": "base centre between the three feet",
+   "note": "a chunky friendly camera on a tripod, 1.2 m tall, the lens faces +Z; the red shutter button is the child camera_tripod_button (press it by moving it down 0.01 m, or make it glow)",
+   "parts": {
+    "camera_tripod_button": {
+     "pivot": [
+      0.125,
+      1.171,
+      -0.0
+     ],
+     "note": "the shutter button on the top right; pivot at its base"
+    }
+   }
+  },
+  "photo_frame": {
+   "size": [
+    0.5,
+    0.4,
+    0.049
+   ],
+   "min": [
+    -0.25,
+    0.0,
+    -0.018
+   ],
+   "max": [
+    0.25,
+    0.4,
+    0.031
+   ],
+   "triangles": 456,
+   "origin": "base centre",
+   "note": "an empty wooden frame, 0.5 x 0.4 m, hangs on a wall; the child photo_frame_picture is a flat quad (UV 0..1, plain white \"board\" material) behind the glass line; show a picture on it",
+   "parts": {
+    "photo_frame_picture": {
+     "pivot": [
+      0.0,
+      0.2,
+      -0.0
+     ],
+     "note": "the picture area, 0.402 x 0.302 m, UV 0..1, v up; centre pivot, faces +Z"
+    }
+   }
+  },
+  "photo_print": {
+   "size": [
+    0.16,
+    0.2,
+    0.005
+   ],
+   "min": [
+    -0.08,
+    0.0,
+    -0.002
+   ],
+   "max": [
+    0.08,
+    0.2,
+    0.003
+   ],
+   "triangles": 56,
+   "origin": "base centre",
+   "note": "a little white-bordered print, 0.16 x 0.2 m; the child photo_print_picture is a UV 0..1 quad for the picture (0.14 x 0.14)",
+   "parts": {
+    "photo_print_picture": {
+     "pivot": [
+      0.0,
+      0.115,
+      0.002
+     ],
+     "note": "the picture on the print, 0.14 x 0.14 m, UV 0..1"
+    }
+   }
+  },
+  "keep_duckie": {
+   "size": [
+    0.148,
+    0.142,
+    0.166
+   ],
+   "min": [
+    -0.075,
+    0.0,
+    -0.078
+   ],
+   "max": [
+    0.074,
+    0.142,
+    0.087
+   ],
+   "triangles": 2694,
+   "origin": "base centre",
+   "note": "a rubber duck in a pink shower cap, on a bubble puddle"
+  },
+  "keep_pancake": {
+   "size": [
+    0.126,
+    0.161,
+    0.07
+   ],
+   "min": [
+    -0.063,
+    0.0,
+    -0.035
+   ],
+   "max": [
+    0.064,
+    0.161,
+    0.035
+   ],
+   "triangles": 794,
+   "origin": "base centre",
+   "note": "a tiny pancake with a syrup smile, standing on a wooden stand"
+  },
+  "keep_tooth": {
+   "size": [
+    0.138,
+    0.104,
+    0.206
+   ],
+   "min": [
+    -0.069,
+    0.0,
+    -0.137
+   ],
+   "max": [
+    0.069,
+    0.104,
+    0.069
+   ],
+   "triangles": 1794,
+   "origin": "base centre",
+   "note": "the tooth box with a star on the lid, lid ajar, the tooth peeking out"
+  },
+  "keep_kite": {
+   "size": [
+    0.111,
+    0.245,
+    0.087
+   ],
+   "min": [
+    -0.056,
+    0.0,
+    -0.044
+   ],
+   "max": [
+    0.056,
+    0.245,
+    0.044
+   ],
+   "triangles": 2672,
+   "origin": "base centre",
+   "note": "a mini rainbow kite with a bow tail on a stick in a round base"
+  },
+  "keep_robot": {
+   "size": [
+    0.165,
+    0.171,
+    0.119
+   ],
+   "min": [
+    -0.082,
+    0.0,
+    -0.04
+   ],
+   "max": [
+    0.082,
+    0.171,
+    0.079
+   ],
+   "triangles": 1854,
+   "origin": "base centre",
+   "note": "a tiny ball robot with spiral dizzy eyes"
+  },
+  "keep_squish": {
+   "size": [
+    0.15,
+    0.12,
+    0.157
+   ],
+   "min": [
+    -0.075,
+    -0.001,
+    -0.084
+   ],
+   "max": [
+    0.075,
+    0.12,
+    0.074
+   ],
+   "triangles": 1582,
+   "origin": "base centre",
+   "note": "a mini version of the giant squishy"
+  },
+  "keep_ribbon": {
+   "size": [
+    0.104,
+    0.175,
+    0.07
+   ],
+   "min": [
+    -0.052,
+    -0.011,
+    -0.035
+   ],
+   "max": [
+    0.052,
+    0.164,
+    0.035
+   ],
+   "triangles": 2616,
+   "origin": "base centre",
+   "note": "a gold star ribbon rosette with two tails, on a stand"
+  },
+  "keep_board": {
+   "size": [
+    0.15,
+    0.094,
+    0.05
+   ],
+   "min": [
+    -0.075,
+    0.0,
+    -0.025
+   ],
+   "max": [
+    0.075,
+    0.094,
+    0.025
+   ],
+   "triangles": 1796,
+   "origin": "base centre",
+   "note": "half of the broken board on a stand, splintered edge up, a gold star burst and YES! painted on it"
+  },
+  "keep_spoon": {
+   "size": [
+    0.084,
+    0.196,
+    0.087
+   ],
+   "min": [
+    -0.042,
+    0.0,
+    -0.042
+   ],
+   "max": [
+    0.043,
+    0.196,
+    0.045
+   ],
+   "triangles": 1128,
+   "origin": "base centre",
+   "note": "a golden spoon standing in a little blue cup"
+  },
+  "keep_photo": {
+   "size": [
+    0.15,
+    0.17,
+    0.085
+   ],
+   "min": [
+    -0.075,
+    0.0,
+    -0.074
+   ],
+   "max": [
+    0.075,
+    0.17,
+    0.011
+   ],
+   "triangles": 472,
+   "origin": "base centre",
+   "note": "a tiny framed photo on a strut; the child keep_photo_picture is a UV 0..1 quad for the picture",
+   "parts": {
+    "keep_photo_picture": {
+     "pivot": [
+      0.0,
+      0.092,
+      -0.0
+     ],
+     "note": "the picture, 0.114 x 0.120 m, UV 0..1"
+    }
+   }
+  }
+ }
+}

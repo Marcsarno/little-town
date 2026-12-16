@@ -50,6 +50,7 @@ const VERT = /* glsl */ `
   attribute float spread;
   uniform float time;
   uniform float px;        // point size scale (pixel ratio x viewport height)
+  uniform float gain;      // all of it dimmed while Baxter's way shows (one guide, never two)
   varying float vA;
   varying float vGold;
   varying float vHalo;
@@ -65,7 +66,7 @@ const VERT = /* glsl */ `
     gl_Position = projectionMatrix * mv;
     float tw = 0.5 + 0.5 * sin(time * (3.0 + seed.w * 4.0) + seed.y * 40.0);
     float life = sin(3.14159 * k);
-    vA = look.x * mix(life * (0.35 + 0.65 * tw), 0.45 + 0.25 * sin(time * 2.2 + seed.y * 9.0), halo);
+    vA = gain * look.x * mix(life * (0.35 + 0.65 * tw), 0.45 + 0.25 * sin(time * 2.2 + seed.y * 9.0), halo);
     vGold = gold;
     vHalo = halo;
     float size = mix(0.15 + 0.08 * seed.z, 0.34, halo) * mix(0.7 + 0.5 * tw, 1.0, halo);
@@ -129,7 +130,7 @@ export class Shimmer {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
     this.mat = new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, depthTest: true,
-      blending: THREE.NormalBlending, uniforms: { time: { value: 0 }, px: { value: 800 } },
+      blending: THREE.NormalBlending, uniforms: { time: { value: 0 }, px: { value: 800 }, gain: { value: 1 } },
     });
     this.points = new THREE.Points(g, this.mat);
     this.points.name = 'shimmer';
@@ -168,6 +169,21 @@ export class Shimmer {
     for (const sl of this.slots) if (sl && sl.id.startsWith(prefix) && !ids.has(sl.id)) sl.want = 0;
   }
 
+  private gain = 1;
+  private gainWant = 1;
+  /**
+   * Dim every sparkle to `k` (0..1), eased over a moment: while Baxter's way shows on the floor the ordinary
+   * sparkles go down to about 15% so nothing else invites her somewhere else (docs/INTERACTION.md "One guide").
+   */
+  dim(k: number) {
+    this.gainWant = Math.max(0, Math.min(1, k));
+  }
+
+  /** The dimming now (tests). */
+  get level() {
+    return Math.round(this.gain * 100) / 100;
+  }
+
   /** Is the thing shimmering (or fading in)? */
   on(id: string) {
     const i = this.byId.get(id);
@@ -178,6 +194,9 @@ export class Shimmer {
   update(dt: number, px?: number) {
     this.time += dt;
     this.mat.uniforms.time.value = this.time;
+    this.gain += (this.gainWant - this.gain) * Math.min(1, dt * 4);
+    if (Math.abs(this.gain - this.gainWant) < 0.01) this.gain = this.gainWant;
+    this.mat.uniforms.gain.value = this.gain;
     if (px) this.mat.uniforms.px.value = px;
     const A = this.anchor.array as Float32Array, L = this.look.array as Float32Array, S = this.spread.array as Float32Array;
     for (let i = 0; i < MAX; i++) {

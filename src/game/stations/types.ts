@@ -77,6 +77,11 @@ export interface Step {
   auto?: number;
   /** At most four words beside the hint ring (src/game/hint.ts); default: the gesture's verb. */
   caption?: string;
+  /**
+   * The picture on the big button while this step is on (default: the activity's). The button's word is always the
+   * caption, so the button and the ring never say two different things.
+   */
+  icon?: string;
   /** How far a wipe is (0..1, its own finish at 1), for the big meter; rub and hold steps have one by default. */
   meter?(): number;
   /** The house reacts after the gesture; the next step waits for it. */

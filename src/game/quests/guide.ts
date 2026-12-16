@@ -42,19 +42,34 @@ export interface GuideDeps {
   camera: () => THREE.Camera;
 }
 
-const AHEAD = 2.0;          // m he keeps in front of her along the path
-const ARRIVE = 1.9;         // m from the target: he goes and sits beside it
+const AHEAD = 2.0;          // m he keeps in front of her along the line
+const WAIT_AHEAD = 3.0;     // m: further ahead than this he stops and waits for her
+const ARRIVE = 1.9;         // m from the target: he goes and sits beside it (the prints stop; the beacon stays)
+const END = 0.95;           // m from the target: she is there, the way ends and the big button takes over
 const TROT = 1.7, RUN = 3.2;
-const PRINT_EVERY = 0.5;    // m of his travel between paw prints
-const PRINTS = 22;          // the pooled paw prints (one draw call)
-const PRINT_LIFE = 9;       // s a print lasts
 const LOST_AFTER = 6;       // s of her not getting closer before he stops leading (she went her own way)
 const BRIEF = 3.5;          // s he leads on his own after a reward (a few steps, a look back), then just follows
 const BARK_GAP = 8;         // s between his barks (never nagging)
 
 type Mode = 'off' | 'lead' | 'sit' | 'fetch' | 'door' | 'sniff' | 'rest' | 'held';
 
-// ------------------------------------------------------------------ the paw prints
+// ------------------------------------------------------------------ the paw path
+// The father (Dec 16): "you have Baxter with paw prints, then you have another sparkle thing, and it's like you
+// don't know what line to follow, and then the lines are kind of wigging out and going all over the place." So the
+// way is ONE calm line, worked out from the walkable route (from her feet to the thing, through the doors and round
+// the furniture), NOT dropped behind Baxter as he runs: evenly spaced paw prints that stay put. It is planned again
+// only when she is well off it (OFF_ROUTE) or the thing to go to changes, and then the old line fades out while the
+// new one draws itself from her feet outward. The prints she has walked past fade behind her.
+const STEP_M = 0.55;        // m between prints
+const FIRST_M = 0.7;        // the first print, ahead of her feet
+const ROUTE_MAX = 44;       // prints on one line (about 24 m: any way across the house)
+const PRINTS = ROUTE_MAX * 2;   // the pool: the line on now and the one fading out
+const OFF_ROUTE = 1.5;      // m off the line before it is planned again
+const SIDE = 0.06;          // m left and right of the line (paws, not a dotted rule)
+const FADE_IN = 0.35, FADE_OUT = 0.45;   // s
+const DRAW = 0.035;         // s per metre: a new line draws itself from her feet outward
+const MOVED = 0.6;          // m the target may move before the line is planned again
+
 const PAW_VERT = /* glsl */ `
   attribute float alpha;
   varying float vA;
@@ -97,18 +112,57 @@ function pawTexture() {
   return t;
 }
 
-class PawTrail {
+interface Print { x: number; z: number; yaw: number; s: number; a: number; want: number; delay: number; line: number }
+
+/** A walkable route: its points from her feet to the thing, their arc lengths and the whole length. */
+interface Route { pts: P2[]; at: number[]; len: number; goal: P2; id: number }
+
+/** Point at `s` m along a route, with the heading there. */
+function pointAt(r: Route, s: number): { x: number; z: number; yaw: number } {
+  const k = Math.max(0, Math.min(r.len, s));
+  for (let i = 1; i < r.pts.length; i++) {
+    if (k <= r.at[i] || i === r.pts.length - 1) {
+      const a = r.pts[i - 1], b = r.pts[i];
+      const seg = Math.max(1e-6, r.at[i] - r.at[i - 1]);
+      const t = Math.max(0, Math.min(1, (k - r.at[i - 1]) / seg));
+      return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, yaw: Math.atan2(b.x - a.x, b.z - a.z) };
+    }
+  }
+  const p = r.pts[0];
+  return { x: p.x, z: p.z, yaw: 0 };
+}
+
+/** The closest point of a route to p, searched between arc lengths lo and hi: its arc length and distance. */
+function project(r: Route, p: P2, lo = -Infinity, hi = Infinity) {
+  let best = { s: 0, d: Infinity };
+  for (let i = 1; i < r.pts.length; i++) {
+    if (r.at[i] < lo || r.at[i - 1] > hi) continue;
+    const a = r.pts[i - 1], b = r.pts[i];
+    const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz;
+    const t = l2 > 1e-9 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2)) : 0;
+    const d = Math.hypot(p.x - (a.x + dx * t), p.z - (a.z + dz * t));
+    if (d < best.d) best = { s: r.at[i - 1] + t * Math.sqrt(l2), d };
+  }
+  return best;
+}
+
+class PawPath {
   readonly mesh: THREE.InstancedMesh;
-  private age = new Float32Array(PRINTS).fill(PRINT_LIFE);
-  private where: { x: number; z: number }[] = Array.from({ length: PRINTS }, () => ({ x: 0, z: 0 }));
+  private prints: Print[] = [];
   private alpha: THREE.InstancedBufferAttribute;
-  private next = 0;
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private tex = pawTexture();
+  private up = new THREE.Vector3(0, 1, 0);
+  route: Route | null = null;
+  /** How far along the route she is (m), kept from frame to frame so a line that passes near itself never jumps. */
+  herS = 0;
+  /** Times the line was planned (tests: a calm line is planned once, not every frame). */
+  plans = 0;
+  private lines = 0;
 
-  constructor(scene: THREE.Object3D) {
-    const geo = new THREE.PlaneGeometry(0.3, 0.3).rotateX(-Math.PI / 2);
+  constructor(scene: THREE.Object3D, private world: World) {
+    const geo = new THREE.PlaneGeometry(0.32, 0.32).rotateX(-Math.PI / 2);
     this.alpha = new THREE.InstancedBufferAttribute(new Float32Array(PRINTS), 1).setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('alpha', this.alpha);
     const mat = new THREE.ShaderMaterial({ vertexShader: PAW_VERT, fragmentShader: PAW_FRAG, uniforms: { map: { value: this.tex } }, transparent: true, depthWrite: false, toneMapped: false });
@@ -117,58 +171,102 @@ class PawTrail {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 3;
     this.mesh.userData.noOcclude = true;
-    for (let i = 0; i < PRINTS; i++) this.mesh.setMatrixAt(i, this.m.makeScale(0, 0, 0));
+    this.mesh.count = 0;
     scene.add(this.mesh);
   }
 
-  /** One print at (x, z), pointing along yaw. */
-  drop(x: number, z: number, yaw: number, life = PRINT_LIFE) {
-    const i = this.next;
-    this.next = (this.next + 1) % PRINTS;
-    this.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw + Math.PI);
-    this.m.compose(new THREE.Vector3(x, 0.03, z), this.q, new THREE.Vector3(1, 1, 1));
-    this.mesh.setMatrixAt(i, this.m);
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.age[i] = PRINT_LIFE - life;
-    this.where[i] = { x, z };
+  /** The walkable way from `from` to `to` (through the doors, round the furniture). */
+  private plan(from: P2, to: P2): Route {
+    const w = this.world;
+    const way = w.clearLine(from, to) ? [{ x: to.x, z: to.z }] : w.path(from, to);
+    const pts: P2[] = [{ x: from.x, z: from.z }];
+    for (const q of way.length ? way : [to]) {
+      const l = pts[pts.length - 1];
+      if (Math.hypot(q.x - l.x, q.z - l.z) > 0.05) pts.push({ x: q.x, z: q.z });
+    }
+    if (pts.length < 2) pts.push({ x: to.x, z: to.z });
+    const at = [0];
+    for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+    return { pts, at, len: at[at.length - 1], goal: { x: to.x, z: to.z }, id: ++this.lines };
   }
 
-  /** A trail along a path (points from her toward the target), a print every 0.5 m, left and right. */
-  along(pts: P2[], maxLen = 4.5) {
-    let side = 1, done = 0;
-    for (let k = 1; k < pts.length && done < maxLen; k++) {
-      const a = pts[k - 1], b = pts[k];
-      const len = Math.hypot(b.x - a.x, b.z - a.z);
-      const yaw = Math.atan2(b.x - a.x, b.z - a.z);
-      for (let s = 0.5; s < len && done < maxLen; s += 0.5, done += 0.5) {
-        const t = s / len;
+  /**
+   * Every frame while the way shows: keeps the line, plans it again only when she is well off it or the thing moved.
+   * `stopAt`: m before the end where the prints stop (Baxter and the beacon carry the last bit).
+   */
+  show(her: P2, goal: P2, stopAt = 0.35) {
+    let r = this.route;
+    const moved = r ? Math.hypot(r.goal.x - goal.x, r.goal.z - goal.z) > MOVED : true;
+    if (r && !moved) {
+      // her place along it: near where she was (a line passing near itself never makes her jump along it)
+      const near = project(r, her, this.herS - 2, this.herS + 3);
+      const off = near.d <= OFF_ROUTE ? near : project(r, her);
+      if (off.d > OFF_ROUTE) r = null;   // well off the line: a new one, from where she is
+      else this.herS = off.s;
+    }
+    if (!r || moved) {
+      for (const p of this.prints) p.want = 0;
+      r = this.route = this.plan(her, goal);
+      this.herS = 0;
+      this.plans++;
+      let side = 1;
+      for (let s = FIRST_M, n = 0; s < r.len - 0.15 && n < ROUTE_MAX; s += STEP_M, n++) {
+        const p = pointAt(r, s);
         side = -side;
-        this.drop(a.x + (b.x - a.x) * t + Math.cos(yaw) * 0.08 * side, a.z + (b.z - a.z) * t - Math.sin(yaw) * 0.08 * side, yaw, 4);
+        this.prints.push({ x: p.x + Math.cos(p.yaw) * SIDE * side, z: p.z - Math.sin(p.yaw) * SIDE * side, yaw: p.yaw, s, a: 0, want: 1, delay: s * DRAW, line: r.id });
       }
     }
+    // passed prints fade behind her; the last bit before the thing is left to Baxter and the beacon
+    for (const p of this.prints) {
+      if (p.line !== r.id) continue;
+      p.want = p.s < this.herS + 0.3 || p.s > r.len - stopAt ? 0 : 1;
+    }
   }
 
-  /** Age the prints; the ones she walks over fade fast ("they fade behind her"). */
-  update(dt: number, her: P2) {
+  /** The way is not showing: every print fades out (the route is forgotten). */
+  hide() {
+    for (const p of this.prints) p.want = 0;
+    this.route = null;
+    this.herS = 0;
+  }
+
+  /** A point `m` metres ahead of her along the line (the tutorial's thumb hint), or null. */
+  ahead(m: number) {
+    return this.route ? pointAt(this.route, this.herS + m) : null;
+  }
+
+  update(dt: number) {
     const A = this.alpha.array as Float32Array;
-    for (let i = 0; i < PRINTS; i++) {
-      const w = this.where[i];
-      const near = Math.hypot(w.x - her.x, w.z - her.z) < 0.45;
-      this.age[i] = Math.min(PRINT_LIFE, this.age[i] + dt * (near ? 6 : 1));
-      const k = this.age[i] / PRINT_LIFE;
-      A[i] = k >= 1 ? 0 : Math.min(1, (1 - k) * 1.6) * 0.9;
+    let n = 0;
+    for (const p of this.prints) {
+      if (p.want > p.a) {
+        if (p.delay > 0) { p.delay -= dt; continue; }
+        p.a = Math.min(p.want, p.a + dt / FADE_IN);
+      } else if (p.want < p.a) p.a = Math.max(p.want, p.a - dt / FADE_OUT);
     }
+    this.prints = this.prints.filter((p) => p.a > 0.001 || p.want > 0);
+    if (this.prints.length > PRINTS) this.prints.splice(0, this.prints.length - PRINTS);
+    for (const p of this.prints) {
+      if (p.a <= 0.001) continue;
+      this.q.setFromAxisAngle(this.up, p.yaw + Math.PI);
+      this.m.compose(new THREE.Vector3(p.x, 0.035, p.z), this.q, new THREE.Vector3(1, 1, 1));
+      this.mesh.setMatrixAt(n, this.m);
+      A[n] = p.a * 0.95;
+      n++;
+    }
+    this.mesh.count = n;
+    this.mesh.instanceMatrix.needsUpdate = true;
     this.alpha.needsUpdate = true;
   }
 
+  /** Prints showing now (tests). */
   count() {
-    let n = 0;
-    for (let i = 0; i < PRINTS; i++) if (this.age[i] < PRINT_LIFE) n++;
-    return n;
+    return this.prints.filter((p) => p.a > 0.05 && p.want > 0).length;
   }
 
-  clear() {
-    this.age.fill(PRINT_LIFE);
+  /** Where the showing prints are (tests: an even, calm line). */
+  where() {
+    return this.prints.filter((p) => p.a > 0.05 && p.want > 0).map((p) => ({ x: +p.x.toFixed(2), z: +p.z.toFixed(2), s: +p.s.toFixed(2) }));
   }
 
   dispose() {
@@ -179,9 +277,95 @@ class PawTrail {
   }
 }
 
+// ------------------------------------------------------------------ the beacon
+// One clear mark on the thing the way goes to, seen from across the room: a tall soft column of light and a ring
+// on the floor that bounces gently. It shows only while the way shows (never with any other pointer).
+const BEACON_VERT = /* glsl */ `
+  varying vec2 vUv;
+  void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+`;
+const BEACON_FRAG = /* glsl */ `
+  uniform float fade;
+  uniform float time;
+  varying vec2 vUv;
+  void main() {
+    float up = vUv.y;
+    float a = pow(1.0 - up, 1.6) * (0.55 + 0.12 * sin(time * 3.0 - up * 8.0));
+    // soft at the sides of the column as seen from any way (uv.x goes round it)
+    a *= 0.75 + 0.25 * sin(vUv.x * 6.2832 * 3.0 + time * 1.5);
+    gl_FragColor = vec4(1.0, 0.86, 0.42, a * fade);
+  }
+`;
+
+class Beacon {
+  readonly group = new THREE.Group();
+  private col: THREE.Mesh;
+  private ring: THREE.Mesh;
+  private mat: THREE.ShaderMaterial;
+  private ringMat: THREE.MeshBasicMaterial;
+  private fade = 0;
+  private want = 0;
+  private t = 0;
+
+  constructor(scene: THREE.Object3D) {
+    this.mat = new THREE.ShaderMaterial({ vertexShader: BEACON_VERT, fragmentShader: BEACON_FRAG, uniforms: { fade: { value: 0 }, time: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false });
+    this.col = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.38, 2.6, 24, 1, true).translate(0, 1.3, 0), this.mat);
+    this.ringMat = new THREE.MeshBasicMaterial({ color: 0xffd35c, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.48, 40).rotateX(-Math.PI / 2), this.ringMat);
+    this.ring.position.y = 0.04;
+    for (const m of [this.col, this.ring]) { m.userData.noOcclude = true; m.renderOrder = 4; }
+    this.group.add(this.col, this.ring);
+    this.group.name = 'guide_beacon';
+    this.group.visible = false;
+    scene.add(this.group);
+  }
+
+  set(at: P2 | null) {
+    this.want = at ? 1 : 0;
+    if (at) this.group.position.set(at.x, 0, at.z);
+  }
+
+  get on() {
+    return this.group.visible && this.fade > 0.05;
+  }
+
+  update(dt: number) {
+    this.t += dt;
+    this.fade += (this.want - this.fade) * Math.min(1, dt * 4);
+    if (Math.abs(this.want - this.fade) < 0.01) this.fade = this.want;
+    this.group.visible = this.fade > 0.01;
+    if (!this.group.visible) return;
+    this.mat.uniforms.fade.value = this.fade;
+    this.mat.uniforms.time.value = this.t;
+    const b = Math.abs(Math.sin(this.t * 2.6));
+    this.ring.position.y = 0.04 + b * 0.12;
+    this.ring.scale.setScalar(1 + 0.12 * Math.sin(this.t * 2.6));
+    this.ringMat.opacity = 0.85 * this.fade;
+  }
+
+  dispose() {
+    this.group.removeFromParent();
+    this.col.geometry.dispose();
+    this.ring.geometry.dispose();
+    this.mat.dispose();
+    this.ringMat.dispose();
+  }
+}
+
 // ------------------------------------------------------------------ Baxter the guide
 export class BaxterGuide {
-  readonly prints: PawTrail;
+  readonly prints: PawPath;
+  private beacon: Beacon;
+  /** The way is on the floor now (one line, one beacon): everything else that points dims or hides. */
+  private pathOn = false;
+  /** She reached the thing the way went to (told once per way: the home pulses the big button). */
+  onArrive: ((name: string) => void) | null = null;
+  /**
+   * The home's word on whether the big button now offers the thing the way goes to (a giver's "Talk" shows from
+   * further away than a station's button): then she is there, even before END.
+   */
+  reached: ((name: string) => boolean) | null = null;
+  private arrivedName = '';
   private mode: Mode = 'off';
   private target: GuideTarget | null = null;
   private door: GuideDoor | null = null;
@@ -193,20 +377,16 @@ export class BaxterGuide {
   private pathT = 0;
   private herPath: P2[] = [];
   private herPathT = 0;
-  private travelled = 0;
-  private side = 1;
   private lost = 0;
   private bestDist = Infinity;
   private barkT = 0;
   private hopped = false;
-  private heldTrailT = 0;
   private fetchPts: P2[] = [];
   private t = 0;
   /** Set while sniff() runs. */
   private sniffing = false;
   /** Was Baxter told to follow by us (so we give him back exactly once). */
   private driving = false;
-  private last = new THREE.Vector3();
   /** Leading only when asked: 'show' (she asked), 'brief' (a few steps after a reward), 'no' (he is her dog). */
   private asked: 'no' | 'brief' | 'show' = 'no';
   private askT = 0;
@@ -215,12 +395,30 @@ export class BaxterGuide {
   private extra: GuideTarget | null = null;
 
   constructor(private d: GuideDeps) {
-    this.prints = new PawTrail(d.scene);
+    this.prints = new PawPath(d.scene, d.world);
+    this.beacon = new Beacon(d.scene);
     this.badge = document.createElement('div');
     this.badge.className = 'bx-badge';
     this.badge.hidden = true;
     d.stage.container.insertBefore(this.badge, d.stage.container.querySelector('.hud'));
-    this.last.copy(d.baxter.pos);
+  }
+
+  /**
+   * The way shows on the floor now (she asked, the tutorial, the few seconds after a reward): exactly one line and
+   * one beacon. The home dims the shimmer and hides every other pointer while this is true.
+   */
+  get showing() {
+    return this.pathOn;
+  }
+
+  /** The tutorial's thumb hint: a point `m` metres ahead of her along the way (null when no way shows). */
+  wayAhead(m: number) {
+    return this.pathOn ? this.prints.ahead(m) : null;
+  }
+
+  /** Stop leading now (the tutorial, once she is there): the way fades, he is her dog again. */
+  stop() {
+    this.stopLeading();
   }
 
   setTarget(t: GuideTarget | null) {
@@ -254,6 +452,7 @@ export class BaxterGuide {
     if (this.mode === 'rest') this.mode = 'off';
     this.lost = 0;
     this.bestDist = Infinity;
+    this.arrivedName = '';
     this.bark();
     return true;
   }
@@ -276,6 +475,7 @@ export class BaxterGuide {
     this.asked = 'no';
     this.extra = null;
     this.askName = '';
+    this.arrivedName = '';
   }
 
   /** After a reward card: sniff sniff, the "!" pops over him; then he leads on (setTarget decides where). */
@@ -394,27 +594,43 @@ export class BaxterGuide {
     return false;
   }
 
-  /** Paw prints behind him as he runs (left, right, left...). */
-  private printTrail() {
-    const p = this.d.baxter.pos;
-    const dd = Math.hypot(p.x - this.last.x, p.z - this.last.z);
-    if (dd > 1.5) { this.last.copy(p); return; }   // a jump (placed somewhere): no trail across the house
-    this.travelled += dd;
-    if (this.travelled >= PRINT_EVERY) {
-      this.travelled = 0;
-      this.side = -this.side;
-      const yaw = Math.atan2(p.x - this.last.x, p.z - this.last.z);
-      this.prints.drop(p.x + Math.cos(yaw) * 0.08 * this.side, p.z - Math.sin(yaw) * 0.08 * this.side, yaw);
-    }
-    this.last.copy(p);
-  }
-
   /** Every frame. `busy`: a station, a line, the card or a together-moment is on: he waits where he is. */
   update(dt: number, busy = false) {
     this.t += dt;
     const her = this.d.player.pos;
-    this.prints.update(dt, her);
+    this.lead(dt, busy);
+    // the one way on the floor: shown exactly while he leads (or a quest holds him and she asked), never otherwise
+    const goal = this.wayGoal(busy);
+    if (goal) {
+      this.prints.show({ x: her.x, z: her.z }, goal, Math.hypot(goal.x - her.x, goal.z - her.z) < ARRIVE ? Infinity : 0.35);
+      this.beacon.set(goal);
+    } else {
+      this.prints.hide();
+      this.beacon.set(null);
+    }
+    this.pathOn = !!goal;
+    this.prints.update(dt);
+    this.beacon.update(dt);
     this.placeBadge();
+  }
+
+  /** Where the way goes now, or null: she asked (or just after a reward), nothing else is on, she is not there yet. */
+  private wayGoal(busy: boolean): GuideTarget | null {
+    if (!assist.on || busy || this.sniffing || this.asked === 'no' || this.mode === 'rest') return null;
+    const goal = this.target ?? this.extra ?? (this.door ? { x: this.door.x, z: this.door.z, name: 'door' } : null);
+    if (!goal) return null;
+    const her = this.d.player.pos;
+    const dist = Math.hypot(goal.x - her.x, goal.z - her.z);
+    if (dist < END || this.arrivedName === goal.name || (dist < ARRIVE + 0.6 && this.reached?.(goal.name))) {
+      if (this.arrivedName !== goal.name) { this.arrivedName = goal.name; this.onArrive?.(goal.name); }
+      return null;
+    }
+    return goal;
+  }
+
+  /** Baxter himself: he trots ahead along the way, waits for her, sits by the thing. */
+  private lead(dt: number, busy: boolean) {
+    const her = this.d.player.pos;
     if (!assist.on) { this.mode = 'off'; this.giveDog(); this.showBadge(''); return; }
     if (this.sniffing) return;
     const b = this.d.baxter, a = b.actor;
@@ -432,15 +648,8 @@ export class BaxterGuide {
     }
 
     if (this.held || busy) {
-      // the quest acts with him, or something else is on: the paw prints carry the way
+      // the quest acts with him, or something else is on: the paw prints alone carry the way (when she asked)
       if (this.mode !== 'held') { this.mode = 'held'; this.giveDog(); this.showBadge(''); }
-      if (this.held && !busy && this.target && this.asked !== 'no') {
-        this.heldTrailT -= dt;
-        if (this.heldTrailT <= 0) {
-          this.heldTrailT = 3;
-          this.prints.along(this.wayFor(her, this.target), 4);
-        }
-      }
       return;
     }
 
@@ -463,8 +672,10 @@ export class BaxterGuide {
     // is she getting closer? (else after a while he comes back for her)
     if (herDist < this.bestDist - 0.3) { this.bestDist = herDist; this.lost = 0; }
     else this.lost += dt;
-    // she went her own way: no running back for her (that nagged); he stops leading and comes along
-    if (this.asked === 'show' && this.lost > LOST_AFTER && herDist > ARRIVE + 0.6 && dogHer > 1.2) {
+    // she went her own way (or walked off after getting there): no running back for her (that nagged); he stops
+    // leading and comes along
+    const leftIt = !!this.arrivedName && herDist > ARRIVE + 1.5;
+    if ((this.asked === 'show' && this.lost > LOST_AFTER && herDist > ARRIVE + 0.6 && dogHer > 1.2) || leftIt) {
       this.stopLeading();
       this.mode = 'off'; this.giveDog(); a.rest = 'idle'; this.showBadge('');
       return;
@@ -481,22 +692,21 @@ export class BaxterGuide {
         this.bark();
         void a.playOnce('bark');
       } else if (this.go(pt, this.fetchPts.length === 5 ? RUN : TROT + 0.6, dt)) this.fetchPts.shift();
-      this.printTrail();
       return;
     }
 
     const atDoor = !this.target && !!this.door;
+    const route = this.prints.route;
     if (herDist < ARRIVE || atDoor) {
-      // beside the target (or the door): sit, nose to it
+      // beside the target (or the door): sit, nose to it, on her side of it (where the way comes in)
       this.mode = atDoor ? 'door' : 'sit';
-      const way = this.wayFor(her, goal);
-      const before = way.length >= 2 ? way[way.length - 2] : her;
+      const before = route && route.pts.length >= 2 ? route.pts[route.pts.length - 2] : this.wayFor(her, goal).slice(-2)[0] ?? her;
       const dx = before.x - goal.x, dz = before.z - goal.z, l = Math.hypot(dx, dz) || 1;
       const spot = this.d.world.nearestFree(goal.x + (dx / l) * 0.7 + (-dz / l) * 0.45, goal.z + (dz / l) * 0.7 + (dx / l) * 0.45);
       if (this.go(spot, Math.hypot(spot.x - b.pos.x, spot.z - b.pos.z) > 3 ? RUN : TROT, dt)) {
         a.faceToward(goal.x, goal.z, dt, 6);
         a.rest = 'sit';
-      } else { a.rest = 'idle'; this.printTrail(); }
+      } else a.rest = 'idle';
       if (atDoor) this.showBadge(this.door!.icon);
       else this.showBadge('');
       if (!atDoor && herDist < 1.25 && !this.hopped) { this.hopped = true; void a.playOnce('jump'); this.bark(); }
@@ -506,18 +716,27 @@ export class BaxterGuide {
     this.mode = 'lead';
     a.rest = 'idle';
     this.showBadge('');
-    // ahead of her along her way there
-    const way = this.wayFor(her, goal);
-    const total = this.pathLen(way);
-    const ahead = this.along(way, Math.min(AHEAD, total));
-    const lead = this.d.world.nearestFree(ahead.x, ahead.z);
+    // ahead of her ON the line she sees (the same route as the prints), never more than WAIT_AHEAD in front: there
+    // he stops, looks back and waits for her
+    let lead: P2;
+    if (route) {
+      const p = pointAt(route, Math.min(route.len, this.prints.herS + AHEAD));
+      lead = this.d.world.nearestFree(p.x, p.z);
+    } else {
+      const way = this.wayFor(her, goal);
+      const ahead = this.along(way, Math.min(AHEAD, this.pathLen(way)));
+      lead = this.d.world.nearestFree(ahead.x, ahead.z);
+    }
+    const myS = route ? project(route, { x: b.pos.x, z: b.pos.z }).s : 0;
+    const tooFar = !!route && myS - this.prints.herS > WAIT_AHEAD;
     const far = Math.hypot(lead.x - b.pos.x, lead.z - b.pos.z);
-    if (this.go(lead, far > 3 ? RUN : TROT, dt)) {
+    if (tooFar || this.go(lead, far > 3 ? RUN : TROT, dt)) {
       // stops and looks back at her; the tail wags faster the closer she is to the target
+      if (tooFar) a.locomote(0);
       a.faceToward(her.x, her.z, dt, 6);
       const warm = 1 + 1.6 * Math.max(0, 1 - herDist / 8);
       if (!a.busy) a.play('idle', warm);
-    } else this.printTrail();
+    }
   }
 
   /** The badge over his head: a "!" after a sniff, the place's picture at the door, "Zzz" in his bed. */
@@ -537,12 +756,15 @@ export class BaxterGuide {
       on: assist.on, mode: this.mode, held: this.held, target: this.target ?? this.extra, door: this.door, asked: this.asked,
       dog: { x: +b.x.toFixed(2), z: +b.z.toFixed(2), clip: this.d.baxter.actor.current },
       prints: this.prints.count(), badge: this.badge.hidden ? null : this.badgeText,
+      showing: this.pathOn, beacon: this.beacon.on, plans: this.prints.plans,
+      line: this.pathOn ? this.prints.where() : [], herS: +this.prints.herS.toFixed(2), arrived: this.arrivedName || null,
     };
   }
 
   dispose() {
     this.giveDog();
     this.prints.dispose();
+    this.beacon.dispose();
     this.badge.remove();
   }
 }

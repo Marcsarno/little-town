@@ -2321,9 +2321,9 @@ export class HomeQuests implements QuestScene {
     }
     for (const q of this.puffs.filter((x) => x.age >= x.life)) { q.s.removeFromParent(); q.s.material.dispose(); }
     this.puffs = this.puffs.filter((x) => x.age < x.life);
-    // the arrow bounces over the thing to go to
+    // the arrow bounces over the thing to go to (not while Baxter's way shows: then its beacon is the one mark)
     const g = this.arrow;
-    const show = this.guideOn();
+    const show = this.guideOn() && !this.d.guide?.showing;
     const tgt = show ? this.guide!() : null;
     g.visible = !!tgt;
     if (tgt) {
@@ -2406,7 +2406,8 @@ export class HomeQuests implements QuestScene {
     }
     // the way pointer: off the screen or round a corner, a big arrow shows which way
     // (a Baxter-face pointer is only for when he is NOT in the picture: off screen or more than 6 m away)
-    ui.placePointer(this.guideOn() && !this.baxterInSight() ? this.pointerFor() : null);
+    // (and never while Baxter's way shows on the floor: one guide, never two)
+    ui.placePointer(this.guideOn() && !this.d.guide?.showing && !this.baxterInSight() ? this.pointerFor() : null);
     this.placeZzz(busy);
   }
 

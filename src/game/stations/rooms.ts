@@ -49,40 +49,38 @@ export const bed: Activity = {
     const pull = c.right.clone().negate();   // toward the foot of the bed... and back up to the pillows
     const s0 = messy.scale.clone(), y0 = messy.position.y;
     return [
+      // three steps at most (the father: the first tasks must be short and clear): pull the duvet up (it smooths
+      // itself on the way), fluff both pillows with one tap, teddy back to bed
       {
-        gesture: { kind: 'swipe', dir: c.right.clone() }, target: messy, caption: 'Smooth it out!',
+        gesture: { kind: 'swipe', dir: pull }, target: messy, caption: 'Pull it up!', icon: '🛏️',
         async react() {
           audio.whoosh(0.8);
-          // flatter, but it stays on top of the mattress (it does not sink into it)
-          await c.tween(0.4, (k) => {
+          await c.tween(0.25, (k) => {
             messy.scale.set(s0.x * (1 + 0.15 * k), s0.y * (1 - 0.4 * k), s0.z * (1 + 0.1 * k));
             messy.position.y = y0 + 0.04 * k;
           });
-        },
-      },
-      {
-        gesture: { kind: 'swipe', dir: pull }, target: messy, caption: 'Pull it up!',
-        async react() {
           audio.whoosh(1.1);
           messy.visible = false;
           messy.scale.copy(s0);
           messy.position.y = y0;
           const n0 = neat.position.clone();
           neat.visible = true;
-          await c.tween(0.45, (k) => neat.position.copy(n0).addScaledVector(c.right, (1 - k) * 0.25));
-          c.fx.burst(at(worldPos(neat), worldPos(neat).y + 0.1), 0xffffff, 10);
+          await c.tween(0.4, (k) => neat.position.copy(n0).addScaledVector(c.right, (1 - k) * 0.25));
+          c.fx.burst(at(worldPos(neat), worldPos(neat).y + 0.1), 0xffffff, 14);
         },
       },
-      ...[0, 1].map((k): Step => ({
-        gesture: { kind: 'tap' }, target: c.part(`pillow_${k}`), caption: 'Fluff the pillow!',
-        async react() {
-          audio.pop(0.9 + k * 0.2);
-          void boing(c, c.part(`pillow_${k}`), 0.45);
-          await straightenAnim(c, k);
-        },
-      })),
       {
-        gesture: { kind: 'tap' }, target: c.part('teddy'), caption: 'Teddy to bed!',
+        gesture: { kind: 'tap' }, target: c.part('pillow_0'), targets: () => [c.part('pillow_0'), c.part('pillow_1')], caption: 'Fluff the pillows!', icon: '☁️',
+        async react() {
+          audio.pop(0.9);
+          void boing(c, c.part('pillow_0'), 0.45);
+          void c.wait(0.12).then(() => { audio.pop(1.1); void boing(c, c.part('pillow_1'), 0.45); });
+          for (const k of [0, 1]) c.fx.burst(at(worldPos(c.part(`pillow_${k}`)), worldPos(c.part(`pillow_${k}`)).y + 0.12), 0xffffff, 8);
+          await Promise.all([straightenAnim(c, 0), c.wait(0.12).then(() => straightenAnim(c, 1))]);
+        },
+      },
+      {
+        gesture: { kind: 'tap' }, target: c.part('teddy'), caption: 'Teddy to bed!', icon: '🧸',
         async react() {
           audio.squeak(0.8);
           const t = c.part('teddy');
@@ -495,7 +493,7 @@ export const teeth: Activity = {
     let r0 = new THREE.Euler();
     return [
       {
-        gesture: { kind: 'tap' }, target: brush, caption: 'Grab the brush!',
+        gesture: { kind: 'tap' }, target: brush, caption: 'Grab the brush!', icon: '🪥',
         begin: () => void stepUp(c),
         async react() {
           audio.pop(1.3);
@@ -514,7 +512,7 @@ export const teeth: Activity = {
       {
         // scrub on the foam at her mouth (it grows as she rubs): the brush is in her fist, which the camera
         // cannot see past from any side
-        gesture: { kind: 'rub', amount: 520 }, target: foam, caption: 'Brush brush!',
+        gesture: { kind: 'rub', amount: 520 }, target: foam, caption: 'Brush brush!', icon: '🫧',
         begin() {
           c.player.actor.play(clip);
           c.scene.attach(foam);
@@ -550,7 +548,7 @@ export const teeth: Activity = {
         },
       },
       {
-        gesture: { kind: 'tap' }, target: cup, caption: 'Rinse!',
+        gesture: { kind: 'tap' }, target: cup, caption: 'Rinse!', icon: '🥤',
         async react() {
           tap.visible = true;
           audio.splash(0.15, 0.8);
@@ -627,7 +625,7 @@ export const bath: Activity = {
     return [
       {
         // one tap fills the tub with bubbles (it was two taps on the same water doing the same thing)
-        gesture: { kind: 'tap' }, target: water, caption: 'Bubbles!',
+        gesture: { kind: 'tap' }, target: water, caption: 'Bubbles!', icon: '🫧',
         begin() {
           dogReady = dogIn(c);
         },
@@ -640,7 +638,7 @@ export const bath: Activity = {
         },
       },
       {
-        gesture: { kind: 'rub', amount: 560 }, target: dog.object, caption: 'Scrub Baxter!',
+        gesture: { kind: 'rub', amount: 560 }, target: dog.object, caption: 'Scrub Baxter!', icon: '🧽',
         progress(k) {
           if (Math.random() < 0.3) {
             audio.scrub();
@@ -656,7 +654,7 @@ export const bath: Activity = {
         },
       },
       {
-        gesture: { kind: 'tap' }, target: shower, caption: 'Rinse him!',
+        gesture: { kind: 'tap' }, target: shower, caption: 'Rinse him!', icon: '🚿',
         async react() {
           const head = worldPos(shower).add(new THREE.Vector3(0, 0.5, 0));
           const tilted = tilt(c, shower, -0.5, 1.4, 'z');

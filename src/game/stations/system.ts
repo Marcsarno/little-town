@@ -192,7 +192,31 @@ interface Run {
   touchAt: { x: number; y: number } | null;
   tally: { icon: string; of: number; done(): number } | null;
   tallyShown: number;
+  /** The picture the big button shows for a step that names none (a quest's own, else the activity's). */
+  icon: string;
 }
+
+/** The big button's finger (docs/INTERACTION.md "The big button does the step"): a pointer id no real finger has. */
+const GHOST = -77;
+
+/** What the big button is doing to the current step: its finger on the thing, moving as a hand would. */
+interface Ghost {
+  step: Step;
+  mode: 'tap' | 'rub' | 'wipe' | 'hold' | 'swipe';
+  t: number;
+  /** Still held on the button (a tap of a held step still makes a short stroke: `min` s). */
+  held: boolean;
+  min: number;
+  x: number;
+  y: number;
+  /** Where a wipe's hand is heading (follows the dirtiest spot slowly). */
+  cx: number;
+  cy: number;
+  dir: { x: number; y: number };
+}
+
+/** The big button's look for a task step. kind 'step': press to do it; 'hold': hold it down; 'wait': a reaction plays. */
+export interface StepLook { icon: string; label: string; kind: 'step' | 'hold' | 'wait' }
 
 /** The hint's verb for a gesture when a step names none (at most four words, never the only instruction). */
 const CAPTION: Record<string, string> = { tap: 'Tap!', hold: 'Hold it!', rub: 'Rub rub!', swipe: 'Swipe!' };
@@ -346,6 +370,8 @@ export class StationSystem {
     f.refresh();
     this.fadeGirl(dt, f.camera.position, f.shotLook);
     const step = r.steps[r.index];
+    this.driveGhost(dt);
+    this.d.hud.setFill(r.phase === 'steps' && step && this.holdKind(step) ? (step.meter ? step.meter() : r.k) : null);
     if (r.phase === 'steps' && step) {
       if (step.gesture.kind === 'hold' && r.holding !== null) {
         r.held += dt;
@@ -514,8 +540,10 @@ export class StationSystem {
       st, ctx, live, steps: [], index: 0, phase: 'walk', every: [], resolveStep: null, resolveFree: null, lastInput: 0, t: 0,
       ptr: null, holding: null, held: 0, wantLook: new THREE.Vector3(), shotDir, shotDist: 2,
       points: [], girl: [], frameObjs: [], rest: new THREE.Vector3(), fitKey: '', cleanups: [], fov,
-      doneSteps: 0, k: 0, touchAt: null, tally: null, tallyShown: 0,
+      doneSteps: 0, k: 0, touchAt: null, tally: null, tallyShown: 0, icon: opts.icon ?? act.icon,
     };
+    this.endGhost();
+    this.lastLook = null;
     this.run = r;
     this.hint.end();
     if (opts.variant) act.variant?.(ctx, opts.variant);
@@ -601,6 +629,153 @@ export class StationSystem {
     return true;
   }
 
+  // ------------------------------------------------------------------ the big button does the step
+  private ghost: Ghost | null = null;
+  private lastLook: StepLook | null = null;
+
+  /** A step the big button does by being held down (rub, hold, wipe); every other step is one press. */
+  private holdKind(step: Step) {
+    const g = step.gesture.kind;
+    return step.auto === undefined && (g === 'rub' || g === 'hold');
+  }
+
+  /**
+   * The big button's picture and word for the step she is on (docs/INTERACTION.md): always the hint's own caption,
+   * so the button and the ring never disagree. A reaction between steps rests the button (kind 'wait'); nothing to
+   * press while she walks to the spot, in the celebration or in free play (null).
+   */
+  stepAction(): StepLook | null {
+    const r = this.run;
+    if (!r) return null;
+    const step = r.steps[r.index];
+    if (r.phase === 'react' || (r.phase === 'steps' && step?.auto !== undefined)) return this.lastLook ? { ...this.lastLook, kind: 'wait' } : null;
+    if (r.phase !== 'steps' || !step) return null;
+    const g = step.gesture.kind;
+    const look: StepLook = { icon: step.icon ?? r.icon, label: step.caption ?? CAPTION[g], kind: this.holdKind(step) ? 'hold' : 'step' };
+    this.lastLook = look;
+    return look;
+  }
+
+  /** The big button was pressed on a one-press step: the hand does it on the thing (a tap, a swipe, a short stroke). */
+  pressStep() {
+    const r = this.run;
+    if (!r || r.phase !== 'steps') return false;
+    const step = r.steps[r.index];
+    if (!step || step.auto !== undefined || (this.ghost && this.ghost.step === step)) return false;
+    if (this.holdKind(step)) {
+      // a quick tap on a step meant to be held still scrubs a little
+      this.holdStep(true);
+      if (this.ghost) { this.ghost.held = false; this.ghost.min = 0.6; }
+      return true;
+    }
+    const aim = this.aimOf(step);
+    const dir = this.swipeDir(step) ?? new THREE.Vector2(0, -1);
+    this.ghost = { step, mode: step.gesture.kind === 'swipe' ? 'swipe' : 'tap', t: 0, held: false, min: 0, x: aim.x, y: aim.y, cx: aim.x, cy: aim.y, dir: { x: dir.x, y: dir.y } };
+    r.lastInput = r.t;
+    this.hint.finger({ x: aim.x + 14, y: aim.y + 26 });
+    if (this.ghost.mode === 'swipe') this.capture.down(GHOST, aim.x, aim.y);
+    return true;
+  }
+
+  /** The big button is held down (true) or let go (false) on a step to hold: the hand rubs, holds or wipes meanwhile. */
+  holdStep(on: boolean) {
+    const r = this.run;
+    const gh = this.ghost;
+    if (!on) { if (gh) gh.held = false; return; }
+    if (!r || r.phase !== 'steps') return;
+    const step = r.steps[r.index];
+    if (!step || !this.holdKind(step)) return;
+    if (gh && gh.step === step) { gh.held = true; return; }
+    this.endGhost();
+    const aim = this.aimOf(step);
+    const mode = step.gesture.kind === 'hold' ? 'hold' : step.touch ? 'wipe' : 'rub';
+    this.ghost = { step, mode, t: 0, held: true, min: 0, x: aim.x, y: aim.y, cx: aim.x, cy: aim.y, dir: { x: 0, y: -1 } };
+    r.lastInput = r.t;
+    r.touchAt = { ...aim };
+    if (mode === 'hold') {
+      if (step.target === null || this.hit(step.target, aim.x, aim.y) !== null) { r.holding = GHOST; this.hint.touched(); }
+    } else this.capture.down(GHOST, aim.x, aim.y);
+    this.hint.finger(aim);
+  }
+
+  /** The button's finger, every frame: it does the motion on the thing while the button is held. */
+  private driveGhost(dt: number) {
+    const gh = this.ghost, r = this.run;
+    if (!gh) return;
+    const step = r?.steps[r.index];
+    if (!r || r.phase !== 'steps' || step !== gh.step) { this.endGhost(); return; }
+    gh.t += dt;
+    r.lastInput = r.t;
+    const aim = this.aimOf(step);
+    switch (gh.mode) {
+      case 'tap': {
+        // the hand comes down on the thing, then it is done, exactly as her own tap would be
+        const k = Math.min(1, gh.t / 0.22);
+        gh.x = aim.x + (1 - k) * 14; gh.y = aim.y + (1 - k) * 26;
+        this.hint.finger({ x: gh.x, y: gh.y });
+        if (k < 1) return;
+        r.touchAt = { ...aim };
+        this.ghost = null;
+        this.hint.finger(null);
+        if (step.touch) { this.capture.down(GHOST, aim.x, aim.y); this.capture.up(GHOST, aim.x, aim.y); }
+        else this.complete();
+        return;
+      }
+      case 'swipe': {
+        const k = Math.min(1, gh.t / 0.3);
+        gh.x = aim.x + gh.dir.x * 130 * k; gh.y = aim.y + gh.dir.y * 130 * k;
+        this.hint.finger({ x: gh.x, y: gh.y });
+        this.capture.move(GHOST, gh.x, gh.y);
+        if (k >= 1 && this.ghost === gh) this.endGhost();
+        return;
+      }
+      case 'hold':
+        gh.x = aim.x; gh.y = aim.y;
+        if (r.holding === null && (step.target === null || this.hit(step.target, aim.x, aim.y) !== null)) r.holding = GHOST;
+        break;
+      case 'rub': {
+        // back and forth across the thing (the brush on her teeth, the sponge on Baxter)
+        const b = step.target ? this.screenBox(step.target) : null;
+        const R = Math.max(30, Math.min(46, (b ? b.w : 90) * 0.32));
+        gh.x = aim.x + Math.sin(gh.t * Math.PI * 2 * 2.4) * R;
+        gh.y = aim.y + Math.sin(gh.t * Math.PI * 2 * 4.8) * R * 0.25;
+        this.capture.move(GHOST, gh.x, gh.y);
+        break;
+      }
+      case 'wipe': {
+        // the hand drifts to the dirtiest spot and scrubs round it
+        const e = Math.min(1, dt * 2.5);
+        gh.cx += (aim.x - gh.cx) * e; gh.cy += (aim.y - gh.cy) * e;
+        gh.x = gh.cx + Math.sin(gh.t * Math.PI * 2 * 1.8) * 38;
+        gh.y = gh.cy + Math.cos(gh.t * Math.PI * 2 * 1.8) * 14;
+        this.capture.move(GHOST, gh.x, gh.y);
+        break;
+      }
+    }
+    if (this.ghost !== gh) return;   // the step finished on this move
+    this.hint.finger({ x: gh.x, y: gh.y });
+    if (!gh.held && gh.t >= gh.min) this.endGhost();
+  }
+
+  /** The button's finger lifts (let go, the step is done, or the task ended). */
+  private endGhost() {
+    const gh = this.ghost;
+    if (!gh) return;
+    this.ghost = null;
+    const r = this.run;
+    if (r) {
+      if (r.holding === GHOST) this.capture.up(GHOST, gh.x, gh.y);
+      if (r.ptr?.id === GHOST) this.capture.up(GHOST, gh.x, gh.y);
+    }
+    this.hint.finger(null);
+  }
+
+  /** For the tests: what the button's finger is doing. */
+  ghostState() {
+    const g = this.ghost;
+    return g ? { mode: g.mode, held: g.held, t: +g.t.toFixed(2), x: Math.round(g.x), y: Math.round(g.y) } : null;
+  }
+
   /** Complete the current step (the right gesture was made, or the test hook). */
   complete() {
     const r = this.run;
@@ -641,6 +816,9 @@ export class StationSystem {
     r.live.on = false;
     r.every = [];
     for (const fn of r.cleanups.splice(0)) fn();
+    this.endGhost();
+    this.lastLook = null;
+    d.hud.setFill(null);
     d.input.capture = null;
     this.hint.end();
     d.hud.showBack(false);

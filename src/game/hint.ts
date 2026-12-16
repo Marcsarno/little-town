@@ -35,8 +35,9 @@ export interface HintTally { icon: string; of: number; done: number }
 
 /** Seconds without progress before the ghost hand shows the gesture again. */
 export const IDLE = 3;
-/** The hand waits this long at the start of a step (the camera settles, the thing pops up). */
-const LEAD = 0.35;
+/** The hand waits this long at the start of a step: none (the father: "there's nothing telling you to do it"; the
+ * ring, the caption and the hand are there from the first frame of every step). */
+const LEAD = 0;
 
 const RING_MIN = 64, RING_MAX = 150;
 
@@ -60,6 +61,8 @@ export class Hint {
   private meter: number | null = null;
   private wobbleT = 0;
   private capW = 0;
+  /** The big button is doing the step (src/game/stations/system.ts): the hand sits on this point (column px). */
+  private fingerAt: { x: number; y: number } | null = null;
   /** For the tests: how often each answer was given. */
   readonly counts = { good: 0, wrong: 0, demos: 0 };
 
@@ -99,6 +102,7 @@ export class Hint {
 
   /** Nothing to touch now (a reaction plays, the task ended). The tally and meter stay until `end()`. */
   clear() {
+    this.fingerAt = null;
     this.spec = null;
     this.ring.hidden = true;
     this.cap.hidden = true;
@@ -116,7 +120,22 @@ export class Hint {
   touched() {
     this.fresh = false;
     this.idle = 0;
-    this.stopHand();
+    if (!this.fingerAt) this.stopHand();
+  }
+
+  /**
+   * The big button does the step: the ghost hand rides the button's own finger on the thing (the brush scrubbing,
+   * the sponge on Baxter), so what she sees is what the button does. null: back to the ordinary hint.
+   */
+  finger(at: { x: number; y: number } | null) {
+    const was = !!this.fingerAt;
+    this.fingerAt = at ? { ...at } : null;
+    if (!at && was) {
+      this.handIcon.style.transform = '';
+      this.handIcon.style.opacity = '';
+      this.stopHand();
+    }
+    this.place();
   }
 
   /** A right touch landed: sparkles pop at (x, y) (default: the ring) with an optional rising word or number. */
@@ -222,6 +241,22 @@ export class Hint {
       this.cap.style.top = (above ? cy - d / 2 - 12 : cy + d / 2 + 12) + 'px';
       this.cap.dataset.side = above ? 'above' : 'below';
     }
+    const f = this.fingerAt;
+    if (f) {
+      // the button's finger: the hand pressed on it, moving with it (no demo loop)
+      if (this.animKey !== 'finger') {
+        this.anim?.cancel();
+        this.anim = null;
+        this.animKey = 'finger';
+        this.handIcon.style.transform = 'translate(0px, 0px) scale(0.86)';
+        this.handIcon.style.opacity = '1';
+      }
+      this.hand.hidden = false;
+      this.hand.dataset.kind = 'finger';
+      this.hand.style.left = f.x + 'px';
+      this.hand.style.top = f.y + 'px';
+      return;
+    }
     const show = (this.fresh && this.t >= LEAD) || this.idle >= IDLE;
     if (!show) { this.stopHand(); return; }
     this.hand.hidden = false;
@@ -245,6 +280,7 @@ export class Hint {
   }
 
   private stopHand() {
+    if (this.fingerAt) return;
     if (this.hand.hidden) return;
     this.hand.hidden = true;
     this.anim?.cancel();
@@ -265,6 +301,7 @@ export class Hint {
       caption: this.spec?.caption ?? null,
       ring: this.ring.hidden ? null : { x: parseFloat(this.ring.style.left), y: parseFloat(this.ring.style.top), d: parseFloat(this.ring.style.getPropertyValue('--d')) },
       hand: this.hand.hidden ? null : { x: parseFloat(this.hand.style.left), y: parseFloat(this.hand.style.top), kind: this.hand.dataset.kind },
+      finger: this.fingerAt ? { ...this.fingerAt } : null,
       tally: this.tally ? { ...this.tally, box: box(this.tallyEl) } : null,
       meter: this.meter,
       meterBox: box(this.meterEl),

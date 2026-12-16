@@ -1,7 +1,11 @@
 """Builds Baxter (Jack Russell Terrier) for Little Town: mesh, rig, clips, export, review.
 
     blender42 -b --factory-startup -P blender/baxter/build.py -- [--no-preview] [--fast]
-              [--only-turnaround]
+              [--only-turnaround] [--out DIR] [--sheets clip,clip,... --sheets-out DIR --sheets-px 240]
+
+--out DIR writes baxter.glb and baxter.json there instead of public/models (to try clips without touching
+the game's files). --sheets draws a contact sheet per named clip (8 frames from three quarters in front and
+8 from the game's high camera in front of him) into --sheets-out as baxter_<clip>.png.
 
 Writes public/models/baxter.glb + baxter.json and art/review/baxter/*.png.
 """
@@ -32,6 +36,12 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 FAST = "--fast" in argv
 NO_PREVIEW = "--no-preview" in argv
 ONLY_TURN = "--only-turnaround" in argv
+_opt = lambda k, d=None: argv[argv.index(k) + 1] if k in argv else d  # noqa: E731
+if _opt("--out"):
+    OUT_GLB = os.path.join(_opt("--out"), "baxter.glb")
+    OUT_JSON = os.path.join(_opt("--out"), "baxter.json")
+SHEETS = [c for c in (_opt("--sheets") or "").split(",") if c]
+SHEETS_OUT = _opt("--sheets-out", SCRATCH)
 
 
 def log(*a):
@@ -111,8 +121,12 @@ def check_clips(arm, body):
         paws = {k: [] for k in ("front_paw_L", "front_paw_R", "hind_paw_L", "hind_paw_R")}
         for f in range(0, frames + 1):
             pose_frame(arm, name, f)
-            if f % 2 == 0 or speed:
+            if f % 2 == 0 or speed or name in SHEETS:
                 lows.append(evaluated_verts(body)[:, 2].min())
+                if name in SHEETS and lows[-1] < -0.004:
+                    v = evaluated_verts(body)
+                    i = int(v[:, 2].argmin())
+                    log("  low %s f%d z=%.4f at (%.3f, %.3f)" % (name, f, v[i, 2], v[i, 0], v[i, 1]))
             for b in paws:
                 paws[b].append(Vector(arm.pose.bones[b].head))
         measured = None
@@ -163,6 +177,41 @@ def clip_sheet(arm, body, out, cols=6):
     preview.label(cam, "")
     preview.stitch(paths, cols, out)
     log("wrote", out)
+
+
+def quest_sheets(arm, body, names, out_dir, n=8):
+    """A contact sheet per clip: n frames from three quarters in front (low) over n from the game's high
+    camera straight in front of him; an event's moment replaces the nearest frame and is named."""
+    os.makedirs(out_dir, exist_ok=True)
+    px = int(_opt("--sheets-px", 240))
+    cam = bpy.data.objects.get("cam") or preview.setup((px, px), 10)
+    sc = bpy.context.scene
+    sc.render.resolution_x = sc.render.resolution_y = px
+    sc.cycles.samples = 10
+    for name in names:
+        frames, fn, loop, speed = clips.CLIPS[name]
+        picks = [min(frames, round(i * frames / (n if loop else n - 1))) for i in range(n)]
+        marks = {}
+        for ev, t in clips.EVENTS.get(name, {}).items():
+            f = round(t * clips.FPS)
+            j = min(range(n), key=lambda i: abs(picks[i] - f))
+            picks[j] = f
+            marks[j] = ev
+        high = max(clips.pose_at(name, f).get("root", (0, 0, 0))[2] for f in range(frames + 1))
+        tz = 0.19 + 0.5 * max(0.0, high)
+        dist = 1.6 + 1.6 * max(0.0, high)
+        paths = []
+        for view, yaw, elev in (("3/4", 42, 14), ("game", 0, 52)):
+            for j, f in enumerate(picks):
+                pose_frame(arm, name, f)
+                preview.orbit(cam, yaw, elev, dist, (0, -0.02, tz))
+                preview.label(cam, "%s %.2fs%s" % (view, f / clips.FPS, " " + marks[j] if j in marks else ""), 0.06)
+                paths.append(preview.render(os.path.join(SCRATCH, "q_%s_%03d.png" % (name, len(paths)))))
+        preview.label(cam, "")
+        out = os.path.join(out_dir, "baxter_%s.png" % name)
+        preview.stitch(paths, n, out)
+        log("wrote", out)
+    rest(arm)
 
 
 def scale_check(arm, body, out):
@@ -273,6 +322,8 @@ if __name__ == "__main__":
         turnaround(arm, body, os.path.join(REVIEW, "turnaround.png"))
         clip_sheet(arm, body, os.path.join(REVIEW, "clips.png"))
         scale_check(arm, body, os.path.join(REVIEW, "scale.png"))
+    if SHEETS:
+        quest_sheets(arm, body, SHEETS, SHEETS_OUT)
     table = clips.bake(arm)
     for k, v in checks.items():
         if v["speed_measured"]:

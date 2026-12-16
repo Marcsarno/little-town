@@ -89,6 +89,8 @@ def hold_info(g, c):
     Rw, pw = solve.fk(g, out, root)
     hand = "hand." + s
     sock = pw[hand] + Rw[hand] @ ((J[hand] - J["forearm." + s]).normalized() * moves.SOCKET)
+    if h.get("dir") is not None:
+        return hold_dir(g, h, Rw, pw, sock)
     to = h["to"]
     m = pw["head"] + Rw["head"] @ Vector((-to[0], -to[1], to[2]))
     a = (m - sock).normalized()
@@ -98,6 +100,63 @@ def hold_info(g, c):
     Ri = Rw[hand].inverted()
     return {"socket": "socket_hand_" + s, "axis": gl(Ri @ a), "face": gl(Ri @ f), "reach": h["reach"],
             "to_head": [round(-to[0], 4), round(to[2], 4), round(to[1], 4)], "measured": round((m - sock).length, 4)}
+
+
+def hold_dir(g, h, Rw, pw, sock):
+    """A prop held in a hand socket and pointed a given way at the clip's time `at` (a pan held level, a broom
+    straight up, a board between two hands): `dir` is where its long axis points, as a direction in her floor
+    frame (her right, forward, up), or "mouth" (from the socket to her mouth) or "other" (to the other hand's
+    socket); `face` the way its working side looks. Both are written in the socket's own axes, so the prop keeps
+    them as the hand moves. `reach`: metres along the axis from the socket to the prop's working end or middle
+    ("other" without a reach: half the way to the other hand). `other`: the other hand is on the prop too, `span`
+    metres along the axis."""
+    s = h["side"]
+    J = g.J
+    hand = "hand." + s
+    V = lambda p: Vector((-p[0], -p[1], p[2]))
+    d = h["dir"]
+    o = h.get("other")
+    so = None
+    if o:
+        ho = "hand." + o
+        so = pw[ho] + Rw[ho] @ ((J[ho] - J["forearm." + o]).normalized() * moves.SOCKET)
+    if d == "mouth":
+        a = pw["head"] + Rw["head"] @ V(moves.MOUTH) - sock
+    elif d == "other":
+        a = so - sock
+    else:
+        a = V(d)
+    measured = a.length
+    a = a.normalized()
+    f = V(h.get("face", (0, 0, 1)))
+    f = (f - a * f.dot(a)).normalized()
+    gl = lambda v: [round(v.x, 4), round(v.z, 4), round(-v.y, 4)]
+    Ri = Rw[hand].inverted()
+    reach = h.get("reach")
+    if reach is None:
+        reach = round(measured / 2, 4)
+    e = {"socket": "socket_hand_" + s, "axis": gl(Ri @ a), "face": gl(Ri @ f), "reach": reach, "at": h.get("at", 0.0)}
+    if d in ("mouth", "other"):
+        e["measured"] = round(measured, 4)
+    if o:
+        e["other"] = "socket_hand_" + o
+        e["span"] = round((so - sock).dot(a), 4)
+    return e
+
+
+def hands_info(g, c):
+    """`hands` given as {"side": "R" | "L" | "RL", "at": seconds}: the place of that hand's socket (or the middle
+    between the two) at that time, measured on the reference child: her right, forward, up from the origin."""
+    h = c["hands"]
+    J = g.J
+    out, root, _h, _b = clips.solve(g, c["fn"](g, h.get("at", 0.0)))
+    Rw, pw = solve.fk(g, out, root)
+    m = Vector((0, 0, 0))
+    for s in h["side"]:
+        hand = "hand." + s
+        m += pw[hand] + Rw[hand] @ ((J[hand] - J["forearm." + s]).normalized() * moves.SOCKET)
+    m /= len(h["side"])
+    return [round(-m.x, 3), round(-m.y, 3), round(m.z, 3)]
 
 
 def main():
@@ -141,6 +200,8 @@ def main():
             entry.update(strike_info(g, c))
         if c.get("hold"):
             entry["hold"] = hold_info(g, c)
+        if isinstance(c.get("hands"), dict):
+            entry["hands"] = hands_info(g, c)
         sp = c.get("speed")
         if sp == "walk":
             sp = round(clips.gait_speed(g, clips.WALK), 3)

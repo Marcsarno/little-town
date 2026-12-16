@@ -87,15 +87,16 @@ words are in `src/game/quests/text.ts` `TUTORIAL`):
 
 | step | Baxter says | what she does | goes on when |
 |---|---|---|---|
-| follow | "Woof! Hi, Ari! Follow me!" | a hand shows the thumb sliding; he trots ahead to the nearest sparkling chore | she has followed him there |
-| sparkle | "Sparkles mean: something to do!" | he sits by the sparkle | a tap, or 4.5 s |
-| pet | "Pet me! Tap the big button!" | the action button says "🐶 Pet Baxter" (tier -1) | she presses it: a hop, a woof, hearts, "Woof! I love you!" |
+| follow | "Woof! Hi, Ari! Follow me!" | one line of paw prints from her feet to the nearest sparkling chore (a beacon on it, every other sparkle dimmed); he trots ahead on it; a hand shows the thumb sliding the way the line goes | she is there (within 1 m: the line ends, the big button offers the chore and pops once with a hand) |
+| sparkle | "Sparkles mean: something to do!" | he sits by the sparkle; the button offers only that chore | a tap, or 4.5 s |
+| pet | "Pet me! Tap the big button!" | the action button says "🐶 Pet Baxter" (tier -1, always offered: nothing else can take the button) | she presses it: a hop, a woof, hearts, "Woof! I love you!" |
 | lead | "Lost? Tap me for help!" | done; from here a tap on him opens his help card (section 8) | done |
 
 - A **Skip** button is in the top band on the right (where the jobs pill is; the pill hides while the
   tutorial runs) the whole time.
 - Shown once: finished or skipped, `save.tutorialDone` is set (key `little-town-save-v1`).
-- No fail states, no timers she can lose to. While it runs the quests wait (`Tutorial.blocking`).
+- No fail states, no timers she can lose to. While it runs the quests wait (`Tutorial.blocking`), Gumdrop's hint
+  trail waits, and the big button offers only what Baxter is talking about (`HomeScene.candidates`).
 - Its bubble sits centred at the top of the play rect, under the top band, never over her.
 
 ## 4. Baxter the guide (`src/game/quests/guide.ts`)
@@ -114,10 +115,14 @@ g.rest({ x, z, yaw } | null);         // nothing left today: he trots to his bed
 g.update(dt, busy); g.describe(); g.dispose();
 ```
 
-- **Leading.** He trots about 2 m ahead of her along the walkable path, stops, looks back and wags (faster as
-  she gets closer). Near the target (1.9 m) he sits beside it.
-- **Paw prints.** A short trail of soft prints: one InstancedMesh of 22 pooled prints, one draw call. They
-  fade after 9 s, and faster where she walks.
+- **Leading.** He trots about 2 m ahead of her ON the line of prints she sees (never more than 3 m: then he
+  stops, looks back and waits), wagging faster as she gets closer. Near the target (1.9 m) he sits beside it.
+- **The way: one line** (Dec 16, section 9). `PawPath`: evenly spaced prints (0.55 m) from her feet to the
+  thing along the walkable route, planned from the route (not dropped behind him). Planned again only when she
+  is 1.5 m off it or the thing moves; the old line fades while the new one draws itself from her feet. Prints
+  she passed fade behind her; the last 1.9 m is left to Baxter sitting there and the `Beacon` (a tall soft
+  column of light and a bouncing ring). One InstancedMesh (88 pooled prints), one draw call. `g.showing` says
+  the way is on the floor; `g.onArrive` fires once when she gets there (within 0.95 m).
 - **Lost.** (Dec 16) If she goes her own way for 6 s he stops leading and comes along as her dog (he used to run
   back and circle her with a "Woof!": that nagged).
 - **Held.** When a quest acts with him (guilty by Babcia, the belt chase, hiding, a walk), he does not lead:
@@ -184,12 +189,15 @@ One DOM layer over the play rect, owned by the station runner (`StationSystem.hi
 
 - `show({ target, gesture, dir?, caption? })`: a breathing ring on the exact target (follows it every frame,
   64-150 px), a short caption (3-4 words, never the only instruction), and a ghost hand that does the gesture
-  (tap, hold, rub, swipe in `dir`) 0.35 s after the step starts and again after 3 s with no progress (`IDLE`).
+  (tap, hold, rub, swipe in `dir`) from the first frame of the step (Dec 16; it used to wait 0.35 s) and again
+  after 3 s with no progress (`IDLE`). `finger(at)`: while the big button does the step the hand rides the
+  button's own finger on the thing instead (section 9).
   The hand goes the moment she does the right thing (`touched()`).
 - `good(x, y, label?)`: sparkles and a rising word where she touched (every correct touch answers at once).
 - `wrong()`: a soft wobble of the ring on the right target; never a sound or a penalty.
-- `setTally({ icon, of, done })`: the big count in the thumb zone (icons, or "icon 3 / 7" past 5);
-  `setMeter(k)`: a fill bar for rubs and holds. `clear()` between steps, `end()` when the activity ends.
+- `setTally({ icon, of, done })`: the big count in the thumb zone above the back button (icons, or "icon 3 / 7"
+  past 5); `setMeter(k)`: a fill bar for rubs and holds, above the big button (both moved up on Dec 16, when the
+  big button started showing in tasks). `clear()` between steps, `end()` when the activity ends.
 - Activities feed it from data: `Step.caption`, `Step.meter()`, `Activity.tally(c)`. Defaults: a caption per
   gesture ("Tap!", "Hold it!", "Rub rub!", "Swipe!"), a star per step as the tally.
 - Test hook: `__lt.hint()` (ring, hand, caption, tally, meter boxes, counts). `tools/test.mjs` (h, l) checks the
@@ -231,3 +239,49 @@ The father: "you don't have to follow Baxter, but he can guide you ... tap him a
   action button ("Pet Baxter" when she stands by him).
 - Hooks: `__lt.help()` (open, tip, last button, text, card box, Baxter's touch box), `__lt.guide().asked`
   ('no' | 'brief' | 'show'). Smoke check in `tools/test.mjs` (y).
+
+## 9. One guide, never two, and the big button does the step (Dec 16, second playtest)
+
+The father played the first three minutes: "you have Baxter with paw prints, then you have another sparkle
+thing ... you don't know what line to follow, and then the lines are kind of wigging out ... He walks me over to
+give him a bath, and then there's no prompts ... how do you know what to touch? ... I think you just need an
+action button or something."
+
+### One guide (`guide.ts`, `home-scene.ts`, `shimmer.ts`, `quests/home.ts`, `tutorial.ts`)
+
+- When a guide shows (the tutorial's follow step, "Show me!", a tap on the strip, the seconds after a reward)
+  there is exactly one path: `PawPath` (section 4), calm and planned from the route, and one `Beacon` on the
+  thing. Baxter trots ahead on that same line.
+- Meanwhile every ordinary sparkle dims to 15 % (`Shimmer.dim`), the quest's pink arrow and the edge pointer
+  hide, Gumdrop's hint trail waits, and the tutorial's thumb hand slides the way the line goes (not toward
+  Baxter). With no guide showing nothing changes: the shimmer as before, no path.
+- Gumdrop's hint trail (25 s / 45 s into the hunt) is planned once and again only when she walks 1.5 m off its
+  start (it used to be re-planned every 0.5 s, which made the sparkles jump about); it never shows in the
+  tutorial, in a close-up or while Baxter's way shows, and the hunt clock waits meanwhile.
+- At the thing the path ends; the big button offers it. The first two times in a save (`save.coached`) the
+  button pops twice with the hand tapping it (`Hud.coach`).
+
+### The big button does the step (`stations/system.ts`, `ui/hud.ts`, `hint.ts`)
+
+- In every task (stations and quest stations) the one action button stays where it is and shows the step she
+  is on: the step's picture (`Step.icon`, else the task's) and its caption, the same words as the hint beside the
+  ring (`StationSystem.stepAction`). It is green. Between steps it rests (`wait`).
+- Pressing it does the step: the hint's hand comes down on the thing and it happens exactly as her own touch
+  would (`pressStep`: a tap, a swipe, a tap at the aim for the custom-touch steps such as the toys or the piano).
+- Rub, hold and wipe steps say so by filling: she holds the button and the hand scrubs on the thing (the brush on
+  her teeth, the sponge on Baxter, the mop following the dirtiest spot) while the button and the meter fill
+  (`holdStep`; a quick tap still scrubs for 0.6 s). Letting go stops; the progress stays. A step finished under a
+  held button never starts the next one: a new press is needed.
+- Touching the thing itself still works and does the same; the two never disagree. The button acts the moment
+  the finger lands (no joystick in a task); `Back` stays bottom left.
+- Hooks: `__lt.stepButton()` (look, the finger), `__lt.holdButton(on)`, `__lt.press('step')`.
+
+### The first five tasks (Job C)
+
+| task | steps (button words) | notes |
+|---|---|---|
+| Pet Baxter (tutorial) | "Pet Baxter" | one press: hop, woof, hearts |
+| Make the bed | "Pull it up!" (swipe) / "Fluff the pillows!" / "Teddy to bed!" | was 5 steps (smooth, pull, two pillows, teddy) |
+| Brush teeth | "Grab the brush!" / "Brush brush!" (hold) / "Rinse!" | |
+| Baxter's bath | "Bubbles!" / "Scrub Baxter!" (hold) / "Rinse him!" | |
+| Wash hands (shoe quest) | "Grab the soap!" / "Rub rub!" (hold) / "Rinse!" | |

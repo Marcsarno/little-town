@@ -53,8 +53,13 @@ export class Hud {
   private actionKey = '';
   /** Game seconds since the action button's thing last changed (a finger landing before ARM_S walks instead). */
   private armT = 0;
-  /** A finger on the action button: where it landed (column px), and the thing it landed on. */
-  private held: { id: number; x: number; y: number; key: string } | null = null;
+  /** A finger on the action button: where it landed (column px), the thing it landed on, and whether it is a task step's. */
+  private held: { id: number; x: number; y: number; key: string; step?: boolean; hold?: boolean } | null = null;
+  /**
+   * A task step that is held on the big button (rub, hold, wipe): told true when the finger lands, false when it
+   * lifts (the station runner's finger does the motion meanwhile).
+   */
+  onHold: ((on: boolean) => void) | null = null;
   /** A quest button on the card was pressed (the home scene restarts the quest). */
   onQuest: ((id: string, what: 'again' | 'restart') => void) | null = null;
   /** Called just before the jobs card opens (the home scene fills in the quests). */
@@ -167,6 +172,17 @@ export class Hud {
       e.stopPropagation();
       const p = at(e);
       if (this.held) return;
+      const kind = b.dataset.kind ?? '';
+      if (kind === 'step' || kind === 'hold' || kind === 'wait') {
+        // a task step (the joystick is off in a task): it acts the moment the finger lands, never walks
+        if (kind === 'wait') return;
+        this.held = { id: e.pointerId, x: p.x, y: p.y, key: this.actionKey, step: true, hold: kind === 'hold' };
+        b.classList.add('pressed');
+        try { b.setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
+        if (kind === 'hold') this.onHold?.(true);
+        else this.press(b.dataset.id ?? '');
+        return;
+      }
       if (this.armT < ARM_S) { handOff(e, p.x, p.y); return; }
       this.held = { id: e.pointerId, x: p.x, y: p.y, key: this.actionKey };
       b.classList.add('pressed');
@@ -174,7 +190,7 @@ export class Hud {
     });
     b.addEventListener('pointermove', (e) => {
       const h = this.held;
-      if (!h || e.pointerId !== h.id) return;
+      if (!h || e.pointerId !== h.id || h.step) return;
       const p = at(e);
       if (Math.hypot(p.x - h.x, p.y - h.y) > SLIDE_PX) handOff(e, h.x, h.y);
     });
@@ -183,6 +199,7 @@ export class Hud {
       if (!h || e.pointerId !== h.id) return;
       this.held = null;
       b.classList.remove('pressed');
+      if (h.step) { if (h.hold) this.onHold?.(false); return; }
       if (e.type !== 'pointerup' || h.key !== this.actionKey) return;
       this.press(b.dataset.id ?? '');
     };
@@ -194,6 +211,43 @@ export class Hud {
   get actionHeld() {
     return !!this.held;
   }
+
+  /** The coach's hand is on the button now (tests and pictures). */
+  get coaching() {
+    return this.coachT > 0;
+  }
+
+  /** The test hooks: hold (or let go of) a task step's big button, as a finger would. */
+  hold(on: boolean) {
+    if (on && this.action.dataset.kind !== 'hold') return false;
+    this.onHold?.(on);
+    return true;
+  }
+
+  /** A task step's button fills while it is held (0..1), or no fill (null). */
+  setFill(k: number | null) {
+    const v = k === null ? '' : String(Math.max(0, Math.min(1, k)).toFixed(3));
+    if (this.action.style.getPropertyValue('--k') === v) return;
+    if (k === null) this.action.style.removeProperty('--k');
+    else this.action.style.setProperty('--k', v);
+  }
+
+  /**
+   * "Press me!": the button pops once and the hand taps it for a moment (the first times a guide brings her to a
+   * thing). Nothing else moves.
+   */
+  coach(seconds = 2.2) {
+    if (this.action.hidden) return false;
+    this.bump(this.action);
+    this.action.classList.remove('coach');
+    void this.action.offsetWidth;
+    this.action.classList.add('coach');
+    const r = this.action.getBoundingClientRect(), c = this.root.getBoundingClientRect();
+    this.hand({ x: r.left - c.left + r.width * 0.32, y: r.top - c.top + r.height * 0.42 }, 'tap');
+    this.coachT = seconds;
+    return true;
+  }
+  private coachT = 0;
 
   /** Register what a button id does. */
   on(id: string, f: () => void) {
@@ -497,6 +551,10 @@ export class Hud {
 
   update(dt: number) {
     this.armT += dt;
+    if (this.coachT > 0) {
+      this.coachT -= dt;
+      if (this.coachT <= 0 || this.action.hidden) { this.coachT = 0; this.action.classList.remove('coach'); this.hand(null); }
+    }
     if (this.noteTimer > 0) {
       this.noteTimer -= dt;
       if (this.noteTimer <= 0) this.note.hidden = true;

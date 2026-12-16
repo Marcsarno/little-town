@@ -46,10 +46,20 @@ right / forward / up at the start of the clip):
             where the arm angles put it) to the world place (a hand posted on the mat, then free).
 The arm angles (armR / armL) still give the rest of the pose and are used when no wrist key
 is set. Hand keys (handR / handL) apply either way.
+
+Keep-out (only poses with the key; every clip without it bakes exactly as before):
+  clear     1 or 2: after the pose is solved, the forearms and hands are pushed out of the head, the
+            chest, the belly and the legs of the reference person (ref_shape.json, written by
+            export_shape.mjs: her real skin, so thick sleeves and mitten hands count). 1 = clear of
+            the head both as baked and with the chin-up tip the game adds for a high camera
+            (20 degrees), 2 = as baked only (clips with chin=False).
 """
+import json
 import math
+import os
 
 from mathutils import Matrix, Vector
+from mathutils.kdtree import KDTree
 
 from lib import clips, rig
 
@@ -273,6 +283,190 @@ def lowest(g, out, root, skip=None):
     return low
 
 
+# ---------------------------------------------------------------------------- keep-out (pose key `clear`)
+_SHAPE = None
+CHIN_TIP = Matrix.Rotation(-math.radians(20.0), 3, "X")
+CLEAR_BALLS = (("head", "head"), ("chest", "chest"), ("spine", "spine"), ("hips", "hips"))
+CLEAR_LIMBS = (("thighL", "thigh.L", "shin.L"), ("thighR", "thigh.R", "shin.R"), ("shinL", "shin.L", "foot.L"), ("shinR", "shin.R", "foot.R"))
+CLEAR_GAP = 0.002      # the skin is kept this far off the body (metres)
+NLAT, NLON = 15, 30
+NAX, NAZ = 8, 16
+
+
+def _cell(d):
+    la = min(NLAT - 1, int(math.acos(max(-1.0, min(1.0, d.z))) / math.pi * NLAT))
+    lo = min(NLON - 1, int((math.atan2(d.x, d.y) + math.pi) / (2 * math.pi) * NLON))
+    return la, lo
+
+
+def _fill(r, n0, n1, wrap=True):
+    """Empty cells of a radius map take the mean of their filled neighbours."""
+    for _ in range(8):
+        todo = [(i, j) for i in range(n0) for j in range(n1) if r[i][j] <= 0.0]
+        if not todo:
+            break
+        add = {}
+        for i, j in todo:
+            vals = []
+            for di, dj in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                i2, j2 = i + di, (j + dj) % n1 if wrap else j + dj
+                if 0 <= i2 < n0 and 0 <= j2 < n1 and r[i2][j2] > 0.0:
+                    vals.append(r[i2][j2])
+            if vals:
+                add[(i, j)] = sum(vals) / len(vals)
+        for (i, j), v in add.items():
+            r[i][j] = v
+
+
+def _shape(g):
+    """The reference person's skin (ref_shape.json): head, chest, spine and hips as radius maps round their
+    middles plus their vertices; thighs and shins as radius maps round their bones."""
+    global _SHAPE
+    if _SHAPE is None:
+        d = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ref_shape.json")))
+        balls, limbs = {}, {}
+        for name, bone in CLEAR_BALLS:
+            pts = [Vector(q[:3]) for q in d["parts"][name]]
+            lo = Vector([min(p[k] for p in pts) for k in range(3)])
+            hi = Vector([max(p[k] for p in pts) for k in range(3)])
+            c = (lo + hi) / 2
+            r = [[0.0] * NLON for _ in range(NLAT)]
+            for p in pts:
+                v = p - c
+                if v.length > 1e-6:
+                    la, lon = _cell(v / v.length)
+                    r[la][lon] = max(r[la][lon], v.length)
+            _fill(r, NLAT, NLON)
+            # the outer skin only (not the eyes, the mouth, the layers under the clothes)
+            outer = [p for p in pts if (p - c).length > 1e-6 and (p - c).length > r[_cell((p - c).normalized())[0]][_cell((p - c).normalized())[1]] - 0.02]
+            kd = KDTree(len(outer))
+            for i, p in enumerate(outer):
+                kd.insert(p, i)
+            kd.balance()
+            balls[bone] = (c, r, kd)
+        for name, bone, child in CLEAR_LIMBS:
+            ax = g.J[child] - g.J[bone]
+            ln = ax.length
+            ax = ax / ln
+            u = ax.cross(Vector((1, 0, 0))).normalized()
+            w = ax.cross(u)
+            r = [[0.0] * NAZ for _ in range(NAX)]
+            for q in d["parts"][name]:
+                p = Vector(q[:3])
+                t = p.dot(ax)
+                if t < 0.0 or t > ln:
+                    continue
+                pp = p - ax * t
+                i = min(NAX - 1, int(t / ln * NAX))
+                j = min(NAZ - 1, int((math.atan2(pp.dot(w), pp.dot(u)) + math.pi) / (2 * math.pi) * NAZ))
+                r[i][j] = max(r[i][j], pp.length)
+            _fill(r, NAX, NAZ)
+            limbs[bone] = (ax, ln, u, w, r)
+        _SHAPE = {"balls": balls, "limbs": limbs, "arm": d["arm"]}
+    return _SHAPE
+
+
+def _bilin(r, fi, fj, n0, n1):
+    i0, j0 = math.floor(fi), math.floor(fj)
+    ti, tj = fi - i0, fj - j0
+    at = lambda i, j: r[max(0, min(n0 - 1, i))][j % n1]   # noqa: E731
+    return (at(i0, j0) * (1 - tj) + at(i0, j0 + 1) * tj) * (1 - ti) + (at(i0 + 1, j0) * (1 - tj) + at(i0 + 1, j0 + 1) * tj) * ti
+
+
+def _push_ball(part, p, rad):
+    """How far and which way (the part's frame) a ball of radius rad at p must go to clear a head / torso part."""
+    c, r, kd = part
+    v = p - c
+    d = v.length
+    if d < 1e-6:
+        return 0.2, Vector((0, -1, 0))
+    n = v / d
+    fa = math.acos(max(-1.0, min(1.0, n.z))) / math.pi * NLAT - 0.5
+    fl = (math.atan2(n.x, n.y) + math.pi) / (2 * math.pi) * NLON - 0.5
+    surf = _bilin(r, fa, fl, NLAT, NLON)
+    if d < surf:
+        return surf - d + rad, n
+    if d > surf + rad + 0.08:
+        return 0.0, None
+    co, _i, dist = kd.find(p)
+    if co is None or dist >= rad:
+        return 0.0, None
+    return rad - dist, ((p - co) / dist if dist > 1e-6 else n)
+
+
+def _push_limb(part, p, rad):
+    ax, ln, u, w, r = part
+    t = p.dot(ax)
+    if t < -rad or t > ln + rad:
+        return 0.0, None
+    pp = p - ax * t
+    d = pp.length
+    if d < 1e-6:
+        return 0.05, u
+    fi = max(0.0, min(1.0, t / ln)) * NAX - 0.5
+    fj = (math.atan2(pp.dot(w), pp.dot(u)) + math.pi) / (2 * math.pi) * NAZ - 0.5
+    surf = _bilin(r, fi, fj, NAX, NAZ)
+    # past the ends of the bone the limb's own roundness takes over
+    over = max(0.0, -t, t - ln)
+    need = math.sqrt(max(0.0, (surf + rad) ** 2 - over * over)) if over > 0.0 else surf + rad
+    if d >= need:
+        return 0.0, None
+    return need - d, pp / d
+
+
+def _clear(g, P, out, root):
+    """Pose key `clear`: push the forearms and hands out of the reference person's own body."""
+    mode = P.get("clear")
+    if not mode:
+        return
+    sh = _shape(g)
+    J = g.J
+    aimed = {s: (P.get("aim" + s) is not None) for s in "RL"}
+    for _ in range(30):
+        Rw, pw = fk(g, out, root)
+        frames = [(_push_ball, sh["balls"][b], Rw[b], pw[b]) for _n, b in CLEAR_BALLS]
+        if mode == 1:
+            frames.append((_push_ball, sh["balls"]["head"], Rw["head"] @ CHIN_TIP, pw["head"]))
+        frames += [(_push_limb, sh["limbs"][b], Rw[b], pw[b]) for _n, b, _c in CLEAR_LIMBS]
+        moved = False
+        for s in "RL":
+            a = sh["arm"][s]
+            E, W = pw["forearm." + s], pw["hand." + s]
+            fa = W - E
+            samples = [(E + fa * ((k + 0.5) / 5.0), a["profile"][k], (k + 0.5) / 5.0) for k in range(1, 5)]
+            samples.append((W + Rw["hand." + s] @ Vector(a["hand_off"]), a["hand_r"], 1.3))
+            best = None
+            for c, r, frac in samples:
+                for fn, part, R, o in frames:
+                    v, d = fn(part, R.transposed() @ (c - o), r + CLEAR_GAP)
+                    if v > 5e-4 and (best is None or v > best[0]):
+                        best = (v, R @ d, frac)
+            if best is None:
+                continue
+            moved = True
+            v, d, frac = best
+            Rch, pch = Rw["chest"], pw["chest"]
+            S = J["upper_arm." + s] - J["chest"]
+            ua0 = J["forearm." + s] - J["upper_arm." + s]
+            fa0 = J["hand." + s] - J["forearm." + s]
+            Ec = Rch.transposed() @ (E - pch)
+            Wc = Rch.transposed() @ (W - pch)
+            dc = Rch.transposed() @ d
+            step = min(0.025, v)
+            T = Wc + dc * (step / max(0.5, frac))
+            pole = (Ec - S) + dc * (step * 2.5 * max(0.0, 1.2 - frac))
+            hand_w = Rw["hand." + s]
+            E2, W2 = _two_bone(S, T, ua0.length, fa0.length, pole)
+            l_ua = _arc(ua0, E2 - S)
+            l_fa = _arc(fa0, l_ua.inverted() @ (W2 - E2))
+            out["upper_arm." + s] = l_ua
+            out["forearm." + s] = l_fa
+            if aimed[s]:
+                out["hand." + s] = (Rch @ l_ua @ l_fa).inverted() @ hand_w
+        if not moved:
+            break
+
+
 def _solve_mat(g, P, dz):
     J = g.J
     out = {}
@@ -337,6 +531,8 @@ def _solve_mat(g, P, dz):
             R_foot = _mix(R_foot, Rf, w)
             planted["foot." + s] = min(1.0, w)
         _set_leg(out, s, J, R_hips, H, K, A, R_foot)
+    if P.get("clear"):
+        _clear(g, P, out, root)
     return out, root, head, planted
 
 
@@ -371,6 +567,8 @@ def solve(g, P):
         root = c + Rp @ (root - c)
         head = Rp @ head
     _arms(g, P, out, root)
+    if P.get("clear"):
+        _clear(g, P, out, root)
     return out, root, head, blink
 
 

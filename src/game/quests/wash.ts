@@ -54,7 +54,7 @@ export const wash: Activity = {
     let inHand = false;
     return [
       {
-        gesture: { kind: 'tap' }, target: sp, caption: 'Grab the soap!',
+        gesture: { kind: 'tap' }, target: sp, caption: 'Grab the soap!', icon: '🧼',
         begin: () => void stepUp(c),
         async react() {
           audio.pop(1.4);
@@ -66,7 +66,7 @@ export const wash: Activity = {
         },
       },
       {
-        gesture: { kind: 'rub', amount: 520 }, target: sp, caption: 'Rub rub!',
+        gesture: { kind: 'rub', amount: 520 }, target: sp, caption: 'Rub rub!', icon: '🫧',
         begin() {
           c.scene.attach(sd);
           sd.position.copy(hands());
@@ -88,7 +88,7 @@ export const wash: Activity = {
         },
       },
       {
-        gesture: { kind: 'tap' }, target: tap, caption: 'Rinse!',
+        gesture: { kind: 'tap' }, target: tap, caption: 'Rinse!', icon: '🚰',
         async react() {
           wat.visible = true;
           audio.splash(0.18, 0.9);

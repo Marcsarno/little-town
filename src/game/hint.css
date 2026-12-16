@@ -41,6 +41,7 @@
 }
 
 .hint-hand { position: absolute; width: 0; height: 0; }
+.hint-hand[data-kind='finger'] i { transition: none; }
 .hint-hand i {
   position: absolute;
   /* the fingertip of the emoji sits on the anchor */
@@ -94,11 +95,11 @@
 @keyframes hint-burst { 0% { transform: translate(0, 0) scale(0.4); opacity: 1; } 100% { transform: translate(var(--x), var(--y)) scale(1.1); opacity: 0; } }
 @keyframes hint-rise { 0% { transform: translate(-50%, 6px) scale(0.6); opacity: 0; } 25% { opacity: 1; transform: translate(-50%, -8px) scale(1.15); } 100% { transform: translate(-50%, -60px) scale(1); opacity: 0; } }
 
-/* the task's progress, big, in the thumb zone on the right (the back button is on the left; the action button
-   is hidden while a task runs) */
+/* the task's progress, big, in the thumb zone ABOVE the two buttons (the action button now does each step, bottom
+   right, and the back button is bottom left): the count on the left, the meter on the right, over the button that
+   fills it */
 .hint-tally, .hint-meter {
   position: absolute;
-  right: calc(var(--safe-r, 0px) + 14px);
   box-sizing: border-box;
   max-width: calc(50% - 22px);
   border: 4px solid rgba(255, 255, 255, 0.95);
@@ -107,8 +108,9 @@
   box-shadow: 0 5px 0 rgba(74, 47, 60, 0.18);
 }
 .hint-tally {
-  bottom: calc(var(--safe-b, 0px) + 26px);
-  height: 76px;
+  left: calc(var(--safe-l, 0px) + 14px);
+  bottom: calc(var(--safe-b, 0px) + 126px);
+  height: 64px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -128,14 +130,13 @@
 @keyframes hint-bump { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }
 
 .hint-meter {
-  bottom: calc(var(--safe-b, 0px) + 26px);
+  right: calc(var(--safe-r, 0px) + 14px);
+  bottom: calc(var(--safe-b, 0px) + 134px);
   width: 176px;
   height: 46px;
   padding: 7px;
   overflow: visible;
 }
-/* above the count when both show */
-.hint-tally:not([hidden]) ~ .hint-meter, .hint-meter:has(~ .hint-tally:not([hidden])) { bottom: calc(var(--safe-b, 0px) + 112px); }
 .hint-fill {
   height: 100%;
   width: 0;

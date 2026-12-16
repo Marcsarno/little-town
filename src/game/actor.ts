@@ -6,6 +6,7 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { cloneModel, loadModel, type ClipInfo, type Sidecar } from '../core/models';
 import { angleDelta, damp } from '../core/tween';
 import { clipLoops, MixerAnimator, ProcAnimator, type Animator } from './animator';
+import { GUARD_BONES, guardFor, guardOwnClip, type Guard } from './clip-pack';
 import type { PlaceholderRig } from './placeholder';
 import type { P2, World } from './collision';
 
@@ -42,6 +43,9 @@ const CHIN_FACE1 = 0.7;
 const CHIN_RATE = 6;       // 1/s: how fast the tip follows a change of camera
 /** Characters whose head stays as animated. */
 const NO_CHIN_UP: Record<string, true> = { baxter: true, gumdrop: true };
+// scratch for the guard's live pass (one skeleton at a time)
+const LIVE_W = GUARD_BONES.map(() => new THREE.Quaternion());
+const LIVE_P = GUARD_BONES.map(() => new THREE.Vector3());
 
 export class Actor {
   readonly object = new THREE.Group();
@@ -69,6 +73,17 @@ export class Actor {
   private tip = 0;
   /** Clips that keep the head as animated (lying down: no chin-up tip). */
   private flatHead = new Set(['sleep']);
+  /**
+   * The guard (src/game/clip-pack.ts): no arm goes into the body. A clip's own answer is baked into its tracks
+   * (the pack's when it is fitted, the model's own clips here, the first time each one plays: `guarded`); a
+   * cross-fade between two clips is nobody's clip, so while one runs (`fading` seconds left) the arms are
+   * checked live, after the mixer, and moved out for that frame. `guard`: undefined until first asked for,
+   * null for a model that is not a person.
+   */
+  private guard: Guard | null | undefined;
+  private guardBones: (THREE.Object3D | null)[] | null = null;
+  private guarded = new Set<string>();
+  private fading = 0;
 
   private constructor(readonly name: string, readonly model: THREE.Object3D, private anim: Animator, readonly sidecar: Sidecar) {
     this.object.name = 'actor_' + name;
@@ -151,6 +166,7 @@ export class Actor {
     const table = (this.sidecar.clips ??= {});
     for (const c of clips) {
       this.anim.addClip(c);
+      this.guarded.add(c.name);   // (the pack's clips are guarded when they are fitted)
       const i = info[c.name] ?? {};
       table[c.name] = { ...table[c.name], loop: i.loop };
       if (i.chinUp === false) this.flatHead.add(c.name);
@@ -191,6 +207,8 @@ export class Actor {
    */
   private start(name: string, fade: number, loop: boolean, timeScale: number) {
     if (name === this.anim.current) return this.anim.play(name, fade, loop, timeScale);
+    this.own(name);
+    this.fading = fade > 0 && this.anim.current ? fade + 0.02 : 0;
     const bones = this.bones, pose = this.clipPose;
     let added: (THREE.Quaternion | null)[] | null = null;
     if (pose.length === bones.length * 4) {
@@ -204,6 +222,32 @@ export class Actor {
     this.anim.play(name, fade, loop, timeScale);
     this.keepPose();
     added?.forEach((q, i) => { if (q) bones[i].quaternion.multiply(q); });
+  }
+
+  /** This person's guard, or null (not a person, or a placeholder figure). */
+  private theGuard(): Guard | null {
+    if (this.guard === undefined) {
+      this.guard = this.head && this.anim.addClip ? guardFor(this.model, this.sidecar.height ?? 1.2, this.name) : null;
+    }
+    return this.guard;
+  }
+
+  /** One of the model's own clips (walk, wave, sit...), before it first plays: its arms kept out of the body. */
+  private own(name: string) {
+    if (this.guarded.has(name)) return;
+    this.guarded.add(name);
+    const src = this.anim.sourceClip?.(name);
+    if (!src || !this.anim.addClip || !this.theGuard()) return;
+    const safe = guardOwnClip(this.model, this.sidecar.height ?? 1.2, this.name, src, name, !this.flatHead.has(name), clipLoops(name, this.clip(name)));
+    if (safe !== src) this.anim.addClip(safe);
+  }
+
+  /** While two clips cross-fade: arms that the blend has put into the body are moved out, for this frame. */
+  private guardLive() {
+    const g = this.theGuard();
+    if (!g) return;
+    this.guardBones ??= GUARD_BONES.map((b) => this.model.getObjectByName(b) ?? null);
+    g.live(this.guardBones, LIVE_W, LIVE_P);
   }
 
   /** Play a clip (falls back to idle if this model does not have it). */
@@ -323,6 +367,10 @@ export class Actor {
     if (this.head) {
       this.tip += (this.wantedTip() - this.tip) * damp(CHIN_RATE, dt);
       if (!this.flatHead.has(this.anim.current) && this.tip > 1e-4) this.head.rotateX(-this.tip);
+    }
+    if (this.fading > 0) {
+      this.fading -= dt;
+      this.guardLive();
     }
     this.object.rotation.y = this.yaw;
   }

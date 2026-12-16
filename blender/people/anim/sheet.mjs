@@ -4,13 +4,17 @@
 //
 //   node blender/people/anim/sheet.mjs --dist DIR | --url http://127.0.0.1:5199/
 //        [--clips a,b,...|all] [--people arianna_gi,sam_gi,coach_dojo] [--views front,side,dojo] [--n 10]
-//        [--out art/review/anim] [--partner maya_gi] [--tile 300] [--suffix _after] [--per-person]
+//        [--out art/review/anim] [--partner maya_gi] [--tile 300] [--suffix _after] [--per-person] [--props]
 //
 // One PNG per clip: rows = person x view, columns = n frames spread evenly over the whole clip (the json's
 // event times replace the nearest frame and are named). Views: front, side (her left side), back, q
-// (three-quarter), dojo (the gym's warm-up camera: 44 degrees off her front, 26 degrees up), top.
+// (three-quarter), dojo (the gym's warm-up camera: 44 degrees off her front, 26 degrees up), top, game (the
+// home follow camera: straight in front, 52 degrees up, with the chin tip the Actor adds for it), gq (the same
+// height, 40 degrees off her front).
 // A pair clip (json `pair`) shows the person with a partner (--partner, default the same model) doing the
 // partner clip. --per-person writes <clip>_<person>.png instead of one sheet with every person.
+// --props draws a plain stand-in for the prop of a clip whose json has `hold` (a pan, a broom, a board, a
+// spoon, a small thing: grey sticks and plates, placed from `hold` the way the game should place the real one).
 // Needs a build opened with ?audit=1 (window.__pack) and the clip viewer place.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,6 +38,7 @@ const tile = Number(opt('--tile', 300));
 const suffix = opt('--suffix', '');
 const partnerOpt = opt('--partner', null);
 const perPerson = args.includes('--per-person');
+const showProps = args.includes('--props');
 const tmp = opt('--tmp', '/tmp/claude-0/s/015063221998/scratchpad/anim/frames');
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(tmp, { recursive: true });
@@ -55,7 +60,7 @@ const info = await page.evaluate(async () => (await __pack.load()).json.clips);
 const clips = opt('--clips', 'all') === 'all' ? Object.keys(info) : opt('--clips').split(',');
 
 /** In the page: pose `model` (and a partner) at time t of a clip, frame the whole clip for a view, draw. */
-async function draw([model, partner, clip, t, view, first]) {
+async function draw([model, partner, clip, t, view, first, showProps]) {
   const P = window.__pack, T = P.THREE, sc = window.__clips.scene;
   const S = (window.__sheet ??= { actors: {}, frames: {} });
   const get = async (m, slot) => (S.actors[m + slot] ??= await P.actor(m));
@@ -85,9 +90,53 @@ async function draw([model, partner, clip, t, view, first]) {
       x.play('idle', 1, 0); x.play(c, 1, 0); x.update(Math.min(tt, inf.length - 1e-4)); x.object.updateMatrixWorld(true);
     }
   };
+  // a stand-in for the held prop, from the json's `hold` (axis and face in the socket's own axes)
+  const prop = () => {
+    for (const o of [...sc.scene.children]) if (o.name === 'actor_prop') o.removeFromParent();
+    const h = inf.hold;
+    if (!showProps || !h || !h.axis) return;
+    const sock = a.model.getObjectByName(h.socket);
+    if (!sock) return;
+    const q = sock.getWorldQuaternion(new T.Quaternion()), p0 = sock.getWorldPosition(new T.Vector3());
+    const ax = new T.Vector3(...h.axis).applyQuaternion(q).normalize();
+    let fc = new T.Vector3(...h.face).applyQuaternion(q);
+    fc.addScaledVector(ax, -fc.dot(ax)).normalize();
+    const sd = new T.Vector3().crossVectors(ax, fc).normalize();
+    const g = new T.Group();
+    g.name = 'actor_prop';
+    // the group's axes: X = side, Y = along the prop, Z = the way its face looks
+    g.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(sd, ax, fc));
+    g.position.copy(p0);
+    const mat = (c) => new T.MeshStandardMaterial({ color: c, roughness: 0.7 });
+    const stick = (y0, y1, r, c = 0x8a8f98) => { const m = new T.Mesh(new T.CylinderGeometry(r, r, y1 - y0, 10), mat(c)); m.position.y = (y0 + y1) / 2; g.add(m); };
+    const kind = Object.values(inf.props ?? {})[0] ?? '';
+    const other = h.other ? a.model.getObjectByName(h.other) : null;
+    if (kind === 'pan') {
+      stick(-0.02, h.reach - 0.085, 0.009, 0x3a3d44);
+      const d = new T.Mesh(new T.CylinderGeometry(0.09, 0.08, 0.022, 20), mat(0x3a3d44));
+      d.rotation.x = Math.PI / 2; d.position.set(0, h.reach, 0); g.add(d);
+      const c = new T.Mesh(new T.CylinderGeometry(0.07, 0.07, 0.012, 20), mat(0xe9c27a));
+      c.rotation.x = Math.PI / 2; c.position.set(0, h.reach, 0.014); g.add(c);
+    } else if (kind === 'broom') {
+      stick(-0.03, 0.78, 0.009, 0xb08a58);
+      const b = new T.Mesh(new T.BoxGeometry(0.16, 0.07, 0.04), mat(0xd9b34a)); b.position.y = 0.80; g.add(b);
+    } else if (kind === 'board') {
+      const span = other ? other.getWorldPosition(new T.Vector3()).sub(p0).dot(ax) : h.reach * 2;
+      const b = new T.Mesh(new T.BoxGeometry(0.26, span, 0.018), mat(0xd8b88a)); b.position.y = span / 2; g.add(b);
+    } else if (kind === 'spoon') {
+      stick(-0.02, h.reach - 0.012, 0.004);
+      const b = new T.Mesh(new T.SphereGeometry(0.014, 10, 8), mat(0x8a8f98)); b.scale.z = 0.5; b.position.y = h.reach; g.add(b);
+    } else {
+      const b = new T.Mesh(new T.SphereGeometry(kind === 'tooth' ? 0.016 : 0.035, 12, 10), mat(kind === 'tooth' ? 0xffffff : 0xe2577a));
+      b.position.y = h.reach + (kind === 'tooth' ? 0 : 0.03); g.add(b);
+    }
+    sc.scene.add(g);
+  };
   const DIR = {
     front: [0, 0.14, 1], side: [1, 0.14, 0], back: [0, 0.14, -1], q: [0.75, 0.14, 1], top: [0, 1, 0.001],
     dojo: [Math.sin(0.77) * Math.cos(0.46), Math.sin(0.46), Math.cos(0.77) * Math.cos(0.46)],
+    game: [0, Math.sin(0.9076), Math.cos(0.9076)],
+    gq: [Math.sin(0.7) * Math.cos(0.9076), Math.sin(0.9076), Math.cos(0.7) * Math.cos(0.9076)],
   };
   const back = new T.Vector3(...DIR[view]).normalize();
   const right = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), back).normalize();
@@ -126,7 +175,15 @@ async function draw([model, partner, clip, t, view, first]) {
   cam.lookAt(target);
   cam.updateProjectionMatrix();
   pose(t);
+  prop();
   st.render(sc.scene, cam);
+  if (view === 'game' || view === 'gq') {
+    // the chin tip follows the camera that last drew her: take it for this camera at once, and draw again
+    a.snapHead(); b?.snapHead();
+    pose(t);
+    prop();
+    st.render(sc.scene, cam);
+  }
   return { w: st.width, h: st.height };
 }
 
@@ -157,7 +214,7 @@ for (const clip of clips) {
       for (const [j, t0] of ts.entries()) {
         const t = t0 * k;
         const f = `${tmp}/${clip}_${person}_${view}_${j}.png`;
-        const size = await page.evaluate(draw, [person, partnerOpt, clip, t, view, j === 0]);
+        const size = await page.evaluate(draw, [person, partnerOpt, clip, t, view, j === 0, showProps]);
         const col = await page.evaluate(() => { const r = __lt.layout().column; return { x: r.x, y: r.y }; });
         await page.screenshot({ path: f, clip: { x: col.x, y: col.y + (size.h - size.w) / 2, width: size.w, height: size.w } });
         row.push(`${t.toFixed(2)}s${marks[j] ? ' ' + marks[j] : ''}`, f);

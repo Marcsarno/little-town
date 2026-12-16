@@ -154,6 +154,13 @@ export function installHooks(d: Deps) {
     stationTarget: () => home().stations.targetOnScreen(),
     /** The task hint (src/game/hint.ts): ring, ghost hand, caption, count, meter, answers given. */
     hint: () => home().stations.hint.describe(),
+    /**
+     * The big button in a task (docs/INTERACTION.md "The big button does the step"): its look now ({icon, label,
+     * kind: 'step' | 'hold' | 'wait'} or null) and what its finger is doing.
+     */
+    stepButton: () => ({ look: home().stations.stepAction(), ghost: home().stations.ghostState(), label: d.hud.currentLabel, kind: d.hud.currentKind, id: d.hud.currentAction }),
+    /** Hold (true) or let go of (false) a task step's big button, as a finger would. */
+    holdButton: (on: boolean) => d.hud.hold(on),
     /** Baxter's help card (open, tip, last button, text, box) and his touch box on screen (stage px). */
     help: () => ({ ...home().help.describe(), baxter: home().baxterBox() }),
     /** Today's little jobs. */
