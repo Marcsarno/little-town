@@ -58,35 +58,39 @@ export interface Spot { x: number; z: number; yaw: number; seat?: number }
  * Where each person lives. Chosen to be off every station spot and elf hiding place (at least 0.6 m),
  * out of doorways and out of the way she walks between rooms.
  *  - mom: the kitchen counter next to the stove, back to the room until she turns to say hello
- *  - dad: the yellow armchair in the living room. The chair is turned 205 degrees in blender (rooms_north.py), so its seat
- *    faces north-north-west, away from the camera (yaw -2.705): he sits on the cushion facing the way it faces, with his
- *    back to the chair back (it was yaw -0.72 before, which put him through the back)
- *  - lilah: the playroom: two beanbags and the floor between them
+ *  - dad: the yellow armchair in the living room. The chair is turned 335 degrees in blender (rooms_north.py), so its seat
+ *    faces south-south-west, toward the camera and the middle of the room (yaw -0.436): he sits on the cushion facing the
+ *    way it faces, with his back to the chair back, and his face shows. (The chair used to be turned 205 degrees, facing
+ *    the fire with its back to the camera, and he sat at yaw -2.705.)
+ *  - lilah: the playroom: two beanbags and the floor between them. On a beanbag she sits on its front edge, 0.26 m in
+ *    front of its middle (the beanbags are at (0.05, 4.75) and (2.45, 4.85), 0.84 m wide and 0.41 m high in the middle):
+ *    her sit clip is a chair sit with the shins hanging down, so in the middle of the beanbag her legs were inside it
+ *    up to the waist; at the edge the beanbag's top is 0.36 m high and her shins hang down in front of it
  *  - djadju, babcia: standing on the living-room floor north of the coffee table, talking
  */
 export const SPOTS = {
   mom: { x: 7.5, z: -4.95, yaw: Math.PI },
-  dad: { x: 1.54, z: -2.32, yaw: -2.705, seat: 0.45 } as Spot,
+  dad: { x: 1.54, z: -2.28, yaw: -0.436, seat: 0.45 } as Spot,
   lilah: [
-    { x: 0.05, z: 4.75, yaw: 0.35, seat: 0.37 },
+    { x: 0.14, z: 4.99, yaw: 0.35, seat: 0.37 },
     { x: 1.0, z: 4.2, yaw: 0 },
     { x: 1.85, z: 4.05, yaw: -0.2 },
-    { x: 2.45, z: 4.85, yaw: -0.35, seat: 0.37 },
+    { x: 2.36, z: 5.09, yaw: -0.35, seat: 0.37 },
   ] as Spot[],
   djadju: { x: -1.5, z: -4.4, yaw: 1.15 },
   babcia: { x: -0.5, z: -4.4, yaw: -1.15 },
 };
 
 /**
- * How Dad gets out of his chair for the high five. The chair faces north-north-west, so its front is the narrow strip
- * between it and the north furniture (it used to be (1.15, -1.0): BEHIND the chair, so he walked through it). He
- * steps out over the front of the seat (the first point), follows that strip round the chair's right front corner
- * (the second), and stands on the open floor east of the chair (DAD_STEP_TO), where she can reach him from the south
- * and stand beside him. After the slap he walks the same way back. All points are clear of the chair, the sofa and the
- * north furniture for a body of radius 0.25.
+ * How Dad gets out of his chair for the high five. The chair faces south-south-west, so its front is the open floor
+ * between it and the south wall. He steps out over the front of the seat (the one point of DAD_STEP_VIA, 0.4 m in
+ * front of the cushion's edge) and stands on the open floor south of the chair (DAD_STEP_TO), where she can reach him
+ * and stand to his west or east for the side-on high five (0.9 m of floor to the sofa's end on one side, 1.5 m to the
+ * kitchen wall on the other). After the slap he walks the same way back. Both points are clear of the chair and the
+ * sofa for a body of radius 0.25. (While the chair faced the fire these were (1.2, -3.1), (1.95, -3.2) and (2.6, -2.3).)
  */
-export const DAD_STEP_VIA = [{ x: 1.2, z: -3.1 }, { x: 1.95, z: -3.2 }];
-export const DAD_STEP_TO = { x: 2.6, z: -2.3 };
+export const DAD_STEP_VIA = [{ x: 1.22, z: -1.55 }];
+export const DAD_STEP_TO = { x: 1.45, z: -0.95 };
 
 /**
  * The height (m above the soles) of the underside of a seated person's bottom and thighs in the seated clips, measured

@@ -213,7 +213,7 @@ function prepare(raw) {
     const h = c.rest[c.B.head];
     c.headMid = [(lo[0] + hi[0]) / 2 - h[0], (lo[1] + hi[1]) / 2 - h[1], (lo[2] + hi[2]) / 2 - h[2]];
   }
-  // probes: the arms' vertices (the upper arm's outer half only: its inner end is the shoulder, in the trunk by design)
+  // probes: the arms' vertices (the upper arm's outer half only, and nothing within 4.5 cm of the shoulder joint: its inner end is the shoulder, in the trunk by design)
   c.probes = [];   // { v, kind: 'haL'..., side }
   for (const S of ['L', 'R']) {
     const sh = c.rest[c.B['upper_arm' + S]], el = c.rest[c.B['forearm' + S]];
@@ -221,9 +221,14 @@ function prepare(raw) {
     for (let i = 0; i < nv; i++) {
       const p = vpart[i];
       if (p !== 'ha' + S && p !== 'fa' + S && p !== 'up' + S) continue;
+      // (skin that the body's bones hold a tenth of or more is a join, not an arm: a shoulder, an armpit. It lags
+      // behind the arm by that share of every move, which no pose of the arm can mend)
+      let armW = 0;
+      for (let k = 0; k < 4; k++) if (/^(upper_arm|forearm|hand)/.test(c.bones[c.vi[i * 4 + k]])) armW += c.vw[i * 4 + k];
+      if (armW < 0.9) continue;
       if (p === 'up' + S) {
         const t = ((c.vp[i * 3] - sh[0]) * ax[0] + (c.vp[i * 3 + 1] - sh[1]) * ax[1] + (c.vp[i * 3 + 2] - sh[2]) * ax[2]) / l2;
-        if (t < 0.5) continue;
+        if (t < 0.5 || t * Math.sqrt(l2) < 0.045) continue;
       }
       c.probes.push({ v: i, kind: p.slice(0, 2), side: S });
     }
@@ -515,7 +520,7 @@ function measureFrame(c, M, off, prop) {
       if (D) { D[k] = d; continue; }
       if (d <= 0) continue;
       d -= rest[k];
-      if (d > (worst?.depth ?? 0)) worst = { depth: d, kind: c.probes[k].kind, side: c.probes[k].side, part: gname === 'trunk' ? TRUNK_SEG[test.seg] : gname === 'head' ? 'head' : 'thigh ' + gname.slice(-1) };
+      if (d > (worst?.depth ?? 0)) worst = { k, rest: rest[k], depth: d, kind: c.probes[k].kind, side: c.probes[k].side, part: gname === 'trunk' ? TRUNK_SEG[test.seg] : gname === 'head' ? 'head' : 'thigh ' + gname.slice(-1) };
     }
     if (extra && !D) for (const p of extra) {
       nearOnChain(chain, nchain, p[0], p[1], p[2], mid);
@@ -617,6 +622,19 @@ for (const who of people) {
         }
         eyeRun[E] = covered ? eyeRun[E] + 1 : 0;
         if (eyeRun[E] / 60 > row.eyes) row.eyes = eyeRun[E] / 60;
+      }
+    }
+    if (process.env.NOCLIP_DEBUG && row.mm > 5) {
+      // the worst probe: where it is on its bone at rest (along it, and across), what holds it, what it was under at rest
+      const { worst } = measureFrame(c, M, row.f * c.nb * 12, prop);
+      if (worst && worst.k !== undefined) {
+        const v = c.pv[worst.k], S = worst.side;
+        const A = c.rest[c.B[(worst.kind === 'up' ? 'upper_arm' : worst.kind === 'fa' ? 'forearm' : 'hand') + S]], Bn = c.rest[c.B[(worst.kind === 'up' ? 'forearm' : 'hand') + S]];
+        const d = [Bn[0] - A[0], Bn[1] - A[1], Bn[2] - A[2]], l2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
+        const r = [c.vp[v * 3] - A[0], c.vp[v * 3 + 1] - A[1], c.vp[v * 3 + 2] - A[2]];
+        const t = (r[0] * d[0] + r[1] * d[1] + r[2] * d[2]) / l2;
+        const w = [0, 1, 2, 3].filter((q) => c.vw[v * 4 + q] > 0).map((q) => `${c.bones[c.vi[v * 4 + q]]} ${c.vw[v * 4 + q].toFixed(2)}`).join(', ');
+        console.log(`   debug ${who} ${clip} f${row.f}: ${row.probe} in ${row.part} ${row.mm.toFixed(1)} mm; vertex ${v} at rest (${[0, 1, 2].map((q) => c.vp[v * 3 + q].toFixed(3)).join(', ')}), ${t.toFixed(2)} along its bone, ${(Math.hypot(r[0] - t * d[0], r[1] - t * d[1], r[2] - t * d[2]) * 1000).toFixed(0)} mm off it; weights ${w}; under at rest ${(worst.rest * 1000).toFixed(1)} mm`);
       }
     }
     rows.push(row);

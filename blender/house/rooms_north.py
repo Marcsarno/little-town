@@ -461,8 +461,11 @@ def living():
     mk('sofa', sofa(), sx, sy, rot=180)
     C.col_box(sx, sy, 2.1, 0.86)
     C.elf('sofa_back', 'living', (sx - 0.45, sy - 0.31, 0.86), 0.0, 'pose_lie', 'Somebody is relaxing on the sofa!')
-    mk('armchair', armchair(), 1.55, 2.3, rot=205)
-    C.col_box(1.55, 2.3, 0.95, 0.82, 205)
+    # (the armchair faces south-south-west, toward the game camera and the middle of the room, so whoever sits in it
+    # shows their face; it was 205, facing the fire with its back to the camera. public/models/house.glb had its
+    # armchair node turned by the same 130 degrees without a rebuild)
+    mk('armchair', armchair(), 1.55, 2.3, rot=335)
+    C.col_box(1.55, 2.3, 0.95, 0.82, 335)
     ct = [sh.box(1.05, 0.55, 0.07, r=0.035, seg=3, col='wood').at(0, 0, 0.36)]
     for ax in (-1, 1):
         for ay in (-1, 1):

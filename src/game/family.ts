@@ -937,7 +937,7 @@ export class Family {
         if (Math.hypot(hp.x - route[leg].x, hp.z - route[leg].z) > 0.06) { void her.moveTo(route[leg].x, route[leg].z, this.d.player.walkSpeed * 1.25, w); return false; }
       }
       return true;
-    }, 5);   // (5 s: Dad's step-off is north of his chair, so she may have to come round it)
+    }, 5);   // (5 s: she may have to come round the sofa or the chair to Dad's step-off)
     her.stop();
     // both stand facing each other square on
     for (let t = 0; t < 0.22; t += this.dt) {
@@ -999,12 +999,12 @@ export class Family {
     for (const p of m.props) p.visible = false;
     a.rest = 'idle';
     a.play('idle', 1, 0.15);
-    // over the front of the seat, round the chair's right front corner, out onto the open floor (family-data.ts)
+    // over the front of the seat and out onto the open floor south of the chair (family-data.ts)
     // (a brisk step, and she walks to her spot WHILE he does: she used to wait for him, 5.4 s in all)
     const self = this;
     const walk = (function* (): Seq {
       for (const q of [...DAD_STEP_VIA, out]) {
-        void a.moveTo(q.x, q.z, 2.4, null);
+        void a.moveTo(q.x, q.z, 1.9, null);
         yield* self.until(() => !a.moving, 2.5);
       }
       a.stop();
@@ -1046,7 +1046,7 @@ export class Family {
       }
       yield;
     }
-    // she is free at once; he walks back the way he came (round the chair's corner, not through it), then sits down again
+    // she is free at once; he walks back the way he came (to the front of the seat, not through the chair), then sits down again
     this.d.player.scripted = false;
     for (const q of [...DAD_STEP_VIA].reverse()) {
       void a.moveTo(q.x, q.z, 1.6, null);

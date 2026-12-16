@@ -129,3 +129,76 @@ clip is value-for-value the old pack.
   kids' walk (which was left alone).
 - `laugh`: the face has no open mouth, so it is a body laugh with shut eyes.
 - Lilah: her hands go into her body in every hands-together clip (old and new).
+
+## 5. The self-collision guard (arms out of the head and body)
+
+No clip, on any body, may put an arm through the head, the trunk or a thigh. This is no longer left to
+the authoring: `src/game/clip-pack.ts` (`class Guard`) bends every clip clear when it is fitted to a
+body, and `tools/tests/noclip.mjs` measures the result on the real skin.
+
+**Shapes** (`guardOfSkin`, once per model at load, 12 to 40 ms): from the model's own skin in the bind
+pose. The head with its hair is a "ball" (how far the skin reaches in every direction from the
+middle, a 32 x 32 map); neck, chest, belly, pelvis and each thigh are "tubes" (how far the skin
+reaches from the part's upright axis, by direction round it and height, 64 x 16). The arms are real
+skin points on the hull of each part (36 on the outer upper arm, 40 on the forearm, 40 on the hand),
+each with the depth it already has in the bind pose (a thick sleeve lies against the jacket: that
+much is allowed, for the forearm and hand only near where it lies). A held thing is a row of points
+along the pack json's `hold` axis.
+
+**Solver** (`Guard.clip`, at fit time; nothing per frame in the game): every frame at 60 a second
+(keys and the midpoints between them), in time order. The deepest point of the upper arm pushes the
+elbow, of the forearm the elbow and wrist, of the hand or the held thing the wrist, along the shape's
+way out, until nothing is nearer than the margin; bone lengths are put back each round and the
+shoulder never moves. A frame starts from 85 % of the last frame's push, so a correction fades in and
+out and the elbow cannot flip; the pushes are then smoothed over 0.05 s either way and every frame is
+cleared once more. The hand keeps its authored turn (the wrist is clamped). Margins: 8 mm
+(`SKIN`), 1.5 mm (`SKIN_TOUCH`) for clips that touch the face on purpose, and 7 mm more
+(`SKIN_ARM`) for the upper arm and forearm, because soft skin under an arm moves with two bones
+and the shapes are each rigid with one. The head's tip toward
+the camera (up to 20 degrees on Arianna) is covered by testing against the head at three tips.
+Hands that are together in the authored pose (a clap, two hands on a racket or a book: wrists
+nearer than the two hands are wide) move together: both wrists take the mean of the two pushes and
+only the elbows give way from there, so the hands still meet (clips.mjs "hands meet").
+A cross-fade between two clips is nobody's clip: while one runs, `Actor.update` calls `Guard.live`
+on the live skeleton (the same push, no smoothing over time, but an elbow or wrist moves no more
+than 1.5 cm from one frame to the next, and the push eases out after the fade). A person's own clips (idle, walk, wave, cheer,
+sit, ...) go through the same guard the first time they play (`guardOwnClip`).
+
+**What the guard reads from `anim_people.json`** (no new keys):
+- `hold` (side, axis, reach, radius): the thing in the hand is kept out of the face too; a `_done`
+  clip without one takes its base clip's.
+- `chinUp: false`, or `ik: "head"` on a hand: a clip that touches the face. It gets the 1.5 mm margin,
+  so the hand or brush stops at the skin instead of 8 mm off it.
+- `events`: over the 0.15 s before an event and at it, the wrist keeps its place if the arm can get
+  clear by swinging the elbow, and the frame is not smoothed: strikes and racket contacts stay put.
+- `loop`: the correction wraps round, the last frame equals the first.
+
+**Skin weights.** On the children and Babcia the automatic weights gave inner sleeve skin 30 to 45 %
+to the spine or hips, so it stayed behind in the belly when the arm moved. `blender/people/rebake.py
+-- --arm-weights --out DIR` gives such skin back to the arm (and belly skin back to the body) in the
+GLBs without touching anything else. A full rebuild of a person brings the old weights back: run it
+again afterwards.
+
+**The check**: `node tools/tests/noclip.mjs --dist <dir> [--shots <dir>] [--people a,b] [--only
+clip,clip] [--table out.txt]`. Every clip on Arianna, arianna_gi, Mom, Dad, Lilah, Djadju, Babcia
+and both coaches, played through `Actor` with a 0.2 s cross-fade in and out and the chin tip of the
+home camera, every frame at 60 a second. It measures how deep arm skin (vertices at least 90 % on
+arm bones; of the upper arm only the elbow half, 4.5 cm or more from the shoulder joint) and the held
+thing are under the real skin of the head, trunk and thighs, less what they are in the bind pose.
+**Pass line: nothing deeper than 5 mm for Arianna, arianna_gi, Mom and Dad**; the others are listed.
+It also flags a forearm or hand between the camera and an eye for more than 0.3 s. With `--shots` it
+saves a picture of the worst frame of every pair over the line.
+
+**What the guard cannot do.** It moves arms only (legs are not guarded). It is switched off for a
+body whose upper arm is shorter than 7 cm (`GUARD_MIN_ARM`: Lilah, 5.4 cm): all of such an arm is
+inside the shoulder, and what the guard tried pulled her clapping hands apart and made her arms jump. It keeps one person out of
+their own body, not out of another person's (Mom's hug arms and Arianna's head). A contact that was
+authored inside the body moves: on short-armed, big-headed bodies the serve, the two-handed backhand
+and `block_high` end 2 to 26 cm from where they were drawn (the mini-games read the contact off the
+fitted clip, so the ball still meets the racket). Soft skin under the arm moves with the upper arm
+and the shapes do not. Where two hands hold one thing the hands win over the margin: on the last
+full run 8 of 256 lead pairs were over the 5 mm line, all an arm against the chest in a two-handed
+clip (Arianna `read_sit` 29 mm, arianna_gi `tennis_backhand` 19 mm, Mom `stir` 10 mm), none in a
+head or face. spin.mjs still finds 4 whips of 41 to 54 degrees on Arianna's two bodies
+(`tennis_serve`, `wash_hands_done`) that the guard added. Babcia's upper arms are sunk into her round trunk in the bind pose, so every clip
+of hers stays 5 to 14 mm over the line until her model is changed.

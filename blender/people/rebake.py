@@ -8,7 +8,13 @@ pose solver uses, written by lib/pipeline.py when PEOPLE_GEO_DUMP is set), write
 the place of the old ones in a copy of <src>/<name>.glb (the mesh, the skin and every other clip stay
 byte for byte) and updates the clip's length and speed in the sidecar. --out may be the same folder
 as --src. --verify writes nothing: it bakes with clips.py as it is and prints the largest difference
-to what each GLB already holds (proves that this bake and the pipeline's own are the same thing)."""
+to what each GLB already holds (proves that this bake and the pipeline's own are the same thing).
+
+    blender42 -b --factory-startup -P blender/people/rebake.py -- --arm-weights --out DIR [--src public/models] [--people a,b]
+
+--arm-weights bakes no clip: it takes the body out of the arms' skin weights, in place (see arm_weights
+below; the children's thick forearms lie against the belly in the bind pose, and the automatic weights
+gave their inner skin to the spine)."""
 import json
 import os
 import struct
@@ -67,6 +73,117 @@ def acc_data(j, binb, i):
     off = bv.get("byteOffset", 0) + ac.get("byteOffset", 0)
     return np.frombuffer(bytes(binb[off:off + 4 * k * ac["count"]]), "<f4").reshape(ac["count"], k)
 
+
+def arm_weights(who):
+    """A forearm's or a hand's skin follows the arm and nothing else, the body's skin never follows a
+    forearm or a hand, and the bones below the chest hold none of an arm. Where the automatic weights mixed
+    them (a child's forearm lies flat against the belly in the bind pose, so its inner skin was given 30 to
+    45 % to the spine, and the belly's skin there partly to the forearm), the arm's skin stayed behind on
+    the belly when the arm moved and the belly's was pulled out with it. Whose a mixed vertex is: the kind
+    of the nearest unmixed vertex ALONG THE MESH (a sleeve joins the body only at the shoulder, so along
+    the mesh a forearm's vertex is far from the belly it touches). The chest keeps its share of the upper
+    arm (the shoulder), not of a forearm. The weights are moved to the heaviest bone of the right kind on
+    the same vertex, so every vertex still adds up to what it did.
+    Returns (arm vertices changed, body vertices changed)."""
+    j, binb = read_glb(os.path.join(src, who + ".glb"))
+    jn = [j["nodes"][i]["name"].replace(".", "") for i in j["skins"][0]["joints"]]
+    # 0 forearm and hand, 1 upper arm, 2 below the chest, 3 chest, 4 the rest (neck, head, hair, eyes)
+    kind = np.array([0 if n.startswith(("forearm", "hand")) else 1 if n.startswith("upper_arm") else 3 if n == "chest"
+                     else 2 if n.startswith(("spine", "hips", "thigh", "shin", "foot")) else 4 for n in jn])
+    DT = {5121: ("u1", 255.0), 5123: ("<u2", 65535.0), 5125: ("<u4", 1.0), 5126: ("<f4", 1.0)}
+    done = [0, 0]
+    seen = set()
+    for m in j["meshes"]:
+        for p in m["primitives"]:
+            at = p["attributes"]
+            if "JOINTS_0" not in at or at["WEIGHTS_0"] in seen:
+                continue
+            seen.add(at["WEIGHTS_0"])
+
+            def view(i, k):
+                ac = j["accessors"][i]
+                bv = j["bufferViews"][ac["bufferView"]]
+                assert not bv.get("byteStride"), "interleaved"
+                dt, sc = DT[ac["componentType"]]
+                off = bv.get("byteOffset", 0) + ac.get("byteOffset", 0)
+                return off, dt, sc, np.frombuffer(bytes(binb[off:off + np.dtype(dt).itemsize * k * ac["count"]]), dt).reshape(ac["count"], k)
+            pos = acc_data(j, binb, at["POSITION"])
+            jo, jdt, _, J = view(at["JOINTS_0"], 4)
+            wo, wdt, wsc, W0 = view(at["WEIGHTS_0"], 4)
+            _, idt, _, idx = view(p["indices"], 1)
+            idx = idx.reshape(-1).astype(np.int64)
+            W = W0.astype(np.float64) / wsc
+            J = J.astype(np.int64).copy()
+            K = kind[J]
+            fore = (W * (K == 0)).sum(1)
+            up = (W * (K == 1)).sum(1)
+            low = (W * (K == 2)).sum(1)
+            chest = (W * (K == 3)).sum(1)
+            total = W.sum(1)
+            mixed = ((fore > 0) & (low + chest > 0)) | ((up > 0) & (low > 0))
+            if not mixed.any():
+                continue
+            # along the mesh (vertices at the same place are one): the kind of the nearest unmixed vertex
+            _, weld = np.unique(np.round(pos * 1e5).astype(np.int64), axis=0, return_inverse=True)
+            weld = weld.reshape(-1)
+            nw = int(weld.max()) + 1
+            nb = [[] for _ in range(nw)]
+            for a_, b_, c_ in weld[idx].reshape(-1, 3).tolist():
+                nb[a_] += (b_, c_)
+                nb[b_] += (a_, c_)
+                nb[c_] += (a_, b_)
+            label = np.zeros(nw, np.int8)      # 1 an arm's, 2 the body's
+            for i in np.nonzero((fore + up >= 0.98 * total) & (total > 0))[0]:
+                label[weld[i]] = 1
+            for i in np.nonzero((fore + up <= 0.02 * total) & (total > 0))[0]:
+                label[weld[i]] = 2
+            front = [int(x) for x in np.nonzero(label)[0]]
+            while front:
+                nxt = []
+                for x in front:
+                    for y in nb[x]:
+                        if not label[y]:
+                            label[y] = label[x]
+                            nxt.append(y)
+                front = nxt
+            W = W.copy()
+            for i in np.nonzero(mixed)[0]:
+                if label[weld[i]] == 1:
+                    drop = (K[i] == 2) | ((K[i] == 3) & (fore[i] >= 0.3 * total[i]))
+                    keep = (K[i] <= 1)
+                    which = 0
+                else:
+                    drop = (K[i] == 0)
+                    keep = (K[i] >= 1)
+                    which = 1
+                drop &= W[i] > 0
+                if not drop.any() or not (keep & (W[i] > 0)).any():
+                    continue
+                to = int(np.argmax(np.where(keep, W[i], -1)))
+                W[i, to] += W[i, drop].sum()
+                W[i, drop] = 0
+                J[i, drop] = J[i, to]
+                done[which] += 1
+            new = W * wsc
+            if wdt != "<f4":
+                # (whole numbers that still add up to the same)
+                r = np.round(new)
+                r[np.arange(len(r)), np.argmax(r, 1)] += np.round(W0.astype(np.float64).sum(1) - r.sum(1))
+                new = r
+            wb = np.asarray(new, wdt).tobytes()
+            binb[wo:wo + len(wb)] = wb
+            jb = np.asarray(J, jdt).tobytes()
+            binb[jo:jo + len(jb)] = jb
+    os.makedirs(out_dir, exist_ok=True)
+    write_glb(os.path.join(out_dir, who + ".glb"), j, binb)
+    return tuple(done)
+
+
+if "--arm-weights" in a:
+    for who in people:
+        if os.path.exists(os.path.join(src, who + ".glb")):
+            print("ARM WEIGHTS", who, "arm vertices freed of the body: %d, body vertices freed of a forearm: %d" % arm_weights(who))
+    sys.exit(0)
 
 for who in people:
     gp = os.path.join(geo_dir, who + ".geo.json")

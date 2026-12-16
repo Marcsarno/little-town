@@ -256,7 +256,12 @@ function rigOfModel(model: THREE.Object3D, height: number): Rig | null {
   if (rest.some((v) => !v)) return null;
   const rig = makeRig(rest, height, s ? bodyOfSkin(model) : null);
   if (s) {
-    try { rig.guard = guardOfSkin(model, rig); } catch (e) { console.warn('[art] no collision shapes for a model', e); rig.guard = null; }
+    const t0 = performance.now();
+    // (not for a body whose upper arm is shorter than GUARD_MIN_ARM, Lilah's 5.4 cm: all of such an arm is inside the
+    // shoulder, the guard cannot get it clear, and what it tried pulled her clapping hands 12 cm apart and made her
+    // arms jump; she plays her clips as authored)
+    try { rig.guard = rig.off[I('forearmL')].length() < GUARD_MIN_ARM ? null : guardOfSkin(model, rig); } catch (e) { console.warn('[art] no collision shapes for a model', e); rig.guard = null; }
+    Guard.stats.shapesMs += performance.now() - t0;
   }
   return rig;
 }
@@ -784,41 +789,73 @@ function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: R
 // ------------------------------------------------------------------------------------ the guard
 // No arm goes into the body (docs/CLIPS_HANDOFF.md, "The guard"). Every person gets, once, from its own skin:
 //   shells  head (hair cap, ears, nose and chin are in it), neck, chest, belly, pelvis, each thigh: how far the
-//           skin reaches from the middle of the part in every direction (an octahedral map of GN x GN cells that
-//           rides the part's bone), so a shell hugs the real surface instead of being an egg round it;
-//   balls   each hand (a few spheres that cover the mitten), each forearm and the outer half of each upper arm
-//           (spheres along the bone), and a held prop (points along it, in the hand's socket).
-// A clip is then gone through 60 times a second: where a ball is inside a shell (plus the skin margin) it is
-// pushed out along the shell's own slope, the push is shared between elbow and wrist, and the arm is solved
-// again from the shoulder (two bones, the elbow on the side it was on, the hand's turn in the world kept).
-// The pushes are eased over time (the largest push within 0.1 s either side, then smoothed) and the arm is
-// pushed clear once more from there, so nothing pops and a hand that taps at the face keeps tapping, at the
-// skin. Arms that never touch are left exactly as they were (their tracks are not rewritten).
-const GN = 24;
+//           skin reaches from the middle of the part, measured in the part's own half sizes, as a map that rides
+//           the part's bone, so a shell hugs the real surface instead of being an egg round it. The head's map
+//           is over every direction (an octahedral map of GN x GN cells); the others are tubes (how far from
+//           the part's upright axis, by angle and height: NA x NY cells), so they push an arm out sideways and
+//           never out of one part into the next;
+//   points  real skin points of each hand, each forearm and the outer half of each upper arm (spread evenly,
+//           each in its bone's frame), and a held prop (points along it, in the hand's socket).
+// A clip is then gone through 60 times a second, in order: where a point is inside a shell (plus the skin
+// margin) the arm is pushed out along the shell's own slope (the deepest point of each part, the push shared
+// between elbow and wrist, both bones kept their length from the shoulder, the hand's turn in the world kept).
+// Each frame starts from where the frame before ended (most of its push), so an arm that a clip sends through
+// the head slides round it on the side it came in, and comes back to the clip's own pose within a tenth of a
+// second of being free. The pushes are then smoothed a little over time and every frame is pushed clear once
+// more. Arms that never touch are left exactly as they were (their tracks are not rewritten).
+const GN = 32;
 const GW = GN + 1;
-/** The skin margin (m): a ball stops this far outside a shell. */
-const SKIN = 0.005;
+/** The skin margin (m): an arm point stops this far outside a shell. */
+const SKIN = 0.008;
 /** For a hand that is meant to be at the face (a clip that keeps its head as animated, a head-anchored arm). */
 const SKIN_TOUCH = 0.0015;
-/** Shells in this order; the bones whose skin each one is made of. */
+/** Of a frame's push, how much the next frame starts with when the arm is clear there (else all of it). */
+const KEEP = 0.85;
+/** A tube's map: angles round the axis, rows up it. */
+const NA = 64, NY = 16;
+/** Shells in this order; the bones whose skin each one is made of. The first (the head) is a ball, the others tubes. */
 const SHELLS: [string, string, string[]][] = [
   ['head', 'head', ['head', 'eyeL', 'eyeR']], ['neck', 'neck', ['neck']], ['chest', 'chest', ['chest']], ['belly', 'spine', ['spine']],
   ['pelvis', 'hips', ['hips']], ['thighL', 'thighL', ['thighL']], ['thighR', 'thighR', ['thighR']],
 ];
 const HEAD_SHELL = 0;
+/** Skin points kept per part of an arm, and the numbers each one is. */
+/** Upper arm and forearm stay this much farther off than the hand: the skin under an arm and at a waist is soft and moves with
+ *  two bones, which the shapes (each rigid with one bone) do not follow to better than about 7 mm. */
+const SKIN_ARM = 0.007;
+const N_HAND = 40, N_FORE = 40, N_UPPER = 36, PT = 6;
 
-interface Shell { name: string; bone: number; c: THREE.Vector3; R: Float32Array; far: number }
-interface ArmBalls {
-  /** Along the upper arm and the forearm: [share of the bone's length, radius]... */
-  up: number[]; fa: number[];
-  /** The hand: [x, y, z (from the wrist, the hand's frame), radius]... */
-  hand: number[];
+interface Shell {
+  name: string; bone: number;
+  /** The middle (from the bone's joint, the bone's frame) and the half sizes the map is measured in. */
+  c: THREE.Vector3; e: THREE.Vector3;
+  /** How far the skin reaches in each direction, in half sizes (a tube: from its axis, [row * NA + angle]). */
+  R: Float32Array; tube: boolean;
+  /** The farthest skin from the middle (m), what turns the margin into half sizes at most, and the largest half size across. */
+  far: number; rej: number; big: number;
+}
+interface ArmPts {
+  /**
+   * Skin points [x, y, z, t, a, m]: from the shoulder (upper arm), the elbow (forearm), the wrist (hand), each in
+   * its bone's frame; t: how far along the bone; a: how deep the point is in the shells `m` (bits) in the bind
+   * pose (a thick forearm lies against the belly by design: that much is never counted).
+   */
+  up: Float32Array; fa: Float32Array; hand: Float32Array;
+  /** A ball round each part's points [x, y, z, r] x 3 (upper arm, forearm, hand), the same frames. */
+  ball: Float32Array;
+  /**
+   * For each part (upper arm, forearm, hand) and each shell [x, y, z]: add it to a point to get where that point is
+   * in the shell's frame in the bind pose. A point's allowance `a` counts in full only within 1 cm of there and not
+   * at all 3 cm away: a sleeve that lies against the jacket where it hangs may not go that deep into the chest
+   * somewhere else. (Forearm and hand; the upper arm's allowance counts everywhere, it cannot leave the chest.)
+   */
+  home: Float32Array[];
   /** The hand socket from the wrist, the hand's frame (a held prop rides it). */
   sock: THREE.Vector3;
-  /** What each ball is inside each shell in the bind pose (never counted): [ball * shells + shell]. */
-  allow: Float32Array;
+  /** (reports) skin points left out because they are deep in a shell in the bind pose, per part. */
+  out: number[];
 }
-interface GuardData { shells: Shell[]; arms: { L: ArmBalls; R: ArmBalls } }
+interface GuardData { shells: Shell[]; arms: { L: ArmPts; R: ArmPts } }
 /** A prop in a hand for the guard: points along it in the socket's frame, and its thickness. */
 export interface GuardProp { side: 'L' | 'R'; pts: [number, number, number][]; r: number }
 
@@ -851,16 +888,58 @@ function sewShell(R: Float32Array) {
   }
 }
 
+/** A tube's angle (0..NA) for a direction (x, z) across its axis: even steps round the diamond |x| + |z| = 1, from +z through +x. */
+function tubeA(x: number, z: number) {
+  const s = Math.abs(x) + Math.abs(z) || 1, t = z / s;
+  return (x >= 0 ? 1 - t : 3 + t) * (NA / 4);
+}
+/** How far a tube's skin is from its axis at an angle (0..NA, any turn of it) and a row (0..NY). */
+function tubeR(R: Float32Array, a: number, v: number) {
+  let i = Math.floor(a);
+  const fa = a - i;
+  i = ((i % NA) + NA) % NA;
+  const i1 = i + 1 === NA ? 0 : i + 1;
+  let j = Math.floor(v);
+  if (j < 0) j = 0; else if (j > NY - 1) j = NY - 1;
+  let fv = v - j;
+  if (fv < 0) fv = 0; else if (fv > 1) fv = 1;
+  const o = j * NA;
+  return (R[o + i] * (1 - fa) + R[o + i1] * fa) * (1 - fv) + (R[o + NA + i] * (1 - fa) + R[o + NA + i1] * fa) * fv;
+}
+
+/** `n` of the points [x, y, z, ...] (stride `st`) spread as far from each other as can be; the first is the one farthest from `from`. */
+function spread(pts: number[], st: number, n: number, from: THREE.Vector3): number[] {
+  const m = pts.length / st;
+  if (m <= n) return Array.from({ length: m }, (_, i) => i);
+  const dmin = new Float32Array(m).fill(Infinity);
+  let far = 0, fd = -1;
+  for (let i = 0; i < m; i++) { const d = (pts[i * st] - from.x) ** 2 + (pts[i * st + 1] - from.y) ** 2 + (pts[i * st + 2] - from.z) ** 2; if (d > fd) { fd = d; far = i; } }
+  const out: number[] = [];
+  for (let k = 0; k < n; k++) {
+    out.push(far);
+    const x = pts[far * st], y = pts[far * st + 1], z = pts[far * st + 2];
+    fd = -1;
+    for (let i = 0; i < m; i++) {
+      const d = (pts[i * st] - x) ** 2 + (pts[i * st + 1] - y) ** 2 + (pts[i * st + 2] - z) ** 2;
+      if (d < dmin[i]) dmin[i] = d;
+      if (dmin[i] > fd) { fd = dmin[i]; far = i; }
+    }
+  }
+  return out;
+}
+
 /** The collision shapes of a person, from the skin in its bind pose. */
 function guardOfSkin(model: THREE.Object3D, rig: Rig): GuardData | null {
   const shellOf = new Int8Array(NB).fill(-1);
   SHELLS.forEach(([, , bones], k) => { for (const b of bones) shellOf[I(b)] = k; });
   const ns = SHELLS.length;
-  // pass 1: every vertex's shell (0.4 or more of its weight) and arm bone (half or more); the shells' boxes
-  interface Part { pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute; bind: THREE.Matrix4; shell: Int8Array; index: THREE.BufferAttribute | null }
+  // pass 1: every vertex in the bind pose, its shell and arm bone (half or more of its weight); the shells' boxes
+  interface Part { P: Float32Array; shell: Int8Array; index: ArrayLike<number> | null; count: number }
   const parts: Part[] = [];
   const lo = SHELLS.map(() => new THREE.Vector3(Infinity, Infinity, Infinity)), hi = SHELLS.map(() => new THREE.Vector3(-Infinity, -Infinity, -Infinity));
   const armBones = ['upper_armL', 'forearmL', 'handL', 'upper_armR', 'forearmR', 'handR'].map(I);
+  const armOf = new Int8Array(NB).fill(-1);
+  armBones.forEach((b, k) => { armOf[b] = k; });
   const armPts: number[][] = armBones.map(() => []);
   const v = new THREE.Vector3();
   const wsum = new Float32Array(ns);
@@ -871,39 +950,68 @@ function guardOfSkin(model: THREE.Object3D, rig: Rig): GuardData | null {
     if (!pos || !si || !sw) return;
     const which = m.skeleton.bones.map((b) => IDX[b.name] ?? -1);
     const shell = new Int8Array(pos.count).fill(-1);
+    const P = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
       wsum.fill(0);
       let total = 0, arm = -1, armW = 0;
       for (let c = 0; c < 4; c++) {
-        const w = sw.getComponent(i, c), b = which[si.getComponent(i, c)];
+        const w = sw.getComponent(i, c);
+        if (w <= 0) continue;
         total += w;
-        if (b < 0 || w <= 0) continue;
+        const b = which[si.getComponent(i, c)];
+        if (b < 0) continue;
         if (shellOf[b] >= 0) wsum[shellOf[b]] += w;
-        const a = armBones.indexOf(b);
-        if (a >= 0 && w > armW) { armW = w; arm = a; }
+        else if (armOf[b] >= 0 && w > armW) { armW = w; arm = armOf[b]; }
       }
-      if (total <= 0) continue;
-      let best = -1, bw = 0.4 * total;
-      for (let k = 0; k < ns; k++) if (wsum[k] >= bw) { bw = wsum[k]; best = k; }
       v.fromBufferAttribute(pos, i).applyMatrix4(m.bindMatrix);
+      P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z;
+      if (total <= 0) continue;
+      // (a shell's: the shells hold more of it than an arm does and 0.4 of it or more; the shell that holds most)
+      let best = -1, bw = 0, sum = 0;
+      for (let k = 0; k < ns; k++) { sum += wsum[k]; if (wsum[k] > bw) { bw = wsum[k]; best = k; } }
+      if (sum < 0.4 * total || sum < armW) best = -1;
       if (best >= 0) { shell[i] = best; lo[best].min(v); hi[best].max(v); }
       if (arm >= 0 && armW >= 0.5 * total) armPts[arm].push(v.x, v.y, v.z);
     }
-    parts.push({ pos, bind: m.bindMatrix, shell, index: m.geometry.index });
+    const ix = m.geometry.index;
+    parts.push({ P, shell, index: ix ? (ix.array as ArrayLike<number>) : null, count: ix ? ix.count : pos.count });
   });
   if (!parts.length || lo[HEAD_SHELL].x === Infinity) return null;
-  // pass 2: the maps. Every triangle with a corner in a shell is sampled into it (corners, edge middles, middle):
-  // each sample raises the four nodes round it, so the map is never under the skin between nodes
-  const shells: Shell[] = SHELLS.map(([name, bone], k) => ({
-    name, bone: I(bone), far: 0, R: new Float32Array(GW * GW).fill(-1),
-    c: lo[k].x === Infinity ? new THREE.Vector3() : lo[k].clone().add(hi[k]).multiplyScalar(0.5).sub(rig.rest[I(bone)]),
-  }));
+  // pass 2: the maps. Every vertex of a shell is put in it, and so are the corners of a triangle on a seam and
+  // the middles of a large triangle: each sample raises the four nodes round it, so the map is never under the
+  // skin between nodes
+  const shells: Shell[] = SHELLS.map(([name, bone], k) => {
+    const none = lo[k].x === Infinity;
+    const e = none ? new THREE.Vector3(1, 1, 1) : hi[k].clone().sub(lo[k]).multiplyScalar(0.5);
+    e.set(Math.max(e.x, 0.01), Math.max(e.y, 0.01), Math.max(e.z, 0.01));
+    const tube = k !== HEAD_SHELL;
+    return {
+      name, bone: I(bone), far: 0, tube, e, big: tube ? Math.max(e.x, e.z) : Math.max(e.x, e.y, e.z),
+      rej: tube ? 2.45 / Math.min(e.x, e.z) : 1.72 / Math.min(e.x, e.y, e.z), R: new Float32Array(tube ? (NY + 1) * NA : GW * GW).fill(-1),
+      c: none ? new THREE.Vector3() : lo[k].clone().add(hi[k]).multiplyScalar(0.5).sub(rig.rest[I(bone)]),
+    };
+  });
   const cen = shells.map((sh) => sh.c.clone().add(rig.rest[sh.bone]));
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), p = new THREE.Vector3();
-  const put = (k: number, q: THREE.Vector3) => {
-    const sh = shells[k], x = q.x - cen[k].x, y = q.y - cen[k].y, z = q.z - cen[k].z;
-    const r = Math.hypot(x, y, z);
-    if (r < 1e-5) return;
+  const put = (k: number, px: number, py: number, pz: number) => {
+    const sh = shells[k], e = sh.e;
+    const mx = px - cen[k].x, my = py - cen[k].y, mz = pz - cen[k].z;
+    const x = mx / e.x, y = my / e.y, z = mz / e.z;
+    const m = Math.sqrt(mx * mx + my * my + mz * mz);
+    if (m > sh.far) sh.far = m;
+    if (sh.tube) {
+      const r = Math.sqrt(x * x + z * z);
+      if (r < 1e-4) return;
+      const a = tubeA(x, z), i = Math.min(NA - 1, Math.floor(a)), i1 = i + 1 === NA ? 0 : i + 1;
+      const j = Math.min(NY - 1, Math.max(0, Math.floor((y * 0.5 + 0.5) * NY))), o = j * NA;
+      const R = sh.R;
+      if (r > R[o + i]) R[o + i] = r;
+      if (r > R[o + i1]) R[o + i1] = r;
+      if (r > R[o + NA + i]) R[o + NA + i] = r;
+      if (r > R[o + NA + i1]) R[o + NA + i1] = r;
+      return;
+    }
+    const r = Math.sqrt(x * x + y * y + z * z);
+    if (r < 1e-4) return;
     octa(x, y, z, uv);
     const i = Math.min(GN - 1, Math.max(0, Math.floor(uv[0]))), j = Math.min(GN - 1, Math.max(0, Math.floor(uv[1]))), o = j * GW + i;
     const R = sh.R;
@@ -912,25 +1020,53 @@ function guardOfSkin(model: THREE.Object3D, rig: Rig): GuardData | null {
     if (r > R[o + GW]) R[o + GW] = r;
     if (r > R[o + GW + 1]) R[o + GW + 1] = r;
   };
+  const BIG = 0.012 * 0.012;
   for (const part of parts) {
-    const n = part.index ? part.index.count : part.pos.count;
-    for (let t = 0; t + 2 < n; t += 3) {
-      const ia = part.index ? part.index.getX(t) : t, ib = part.index ? part.index.getX(t + 1) : t + 1, ic = part.index ? part.index.getX(t + 2) : t + 2;
-      const sa = part.shell[ia], sb = part.shell[ib], sc = part.shell[ic];
+    const { P, shell, index, count } = part;
+    for (let i = 0; i < shell.length; i++) if (shell[i] >= 0) put(shell[i], P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+    for (let t = 0; t + 2 < count; t += 3) {
+      const ia = index ? index[t] : t, ib = index ? index[t + 1] : t + 1, ic = index ? index[t + 2] : t + 2;
+      const sa = shell[ia], sb = shell[ib], sc = shell[ic];
       if (sa < 0 && sb < 0 && sc < 0) continue;
-      a.fromBufferAttribute(part.pos, ia).applyMatrix4(part.bind);
-      b.fromBufferAttribute(part.pos, ib).applyMatrix4(part.bind);
-      c.fromBufferAttribute(part.pos, ic).applyMatrix4(part.bind);
-      for (const k of sa === sb && sb === sc ? [sa] : [...new Set([sa, sb, sc])]) {
-        if (k < 0) continue;
-        put(k, a); put(k, b); put(k, c);
-        put(k, p.copy(a).add(b).multiplyScalar(0.5)); put(k, p.copy(b).add(c).multiplyScalar(0.5)); put(k, p.copy(c).add(a).multiplyScalar(0.5));
-        put(k, p.copy(a).add(b).add(c).multiplyScalar(1 / 3));
+      const ax = P[ia * 3], ay = P[ia * 3 + 1], az = P[ia * 3 + 2], bx = P[ib * 3], by = P[ib * 3 + 1], bz = P[ib * 3 + 2], cx = P[ic * 3], cy = P[ic * 3 + 1], cz = P[ic * 3 + 2];
+      const seam = sa !== sb || sb !== sc;
+      const big = (ax - bx) ** 2 + (ay - by) ** 2 + (az - bz) ** 2 > BIG || (bx - cx) ** 2 + (by - cy) ** 2 + (bz - cz) ** 2 > BIG || (cx - ax) ** 2 + (cy - ay) ** 2 + (cz - az) ** 2 > BIG;
+      if (!seam && !big) continue;
+      for (let w = 0; w < 3; w++) {
+        const k = w === 0 ? sa : w === 1 ? sb : sc;
+        if (k < 0 || (w === 1 && sb === sa) || (w === 2 && (sc === sa || sc === sb))) continue;
+        if (seam) { put(k, ax, ay, az); put(k, bx, by, bz); put(k, cx, cy, cz); }
+        if (big) {
+          put(k, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2); put(k, (bx + cx) / 2, (by + cy) / 2, (bz + cz) / 2); put(k, (cx + ax) / 2, (cy + ay) / 2, (cz + az) / 2);
+          put(k, (ax + bx + cx) / 3, (ay + by + cy) / 3, (az + bz + cz) / 3);
+        }
       }
     }
   }
   for (const sh of shells) {
     const R = sh.R;
+    if (sh.tube) {
+      // (angles with no skin at a height: as near as the nearest skin beside, above or below them)
+      for (let pass = 0; pass < NA + NY; pass++) {
+        let empty = 0;
+        const next = R.slice();
+        for (let j = 0; j <= NY; j++) for (let i = 0; i < NA; i++) {
+          const o = j * NA + i;
+          if (R[o] >= 0) continue;
+          let m = Infinity;
+          const l = R[j * NA + (i + NA - 1) % NA], r = R[j * NA + (i + 1) % NA];
+          if (l >= 0) m = Math.min(m, l);
+          if (r >= 0) m = Math.min(m, r);
+          if (j > 0 && R[o - NA] >= 0) m = Math.min(m, R[o - NA]);
+          if (j < NY && R[o + NA] >= 0) m = Math.min(m, R[o + NA]);
+          if (m < Infinity) next[o] = m; else empty++;
+        }
+        R.set(next);
+        if (!empty) break;
+      }
+      for (let o = 0; o < R.length; o++) if (R[o] < 0) R[o] = 0;
+      continue;
+    }
     sewShell(R);
     // directions with no skin (where the part goes on into its neighbour): as near as the nearest skin round them
     for (let pass = 0; pass < GW * 2; pass++) {
@@ -949,93 +1085,94 @@ function guardOfSkin(model: THREE.Object3D, rig: Rig): GuardData | null {
       R.set(next);
       if (!empty) break;
     }
-    for (let o = 0; o < R.length; o++) { if (R[o] < 0) R[o] = 0; sh.far = Math.max(sh.far, R[o]); }
+    for (let o = 0; o < R.length; o++) if (R[o] < 0) R[o] = 0;
     sewShell(R);
   }
-  // the arms
-  const arm = (s: 'L' | 'R'): ArmBalls => {
+  const g: GuardData = { shells, arms: { L: null as unknown as ArmPts, R: null as unknown as ArmPts } };
+  // the arms: skin points that are clear of every shell in the bind pose (a sleeve's top is in the chest by design)
+  const G = new Guard(rig, g, 0);
+  G.place(BONES.map(() => new THREE.Quaternion()), rig.rest, false);
+  const arm = (s: 'L' | 'R'): ArmPts => {
     const k0 = s === 'L' ? 0 : 3;
-    const ua = I('upper_arm' + s), fa = I('forearm' + s), hd = I('hand' + s);
-    const along = (pts: number[], A: THREE.Vector3, B: THREE.Vector3, stations: number[]) => {
-      const out: number[] = [];
-      const d = B.clone().sub(A), L = d.length();
-      d.normalize();
-      const half = (stations[1] - stations[0]) * 0.55 * L;
-      for (const st of stations) {
-        let r = 0;
-        for (let i = 0; i < pts.length; i += 3) {
-          const x = pts[i] - A.x, y = pts[i + 1] - A.y, z = pts[i + 2] - A.z;
-          const t = x * d.x + y * d.y + z * d.z - st * L;
-          if (Math.abs(t) > half) continue;
-          r = Math.max(r, Math.hypot(x - (t + st * L) * d.x, y - (t + st * L) * d.y, z - (t + st * L) * d.z, t));
+    const joints = [rig.rest[I('upper_arm' + s)], rig.rest[I('forearm' + s)], rig.rest[I('hand' + s)]];
+    const ends = [joints[1], joints[2], null];
+    const ball = new Float32Array(12);
+    const left = [0, 0, 0];
+    const seg = (j: number, n: number): Float32Array => {
+      const A = joints[j], B = ends[j], src = armPts[k0 + j];
+      const d = B ? B.clone().sub(A) : null, L2 = d ? d.lengthSq() : 1;
+      const ok: number[] = [];
+      for (let i = 0; i < src.length; i += 3) {
+        const x = src[i] - A.x, y = src[i + 1] - A.y, z = src[i + 2] - A.z;
+        const t = d ? (x * d.x + y * d.y + z * d.z) / L2 : 0;
+        // (the upper arm: its elbow half, and nothing within 4.5 cm of the shoulder joint; its shoulder end is in the chest by design)
+        if (j === 0 && (t < 0.5 || t * Math.sqrt(L2) < 0.045)) continue;
+        let allow = 0, bits = 0;
+        _v.set(src[i], src[i + 1], src[i + 2]);
+        for (let k = 0; k < G.ns; k++) {
+          const dep = G.depth(_v, SKIN + (j < 2 ? SKIN_ARM : 0), 1 << k, 0, 0);
+          if (dep > 0) { allow = Math.max(allow, dep + 0.001); bits |= 1 << G.sk[k]; }
         }
-        if (r > 0) out.push(st, r);
+        if (allow > 0.03 + (j < 2 ? SKIN_ARM : 0)) { left[j]++; continue; }      // (a sleeve's top: in the chest by design)
+        ok.push(x, y, z, j === 0 ? Math.max(0.5, Math.min(1, t)) : Math.max(0, Math.min(1, t)), allow, bits);
       }
+      // an arm segment is sampled on its hull: round the bone in 16 directions and along it in 8 steps, the skin point
+      // farthest from the bone in each (what sticks out is what goes into the body first), then spread out evenly
+      let from = ok;
+      if (d) {
+        const ax = d.clone().normalize();
+        const u = new THREE.Vector3(1, 0, 0).cross(ax).lengthSq() > 0.1 ? new THREE.Vector3(1, 0, 0).cross(ax).normalize() : new THREE.Vector3(0, 0, 1).cross(ax).normalize();
+        const w = ax.clone().cross(u);
+        const best = new Int32Array(8 * 16).fill(-1), far = new Float32Array(8 * 16);
+        for (let i = 0; i < ok.length; i += PT) {
+          const x = ok[i], y = ok[i + 1], z = ok[i + 2];
+          const pu = x * u.x + y * u.y + z * u.z, pw = x * w.x + y * w.y + z * w.z;
+          const r = pu * pu + pw * pw;
+          const cell = Math.min(7, Math.max(0, Math.floor(ok[i + 3] * 8))) * 16 + (Math.floor(((Math.atan2(pw, pu) + Math.PI) / (2 * Math.PI)) * 16) & 15);
+          if (best[cell] < 0 || r > far[cell]) { best[cell] = i; far[cell] = r; }
+        }
+        from = [];
+        for (const i of best) if (i >= 0) for (let c = 0; c < PT; c++) from.push(ok[i + c]);
+      }
+      const pick = spread(from, PT, n, new THREE.Vector3());
+      const out = new Float32Array(pick.length * PT);
+      let cx = 0, cy = 0, cz = 0;
+      pick.forEach((i, k) => { for (let c = 0; c < PT; c++) out[k * PT + c] = from[i * PT + c]; cx += from[i * PT]; cy += from[i * PT + 1]; cz += from[i * PT + 2]; });
+      const m = Math.max(1, pick.length);
+      cx /= m; cy /= m; cz /= m;
+      let r = 0;
+      for (let k = 0; k < pick.length; k++) r = Math.max(r, Math.hypot(out[k * PT] - cx, out[k * PT + 1] - cy, out[k * PT + 2] - cz));
+      ball.set([cx, cy, cz, r], j * 4);
       return out;
     };
-    // the hand: a few spheres that hold every vertex of it between them (the vertices in clusters, each cluster's
-    // sphere round the middle of its box): two or three for a mitten, more for a flat hand with fingers
-    const hp = armPts[k0 + 2], W = rig.rest[hd];
-    const hand: number[] = [];
-    const nh = hp.length / 3;
-    if (nh >= 8) {
-      let long = 0, thin = Infinity;
-      for (const d of DIRS) {
-        let a0 = Infinity, a1 = -Infinity;
-        for (let i = 0; i < hp.length; i += 3) { const x = hp[i] * d.x + hp[i + 1] * d.y + hp[i + 2] * d.z; if (x < a0) a0 = x; if (x > a1) a1 = x; }
-        long = Math.max(long, a1 - a0); thin = Math.min(thin, a1 - a0);
-      }
-      const K = Math.min(10, Math.max(2, Math.round((2 * long) / Math.max(1e-4, thin)) - 1));
-      // seeds: the vertex farthest from the wrist, then each time the vertex farthest from every seed
-      const seeds: number[] = [];
-      const dmin = new Float32Array(nh).fill(Infinity);
-      let far = 0, fd = -1;
-      for (let i = 0; i < nh; i++) { const d = (hp[i * 3] - W.x) ** 2 + (hp[i * 3 + 1] - W.y) ** 2 + (hp[i * 3 + 2] - W.z) ** 2; if (d > fd) { fd = d; far = i; } }
-      for (let k = 0; k < K; k++) {
-        seeds.push(hp[far * 3], hp[far * 3 + 1], hp[far * 3 + 2]);
-        fd = -1;
-        for (let i = 0; i < nh; i++) {
-          const d = (hp[i * 3] - seeds[k * 3]) ** 2 + (hp[i * 3 + 1] - seeds[k * 3 + 1]) ** 2 + (hp[i * 3 + 2] - seeds[k * 3 + 2]) ** 2;
-          if (d < dmin[i]) dmin[i] = d;
-          if (dmin[i] > fd) { fd = dmin[i]; far = i; }
-        }
-      }
-      const own = new Uint8Array(nh);
-      const blo = new Float32Array(K * 3), bhi = new Float32Array(K * 3);
-      for (let round = 0; round < 6; round++) {
-        blo.fill(Infinity); bhi.fill(-Infinity);
-        for (let i = 0; i < nh; i++) {
-          let bk = 0, bd = Infinity;
-          for (let k = 0; k < K; k++) { const d = (hp[i * 3] - seeds[k * 3]) ** 2 + (hp[i * 3 + 1] - seeds[k * 3 + 1]) ** 2 + (hp[i * 3 + 2] - seeds[k * 3 + 2]) ** 2; if (d < bd) { bd = d; bk = k; } }
-          own[i] = bk;
-          for (let c = 0; c < 3; c++) { const x = hp[i * 3 + c]; if (x < blo[bk * 3 + c]) blo[bk * 3 + c] = x; if (x > bhi[bk * 3 + c]) bhi[bk * 3 + c] = x; }
-        }
-        for (let k = 0; k < K; k++) if (blo[k * 3] < Infinity) for (let c = 0; c < 3; c++) seeds[k * 3 + c] = (blo[k * 3 + c] + bhi[k * 3 + c]) / 2;
-      }
-      const rad = new Float32Array(K);
-      for (let i = 0; i < nh; i++) { const k = own[i]; rad[k] = Math.max(rad[k], Math.hypot(hp[i * 3] - seeds[k * 3], hp[i * 3 + 1] - seeds[k * 3 + 1], hp[i * 3 + 2] - seeds[k * 3 + 2])); }
-      for (let k = 0; k < K; k++) if (rad[k] > 0) hand.push(seeds[k * 3] - W.x, seeds[k * 3 + 1] - W.y, seeds[k * 3 + 2] - W.z, rad[k]);
-    }
     const sockNode = model.getObjectByName('socket_hand_' + s);
-    const sock = sockNode ? sockNode.position.clone() : rig.off[hd].clone().setLength(handMid(rig, s));
-    return {
-      // (the upper arm: its elbow end. Its shoulder end is in the chest by design)
-      up: along(armPts[k0], rig.rest[ua], rig.rest[fa], [0.72, 0.95]),
-      fa: along(armPts[k0 + 1], rig.rest[fa], rig.rest[hd], [0.1, 0.3, 0.5, 0.7, 0.9]),
-      hand, sock, allow: new Float32Array(0),
-    };
+    const sock = sockNode ? sockNode.position.clone() : rig.off[I('hand' + s)].clone().setLength(handMid(rig, s));
+    const home = joints.map((J) => {
+      const h = new Float32Array(shells.length * 3);
+      shells.forEach((sh, k) => { h[k * 3] = J.x - rig.rest[sh.bone].x - sh.c.x; h[k * 3 + 1] = J.y - rig.rest[sh.bone].y - sh.c.y; h[k * 3 + 2] = J.z - rig.rest[sh.bone].z - sh.c.z; });
+      return h;
+    });
+    return { up: seg(0, N_UPPER), fa: seg(1, N_FORE), hand: seg(2, N_HAND), ball, sock, out: left, home };
   };
-  const g: GuardData = { shells, arms: { L: arm('L'), R: arm('R') } };
-  // what is inside what in the bind pose (a puffed sleeve under a shoulder strap) is never counted
-  const W = BONES.map(() => new THREE.Quaternion()), Pw = rig.rest;
-  const G = new Guard(rig, g, 0);
-  for (const s of ['L', 'R'] as const) g.arms[s].allow = G.bindDepths(s, W, Pw);
+  g.arms.L = arm('L');
+  g.arms.R = arm('R');
   return g;
 }
 
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _n = new THREE.Vector3(), _d = new THREE.Vector3();
-const _t1 = new THREE.Vector3(), _t2 = new THREE.Vector3(), _x = new THREE.Vector3();
+const _t1 = new THREE.Vector3(), _t2 = new THREE.Vector3(), _x = new THREE.Vector3(), _bn = new THREE.Vector3();
+const _ru = new THREE.Quaternion(), _rf = new THREE.Quaternion(), _u0 = new THREE.Vector3(), _f0 = new THREE.Vector3();
 const X_AXIS = new THREE.Vector3(1, 0, 0);
+/** The short turn from one direction to another (neither need be unit), into `out`. */
+function arcTo(out: THREE.Quaternion, a: THREE.Vector3, b: THREE.Vector3) {
+  const la = a.length(), lb = b.length();
+  if (la < 1e-9 || lb < 1e-9) return out.identity();
+  const d = a.dot(b) / (la * lb);
+  if (d < -0.999999) return out.identity();
+  // (a x b, |a||b| + a.b), normalised
+  out.set(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x, la * lb + a.dot(b));
+  return out.normalize();
+}
 
 /**
  * The guard of one person: its shapes, and the solver that keeps the arms out of them. `tipMax`: how far the
@@ -1043,32 +1180,40 @@ const X_AXIS = new THREE.Vector3(1, 0, 0);
  * head both level and tipped.
  */
 export class Guard {
-  /** This frame's shells in the body's space: turn (x, y, z, w) and middle, the head's tipped copies last. */
+  /** This frame's shells in the body's space: turn, its inverse and middle; the head's tipped copies last. */
   private sq: THREE.Quaternion[] = [];
+  private si: THREE.Quaternion[] = [];
   private sc: THREE.Vector3[] = [];
-  private sk: number[] = [];      // which shell each one is
-  private ns = 0;
-  /** Counters for the reports: clips gone through, clips changed, milliseconds, balls that could not be freed. */
-  static stats = { clips: 0, changed: 0, ms: 0, stuck: 0, live: 0, frames: 0 };
-  /** (reports) what was stuck where: 'ball in shell' -> frames. */
+  sk: number[] = [];      // which shell each one is
+  ns = 0;
+  private hit = -1;               // the placed shell the last `depth` was deepest in
+  /** Counters for the reports: clips gone through, clips changed, milliseconds, frames an arm could not be freed in. */
+  static stats = { clips: 0, changed: 0, ms: 0, stuck: 0, live: 0, frames: 0, shapesMs: 0, left: 0 };
+  /** (reports) what was stuck where: 'part in shell' -> frames. */
   static stuckAt: Record<string, number> = {};
+  /** (tests) the solver's settings: rounds per frame, when a round counts as no nearer. */
+  static tune = { rounds: 40, slow: 0.8, from: 12, relax: 1.5, swing: 5 };
+  static trace: string[] | null = null;
 
   constructor(readonly rig: Rig, readonly data: GuardData, readonly tipMax: number) {
-    for (let k = 0; k < data.shells.length + 2; k++) { this.sq.push(new THREE.Quaternion()); this.sc.push(new THREE.Vector3()); }
+    for (let k = 0; k < data.shells.length + 2; k++) { this.sq.push(new THREE.Quaternion()); this.si.push(new THREE.Quaternion()); this.sc.push(new THREE.Vector3()); }
   }
 
   /** Place the shells for a pose (bone turns W and places P in the body's space); `tips`: also the head tipped up. */
-  private place(W: THREE.Quaternion[], P: THREE.Vector3[], tips: boolean) {
+  place(W: THREE.Quaternion[], P: THREE.Vector3[], tips: boolean) {
     const sh = this.data.shells;
     let n = 0;
     for (let k = 0; k < sh.length; k++) {
+      if (sh[k].far <= 0) continue;
       this.sq[n].copy(W[sh[k].bone]);
+      this.si[n].copy(this.sq[n]).invert();
       this.sc[n].copy(sh[k].c).applyQuaternion(this.sq[n]).add(P[sh[k].bone]);
       this.sk[n++] = k;
     }
     if (tips && this.tipMax > 0) {
       for (const f of [0.5, 1]) {
         this.sq[n].copy(W[sh[HEAD_SHELL].bone]).multiply(_q.setFromAxisAngle(X_AXIS, -this.tipMax * f));
+        this.si[n].copy(this.sq[n]).invert();
         this.sc[n].copy(sh[HEAD_SHELL].c).applyQuaternion(this.sq[n]).add(P[sh[HEAD_SHELL].bone]);
         this.sk[n++] = HEAD_SHELL;
       }
@@ -1076,75 +1221,96 @@ export class Guard {
     this.ns = n;
   }
 
-  /**
-   * How deep a ball (middle `x`, radius r + the margin) is in the placed shells, less `allow`; the way out is
-   * left in _n (unit, the body's space). 0: it is outside them all.
-   */
-  private depth(x: THREE.Vector3, r: number, allow: Float32Array | null, ball: number, only = -1): number {
-    const shells = this.data.shells, nsh = shells.length;
-    let best = 0;
+  /** Which placed shells a ball (middle x, radius r) can reach, as bits. */
+  private near(x: THREE.Vector3, r: number): number {
+    let mask = 0;
+    const shells = this.data.shells;
     for (let k = 0; k < this.ns; k++) {
-      if (only >= 0 && k !== only) continue;
+      const far = shells[this.sk[k]].far + r;
+      if (this.sc[k].distanceToSquared(x) < far * far) mask |= 1 << k;
+    }
+    return mask;
+  }
+
+  /**
+   * How deep a point is in the placed shells `mask` (bits), counting `skin` outside them as in, less `allow` in
+   * the shells `abits`; the way out is left in _n (unit, the body's space). Only what is deeper than `floor`
+   * counts (and is worked out in full): it returns `floor` when nothing is.
+   */
+  depth(x: THREE.Vector3, skin: number, mask: number, allow: number, abits: number, floor = 0): number {
+    const shells = this.data.shells;
+    let best = floor;
+    for (let k = 0; k < this.ns; k++) {
+      if (!(mask & (1 << k))) continue;
       const sh = shells[this.sk[k]];
-      if (sh.far <= 0) continue;
       _d.copy(x).sub(this.sc[k]);
-      const far = sh.far + r;
-      const l2 = _d.lengthSq();
-      if (l2 > far * far || l2 < 1e-10) continue;
-      _d.applyQuaternion(_q.copy(this.sq[k]).invert());
-      const l = Math.sqrt(l2);
+      const far = sh.far + skin;
+      if (_d.lengthSq() > far * far) continue;
+      _d.applyQuaternion(this.si[k]);
+      const e = sh.e;
+      if (sh.tube) {
+        const v = (_d.y / e.y * 0.5 + 0.5) * NY;
+        if (v < -0.5 || v > NY + 0.5) continue;
+        const qx = _d.x / e.x, qz = _d.z / e.z, r = Math.sqrt(qx * qx + qz * qz);
+        if (r < 1e-6) continue;
+        const R = tubeR(sh.R, tubeA(qx, qz), v);
+        const al = abits & (1 << this.sk[k]) ? allow : 0;
+        // (it cannot be deeper than this, whatever the slope)
+        if ((R > r ? (R - r) * sh.big : (R - r) / sh.rej) + skin - al <= best) continue;
+        // the tube's slope there, round it and up it
+        const ux = qx / r, uz = qz / r, h = 0.06;
+        const g1 = (tubeR(sh.R, tubeA(ux - h * uz, uz + h * ux), v) - tubeR(sh.R, tubeA(ux + h * uz, uz - h * ux), v)) / (2 * h);
+        let tx = -g1 / R;
+        if (tx > 1.4) tx = 1.4; else if (tx < -1.4) tx = -1.4;
+        const gx = (ux - tx * uz) / e.x, gz = (uz + tx * ux) / e.z, gl = Math.sqrt(gx * gx + gz * gz);
+        // (up or down no more than sideways: a shoulder's slope sends a hand up and out, a seam never sends it into the next part)
+        let gy = -(tubeR(sh.R, tubeA(qx, qz), v + 0.5) - tubeR(sh.R, tubeA(qx, qz), v - 0.5)) * NY / (2 * e.y);
+        if (gy > gl) gy = gl; else if (gy < -gl) gy = -gl;
+        const gg = Math.sqrt(gl * gl + gy * gy);
+        const dep = (R - r) / gg + skin - al;
+        if (dep <= best) continue;
+        best = dep;
+        this.hit = k;
+        _n.set(gx / gg, gy / gg, gz / gg).applyQuaternion(this.sq[k]);
+        continue;
+      }
+      _d.set(_d.x / e.x, _d.y / e.y, _d.z / e.z);
+      const l = _d.length();
+      if (l < 1e-6) continue;
       const R = shellR(sh.R, _d.x, _d.y, _d.z);
-      let dep = R + r - l - (allow ? allow[ball * nsh + this.sk[k]] : 0);
-      if (dep <= best) continue;
+      const al = abits & (1 << this.sk[k]) ? allow : 0;
+      if ((R > l ? (R - l) * sh.big : (R - l) / sh.rej) + skin - al <= best) continue;
       // the shell's slope there: two steps across the direction
       _d.multiplyScalar(1 / l);
       if (Math.abs(_d.x) < 0.8) _t1.set(0, _d.z, -_d.y); else _t1.set(-_d.z, 0, _d.x);
       _t1.normalize();
       _t2.crossVectors(_d, _t1);
-      const h = 0.07;
+      const h = 0.06;
       const g1 = (shellR(sh.R, _d.x + h * _t1.x, _d.y + h * _t1.y, _d.z + h * _t1.z) - shellR(sh.R, _d.x - h * _t1.x, _d.y - h * _t1.y, _d.z - h * _t1.z)) / (2 * h);
       const g2 = (shellR(sh.R, _d.x + h * _t2.x, _d.y + h * _t2.y, _d.z + h * _t2.z) - shellR(sh.R, _d.x - h * _t2.x, _d.y - h * _t2.y, _d.z - h * _t2.z)) / (2 * h);
       // (never more than 55 degrees off the way straight out from the middle: a noisy slope is not to send it sideways)
       let tx = -g1 / R, ty = -g2 / R;
       const tl = Math.hypot(tx, ty);
       if (tl > 1.4) { tx *= 1.4 / tl; ty *= 1.4 / tl; }
-      _x.copy(_d).addScaledVector(_t1, tx).addScaledVector(_t2, ty).normalize();
-      dep *= _x.dot(_d);
+      // the way out in half sizes, then in metres
+      _x.copy(_d).addScaledVector(_t1, tx).addScaledVector(_t2, ty);
+      _x.set(_x.x / e.x, _x.y / e.y, _x.z / e.z);
+      const gl = _x.length();
+      const dep = (R - l) / gl + skin - al;
       if (dep <= best) continue;
       best = dep;
-      _n.copy(_x).applyQuaternion(this.sq[k]);
+      this.hit = k;
+      _n.copy(_x).multiplyScalar(1 / gl).applyQuaternion(this.sq[k]);
     }
     return best;
-  }
-
-  /** The balls of an arm in the bind pose against the shells: what is counted as "already there". */
-  bindDepths(s: 'L' | 'R', W: THREE.Quaternion[], P: THREE.Vector3[]): Float32Array {
-    const A = this.data.arms[s], nsh = this.data.shells.length;
-    const nb = (A.up.length + A.fa.length) / 2 + A.hand.length / 4;
-    const out = new Float32Array(nb * nsh);
-    this.place(W, P, false);
-    const S = P[I('upper_arm' + s)], E = P[I('forearm' + s)], Wr = P[I('hand' + s)];
-    let b = 0;
-    const one = (x: THREE.Vector3, r: number) => {
-      // each shell on its own
-      for (let k = 0; k < nsh; k++) {
-        const d = this.depth(x, r + SKIN, null, 0, k);
-        if (d > 0) out[b * nsh + k] = d + 0.001;
-      }
-      b++;
-    };
-    for (let i = 0; i < A.up.length; i += 2) one(_v.copy(E).sub(S).multiplyScalar(A.up[i]).add(S), A.up[i + 1]);
-    for (let i = 0; i < A.fa.length; i += 2) one(_v.copy(Wr).sub(E).multiplyScalar(A.fa[i]).add(E), A.fa[i + 1]);
-    for (let i = 0; i < A.hand.length; i += 4) one(_v.set(A.hand[i], A.hand[i + 1], A.hand[i + 2]).add(Wr), A.hand[i + 3]);
-    return out;
   }
 
   /**
    * Both bones back to their lengths from the shoulder S, elbow E and wrist T moved as little as it takes
    * (the elbow goes back onto its sphere round the shoulder; what is then wrong between elbow and wrist is
-   * shared between the two, a few times; the wrist takes the last of it).
+   * shared between the two, `wE` of it to the elbow, a few times; the wrist takes the last of it).
    */
-  private reach(S: THREE.Vector3, E: THREE.Vector3, T: THREE.Vector3, l1: number, l2: number, pole0: THREE.Vector3) {
+  private reach(S: THREE.Vector3, E: THREE.Vector3, T: THREE.Vector3, l1: number, l2: number, pole0: THREE.Vector3, wE = 0.5) {
     for (let it = 0; it < 5; it++) {
       _d.copy(E).sub(S);
       if (_d.lengthSq() < 1e-10) _d.copy(pole0);
@@ -1154,77 +1320,169 @@ export class Guard {
       if (l < 1e-6) { _d.copy(pole0).normalize(); T.copy(E).addScaledVector(_d, l2); continue; }
       const err = l - l2;
       if (it === 4 || Math.abs(err) < 1e-5) { T.copy(E).addScaledVector(_d, l2 / l); if (Math.abs(err) < 1e-5) break; continue; }
-      E.addScaledVector(_d, (0.5 * err) / l);
-      T.addScaledVector(_d, (-0.5 * err) / l);
+      E.addScaledVector(_d, (wE * err) / l);
+      T.addScaledVector(_d, (-(1 - wE) * err) / l);
     }
+  }
+
+  /** The deepest of a part's points (turned by q, from `at`); its depth, the way out in _bn, how far along the bone in `this.bt`. */
+  private bt = 0;
+  private bhit = -1;
+  private deepest(pts: Float32Array, q: THREE.Quaternion, at: THREE.Vector3, skin: number, mask: number, home: Float32Array | null): number {
+    let best = 0;
+    const shells = this.data.shells;
+    for (let k = 0; k < this.ns; k++) {
+      if (!(mask & (1 << k))) continue;
+      const sh = shells[this.sk[k]], e = sh.e, bit = 1 << this.sk[k];
+      const hx = home ? home[this.sk[k] * 3] : 0, hy = home ? home[this.sk[k] * 3 + 1] : 0, hz = home ? home[this.sk[k] * 3 + 2] : 0;
+      // the part's frame straight into the shell's: M p + o
+      _q.copy(this.si[k]).multiply(q);
+      const x = _q.x, y = _q.y, z = _q.z, w = _q.w;
+      const m00 = 1 - 2 * (y * y + z * z), m01 = 2 * (x * y - z * w), m02 = 2 * (x * z + y * w);
+      const m10 = 2 * (x * y + z * w), m11 = 1 - 2 * (x * x + z * z), m12 = 2 * (y * z - x * w);
+      const m20 = 2 * (x * z - y * w), m21 = 2 * (y * z + x * w), m22 = 1 - 2 * (x * x + y * y);
+      _v.copy(at).sub(this.sc[k]).applyQuaternion(this.si[k]);
+      const ox = _v.x, oy = _v.y, oz = _v.z;
+      const far2 = (sh.far + skin) * (sh.far + skin);
+      for (let i = 0; i < pts.length; i += PT) {
+        const px = pts[i], py = pts[i + 1], pz = pts[i + 2];
+        const lx = m00 * px + m01 * py + m02 * pz + ox, ly = m10 * px + m11 * py + m12 * pz + oy, lz = m20 * px + m21 * py + m22 * pz + oz;
+        if (lx * lx + ly * ly + lz * lz > far2) continue;
+        // (it cannot be deeper than this, whatever the slope; only what can beat the deepest so far is worked out in full)
+        let al = 0;
+        if (pts[i + 5] & bit) {
+          // (the allowance counts where the point was in the bind pose, and fades out from 1 to 3 cm away)
+          // (not the upper arm: it cannot leave the chest it grows out of)
+          const dx = lx - px - hx, dy = ly - py - hy, dz = lz - pz - hz, dd = home ? dx * dx + dy * dy + dz * dz : 0;
+          al = dd <= 1e-4 ? pts[i + 4] : dd >= 9e-4 ? 0 : pts[i + 4] * (1 - (Math.sqrt(dd) - 0.01) / 0.02);
+        }
+        let R: number, r: number;
+        if (sh.tube) {
+          const v = (ly / e.y * 0.5 + 0.5) * NY;
+          if (v < -0.5 || v > NY + 0.5) continue;
+          const qx = lx / e.x, qz = lz / e.z;
+          r = Math.sqrt(qx * qx + qz * qz);
+          if (r < 1e-6) continue;
+          R = tubeR(sh.R, tubeA(qx, qz), v);
+        } else {
+          const qx = lx / e.x, qy = ly / e.y, qz = lz / e.z;
+          r = Math.sqrt(qx * qx + qy * qy + qz * qz);
+          if (r < 1e-6) continue;
+          R = shellR(sh.R, qx, qy, qz);
+        }
+        if ((R > r ? (R - r) * sh.big : (R - r) / sh.rej) + skin - al <= best) continue;
+        const d = this.depth(_v.set(px, py, pz).applyQuaternion(q).add(at), skin, 1 << k, al, bit, best);
+        if (d > best) { best = d; _bn.copy(_n); this.bt = pts[i + 3]; this.bhit = k; }
+      }
+    }
+    return best;
+  }
+
+  /** How many of free()'s first rounds keep the wrist in place (set per frame by clip(); none on a live skeleton). */
+  private sw = 0;
+  /**
+   * How much the two hands are together in the pose as authored (a clap, two hands on one racket): 1 when the
+   * wrists are nearer than the two hands are wide, 0 from 6 cm farther apart. The wrists then keep their places and
+   * only the elbows give way, so the hands still meet.
+   */
+  private tog = 0;
+  private together(P: THREE.Vector3[]) {
+    const a = this.data.arms, r = a.L.ball[11] + a.R.ball[11];
+    this.tog = Math.max(0, Math.min(1, (r + 0.06 - P[I('handL')].distanceTo(P[I('handR')])) / 0.06));
   }
 
   /**
-   * Free one arm: E (elbow) and T (wrist) are moved, from where they are, until no ball is in a shell. Rh: the
-   * hand's turn in the body's space (kept). The shells must be placed. Returns how far the wrist and elbow
-   * moved in all (0: nothing was touching).
+   * Free one arm: E (elbow) and T (wrist) are moved, from where they are, until no point of the arm is in a
+   * shell. W, P: the pose as the clip has it (the bones' turns and places; the hand keeps its turn). The shells
+   * must be placed. Returns how far the arm was pushed in all (0: nothing was touching).
    */
-  private free(s: 'L' | 'R', S: THREE.Vector3, E: THREE.Vector3, T: THREE.Vector3, Rh: THREE.Quaternion, pole0: THREE.Vector3, skin: number, prop: GuardProp | null): number {
+  private free(s: 'L' | 'R', W: THREE.Quaternion[], P: THREE.Vector3[], E: THREE.Vector3, T: THREE.Vector3, skin: number, prop: GuardProp | null, probe = false): number {
     const A = this.data.arms[s], rig = this.rig;
-    const l1 = rig.off[I('forearm' + s)].length(), l2 = rig.off[I('hand' + s)].length();
-    const nu = A.up.length / 2, nf = A.fa.length / 2, nh = A.hand.length / 4;
-    let moved = 0, last = Infinity;
-    for (let it = 0; it < 12; it++) {
-      let step = 0, ball = 0;
-      for (let i = 0; i < nu; i++, ball++) {
-        const st = A.up[i * 2];
-        const d = this.depth(_v.copy(E).sub(S).multiplyScalar(st).add(S), A.up[i * 2 + 1] + skin, A.allow, ball);
-        if (d > 1e-4) { E.addScaledVector(_n, d / st); step += d; }
+    const ua = I('upper_arm' + s), fa = I('forearm' + s), hd = I('hand' + s);
+    const S = P[ua], Rh = W[hd];
+    const l1 = rig.off[fa].length(), l2 = rig.off[hd].length();
+    _u0.copy(P[fa]).sub(S); _f0.copy(P[hd]).sub(P[fa]);
+    const B = A.ball;
+    let moved = 0, last = Infinity, part = '', worst = 0;
+    const tune = Guard.tune, rx = tune.relax;
+    for (let it = 0; it < tune.rounds; it++) {
+      // (pE, pT: how far the elbow and the wrist were pushed this round)
+      let step = 0, pE = 0, pT = 0;
+      worst = 0;
+      // the upper arm
+      if (A.up.length) {
+        arcTo(_ru, _u0, _d.copy(E).sub(S)).multiply(W[ua]);
+        const mask = this.near(_x.set(B[0], B[1], B[2]).applyQuaternion(_ru).add(S), B[3] + skin + SKIN_ARM);
+        if (mask) {
+          const d = this.deepest(A.up, _ru, S, skin + SKIN_ARM, mask, null);
+          if (d > 1e-4 && probe) return d;
+          if (d > 1e-4) { E.addScaledVector(_bn, (rx * d) / this.bt); step += d; pE += d / this.bt; if (d > worst) { worst = d; part = 'upper arm in ' + this.data.shells[this.sk[this.bhit]].name; } }
+        }
       }
-      for (let i = 0; i < nf; i++, ball++) {
-        const st = A.fa[i * 2];
-        const d = this.depth(_v.copy(T).sub(E).multiplyScalar(st).add(E), A.fa[i * 2 + 1] + skin, A.allow, ball);
-        if (d > 1e-4) { const k = d / (st * st + (1 - st) * (1 - st)); E.addScaledVector(_n, k * (1 - st)); T.addScaledVector(_n, k * st); step += d; }
+      // the forearm
+      if (A.fa.length) {
+        arcTo(_rf, _f0, _d.copy(T).sub(E)).multiply(W[fa]);
+        const mask = this.near(_x.set(B[4], B[5], B[6]).applyQuaternion(_rf).add(E), B[7] + skin + SKIN_ARM);
+        if (mask) {
+          const d = this.deepest(A.fa, _rf, E, skin + SKIN_ARM, mask, A.home[1]);
+          if (d > 1e-4 && probe) return d;
+          if (d > 1e-4) {
+            const st = this.bt, k = (rx * d) / (st * st + (1 - st) * (1 - st));
+            // (hands that are together stay together: the forearm does not push the wrist then, the elbow gives way)
+            const kt = k * st * (1 - this.tog);
+            E.addScaledVector(_bn, k * (1 - st)); T.addScaledVector(_bn, kt); step += d;
+            pE += k * (1 - st); pT += kt;
+            if (d > worst) { worst = d; part = 'forearm in ' + this.data.shells[this.sk[this.bhit]].name; }
+          }
+        }
       }
-      for (let i = 0; i < nh; i++, ball++) {
-        const d = this.depth(_v.set(A.hand[i * 4], A.hand[i * 4 + 1], A.hand[i * 4 + 2]).applyQuaternion(Rh).add(T), A.hand[i * 4 + 3] + skin, A.allow, ball);
-        if (d > 1e-4) { T.addScaledVector(_n, d); step += d; }
+      // the hand, and what it holds
+      if (A.hand.length) {
+        const mask = this.near(_x.set(B[8], B[9], B[10]).applyQuaternion(Rh).add(T), B[11] + skin);
+        if (mask) {
+          const d = this.deepest(A.hand, Rh, T, skin, mask, A.home[2]);
+          if (d > 1e-4 && probe) return d;
+          if (d > 1e-4) { T.addScaledVector(_bn, rx * d); step += d; pT += d; if (d > worst) { worst = d; part = 'hand in ' + this.data.shells[this.sk[this.bhit]].name; } }
+        }
       }
-      if (prop && prop.side === s) for (const p of prop.pts) {
-        const d = this.depth(_v.set(p[0], p[1], p[2]).add(A.sock).applyQuaternion(Rh).add(T), prop.r + skin, null, 0);
-        if (d > 1e-4) { T.addScaledVector(_n, d); step += d; }
+      if (prop && prop.side === s) {
+        let best = 0;
+        for (const p of prop.pts) {
+          const d = this.depth(_v.set(p[0], p[1], p[2]).add(A.sock).applyQuaternion(Rh).add(T), prop.r + skin, -1, 0, 0, best);
+          if (d > best) { best = d; _bn.copy(_n); this.bhit = this.hit; }
+        }
+        if (best > 1e-4 && probe) return best;
+        if (best > 1e-4) { T.addScaledVector(_bn, best); step += best; pT += best; if (best > worst) { worst = best; part = 'prop in ' + this.data.shells[this.sk[this.bhit]].name; } }
       }
-      if (step === 0) return moved;
+      if (Guard.trace && Guard.trace.length < 400) Guard.trace.push(`${s} round ${it}: ${(step * 1000).toFixed(2)} mm, worst ${part} ${(worst * 1000).toFixed(2)} (t ${this.bt.toFixed(2)}) E ${E.x.toFixed(3)},${E.y.toFixed(3)},${E.z.toFixed(3)} T ${T.x.toFixed(3)},${T.y.toFixed(3)},${T.z.toFixed(3)} n ${_bn.x.toFixed(2)},${_bn.y.toFixed(2)},${_bn.z.toFixed(2)}`);
+      if (step === 0 || probe) return moved;
       moved += step;
-      this.reach(S, E, T, l1, l2, pole0);
-      // (no nearer than the round before, three rounds on: this arm cannot get out, it stays where it has got to)
-      if (it >= 3 && step > 0.8 * last) break;
+      // just before and at an event (a strike, a racket contact) the wrist stays where it is for the first rounds
+      // (or where its own push sent it) and the elbow swings round the line from shoulder to wrist: a hand that
+      // hits something keeps its place if the arm can get clear that way. Otherwise, and after those rounds, the
+      // joint that was pushed keeps its place and the other one follows it
+      this.reach(S, E, T, l1, l2, _u0, it < this.sw ? 1 : Math.max(this.tog, (pT + 0.1 * (pE + pT)) / (1.2 * (pE + pT))));
+      // (no nearer than the round before, four rounds on: this arm cannot get out, it stays where it has got to)
+      if (it >= tune.from && step > tune.slow * last) break;
       last = Math.min(last, step);
     }
-    Guard.stats.stuck++;
+    // (what is left under 2 mm is inside the margin)
+    if (worst > 0.002) {
+      Guard.stats.stuck++;
+      Guard.stuckAt[part] = (Guard.stuckAt[part] ?? 0) + 1;
+      if (worst > Guard.stats.left) Guard.stats.left = worst;
+    }
     return moved;
-  }
-
-  /** For the reports: which ball of an arm is deepest in which shell in a pose (after `place`). */
-  worst(s: 'L' | 'R', S: THREE.Vector3, E: THREE.Vector3, T: THREE.Vector3, Rh: THREE.Quaternion, skin: number) {
-    const A = this.data.arms[s];
-    const nu = A.up.length / 2, nf = A.fa.length / 2, nh = A.hand.length / 4;
-    let best = { d: 0, ball: '', shell: '' }, ball = 0;
-    const one = (x: THREE.Vector3, r: number, name: string) => {
-      for (let k = 0; k < this.ns; k++) {
-        const d = this.depth(x, r + skin, A.allow, ball, k);
-        if (d > best.d) best = { d, ball: name, shell: this.data.shells[this.sk[k]].name + (k >= this.data.shells.length ? '(tipped)' : '') };
-      }
-      ball++;
-    };
-    for (let i = 0; i < nu; i++) one(_v.copy(E).sub(S).multiplyScalar(A.up[i * 2]).add(S), A.up[i * 2 + 1], 'up' + i);
-    for (let i = 0; i < nf; i++) one(_v.copy(T).sub(E).multiplyScalar(A.fa[i * 2]).add(E), A.fa[i * 2 + 1], 'fa' + i);
-    for (let i = 0; i < nh; i++) one(_v.set(A.hand[i * 4], A.hand[i * 4 + 1], A.hand[i * 4 + 2]).applyQuaternion(Rh).add(T), A.hand[i * 4 + 3], 'hand' + i);
-    return best;
   }
 
   /**
    * A clip with the arms kept out of the body (see the header of this section). `tip`: the Actor tips the head
    * up in this clip (the clip is kept clear of the tipped head too); `touch`: hands are meant to be at the face
-   * (they stop at the skin, not a margin away); `prop`: a thing in a hand. Returns the clip itself when no arm
-   * ever touches.
+   * (they stop at the skin, not a margin away); `prop`: a thing in a hand; `events`: the clip's event times (a
+   * strike's contact, a racket's): what is left of an earlier push is gone by then, so a hand that is clear at
+   * its contact is exactly where the clip has it. Returns the clip itself when no arm ever touches.
    */
-  clip(src: THREE.AnimationClip, o: { tip: boolean; touch?: boolean; loop?: boolean; prop?: GuardProp | null }): THREE.AnimationClip {
+  clip(src: THREE.AnimationClip, o: { tip: boolean; touch?: boolean; loop?: boolean; prop?: GuardProp | null; events?: number[] }): THREE.AnimationClip {
     const t0 = performance.now();
     Guard.stats.clips++;
     const rig = this.rig;
@@ -1270,52 +1528,103 @@ export class Guard {
     const prop = o.prop ?? null;
     const sides = ['L', 'R'] as const;
     const chest = I('chest');
-    // pass 1: every frame on its own. The pushes (elbow, wrist) are kept in the chest's frame
+    const loop = !!o.loop && n > 2;
+    // pass 1: the frames in order, each from most of the push of the one before (a looping clip is run in over
+    // its last third of a second first). The pushes (elbow, wrist) are kept in the chest's frame
     const push = { L: new Float32Array(n * 6), R: new Float32Array(n * 6) };
     const active = { L: false, R: false };
-    const E = new THREE.Vector3(), Tw = new THREE.Vector3(), pole = new THREE.Vector3(), inv = new THREE.Quaternion();
+    const carry = { L: new Float32Array(6), R: new Float32Array(6) };
+    const E = new THREE.Vector3(), Tw = new THREE.Vector3(), inv = new THREE.Quaternion();
+    const l1 = { L: rig.off[I('forearmL')].length(), R: rig.off[I('forearmR')].length() }, l2 = { L: rig.off[I('handL')].length(), R: rig.off[I('handR')].length() };
+    const lead = loop ? Math.min(n - 1, 20) : 0;
+    // (how much of the last push a frame may keep: less and less over the 0.15 s before an event, none at it)
+    const keep = new Float32Array(n).fill(KEEP);
+    const isEvent = new Uint8Array(n);
+    for (const te of o.events ?? []) {
+      let fe = 0;
+      for (let f = 1; f < n; f++) if (Math.abs(T[f] - te) < Math.abs(T[fe] - te)) fe = f;
+      isEvent[fe] = 1;
+      for (let k = 0; fe - k >= 0 && T[fe] - T[fe - k] <= 0.15; k++) keep[fe - k] = Math.min(keep[fe - k], k / (k + 1));
+    }
     Guard.stats.frames += n;
-    for (let f = 0; f < n; f++) {
+    for (let g = -lead; g < n; g++) {
+      const f = g < 0 ? n - 1 + g : g;
       pose(f);
       this.place(W, P, o.tip);
+      this.sw = keep[f] < KEEP || isEvent[f] ? Guard.tune.swing : 0;
+      this.together(P);
+      const tg = this.tog;
+      this.tog = 0;
       inv.copy(W[chest]).invert();
       for (const s of sides) {
         const ua = I('upper_arm' + s), fa = I('forearm' + s), hd = I('hand' + s);
-        E.copy(P[fa]); Tw.copy(P[hd]); pole.copy(P[fa]).sub(P[ua]);
-        if (this.free(s, P[ua], E, Tw, W[hd], pole, skin, prop) > 2e-4) {
-          active[s] = true;
-          E.sub(P[fa]).applyQuaternion(inv).toArray(push[s], f * 6);
-          Tw.sub(P[hd]).applyQuaternion(inv).toArray(push[s], f * 6 + 3);
+        const c = carry[s];
+        const had = c[0] !== 0 || c[1] !== 0 || c[2] !== 0 || c[3] !== 0 || c[4] !== 0 || c[5] !== 0;
+        E.copy(P[fa]); Tw.copy(P[hd]);
+        if (had) {
+          // (most of the last push if the arm is clear there: it is on its way back; else all of it)
+          E.add(_v.set(c[0], c[1], c[2]).multiplyScalar(keep[f]).applyQuaternion(W[chest]));
+          Tw.add(_v.set(c[3], c[4], c[5]).multiplyScalar(keep[f]).applyQuaternion(W[chest]));
+          this.reach(P[ua], E, Tw, l1[s], l2[s], _u0.copy(P[fa]).sub(P[ua]));
+          if (this.free(s, W, P, E, Tw, skin, prop, true) > 0) {
+            E.copy(P[fa]).add(_v.set(c[0], c[1], c[2]).applyQuaternion(W[chest]));
+            Tw.copy(P[hd]).add(_v.set(c[3], c[4], c[5]).applyQuaternion(W[chest]));
+            this.reach(P[ua], E, Tw, l1[s], l2[s], _u0.copy(P[fa]).sub(P[ua]));
+          }
         }
+        const moved = this.free(s, W, P, E, Tw, skin, prop);
+        E.sub(P[fa]); Tw.sub(P[hd]);
+        // (a push that has faded to under a third of a millimetre is over)
+        if (moved > 2e-4 || (had && E.lengthSq() + Tw.lengthSq() > 1e-7)) {
+          E.applyQuaternion(inv).toArray(c, 0);
+          Tw.applyQuaternion(inv).toArray(c, 3);
+          if (g >= 0) { active[s] = true; push[s].set(c, f * 6); }
+        } else c.fill(0);
+      }
+      // hands that are together in the pose (a clap, two hands on a racket or a book) move together: both wrists
+      // take the mean of the two pushes, and from there only the elbows give way
+      if (tg > 0 && sides.length === 2 && (carry.L.some((x) => x !== 0) || carry.R.some((x) => x !== 0))) {
+        const cl = carry.L, cr = carry.R;
+        const mx = (cl[3] + cr[3]) / 2, my = (cl[4] + cr[4]) / 2, mz = (cl[5] + cr[5]) / 2;
+        this.tog = tg;
+        // (a short solve: what the elbows cannot clear in 14 rounds they cannot clear at all)
+        const rounds = Guard.tune.rounds;
+        Guard.tune.rounds = this.sw = Math.min(14, rounds);
+        for (const s of sides) {
+          const ua = I('upper_arm' + s), fa = I('forearm' + s), hd = I('hand' + s);
+          const c = carry[s];
+          c[3] += (mx - c[3]) * tg; c[4] += (my - c[4]) * tg; c[5] += (mz - c[5]) * tg;
+          E.copy(P[fa]).add(_v.set(c[0], c[1], c[2]).applyQuaternion(W[chest]));
+          Tw.copy(P[hd]).add(_v.set(c[3], c[4], c[5]).applyQuaternion(W[chest]));
+          this.reach(P[ua], E, Tw, l1[s], l2[s], _u0.copy(P[fa]).sub(P[ua]), 1);
+          this.free(s, W, P, E, Tw, skin, prop);
+          E.sub(P[fa]).applyQuaternion(inv).toArray(c, 0);
+          Tw.sub(P[hd]).applyQuaternion(inv).toArray(c, 3);
+          if (g >= 0) { active[s] = true; push[s].set(c, f * 6); }
+        }
+        Guard.tune.rounds = rounds;
+        this.tog = 0;
       }
     }
     if (!active.L && !active.R) { Guard.stats.ms += performance.now() - t0; return src; }
     Guard.stats.changed++;
-    // pass 2: the pushes eased over time (the largest within ENV frames either way, then a rolling mean over
-    // SM frames either way), and from there every frame pushed clear again
-    const loop = !!o.loop && n > 2;
+    // pass 2: the pushes smoothed over time (a rolling mean over SM frames either way), and from there every
+    // frame pushed clear again
     const at = (f: number) => (loop ? ((f % (n - 1)) + (n - 1)) % (n - 1) : Math.max(0, Math.min(n - 1, f)));
     const fps = (n - 1) / Math.max(1e-6, T[n - 1] - T[0]);
-    const ENV = Math.max(1, Math.round(0.1 * fps)), SM = Math.max(1, Math.round(0.07 * fps));
+    const SM = Math.max(1, Math.round(0.05 * fps));
     const out: Partial<Record<string, Float32Array>> = {};
     const eased = { L: new Float32Array(n * 6), R: new Float32Array(n * 6) };
     for (const s of sides) {
       if (!active[s]) continue;
-      const src6 = push[s], env = new Float32Array(n * 6);
-      for (let f = 0; f < n; f++) {
-        let best = -1, bm = 0;
-        for (let d = -ENV; d <= ENV; d++) {
-          const g = at(f + d) * 6;
-          const m = src6[g] ** 2 + src6[g + 1] ** 2 + src6[g + 2] ** 2 + src6[g + 3] ** 2 + src6[g + 4] ** 2 + src6[g + 5] ** 2;
-          if (m > bm) { bm = m; best = g; }
-        }
-        if (best >= 0) for (let c = 0; c < 6; c++) env[f * 6 + c] = src6[best + c];
-      }
+      const src6 = push[s];
       for (let f = 0; f < n; f++) for (let c = 0; c < 6; c++) {
         let sum = 0;
-        for (let d = -SM; d <= SM; d++) sum += env[at(f + d) * 6 + c];
+        for (let d = -SM; d <= SM; d++) sum += src6[at(f + d) * 6 + c];
         eased[s][f * 6 + c] = sum / (2 * SM + 1);
       }
+      // (at an event: the frame's own push, not its neighbours')
+      for (let f = 0; f < n; f++) if (isEvent[f]) for (let c = 0; c < 6; c++) eased[s][f * 6 + c] = src6[f * 6 + c];
       for (const b of ['upper_arm', 'forearm', 'hand']) out[b + s] = new Float32Array(n * 4);
     }
     const Ru = new THREE.Quaternion(), Rf = new THREE.Quaternion(), Rh = new THREE.Quaternion(), u0 = new THREE.Vector3(), f0 = new THREE.Vector3();
@@ -1323,27 +1632,25 @@ export class Guard {
     for (let f = 0; f < n; f++) {
       pose(f);
       this.place(W, P, o.tip);
+      this.sw = keep[f] < KEEP || isEvent[f] ? Guard.tune.swing : 0;
+      this.together(P);
       for (const s of sides) {
         if (!active[s]) continue;
         const ua = I('upper_arm' + s), fa = I('forearm' + s), hd = I('hand' + s);
         const e6 = eased[s];
         E.set(e6[f * 6], e6[f * 6 + 1], e6[f * 6 + 2]).applyQuaternion(W[chest]).add(P[fa]);
         Tw.set(e6[f * 6 + 3], e6[f * 6 + 4], e6[f * 6 + 5]).applyQuaternion(W[chest]).add(P[hd]);
-        pole.copy(P[fa]).sub(P[ua]);
-        const l1 = rig.off[fa].length(), l2 = rig.off[hd].length();
-        this.reach(P[ua], E, Tw, l1, l2, pole);
-        const stuck0 = Guard.stats.stuck;
-        this.free(s, P[ua], E, Tw, W[hd], pole, skin, prop);
-        if (Guard.stats.stuck > stuck0) { const w = this.worst(s, P[ua], E, Tw, W[hd], skin); const k = `${w.ball} in ${w.shell}`; Guard.stuckAt[k] = (Guard.stuckAt[k] ?? 0) + 1; }
+        this.reach(P[ua], E, Tw, l1[s], l2[s], _u0.copy(P[fa]).sub(P[ua]));
+        this.free(s, W, P, E, Tw, skin, prop);
         // the bones: each swung the short way from where it pointed to where it points now; the hand's turn in
         // the body's space kept, unless that would fold the wrist past 80 degrees
         u0.copy(P[fa]).sub(P[ua]); f0.copy(P[hd]).sub(P[fa]);
-        Ru.copy(arc(u0, _v.copy(E).sub(P[ua]))).multiply(W[ua]);
-        Rf.copy(arc(f0, _v.copy(Tw).sub(E))).multiply(W[fa]);
+        arcTo(Ru, u0, _v.copy(E).sub(P[ua])).multiply(W[ua]);
+        arcTo(Rf, f0, _v.copy(Tw).sub(E)).multiply(W[fa]);
         Rh.copy(W[hd]);
         const bend0 = _v.copy(rig.off[hd]).applyQuaternion(W[fa]).angleTo(_x.copy(rig.off[hd]).applyQuaternion(Rh));
         const bend = _v.copy(rig.off[hd]).applyQuaternion(Rf).angleTo(_x), most = Math.max(1.4, bend0 + 0.1);
-        if (bend > most) Rh.slerp(_q.copy(arc(_x, _v)).multiply(Rh), (bend - most) / bend);
+        if (bend > most) Rh.slerp(_q.copy(arcTo(_ru, _x, _v)).multiply(Rh), (bend - most) / bend);
         const set = (b: string, qq: THREE.Quaternion) => {
           const p = prev[b];
           if (p && p.dot(qq) < 0) qq.set(-qq.x, -qq.y, -qq.z, -qq.w);
@@ -1355,6 +1662,8 @@ export class Guard {
         set('hand' + s, _q.copy(Rf).invert().multiply(Rh).normalize());
       }
     }
+    // (a loop ends as it starts)
+    if (loop) for (const vals of Object.values(out)) for (let c = 0; c < 4; c++) vals![(n - 1) * 4 + c] = vals![c];
     const times = Float32Array.from(T);
     const list = src.tracks.filter((t) => !(t.name.endsWith('.quaternion') && out[t.name.slice(0, -11)]));
     for (const [b, vals] of Object.entries(out)) list.push(new THREE.QuaternionKeyframeTrack(b + '.quaternion', times, vals!));
@@ -1367,7 +1676,7 @@ export class Guard {
    * `bones` in BONES order, as the mixer has just left them (the chin tip already on the head). Arms that are in
    * the body are moved out, this frame only. Returns true if it moved one.
    */
-  live(bones: (THREE.Object3D | null)[], W: THREE.Quaternion[], P: THREE.Vector3[]): boolean {
+  live(bones: (THREE.Object3D | null)[], W: THREE.Quaternion[], P: THREE.Vector3[], state: Float32Array): boolean {
     for (let i = 0; i < NB; i++) {
       const b = bones[i], p = PARENT[i];
       if (!b) { W[i].copy(p < 0 ? _q.identity() : W[p]); P[i].copy(p < 0 ? this.rig.off[i] : _v.copy(this.rig.off[i]).applyQuaternion(W[p]).add(P[p])); continue; }
@@ -1375,17 +1684,35 @@ export class Guard {
       else { W[i].copy(W[p]).multiply(b.quaternion); P[i].copy(b.position).applyQuaternion(W[p]).add(P[p]); }
     }
     this.place(W, P, false);
+    this.tog = 0;
     let any = false;
-    const E = L_E, Tw = L_T, pole = L_P;
+    const E = L_E, Tw = L_T, chest = I('chest');
+    L_Q.copy(W[chest]).invert();
     for (const s of ['L', 'R'] as const) {
-      const ua = I('upper_arm' + s), fa = I('forearm' + s), hd = I('hand' + s);
+      const ua = I('upper_arm' + s), fa = I('forearm' + s), hd = I('hand' + s), o = s === 'L' ? 0 : 6;
       if (!bones[ua] || !bones[fa] || !bones[hd]) continue;
-      E.copy(P[fa]); Tw.copy(P[hd]); pole.copy(P[fa]).sub(P[ua]);
-      if (this.free(s, P[ua], E, Tw, W[hd], pole, SKIN, null) <= 2e-4) continue;
+      E.copy(P[fa]); Tw.copy(P[hd]);
+      this.sw = 0;
+      const moved = this.free(s, W, P, E, Tw, SKIN, null);
+      // the push this frame wants (in the chest's frame), reached from the last frame's by no more than LIVE_STEP:
+      // a solve with no memory can change its mind from one frame to the next, and an arm must not jump for it
+      if (moved > 2e-4) { E.sub(P[fa]).applyQuaternion(L_Q); Tw.sub(P[hd]).applyQuaternion(L_Q); } else { E.set(0, 0, 0); Tw.set(0, 0, 0); }
+      let left = 0;
+      for (let k = 0; k < 2; k++) {
+        const want = k ? Tw : E, i0 = o + k * 3;
+        _x.set(want.x - state[i0], want.y - state[i0 + 1], want.z - state[i0 + 2]);
+        const l = _x.length();
+        if (l > LIVE_STEP) _x.multiplyScalar(LIVE_STEP / l);
+        state[i0] += _x.x; state[i0 + 1] += _x.y; state[i0 + 2] += _x.z;
+        left += Math.abs(state[i0]) + Math.abs(state[i0 + 1]) + Math.abs(state[i0 + 2]);
+      }
+      if (left < 1e-4) { for (let k = 0; k < 6; k++) state[o + k] = 0; continue; }
       any = true;
-      const chest = I('chest');
-      L_Ru.copy(arc(_v.copy(P[fa]).sub(P[ua]), _x.copy(E).sub(P[ua]))).multiply(W[ua]);
-      L_Rf.copy(arc(_v.copy(P[hd]).sub(P[fa]), _x.copy(Tw).sub(E))).multiply(W[fa]);
+      E.set(state[o], state[o + 1], state[o + 2]).applyQuaternion(W[chest]).add(P[fa]);
+      Tw.set(state[o + 3], state[o + 4], state[o + 5]).applyQuaternion(W[chest]).add(P[hd]);
+      this.reach(P[ua], E, Tw, this.rig.off[fa].length(), this.rig.off[hd].length(), L_P.copy(P[fa]).sub(P[ua]));
+      arcTo(L_Ru, L_P.copy(P[fa]).sub(P[ua]), _x.copy(E).sub(P[ua])).multiply(W[ua]);
+      arcTo(L_Rf, L_P.copy(P[hd]).sub(P[fa]), _x.copy(Tw).sub(E)).multiply(W[fa]);
       bones[ua]!.quaternion.copy(_q.copy(W[chest]).invert().multiply(L_Ru).normalize());
       bones[fa]!.quaternion.copy(_q.copy(L_Ru).invert().multiply(L_Rf).normalize());
       bones[hd]!.quaternion.copy(_q.copy(L_Rf).invert().multiply(W[hd]).normalize());
@@ -1394,6 +1721,11 @@ export class Guard {
     return any;
   }
 }
+/** The live guard moves an elbow or a wrist no more than this far from one frame to the next (m; 0.9 m/s at 60 a second). */
+const LIVE_STEP = 0.015;
+/** The guard is not used on a body whose upper arm is shorter than this (m). */
+const GUARD_MIN_ARM = 0.07;
+const L_Q = new THREE.Quaternion();
 const L_E = new THREE.Vector3(), L_T = new THREE.Vector3(), L_P = new THREE.Vector3(), L_Ru = new THREE.Quaternion(), L_Rf = new THREE.Quaternion();
 
 /** The points of a prop held as the pack json's `hold` says (from the fist's edge to the working end, in the socket's frame). */
@@ -1499,8 +1831,9 @@ export class ClipPack {
         if (guard) {
           try {
             clip = guard.clip(clip, {
-              tip: info.chinUp ?? !info.lying, loop: info.loop, prop: propOfHold(info),
+              tip: info.chinUp ?? !info.lying, loop: info.loop, prop: propOfHold(info) ?? (n.endsWith('_done') ? propOfHold(this.json.clips[n.slice(0, -5)]) : null),
               touch: info.chinUp === false || info.ik?.R === 'head' || info.ik?.L === 'head',
+              events: Object.values(info.events ?? {}),
             });
           } catch (e) { console.warn(`[art] ${key}: the guard could not go through "${n}"`, e); }
         }
@@ -1621,7 +1954,9 @@ if (params.raw.has('audit')) {
     fit: packFit,
     info: packInfo,
     /** The guard's counters: clips gone through, clips it changed, milliseconds in all, balls it could not free, live corrections. */
-    guardStats: () => ({ ...Guard.stats, ms: Math.round(Guard.stats.ms * 10) / 10, stuckAt: { ...Guard.stuckAt } }),
+    guardTune: (t: Partial<typeof Guard.tune>) => Object.assign(Guard.tune, t),
+    guardTrace: (on: boolean) => { const t = Guard.trace; Guard.trace = on ? [] : null; return t; },
+    guardStats: () => ({ ...Guard.stats, ms: Math.round(Guard.stats.ms * 10) / 10, shapesMs: Math.round(Guard.stats.shapesMs * 10) / 10, stuckAt: { ...Guard.stuckAt } }),
     /** A person's collision shapes, for looking at: every shell's middle and reach, every ball. */
     async guardInfo(model: string) {
       const asset = await loadModel(model);
@@ -1629,8 +1964,8 @@ if (params.raw.has('audit')) {
       if (!g) return null;
       const r = (x: number) => Math.round(x * 1e4) / 1e4;
       return {
-        shells: g.data.shells.map((sh) => ({ name: sh.name, c: sh.c.toArray().map(r), far: r(sh.far), min: r(Math.min(...sh.R)), R: Array.from(sh.R, r) })),
-        arms: Object.fromEntries((['L', 'R'] as const).map((s) => [s, { up: g.data.arms[s].up.map(r), fa: g.data.arms[s].fa.map(r), hand: g.data.arms[s].hand.map(r), sock: g.data.arms[s].sock.toArray().map(r), allow: Array.from(g.data.arms[s].allow, r) }])),
+        shells: g.data.shells.map((sh) => ({ name: sh.name, c: sh.c.toArray().map(r), e: sh.e.toArray().map(r), far: r(sh.far) })),
+        arms: Object.fromEntries((['L', 'R'] as const).map((s) => [s, { up: g.data.arms[s].up.length / PT, fa: g.data.arms[s].fa.length / PT, hand: g.data.arms[s].hand.length / PT, ball: Array.from(g.data.arms[s].ball, r), sock: g.data.arms[s].sock.toArray().map(r), out: g.data.arms[s].out, allow: (['up', 'fa', 'hand'] as const).map((k) => { const a = g.data.arms[s][k]; let n = 0, mx = 0; for (let i = 0; i < a.length; i += PT) if (a[i + 4] > 0) { n++; mx = Math.max(mx, a[i + 4]); } return `${n} of ${a.length / PT} allowed, most ${(mx * 1000).toFixed(0)} mm`; }) }])),
       };
     },
     /** A person model as an Actor (at the origin, facing +Z) with pack clips added; null if the model is missing. */

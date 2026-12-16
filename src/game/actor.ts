@@ -84,6 +84,9 @@ export class Actor {
   private guardBones: (THREE.Object3D | null)[] | null = null;
   private guarded = new Set<string>();
   private fading = 0;
+  /** The live guard's push on each elbow and wrist (it is eased from frame to frame), and whether one is still on. */
+  private livePush = new Float32Array(12);
+  private liveOn = false;
 
   private constructor(readonly name: string, readonly model: THREE.Object3D, private anim: Animator, readonly sidecar: Sidecar) {
     this.object.name = 'actor_' + name;
@@ -247,7 +250,7 @@ export class Actor {
     const g = this.theGuard();
     if (!g) return;
     this.guardBones ??= GUARD_BONES.map((b) => this.model.getObjectByName(b) ?? null);
-    g.live(this.guardBones, LIVE_W, LIVE_P);
+    this.liveOn = g.live(this.guardBones, LIVE_W, LIVE_P, this.livePush);
   }
 
   /** Play a clip (falls back to idle if this model does not have it). */
@@ -368,7 +371,8 @@ export class Actor {
       this.tip += (this.wantedTip() - this.tip) * damp(CHIN_RATE, dt);
       if (!this.flatHead.has(this.anim.current) && this.tip > 1e-4) this.head.rotateX(-this.tip);
     }
-    if (this.fading > 0) {
+    // (after the fade as well, until the live push has eased back to nothing)
+    if (this.fading > 0 || this.liveOn) {
       this.fading -= dt;
       this.guardLive();
     }
