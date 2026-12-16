@@ -166,7 +166,8 @@ use the clips we have (`talk`, `nod`, `clap`, `cheer`, `wave`, `look_around`, `j
 
 ## Baxter the guide (the father, Dec 15: "have Baxter sort of guide you from quest to quest. So you never feel lost")
 
-The rule the player learns once, in the tutorial: **when you don't know what to do, follow Baxter.**
+The rule the player learns once, in the tutorial: **when you don't know what to do, tap Baxter.**
+(Changed Dec 16: following him is optional. He leads only after she taps him and picks "Show me"; there is one trail, his paw prints, and nothing else draws a line.)
 Baxter is the quest compass. There is never a moment with a quest step open and nothing showing the way.
 
 1. **He leads.** While a quest step has a target (or a quest is waiting to be offered), Baxter trots ahead along

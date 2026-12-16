@@ -410,3 +410,43 @@ house model); the sink basin is ghosted while she washes; Mom faces the counter 
 **Next (queue):** Baxter guide in the car and inside places plus shimmer outside the home (Opus); the dojo
 tap-the-pads combo game (Opus, `docs/DOJO_COMBOS.md` sections 4 and 5); sound-board page then file music (Sonnet);
 small polish list above (Sonnet); tennis arm paths and kids' ankle (Fable).
+
+## State on Dec 16, 2026 (morning): the "first three minutes" round
+
+**What the father said after playing build `814fd15` (live since Dec 16, about 02:00 UTC), in his words:**
+"It's kind of terrible. I just played the first 3 minutes": Baxter's paw prints AND another sparkle line, "you
+don't know what line to follow", the lines "wigging out"; the bath and the tooth-brushing give no prompt of what
+to touch; he wants "an action button or something" or an arrow / "swipe here" indicator; "These actions are not
+fun"; "The animations are poor. The arms are constantly clipping through the face"; "I thought you were double
+checking this stuff."
+
+**Why it got through (director's own finding):** every review so far looked at still pictures of staged moments,
+never at continuous play. The prompts he asked for (the hint module) were built about twenty minutes after that
+build and were not online yet.
+
+**The new review rule (director's promise to the father; keep it):**
+1. No build goes to him until the director has looked at a continuous play reel of the first three minutes:
+   one frame every 0.5 s, real taps, guide on, as contact sheets. Every sheet, not a sample.
+2. Arms through the face or body must measure zero on every frame for Arianna, Arianna in her gi, Mom and Dad
+   (`tools/tests/noclip.mjs`), and the strips are looked at as well.
+
+**Built on Dec 16 and committed (branch `claude/zealous-clarke-91qg11`), NOT online yet:**
+- `cf71bca` town auto-drive ("Let's go" drives her there, she can take the wheel any time), map pin moved off
+  the joystick hand. `814fd15` the dojo bow no longer spins her head (this one is online).
+- `c53bb29` every home task shows what to do (`src/game/hint.ts`: glowing target, ghost hand, count or meter),
+  "Play again" for a finished quest, "Start over" on the title screen, tap Baxter for a help card
+  (`src/game/quests/help.ts`). Baxter now leads only when asked.
+- `5685428` the dojo combo pad game (coach calls real combinations, tap the pads, blocks, slow-motion finisher).
+- `287966c` tennis, school, shoe store, squishy shop: ghost hand and ring on the next thing to touch.
+- `docs/QUESTS.md`: design for quests 11 to 20 and the shared quest camera kit. The build of those ten is ON HOLD
+  until the first three minutes are right. Their 28 new moves and their props are being made meanwhile.
+
+**In progress when this was written:** one trail only (paw prints; shimmer dims while guiding), the action button
+names and does every task step, hints from the first frame, a play reel; a self-collision guard in the clip
+fitting so arms cannot pass through the head or chest; sitting and walking polish, Dad's armchair.
+
+**Known stale test steps (give to a cheap helper before the next full run):** `flow.mjs` (f) recess (the toy now
+starts by itself) and the pin box 1 px tolerance; `quests.mjs` shoe 4; `load.mjs` c timing under load.
+The full run is too long for one background job (killed at about 50 min): run it in two halves.
+
+Music: the father will make it himself (Suno). Nothing to build until he sends tracks (`docs/AUDIO_PLAN.md`).
