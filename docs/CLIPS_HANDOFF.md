@@ -86,11 +86,43 @@ copied.
 Not changed: `jab`, `cross`, `hook`, `kick_round`, `kick_front`, `guard` and every other clip (their
 tracks are value-for-value the same as the old pack).
 
+## 3b. The spin round (the bow's spinning head, the racket arm, the shrimp's leg)
+
+Lengths and event times all unchanged; `anim_people.json` gains one key (`roll`, below). Changed
+tracks: `tennis_forehand`, `tennis_backhand`, `tennis_serve`, `tennis_volley`, `shrimp`; every other
+clip is value-for-value the old pack.
+
+- **Rule for places: a turn added to a bone after `Actor.update` lasts that one frame.** The gym's
+  kneeling bow bent spine, chest and neck with `rotateX` after the update every frame and counted
+  on the mixer to write the bones back. three.js writes a bone only when its blended value has
+  changed, and `seiza` holds the neck still, so the bend piled up (her head went round twice).
+  `Actor` (src/game/actor.ts) now remembers every bone as the animation left it and puts it back
+  before the next mixer update. Add your turn every frame, after the update; there is no need to
+  take it off again, and it never adds up (the shoe store's wobbling arms are now
+  the swing its code describes, not a pile-up).
+- **`tools/tests/spin.mjs`** plays every clip through `Actor` on five people (cross-fade in and
+  out, five cameras) and fails on a bone that turns more than 40 degrees in a 1/60 s frame, a head
+  more than 100 degrees off the chest, or an added turn that is still there a frame later.
+- **Tennis strokes.** The racket face was written face-first, which had her hand folded back on the
+  forearm by up to 150 degrees and its own turn 180 degrees away from `tennis_ready`'s: the
+  cross-fade into a stroke flipped the hand over in one frame. Now `grip()` (moves.py) turns the
+  racket about its own length (strings on both faces) to where the wrist bends least (45 degrees at
+  the keys wherever the arm allows it, 52 at the worst), `swing()` splines the racket's aim and face as one turn, and keys were added
+  on the way (forehand `through`; serve `lift`, `fall`, `smash`) so no arm folds against its
+  shoulder and shoots out again. Contact poses (wrist and aim) are as before.
+- **`roll: true`** (json, with `ik`): the fit keeps the roll along the arm that was baked instead
+  of the shortest turn from the rest direction, which flips where an arm points straight up (the
+  serve), at a moment of its own for each body. Set on the six tennis clips only.
+- **`shrimp`**: the pushing foot was planted 3 cm beyond the leg's reach and the pose's own leg
+  angles had the foot 0.46 m from its plant, so on letting go the locked knee folded 70 degrees in
+  two frames (the coach's shin jumped 53 degrees in one). The push now ends 1.7 cm shorter, heel a
+  little up, with leg angles that match the plant.
+
 ## 4. Known weak spots
 
-- Tennis strokes: the feet are fixed, but the racket arm still whips for a frame or two on the way
-  back and the forearms still pass through her chest in places (serve worst: her hand cannot get
-  above her head). Needs a proper redo of the arm paths.
+- Tennis strokes: no bone whips any more (spin.mjs), but the anatomy audit still lists the short
+  forearms inside her ribs in places, a hand in her head at the serve's contact, and the serve's
+  swing through contact as fast (54 degrees of upper arm in 1/30 s).
 - `block_high` on Arianna reads as "arms up in front of her face, flinching back", not as a roof
   over her head: her hands cannot reach above her forehead.
 - `sneak`, `carry_far`, `kick_ball`: the ankle is 0.3 to 2 degrees past the audit limit, like the

@@ -32,6 +32,13 @@ export interface PackClipInfo {
    * Arms not listed copy the baked directions.
    */
   ik?: { R?: 'chest' | 'hips' | 'root'; L?: 'chest' | 'hips' | 'root' };
+  /**
+   * With `ik`: the arms keep the roll along their length that they were baked with (the tennis clips: the
+   * racket's face is the hand's roll). Without it an IK arm has the roll of the shortest turn from its
+   * rest direction, which flips where the arm points straight up (a serve), at a moment of its own for
+   * each body.
+   */
+  roll?: boolean;
   /** Lies or rolls on the floor (no chin-up tip, no foot-on-floor rule). */
   lying?: boolean;
   /** Kneels or sits on the floor: like `lying`, this body's lowest point is put where the baked body's was. */
@@ -551,10 +558,22 @@ function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: R
           if (hp.lengthSq() > 1e-6) pole = hp.normalize().multiplyScalar(wh).addScaledVector(natural.clone().normalize(), 1 - wh);
         }
         const [E, Wr2] = twoBone(S, T, dst.off[fa].length(), dst.off[hd].length(), pole, natural);
-        const qua = arc(dst.off[fa], E.clone().sub(S).applyQuaternion(tmpQ.copy(Wch).invert()));
-        const Wua = Wch.clone().multiply(qua);
-        qc[ua].copy(qua);
-        qc[fa].copy(arc(dst.off[hd], Wr2.clone().sub(E).applyQuaternion(tmpQ.copy(Wua).invert())));
+        const dirU = E.clone().sub(S).applyQuaternion(tmpQ.copy(Wch).invert());
+        if (info.roll) {
+          // the baked turns, carried to this arm's rest directions (as for an arm without IK), then each
+          // bone swung the short way from where that points it to where the IK wants it
+          const fix1 = arc(dst.off[fa], ref.off[fa]), fix2 = arc(dst.off[hd], ref.off[hd]);
+          const bu = qr[ua].clone().multiply(fix1);
+          qc[ua].copy(arc(dst.off[fa].clone().applyQuaternion(bu), dirU)).multiply(bu);
+          const Wua = Wch.clone().multiply(qc[ua]);
+          const bf = fix1.invert().multiply(qr[fa]).multiply(fix2);
+          qc[fa].copy(arc(dst.off[hd].clone().applyQuaternion(bf), Wr2.clone().sub(E).applyQuaternion(tmpQ.copy(Wua).invert()))).multiply(bf);
+        } else {
+          const qua = arc(dst.off[fa], dirU);
+          const Wua = Wch.clone().multiply(qua);
+          qc[ua].copy(qua);
+          qc[fa].copy(arc(dst.off[hd], Wr2.clone().sub(E).applyQuaternion(tmpQ.copy(Wua).invert())));
+        }
       } else {
         // same directions as baked; on the mat an arm whose hand would go under it swings up as a
         // whole about the shoulder (the elbow keeps its shape, nothing snaps)

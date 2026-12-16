@@ -56,8 +56,12 @@ export class Actor {
   carry: string | null = null;
   /** The head bone of a person, tipped chin-up a little while a high camera looks down at her (CHIN_UP_MAX). */
   private head: THREE.Object3D | null = null;
-  private headRest = new THREE.Quaternion();
-  private headTipped = false;
+  /**
+   * Every bone of the model, and each one's turn as the animation last left it (x, y, z, w a bone;
+   * empty until the first clip starts). See unpose(): what is added to a bone on top of a clip lasts one frame.
+   */
+  private bones: THREE.Object3D[] = [];
+  private clipPose = new Float64Array(0);
   /** How high above her head the camera that last drew her was (radians), how squarely she faced it (cosine), and the tip in use now. */
   private viewEl = 0;
   private viewFace = 0;
@@ -70,6 +74,8 @@ export class Actor {
     this.object.name = 'actor_' + name;
     this.object.add(model);
     if (!(name in NO_CHIN_UP)) this.head = model.getObjectByName('head') ?? null;
+    model.traverse((o) => { if ((o as THREE.Bone).isBone) this.bones.push(o); });
+    if (this.head && !this.bones.includes(this.head)) this.bones.push(this.head);
     if (name.startsWith('arianna')) this.tipMax = CHIN_UP_ARIANNA;
     if (this.head) this.watchCamera();
     this.play('idle');
@@ -157,10 +163,53 @@ export class Actor {
     return this.anim.has(name);
   }
 
+  /**
+   * Put every bone back as the animation last left it. Whatever was added to a bone since (the chin
+   * tip, a place's own bend on top of a clip: the gym's kneeling bow, a sleeper's drooping head,
+   * windmill arms) so lasts one frame and has to be added again after every update. The mixer cannot
+   * be left to undo it: it writes a bone only when the clip's value for it has changed since the last
+   * frame, so on a bone the clip holds still (the neck in `seiza`) a turn added every frame piled up,
+   * 9 degrees a frame: her head went round twice in the gym's bow and stayed crooked afterwards.
+   */
+  private unpose() {
+    const bones = this.bones, pose = this.clipPose;
+    if (pose.length === bones.length * 4) for (let i = 0; i < bones.length; i++) bones[i].quaternion.fromArray(pose, i * 4);
+  }
+
+  /** Note every bone's turn as the animation has just left it (for unpose). */
+  private keepPose() {
+    const bones = this.bones;
+    if (this.clipPose.length !== bones.length * 4) this.clipPose = new Float64Array(bones.length * 4);
+    for (let i = 0; i < bones.length; i++) bones[i].quaternion.toArray(this.clipPose, i * 4);
+  }
+
+  /**
+   * Start a clip on the animator. When the clip changes, the bones are put back first: stopping a clip
+   * (a cut) the mixer writes the bones' rest turns itself and takes what it finds in the bones for the
+   * rest turns of the next clip, so it must find the clip's own pose there, and what it leaves is kept.
+   * What had been added on top this frame goes back on, so nothing flicks on the frame of the change.
+   */
+  private start(name: string, fade: number, loop: boolean, timeScale: number) {
+    if (name === this.anim.current) return this.anim.play(name, fade, loop, timeScale);
+    const bones = this.bones, pose = this.clipPose;
+    let added: (THREE.Quaternion | null)[] | null = null;
+    if (pose.length === bones.length * 4) {
+      added = bones.map((b, i) => {
+        const q = b.quaternion, o = i * 4;
+        if (q.x === pose[o] && q.y === pose[o + 1] && q.z === pose[o + 2] && q.w === pose[o + 3]) return null;
+        return new THREE.Quaternion().fromArray(pose, o).normalize().invert().multiply(q);
+      });
+    }
+    this.unpose();
+    this.anim.play(name, fade, loop, timeScale);
+    this.keepPose();
+    added?.forEach((q, i) => { if (q) bones[i].quaternion.multiply(q); });
+  }
+
   /** Play a clip (falls back to idle if this model does not have it). */
   play(name: string, timeScale = 1, fade = FADE) {
     const n = this.anim.has(name) ? name : 'idle';
-    this.anim.play(n, fade, clipLoops(n, this.clip(n)), timeScale);
+    this.start(n, fade, clipLoops(n, this.clip(n)), timeScale);
   }
 
   /** Play a one-shot clip; resolves when it ends. Locomotion takes over again afterwards. */
@@ -169,7 +218,7 @@ export class Actor {
     return new Promise((resolve) => {
       if (!this.anim.has(name)) return resolve();
       this.oneShot = { name, resolve };
-      this.anim.play(name, FADE, false, 1);
+      this.start(name, FADE, false, 1);
     });
   }
 
@@ -266,15 +315,14 @@ export class Actor {
       s.resolve();
       if (this.speed < 0.05) this.play(this.restClip());
     }
-    // Put the head back as the clip left it (a clip without a head track would otherwise keep
-    // adding the tip), play the clip, then tip the chin up if a camera looks down at her.
-    if (this.head && this.headTipped) this.head.quaternion.copy(this.headRest);
+    // The bones as the clip left them (unpose), the clip's next frame, then the chin tip on top if a
+    // camera looks down at her.
+    this.unpose();
     this.anim.update(dt);
+    this.keepPose();
     if (this.head) {
-      this.headRest.copy(this.head.quaternion);
-      this.headTipped = !this.flatHead.has(this.anim.current);
       this.tip += (this.wantedTip() - this.tip) * damp(CHIN_RATE, dt);
-      if (this.headTipped && this.tip > 1e-4) this.head.rotateX(-this.tip);
+      if (!this.flatHead.has(this.anim.current) && this.tip > 1e-4) this.head.rotateX(-this.tip);
     }
     this.object.rotation.y = this.yaw;
   }

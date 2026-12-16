@@ -129,7 +129,7 @@ def main():
     for name, c in moves.CLIPS.items():
         e = table[name]
         entry = {"loop": c["loop"], "length": e["length"], "events": c.get("events", {})}
-        for k in ("ik", "lying", "root", "pair", "travel", "end_yaw", "props", "seat", "note", "plant", "touch", "mat", "pivot", "hands"):
+        for k in ("ik", "roll", "lying", "root", "pair", "travel", "end_yaw", "props", "seat", "note", "plant", "touch", "mat", "pivot", "hands"):
             if c.get(k) is not None:
                 entry[k] = c[k]
         if c.get("lying"):

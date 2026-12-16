@@ -7,6 +7,7 @@ fits every clip to each person at load time (src/game/clip-pack.ts).
 Each entry of CLIPS: secs, fn(g, t) -> pose table, loop, and for the json:
   events  named seconds (contact, release, slap...)
   ik      arms the game re-solves by IK and the bone they are measured from (chest/hips/root)
+  roll    with ik: the arms keep the roll along their length baked here (the racket's face)
   lying   on the floor at some point (no foot-on-floor rule, no chin-up tip)
   root    "hip": root travel scales by hip height instead of leg length (lying clips)
   pair    partner clip, its role, and where the partner stands in this person's frame
@@ -20,7 +21,7 @@ a key marked "hold" is a real stop.
 import math
 import os
 
-from mathutils import Vector
+from mathutils import Matrix, Quaternion, Vector
 
 import solve as S
 from lib import clips as C
@@ -161,6 +162,61 @@ def pivot_abs(rot, c):
 RACKET_UP = dict(aimR=(-0.1, 0.9, 0.38), faceR=(1, 0, 0))
 
 
+def grip(g, p, limit=45.0):
+    """The racket's face for pose p, turned about the racket's own length (it has strings on both
+    faces, so the face as written and its opposite are the same racket) to where her wrist is bent
+    least, and from there on only as far as it takes to keep the bend under `limit` degrees. Poses
+    written face-first had the hand folded back on the forearm by up to 150 degrees."""
+    out, root, _h, _b = S.solve(g, p)
+    Rw, _pw = S.fk(g, out, root)
+    fa0 = (g.J["hand.R"] - g.J["forearm.R"]).normalized()
+    f = Rw["forearm.R"] @ fa0
+    A = S._V(p["aimR"]).normalized()
+    F = S._V(p["faceR"])
+    F = (F - A * F.dot(A)).normalized()
+    G = A.cross(F)
+    # the hand's own length, in the racket's frame
+    a, b, c = S.AXIS.dot(fa0), S.FACE.dot(fa0), S.AXIS.cross(S.FACE).dot(fa0)
+    fA, fF, fG = f.dot(A), f.dot(F), f.dot(G)
+    x, y = b * fF + c * fG, b * fG - c * fF
+    R = math.hypot(x, y)
+    if R < 1e-4:
+        return p["faceR"]
+    best = math.atan2(y, x)
+    d = min((0.0 - best, math.pi - best), key=lambda v: abs(math.atan2(math.sin(v), math.cos(v))))
+    d = math.atan2(math.sin(d), math.cos(d))
+    m = (math.cos(math.radians(limit)) - a * fA) / R
+    most = 0.0 if m >= 1.0 else math.acos(max(-1.0, m))
+    d = max(-most, min(most, d))
+    F = F * math.cos(best + d) + G * math.sin(best + d)
+    return (-F.x, -F.y, F.z)
+
+
+def _racket_turn(p):
+    A = Vector(p["aimR"]).normalized()
+    F = Vector(p["faceR"])
+    F = (F - A * F.dot(A)).normalized()
+    return Matrix((A, F, A.cross(F))).transposed().to_quaternion()
+
+
+def swing(keys, t):
+    """curve(), with the racket turned from key to key as one thing. (Its aim and its face splined
+    as two arrows shrink to nothing where they pass each other, and the racket whips round there.)"""
+    p = curve(keys, t)
+    qs = []
+    for k in keys:
+        q = _racket_turn(k[1])
+        if qs and qs[-1].dot(q) < 0:
+            q.negate()
+        qs.append(q)
+    q = Quaternion(curve([(k[0], {"q": tuple(q)}) + tuple(k[2:]) for k, q in zip(keys, qs)], t)["q"])
+    q.normalize()
+    m = q.to_matrix()
+    p["aimR"] = tuple(m.col[0])
+    p["faceR"] = tuple(m.col[1])
+    return p
+
+
 def _t_ready(g, grip=0.0):
     p = over(stand(g), drop=0.14, hips=(0, 12, 0), spine=(0, 8, 0), chest=(0, 4, 0), head=(0, -8, 0),
              wR=(0.07, 0.165, 0.03), wL=(-0.10, 0.165, 0.02), gripL=(0.04, grip),
@@ -213,11 +269,11 @@ def tennis_forehand(g, t):
     ready = _t_ready(g)
     back = over(ready, drop=0.18, hip=(0.07, 0, 0), hips=(22, 10, 0), spine=(14, 6, 0), chest=(26, 4, 0),
                 neck=(-20, 0, 0), head=(-30, -8, 0),
-                wR=(0.28, -0.04, 0.08), wL=(-0.06, 0.24, 0.04), gripL=(0.04, 0.0), handL=(0, 0),
+                wR=(0.28, -0.04, 0.08), wL=(-0.08, 0.19, 0.05), gripL=(0.04, 0.0), handL=(0, 0),
                 elR=(0.3, -0.6, -0.5), elL=(0.6, 0.0, -0.8), aimR=(0.35, -0.55, 0.75), faceR=(0.2, 0.9, 0.3))
     back.update(feet(g, 0.17, tR=30, tL=-6))
-    load = over(back, drop=0.2, hips=(26, 12, 0), chest=(30, 4, 0), wR=(0.30, -0.06, -0.02), head=(-34, -8, 0),
-                aimR=(0.55, -0.7, 0.2), faceR=(0.1, 0.4, -0.9))
+    load = over(back, drop=0.2, hips=(26, 12, 0), chest=(30, 4, 0), wR=(0.27, -0.07, 0.0), head=(-34, -8, 0),
+                aimR=(0.55, -0.7, 0.2), faceR=(0.15, 0.75, -0.5))
     hit = over(ready, drop=0.15, hip=(0.0, 0.04, 0), hips=(4, 10, 0), spine=(0, 6, 0), chest=(-6, 4, 0),
                neck=(0, 0, 0), head=(14, -10, 0),
                wR=(0.24, 0.15, -0.04), wL=(-0.24, 0.06, -0.02), gripL=(0.04, 0.0), handL=(0, 0),
@@ -225,13 +281,19 @@ def tennis_forehand(g, t):
     hit.update(feet(g, 0.17, tR=24, tL=-8))
     follow = over(ready, drop=0.12, hip=(-0.05, 0.05, 0), hips=(-24, 8, 0), spine=(-14, 4, 0), chest=(-22, 2, 0),
                   neck=(12, 0, 0), head=(26, -6, 0),
-                  wR=(-0.05, 0.12, 0.15), wL=(-0.17, 0.0, -0.06), gripL=(0.04, 0.0), handL=(0, 0),
+                  wR=(-0.03, 0.13, 0.14), wL=(-0.17, 0.0, -0.06), gripL=(0.04, 0.0), handL=(0, 0),
                   elR=(1, -0.2, -0.1), elL=(1, -0.4, -0.5), aimR=(-0.4, -0.35, 0.85), faceR=(-0.7, 0.6, 0.0))
     follow.update(feet(g, 0.17, tR=-10, tL=-10, toesR=30))
-    finish = over(follow, hips=(-26, 6, 0), chest=(-26, 2, 0), wR=(-0.06, 0.10, 0.16), aimR=(-0.5, -0.5, 0.7))
+    # (the hand ends within the arm's reach: a wrist that runs out of arm stops dead, mid-swing)
+    finish = over(follow, hips=(-26, 6, 0), chest=(-26, 2, 0), wR=(-0.04, 0.11, 0.15), aimR=(-0.5, -0.5, 0.7))
     finish.update(feet(g, 0.17, tR=-14, tL=-10, toesR=34))
-    keys = [(0.0, ready), (0.26, back), (0.34, load), (0.44, hit), (0.6, follow), (0.78, finish, "hold"), (1.15, ready)]
-    return with_blink(curve(keys, t), t, (0.9,))
+    # (on the way through, the arm is long in front of her and the racket points down the court: the
+    # racket goes round the front, never the short way round behind her)
+    through = over(curve([(0.0, hit), (1.0, follow)], 0.5), wR=(0.10, 0.21, 0.06), aimR=(0.1, 0.85, 0.5), faceR=(0.9, 0.3, 0.0))
+    for p in (back, load, hit, through, follow, finish):
+        p["faceR"] = grip(g, p)
+    keys = [(0.0, ready), (0.26, back), (0.34, load), (0.44, hit), (0.52, through), (0.6, follow), (0.78, finish, "hold"), (1.15, ready)]
+    return with_blink(swing(keys, t), t, (0.9,))
 
 
 def tennis_backhand(g, t):
@@ -253,8 +315,10 @@ def tennis_backhand(g, t):
                   wR=(0.02, 0.13, 0.05), aimR=(0.5, -0.3, 0.8), faceR=(0.6, 0.7, 0.0), **hands)
     follow.update(feet(g, 0.17, tR=10, tL=10, toesL=30))
     finish = over(follow, hips=(26, 6, 0), chest=(32, 2, 0), aimR=(0.55, -0.45, 0.7))
+    for p in (back, load, hit, follow, finish):
+        p["faceR"] = grip(g, p)
     keys = [(0.0, ready0), (0.28, back), (0.36, load), (0.46, hit), (0.62, follow), (0.8, finish, "hold"), (1.15, ready0)]
-    return with_blink(curve(keys, t), t, (0.95,))
+    return with_blink(swing(keys, t), t, (0.95,))
 
 
 def tennis_serve(g, t):
@@ -267,7 +331,7 @@ def tennis_serve(g, t):
                 wR=(0.27, -0.06, 0.0), wL=(-0.22, 0.08, 0.26), gripL=(0.04, 0.0), handL=(30, 0),
                 elR=(0.4, -0.6, -0.6), elL=(1, 0, -0.3), aimR=(0.5, -0.7, -0.2), faceR=(0, 0.3, 0.9))
     trophy = over(toss, drop=0.2, hip=(0.03, -0.04, 0), hips=(42, 6, 0), chest=(18, -10, 0), head=(-40, -8, 0),
-                  wR=(0.20, -0.08, 0.14), wL=(-0.20, 0.06, 0.27), elR=(0.2, -0.3, -1.0),
+                  wR=(0.22, -0.08, 0.19), wL=(-0.20, 0.06, 0.27), elR=(0.2, -0.3, -1.0),
                   aimR=(0.3, -0.35, 0.9), faceR=(0.9, 0.3, 0))
     trophy.update(feet(g, 0.13, fR=-0.04, fL=0.06, tR=60, tL=10))
     reach = over(side, drop=0.02, hip=(0, 0.10, 0), hips=(12, -4, 0), spine=(4, -4, 0), chest=(0, -8, 0),
@@ -281,14 +345,26 @@ def tennis_serve(g, t):
                   wR=(-0.10, 0.14, -0.14), wL=(-0.16, -0.02, -0.08), gripL=(0.04, 0.0), handL=(0, 0),
                   elR=(1, -0.2, -0.4), elL=(1, -0.4, -0.5), aimR=(-0.5, 0.2, -0.8), faceR=(-0.6, -0.2, 0.3))
     follow.update(feet(g, 0.13, fR=0.10, fL=0.06, tR=0, tL=10))
+    for p in (side, toss, trophy, reach, follow):
+        p["faceR"] = grip(g, p)
+    # (three keys on the way, so no arm folds up against its shoulder and shoots out again: the left
+    # arm lifts the ball long in front of her and comes down in front of her chest, and the right
+    # arm goes over the top long, down the court)
+    # (the racket swings back low round her right side, its head well clear of the court)
+    lift = over(curve([(0.0, side), (1.0, toss)], 0.5), wL=(-0.10, 0.21, 0.03), gripL=(0.04, 0.15), aimR=(0.8, 0.15, -0.4))
+    fall = over(swing([(0.0, trophy), (1.0, reach)], 0.5), wL=(-0.17, 0.16, 0.14))
+    smash = over(curve([(0.0, reach), (1.0, follow)], 0.5), wR=(0.03, 0.22, 0.10), aimR=(-0.15, 0.95, 0.05))
+    for p in (lift, smash):
+        p["faceR"] = grip(g, p, 20.0)
     # (she gets into the side-on stance, and back out of it, with a little hop: no foot is dragged)
     hop = curve([(0.0, ready), (1.0, side)], 0.5)
     hop["root"] = (0, 0, 0.09)
     home = curve([(0.0, follow), (1.0, ready)], 0.5)
     home["root"] = (0, 0, 0.09)
-    keys = [(0.0, ready), (0.12, hop), (0.25, side), (0.5, toss), (0.78, trophy, "hold"), (0.98, reach), (1.18, follow),
+    keys = [(0.0, ready), (0.12, hop), (0.25, side), (0.38, lift), (0.5, toss), (0.78, trophy, "hold"), (0.88, fall), (0.98, reach),
+            (1.11, smash), (1.25, follow),
             (1.4, follow, "hold"), (1.62, home), (1.8, ready)]
-    return with_blink(curve(keys, t), t, (1.5,))
+    return with_blink(swing(keys, t), t, (1.5,))
 
 
 def tennis_volley(g, t):
@@ -301,8 +377,10 @@ def tennis_volley(g, t):
     prep.update(foot(g, "L", -0.17, 0.06, g.J["foot.L"].z + 0.045, 0, -8))
     home = over(ready, drop=0.15)
     home.update(foot(g, "L", -0.17, 0.06, g.J["foot.L"].z + 0.04, 0, -10))
+    for p in (prep, punch):
+        p["faceR"] = grip(g, p)
     keys = [(0.0, ready), (0.14, prep), (0.26, punch), (0.4, punch, "hold"), (0.58, home), (0.75, ready)]
-    return with_blink(curve(keys, t), t, (0.6,))
+    return with_blink(swing(keys, t), t, (0.6,))
 
 
 # ================================================================== jiu-jitsu, solo
@@ -523,10 +601,14 @@ def shrimp(g, t):
     side = over(base, root_pre=(0, 0, -50), spine=(-8, 8, 0), chest=(-8, 6, 0), neck=(0, 22, 0), head=(0, 18, 0), khR=0.8,
                 armR=(40, 70, 30, 96), armL=(28, 66, 18, 100), legR=(62, 18, 100, 24, 0),
                 legL=(34, 0, 52, 0, 0), plL=0.0)
-    push = over(side, pelvis=(0.09, -0.13, 0.11), root_pre=(46, 0, -56), hips=(0, 10, 0), spine=(-10, 22, 0), chest=(-10, 14, 0),
+    push = over(side, pelvis=(0.09, -0.113, 0.11), root_pre=(46, 0, -56), hips=(0, 10, 0), spine=(-10, 22, 0), chest=(-10, 14, 0),
                 neck=(0, 24, 0), head=(0, 20, 0), armR=(44, 78, 36, 84), armL=(30, 72, 22, 80),
-                legR=(30, 24, 40, 30, 0), legL=(76, 0, 96, 0, 0))
-    push["frRw"] = (-35, 0, 0)
+                legR=(43, -62, 12, 8, 0), legL=(76, 0, 96, 0, 0))
+    # (The push ends with the heel a little up and the leg long but just within its reach, and legR
+    # is the leg as that planted foot has it: the leg goes from the plant to its angles as the foot
+    # lets go. With the plant 3 cm beyond the leg's reach, and angles that had the foot 0.46 m from
+    # it, the knee stayed locked and then folded 70 degrees in two frames.)
+    push["frRw"] = (-22, 24, 0)
     tuck = over(push, pelvis=(0.06, -0.17, 0.11), root_pre=(34, 0, -56), legR=(100, 6, 110, 6, 0), legL=(98, 0, 112, 0, 0),
                 plR=0.0, armR=(40, 70, 30, 110), armL=(28, 66, 18, 112))
     end = _on_back(g, D)
@@ -1591,16 +1673,16 @@ ROOT = {"R": "root", "L": "root"}
 
 CLIPS = {
     # tennis
-    "tennis_ready": _c(0.8, tennis_ready, True, ik=BOTH, props={"R": "racket"}),
-    "tennis_shuffle": _c(SHUFFLE_T, tennis_shuffle, True, ik=BOTH, props={"R": "racket"},
+    "tennis_ready": _c(0.8, tennis_ready, True, ik=BOTH, roll=True, props={"R": "racket"}),
+    "tennis_shuffle": _c(SHUFFLE_T, tennis_shuffle, True, ik=BOTH, roll=True, props={"R": "racket"},
                          speed=round(SHUFFLE_S / (0.6 * SHUFFLE_T), 3),
                          note="side-steps to her right at `speed` m/s (Arianna); timeScale -1 steps left"),
-    "tennis_forehand": _c(1.15, tennis_forehand, False, ik=BOTH, events={"contact": 0.44}, props={"R": "racket"},
+    "tennis_forehand": _c(1.15, tennis_forehand, False, ik=BOTH, roll=True, events={"contact": 0.44}, props={"R": "racket"},
                           pivot={"L": [[0.0, 1.15]], "R": [[0.0, 1.15]]}),
-    "tennis_backhand": _c(1.15, tennis_backhand, False, ik=BOTH, events={"contact": 0.46}, props={"R": "racket"},
+    "tennis_backhand": _c(1.15, tennis_backhand, False, ik=BOTH, roll=True, events={"contact": 0.46}, props={"R": "racket"},
                           pivot={"L": [[0.0, 1.15]], "R": [[0.0, 1.15]]}),
-    "tennis_serve": _c(1.8, tennis_serve, False, ik=BOTH, events={"toss": 0.5, "contact": 0.98}, props={"R": "racket"}),
-    "tennis_volley": _c(0.75, tennis_volley, False, ik=BOTH, events={"contact": 0.26}, props={"R": "racket"}),
+    "tennis_serve": _c(1.8, tennis_serve, False, ik=BOTH, roll=True, events={"toss": 0.5, "contact": 0.98}, props={"R": "racket"}),
+    "tennis_volley": _c(0.75, tennis_volley, False, ik=BOTH, roll=True, events={"contact": 0.26}, props={"R": "racket"}),
     # jiu-jitsu solo
     "bow": _c(1.8, bow, False, events={"down": 0.95}),
     "seiza": _c(3.0, seiza, True, ik=HIPS, mat=True),

@@ -2921,6 +2921,7 @@
     "R": "chest",
     "L": "chest"
    },
+   "roll": true,
    "props": {
     "R": "racket"
    }
@@ -2933,6 +2934,7 @@
     "R": "chest",
     "L": "chest"
    },
+   "roll": true,
    "props": {
     "R": "racket"
    },
@@ -2949,6 +2951,7 @@
     "R": "chest",
     "L": "chest"
    },
+   "roll": true,
    "props": {
     "R": "racket"
    },
@@ -2977,6 +2980,7 @@
     "R": "chest",
     "L": "chest"
    },
+   "roll": true,
    "props": {
     "R": "racket"
    },
@@ -3006,6 +3010,7 @@
     "R": "chest",
     "L": "chest"
    },
+   "roll": true,
    "props": {
     "R": "racket"
    }
@@ -3020,6 +3025,7 @@
     "R": "chest",
     "L": "chest"
    },
+   "roll": true,
    "props": {
     "R": "racket"
    }
