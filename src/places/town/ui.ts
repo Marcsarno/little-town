@@ -12,6 +12,16 @@ import { CAR_IDS, CAR_NAMES, type CarId } from './cars';
 import { lookOf } from './look';
 import type { PlaceSpot } from './data';
 
+/** Baxter's face (the same drawing as the quests' edge pointer, src/game/quests/ui.ts). */
+export const BAXTER_FACE = '<svg class="bx" viewBox="0 0 48 48"><circle cx="24" cy="25" r="20" fill="#fffaf2" stroke="#fff" stroke-width="3"/>'
+  + '<path d="M7 14 C4 26 9 33 14 32 C16 24 14 16 7 14z" fill="#b8733c"/><path d="M41 14 C44 26 39 33 34 32 C32 24 34 16 41 14z" fill="#b8733c"/>'
+  + '<ellipse cx="30.5" cy="21" rx="7" ry="6" fill="#d89a5c"/><circle cx="17.5" cy="22" r="2.6" fill="#3a2630"/><circle cx="30.5" cy="22" r="2.6" fill="#3a2630"/>'
+  + '<ellipse cx="24" cy="30" rx="4" ry="3" fill="#3a2630"/><path d="M20 35 Q24 38 28 35" stroke="#3a2630" stroke-width="1.8" fill="none" stroke-linecap="round"/>'
+  + '<path d="M12 40 Q24 46 36 40" stroke="#e0405a" stroke-width="3" fill="none" stroke-linecap="round"/></svg>';
+/** A little steering wheel (the auto-drive badge; it turns with the car's wheel). */
+const WHEEL = '<svg class="wheel" viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" fill="none" stroke="#4a2f3c" stroke-width="6"/>'
+  + '<circle cx="24" cy="24" r="5.5" fill="#4a2f3c"/><path d="M6 22 L18.5 24 M42 22 L29.5 24 M24 29.5 L24 42" stroke="#4a2f3c" stroke-width="5.5" stroke-linecap="round"/></svg>';
+
 const HORN = `<svg viewBox="0 0 48 48"><path d="M8 19h7l15-9v28l-15-9H8z" fill="#ffd34d" stroke="#d99a1e" stroke-width="2.4" stroke-linejoin="round"/><path d="M34 17c3 2 4 4.5 4 7s-1 5-4 7M38 12c5 3.4 7 7.6 7 12s-2 8.6-7 12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`;
 
 export class TownUi {
@@ -21,11 +31,22 @@ export class TownUi {
   private whereBtn: HTMLButtonElement;
   private horn: HTMLButtonElement;
   private action: HTMLButtonElement;
+  private badge: HTMLDivElement;
+  private fadeEl: HTMLDivElement;
+  private ghost: HTMLDivElement;
+  /** A press on "Let's go!" waiting for its release (it fires on release; sliding away makes it the joystick). */
+  private pending: { id: number; x: number; y: number } | null = null;
   private driveOn = false;
   private hornOff = false;
   /** id of the big action button ('goin', 'backcar') or null when hidden */
   actionId: string | null = null;
-  private handlers: { pick?: (id: CarId) => void; where?: (id: string | null) => void; horn?: () => void; action?: (id: string) => void } = {};
+  private handlers: {
+    pick?: (id: CarId) => void; where?: (id: string | null) => void; horn?: () => void; action?: (id: string) => void;
+    /** A place picture in the sheet was tapped: drive there by itself. */
+    go?: (id: string) => void;
+    /** A press on a release-type button slid away: hand the finger to the joystick (client px). */
+    adopt?: (pointerId: number, clientX: number, clientY: number) => void;
+  } = {};
   selected: string | null = null;
 
   constructor(private container: HTMLElement, places: PlaceSpot[]) {
@@ -42,6 +63,9 @@ export class TownUi {
       <button class="pl-town-wherebtn" hidden aria-label="Where to?"><i>📍</i></button>
       <button class="pl-town-action" hidden></button>
       <button class="pl-town-horn" hidden aria-label="Horn">${HORN}</button>
+      <div class="pl-town-autobadge" hidden></div>
+      <div class="pl-town-ghost" hidden><b></b><i>👆</i></div>
+      <div class="pl-town-fade" hidden></div>
       <div class="pl-town-picker" hidden>
         <h2>Pick your car!</h2>
         <div class="pl-town-cars">${CAR_IDS.map((id) => `<button data-car="${id}"><img alt=""><span>${CAR_NAMES[id]}</span></button>`).join('')}</div>
@@ -54,16 +78,94 @@ export class TownUi {
     this.whereBtn = r.querySelector('.pl-town-wherebtn')!;
     this.horn = r.querySelector('.pl-town-horn')!;
     this.action = r.querySelector('.pl-town-action')!;
+    this.badge = r.querySelector('.pl-town-autobadge')!;
+    this.fadeEl = r.querySelector('.pl-town-fade')!;
+    this.ghost = r.querySelector('.pl-town-ghost')!;
     const tap = (el: Element, f: () => void) => el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
       f();
     });
     for (const b of r.querySelectorAll<HTMLButtonElement>('[data-car]')) tap(b, () => this.handlers.pick?.(b.dataset.car as CarId));
-    for (const b of r.querySelectorAll<HTMLButtonElement>('[data-where]')) tap(b, () => { this.toggleWhere(b.dataset.where!); this.openWhere(false); });
+    // a place picture: pick it (arrows on the road) and the car drives itself there; a tap on the picked one
+    // drives there again from wherever she is (after she took the wheel herself)
+    for (const b of r.querySelectorAll<HTMLButtonElement>('[data-where]')) tap(b, () => {
+      const id = b.dataset.where!;
+      if (this.selected !== id) this.toggleWhere(id);
+      this.openWhere(false);
+      this.handlers.go?.(id);
+    });
     tap(this.whereBtn, () => this.openWhere(this.where.hidden));
     tap(this.horn, () => this.handlers.horn?.());
-    tap(this.action, () => this.press(this.actionId ?? ''));
+    // the big button: at once on touch, except "Let's go!" (it sits where a steering thumb may land): it fires on
+    // release, and a press that slides more than 14 px becomes the joystick (docs/INTERACTION.md rule c)
+    this.action.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (this.actionId === 'letsgo') this.pending = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      else this.press(this.actionId ?? '');
+    });
+    window.addEventListener('pointermove', this.slide);
+    window.addEventListener('pointerup', this.release);
+    window.addEventListener('pointercancel', this.cancel);
+  }
+
+  private slide = (e: PointerEvent) => {
+    const p = this.pending;
+    if (!p || p.id !== e.pointerId) return;
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 14) {
+      this.pending = null;
+      this.handlers.adopt?.(e.pointerId, p.x, p.y);
+    }
+  };
+  private release = (e: PointerEvent) => {
+    const p = this.pending;
+    if (!p || p.id !== e.pointerId) return;
+    this.pending = null;
+    if (this.actionId === 'letsgo') this.press('letsgo');
+  };
+  private cancel = (e: PointerEvent) => {
+    if (this.pending?.id === e.pointerId) this.pending = null;
+  };
+
+  /** "Driving to the Shoe Store": the badge while the car drives itself (null hides it); `steer` turns its wheel (-1..1). */
+  setAutoBadge(goal: { name: string; icon: string; color: string } | null, steer = 0) {
+    const b = this.badge;
+    if (!goal) { b.hidden = true; delete b.dataset.key; return; }
+    const key = goal.name;
+    if (b.dataset.key !== key) {
+      b.dataset.key = key;
+      b.style.setProperty('--c', goal.color);
+      b.innerHTML = `${WHEEL}<i>${goal.icon}</i><span><small>Driving to</small>${goal.name}</span>`;
+    }
+    b.hidden = false;
+    (b.querySelector('.wheel') as SVGElement | null)?.style.setProperty('rotate', `${(steer * 70).toFixed(1)}deg`);
+  }
+  get autoBadgeBox() {
+    return this.badge.hidden ? null : this.boxOf(this.badge);
+  }
+
+  /**
+   * How to drive, shown once a visit while the car stands and she has not driven yet: a ghost thumb lands in the
+   * lower half and slides (from (x, y) to (tx, ty), column px), and the "where to?" pin glows. null hides both.
+   */
+  idleHint(at: { x: number; y: number; tx: number; ty: number } | null) {
+    this.ghost.hidden = !at;
+    this.whereBtn.classList.toggle('nudge', !!at);
+    if (!at) return;
+    this.ghost.style.left = `${at.x.toFixed(0)}px`;
+    this.ghost.style.top = `${at.y.toFixed(0)}px`;
+    this.ghost.style.setProperty('--dx', `${(at.tx - at.x).toFixed(0)}px`);
+    this.ghost.style.setProperty('--dy', `${(at.ty - at.y).toFixed(0)}px`);
+  }
+  get idleHintShown() {
+    return !this.ghost.hidden;
+  }
+
+  /** The white fade of a rescue (auto-drive put the car back on the road), 0..1. */
+  setFade(a: number) {
+    this.fadeEl.hidden = a <= 0.001;
+    this.fadeEl.style.opacity = a.toFixed(3);
   }
 
   on<K extends keyof TownUi['handlers']>(k: K, f: NonNullable<TownUi['handlers'][K]>) {
@@ -220,6 +322,9 @@ export class TownUi {
   }
 
   dispose() {
+    window.removeEventListener('pointermove', this.slide);
+    window.removeEventListener('pointerup', this.release);
+    window.removeEventListener('pointercancel', this.cancel);
     this.root.remove();
   }
 }

@@ -17,6 +17,8 @@
 //    +2 stars, once a day) and the tree lights (five bulbs by real touches, +1 star once a day, tree stays lit)
 // h: the town's buttons stay out of the way of the joystick (the pin is in the top band, the horn above the half-way
 //    line, a real drag from the old pin corner steers), and the "Where to?" sheet sits below the quest strip
+// n: auto-drive (a place tapped in "Where to?"): reaches every place from the garage, home from the farthest place,
+//    from the park lawn, and the joystick takes over at once
 // Portrait contract: docs/PORTRAIT.md. `--art` runs section b with the real models (pictures get an art- prefix).
 import fs from 'node:fs';
 import { launch, openGame, realErrors, serveDist } from '../lib.mjs';
@@ -24,7 +26,7 @@ import { PHONE, WIDE, SIDEWAYS, assertReachable, layout, toClient } from '../lay
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const only = opt('--only', 'a,b,c,d,e,f,g,h,p,x').split(',');
+const only = opt('--only', 'a,b,c,d,e,f,g,h,n,p,x').split(',');
 const dist = opt('--dist', null);
 const shots = opt('--shots', null);
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -474,6 +476,51 @@ if (only.includes('g')) {
     check(`(g) no console errors (${name})`, errs.length === 0, errs.slice(0, 3).join(' | '));
     await page.close();
   }
+}
+
+// ------------------------------------------------------------------ (n) auto-drive (tap a place in "Where to?")
+if (only.includes('n')) {
+  const { page, log } = await open(noArt);
+  /** Put the car at x,z and auto-drive to id; tick until it stops being driven (arrived) or maxS. */
+  const autoRun = (x, z, yaw, id, maxS = 60) => page.evaluate(async ([x, z, yaw, id, maxS]) => {
+    __town.forceDrive(); __town.teleport(x, z, yaw); __town.forceDrive();
+    for (let i = 0; i < 5; i++) __lt.tick(1 / 60, false);
+    __town.go(id);
+    let t = 0;
+    while (t < maxS && __lt.state().mode === 'drive') { for (let i = 0; i < 6; i++) __lt.tick(1 / 60, false); await null; t += 0.1; }
+    for (let i = 0; i < 120; i++) __lt.tick(1 / 60, false);   // the arrival settles (mode 'out')
+    const a = __town.auto();
+    return { t: Math.round(t * 10) / 10, mode: __lt.state().mode, at: __lt.state().at, action: __lt.state().action, replans: a.replans, rescues: a.rescues };
+  }, [x, z, yaw, id, maxS]);
+  const ids = await page.evaluate(() => __town.data().places.map((p) => p.id).filter((id) => id !== 'home'));
+  const runs = [];
+  for (const id of ids) runs.push({ id, ...(await autoRun(-21.3, -7.5, 0, id)) });
+  check('(n) auto-drive from the garage reaches every place\'s ring by itself, under 40 s, no rescue',
+    runs.every((r) => r.mode === 'out' && r.at === r.id && r.action && r.t < 40 && r.rescues === 0),
+    runs.map((r) => `${r.id} ${r.t}s ${r.mode}@${r.at} ${r.action} r${r.replans}/${r.rescues}`).join(', '));
+  const far = runs.reduce((a, b) => (b.t > a.t ? b : a));
+  const farP = await page.evaluate((id) => __town.data().places.find((p) => p.id === id).park, far.id);
+  const home = await autoRun(farP[0], farP[1], Math.PI / 2, 'home');
+  check(`(n) auto-drive home from the farthest place (${far.id})`, home.mode === 'out' && home.at === 'home' && home.t < 45, JSON.stringify(home));
+  const grass = await autoRun(12, -14, 1, 'tennis');
+  check('(n) auto-drive from the park lawn (grass) finds the road and arrives', grass.mode === 'out' && grass.at === 'tennis' && grass.t < 45, JSON.stringify(grass));
+  const take = await page.evaluate(() => {
+    __town.forceDrive(); __town.teleport(-21.3, -7.5, 0); __town.forceDrive();
+    __town.go('school');
+    for (let i = 0; i < 120; i++) __lt.tick(1 / 60, false);
+    const before = __town.auto().active;
+    __lt.stick(-1, 0);
+    __lt.tick(1 / 60, false);
+    const after = __town.auto().active, sel = __lt.state().guide;
+    __lt.stick(0, 0);
+    for (let i = 0; i < 60; i++) __lt.tick(1 / 60, false);
+    __town.go('school');
+    return { before, after, sel, again: __town.auto().active };
+  });
+  check('(n) the joystick takes over at once; the place stays picked; one tap resumes', take.before && !take.after && take.sel === 'school' && take.again, JSON.stringify(take));
+  const errs = errorsOf(log);
+  check('(n) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
+  await page.close();
 }
 
 // ------------------------------------------------------------------ (h) buttons clear of the joystick; the sheet under the quest strip

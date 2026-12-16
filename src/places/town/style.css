@@ -146,3 +146,65 @@
 .pl-town-action[data-id='goin'] span, .pl-town-action[data-id='getout'] span { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .pl-town-action[data-id='goin'] small, .pl-town-action[data-id='getout'] small { font-size: 20px; font-weight: 700; opacity: 0.95; }
 .pl-town-action[data-id='getout'] { background: linear-gradient(#9fe6a8, #4fbf6a); box-shadow: 0 calc(var(--u) * 0.8) 0 #35914d, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(30, 80, 40, 0.3); text-shadow: 0 2px 0 rgba(30, 100, 50, 0.35); }
+
+/* "Let's go!" (scene.ts updateNav): Baxter's face and the place's picture, when the quest's next step is at a place
+   in town and the car stands. One tap: the car drives itself there. Same spot and size as "Go in". */
+.pl-town-action[data-id='letsgo'] {
+  height: 88px;
+  min-width: 230px;
+  justify-content: center;
+  padding: 0 26px 0 14px;
+  gap: 10px;
+  font-size: 30px;
+  line-height: 1;
+  background: linear-gradient(#ffe27a, #f7b733);
+  color: #5a3410;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+  box-shadow: 0 calc(var(--u) * 0.8) 0 #c9822a, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(74, 47, 60, 0.3);
+}
+.pl-town-action[data-id='letsgo'] i { display: flex; align-items: center; gap: 2px; font-size: 40px; }
+.pl-town-action[data-id='letsgo'] i svg.bx { width: 52px; height: 52px; filter: drop-shadow(0 2px 1px rgba(74, 47, 60, 0.3)); }
+.pl-town-action[data-id='letsgo'] span { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.pl-town-action[data-id='letsgo'] small { font-size: 20px; font-weight: 800; }
+
+/* the car drives itself: one calm badge at the bottom of the screen (touches go through it to the joystick) */
+.pl-town-autobadge {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-b) + 18px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 20px 8px 10px;
+  border-radius: 999px;
+  background: rgba(255, 253, 246, 0.95);
+  box-shadow: 0 0 0 4px var(--c, #ff8fb1), 0 8px 18px rgba(74, 47, 60, 0.28);
+  color: var(--ink);
+  font: 800 22px / 1.05 var(--font);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.pl-town-autobadge svg.wheel { width: 44px; height: 44px; transition: rotate 0.15s linear; }
+.pl-town-autobadge i { font-style: normal; font-size: 34px; line-height: 1; }
+.pl-town-autobadge span { display: flex; flex-direction: column; }
+.pl-town-autobadge small { font-size: 16px; font-weight: 700; opacity: 0.75; }
+
+/* the rescue fade (auto-drive puts a stuck car back on the road) */
+.pl-town-fade { position: absolute; inset: 0; background: #fffaf2; pointer-events: none; }
+
+/* how to drive (once a visit, while the car stands and she has not driven yet): a ghost thumb on the joystick's half
+   of the screen slides the way to go, and the "where to?" pin glows. Touches go through. */
+.pl-town-ghost { position: absolute; width: 0; height: 0; pointer-events: none; }
+.pl-town-ghost b {
+  position: absolute; left: -52px; top: -52px; width: 104px; height: 104px; border-radius: 50%;
+  border: 4px solid rgba(255, 255, 255, 0.9); background: rgba(255, 255, 255, 0.2); box-sizing: border-box;
+}
+.pl-town-ghost i {
+  position: absolute; left: -22px; top: -6px; font-style: normal; font-size: 56px; line-height: 1;
+  filter: drop-shadow(0 4px 4px rgba(74, 47, 60, 0.35));
+  animation: pl-town-ghost 1.6s ease-in-out infinite;
+}
+@keyframes pl-town-ghost { 0% { transform: translate(0, 0) scale(1.1); opacity: 0; } 15% { transform: translate(0, 0); opacity: 1; } 70% { transform: translate(var(--dx), var(--dy)); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+.pl-town-wherebtn.nudge { animation: pl-town-nudge 1.2s ease-in-out infinite; }
+@keyframes pl-town-nudge { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 4px var(--c, #ff8fb1), 0 6px 12px rgba(74, 47, 60, 0.25); } 50% { transform: scale(1.12); box-shadow: 0 0 0 6px var(--c, #ff8fb1), 0 0 22px 8px rgba(255, 230, 140, 0.9); } }

@@ -44,6 +44,32 @@ Tests: `tools/tests/town.mjs`.
   there along the roads (road graph + Dijkstra); tap again to clear; arriving clears it. The sheet sits BELOW the quest
   strip when one is up (`TownUi.layoutSheet()`, run every frame while open: top = strip bottom + 10 px, else play-top + 12),
   so the title and every place stay readable and tappable.
+- **Auto-drive** (`nav.ts` `AutoDrive`; Dec 16). Tapping a place in the sheet selects it AND drives there by itself
+  (`scene.goTo(id)`; "Home" too). Route: if the car is off the road (grass, a yard, a car park) a breadth-first search on a
+  0.5 m grid (free = `World.overlap(x, z, carR + 0.05) === 0`, within 40 m) finds the nearest road cell, string-pulled to
+  a few straight legs; then the road graph's Dijkstra (`RoadGraph.route`) to the place's park point. Each frame
+  `steer()` projects the car on the path, looks ahead 2.2 m + 0.45 s and hands the driver a wish (`CarDriver.auto =
+  {yaw, speed}`, the same steering model as her stick): cruise 4.2 m/s, slowing to 2.2 m/s for a 90° corner (2 m/s²
+  braking) and gently into the ring. The ring catches the car as with a picked place; other rings do not catch while
+  auto-driving, and an auto arrival straightens the car to the road. Never stuck: no progress for 4 s or 4.5 m off the
+  path → replan; the third time → a short white fade (`.pl-town-fade`) and the car is put on the road a few metres
+  ahead, facing along it. Any joystick touch (`input.stickAt`, or a stick push) stops it at once (the pin keeps the
+  place, one tap resumes). While it drives: one badge, bottom centre, steering wheel turning + place picture "Driving to
+  the Shoe Store" (`TownUi.setAutoBadge`). From the garage (real art): park 10 s, tennis 14 s, squishy shop 19 s,
+  shoe store 21 s, school 23 s, dojo 23 s; home from the school 22 s.
+- **Baxter the navigator** (QUESTS.md "Baxter the guide" 6-7, town half; only with the guide on: `assist.on` from
+  `src/game/quests/guide.ts`). `TownQuests.frame()` sets `scene.questPlace` when the quest's step is at a place in town.
+  Then, while the car stands (1 s) far from that place, ONE big yellow button in the thumb zone: Baxter's face + the
+  place picture, "Let's go! Shoe Store" (`letsgo`, fires on finger-up; a finger that slides off it becomes the joystick
+  via `input.adopt`); tap = auto-drive there, a bark. Baxter in the seat turns his head toward the place; he barks once
+  when the car comes within 13 m. If she drives herself, the quest's edge pointer (`QuestUi.placePointer`, Baxter's face)
+  points from the play rect's centre toward the place, hidden once the place is on screen. No quest step in town: none
+  of this.
+- **How to drive** (once a visit): when the car has stood 3.5 s and she has not driven yet, nothing else asked, a
+  ghost thumb in the lower half shows a push toward the way to go, and the pin glows (`TownUi.idleHint`).
+- **Shimmer** (`src/game/shimmer.ts`): gold on the quest place's ring, the present stand while today's presents wait,
+  the tree until lit, and in the park each thing to do not yet done today (`Park.shimmerSpots()`; `slice.toys`);
+  rings she has been to today (`slice.visited`) and the one the car stands in do not shimmer. Both reset each day.
 - **Pickups** (stars and squishy bubbles) at `pickups` (or ~30 generated along the roads), driven
   through to collect; they come back each day. Squishies count at once (`save.squishies`); stars
   are banked through `leave()` (pending ones are kept in the slice until then).
@@ -73,6 +99,10 @@ their GPU memory is freed (the JS model cache in `core/models` keeps the parsed 
   quack), Pet Baxter (anywhere he is close and she stands still; taps = hearts, wag, bark).
   Walking out of reach (2.2 m; tag 6 m from its field) or "Car" ends it cleanly. The first two
   different things per visit give one star each (`slice.pending`).
+- **What to do** (all six): the counter shows from 0 at the start, a pulsing ring + ghost hand shows the exact gesture
+  on the real target until her first touch, then again after 3 s without progress (`HINT_AFTER`): Fetch swipe up from
+  her hand, Catch tap on her as the ball comes / swipe to throw back, Tag drag from the thumb zone toward Harper,
+  Ducks tap the water, Pet tap Baxter, Lights tap the next bulb; every touch makes a ripple (`ParkUi.touch`).
 - **Seen through the trees** (`park-ghost.ts`): the town's trees are one merged mesh and cannot fade, so Arianna, Baxter
   and the friends each get a twin of every body mesh (same geometry and skeleton, flat soft yellow, 50%,
   `depthFunc: GreaterDepth`) that only draws where something nearer is in the depth buffer. The twin is drawn before the
@@ -125,13 +155,15 @@ Built from simple three.js shapes in code (no Blender). `scene.buildXmas()` make
 `data()` (town data in use + `carRadius`, `parkArea`, `pickupsUsed`), `teleport(x, z, yaw)`,
 `pickCar(id)`, `route(placeId)` (road way points), `where(id | null)`, `horn()`, `press('goin' | 'getout' |
 'backcar')`, `actionAt()` / `cardAt(carId)` / `boxes()` (game px for real taps), `roadDist(x, z)`,
-`warnings()`, `forceDrive()` (tests: back in the car at once), `scene`. `__lt.state()` gives the
+`warnings()`, `forceDrive()` (tests: back in the car at once), `scene`, `go(id)` (as a tap on a place in the
+sheet: select + auto-drive), `auto()` (auto-drive: active, goal, time, remain, replans, rescues, fade, path, log; the
+ghost thumb, badge, `questPlace`, Let's go box, pointer, Baxter's look), `shimmer()` (each shimmer, on, where). `__lt.state()` gives the
 scene snapshot (mode, car, ring, girl, baxter, pickups, pending stars, guide, action...).
 
 ## Tests
 ```
 npx vite build --outDir /tmp/claude-0/s/015063221998/scratchpad/dist-town --emptyOutDir
-node tools/tests/town.mjs --dist /tmp/claude-0/s/015063221998/scratchpad/dist-town [--shots <dir>] [--only a,b,c,d,e,f,g,p,x]
+node tools/tests/town.mjs --dist /tmp/claude-0/s/015063221998/scratchpad/dist-town [--shots <dir>] [--only a,b,c,d,e,f,g,h,n,p,x]
 ```
 a no models (grey-box, picker by a real tap); b drive from the home driveway to every ring along
 the roads with "where to?" picked, hop out, real tap on "Go in", leave, reopen at that ring; the
@@ -147,6 +179,9 @@ pass at 600 x 800. About 4 minutes. `p` is in the default list now; after the sw
 (each also standing still 3 s) never more than two buttons are in the thumb zone anywhere in the park.
 `--only h` (default too): the pin and horn are out of the lower half (and a real drag from either bottom corner steers),
 and with the shoe quest's strip up the "Where to?" sheet opens below it (title and all seven places visible, tappable).
+`--only n` (default too, grey-box, under a minute): auto-drive from the garage reaches every ring (under 40 s, no
+rescue), home from the farthest place, from the park lawn, and the joystick takes over at once (the place stays picked,
+`go` resumes).
 `--only x` (default too): Christmas with real touches at 390 x 844: stand button, sack, chip, three
 deliveries, finish card (+2 stars net of pick-up stars), not offered again that day, offered on the next day;
 the Lights game (five bulbs inside the play rect, 56 px+, real taps, +1 star once, tree stays lit).
@@ -188,3 +223,7 @@ the Lights game (five bulbs inside the play rect, 56 px+, real taps, +1 star onc
 - Stale quest strip: after she parks at the quest's own place the strip still says "Drive to the shoe store" until she is inside (the
   quest manager sets it; `src/game/quests`).
 - The "Get in" pill (top right) is a stretch for a thumb on a tall phone; it is the price of keeping the walking thumb's corners free.
+- Auto-drive / navigator (Dec 16): Baxter in the seat is small at the driving camera, so his head turn toward the place
+  is hard to see; the Baxter-face edge pointer is the quest UI's (about 45 px). A car dropped inside a fenced yard
+  needs the fade rescue (no road reachable on the grid). The park's shimmers often sit near the screen edge on foot
+  (the on-foot camera is close). Not felt on a real phone yet.

@@ -274,6 +274,21 @@ export class TownQuests extends AwayQuests {
   }
 
   // ------------------------------------------------------------------ QuestScene
+  /**
+   * The place id of the parking ring the car is parked in (stopped there: the car rolled to its spot, or she is out
+   * of it), else null; the strip then says "Go in!" instead of "Drive to the ..." (away.ts `shownStrip`).
+   */
+  protected parkedAt(): string | null {
+    const t = this.town;
+    if (t.mode === 'drive' || t.mode === 'pick' || t.mode === 'gift' || !t.driver) return null;
+    let best: { id: string; d: number } | null = null;
+    for (const r of t.rings) {
+      const d = Math.hypot(r.place.park[0] - t.driver.x, r.place.park[1] - t.driver.z);
+      if (d < 2.5 && (!best || d < best.d)) best = { id: r.place.id, d };
+    }
+    return best?.id ?? null;
+  }
+
   protected canOffer(def: QuestDef) {
     if (def.giverAt !== 'town') return false;
     if (def.id === 'ducks') {
@@ -746,11 +761,15 @@ export class TownQuests extends AwayQuests {
     const ui = this.kit.ui;
     const w = this.actionWant;
     const show = !!w && this.kit.mode() === 'drive' && !this.talking && !this.ui.cardOpen && w.on();
-    if (show && ui.actionId !== w!.id && (ui.actionId === null || ui.actionId.startsWith('q:'))) { ui.setAction(w!.id, w!.icon, w!.label); ui.hideHorn(true); }
+    if (show && ui.actionId !== w!.id && (ui.actionId === null || ui.actionId === 'letsgo' || ui.actionId.startsWith('q:'))) { ui.setAction(w!.id, w!.icon, w!.label); ui.hideHorn(true); }
     else if (!show && ui.actionId?.startsWith('q:')) { ui.setAction(null); ui.hideHorn(false); }
     // the strip may say "Wait for the ducks" for a moment
     if (this.stripOver && this.stripKey) this.ui.setStrip(this.stripOver.text, this.stripOver.icon);
     this.placeDoorBang();
+    // Baxter the navigator (docs/QUESTS.md "Baxter the guide" 6): the place the next step is at; the scene offers
+    // "Let's go!" there and Baxter looks that way from his seat
+    this.town.questPlace = this.guideTo && this.town.data.places.some((p) => p.id === this.guideTo) ? this.guideTo : null;
+    this.placeNavPointer();
     // a giver waiting by the road: while the car is slow near her the camera frames them both
     let soft: P | null = null;
     if (this.kayla && (this.offeredBy === 'kayla' || this.at('ducks', 0)) && this.carDist(this.kayla.object.position) < GIVER_SEE) soft = { x: this.kayla.object.position.x, z: this.kayla.object.position.z };
@@ -777,6 +796,31 @@ export class TownQuests extends AwayQuests {
   protected updateUi(dt: number) {
     super.updateUi(dt);
     if (this.stripOver && this.stripKey && !this.hidden()) this.ui.setStrip(this.stripOver.text, this.stripOver.icon);
+  }
+
+  /**
+   * The edge pointer (a small Baxter face with an arrow, QuestUi.placePointer) while she drives herself to a place
+   * that is off the screen: at the edge of the play rect, on the line from the car toward the place. Hidden while
+   * the car drives itself (the badge says where to), and once the place is on the screen (its ring and sign show).
+   */
+  private placeNavPointer() {
+    const t = this.town.navPointer();
+    const ui = this.ui;
+    if (!t || this.hidden() || this.talking || ui.cardOpen) { ui.placePointer(null); return; }
+    const st = this.stage, play = st.playRect(), M = 44;
+    const x0 = M, x1 = st.width - M, y0 = Math.max(play.y, ui.stripBottom()) + M, y1 = play.y + play.h - M;
+    const s = this.kit.project(t.x, 0.6, t.z);
+    if (s && s.x > x0 && s.x < x1 && s.y > y0 && s.y < y1) { ui.placePointer(null); return; }
+    const d = this.town.driver;
+    // from the middle of the play rect out to its edge (from the car it would sit right beside it: the car stands low)
+    const c = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+    // the camera always looks north: east is right on the screen, south is down
+    const dx = t.x - d.x, dy = t.z - d.z, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+    let k = Infinity;
+    if (ux > 1e-6) k = Math.min(k, (x1 - c.x) / ux); else if (ux < -1e-6) k = Math.min(k, (x0 - c.x) / ux);
+    if (uy > 1e-6) k = Math.min(k, (y1 - c.y) / uy); else if (uy < -1e-6) k = Math.min(k, (y0 - c.y) / uy);
+    if (!Number.isFinite(k)) k = 0;
+    ui.placePointer({ x: c.x + ux * k, y: c.y + uy * k, angle: Math.atan2(uy, ux) });
   }
 
   /** The "!" over the tennis club's door while Coach Theo's quest is on offer. */
@@ -820,6 +864,8 @@ export class TownQuests extends AwayQuests {
       noRings: this.town.questNoRings,
       action: this.kit.ui.actionId,
       actionBox: this.kit.ui.actionBox(),
+      questPlace: this.town.questPlace,
+      pointer: this.ui.pointerAt(),
       doorBang: this.boxOf(this.doorBang),
       kayla: this.kayla ? { x: r2(this.kayla.object.position.x), z: r2(this.kayla.object.position.z), box: box(this.kayla.object), clips: ['talk', 'clap', 'hand_up'].filter((c) => this.kayla!.has(c)) } : null,
       harper: this.harper ? { x: r2(this.harper.object.position.x), z: r2(this.harper.object.position.z), box: box(this.harper.object), hugging: !!this.harperBall, clips: ['high_five', 'jump'].filter((c) => this.harper!.has(c)) } : null,
@@ -848,6 +894,7 @@ export class TownQuests extends AwayQuests {
     t.questNoRings = false;
     t.questLook = null;
     t.questLookSoft = false;
+    t.questPlace = null;
     if (this.kit.ui.actionId?.startsWith('q:')) { this.kit.ui.setAction(null); this.kit.ui.hideHorn(false); }
     for (const a of [this.kayla, this.harper]) a?.object.removeFromParent();
     for (const d of this.ducks) d.o.removeFromParent();

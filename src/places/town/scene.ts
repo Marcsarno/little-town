@@ -5,12 +5,14 @@ import { Daylight } from '../../core/lights';
 import { cloneModel, loadJson, loadModel, modelStatus } from '../../core/models';
 import { seeded } from '../../core/rng';
 import { placeSave, save, writeSave } from '../../core/save';
-import { tween } from '../../core/tween';
+import { angleDelta, damp, tween } from '../../core/tween';
 import type { Actor } from '../../game/actor';
 import { Baxter } from '../../game/baxter';
 import { makeArianna, makeBaxter } from '../../game/cast';
+import { assist } from '../../game/quests/guide';
 import { World } from '../../game/collision';
 import { Fx } from '../../game/fx';
+import { Shimmer } from '../../game/shimmer';
 import type { Collider } from '../../game/house-data';
 import { Player } from '../../game/player';
 import type { GameScene } from '../../game/scene-manager';
@@ -23,7 +25,8 @@ import { CarDriver } from './drive';
 import { buildGreybox } from './greybox';
 import { glowTexture, lookOf, signTexture } from './look';
 import { Park } from './park';
-import { TownUi } from './ui';
+import { AutoDrive } from './nav';
+import { BAXTER_FACE, TownUi } from './ui';
 import { readXmas, Xmas, type XmasSave } from './xmas';
 import { XmasUi } from './xmas-ui';
 import { greyTree, REAL_TREE, TreeLights } from './xmas-tree';
@@ -59,7 +62,11 @@ const sfx = {
 
 interface Ring { place: PlaceSpot; group: THREE.Group; sign: THREE.Sprite; armed: boolean; glow: THREE.Mesh }
 interface PickupView { p: Pickup; obj: THREE.Group; squishy: Squishy | null; got: boolean; t: number }
-interface Slice extends Record<string, unknown> { car: string; day: number; got: string[]; parked: [number, number, number] | null; pending: number; xmas?: XmasSave }
+interface Slice extends Record<string, unknown> {
+  car: string; day: number; got: string[]; parked: [number, number, number] | null; pending: number; xmas?: XmasSave;
+  /** Places she went into today, and the park's things to do she played today (their shimmer is off until tomorrow). */
+  visited?: string[]; toys?: string[];
+}
 
 /** Where the hips are, in the actor object's own frame (her current pose). */
 function hipOffset(a: Actor) {
@@ -110,6 +117,19 @@ export class TownScene implements GameScene {
   xmas!: Xmas;
   private xmasUi!: XmasUi;
   tree: TreeLights | null = null;
+  /** Auto-drive (nav.ts): a tapped place, or Baxter's "Let's go!". */
+  auto!: AutoDrive;
+  /** The place the quest's next step is at (TownQuests sets it every frame): Baxter's "Let's go!" goes there. */
+  questPlace: string | null = null;
+  /** Seconds the car has stood with no finger on the stick ("Let's go!" waits for a calm moment). */
+  private stillT = 2;
+  private letsGoFor: string | null = null;
+  private barkFor: string | null = null;
+  private dogLook = 0;
+  /** She steered herself this visit (the ghost thumb that shows how to drive stops for this visit). */
+  private drivenOnce = false;
+  /** The loot sparkle (src/game/shimmer.ts) on places to visit today and the park's things to do. */
+  shimmer!: Shimmer;
 
   // ---- the quests' hooks (src/places/town/quest.ts sets them; the town calls them)
   /** The quest adapter's frame step. */
@@ -190,6 +210,12 @@ export class TownScene implements GameScene {
     this.light.sun.shadow.camera.updateProjectionMatrix();
     this.fx = new Fx(this.scene);
     this.driver = new CarDriver(this.world, bounds, { boing: (k) => { sfx.boing(k); this.fx.burst(this.carPoint(0.9, 0.4), 0xffffff, 8); } });
+    this.auto = new AutoDrive(this.world, this.graph, this.data, CAR_R, (x, z, yaw) => {
+      this.driver.place(x, z, yaw);
+      this.syncCar();
+      this.cam.snap(this.driver.x, this.driver.z);
+    });
+    this.shimmer = new Shimmer(this.scene);
 
     this.girl = girl;
     this.dog = dog;
@@ -201,7 +227,9 @@ export class TownScene implements GameScene {
     this.slice = placeSave<Slice>('town', { car: '', day: save.day, got: [], parked: null, pending: 0 });
     if (!Array.isArray(this.slice.got)) this.slice.got = [];
     if (typeof this.slice.pending !== 'number' || !(this.slice.pending >= 0)) this.slice.pending = 0;
-    if (this.slice.day !== save.day) { this.slice.day = save.day; this.slice.got = []; }
+    if (!Array.isArray(this.slice.visited)) this.slice.visited = [];
+    if (!Array.isArray(this.slice.toys)) this.slice.toys = [];
+    if (this.slice.day !== save.day) { this.slice.day = save.day; this.slice.got = []; this.slice.visited = []; this.slice.toys = []; }
 
     this.buildRings();
     this.buildPickups();
@@ -209,7 +237,14 @@ export class TownScene implements GameScene {
     this.ui = new TownUi(this.ctx.stage.container, this.data.places);
     this.ui.on('pick', (id) => this.pickCar(id));
     this.ui.on('horn', () => this.horn());
-    this.ui.on('where', (id) => { this.routeTimer = 0; if (!id) this.route = []; });
+    this.ui.on('where', (id) => {
+      this.routeTimer = 0;
+      if (!id) this.route = [];
+      // the picked place changed (cleared on arrival, or another place): auto-drive to the old one ends
+      if (this.auto.active && this.auto.goal?.id !== id) this.auto.stop(id ? 'other place' : 'cleared');
+    });
+    this.ui.on('go', (id) => this.goTo(id));
+    this.ui.on('adopt', (pid, cx, cy) => { const g = this.ctx.stage.toGame(cx, cy); this.ctx.input.adopt(pid, g.x, g.y); });
     this.buildXmas();
 
     // where the car starts
@@ -220,6 +255,8 @@ export class TownScene implements GameScene {
       this.driver.place(this.slice.parked[0], this.slice.parked[1], this.slice.parked[2]);
     else this.driver.place(spawn.pos[0], spawn.pos[1], spawn.yaw);
     for (const r of this.rings) r.armed = Math.hypot(r.place.park[0] - this.driver.x, r.place.park[1] - this.driver.z) > RING_R + 1;
+    // she just came out of the place whose ring the car stands in (home through the garage too): been there today
+    for (const r of this.rings) if (!r.armed && !this.slice.visited!.includes(r.place.id)) this.slice.visited!.push(r.place.id);
 
     const chosen = CAR_IDS.includes(this.slice.car as CarId) ? (this.slice.car as CarId) : null;
     this.useCar(chosen ?? 'jeep');
@@ -433,7 +470,7 @@ export class TownScene implements GameScene {
     this.renderCarPictures();
     if (this.mode === 'pick') this.ui.showPicker(true, (this.slice.car as CarId) || null);
     else this.setMode('drive');
-    this.ui.on('action', (id) => void (id.startsWith('q:') ? this.questAction?.(id) : id === 'goin' ? this.goIn() : id === 'getout' ? this.getOut() : id === 'xmaspick' ? this.pickPresents() : this.backToCar()));
+    this.ui.on('action', (id) => void (id.startsWith('q:') ? this.questAction?.(id) : id === 'goin' ? this.goIn() : id === 'getout' ? this.getOut() : id === 'xmaspick' ? this.pickPresents() : id === 'letsgo' ? this.letsGo() : this.backToCar()));
     this.frameCam();
     this.cam.snap(this.driver.x, this.driver.z);
     this.light.follow(this.cam.target);
@@ -493,6 +530,7 @@ export class TownScene implements GameScene {
 
   dispose() {
     this.freePark();
+    this.shimmer.dispose();
     this.xmas?.dispose();
     this.xmasUi?.dispose();
     this.tree?.dispose();
@@ -516,11 +554,22 @@ export class TownScene implements GameScene {
    * walking to the door); pushing the stick again drives on. Mode 'arrive' while the car settles, then 'out'.
    */
   private arrive(r: Ring) {
+    // the car drove itself here: it straightens up along the road as it parks (a hand-parked car stays as she left it)
+    let yaw: number | null = null;
+    if (this.auto.active) {
+      const n = this.graph.nearest(r.place.park[0], r.place.park[1]);
+      const road = this.data.roads[n.ri];
+      if (n.d < road.width / 2) {
+        const a = Math.atan2(road.b[0] - road.a[0], road.b[1] - road.a[1]);
+        yaw = Math.abs(angleDelta(this.driver.yaw, a)) < Math.PI / 2 ? a : a + Math.PI;
+      }
+    }
+    this.auto.stop('arrived');
     this.atRing = r;
     r.armed = false;
     if (this.ui.selected === r.place.id) this.ui.toggleWhere(null);
     this.setMode('arrive');
-    this.driver.pull = { x: r.place.park[0], z: r.place.park[1], yaw: null };
+    this.driver.pull = { x: r.place.park[0], z: r.place.park[1], yaw };
     this.showPlaceButton(r.place);
     audio.ding(1.2);
   }
@@ -553,6 +602,7 @@ export class TownScene implements GameScene {
     const r = this.atRing;
     if ((this.mode !== 'out' && this.mode !== 'arrive') || !r || r.place.id !== 'park' || this.left) return;
     this.setMode('hop');
+    this.markVisited(r.place.id);
     const g = this.girl, d = this.dog;
     const spot = this.besideCar(r.place.door);
     const from = g.object.getWorldPosition(new THREE.Vector3());
@@ -608,6 +658,7 @@ export class TownScene implements GameScene {
     const r = this.atRing;
     if ((this.mode !== 'out' && this.mode !== 'arrive') || !r || r.place.id === 'park' || this.left) return;
     this.setMode('enter');
+    this.markVisited(r.place.id);
     audio.pop(1.2);
     await tween(0.25, () => {});
     this.leave(r.place.id);
@@ -681,6 +732,10 @@ export class TownScene implements GameScene {
     const d = this.driver;
     const px = d.x, pz = d.z;
     if (this.mode === 'drive') d.hold = this.questHold;
+    // the joystick wins at once: a finger on it and auto-drive lets go (no fight for the wheel)
+    const touching = this.ctx.input.stickAt !== null || Math.hypot(stick.x, stick.y) > 0.15;
+    if (this.auto.active && touching && this.mode === 'drive') this.auto.stop('stick');
+    d.auto = this.mode === 'drive' && this.auto.active ? this.auto.steer(dt, d, this.questHold) : null;
     d.update(dt, this.mode === 'drive' ? stick : { x: 0, y: 0 });
     if (this.questCap !== null && d.v > this.questCap) d.v = this.questCap;
     this.syncCar();
@@ -703,7 +758,9 @@ export class TownScene implements GameScene {
           // while a quest's arrows lead (nothing picked) a ring only catches her if she stops in it: driving past to a ball is not a visit
           const questing = !!this.questTarget && this.ui.selected === null;
           const wants = target || (questing ? Math.abs(d.v) < 0.8 : slow || (!other && dist < 1.0));
-          if (r.armed && inRing && !this.questNoRings && wants) { this.arrive(r); break; }
+          // while the car drives itself only its own place's ring catches it (slowing for a corner is not a stop)
+          const passing = this.auto.active && !target;
+          if (r.armed && inRing && !this.questNoRings && wants && !passing) { this.arrive(r); break; }
         }
         break;
       }
@@ -747,6 +804,8 @@ export class TownScene implements GameScene {
     this.questTick?.(dt);
     this.updateRings(dt);
     this.updateXmas(dt);
+    this.updateNav(dt, touching);
+    this.updateShimmer(dt);
     this.updateGuide(dt);
     this.ui.layoutSheet();
     this.fx.update(dt);
@@ -785,6 +844,153 @@ export class TownScene implements GameScene {
   private frameCam() {
     const st = this.ctx.stage;
     this.cam.frame(st.width, st.height, st.playRect());
+  }
+
+  // ------------------------------------------------------------------ auto-drive and Baxter the navigator
+  /** The place the car is going to: auto-drive's goal, else the quest's place (Baxter's), else the one picked. */
+  navPlace(): PlaceSpot | null {
+    const id = this.auto.active ? this.auto.goal!.id : this.questPlace ?? this.ui.selected;
+    return id ? this.data.places.find((p) => p.id === id) ?? null : null;
+  }
+
+  /**
+   * Drive there by itself (a place picture in "Where to?", Baxter's "Let's go!", the test hook `go`). From
+   * anywhere the car can be; the joystick takes over at once. False if the car cannot go now.
+   */
+  goTo(id: string) {
+    const p = this.data.places.find((q) => q.id === id);
+    if (!p || this.mode !== 'drive' || this.left) return false;
+    if (this.ui.selected !== id) this.ui.toggleWhere(id);
+    // already standing in its ring (back in the car at that place): it catches her at once
+    const r = this.rings.find((q) => q.place.id === id);
+    if (r && Math.hypot(p.park[0] - this.driver.x, p.park[1] - this.driver.z) < RING_R + 1) r.armed = true;
+    const look = lookOf(p.id, p.name);
+    this.auto.start({ id, name: p.name, icon: look.icon, color: look.color, x: p.park[0], z: p.park[1] }, { x: this.driver.x, z: this.driver.z });
+    this.stillT = 0;
+    audio.pop(1.3, 0.16);
+    return true;
+  }
+
+  /** Baxter's "Let's go!": off to the quest's place (he barks, happy). */
+  private letsGo() {
+    const p = this.questPlace;
+    if (!p || !this.goTo(p)) return false;
+    audio.bark();
+    void this.dog.playOnce('bark');
+    this.ui.setAction(null);
+    this.ui.hideHorn(false);
+    this.letsGoFor = null;
+    return true;
+  }
+
+  /**
+   * Every frame: the auto-drive badge and fade, Baxter in the passenger seat looking toward the place, his happy
+   * bark when they get close, and the ONE "Let's go!" button when the quest's next step is at a place in town and
+   * the car stands (on arrival in town, or after she stopped driving herself for a moment).
+   */
+  private updateNav(dt: number, touching: boolean) {
+    const d = this.driver, ui = this.ui;
+    const auto = this.auto.active && this.mode === 'drive';
+    ui.setAutoBadge(auto ? this.auto.goal : null, d.steerVis);
+    ui.setFade(this.auto.fade);
+    // Baxter the navigator is part of the guide: off in the hook-driven test suites unless they ask (docs/INTERACTION.md)
+    const qp = this.questPlace && assist.on ? this.data.places.find((p) => p.id === this.questPlace) ?? null : null;
+    this.stillT = touching || Math.abs(d.v) > 0.6 ? 0 : this.stillT + dt;
+    const far = qp ? Math.hypot(qp.park[0] - d.x, qp.park[1] - d.z) > RING_R + 1 : false;
+    const free = ui.actionId === null || ui.actionId === 'letsgo';
+    const show = !!qp && far && this.mode === 'drive' && !this.auto.active && !this.questHold && this.stillT > 1 && free && !ui.whereOpen && !ui.pickerOpen;
+    if (show && (ui.actionId !== 'letsgo' || this.letsGoFor !== qp!.id)) {
+      const look = lookOf(qp!.id, qp!.name);
+      ui.setAction('letsgo', BAXTER_FACE + look.icon, "Let's go!", qp!.name);
+      ui.hideHorn(true);
+      this.letsGoFor = qp!.id;
+    } else if (!show && ui.actionId === 'letsgo') {
+      ui.setAction(null);
+      ui.hideHorn(false);
+      this.letsGoFor = null;
+    }
+    // how to drive (once a visit): nothing else to tap, the car stands and she has not driven yet
+    if (touching && this.mode === 'drive') this.drivenOnce = true;
+    const teach = this.mode === 'drive' && !this.drivenOnce && !this.auto.active && this.stillT > 3.5 && ui.actionId === null && !ui.whereOpen && !ui.pickerOpen && !this.questHold;
+    if (teach) {
+      const st = this.ctx.stage, tz = st.thumbZone();
+      const x = st.width / 2, y = tz.y + tz.h * 0.45;
+      // toward the way the arrows go when a place is picked, else up the road
+      let ux = 0, uy = -1;
+      const p = this.route[Math.min(2, this.route.length - 1)];
+      if (this.arrows.count && p) { const dx = p.x - d.x, dz = p.z - d.z, L = Math.hypot(dx, dz); if (L > 0.5) { ux = dx / L; uy = dz / L; } }
+      ui.idleHint({ x, y, tx: x + ux * 70, ty: y + uy * 70 });
+    } else if (ui.idleHintShown) ui.idleHint(null);
+    // Baxter rides along: in his seat he turns toward the place (his nose shows the way)
+    const place = this.navPlace();
+    const seated = this.dog.object.parent === (this.car.dogSeat ?? this.car.seat);
+    let want = 0;
+    if (seated && place && assist.on && (this.mode === 'drive' || this.mode === 'arrive')) {
+      want = THREE.MathUtils.clamp(angleDelta(d.yaw, Math.atan2(place.park[0] - d.x, place.park[1] - d.z)), -1.25, 1.25);
+    }
+    if (seated) {
+      this.dogLook += (want - this.dogLook) * damp(3, dt);
+      this.dog.yaw = this.dogLook;
+    } else this.dogLook = 0;
+    // close to the place he is taking her to: one happy bark (again only after they were well away)
+    const target = this.auto.active ? place : qp;
+    if (target && seated && assist.on && this.mode === 'drive') {
+      const dist = Math.hypot(target.park[0] - d.x, target.park[1] - d.z);
+      if (dist < 13 && this.barkFor !== target.id) {
+        this.barkFor = target.id;
+        audio.bark();
+        void this.dog.playOnce('bark');
+      } else if (dist > 24 && this.barkFor === target.id) this.barkFor = null;
+    }
+  }
+
+  /** Where the Baxter-face edge pointer points (the place she drives herself to), or null (tests and quest.ts). */
+  navPointer(): { x: number; z: number; id: string } | null {
+    if (this.mode !== 'drive' || this.auto.active || !assist.on) return null;
+    const p = this.navPlace();
+    return p ? { x: p.park[0], z: p.park[1], id: p.id } : null;
+  }
+
+  private markVisited(id: string) {
+    if (!this.slice.visited!.includes(id)) { this.slice.visited!.push(id); writeSave(); }
+  }
+
+  /**
+   * The loot sparkle (docs/INTERACTION.md 1), same rules as at home: on the parking ring of each place not visited
+   * today (gold for the quest's place), the present stand while today's presents wait, the town tree while it is
+   * not lit today, and in the park on each thing to do not played today. Gone once done, back the next day.
+   */
+  private updateShimmer(dt: number) {
+    const sh = this.shimmer, on = new Set<string>();
+    const foot = this.mode === 'foot' || this.mode === 'board';
+    if (!this.left && this.mode !== 'pick') {
+      for (const r of this.rings) {
+        const quest = r.place.id === this.questPlace;
+        if (r === this.atRing || foot || (!quest && this.slice.visited!.includes(r.place.id))) continue;
+        const id = 'ring:' + r.place.id;
+        on.add(id);
+        sh.set(id, new THREE.Vector3(r.place.park[0], 0.55, r.place.park[1]), { kind: quest ? 'gold' : 'normal', size: 3.2 });
+      }
+      if (this.xmas.save.state === 'idle' && !foot) {
+        on.add('xmas:stand');
+        sh.set('xmas:stand', new THREE.Vector3(this.xmas.stand.x, 0.8, this.xmas.stand.z), { size: 3 });
+      }
+      if (this.tree && !this.tree.lit && !(this.park?.toy?.id === 'lights')) {
+        on.add('tree');
+        sh.set('tree', new THREE.Vector3(this.tree.stand.x, 1.0, this.tree.stand.z - 1.0), { size: foot ? 1.6 : 3 });
+      }
+      if (this.park) {
+        for (const id of this.park.played) if (!this.slice.toys!.includes(id)) { this.slice.toys!.push(id); writeSave(); }
+        if (!this.park.toy) for (const t of this.park.shimmerSpots()) {
+          if (this.slice.toys!.includes(t.id)) continue;
+          on.add('toy:' + t.id);
+          sh.set('toy:' + t.id, t.at, { size: t.size });
+        }
+      }
+    }
+    sh.keep('', on);
+    const cam = this.cam.camera, st = this.ctx.stage;
+    sh.update(dt, (st.height * st.ratio) / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))));
   }
 
   /** Christmas every frame: the stand, the rings, the sack, the tree; the "Presents" button near the stand. */
@@ -927,6 +1133,7 @@ export class TownScene implements GameScene {
       squishies: save.squishies,
       day: save.day,
       guide: this.ui.selected,
+      auto: this.auto.active ? this.auto.goal!.id : null,
       arrows: this.arrows.count,
       driving: this.ui.driving,
       action: this.ui.actionId,
@@ -957,8 +1164,14 @@ export class TownScene implements GameScene {
         const p = self.data.places.find((q) => q.id === id);
         return p ? self.graph.route({ x: self.driver.x, z: self.driver.z }, { x: p.park[0], z: p.park[1] }) : null;
       },
-      /** Tap a "where to?" picture (null clears). */
+      /** Pick a "where to?" place without driving there (null clears): the arrows only. */
       where: (id: string | null) => self.ui.toggleWhere(id),
+      /** Drive there by itself, as a tap on its picture in "Where to?" does. */
+      go: (id: string) => self.goTo(id),
+      /** Auto-drive now (active, goal, way, time, remaining, re-plans, rescues), the badge, "Let's go!", the pointer target. */
+      auto: () => ({ ...self.auto.describe(), ghost: self.ui.idleHintShown, badge: self.ui.autoBadgeBox, questPlace: self.questPlace, letsGo: self.ui.actionId === 'letsgo' ? self.ui.actionBox() : null, pointer: self.navPointer(), dogLook: Math.round(self.dogLook * 100) / 100 }),
+      /** The town's shimmer (ids, on, fade, where). */
+      shimmer: () => self.shimmer.describe(),
       horn: () => self.horn(),
       /** Press the big button ('goin', 'backcar') if it shows; false otherwise. */
       press: (id: string) => self.ui.press(id),

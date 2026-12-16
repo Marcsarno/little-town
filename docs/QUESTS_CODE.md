@@ -147,3 +147,12 @@ adapter's own `button.q-leave`.
 - `startStation(id)` starts a station with the quest's variant when a quest step wants that station.
 
 Tests: `node tools/tests/quests.mjs --dist <dir> [--shots <dir>] [--only a,b,...]`.
+
+## Town: Baxter the navigator (Dec 16, `src/places/town/quest.ts`)
+
+`TownQuests.frame()` sets `town.questPlace` to `guideTo` when it is a place in town, else null. The town scene
+then shows "Let's go!" (Baxter's face + the place) while the car stands far from it, turns Baxter's head toward it
+and barks near it; when she drives herself `placeNavPointer()` puts the Baxter-face edge pointer
+(`QuestUi.placePointer`) on the play-rect edge toward the place (hidden once it is on screen). All of it is off while
+`assist.on` is false (`__lt.setManual(true)` in the hook-driven suites; `?assist=1` or `__lt.assist(true)` turns it
+back on). A quest `q:*` action may replace "Let's go". `describe()` adds `questPlace` and `pointer`.

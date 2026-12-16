@@ -47,6 +47,9 @@ export interface ToyCtx {
   walkRoute(a: Actor, pts: P2[], speed: number): Promise<void>;
 }
 
+/** The ghost hand: the gesture and where (column px); a drag goes from (x, y) to (tx, ty). */
+export interface Hint { kind: 'tap' | 'swipe' | 'drag'; x: number; y: number; tx?: number; ty?: number }
+
 export interface Toy {
   readonly id: ToyId;
   /** Swipes are the input: the stick is held while a flick is told apart from a drag. */
@@ -68,7 +71,7 @@ export interface Toy {
   anchor(): P2;
   /** World points to keep in the play rect (her feet and head are added). */
   focus(): THREE.Vector3[];
-  hint(): { kind: 'tap' | 'swipe'; x: number; y: number } | null;
+  hint(): Hint | null;
   state(): Record<string, unknown>;
 }
 
@@ -161,16 +164,19 @@ abstract class Base implements Toy {
   focus(): THREE.Vector3[] {
     return [];
   }
-  hint(): { kind: 'tap' | 'swipe'; x: number; y: number } | null {
+  hint(): Hint | null {
     return null;
   }
   state(): Record<string, unknown> {
     return {};
   }
-  /** Where a swipe should start on the screen (column px): the lower middle of the play rect. */
+  /** Where a swipe should start on the screen (column px): on the ball in her hand (the real thing she throws), kept
+   *  in the play rect with room for the hand to slide up; the lower middle of the play rect if she is off screen. */
   protected swipeAt() {
     const st = this.c.park.d.stage, p = st.playRect();
-    return { x: st.width / 2, y: p.y + p.h * 0.78 };
+    const h = this.c.project(handR(this.c.her));
+    if (!h) return { x: st.width / 2, y: p.y + p.h * 0.78 };
+    return { x: Math.max(40, Math.min(st.width - 40, h.x)), y: Math.max(p.y + 140, Math.min(p.y + p.h - 30, h.y)) };
   }
 }
 
@@ -855,10 +861,15 @@ class Tag extends Base {
     return [p.clone(), p.clone().setY(1.45)];   // her head and the bubble over it
   }
 
-  hint() {
+  /** Steer to Harper: a thumb on the joystick (lower half) sliding toward her on the screen. */
+  hint(): Hint | null {
     if (this.phase !== 'flee') return null;
-    const p = this.c.project(this.harper.object.position.clone().setY(1.2));
-    return p ? { kind: 'tap' as const, x: p.x, y: p.y } : null;
+    const c = this.c, st = c.park.d.stage, tz = st.thumbZone();
+    const h = c.project(this.harper.object.position.clone().setY(0.6)), me = c.project(c.her.object.position.clone().setY(0.6));
+    if (!h || !me) return null;
+    const dx = h.x - me.x, dy = h.y - me.y, L = Math.hypot(dx, dy) || 1;
+    const x = st.width / 2, y = tz.y + tz.h * 0.42;
+    return { kind: 'drag', x, y, tx: x + (dx / L) * 70, ty: y + (dy / L) * 70 };
   }
 
   state() {

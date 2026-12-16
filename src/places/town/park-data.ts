@@ -91,8 +91,8 @@ export const PET = { reach: 2.4, stillFor: 0.5 };
 export const LEAVE = 2.2;
 /** At most this many stars from the park per visit (the first two different things played). */
 export const STARS_PER_VISIT = 2;
-/** Seconds without progress before the hand shows where to touch. */
-export const HINT_AFTER = 6;
+/** Seconds without progress before the ghost hand shows again where to touch (it shows at once until her first touch). */
+export const HINT_AFTER = 3;
 /** Arianna's height on screen (column px) while walking and the least while doing something. */
 export const HER_PX = 104;
 export const HER_PX_MIN = 92;

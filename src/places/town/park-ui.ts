@@ -14,6 +14,11 @@ export class ParkUi {
   private done: HTMLButtonElement;
   private streakEl: HTMLDivElement;
   private hand: HTMLDivElement;
+  /** The pulsing ring on the thing to touch, under the ghost hand. */
+  private ring: HTMLDivElement;
+  /** Little rings where her finger touched (a pool). */
+  private ripples: HTMLDivElement[] = [];
+  private rip = 0;
   private toast: HTMLDivElement;
   /** Toy ids on the buttons now (bottom first). */
   shown: ToyId[] = [];
@@ -44,10 +49,19 @@ export class ParkUi {
     this.hand.className = 'pl-town-park-hand';
     this.hand.hidden = true;
     this.hand.textContent = '\u{1F446}';
+    this.ring = document.createElement('div');
+    this.ring.className = 'pl-town-park-ring';
+    this.ring.hidden = true;
+    for (let i = 0; i < 4; i++) {
+      const d = document.createElement('div');
+      d.className = 'pl-town-park-ripple';
+      d.hidden = true;
+      this.ripples.push(d);
+    }
     this.toast = document.createElement('div');
     this.toast.className = 'pl-town-park-toast';
     this.toast.hidden = true;
-    r.append(this.done, this.streakEl, this.hand, this.toast);
+    r.append(this.done, this.streakEl, this.ring, ...this.ripples, this.hand, this.toast);
     parent.appendChild(r);
   }
 
@@ -78,10 +92,10 @@ export class ParkUi {
     this.done.hidden = !on;
   }
 
-  /** The happy number (null hides it). */
+  /** The happy number, shown from the start of a thing to do (0 too); null hides it. */
   streak(n: number | null, icon = '\u{1F94E}') {
-    this.streakEl.hidden = n === null || n <= 0;
-    if (n === null || n <= 0) return;
+    this.streakEl.hidden = n === null;
+    if (n === null) return;
     const text = `${icon} ${n}`;
     if (this.streakEl.textContent === text) return;
     this.streakEl.textContent = text;
@@ -90,13 +104,36 @@ export class ParkUi {
     this.streakEl.classList.add('pop');
   }
 
-  /** The hint hand at (x, y) column px: 'tap' bounces, 'swipe' slides up; null hides it. */
-  hint(kind: 'tap' | 'swipe' | null, x = 0, y = 0) {
-    this.hand.hidden = kind === null;
+  /**
+   * The ghost hand showing the exact gesture on the real target (column px), with a pulsing ring on the spot to
+   * touch: 'tap' taps it, 'swipe' flicks up from it, 'drag' slides from (x, y) to (tx, ty) (the joystick); null hides.
+   */
+  hint(kind: 'tap' | 'swipe' | 'drag' | null, x = 0, y = 0, tx = x, ty = y) {
+    this.hand.hidden = this.ring.hidden = kind === null;
     if (!kind) return;
-    this.hand.dataset.kind = kind;
-    this.hand.style.left = `${x.toFixed(0)}px`;
-    this.hand.style.top = `${y.toFixed(0)}px`;
+    if (this.hand.dataset.kind !== kind) {
+      this.hand.dataset.kind = kind;
+      this.ring.dataset.kind = kind;
+    }
+    this.hand.style.left = this.ring.style.left = `${x.toFixed(0)}px`;
+    this.hand.style.top = this.ring.style.top = `${y.toFixed(0)}px`;
+    this.hand.style.setProperty('--dx', `${(tx - x).toFixed(0)}px`);
+    this.hand.style.setProperty('--dy', `${(ty - y).toFixed(0)}px`);
+  }
+  /** Where the hint shows now (tests), or null. */
+  get hintAt() {
+    return this.hand.hidden ? null : { kind: this.hand.dataset.kind, x: parseFloat(this.hand.style.left), y: parseFloat(this.hand.style.top), box: this.boxOf(this.ring) };
+  }
+
+  /** A little ring where her finger touched (every touch in a thing to do answers at once). */
+  touch(x: number, y: number) {
+    const d = this.ripples[this.rip++ % this.ripples.length];
+    d.style.left = `${x.toFixed(0)}px`;
+    d.style.top = `${y.toFixed(0)}px`;
+    d.hidden = false;
+    d.classList.remove('go');
+    void d.offsetWidth;
+    d.classList.add('go');
   }
   get hintShown() {
     return !this.hand.hidden;

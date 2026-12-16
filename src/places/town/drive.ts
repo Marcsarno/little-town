@@ -51,6 +51,11 @@ export class CarDriver {
   hold = false;
   /** a point the car is pulled to while held (parking in a ring), or null */
   pull: { x: number; z: number; yaw: number | null } | null = null;
+  /**
+   * Auto-drive (nav.ts): the heading and speed the car wants this frame instead of the stick, or null. The car
+   * still turns and speeds up exactly as with the stick (same turning circle, same easing), so it looks the same.
+   */
+  auto: { yaw: number; speed: number } | null = null;
 
   constructor(private world: World, private bounds: [number, number, number, number], private ev: DriveEvents) {}
 
@@ -72,7 +77,12 @@ export class CarDriver {
     let push = this.hold ? 0 : Math.min(1, Math.hypot(stick.x, stick.y));
     let want = 0;
     let wantYaw = this.yaw;
-    if (push > T.dead) {
+    if (this.auto && !this.hold) {
+      push = 1;
+      wantYaw = this.auto.yaw;
+      const ang = Math.abs(angleDelta(this.yaw, wantYaw));
+      want = Math.min(T.top, this.auto.speed) * (0.38 + 0.62 * Math.cos(Math.min(ang, Math.PI / 2)));
+    } else if (push > T.dead) {
       // stick right = east (+X), stick up = north (-Z): the camera always looks north
       let dx = stick.x, dz = -stick.y;
       // the edge of the world: blend the wish toward the inside

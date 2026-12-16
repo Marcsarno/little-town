@@ -156,6 +156,8 @@ export class Park {
   private finger: Finger | null = null;
   private stillFor = 0;
   private lastProgress = 0;
+  /** She touched (tapped or flicked) since the thing to do started: until then the ghost hand shows at once. */
+  private touched = false;
   time = 0;
   /** Stars given this visit (and for which things). */
   readonly starred: ToyId[] = [];
@@ -614,6 +616,7 @@ export class Park {
     const upward = dy > Math.abs(dx) * 0.5;
     if (upward && dy > 46 && age < 450) {
       f.kind = 'flick';
+      if (this.toy) this.ui.touch(f.x0, f.y0);
       this.swipe(dx / (d || 1), dy / (d || 1), Math.min(1, Math.max(0, (d / Math.max(age, 16)) / 2.2)));
     } else if ((!upward && d > 24) || (age > 260 && d > 14)) f.kind = 'drag';
   };
@@ -625,8 +628,8 @@ export class Park {
     const g = this.d.stage.toGame(e.clientX, e.clientY);
     const dx = g.x - f.x0, dy = f.y0 - g.y, d = Math.hypot(dx, dy), age = performance.now() - f.t0;
     if (f.kind !== 'wait') return;
-    if (d < 16 && age < 450) this.tap(f.x0, f.y0);
-    else if (dy > 30 && age < 600) this.swipe(dx / (d || 1), dy / (d || 1), 0.4);
+    if (d < 16 && age < 450) { if (this.toy) this.ui.touch(f.x0, f.y0); this.tap(f.x0, f.y0); }
+    else if (dy > 30 && age < 600) { if (this.toy) this.ui.touch(f.x0, f.y0); this.swipe(dx / (d || 1), dy / (d || 1), 0.4); }
   };
 
   /** The stick Arianna's legs get: held still while a flick is being told apart from a drag. */
@@ -643,12 +646,14 @@ export class Park {
   /** A swipe: dx right, dy up (unit), power 0..1. */
   swipe(dx: number, dy: number, power: number) {
     if (!this.toy) return false;
+    this.touched = true;
     this.toy.swipe(dx, dy, power);
     return true;
   }
 
   tap(x: number, y: number) {
     if (!this.toy) return false;
+    this.touched = true;
     this.toy.tap(x, y);
     return true;
   }
@@ -678,6 +683,20 @@ export class Park {
     return ids.slice(0, 1);
   }
 
+  /** Where each thing to do sparkles (the town's shimmer, scene.ts updateShimmer): the ball, Chris, Harper, the ducks' shore. */
+  shimmerSpots(): { id: ToyId; at: THREE.Vector3 | (() => THREE.Vector3 | null); size: number }[] {
+    const out: { id: ToyId; at: THREE.Vector3 | (() => THREE.Vector3 | null); size: number }[] = [];
+    const ball = this.items.ball;
+    if (ball) out.push({ id: 'fetch', at: () => ball.getWorldPosition(new THREE.Vector3()).setY(0.25), size: 1 });
+    for (const [id, who] of [['catch', 'chris'], ['tag', 'harper']] as const) {
+      const f = this.friend(who);
+      if (f.actor && f.appear >= 1) out.push({ id, at: () => (f.actor ? f.actor.object.position.clone().setY(FRIEND_HEIGHT[who] * 0.55) : null), size: 1.3 });
+    }
+    const s = this.spots;
+    if (s.pond && this.items.ducks.length) out.push({ id: 'ducks', at: new THREE.Vector3(s.duckStand.x, s.pond.y + 0.1, s.duckStand.z - 0.9), size: 1.3 });
+    return out;
+  }
+
   /** Start a thing to do (a button, or a test). False if it cannot start now. */
   start(id: ToyId, force = false) {
     if (this.toy || this.disposed) return false;
@@ -689,6 +708,9 @@ export class Park {
     this.ui.setToys([]);
     this.ui.setDone(true);
     this.lastProgress = this.time;
+    this.touched = false;
+    // the count shows from the start (0), so she sees there is something to count
+    this.ui.streak(0, TOYS[id].icon);
     this.d.baxter.follow = !toy.ownsDog;
     try {
       toy.start();
@@ -813,9 +835,10 @@ export class Park {
         else if (t.finished) this.end('finished');
       }
       if (this.toy) {
-        const idle = this.time - this.lastProgress > HINT_AFTER || teaching(t);
+        // what to do, shown on the real target: at once until her first touch, then again after 3 s without input
+        const idle = !this.touched || this.time - this.lastProgress > HINT_AFTER || teaching(t);
         const h = idle ? t.hint() : null;
-        if (h) this.ui.hint(h.kind, h.x, h.y);
+        if (h) this.ui.hint(h.kind, h.x, h.y, h.tx, h.ty);
         else if (this.ui.hintShown) this.ui.hint(null);
       }
     }
@@ -1002,6 +1025,7 @@ export class Park {
       ducks: this.items.ducks.map((d) => ({ x: r3(d.position.x), z: r3(d.position.z), box: this.screenBox(d) })),
       spots: this.spots,
       hint: this.ui.hintShown,
+      hintAt: this.ui.hintAt,
       freed: { ...this.freed },
       toys: TOYS,
     };
