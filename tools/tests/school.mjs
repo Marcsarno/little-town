@@ -699,7 +699,7 @@ if (only.includes('j')) {
     const b = await bx(page);
     const m = b.ui['mark_' + id];
     const bad = [];
-    if (!m) { check(`(j) ${id}: its sign shows at the gate, 56px+, reachable; a real tap walks her there and the button shows`, false, `no sign; signs ${Object.keys(b.ui).filter((k) => k.startsWith('mark_')).join(',')}`); continue; }
+    if (!m) { check(`(j) ${id}: its sign shows at the gate, 56px+, reachable; a real tap walks her there and the toy starts`, false, `no sign; signs ${Object.keys(b.ui).filter((k) => k.startsWith('mark_')).join(',')} ${JSON.stringify(await sch(page)).slice(0, 400)}`); continue; }
     if (m.w < 56 || m.h < 56) bad.push(`sign ${m.w}x${m.h}`);
     if (m.x < pr.x || m.y < pr.y || m.x + m.w > pr.x + pr.w || m.y + m.h > pr.y + pr.h) bad.push(`sign ${JSON.stringify(m)} not inside the play rect`);
     bad.push(...(await assertReachable(page, [{ ...m, name: id + ' sign' }], `(j) ${id}`, { button: false, el: '.pl-school-recess', throws: false })).problems);
@@ -710,10 +710,21 @@ if (only.includes('j')) {
     let r = a0;
     for (let t = 0; t < 14 && r.auto; t += 0.5) { await tick(page, 0.5); walk.push(...(await girlOk(page, `(j) walking to ${id}`)), ...(await edgeOk(page, `(j) walking to ${id}`))); r = await sch(page); }
     if (id === 'slide') await shot(page, 'recess-after-sign', 300);
-    const go = (await bx(page)).ui.go;
-    check(`(j) ${id}: its sign shows at the gate, 56px+, reachable; a real tap walks her there and the button shows`,
-      a0.auto === id && !r.auto && r.action === 'pl_' + id && !!go && bad.length === 0 && walk.length === 0,
-      [...bad, ...walk].slice(0, 3).join(' | ') + ` auto ${a0.auto}->${r.auto} action ${r.action}`);
+    // she chose the toy with its sign: it starts by itself when she gets there (no second button to find)
+    r = await until(page, (q) => q.activity === id, 1);
+    check(`(j) ${id}: its sign shows at the gate, 56px+, reachable; a real tap walks her there and the toy starts`,
+      a0.auto === id && !r.auto && r.activity === id && bad.length === 0 && walk.length === 0,
+      [...bad, ...walk].slice(0, 3).join(' | ') + ` auto ${a0.auto}->${r.auto} activity ${r.activity}`);
+    if (r.activity) {
+      // done with it: a toy ends after its current move (the slide needs one ride first), then the high five
+      await page.evaluate(() => __school.doneActivity());
+      for (let t = 0; t < 30; t += 0.5) {
+        const q = await sch(page);
+        if (q.recessPhase === 'free' && !q.activity) break;
+        if (q.activity) await page.evaluate(() => { __school.swipe('down'); __school.tap(); });
+        await tick(page, 0.5);
+      }
+    }
   }
   // the joystick cancels a walk to a sign
   await page.evaluate(() => __school.placeHer());

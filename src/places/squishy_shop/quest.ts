@@ -11,6 +11,7 @@ import { TEXT, type Line } from '../../game/quests/text';
 import type { QuestDef } from '../../game/quests/types';
 import { QuestUi } from '../../game/quests/ui';
 import type { ShopScene } from './scene';
+import { PlaceHint } from '../tennis/place-hint';
 
 const PRESENTS = [
   { id: 'pink', paper: '#ff7aa8', dots: '#ffd6e6', ribbon: '#ffd34d' },
@@ -36,6 +37,8 @@ export class ShopQuests extends QuietScene {
   private pick: ((id: string) => void) | null = null;
   private quip: { t: number } | null = null;
   private said: string[] = [];
+  /** Ring + tapping hand on the middle present while she picks (any one is right). */
+  private hint: PlaceHint | null = null;
 
   constructor(private shop: ShopScene) {
     super('squishy_shop');
@@ -121,12 +124,25 @@ export class ShopQuests extends QuietScene {
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (this.pick && !this.picked) this.pick(b.dataset.present!);
+        if (this.pick && !this.picked) {
+          const r = b.getBoundingClientRect(), c = st.container.getBoundingClientRect();
+          this.hint?.good(r.left - c.left + r.width / 2, r.top - c.top + r.height / 2);
+          this.hint?.set(null);
+          this.pick(b.dataset.present!);
+        }
       });
     }
     st.container.insertBefore(p, st.container.querySelector('.hud'));
     this.panel = p;
     this.placePanel();
+    this.hint ??= new PlaceHint(st.container);
+    this.hint.root.style.zIndex = '40';   // over the presents' card
+    const mid = p.querySelectorAll<HTMLButtonElement>('button')[1];
+    this.hint.set({ gesture: 'tap', at: () => {
+      if (!mid.isConnected || this.picked) return null;
+      const b = mid.getBoundingClientRect(), c = st.container.getBoundingClientRect();
+      return { x: b.left - c.left + b.width / 2, y: b.top - c.top + b.height / 2, r: Math.min(52, b.width / 2 + 6) };
+    } });
   }
 
   /** In the middle of the play rect, under the shelf's first rows, clear of the thumb zone. */
@@ -152,6 +168,7 @@ export class ShopQuests extends QuietScene {
     if (this.quip && (this.quip.t -= dt) <= 0) { this.quip = null; this.ui.hideSay(); }
     if (!this.ui.say.hidden) this.ui.placeSay(null);
     this.placePanel();
+    this.hint?.update(dt);
   }
 
   /** For the tests: the strip, the present buttons (column px), what was picked and said. */
@@ -173,6 +190,7 @@ export class ShopQuests extends QuietScene {
     this.live = false;
     this.waits = [];
     this.hidePanel();
+    this.hint?.dispose();
     this.ui.dispose();
     if (this.shop.questTick) this.shop.questTick = null;
   }

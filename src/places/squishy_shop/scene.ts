@@ -23,6 +23,9 @@ import { goWithTrade } from './play';
 import { Pippa, PIPPA_Z } from './pippa';
 import { bubbles, freeGoToday, shopSave, spendBubbles, type ShopSlice } from './state';
 import './quest';
+import { Shimmer } from '../../game/shimmer';
+import { Cine } from '../tennis/cine';
+import { PlaceHint } from '../tennis/place-hint';
 
 type Mode = 'shop' | 'rattle' | 'capsule' | 'in' | 'hero' | 'out' | 'left';
 type Kind = 'new' | 'again' | 'swap';
@@ -156,6 +159,14 @@ export class ShopScene implements GameScene {
   private proj = new THREE.Vector3();
   private pippa!: Pippa;
   private entered = false;
+  /** What to touch now (the machine's button, the squishy to squeeze, Done, an owned squishy on the shelf). */
+  private hint!: PlaceHint;
+  private hintKey = '';
+  private shopIdle = 0;
+  private shimmer!: Shimmer;
+  /** The arrival (close on the surprise machine, back to the whole wall) and a little push at a new squishy. */
+  private readonly cine = new Cine();
+  private baseFov = 14;
   private lastGo: { id: string; isNew: boolean; reason: string; trade: string | null } | null = null;
 
   /** The quest adapter's frame step (quest.ts), when a quest is on here. */
@@ -190,6 +201,8 @@ export class ShopScene implements GameScene {
     this.buildFade();
     this.buildUi();
     this.pippa = new Pippa(this.scene, this.root);
+    this.hint = new PlaceHint(this.ctx.stage.container);
+    this.shimmer = new Shimmer(this.scene);
     this.layout(true);
     void this.pippa.load();   // the clerk pops in when her model is there
   }
@@ -200,6 +213,9 @@ export class ShopScene implements GameScene {
     this.ctx.hud.showBack(false);
     this.entered = true;
     this.syncCounts();
+    // the arrival: close on the surprise machine, then back to the whole wall (a tap skips it)
+    const mx = this.machine.position.x, my = this.machineY;
+    this.cine.arrive({ pos: new THREE.Vector3(mx, my + 0.6, D * 0.42), look: new THREE.Vector3(mx, my + 0.2, 0), fov: this.baseFov }, 1.3);
     const w = window as unknown as { __squishy_shop?: unknown };
     w.__squishy_shop = this.hooks();
   }
@@ -210,6 +226,8 @@ export class ShopScene implements GameScene {
   }
 
   dispose() {
+    this.hint?.dispose();
+    this.shimmer?.dispose();
     this.pippa?.dispose();
     this.root.remove();
     releaseSquishyModels();
@@ -448,6 +466,7 @@ export class ShopScene implements GameScene {
     this.H = h / k;
     this.camera.aspect = w / h;
     this.camera.fov = (2 * Math.atan(this.H / 2 / D) * 180) / Math.PI;
+    this.baseFov = this.camera.fov;
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
 
@@ -577,6 +596,9 @@ export class ShopScene implements GameScene {
 
   private down(id: number, x: number, y: number) {
     if (this.left) return;
+    if (this.cine.arriving) { this.cine.skip(); return; }
+    this.hint.done();
+    this.shopIdle = 0;
     if (this.mode === 'shop') {
       const s = this.slotAt(x, y);
       if (s) {
@@ -618,6 +640,8 @@ export class ShopScene implements GameScene {
     h.held = false;
     h.squeezes++;
     h.sy.v = 0;
+    const c = this.px(this.heroPos.x, this.heroPos.y + this.heroH * 0.75, HERO_Z);
+    this.hint.good(c.x, c.y, h.squeezes === 1 ? 'Squish!' : h.squeezes % 3 === 0 ? 'So soft!' : '');
     audio.boing(clamp((1 - h.sy.x) * 1.6, 0.2, 0.8));
   }
 
@@ -811,6 +835,46 @@ export class ShopScene implements GameScene {
     this.pippa.update(dt, this.entered);
     this.questTick?.(dt);
     this.syncUiLight();
+    this.steerHint(dt);
+    // the camera stays put; the cinema only bends it for a moment (and ends exactly where it was)
+    if (this.cine.busy) {
+      this.camera.position.set(0, 0, D);
+      this.camera.fov = this.baseFov;
+      this.camera.lookAt(0, 0, 0);
+      this.cine.apply(this.camera, new THREE.Vector3(0, 0, 0), dt);
+    }
+  }
+
+  /** The ring and ghost hand: the machine's button while a go is there (free or paid for), the squishy in her hands
+   *  (hold, then let go) and, after three squeezes, Done; with no go left, after a while one of her own squishies on
+   *  the shelf (tap to play with it again). A soft sparkle on the machine while a go is free. */
+  private steerHint(dt: number) {
+    const st = this.ctx.stage;
+    const canGo = freeGoToday(this.slice) || bubbles() >= RULES.GO_PRICE;
+    if (this.mode === 'shop') this.shopIdle += dt; else this.shopIdle = 0;
+    const owned = this.slots.find((s) => !s.hidden && has(this.slice, s.def.id));
+    const quest = !!document.querySelector('.q-presents:not([hidden])');
+    let key = '';
+    if (!this.cine.arriving && !this.left && !quest) {
+      if (this.mode === 'shop' && canGo) key = 'go';
+      else if (this.mode === 'shop' && owned && this.shopIdle > 4) key = 'slot:' + owned.def.id;
+      else if (this.mode === 'hero' && this.hero) key = this.hero.squeezes >= 3 ? 'done' : 'hero';
+    }
+    if (key !== this.hintKey) {
+      this.hintKey = key;
+      const col = () => st.container.getBoundingClientRect();
+      const el = (e: HTMLElement, r: number) => () => { const b = e.getBoundingClientRect(), c = col(); return b.width ? { x: b.left - c.left + b.width / 2, y: b.top - c.top + b.height / 2, r } : null; };
+      if (key === 'go') this.hint.set({ gesture: 'tap', at: el(this.goBtn, 50) });
+      else if (key === 'done') this.hint.set({ gesture: 'tap', at: el(this.doneBtn, 46), first: false });
+      else if (key === 'hero') this.hint.set({ gesture: 'hold', at: () => { const c = this.px(this.heroPos.x, this.heroPos.y + this.heroH * 0.45, HERO_Z); return { x: c.x, y: c.y, r: 60 }; } });
+      else if (key.startsWith('slot:') && owned) this.hint.set({ gesture: 'tap', at: () => ({ x: owned.cx, y: owned.cy, r: Math.min(40, this.cellH / 2 + 4) }) });
+      else this.hint.set(null);
+    }
+    this.hint.update(dt);
+    const free = this.mode === 'shop' && freeGoToday(this.slice);
+    if (free) this.shimmer.set('machine', this.machine.position.clone().setY(this.machineY + 0.1 * this.ms).setZ(0.6), { size: 5 });
+    else this.shimmer.off('machine');
+    this.shimmer.update(dt, (st.height * st.ratio) / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))));
   }
 
   private lastKey = '';
@@ -877,6 +941,7 @@ export class ShopScene implements GameScene {
       if (p >= 1) {
         if (this.mode === 'in') {
           this.setMode('hero');
+          if (this.current?.kind === 'new') this.cine.punch(h.mesh.position.clone(), 0.18, 1.0);
           if (this.current?.kind === 'again') this.sparkle(h.mesh.position.clone().setY(0), 6, 2);
           else this.sparkle(h.mesh.position.clone().setY(0.3), 18, 3);
         } else this.finishOut();

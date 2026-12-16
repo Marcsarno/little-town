@@ -187,7 +187,7 @@ async function playLesson(g, label, { tag = '', pictures = true } = {}) {
   const bt = [...boardTexts];
   const nTargets = bt.filter((t) => /^Targets \d\/\d$/.test(t)).length;
   check(`${label} the scoreboard shows the step and its count, the game score and "Great lesson!" (${bt.length} texts, painted ${still.board?.paints}x)`,
-    !!s.board && /^Warm-up 0\/8$/.test(bt[0] ?? '') && nTargets >= 3 && bt.some((t) => /^Arianna \d - \d Coach Theo$/.test(t)) && bt.some((t) => t === `Arianna ${s.score[0]} - ${s.score[1]} Coach Theo`) && still.board.lines.join(' ') === 'Great lesson!' && still.board.paints >= bt.length && still.board.paints === still0.board.paints && still.board.paints < frames / 6,
+    !!s.board && /^Warm-up 0\/6$/.test(bt[0] ?? '') && nTargets >= 3 && bt.some((t) => /^Arianna \d - \d Coach Theo$/.test(t)) && bt.some((t) => t === `Arianna ${s.score[0]} - ${s.score[1]} Coach Theo`) && still.board.lines.join(' ') === 'Great lesson!' && still.board.paints >= bt.length && still.board.paints === still0.board.paints && still.board.paints < frames / 6,
     `texts: ${bt.join(' | ')}; now ${JSON.stringify(still.board)}`);
   check(`${label} the lesson finished with real swipes (${swipes} swipes, ${(frames / 60).toFixed(0)} s of game time)`, s.ended && s.finished, `phase ${s.phase}, step ${s.stepId}`);
   check(`${label} every step was reached and completed in order`, JSON.stringify(stepsSeen) === JSON.stringify(['warmup', 'targets', 'backhand', 'serve', 'rally']) && s.steps.map((x) => x.id).join() === 'warmup,targets,backhand,serve,rally', `seen ${stepsSeen.join()}, done ${s.steps.map((x) => x.id).join()}`);

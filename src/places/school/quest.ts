@@ -26,6 +26,7 @@ import type { QuestDef, Reward, Who } from '../../game/quests/types';
 import type { ModelAsset } from '../../core/models';
 import { PlayCamera, type Shot } from './camera';
 import { standUp, type Person } from './people';
+import { PlaceHint } from '../tennis/place-hint';
 import type { SchoolScene } from './scene';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -83,6 +84,9 @@ export class SchoolQuests extends AwayQuests {
   private log: string[] = [];
   /** An establishing shot for now (everything in focus fits; she may be small). */
   private wideShot = false;
+  /** Ring + ghost hand on what to touch now: the "!", the pencil or the cage, the thumb button. */
+  private hint: PlaceHint;
+  private hintKey = '';
 
   constructor(private school: SchoolScene) {
     super('school', school.questKit().stage);
@@ -130,6 +134,7 @@ export class SchoolQuests extends AwayQuests {
     c.insertBefore(this.answers, hud);
     this.arrow = makeArrow();
     this.kit.scene.add(this.arrow);
+    this.hint = new PlaceHint(c);
     this.held = school.held;
     if (this.held) {
       void loadQuestProps().then((a) => { if (!this.live) return; this.asset = a; this.setCage(true); });
@@ -543,7 +548,8 @@ export class SchoolQuests extends AwayQuests {
     if (!this.live || !this.cage) return;
     // a tap on the cage: she walks over, he hops in, the door shuts, the class cheers
     const cage = this.cage;
-    this.focus = () => [...this.herPts(), CAGE.clone(), CAGE.clone().setY(1.05), V(CAGE.x - 0.5, 0, CAGE.z)];
+    // the whole cage (both sides and its top), not only its middle: its touch box must be on the screen
+    this.focus = () => [...this.herPts(), CAGE.clone(), CAGE.clone().setY(1.05), V(CAGE.x - 0.5, 0, CAGE.z), V(CAGE.x + 0.55, 0, CAGE.z), V(CAGE.x + 0.55, 1.05, CAGE.z)];
     this.arrowAt(CAGE.clone().setY(1.15));
     // the door to the cage is across the room: a wide shot (her and the cage both) until she sets off
     this.wideShot = true;
@@ -593,8 +599,10 @@ export class SchoolQuests extends AwayQuests {
     if (this.talking) { this.tapLine(); return; }
     for (const t of this.taps) {
       const b = this.tapBox(t.o);
-      if (b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { const go = t.go; this.taps = []; audio.pop(1.2, 0.1); go(); return; }
+      if (b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { const go = t.go; this.taps = []; audio.pop(1.2, 0.1); this.hint.good(x, y); go(); return; }
     }
+    // a miss: never silent, never punished: the ring on the right thing wobbles and the hand shows
+    if (this.taps.length) { this.hint.wrong(); audio.pop(0.8, 0.08); }
   }
 
   /** A thing's touch box on screen: its projected box, at least 64 px a side, centred on it. */
@@ -694,6 +702,50 @@ export class SchoolQuests extends AwayQuests {
     // what takes touches now
     this.syncTapLayer();
     this.btn.hidden = !this.btnPress || !!this.talking || this.ui.cardOpen;
+    this.steerHint(dt);
+  }
+
+  /** What to touch now: the "!" over Ms. Nora, the pencil or the cage (ring + tapping hand, the Baxter pointer
+   *  at the edge while it is still off the screen), or the thumb button (Carrot, Back to class). */
+  private steerHint(dt: number) {
+    const free = !this.talking && !this.ui.cardOpen;
+    const key = this.offeredBy && !this.talking ? 'bang' : this.taps.length && free ? 'tap:' + this.taps[0].name : this.btnPress && !this.btn.hidden ? 'btn' : '';
+    if (key !== this.hintKey) {
+      this.hintKey = key;
+      if (key === 'bang') this.hint.set({ gesture: 'tap', at: () => { const b = this.ui.bangBox(); return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2, r: 42 } : null; } });
+      else if (key.startsWith('tap:')) {
+        const o = this.taps[0].o;
+        this.hint.set({ gesture: 'tap', now: true, at: () => {
+          const b = this.tapBox(o);
+          if (!b) return null;
+          // the ring stays on the part of it that is on the screen (the touch box reaches past the edge a little)
+          const v = this.viewRect(), r = Math.max(36, Math.min(60, Math.min(b.w, b.h) / 2 + 6));
+          const x = b.x + b.w / 2, y = b.y + b.h / 2;
+          if (x < -20 || x > v.w + 20 || y < v.y - 20 || y > v.y + v.h + 20) return null;
+          return { x: Math.max(r, Math.min(v.w - r, x)), y: Math.max(v.y + r, Math.min(v.y + v.h - r, y)), r };
+        } });
+      } else if (key === 'btn') this.hint.set({ gesture: 'tap', at: () => { const b = this.boxOf(this.btn); return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2, r: Math.min(52, b.h / 2 + 10) } : null; } });
+      else this.hint.set(null);
+    }
+    this.hint.update(dt);
+    // the thing to tap is still off the screen: Baxter's face at the edge, pointing at it
+    let ptr: { x: number; y: number; angle: number } | null = null;
+    if (key.startsWith('tap:') && this.taps.length) {
+      const b = this.tapBox(this.taps[0].o), v = this.viewRect();
+      const cx = b ? b.x + b.w / 2 : 0, cy = b ? b.y + b.h / 2 : 0;
+      if (b && (cx < -20 || cx > v.w + 20 || cy < v.y - 20 || cy > v.y + v.h + 20)) {
+        const st = this.stage, M = 44;
+        const c = { x: st.width / 2, y: v.y + v.h / 2 };
+        const t = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+        const dx = t.x - c.x, dy = t.y - c.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+        let k = Infinity;
+        if (ux > 1e-6) k = Math.min(k, (st.width - M - c.x) / ux); else if (ux < -1e-6) k = Math.min(k, (M - c.x) / ux);
+        if (uy > 1e-6) k = Math.min(k, (v.y + v.h - M - c.y) / uy); else if (uy < -1e-6) k = Math.min(k, (v.y + M - c.y) / uy);
+        if (!Number.isFinite(k)) k = 0;
+        ptr = { x: c.x + ux * k, y: c.y + uy * k, angle: Math.atan2(uy, ux) };
+      }
+    }
+    this.ui.placePointer(ptr);
   }
 
   protected head(who: Who): { x: number; y: number } | null {
@@ -738,6 +790,7 @@ export class SchoolQuests extends AwayQuests {
     const h = this.hamster;
     return {
       ...this.baseDescribe(),
+      hint: this.hint.describe(),
       held: this.held,
       area: this.area,
       taps: boxes,
@@ -756,6 +809,7 @@ export class SchoolQuests extends AwayQuests {
 
   dispose() {
     super.dispose();
+    this.hint.dispose();
     this.clearThings();
     this.setCage(false);
     this.arrow.removeFromParent();

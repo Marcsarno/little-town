@@ -117,3 +117,14 @@ machine (0.9 x 0.75 at the machine), the shelf units, the sale table (circle r 0
 the cushion (circle r 0.5) and the mascot (circle r 0.45). The empties above are the source of all
 the spots; the json only adds rooms, colliders, spawns and doors. If the glb is there but its json
 is missing, the game uses the grey-box colliders (same numbers as this file).
+
+## Dec 16 round: hints and a little cinema (places builder)
+
+- **Hints** (`../tennis/place-hint.ts`): ring + tapping hand on the machine's button while a go is there (free or paid);
+  on the squishy in her hands a ring and a holding hand (press and hold), "Squish!" / "So soft!" where she lets go;
+  after three squeezes the ring moves to Done (hand after 3 s); with no go left, after 4 s a ring on one of her own
+  squishies on the shelf (tap to play with it again). A soft sparkle on the machine while today's go is free.
+- **Mom's Surprise**: ring + tapping hand on the middle present (any one is right), over the presents' card.
+- **Cinema**: the arrival opens close on the surprise machine and pulls back to the whole wall (1.3 s, a tap skips
+  it); a small push toward a new squishy as it lands. The camera ends exactly where it was (the shop's layout and
+  tap boxes are computed from it).

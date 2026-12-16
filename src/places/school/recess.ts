@@ -11,6 +11,8 @@ import { World } from '../../game/collision';
 import type { Fx } from '../../game/fx';
 import { packEvent, packFit } from '../../game/clip-pack';
 import { Player } from '../../game/player';
+import { Shimmer } from '../../game/shimmer';
+import { PlaceHint } from '../tennis/place-hint';
 import type { Hud } from '../../ui/hud';
 import { ACT_IDS, Hopscotch, Kick, Slide, Swings, girlPos, girlPoints, type ActCtx, type ActId, type Activity, type Box } from './activities';
 import { PlayCamera, type Shot } from './camera';
@@ -77,6 +79,14 @@ export class Recess {
   hintAt: ActId | null = null;
   private lastMarks: { id: ActId; x: number; y: number }[] = [];
   private actIdle = 0;
+  /** She has touched the toy once (before that the hand shows at once, after that only when she waits). */
+  private actProg = false;
+  /** The big count at the top of the play rect (slide rides, hopscotch squares, kicks) and the sparkle. */
+  private ph: PlaceHint;
+  /** A soft sparkle on the toys she has not played yet (free play). */
+  private shimmer: Shimmer;
+  /** The Go button's hand: seconds she has stood by a toy without pressing it. */
+  private nearT = 0;
   private snap = true;
   /** How far the camera is turned about the playground's middle (radians; WIDE_YAW at the start, then 0). */
   private yaw = 0;
@@ -99,6 +109,8 @@ export class Recess {
     this.world = new World(cols, [pr[0], pr[1], pr[2], pr[3]]);
     this.hub.set((pr[0] + pr[2]) / 2, 0, (pr[1] + pr[3]) / 2);
     this.player = new Player(d.girl.actor, this.world);
+    this.ph = new PlaceHint(d.stage.container);
+    this.shimmer = new Shimmer(d.scene);
     this.friends = [
       { p: d.maya, mode: 'tag', ang: 0, face: null, waved: false },
       { p: d.jo, mode: 'tag', ang: Math.PI * 0.85, face: null, waved: false },
@@ -156,6 +168,8 @@ export class Recess {
     d.ui.setGo(null);
     d.ui.setHand(null);
     d.ui.hideAll();
+    this.ph.tally(null);
+    this.shimmer.keep('', new Set());
     d.hud.setCalm(false);
     if (d.input.capture === this.capture) d.input.capture = null;
     d.input.onTap = () => {};
@@ -223,7 +237,12 @@ export class Recess {
     if (!a) return null;
     const p = girlPos(this.d.girl);
     const dx = a.x - p.x, dz = a.z - p.z, dd = Math.hypot(dx, dz);
-    if (dd < 0.3) { this.auto = null; return null; }
+    if (dd < 0.3) {
+      // she tapped that toy's sign: it starts by itself when she gets there (no second button to find)
+      this.auto = null;
+      if (this.nearest() === a.id) queueMicrotask(() => { if (this.phase === 'free') this.begin(a.id); });
+      return null;
+    }
     if (dd < a.best - 0.05) { a.best = dd; a.stuck = 0; } else if ((a.stuck += dt) > 1.5) { this.auto = null; return null; }
     const push = dd > 1.2 ? 0.85 : Math.max(0.3, (dd / 1.2) * 0.85);
     return { x: (dx / dd) * push, y: (-dz / dd) * push };
@@ -243,6 +262,7 @@ export class Recess {
     const a = id === 'swings' ? new Swings(this.ctx) : id === 'slide' ? new Slide(this.ctx) : id === 'hopscotch' ? new Hopscotch(this.ctx) : new Kick(this.ctx);
     this.act = a;
     this.actIdle = 0;
+    this.actProg = false;
     a.start();
     audio.pop(1.1, 0.2);
     return true;
@@ -259,6 +279,8 @@ export class Recess {
     d.ui.setActs([]);
     d.ui.setBeat(null);
     d.ui.setHand(null);
+    this.ph.tally(null);
+    this.hintOn = false;
     if (d.input.capture === this.capture) d.input.capture = null;
     this.finger = null;
     this.player.scripted = false;
@@ -354,7 +376,7 @@ export class Recess {
         f.ang += (speed / TAG_R) * dt;
         pos.set(c.x + Math.cos(f.ang) * TAG_R, 0, c.z + Math.sin(f.ang) * TAG_R);
         a.yaw = Math.atan2(-Math.sin(f.ang), Math.cos(f.ang));
-        if (a.current !== 'tag_run' && !a.busy) a.play(a.has('tag_run') ? 'tag_run' : 'run', a.has('tag_run') ? 1 : 0.8);
+        if (a.current !== 'tag_run' && !a.busy) a.play(a.has('tag_run') ? 'tag_run' : 'run', a.has('tag_run') ? 1 : Math.min(2, speed / (a.clip('run').speed ?? speed)));
         if (this.phase === 'free' && Math.hypot(gp.x - pos.x, gp.z - pos.z) < 2.0) {
           f.mode = 'greet';
           a.play('idle');
@@ -376,6 +398,7 @@ export class Recess {
       if (this.finger) return;
       this.finger = { id, x, y, t: performance.now(), fired: false };
       this.actIdle = 0;
+      this.actProg = true;
       this.d.ui.setHand(null);
       this.hintOn = false;
     },
@@ -407,19 +430,40 @@ export class Recess {
     if (!b) return false;
     a.tap(b.x + b.w / 2, b.y + b.h / 2);
     this.actIdle = 0;
+    this.actProg = true;
+    this.d.ui.setHand(null);
+    this.hintOn = false;
     return true;
   }
 
   swipe(dx: number, dy: number) {
     this.actIdle = 0;
+    this.actProg = true;
+    this.d.ui.setHand(null);
+    this.hintOn = false;
     this.act?.swipe(dx, dy);
   }
 
   /** The beat button was pressed (swings). */
   beat() {
     this.actIdle = 0;
+    this.actProg = true;
     this.d.ui.setHand(null);
     this.act?.tap(0, 0);
+  }
+
+  /** The big count for the toy: slide rides of 2, hopscotch squares of 10, kicks of 5 (the swings: none). */
+  private tallyFor(a: Activity) {
+    const i = a.info() as { rides?: number; next?: number; kicks?: number };
+    if (a.id === 'slide') this.ph.tally('🛝', Math.min(2, i.rides ?? 0), 2);
+    else if (a.id === 'hopscotch') this.ph.tally('🔢', Math.min(10, i.next ?? 0), 10);
+    else if (a.id === 'kick') this.ph.tally('⚽', Math.min(5, i.kicks ?? 0), 5);
+    else this.ph.tally(null);
+  }
+
+  dispose() {
+    this.ph.dispose();
+    this.shimmer.dispose();
   }
 
   // ------------------------------------------------------------------ the toys' spots
@@ -502,11 +546,14 @@ export class Recess {
       a.update(dt);
       d.ui.setActs(a.canAgain() ? [{ id: 'again', label: 'Again!', icon: '🔁' }, { id: 'done', label: 'Done', icon: '✅' }] : [{ id: 'done', label: 'Done', icon: '✅' }]);
       this.actIdle += dt;
+      // the hand on the exact thing: as soon as the toy is ready (until her first touch), then again
+      // whenever she waits 3 s; it goes the moment she touches
       const h = a.hint();
-      if (h && this.actIdle > (a.id === 'slide' || a.id === 'kick' ? 3 : 6)) {
+      if (h && this.actIdle > (this.actProg ? 3 : 0.4)) {
         d.ui.setHand(h.at, h.kind, h.dir);
         this.hintOn = true;
-      } else if (!h && this.hintOn) { d.ui.setHand(null); this.hintOn = false; }
+      } else if (this.hintOn) { d.ui.setHand(null); this.hintOn = false; }
+      this.tallyFor(a);
       if (a.over) this.endAct(true);
     }
     // free play: the nearest toy's button, a hint when she stands still
@@ -520,9 +567,16 @@ export class Recess {
       const moving = pushed || !!this.auto;
       this.idle = moving ? 0 : this.idle + dt;
       if (this.intro <= 0) this.freeT += dt;
+      this.nearT = n && !moving ? this.nearT + dt : 0;
       // the first seconds (she has not moved yet), or standing still a while: a hand on a sign (or a toy)
-      const early = !this.moved && this.freeT > 1.0 && this.freeT < 12;
-      if ((early || this.idle > 6) && !n && !this.auto && this.intro <= 0) {
+      const early = !this.moved && this.freeT > 0.4 && this.freeT < 12;
+      const go = n ? d.ui.boxes().go : null;
+      if (go && this.nearT > 0.6 && this.phase === 'free') {
+        // by a toy and not pressing its button: the hand on the button
+        d.ui.setHand({ x: go.x + go.w * 0.3, y: go.y + go.h / 2 }, 'tap', { x: 0, y: -1 });
+        this.hintOn = true;
+        this.hintAt = null;
+      } else if ((early || this.idle > 4) && !n && !this.auto && this.intro <= 0) {
         const todo = ACT_IDS.filter((id) => !this.played.includes(id));
         const gp = girlPos(d.girl);
         const pick = (todo.length ? todo : ACT_IDS).map((id) => ({ id, s: this.spotOf(id) }))
@@ -549,6 +603,15 @@ export class Recess {
     this.snap = false;
     const marks = this.phase === 'free' && this.intro <= 0 ? this.marks() : [];
     this.lastMarks = marks;
+    const on = new Set<string>();
+    if (this.phase === 'free') for (const id of ACT_IDS) {
+      if (this.played.includes(id)) continue;
+      const sp = this.spotOf(id);
+      on.add('toy:' + id);
+      this.shimmer.set('toy:' + id, V(sp.x, 0.9, sp.z), { size: 3 });
+    }
+    this.shimmer.keep('', on);
+    this.shimmer.update(dt, (st.height * st.ratio) / (2 * Math.tan(THREE.MathUtils.degToRad(this.cam.camera.fov / 2))));
     d.ui.setMarks(marks);
     d.ui.update(dt);
   }

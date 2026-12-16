@@ -316,10 +316,12 @@ export class Slide implements Activity {
     void walk(g, [[side, bot[2] - 0.3], [side, foot[1]], foot], 2.6).then(async () => {
       if (this.ending && this.rides > 0) { this.over = true; return; }
       g.actor.yaw = 0;
-      g.actor.play('walk', 1.3);
       const from = g.actor.object.position.clone();
       const to = V(top[0], top[1], top[2]);
-      await tween(0.8, (k) => g.actor.object.position.lerpVectors(from, to, k));
+      // up the ladder: her steps at the pace she really moves (her clip's own walk speed), no sliding feet
+      const up = 0.8, walkSpeed = g.actor.clip('walk').speed ?? 1;
+      g.actor.play('walk', Math.min(2, Math.max(0.6, from.distanceTo(to) / up / walkSpeed)));
+      await tween(up, (k) => g.actor.object.position.lerpVectors(from, to, k));
       this.sit();
     });
   }
@@ -339,6 +341,9 @@ export class Slide implements Activity {
     this.topT = 0;
     const s = this.ctx.project(a.p.clone().add(V(0, 1.2, 0)));
     this.ctx.ui.say(this.rides ? 'Again!' : 'Swipe down!', s.x, s.y, 1.8);
+    // "Done" (or the bell) came while she climbed: she still gets her ride, by herself (she was stuck up here
+    // waiting for a swipe before)
+    if (this.ending) this.go();
   }
 
   private go() {

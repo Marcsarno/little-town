@@ -31,22 +31,25 @@ import { moveRacket } from './strokes';
 import { Scoreboard } from './scoreboard';
 import { Targets, type TargetId } from './targets';
 import { TennisUi } from './ui';
+import { Cine } from './cine';
+import { PlaceHint } from './place-hint';
 import { quests } from '../../game/quests/manager';
 import './quest';
 
 type StepId = 'warmup' | 'targets' | 'backhand' | 'serve' | 'rally';
 interface StepDef { id: StepId; title: string; icon: string; balls: number; line: string }
 const STEPS: StepDef[] = [
-  { id: 'warmup', title: 'Warm-up', icon: '🎾', balls: 8, line: 'Hit it back over the net!' },
-  { id: 'targets', title: 'Targets', icon: '🎯', balls: 8, line: 'Swipe left, up or right to aim!' },
-  { id: 'backhand', title: 'Backhands', icon: '🔁', balls: 8, line: 'Then volleys at the net!' },
-  { id: 'serve', title: 'Serves', icon: '🚀', balls: 5, line: 'Swipe up to toss and serve!' },
+  { id: 'warmup', title: 'Warm-up', icon: '🎾', balls: 6, line: 'Swipe up to hit!' },
+  { id: 'targets', title: 'Targets', icon: '🎯', balls: 6, line: 'Swipe at the target!' },
+  { id: 'backhand', title: 'Backhands', icon: '🔁', balls: 6, line: 'Then volleys at the net!' },
+  { id: 'serve', title: 'Serves', icon: '🚀', balls: 4, line: 'Swipe up to serve!' },
   { id: 'rally', title: 'Game to 5', icon: '🏆', balls: 0, line: 'A friendly game with Coach!' },
 ];
 const GAME_TO = 5;
 const HER_YAW = Math.PI;      // she faces the net (-Z)
 const COACH_YAW = 0;          // the coach faces her (+Z)
-const IDLE_HINT = 6;          // seconds without a touch before the hand shows
+const IDLE_HINT = 3;          // seconds without a touch before the hand shows again
+const VOLLEYS_AT = 3;         // step 3: backhands for the first balls, then she goes to the net for volleys
 const SERVE_WAIT = 12;        // a serve she does not make passes after this long
 const UP = new THREE.Vector3(0, 1, 0);
 /** Camera height, distance behind her, look-ahead (m); ?cam=h,back,ahead overrides (a debug switch). */
@@ -123,6 +126,14 @@ export class TennisScene implements GameScene {
   private targetGiven = false;
   private lastTouch = 0;
   private hintFor = false;     // show the hand for this ball (after a miss)
+  private hint!: PlaceHint;     // the ring and the ghost hand on the swipe pad
+  private aimHint!: PlaceHint;  // the ring on the target to aim for (targets step)
+  private aimAt: TargetId = 'cans';
+  private aimOrder: TargetId[] = [];
+  private windowCued = false;   // "Swipe!" said for this ball
+  private readonly cine = new Cine();
+  private frameDt = 0;
+  private introPending = false;
 
   // scores
   private stars = 0;
@@ -252,6 +263,27 @@ export class TennisScene implements GameScene {
     this.slice = loadProgress();
     this.ui = new TennisUi(this.ctx.stage.container);
     this.ui.onBack = () => this.back();
+    this.hint = new PlaceHint(this.ctx.stage.container);
+    this.aimHint = new PlaceHint(this.ctx.stage.container);
+    this.placeScoreboard();
+  }
+
+  /** The scoreboard stood behind the far fence, right behind the HUD pills and the strip: it now stands on little
+   *  legs in the far right corner of the run-off, low enough to sit under the strip and facing her end. */
+  private placeScoreboard() {
+    const face = this.club.board;
+    const sb = this.club.root.getObjectByName('scoreboard') ?? face?.parent ?? null;
+    if (!sb || !face) return;
+    sb.position.set(3.3, 1.12, -7.7);
+    sb.rotation.set(0, -0.16, 0);
+    sb.scale.setScalar(0.62);
+    const mat = new THREE.MeshStandardMaterial({ color: 0x4a5a8a, roughness: 0.6 });
+    for (const x of [-1.25, 1.25]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.25, 10), mat);
+      leg.position.set(x, -0.9 - 0.62, -0.08);
+      leg.name = 'scoreboard_leg';
+      sb.add(leg);
+    }
   }
 
   private spot(name: string) {
@@ -264,6 +296,9 @@ export class TennisScene implements GameScene {
     this.ctx.hud.setCounts({ stars: save.stars, squishies: save.squishies, day: save.day });
     this.ctx.hud.setAction(null);
     this.ctx.input.capture = this.capture;
+    // a little cinema: from high over her end of the court, a swoop down into the play view (a tap skips it);
+    // the step card and the coach's hello wait for it
+    this.cine.arrive({ pos: new THREE.Vector3(-3.5, 11, 15), look: new THREE.Vector3(0, 0, -1.5), fov: 48 }, 1.35);
     this.held = this.questWants();
     if (!this.held) this.startStep(0);
     else {
@@ -286,6 +321,8 @@ export class TennisScene implements GameScene {
   dispose() {
     this.board?.dispose();
     this.ui.dispose();
+    this.hint.dispose();
+    this.aimHint.dispose();
     this.fx.dispose();
     this.light.sun.shadow.map?.dispose();
     for (const p of [this.her, this.coach]) p.actor.object.removeFromParent();
@@ -299,6 +336,7 @@ export class TennisScene implements GameScene {
       if (this.finger || this.phase === 'left') return;
       const st = this.ctx.stage;
       if (y < st.safe.top + TOP_BAND) return;
+      if (this.cine.arriving) { this.cine.skip(); return; }
       this.finger = { id, x0: x, y0: y, t0: performance.now(), fired: false };
       this.ui.touch(x, y);
       this.touched();
@@ -324,6 +362,7 @@ export class TennisScene implements GameScene {
   private touched() {
     this.lastTouch = this.time;
     this.ui.hint(null);
+    this.hint.set(null);
     this.hintFor = false;
   }
 
@@ -385,7 +424,7 @@ export class TennisScene implements GameScene {
   private herSpot(): THREE.Vector3 {
     const d = this.def;
     if (d.id === 'serve') return this.spot('serve_spot_r');
-    if (d.id === 'backhand' && this.fed >= 4) return this.spot('volley_spot');
+    if (d.id === 'backhand' && this.fed >= VOLLEYS_AT) return this.spot('volley_spot');
     return this.spot('player_spot');
   }
 
@@ -408,7 +447,9 @@ export class TennisScene implements GameScene {
     this.serveBox.visible = d.id === 'serve';
     if (d.id === 'rally') { this.score = [0, 0]; this.ui.setScore(d.title, 0, 0); }
     else this.ui.setStep(n + 1, d.title, d.icon, d.balls);
-    this.ui.showBanner(n + 1, d.title, d.icon, d.line, 2.0);
+    this.aimOrder = [];
+    this.introPending = true;
+    if (!this.cine.arriving) this.showIntro();
     this.ui.setTrack(this.stars);
     sfx.whistle();
     this.herGoal.copy(this.herSpot());
@@ -416,6 +457,14 @@ export class TennisScene implements GameScene {
     this.coachGoal.copy(this.coachSpot());
     this.coachBy = this.time + 1.6;
     moveRacket(this.coach.racket, this.coach.actor.model, d.id === 'rally' ? 'R' : 'L');
+  }
+
+  /** The step card and the coach's line (after the arrival move on the first step). */
+  private showIntro() {
+    const d = this.def, n = this.step;
+    this.introPending = false;
+    this.phaseT = 0;
+    this.ui.showBanner(n + 1, d.title, d.icon, d.line, 1.5);
     this.coach.actor.play('talk');
     this.say(d.id === 'warmup' ? "Hi Arianna! Let's warm up!" : d.id === 'targets' ? 'Can you hit the targets?' : d.id === 'backhand' ? 'Now backhands!' : d.id === 'serve' ? 'Serve time!' : "Let's play to 5!");
   }
@@ -433,6 +482,10 @@ export class TennisScene implements GameScene {
     if (to) this.ui.flyStar(st.width / 2, pr.y + pr.h * 0.42, to.x, to.y, true);
     setTimeout(() => this.ui.setTrack(this.stars), 1100);
     this.say(pick(['Great job!', 'You did it!', 'Super work!']));
+    this.hint.set(null);
+    this.aimHint.set(null);
+    // the happy finish: a little push in on her cheer
+    this.cine.punch(this.her.actor.object.position.clone().setY(0.6), 0.16, 1.1);
     void this.her.actor.playOnce('cheer');
     void this.coach.actor.playOnce('clap');
     this.fx.burst(this.her.actor.object.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xfff2a8, 30);
@@ -460,7 +513,7 @@ export class TennisScene implements GameScene {
     this.targetGiven = false;
     const her = this.her.actor.object.position;
     const easy = this.easy;
-    this.feedVolley = d.id === 'backhand' && this.fed >= 4;
+    this.feedVolley = d.id === 'backhand' && this.fed >= VOLLEYS_AT;
     const ready = this.herSpot();
     if (this.feedVolley) {
       // at her racket, before it bounces: a forehand volley, a little to one side
@@ -468,7 +521,7 @@ export class TennisScene implements GameScene {
       this.feedTarget.copy(at);
       this.feedFlight = easy ? 1.25 : 1.05;
     } else {
-      const back = d.id === 'backhand' && this.fed < 4;
+      const back = d.id === 'backhand' && this.fed < VOLLEYS_AT;
       const side = back ? -1 : 1;
       const reach = easy ? 0 : d.id === 'targets' ? rand(-0.3, 0.4) : rand(-0.4, 0.9);
       const x = ready.x + side * (0.55 + reach);
@@ -479,6 +532,12 @@ export class TennisScene implements GameScene {
     const a = this.coach.actor;
     void a.playOnce('throw');
     this.releaseAt = this.time + this.coach.releaseT;
+    this.windowCued = false;
+    if (d.id === 'targets') {
+      // the target to aim for this ball: each one in turn, in a shuffled order (any swipe still hits somewhere)
+      if (!this.aimOrder.length) this.aimOrder = (['left', 'cans', 'right'] as TargetId[]).sort(() => Math.random() - 0.5);
+      this.aimAt = this.aimOrder.shift()!;
+    }
   }
 
   /** The ball leaves the coach's hand. */
@@ -573,6 +632,7 @@ export class TennisScene implements GameScene {
     this.easy = false;
     const s = this.screen(at);
     this.ui.popWord(cleanHit ? pick(['Nice!', 'Pow!', 'Yes!', 'Wow!']) : 'Good!', s.x, s.y - 40, cleanHit ? '' : 'soft');
+    this.hint.good(s.x, s.y - 10);
     if (cleanHit) this.say(pick(PRAISE), 1.6);
     else this.say(sw.timing === 'early' ? pick(SOFT_EARLY) : pick(SOFT_LATE), 2.2);
     this.logContact('arianna', sw.stroke);
@@ -642,6 +702,8 @@ export class TennisScene implements GameScene {
     this.ui.popWord(id === 'cans' ? 'Crash!' : 'Bullseye!', s.x, s.y, 'gold');
     this.say(pick(['You got it!', 'Bullseye!', 'Amazing aim!', 'Wow, a target!']), 1.8);
     void this.coach.actor.playOnce('cheer');
+    // (no camera move here: she is mid-rally, the court must stay still; the step's end and the game's winning
+    // point have their own)
   }
 
   // ------------------------------------------------------------------ serves
@@ -823,6 +885,8 @@ export class TennisScene implements GameScene {
       void this.her.actor.playOnce('cheer');
       const s = this.screen(this.her.actor.object.position.clone().add(new THREE.Vector3(0, 1.4, 0)));
       this.ui.popWord('Point!', s.x, s.y, 'gold');
+      // her winning shot: a punch-in on the ball going past the coach
+      this.cine.punch(this.ball.at.clone().setY(Math.max(0.3, this.ball.at.y)), 0.26, 0.9);
     } else {
       this.streak = 0;
       this.say(line ?? pick(['Ooh, so close!', 'My point! Nice try!', 'So close! You can do it!']), 2.4);
@@ -843,6 +907,8 @@ export class TennisScene implements GameScene {
     this.phaseT = 0;
     this.ball.hide();
     this.ui.hint(null);
+    this.hint.set(null);
+    this.aimHint.set(null);
     this.landRing.visible = false;
     this.stars++;
     this.stepLog.push({ id: 'rally', balls: this.score[0] + this.score[1], hits: this.stepHits, at: this.time });
@@ -907,15 +973,17 @@ export class TennisScene implements GameScene {
   // ------------------------------------------------------------------ per frame
   update(dt: number) {
     this.time += dt;
+    this.frameDt = dt;
     this.phaseT += dt;
     this.bpT += dt;
     const d = this.def;
     this.updateBoard();
 
     if (this.held) { /* the quest has the club: no lesson phases */ }
+    else if (this.phase === 'intro' && this.introPending) { if (!this.cine.arriving) this.showIntro(); }
     else if (this.phase === 'intro') {
       const facing = Math.abs(Math.atan2(Math.sin(this.her.actor.yaw - HER_YAW), Math.cos(this.her.actor.yaw - HER_YAW))) < 0.25;
-      if (this.phaseT > 2.1 && facing && this.near(this.her, this.herGoal, 0.25) && this.near(this.coach, this.coachGoal, 0.4)) {
+      if (this.phaseT > 1.6 && facing && this.near(this.her, this.herGoal, 0.25) && this.near(this.coach, this.coachGoal, 0.4)) {
         this.phase = 'play';
         this.phaseT = 0;
         this.lastTouch = this.time;
@@ -1010,6 +1078,16 @@ export class TennisScene implements GameScene {
     // a ball that went past her and out of the picture is done with
     if (this.bp === 'dead' && this.ball.visible && this.ball.mode === 'flying' && !this.ballInView()) this.ball.hide();
     this.ui.update(dt, this.ctx.stage.width, this.ctx.stage.height);
+    if (this.hint.current) {
+      // the hand swipes toward the target to aim for (targets step), straight up otherwise
+      const t = this.def?.id === 'targets' ? this.targetSpot(this.aimAt) : null;
+      const p = this.padSpot();
+      const h = this.hint.current;
+      h.dx = t ? (t.x - p.x) * 0.45 : 0;
+      h.dy = -165;
+    }
+    this.hint.update(dt);
+    this.aimHint.update(dt);
     this.questTick?.(dt);
   }
 
@@ -1021,7 +1099,18 @@ export class TennisScene implements GameScene {
     const waiting = this.bp === 'incoming' || this.bp === 'feeding' || this.bp === 'ready';
     // the swipe hand: from the very first ball until her first hit, then after a miss or 6 s idle
     const first = this.hits === 0 && (waiting || this.bp === 'wait') && !this.finger;
-    if ((first || (waiting && (this.hintFor || idle > IDLE_HINT))) && !this.ui.hintShown) this.showHint();
+    if ((first || (waiting && (this.hintFor || idle > IDLE_HINT))) && !this.hint.current) this.showHint();
+    // the target to aim for glows (targets step, while a ball is on its way)
+    const aim = d.id === 'targets' && (waiting || this.bp === 'wait');
+    if (aim && !this.aimHint.current) this.aimHint.set({ gesture: 'tap', hand: false, at: () => this.targetSpot(this.aimAt) });
+    else if (!aim && this.aimHint.current) this.aimHint.set(null);
+    // the moment to swipe: "Swipe!" by her, while the hand is still showing her how
+    const plan = this.plan;
+    if (plan && !this.swing && !this.windowCued && this.bp === 'incoming' && this.hint.current && this.time >= plan.tStar - CLEAN_EARLY * plan.widen) {
+      this.windowCued = true;
+      const s = this.screen(this.her.actor.object.position.clone().setY(1.5));
+      this.ui.popWord('Swipe!', s.x, s.y - 20, 'gold');
+    }
 
     switch (this.bp) {
       case 'wait': {
@@ -1032,7 +1121,7 @@ export class TennisScene implements GameScene {
         if (this.fed >= d.balls) { this.endStep(); break; }
         if (d.id === 'serve') { this.readyServe(); break; }
         // the volleys: she walks up to the net first
-        if (d.id === 'backhand' && this.fed === 4 && this.herGoal.distanceTo(this.spot('volley_spot')) > 0.1) {
+        if (d.id === 'backhand' && this.fed === VOLLEYS_AT && this.herGoal.distanceTo(this.spot('volley_spot')) > 0.1) {
           this.herGoal.copy(this.spot('volley_spot'));
           this.herBy = this.time + 1.2;
           this.say('Now come to the net! Volleys!', 2.4);
@@ -1092,9 +1181,25 @@ export class TennisScene implements GameScene {
     }
   }
 
+  /** The swipe pad (a ring in the thumb zone under her) and the ghost hand swiping up from it, toward the target
+   *  to aim for in the targets step. */
   private showHint() {
+    this.hint.set({
+      gesture: 'swipe', now: true, idle: IDLE_HINT,
+      at: () => { const p = this.padSpot(); return { x: p.x, y: p.y, r: 44 }; },
+    });
+  }
+
+  private padSpot() {
     const z = this.ctx.stage.thumbZone();
-    this.ui.hint({ x: z.x + z.w / 2, y: z.y + z.h * 0.7 });
+    return { x: z.x + z.w / 2, y: z.y + z.h * 0.6 };
+  }
+
+  /** A target's middle on the screen with a ring round it (column px). */
+  private targetSpot(id: TargetId) {
+    if (!this.targets.shown) return null;
+    const b = this.boxOf(this.targets.outline(id));
+    return { x: b.x + b.w / 2, y: b.y + b.h / 2, r: Math.max(34, Math.min(70, b.w * 0.62)) };
   }
 
   /** She let the ball go by: a kind word, an easier ball next. */
@@ -1134,7 +1239,7 @@ export class TennisScene implements GameScene {
     this.swing = null;
     this.bp = 'wait';
     this.bpT = 0;
-    if (this.def.id !== 'backhand' || this.fed !== 4) { this.herGoal.copy(this.herSpot()); this.herBy = this.time + 0.9; }
+    if (this.def.id !== 'backhand' || this.fed !== VOLLEYS_AT) { this.herGoal.copy(this.herSpot()); this.herBy = this.time + 0.9; }
   }
 
   private highFiveUpdate() {
@@ -1149,6 +1254,8 @@ export class TennisScene implements GameScene {
       this.coach.actor.yaw = Math.atan2(-dx, -dz);
       void this.her.actor.playOnce('high_five');
       void this.coach.actor.playOnce('high_five');
+      // the match is over: a short orbit round the two of them at the net
+      this.cine.orbit(this.herGoal.clone().lerp(this.coachGoal, 0.5).setY(1.0), 0.5, 2.0);
     }
     if (hf.started) {
       hf.t += 1 / 60;
@@ -1261,7 +1368,7 @@ export class TennisScene implements GameScene {
     const plan = this.plan && this.bp === 'incoming' ? this.plan : null;
     const midX = plan ? (plan.reach ? (her.x + plan.hit.x) / 2 : her.x * 0.3 + plan.hit.x * 0.7) : her.x;   // the coach's good shot: follow the ball
     const wantX = THREE.MathUtils.clamp(midX, -3.5, 3.5) * 0.85;
-    const atNet = this.def?.id === 'backhand' && this.fed >= 4;
+    const atNet = this.def?.id === 'backhand' && this.fed >= VOLLEYS_AT;
     const done = this.phase === 'highfive' || this.phase === 'end' || this.phase === 'left';
     const base = this.court.halfLen + 0.3;   // her ready spot behind the baseline
     const wantZ = done ? THREE.MathUtils.clamp(her.z + (this.phase === 'highfive' ? 0.6 : -0.5), -0.5, base + 1.7) : THREE.MathUtils.clamp(Math.max(her.z + (atNet ? 1.6 : 0), atNet ? 2.0 : base - 0.6), 1.4, base + 1.7);
@@ -1296,6 +1403,7 @@ export class TennisScene implements GameScene {
     const off = y1 - H / 2 + (t1 / T) * (H / 2);
     cam.setViewOffset(W, H, 0, -off, W, H);
     cam.updateProjectionMatrix();
+    if (!snap) this.cine.apply(cam, new THREE.Vector3(fx * 0.35, 0, fz - ct), this.frameDt);
   }
 
   /** World point -> column px. */
@@ -1393,7 +1501,10 @@ export class TennisScene implements GameScene {
       window: this.window(),
       timeToContact: this.plan ? this.plan.tStar - this.time : null,
       swinging: !!this.swing,
-      hint: this.ui.hintShown,
+      hint: this.hint.describe().hand,
+      hintAt: this.hint.describe(),
+      aim: this.def?.id === 'targets' ? this.aimAt : null,
+      cine: { busy: this.cine.busy, arriving: this.cine.arriving, log: [...this.cine.log] },
       say: this.ui.sayText,
       banner: this.ui.bannerShown,
       finished: this.finished,

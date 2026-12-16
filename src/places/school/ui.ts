@@ -104,13 +104,13 @@ export class SchoolUi {
       b.classList.add('shake', 'wrong');
       b.disabled = true;
     }
-    this.say(`<b>Not quite!</b> ${esc(hint)}`, 'hint');
+    this.say(`<b>Not quite!</b> ${esc(hint)}`, 'tip');
   }
 
   /** After a few quiet seconds: the hint, without marking anything wrong. */
   nudge(hint: string) {
-    if (this.note.classList.contains('hint') || this.note.classList.contains('why')) return;
-    this.say(`<b>Need a clue?</b> ${esc(hint)}`, 'hint');
+    if (this.note.classList.contains('tip') || this.note.classList.contains('why')) return;
+    this.say(`<b>Need a clue?</b> ${esc(hint)}`, 'tip');
   }
 
   /** The right tap: the right answer stays in green, the others go, and a Next button shows. */
@@ -162,7 +162,8 @@ export class SchoolUi {
       story: this.card.querySelector('.pl-school-story p')?.textContent ?? '',
       buttons: Array.from(this.panel.querySelectorAll('[data-i]')).map((b) => b.textContent ?? ''),
       note: this.note.textContent ?? '',
-      noteKind: this.note.hidden ? '' : this.note.className.replace('pl-school-note', '').trim(),
+      // the class is 'tip' (a global `.hint` class elsewhere stretched the note over the whole screen); tests say 'hint'
+      noteKind: this.note.hidden ? '' : this.note.className.replace('pl-school-note', '').trim().replace('tip', 'hint'),
       ending: this.card.classList.contains('end'),
       wide: this.card.classList.contains('story'),
     };

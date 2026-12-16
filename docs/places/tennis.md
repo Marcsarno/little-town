@@ -120,10 +120,10 @@ It cannot be lost and cannot get stuck: a step ends after its balls whatever hap
 
 | # | step | balls | what happens |
 |---|---|---|---|
-| 1 | Warm-up 🎾 | 8 | the coach tosses easy balls to her forehand/backhand; any hit back counts |
-| 2 | Targets 🎯 | 8 | two bullseye hoops (left, right) and a stack of 6 cans (middle); the swipe's angle picks one, a clean hit lands on it |
-| 3 | Backhands 🔁 then Volleys 🙌 | 4 + 4 | 4 balls to her backhand from the baseline, then she walks to `volley_spot` and the coach feeds through the air |
-| 4 | Serves 🚀 | 5 | from `serve_spot_r` into the box x -3.0..0, z -3.0..0 (toss and contact on the `tennis_serve` events) |
+| 1 | Warm-up 🎾 | 6 | the coach tosses easy balls to her forehand/backhand; any hit back counts |
+| 2 | Targets 🎯 | 6 | two bullseye hoops (left, right) and a stack of 6 cans (middle); the swipe's angle picks one, a clean hit lands on it |
+| 3 | Backhands 🔁 then Volleys 🙌 | 3 + 3 | 4 balls to her backhand from the baseline, then she walks to `volley_spot` and the coach feeds through the air |
+| 4 | Serves 🚀 | 4 | from `serve_spot_r` into the box x -3.0..0, z -3.0..0 (toss and contact on the `tennis_serve` events) |
 | 5 | Game to 5 🏆 | to 5 | rallies of 2-4 shots; a typical game ends 5-2 or 5-3 (see "The game") |
 
 Then a high five at the net (`high_five` on both, slap at the clip's event; confetti), and the
@@ -181,3 +181,21 @@ the mats and the cans), `contacts()`, `swing(dir, power)`, `skipStep()`,
 `ball.ts`, `physics.ts` (ball sim), `targets.ts`, `court.ts` (grey-box club / model loader),
 `strokes.ts` (racket), `shots.ts` (swipe reading and timing), `ui.ts` + `style.css`,
 `progress.ts` (save), `sfx.ts`.
+
+## Dec 16 round: obvious at a glance, a little cinema (places builder)
+
+- **Shorter steps** (an 8-year-old's attention): warm-up 6, targets 6, backhands 3 + volleys 3 (`VOLLEYS_AT = 3`),
+  serves 4; the game is still to 5. The step card's coach line waits until the arrival move is over.
+- **Hints** (`src/places/tennis/place-hint.ts`, shared by the tennis club, the school, the shoe store and the squishy
+  shop; the park's look): a pulsing ring on the swipe pad (the middle of the thumb zone) and a ghost hand flicking
+  up, shown as each step starts and again after 3 s without a touch; in Targets a second ring (no hand) sits on the
+  target to aim for and the hand flicks toward it; a gold "Swipe!" pops when a clean window opens. The dots under the
+  step card are 19 px tennis balls with a big "n/6" count. Every hit sparkles where she hit it.
+- **The scoreboard** moved out from behind the top chips: it stands on two legs by the far right of the court
+  (x 3.3, z -7.7, scale 0.62), clear of the HUD and the strip.
+- **Cinema** (`src/places/tennis/cine.ts`): a 1.35 s crane down from high behind the baseline into the play view (a tap
+  skips it), a punch-in on her at each step's end and on a target hit, a punch on the ball at her winning point, and
+  a short orbit round the net at the high five. Every move ends exactly on the scene's own camera.
+- **Coach Theo's ball quest** (`quest.ts`): ring + tapping hand on the "!", then in the basket drill a ring on the swipe
+  pad with the hand flicking toward the basket (after 3 s idle); "Back to town" is hidden while the drill runs; every
+  ball in the basket sparkles "+1".

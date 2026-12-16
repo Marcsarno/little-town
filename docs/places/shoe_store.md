@@ -83,3 +83,20 @@ closed `shoe_box` on `pick_slot_3` that wiggles now and then.
   goes to `counter_top`, she walks to `counter_spot` and picks it up: the step is done (saved), the strip says
   "Go home". With no quest the box only wiggles and the clerk says hello.
 - Test hook `window.__shoe_store`: `state()`, `boxes()` (pairs, box, pokes, "Bye!", her, the clerk), `fastForward(s)`.
+
+## Dec 16 round: a friendly three-quarter view, hints, the gags (places builder)
+
+- **View**: 44 degrees down (was 66, nearly flat from above), the content fitted to the bottom of the play rect so the
+  back wall and shelves fill the top; a pastel floor apron round the shop so the thumb zone shows floor (it was an
+  empty lilac band).
+- **Arianna stands behind the table** (pick_spot moved to the table's north side, 0.62 m behind the slots), facing
+  the camera: her face shows and she no longer hides the middle pairs. She starts there (the 3.5 s walk in round the
+  table is gone); the arrival is a 1.4 s camera move from the door at her height (a tap skips it).
+- **Hints**: ring + tapping hand on the next pair she has not tried (or, in Babcia's step, the box), at once and again
+  after 3 s; a tap on nothing wobbles the ring; a sparkle where a right tap lands; a big "pairs tried n/3" count
+  (hidden during Babcia's step, whose strip is there); a soft sparkle on the untried pairs, gold on the box.
+- **Gags**: the camera leans in on each gag (she is across the shop at the mirror). Flippers: a waddle round a little
+  circle toward the stage, facing the way she goes, her walk at the rate she moves (was a fixed 1.4 sideways: sliding
+  feet). Skates: she rolls out toward the stage and back (the sliding is the joke) and both arms go right round like
+  windmills, the whole turn added every frame from her own running angle after Actor.update. The box sequence waits
+  are shorter (0.9 s and 1.1 s, were 1.4 s and 1.6 s).

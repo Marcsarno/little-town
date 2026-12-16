@@ -88,7 +88,8 @@ export class TennisUi {
   private drawDots(fresh = -1) {
     const el = this.strip.querySelector('.dots');
     if (!el) return;
-    el.innerHTML = this.dots.map((d, i) => `<i class="${d}${i === fresh ? ' pop' : ''}">${d === 'gold' ? '★' : ''}</i>`).join('');
+    el.innerHTML = this.dots.map((d, i) => `<i class="${d}${i === fresh ? ' pop' : ''}">${d === 'gold' ? '★' : ''}</i>`).join('')
+      + `<em class="n">${this.dots.filter((d) => d === 'hit' || d === 'gold').length}/${this.dots.length}</em>`;
   }
 
   /** The game to 5: her points and the coach's. */

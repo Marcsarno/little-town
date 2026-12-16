@@ -25,6 +25,8 @@ import { subjectOf, type Level, type Question, type Subject } from './types';
 import { SchoolUi } from './ui';
 import { quests } from '../../game/quests/manager';
 import './quest';
+import { Cine } from '../tennis/cine';
+import { PlaceHint } from '../tennis/place-hint';
 
 interface Slice extends Record<string, unknown> {
   /** lessons finished */
@@ -85,6 +87,12 @@ export class SchoolScene implements GameScene {
   private handUp: Person | null = null;
   private seats: Record<string, { x: number; z: number; top: number }> = {};
   private played: ActId[] = [];
+  /** The arrival move into the classroom and the little push at a right answer (../tennis/cine.ts). */
+  private readonly cine = new Cine();
+  private frameDt = 0;
+  /** Ring + ghost hand on the Next button when she waits after a right answer. */
+  private hint!: PlaceHint;
+  private skipCine = () => this.cine.skip();
 
   constructor(private ctx: PlaceContext) {}
 
@@ -131,6 +139,7 @@ export class SchoolScene implements GameScene {
     this.ui = new SchoolUi(this.ctx.stage.container);
     this.ui.on('choose', (k) => { this.idleT = Math.min(this.idleT, 0); this.choose(k); });
     this.ui.on('next', () => this.next());
+    this.hint = new PlaceHint(this.ctx.stage.container);
     this.ui.on('done', () => this.done());
     this.rui = new RecessUi(this.ctx.stage.container);
     this.rui.onButton = (b, arg) => {
@@ -200,8 +209,9 @@ export class SchoolScene implements GameScene {
     sitOn(this.jo, s.jo.x, s.jo.z, s.jo.top, SIT_YAW, 'read_sit');
     const t = this.room.spawn('teacher_spot');
     standUp(this.teacher);
-    this.teacher.actor.object.position.set(t[0], 0, t[2]);
-    this.teacher.actor.yaw = 0.3;
+    // a step nearer the middle of the board (the class camera is close enough to see her big)
+    this.teacher.actor.object.position.set(t[0] + 0.6, 0, t[2] + 0.1);
+    this.teacher.actor.yaw = 0.35;
     this.teacher.actor.rest = 'idle';
     this.teacher.actor.play('idle', 1, 0);
   }
@@ -214,7 +224,12 @@ export class SchoolScene implements GameScene {
       // Professor Nibbles is out: no lesson yet (quest.ts runs first)
       this.ui.hideLesson();
       this.room.board.draw({ big: 'Oh no!', small: 'Where is Professor Nibbles?' });
-    } else this.showQuestion();
+    } else {
+      this.showQuestion();
+      // the arrival: on the board first, then back to her at her desk (a tap anywhere skips it)
+      this.cine.arrive({ pos: new THREE.Vector3(-0.5, 2.5, 1.6), look: new THREE.Vector3(-0.3, 1.35, -3.9), fov: 52 }, 1.4);
+      window.addEventListener('pointerdown', this.skipCine, true);
+    }
     this.frame(true);
     (window as unknown as { __school: unknown }).__school = this.hooks();
   }
@@ -227,8 +242,11 @@ export class SchoolScene implements GameScene {
   }
 
   dispose() {
+    window.removeEventListener('pointerdown', this.skipCine, true);
+    this.hint.dispose();
     this.ui.dispose();
     this.rui.dispose();
+    this.recess.dispose();
     this.fx.dispose();
     this.room.dispose();
     this.light.sun.shadow.map?.dispose();
@@ -291,6 +309,10 @@ export class SchoolScene implements GameScene {
         this.teacherClap = 1.2;
       });
       if (this.handUp) this.handDown();
+      // a little push toward her at her desk, and the hand on Next if she waits
+      const g = this.girl.actor.object.position;
+      this.cine.punch(new THREE.Vector3(g.x, g.y + 0.8, g.z), 0.12, 1.0);
+      this.hint.set({ at: () => this.nextSpot(), gesture: 'tap', idle: 3, first: false });
     } else {
       this.wrongHere = true;
       this.idleT = -1e9;
@@ -308,8 +330,17 @@ export class SchoolScene implements GameScene {
     if (this.slice.seen.length > SEEN_MAX) this.slice.seen.splice(0, this.slice.seen.length - SEEN_MAX);
   }
 
+  /** The Next / Finish button's centre (column px), or null. */
+  private nextSpot() {
+    const c = this.ui.centerOf('[data-act="next"]');
+    if (!c || this.stage !== 'answered' || this.phase !== 'lesson') return null;
+    const b = this.ctx.stage.container.getBoundingClientRect();
+    return { x: c.x - b.left, y: c.y - b.top, r: 46 };
+  }
+
   private next() {
     if (this.stage !== 'answered') return;
+    this.hint.set(null);
     this.idx++;
     if (this.idx < this.lesson.length) this.showQuestion();
     else this.finish();
@@ -318,6 +349,7 @@ export class SchoolScene implements GameScene {
   /** The last question is done: stars and levels are banked now, then the bell rings for recess. */
   private finish() {
     if (this.phase !== 'lesson') return;
+    this.hint.set(null);
     this.stage = 'end';
     const total = this.firstTry.reading + this.firstTry.math;
     const of = this.asked.reading + this.asked.math;
@@ -450,21 +482,37 @@ export class SchoolScene implements GameScene {
     const top = this.viewTop;
     const rh = bottom - top;
     const cy = top + rh / 2;
-    const s = Math.min(W / 4.5, rh / 3.4);          // px per metre at the target
+    const s0 = Math.min(W / 3.6, rh / 3.0);          // px per metre at the target (close: she is big)
     const dist = 26;
     const cam = this.classCam;
     cam.aspect = W / H;
-    cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(H / (2 * s * dist)));
-    // between Ms. Nora and Arianna's desk, a little up so the board shows over the kids; 40 degrees
-    // down (not steeper) so a seated girl is still tall enough on a phone
-    const target = new THREE.Vector3(-0.6, 0.75, -2.0);
-    const pitch = THREE.MathUtils.degToRad(40);
-    cam.position.set(target.x, target.y + Math.sin(pitch) * dist, target.z + Math.cos(pitch) * dist);
-    cam.lookAt(target);
-    // slide the picture so the target is in the middle of the visible band
-    cam.setViewOffset(W, H, 0, H / 2 - cy, W, H);
-    cam.updateProjectionMatrix();
-    cam.updateMatrixWorld();
+    // lower than before (32 degrees down, not 40): less empty floor between the board and the desks, so the
+    // board, Ms. Nora and the kids all fit the band at a bigger size
+    const target = new THREE.Vector3(-0.4, 0.95, -1.9);
+    const pitch = THREE.MathUtils.degToRad(32);
+    const g = this.girl.actor.object.position, t = this.teacher.actor.object.position;
+    const sp = (x: number, y: number, z: number) => { const v = new THREE.Vector3(x, y, z).project(cam); return ((1 - v.y) / 2) * H; };
+    // as big as fits: her feet above the answer buttons and Ms. Nora's head under the card (a tall story card
+    // leaves a short band: smaller then)
+    for (const k of [1, 0.92, 0.84, 0.76, 0.68, 0.6]) {
+      const s = s0 * k;
+      cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(H / (2 * s * dist)));
+      cam.position.set(target.x, target.y + Math.sin(pitch) * dist, target.z + Math.cos(pitch) * dist);
+      cam.lookAt(target);
+      // slide the picture so the target is in the middle of the visible band
+      cam.setViewOffset(W, H, 0, H / 2 - cy, W, H);
+      cam.updateProjectionMatrix();
+      cam.updateMatrixWorld();
+      const feet = sp(g.x, 0, g.z + 0.15), head = sp(t.x, 1.7, t.z);
+      if (feet - head > rh - 14 && k > 0.6) continue;
+      // then up or down so both are inside (feet first)
+      let d = Math.max(0, feet - (bottom - 7));
+      d = Math.min(d, Math.max(0, head - (top + 7)));
+      if (head - d < top + 7) d = head - (top + 7);
+      if (d) { cam.setViewOffset(W, H, 0, H / 2 - cy + d, W, H); cam.updateProjectionMatrix(); }
+      break;
+    }
+    if (!snap) this.cine.apply(cam, target, this.frameDt);
   }
   private viewTop = 0;
 
@@ -474,6 +522,9 @@ export class SchoolScene implements GameScene {
   }
 
   update(dt: number) {
+    this.frameDt = dt;
+    this.hint.update(dt);
+    if (!this.cine.arriving) window.removeEventListener('pointerdown', this.skipCine, true);
     if (this.held) {
       // the quest has the school (quest.ts): its own camera and steps, the people move, the class waits
       this.questTick?.(dt);

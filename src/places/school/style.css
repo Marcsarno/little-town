@@ -56,8 +56,8 @@
   box-shadow: 0 4px 0 rgba(74, 47, 60, 0.14);
   animation: pl-school-in 0.25s ease-out;
 }
-.pl-school-note.hint { background: #fff2d9; }
-.pl-school-note.hint b { color: #c9742c; }
+.pl-school-note.tip { background: #fff2d9; }
+.pl-school-note.tip b { color: #c9742c; }
 .pl-school-note.why { background: #e6f9ea; }
 .pl-school-note.why b { color: #2f9a52; }
 

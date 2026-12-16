@@ -1,0 +1,103 @@
+/* The places' hint layer (place-hint.ts): the same ring and ghost hand as the town park (park.css). Never takes a touch. */
+.pl-hint { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.pl-hint [hidden] { display: none !important; }
+
+.pl-hint-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+.pl-hint-ring::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--r, 38px) * -1);
+  top: calc(var(--r, 38px) * -1);
+  width: calc(var(--r, 38px) * 2);
+  height: calc(var(--r, 38px) * 2);
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 5px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 0 4px rgba(255, 196, 61, 0.75), 0 0 18px 6px rgba(255, 230, 140, 0.8);
+  animation: pl-hint-pulse 0.9s ease-in-out infinite;
+}
+.pl-hint-ring[data-kind='swipe']::before, .pl-hint-ring[data-kind='drag']::before { background: rgba(255, 255, 255, 0.16); }
+.pl-hint-ring.wob::before { animation: pl-hint-wob 0.45s ease-in-out, pl-hint-pulse 0.9s 0.45s ease-in-out infinite; }
+@keyframes pl-hint-pulse { 0%, 100% { transform: scale(0.86); opacity: 0.75; } 50% { transform: scale(1.1); opacity: 1; } }
+@keyframes pl-hint-wob { 0%, 100% { transform: translateX(0) scale(1.1); } 25% { transform: translateX(-9px) scale(1.15); } 75% { transform: translateX(9px) scale(1.15); } }
+
+/* the ghost hand: the fingertip is at (left, top) */
+.pl-hint-hand {
+  position: absolute;
+  font-size: 58px;
+  line-height: 1;
+  margin: -6px 0 0 -22px;
+  filter: drop-shadow(0 4px 4px rgba(74, 47, 60, 0.35));
+}
+.pl-hint-hand[data-kind='tap'] { animation: pl-hint-tap 0.9s ease-in-out infinite; }
+.pl-hint-hand[data-kind='hold'] { animation: pl-hint-hold 1.6s ease-in-out infinite; }
+.pl-hint-hand[data-kind='swipe'], .pl-hint-hand[data-kind='drag'] { animation: pl-hint-drag 1.3s ease-in-out infinite; }
+@keyframes pl-hint-tap { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(14px) scale(0.9); } }
+@keyframes pl-hint-hold { 0% { transform: translateY(0) scale(1); } 20%, 80% { transform: translateY(12px) scale(0.86); } 100% { transform: translateY(0) scale(1); } }
+@keyframes pl-hint-drag {
+  0% { transform: translate(0, 0) scale(1.1); opacity: 0; }
+  15% { transform: translate(0, 0) scale(1); opacity: 1; }
+  70% { transform: translate(var(--dx), var(--dy)); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)); opacity: 0; }
+}
+
+/* the big count, top of the play rect */
+.pl-hint-tally {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--play-top) + 8px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 18px 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 253, 244, 0.96);
+  color: #e0507a;
+  font: 900 34px / 1.1 var(--font);
+  white-space: nowrap;
+  box-shadow: 0 4px 0 rgba(74, 47, 60, 0.15), 0 8px 16px rgba(74, 47, 60, 0.18);
+}
+.pl-hint-tally i { font-style: normal; font-size: 30px; align-self: center; }
+.pl-hint-tally span { font-size: 24px; color: #9a7a88; }
+.pl-hint-tally.pop { animation: pl-hint-tpop 0.45s cubic-bezier(0.3, 1.8, 0.5, 1); }
+@keyframes pl-hint-tpop { from { transform: translateX(-50%) scale(0.6); } to { transform: translateX(-50%) scale(1); } }
+
+/* a right touch: a burst of sparkles and a rising word */
+.pl-hint-good { position: absolute; width: 0; height: 0; }
+.pl-hint-good i {
+  position: absolute;
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(#fff, #ffe27a 55%, rgba(255, 200, 60, 0));
+  animation: pl-hint-spark 0.7s ease-out forwards;
+}
+.pl-hint-good i:nth-child(1) { --a: 0deg; }
+.pl-hint-good i:nth-child(2) { --a: 60deg; }
+.pl-hint-good i:nth-child(3) { --a: 120deg; }
+.pl-hint-good i:nth-child(4) { --a: 180deg; }
+.pl-hint-good i:nth-child(5) { --a: 240deg; }
+.pl-hint-good i:nth-child(6) { --a: 300deg; }
+@keyframes pl-hint-spark { 0% { transform: rotate(var(--a)) translateX(0) scale(1.4); opacity: 1; } 100% { transform: rotate(var(--a)) translateX(46px) scale(0.3); opacity: 0; } }
+.pl-hint-good b {
+  position: absolute;
+  left: 0;
+  top: -20px;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font: 900 30px / 1 var(--font);
+  color: #ff4f86;
+  -webkit-text-stroke: 1.5px #fff;
+  text-shadow: 0 3px 0 #fff, 0 6px 10px rgba(74, 47, 60, 0.3);
+  animation: pl-hint-word 1s ease-out forwards;
+}
+@keyframes pl-hint-word { 0% { transform: translate(-50%, -30%) scale(0.5); opacity: 0; } 20% { transform: translate(-50%, -60%) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -150%) scale(1); opacity: 0; } }

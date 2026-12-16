@@ -169,3 +169,24 @@ canvas (fine now).
 **Next steps:** picture questions (clocks, coins, shapes, shares, graphs, arrays: needs `pictures.ts` SVG
 drawing) and order / coins questions; jump rope at recess; read-aloud (speech) for the story; a parent's sticker
 page of skills.
+
+## Dec 16 round: obvious at a glance, a little cinema (places builder)
+
+- **Classroom camera**: closer and lower (32 degrees down, `s = min(W/3.6, rh/3.0)` px per metre, target
+  (-0.4, 0.95, -1.9)), Ms. Nora a step nearer the middle of the board (teacher_spot + 0.6 in x): Arianna is about 95 px
+  tall at her desk (was about 67), the board reads under the card. Arrival: the camera opens on the board and pulls
+  back to the class (1.4 s, a tap anywhere skips it); a small push toward her desk on each right answer.
+- **Lesson**: after a right answer a ring sits on Next at once and the ghost hand taps it after 3 s (the answer itself
+  is never hinted). The wrong-answer note's class is `tip` now (a global `.hint` rule from src/game/hint.css covered
+  the whole screen with it); `ui.text().noteKind` still reports 'hint'.
+- **Recess**: the hand on a toy shows as soon as the toy is ready (until her first touch) and again after 3 s idle
+  (was 3-6 s idle only); it goes the moment she touches. Free play: the first hint on a sign after 0.4 s (was 1 s),
+  again after 4 s standing still; standing by a toy without pressing its button for 0.6 s puts the hand on the
+  button. A sign tapped = that toy starts by itself when she gets there (no second button to find). A big count at
+  the top of the play rect: slide n/2, hopscotch n/10, kicks n/5. A soft sparkle (src/game/shimmer.ts) on the toys
+  she has not played this recess.
+- **Feet**: the slide's ladder climb plays her walk at the rate she really moves (distance / 0.8 s / her clip's walk
+  speed; it was a fixed 1.3); a friend's fallback run (no tag_run) also follows its speed.
+- **Hamster quest**: ring + tapping hand on the "!", on each pencil and on the cage (at once), on the Carrot and Back
+  to class buttons; a tap that misses wobbles the ring (never silent); the Baxter-face pointer (QuestUi.placePointer)
+  at the edge while the thing to tap is still off the screen; the cage's camera framing takes the whole cage.

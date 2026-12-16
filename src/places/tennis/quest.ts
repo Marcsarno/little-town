@@ -16,6 +16,7 @@ import type { QuestDef, Reward, Who } from '../../game/quests/types';
 import { toWorld, type Stroke } from './people';
 import type { Swipe } from './shots';
 import type { TennisScene } from './scene';
+import { PlaceHint } from './place-hint';
 
 /** Coach Theo's basket, just over the net on his side (big enough to read from her end). */
 export const BASKET = new THREE.Vector3(-1.0, 0, -3.0);
@@ -34,6 +35,11 @@ export class TennisQuests extends AwayQuests {
   private flying: Flying[] = [];
   private drill: { n: number; hit: number; res: () => void; swings: number } | null = null;
   private log: string[] = [];
+  /** The ring and ghost hand: on the "!" while Theo offers, on the swipe pad in the basket drill. */
+  private hint: PlaceHint;
+  private hintKey = '';
+  /** The basket step is on (from its first frame: no "Back to town" then). */
+  private basketOn = false;
 
   constructor(private club: TennisScene) {
     super('tennis', club.questKit().stage);
@@ -48,6 +54,7 @@ export class TennisQuests extends AwayQuests {
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (!b.hidden) this.club.questBack(); });
     this.stage.container.insertBefore(b, this.stage.container.querySelector('.hud'));
     this.leaveBtn = b;
+    this.hint = new PlaceHint(this.stage.container);
   }
 
   private leaveBtn: HTMLButtonElement;
@@ -66,7 +73,7 @@ export class TennisQuests extends AwayQuests {
   runStep(def: QuestDef, index: number): Promise<void> | null {
     const step = def.steps[index];
     if ((step.where ?? 'home') !== 'tennis') return null;
-    if (step.custom === 'basket') return this.doBasket(def, index);
+    if (step.custom === 'basket') { this.basketOn = true; return this.doBasket(def, index).finally(() => (this.basketOn = false)); }
     return Promise.resolve();
   }
 
@@ -121,6 +128,7 @@ export class TennisQuests extends AwayQuests {
     const left = d.n - d.hit - this.flying.length;
     if (left <= 0) return;
     d.swings++;
+    this.hint.done();
     const stroke: Stroke = sw.aim < -0.35 ? 'tennis_backhand' : 'tennis_forehand';
     void her.actor.playOnce(stroke);
     this.kit.sfx.swing();
@@ -148,6 +156,8 @@ export class TennisQuests extends AwayQuests {
     this.kit.sfx.bounce(0.6);
     audio.pop(1.4, 0.2);
     if (this.basket) this.basket.scale.multiplyScalar(1.08);
+    const s = this.kit.screen(top);
+    this.hint.good(s.x, s.y, '+1');
     if (!d) return;
     d.hit++;
     quests.found(`hit_${d.hit}`);
@@ -171,8 +181,30 @@ export class TennisQuests extends AwayQuests {
       if (k >= 1) { this.flying.splice(this.flying.indexOf(f), 1); this.landed(f); }
     }
     if (this.basket) { const s = this.basket.scale.x, want = this.basketScale; this.basket.scale.setScalar(s + (want - s) * Math.min(1, dt * 6)); }
-    // the one thumb button while the quest holds the lesson: back to town
-    this.leaveBtn.hidden = !(this.club.held && !this.talking && !this.ui.cardOpen && !this.drill);
+    // the one thumb button while the quest holds the lesson: back to town (never in the basket step)
+    this.leaveBtn.hidden = !(this.club.held && !this.talking && !this.ui.cardOpen && !this.drill && !this.basketOn);
+    this.steerHint(dt);
+  }
+
+  /** What to touch now: the "!" over Theo (tap), or the swipe pad under her with the hand flicking toward the basket. */
+  private steerHint(dt: number) {
+    const key = this.offeredBy && !this.talking ? 'bang' : this.drill && !this.talking && !this.ui.cardOpen ? 'drill' : '';
+    if (key !== this.hintKey) {
+      this.hintKey = key;
+      if (key === 'bang') this.hint.set({ gesture: 'tap', at: () => { const b = this.ui.bangBox(); return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2, r: 42 } : null; } });
+      else if (key === 'drill') {
+        this.hint.set({
+          gesture: 'swipe', idle: 3,
+          at: () => { const z = this.stage.thumbZone(); return { x: z.x + z.w / 2, y: z.y + z.h * 0.6, r: 44 }; },
+        });
+      } else this.hint.set(null);
+    }
+    if (key === 'drill' && this.hint.current) {
+      const z = this.stage.thumbZone(), b = this.kit.screen(BASKET.clone().setY(0.5));
+      this.hint.current.dx = (b.x - (z.x + z.w / 2)) * 0.35;
+      this.hint.current.dy = -165;
+    }
+    this.hint.update(dt);
   }
 
   protected head(who: Who): { x: number; y: number } | null {
@@ -209,6 +241,7 @@ export class TennisQuests extends AwayQuests {
       pile: this.pile.length,
       basket: !!this.basket,
       log: this.log.slice(-12),
+      hint: this.hint.describe(),
     };
   }
 
@@ -220,6 +253,7 @@ export class TennisQuests extends AwayQuests {
     if (c.questTick) c.questTick = null;
     c.questSwipe = null;
     this.leaveBtn.remove();
+    this.hint.dispose();
   }
 }
 
