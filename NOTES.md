@@ -495,3 +495,29 @@ seems to be taking a tremendous amount of time, tremendous amount of credits, wi
 of it." Promise made: no new work until he has played this build. After that, ONE fix helper at a time, working
 only on what he reports from playing. The ten new quests (design in `docs/QUESTS.md`), the 28 new moves (partial
 files in `blender/people/anim/`, `blender/baxter/`, unreviewed) and the prop touch-ups stay stopped until he asks.
+
+## State on Dec 16, 2026 (night): Arianna's new run (`ae83010`)
+
+He played the first-three-minutes build and said: "I hate Arianna's run. You improved the walk a ton. Love the
+walk. Can you give the same improvements to the run?" The walk and the kicks are liked: do not change them.
+
+- Cause: the run had never been redone with the walk. It was the old gait table played fast (0.40 s cycle,
+  0.476 m steps, hips low, knees bent all the time, forearms held out in front).
+- The new run (`blender/people/lib/clips.py`, "the run"; `docs/CLIPS_HANDOFF.md` section 6) is built per body
+  the way the walk is. Same ground speed (Arianna 2.379 m/s), slower cadence: 0.533 s cycle, 0.634 m step, each
+  foot on the floor a quarter of the cycle, both feet in the air between steps, knee drive, push-off, 13 degree
+  lean with a level head. Planted foot drifts 0.6 mm. 20 bodies have it; **Lilah keeps the old run**
+  (`RUN_KEEPS_OLD`): her shoes are nearly as long as her leg and she needs a toddler shuffle of her own.
+- Arms: the first version came back with the arms held about 65 degrees out ("aeroplane arms") because the
+  guard pushes any arm near a child's side outward. Sent back once. Now the person's own `run` is in
+  `CLEAN_OWN_CLIPS` (`clip-pack.ts`): it is played as drawn, not through the guard, and the live guard lets go
+  once the fade into it is over. Clean is measured on the real skin: `noclip --only run --all`, all 20 bodies at
+  or under the 5 mm line (Arianna 2.9, in her gi 4.3: thin margins, re-check after any change to her mesh,
+  sleeves or the arm numbers; per-body extra spread in `RUN_ARMS`).
+- `player.ts`: `STRIDE_WALK = 0.366`, `STRIDE_RUN = 0.634` (footstep sounds now match the clips).
+- Weak, not fixed: walk and run cross-fades are not phase-matched (the mixer starts the new clip at time 0), so
+  the legs pass through a feet-together pose for about 0.1 s; the gi kids' elbows are wider than Arianna's;
+  `anatomy.mjs` was not run on the new run.
+- Lesson: on Arianna's body the guard's shells are wider than the room a tucked arm has. Any close-to-body arm
+  motion has to be exempted and checked on the real skin with noclip.
+- Cost: one Fable helper, two rounds, about 355k tokens and 80 minutes in all.

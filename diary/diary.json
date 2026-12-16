@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-16T15:30:02Z",
+ "updated": "2026-12-16T22:51:31Z",
  "streams": [
   {
    "id": "plan",
@@ -2570,6 +2570,24 @@
      "w": 1800,
      "h": 1399,
      "caption": "The cheer before and after the guard: hands off the head"
+    }
+   ]
+  },
+  {
+   "n": 81,
+   "at": "2026-12-16T22:51:31Z",
+   "stream": "heroes",
+   "kind": "render",
+   "title": "Arianna's new run",
+   "text": [
+    "The run had never been redone with the walk: tiny fast steps, sitting low, forearms held out in front. The new one keeps her speed and takes longer, slower steps, with both feet off the ground between them, a knee lift and a push-off. The first try came back with her arms spread like an aeroplane (the safety check that keeps arms out of the body was pushing them out), so it went back once: now the arms swing bent beside her, and every frame is measured against her real skin instead. The walk and the kicks are untouched. Twenty bodies got the new run; little Lilah keeps her old one until she has a toddler shuffle of her own."
+   ],
+   "images": [
+    {
+     "src": "img/081-arianna-s-new-run-1.jpg",
+     "w": 1800,
+     "h": 1065,
+     "caption": "Before and after: from the side, from the game camera running away, and from the front"
     }
    ]
   }
