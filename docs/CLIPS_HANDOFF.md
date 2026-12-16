@@ -202,3 +202,67 @@ clip (Arianna `read_sit` 29 mm, arianna_gi `tennis_backhand` 19 mm, Mom `stir` 1
 head or face. spin.mjs still finds 4 whips of 41 to 54 degrees on Arianna's two bodies
 (`tennis_serve`, `wash_hands_done`) that the guard added. Babcia's upper arms are sunk into her round trunk in the bind pose, so every clip
 of hers stays 5 to 14 mm over the line until her model is changed.
+
+## 6. The run (each person's own `run`, `blender/people/lib/clips.py`, "the run")
+
+The old run was the old gait table (`RUN`, `_gait`) played fast: a 0.40 s cycle, hips low, both
+knees near a right angle all the time, no leg ever behind her, forearms held out in front. The new
+one is built per body the way the walk is. `RUN` and `_gait` stay in the file: the recess jog
+(`tag_run`, `zz_run` in `anim/moves.py`) and Lilah still use them.
+
+- **Speed unchanged, cadence slower.** The ground speed is the old one for every body (Arianna
+  2.379 m/s; `gait_speed(g, RUN)` returns it), the cycle is longer and follows the leg: 16 frames
+  (0.533 s) for the children near Arianna's size, 18 for Leo, 20 to 22 (0.667 to 0.733 s) for the
+  grown-ups, 14 for Harper, 12 for Gumdrop. Arianna's step is 0.634 m (was 0.476); `STRIDE_RUN` in
+  `player.ts` is that step and `STRIDE_WALK` the walk's 0.366 m.
+- **A flight phase.** Each foot is on the floor for a quarter of the cycle, in whole frames (4 of
+  her 16), so a key falls on the landing and on the toe-off; both feet are in the air between steps.
+  It lands 7 cm in front of the hip joint, toes up 6 degrees, knee bent 26; the knee gives to 40 and
+  the leg pushes off with the knee at 30 and the heel up 26 degrees; behind her the heel comes up
+  (knee to 115), the knee drives forward, the shin reaches and is drawn back to land.
+- **Measured on Arianna** (the scratch tool samples four times between baked frames): planted
+  point drift 0.6 mm forward and 2.0 mm up or down (the walk: 0.4 and 2.3); knee 26 to 115 degrees,
+  never straight; elbow 72 to 92; shin to foot 61 to 115 degrees (the walk goes to 48); the sole dips
+  2.0 mm under the floor between two frames just after toe-off; hips rise and fall 2.7 cm, lowest
+  just after the landing. Every other baked body: drift 0.4 to 1.8 mm, shin to foot at least 61,
+  sole at most 3.7 mm under (the tallest).
+- **Arms close to the sides, and the guard does not touch this clip.** The guard (section 5) will
+  not leave an arm beside a child's chest: its shapes stand a margin off the skin, her sleeve is as
+  thick as her chest is deep, and a guarded run came out with both forearms held in front (the old
+  run) or, drawn wide enough for the guard to leave alone, with the arms spread like wings (the
+  first version of this run, 65 degrees out). So `run` is in `CLEAN_OWN_CLIPS` (`clip-pack.ts`):
+  `Actor.own` does not send it through the guard, and once the fade into it is over the live pass
+  only eases off whatever push it still holds (`live(..., letGo)`). Nothing else about the guard
+  changed. The clip is therefore drawn clear of the REAL skin and the check is
+  `node tools/tests/noclip.mjs --only run --all`: at or under its 5 mm line on all 20 baked bodies
+  (Arianna 2.9 mm, arianna_gi 4.3, the worst of the rest 3.8).
+- **The carriage.** Upper arm swinging 38 degrees back to 24 forward, elbow bent 72 to 92 degrees
+  (Arianna), hand from beside the hip to chest height on its own side, forearm a moment behind the
+  upper arm. The upper arm is held out as far as the rest pose has it (33 degrees on Arianna, 8 more
+  as the elbow passes the ribs) and the forearm is turned 25 degrees outward at the back of the
+  swing, because her hips are wider than her elbows. A gi's sleeves need more (50 back, 46 front).
+  Each other body gets the same rule plus its own `RUN_ARMS` degrees (0 to 16), the smallest step
+  at which the check above is clean; **a new body, new clothes or any change to the arm numbers
+  means running the check again and adding to that table** (Arianna's margin is 2 mm, her gi's
+  0.7 mm).
+- **Cross-fades and the guard.** A fade is still guarded live. Fading into the run the live pass
+  pushes the blended arms out and lets go when the fade ends; fading out of it the pass starts on
+  arms that are inside its shapes and pushes them out at its 15 mm a frame. Measured through Actor
+  on Arianna, the largest change of a wrist's speed from one frame to the next: 55 mm in walk to
+  run (at the frame the fade ends), 40 mm in run to walk, against 22 mm inside the walk itself, 11
+  inside the run and 28 in idle to walk. No arm is seen to snap in the strips; it is the roughest
+  moment the arms have.
+- **Lilah keeps the old run** (`RUN_KEEPS_OLD`). Her shoes are nearly as long as her whole leg:
+  lifting them clear folds her ankle to 50 degrees for a frame and the toe still dips 7 mm between
+  frames. She needs a toddler's low shuffle of her own, not this one scaled down.
+- **Cross-fades are not phase-matched.** `MixerAnimator.play` restarts the new clip at time 0 (the
+  right foot landing) whatever the other clip's feet are doing, as it always has. In the middle of
+  a walk to run or run to walk fade the legs pass through an averaged, feet-together pose for about
+  0.1 s and no foot is planted. No pop and no crossed legs in the four phase offsets tried. Starting
+  the new clip at the phase where its feet match would fix it; that is `actor.ts` / `animator.ts`.
+- **Checks on this bake**: `noclip --only run --all`, nothing over the line on 20 bodies (above);
+  `spin` on `run`, 0 hits on its five bodies; `rebake.py --verify` on `walk`, `idle`, `cheer`,
+  `wave`, `sit`, `look_around`, `pickup`, `drive` for Arianna, arianna_gi, Dad and Lilah: no
+  difference from the committed GLBs (float noise, under 0.000001). `sleep` already differed from
+  the committed GLBs before this work (Arianna 0.038 m, 0.35 in a rotation) and was left alone.
+  Lilah's old run measures 20 mm in `noclip`; her guard is off (section 5), so that is how it was.

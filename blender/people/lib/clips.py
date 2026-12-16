@@ -556,14 +556,309 @@ def walk_secs(g):
     return walk_cfg(g)["T"]
 
 
+# ---- the run
+# A real run, made for each body from its own legs and shoes the way the walk is (the RUN table and
+# _gait above are no longer the run: they stay for the recess jog, anim/moves.py tag_run):
+#   * the ground speed is the one the old run had on that body (2.38 m/s on the 8-year-old, the speed
+#     the game moves her at), but the cycle is a third longer and follows the leg: 16 frames (0.533 s)
+#     for her, 20 to 22 for a grown-up, 12 to 14 for the smallest. The step is longer instead (0.63 m
+#     for her);
+#   * each foot is on the floor for a quarter of the cycle (whole frames: 4 of her 16) and both are
+#     in the air between steps. It lands a little in front of the hips, almost flat (a light heel),
+#     already travelling back with the floor, and does not slide: the heel point, the sole and then
+#     the toe tip stay put, as in the walk;
+#   * the hips ride one smooth curve a step (`_run_drop`): lowest just after the landing, rising
+#     through the push, highest in the air. On the floor the leg is whatever joins those hips to the
+#     planted foot; the heel peels up only as far as it must for the knee to stay bent (`k_push` to
+#     `k_off`), so the ankle never folds further than an ankle goes and no knee is ever straight;
+#   * in the air the leg is written as a runner's joint angles (`swing`), not as a foot path: the
+#     heel comes up behind, the leg folds, the knee drives forward and up, the shin reaches and is
+#     drawn back to land. It leaves and meets the floor at the speed the stance has there;
+#   * the arms are bent near a right angle and swing from the shoulder, opposite the legs, the
+#     forearm a moment behind the upper arm, close to the sides: as close as each body's real skin
+#     lets them be (RUN_ARMS below);
+#   * the trunk leans forward, the shoulders turn against the hips, the head stays level and ahead.
+RUN_FRAMES = 16            # the reference child's cycle
+
+
+def _leg2(l1, l2, dx, dz):
+    """Thigh angle (degrees forward of straight down) and knee bend (degrees) of a leg whose ankle is
+    dx in front of and dz above its hip joint (in the leg's own plane)."""
+    d = min(math.hypot(dx, dz), (l1 + l2) * 0.9995)
+    k = math.pi - math.acos(max(-1.0, min(1.0, (l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2))))
+    th = math.atan2(dx, -dz) + math.acos(max(-1.0, min(1.0, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))))
+    return math.degrees(th), math.degrees(k)
+
+
+def _spline(keys, u, m0=None, m1=None):
+    """A smooth curve through [(u, value)]; m0 and m1: its slope at the first and the last key."""
+    n = len(keys)
+    i = 0
+    while i < n - 2 and u > keys[i + 1][0]:
+        i += 1
+
+    def slope(j):
+        if j == 0 and m0 is not None:
+            return m0
+        if j == n - 1 and m1 is not None:
+            return m1
+        a, b = keys[max(0, j - 1)], keys[min(n - 1, j + 1)]
+        return (b[1] - a[1]) / (b[0] - a[0])
+    (u0, a), (u1, b) = keys[i], keys[i + 1]
+    h = u1 - u0
+    x = (u - u0) / h
+    return ((2 * x ** 3 - 3 * x * x + 1) * a + (x ** 3 - 2 * x * x + x) * h * slope(i)
+            + (-2 * x ** 3 + 3 * x * x) * b + (x ** 3 - x * x) * h * slope(i + 1))
+
+
+def _run_trunk(c, p):
+    """The pelvis at a phase of the cycle (0 = the right foot lands): its turn, lean and tip, its
+    shift sideways (in L), and the swing of the arms (+1: the left arm in front, the right knee up)."""
+    w = 2 * math.pi * p
+    sw = math.cos(w - 2 * math.pi * c["arm_at"])
+    over = math.cos(w - math.pi * c["st"])          # +1: the weight is over the right foot, -1: over the left
+    return (-c["yaw"] * sw, c["lean"] * 0.35, -c["list"] * over), (c["sway"] * over, 0, 0), sw, over
+
+
+def _run_hip(g, c, p, s):
+    """The hip joint of one leg with the hips not yet lowered: (right, forward, up) in metres."""
+    hips, off, _sw, _over = _run_trunk(c, p)
+    v = g.J["hips"] + V(off) * g.L + E(hips) @ (g.J["thigh." + s] - g.J["hips"])
+    return -v.x, -v.y, v.z
+
+
+def _run_plant(g, c, w, a):
+    """The ankle of a planted foot, a share w of the way through its time on the floor, with its
+    toes a degrees down: metres in front of the hip joint's rest place and above its own."""
+    x = c["land"] - c["travel"] * w
+    r = math.radians(abs(a))
+    if a > 0:
+        return x + c["toe"] * (1 - math.cos(r)) + g.ank * math.sin(r), c["toe"] * math.sin(r) - g.ank * (1 - math.cos(r))
+    return x - c["heel"] * (1 - math.cos(r)) - g.ank * math.sin(r), c["heel"] * math.sin(r) - g.ank * (1 - math.cos(r))
+
+
+def _run_side(g, c, s):
+    """Where one leg's ankle is kept sideways (m, to the right), and the rest place of its ankle and
+    hip joint forward of the origin."""
+    J = g.J
+    return -J["foot." + s].x + (-c["narrow"] if s == "R" else c["narrow"]) * g.L, -J["foot." + s].y, -J["thigh." + s].y
+
+
+def _run_reach(g, K):
+    """Hip joint to ankle with the knee bent K degrees."""
+    return math.sqrt(g.thigh ** 2 + g.shin ** 2 + 2 * g.thigh * g.shin * math.cos(math.radians(K)))
+
+
+def _run_drop(c, p):
+    """How low the hips ride (in L): lowest just after each landing, rising through the push, highest
+    in the air, one smooth curve a step."""
+    st, q = c["st"], p % 0.5
+    low, top = c["low_at"] * st, st + c["top_at"] * (0.5 - st)
+    d0 = c["d_land"]
+    keys = ((top - 0.5, d0 - c["rise"] - c["apex"]), (0.0, d0), (low, d0 + c["dip"]), (st, d0 - c["rise"]),
+            (top, d0 - c["rise"] - c["apex"]), (0.5, d0), (0.5 + low, d0 + c["dip"]))
+    return _spline(keys, q)
+
+
+def _run_stance(g, c, w):
+    """The right leg on the floor, a share w of the way through: (toe angle, thigh angle, knee bend)."""
+    p = c["st"] * w
+    hr, hf, hu = _run_hip(g, c, p, "R")
+    hu -= _run_drop(c, p) * g.L
+    ar, _f0, h0 = _run_side(g, c, "R")
+    side = ar - hr
+
+    def at(a):
+        x, z = _run_plant(g, c, w, a)
+        return x + h0 - hf, g.ank + z - hu
+    # toes a little up as it lands, then flat
+    a = -c["strike"] * (1 - w / c["flat"]) ** 1.6 if w < c["flat"] else 0.0
+    dx, dz = at(a)
+    # the knee stays bent at least this much: as the foot is carried back the heel comes up just far
+    # enough for the leg to reach (a flat foot trailing behind would pull the knee straight and
+    # fold the ankle further than an ankle goes)
+    K = lerp(c["k_push"], c["k_off"], ease((w - c["k_at"]) / (1 - c["k_at"])))
+    reach = _run_reach(g, K)
+    if w >= c["flat"] and dx < 0 and dx * dx + dz * dz + side * side > reach * reach:
+        lo, hi = a, 80.0
+        for _ in range(30):
+            a = 0.5 * (lo + hi)
+            dx, dz = at(a)
+            if dx * dx + dz * dz + side * side > reach * reach:
+                lo = a
+            else:
+                hi = a
+        a = hi
+        dx, dz = at(a)
+    th, k = _leg2(g.thigh, g.shin, dx, -math.hypot(dz, side))
+    return a, th, k
+
+
+def run_cfg(g):
+    """One body's run: cycle, speed, step and manner (see the notes above). Worked out once."""
+    c = getattr(g, "_run", None)
+    if c:
+        return c
+    hip = g.J["thigh.L"].z
+    kid = 1.0 - ease((hip - 0.42) / 0.16)         # 1: a child, 0: a grown-up
+    old = 1.0 if g.name in ELDERS else 0.0
+    n = 2 * int(round(min(max(RUN_FRAMES / FPS * math.sqrt(hip / HIP_REF), 0.4), 0.8) * FPS / 2))
+    T = n / FPS
+    speed = 2 * _stride(g, RUN) * g.L / (RUN["stance"] * RUN["T"])      # the ground speed the old run had
+    st = round(0.26 * n) / n                      # (whole frames on the floor: a key as it lands and as it leaves)
+    toe, heel = WALK_SHOE.get(g.name, (g.toe, g.heel))
+    # the arms' room: the upper arm is held out as far as the rest pose has it (a child's sleeve is
+    # nearly as thick as her chest is deep; a grown-up's arm is thin, a little further out than it
+    # hangs), a gi's wide sleeve further, and each body by its own RUN_ARMS degrees on top
+    wide = min(1.0, kid / 0.9)                    # (her own numbers for every child near her size)
+    gi = 1.0 if g.name.endswith("_gi") else 0.0
+    out = g.a0 + lerp(4.0, 1.5, wide)
+    more = RUN_ARMS.get(g.name, 0.0)
+    c = dict(T=T, frames=n, st=st, speed=speed, step=speed * T / 2, travel=speed * st * T, toe=toe, heel=heel,
+             land=0.22 * g.L, flat=0.14, strike=6.0,
+             k_land=26.0, k_push=40.0, k_off=30.0, k_at=0.3, k_min=12.0,
+             # the hips: how far they sink after the landing, rise by the time she leaves the floor
+             # and float on above that, in L; where in the stance and in the flight
+             dip=0.04, rise=0.03, apex=0.015, low_at=0.3, top_at=0.4,
+             # the swinging leg: (share of the swing, thigh angle, knee bend); the first thigh angle is
+             # added to the one it leaves the floor with
+             back=-4.0, swing=((0.15, None, 62.0), (0.31, -10.0, 98.0), (0.46, 18.0, lerp(108.0, 112.0, kid)),
+                               (0.69, lerp(46.0, 52.0, kid) - 8 * old, 92.0), (0.87, 42.0 - 6 * old, 50.0)),
+             drag=0.3, whip=0.5, point=22.0, clear=0.085 * g.L,
+             yaw=7.0, counter=9.0, list=2.0, sway=0.02, lean=lerp(11.0, 13.0, kid), narrow=0.07, toe_out=3.0,
+             # the arms, a runner's: the upper arm swings from the shoulder (degrees back and forward of
+             # straight down, `arm_at`: when in the cycle the left one is furthest forward), the elbow
+             # stays bent near a right angle (the forearm's pitch: 0 = down, 90 = straight ahead), so
+             # the hand goes from beside the hip to chest height, on its own side
+             arm_at=0.86, arm_back=-38.0, arm_fwd=24.0, fore_back=50.0 + 10 * gi, fore_fwd=112.0 - 7 * gi,
+             # how far the upper arm is held out sideways at the back and at the front of its swing and
+             # how much further as the elbow passes the ribs; how far the forearm is turned (- = outward:
+             # the hips are wider than the elbows, the hand passes beside them, not through them)
+             out_back=out + 17 * gi + more, out_fwd=out + 13 * gi + 0.6 * more, out_mid=8.0,
+             in_back=lerp(-15.0, -25.0, wide) - 0.6 * more, in_fwd=-8.0 * gi)
+    # how low the hips are as a foot lands: its knee bent k_land, the foot `land` in front of the hip
+    hr, hf, hu = _run_hip(g, c, 0.0, "R")
+    ar, _f0, h0 = _run_side(g, c, "R")
+    x, z = _run_plant(g, c, 0.0, -c["strike"])
+    c["d_land"] = (hu - (g.ank + z + math.sqrt(_run_reach(g, c["k_land"]) ** 2 - (x + h0 - hf) ** 2 - (ar - hr) ** 2))) / g.L
+    # the leg on the floor, sampled: toe angle and the leg's two angles
+    M = 48
+    tab = [_run_stance(g, c, i / M) for i in range(M + 1)]
+    c["tab"] = tab
+    c["M"] = M
+    ks = M / st * (1 - st)                       # (per unit of the swing)
+    c["th"] = (tab[M][1], (tab[M][1] - tab[M - 1][1]) * ks * c["drag"], tab[0][1], (tab[1][1] - tab[0][1]) * ks * c["whip"])
+    c["kn"] = (tab[M][2], (tab[M][2] - tab[M - 1][2]) * ks * c["drag"], tab[0][2], (tab[1][2] - tab[0][2]) * ks * c["whip"])
+    # the ankle against the shin (+ = toes pointed) as the foot leaves and as it lands
+    c["pl"] = (tab[M][0] + tab[M][1] - tab[M][2], tab[0][0] + tab[0][1] - tab[0][2])
+    g._run = c
+    return c
+
+
+def _run_tab(c, w, i):
+    x = min(max(w, 0.0), 1.0) * c["M"]
+    j = min(int(x), c["M"] - 1)
+    return lerp(c["tab"][j][i], c["tab"][j + 1][i], x - j)
+
+
+def _run_leg(g, c, p, s, drop):
+    """One leg at its own phase (0 = it lands): the ankle's offset from its rest place (in L, as
+    `solve` wants it) and the foot's toe angle."""
+    l1, l2 = g.thigh, g.shin
+    st = c["st"]
+    ar, f0, h0 = _run_side(g, c, s)
+    # (the trunk's phase is the right leg's: the left leg is half a cycle on)
+    hr, hf, hu = _run_hip(g, c, p if s == "R" else (p + 0.5) % 1.0, s)
+    hu -= drop * g.L
+    if p < st:
+        w = p / st
+        a = _run_tab(c, w, 0)
+        x, z = _run_plant(g, c, w, a)
+        f, up = h0 + x, g.ank + z
+    else:
+        u = (p - st) / (1 - st)
+        th0, dth0, th1, dth1 = c["th"]
+        k0, dk0, k1, dk1 = c["kn"]
+        th = _spline([(0.0, th0)] + [(q[0], th0 + c["back"] if q[1] is None else q[1]) for q in c["swing"]] + [(1.0, th1)], u, dth0, dth1)
+        k = _spline([(0.0, k0)] + [(q[0], q[2]) for q in c["swing"]] + [(1.0, k1)], u, dk0, dk1)
+        k = max(k, c["k_min"])
+        ta, sa = math.radians(th), math.radians(th - k)
+        dx = l1 * math.sin(ta) + l2 * math.sin(sa)
+        dz = -l1 * math.cos(ta) - l2 * math.cos(sa)
+        side = ar - hr
+        f = hf + dx
+        up = hu - math.sqrt(max(dz * dz - side * side, 1e-9))
+        # the foot hangs from the ankle: pointed as the heel comes up behind, level as it reaches, toes a little up to land
+        pl = _spline(((0.0, c["pl"][0]), (0.28, c["point"]), (0.6, 6.0), (0.86, c["pl"][1] + 2.0), (1.0, c["pl"][1])), u)
+        a = pl - (th - k)
+        # (never a shoe in the floor on the way through)
+        r = math.radians(a)
+        low = up - g.ank * math.cos(r) + min(-c["toe"] * math.sin(r), c["heel"] * math.sin(r))
+        up += max(0.0, c["clear"] * min(1.0, u / 0.08, (1 - u) / 0.2) - low)
+    lift = math.sin(math.radians(abs(a))) * (g.toe if a > 0 else g.heel)       # (what `solve` adds for the toe or heel it stands on)
+    return ((ar + g.J["foot." + s].x) / g.L, (f - f0) / g.L, (up - g.ank - lift) / g.L), a
+
+
+def _run_pose(g, c, ph):
+    drop = _run_drop(c, ph)
+    ftR, aR = _run_leg(g, c, ph, "R", drop)
+    ftL, aL = _run_leg(g, c, (ph + 0.5) % 1.0, "L", drop)
+    hips, off, sw, over = _run_trunk(c, ph)
+    w = 2 * math.pi * ph
+    lag = math.cos(w - 2 * math.pi * c["arm_at"] - 0.45)      # the forearms follow the upper arms a moment late
+    lean, lst = c["lean"], c["list"]
+    turn = c["counter"] * sw                      # the chest against the pelvis: left shoulder forward with the right knee
+    # the chest and head settle a moment after each landing
+    nod = 1.0 * math.cos(2 * (w - math.pi * c["st"]) - 0.9)
+
+    def arm(sw, lag):
+        k = 0.5 + 0.5 * sw                        # 1: this arm at the front of its swing
+        fwd = lerp(c["arm_back"], c["arm_fwd"], k)
+        psi = math.radians(lerp(c["fore_back"], c["fore_fwd"], 0.5 + 0.5 * lag))
+        inn = math.radians(lerp(c["in_back"], c["in_fwd"], k))
+        # the forearm's way: (out, forward, up)
+        d = (-math.sin(inn), math.sin(psi) * math.cos(inn), -math.cos(psi) * math.cos(inn))
+        return (lerp(c["out_back"], c["out_fwd"], k) + c["out_mid"] * math.sin(math.pi * k) ** 2, fwd,
+                math.degrees(math.atan2(d[0], -d[2])), math.degrees(math.asin(max(-1.0, min(1.0, d[1])))))
+    return P(drop=drop, hip=off, hips=hips,
+             spine=(0.5 * (turn + c["yaw"] * sw), lean * 0.4, 0.7 * lst * over),
+             chest=(0.5 * (turn + c["yaw"] * sw), lean * 0.25 + nod, 0.6 * lst * over),
+             neck=(-0.5 * turn, -lean * 0.4, -0.15 * lst * over),
+             head=(-0.5 * turn, -lean * 0.6 - nod, -0.15 * lst * over),
+             ftR=ftR, ftL=ftL, frR=(c["toe_out"], aR), frL=(-c["toe_out"], aL),
+             armR=arm(-sw, -lag), armL=arm(sw, lag), handR=(10, 0), handL=(10, 0))
+
+
+# Bodies the new run does not fit yet, left on the run they had. The toddler's shoes are nearly as long
+# as her whole leg: lifting them clear of the floor folds her ankle past its limit for a frame and the
+# toe still dips 7 mm between frames.
+RUN_KEEPS_OLD = {"lilah"}
+# The run is played as it is drawn: the game's guard does not touch it (src/game/clip-pack.ts,
+# CLEAN_OWN_CLIPS), so no arm may be in the body here. Degrees the arms of one body are held further out
+# than the rule in run_cfg gives: the smallest of 4, 8, 12, 16 at which `node tools/tests/noclip.mjs
+# --only run --all` (the real skin) finds nothing over its 5 mm line on that body. A new body, new
+# clothes or a change to the arms below: run that check again and add to this table.
+RUN_ARMS = {"coach_dojo": 4.0, "djadju": 4.0, "mom": 4.0, "maya_gi": 8.0, "sam_gi": 8.0, "zoe_gi": 8.0,
+            "babcia": 12.0, "classmate_jo": 12.0, "classmate_maya": 12.0, "leo_gi": 12.0, "chris": 16.0}
+
+
 def run(g, t):
-    return _gait(g, t, RUN, lean=13, pump=1.0, bounce=0.03, base_drop=0.02, flight=True)
+    if g.name in RUN_KEEPS_OLD:
+        return _gait(g, t, RUN, lean=13, pump=1.0, bounce=0.03, base_drop=0.02, flight=True)
+    c = run_cfg(g)
+    return _run_pose(g, c, (t / c["T"]) % 1.0)
+
+
+def run_secs(g):
+    return RUN["T"] if g.name in RUN_KEEPS_OLD else run_cfg(g)["T"]
 
 
 def gait_speed(g, C):
     """Ground speed (m/s) at which the planted foot does not slide."""
     if C is WALK:
         return walk_cfg(g)["speed"]
+    if C is RUN:
+        return run_cfg(g)["speed"]
     return 2 * _stride(g, C) * g.L / (C["stance"] * C["T"])
 
 
@@ -753,7 +1048,7 @@ def caught(g, t):
 CLIPS = {
     "idle": (3.0, idle, True),
     "walk": (walk_secs, walk, True),
-    "run": (RUN["T"], run, True),
+    "run": (run_secs, run, True),
     "cheer": (1.6, cheer, False),
     "wave": (1.2, wave, True),
     "sit": (3.0, sit, True),

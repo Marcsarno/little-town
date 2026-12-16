@@ -6,7 +6,7 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { cloneModel, loadModel, type ClipInfo, type Sidecar } from '../core/models';
 import { angleDelta, damp } from '../core/tween';
 import { clipLoops, MixerAnimator, ProcAnimator, type Animator } from './animator';
-import { GUARD_BONES, guardFor, guardOwnClip, type Guard } from './clip-pack';
+import { CLEAN_OWN_CLIPS, GUARD_BONES, guardFor, guardOwnClip, type Guard } from './clip-pack';
 import type { PlaceholderRig } from './placeholder';
 import type { P2, World } from './collision';
 
@@ -239,6 +239,7 @@ export class Actor {
   private own(name: string) {
     if (this.guarded.has(name)) return;
     this.guarded.add(name);
+    if (CLEAN_OWN_CLIPS.has(name)) return;   // (drawn clear of the real skin and checked: played as drawn)
     const src = this.anim.sourceClip?.(name);
     if (!src || !this.anim.addClip || !this.theGuard()) return;
     const safe = guardOwnClip(this.model, this.sidecar.height ?? 1.2, this.name, src, name, !this.flatHead.has(name), clipLoops(name, this.clip(name)));
@@ -250,7 +251,8 @@ export class Actor {
     const g = this.theGuard();
     if (!g) return;
     this.guardBones ??= GUARD_BONES.map((b) => this.model.getObjectByName(b) ?? null);
-    this.liveOn = g.live(this.guardBones, LIVE_W, LIVE_P, this.livePush);
+    // (once the fade into a clip the guard leaves as drawn is over, the live push eases off and stops)
+    this.liveOn = g.live(this.guardBones, LIVE_W, LIVE_P, this.livePush, this.fading <= 0 && CLEAN_OWN_CLIPS.has(this.anim.current));
   }
 
   /** Play a clip (falls back to idle if this model does not have it). */

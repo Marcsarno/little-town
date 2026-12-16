@@ -9,8 +9,8 @@ import type { World } from './collision';
 
 const DEAD = 0.12;
 const ACCEL = 10;          // 1/s: how fast speed follows the stick
-const STRIDE_WALK = 0.42;  // m between footsteps
-const STRIDE_RUN = 0.62;
+const STRIDE_WALK = 0.366; // m between footsteps: her walk's step and her run's (docs/CLIPS_HANDOFF.md)
+const STRIDE_RUN = 0.634;
 const MIN_WALK = 1.0;      // m/s
 const MIN_RUN = 2.4;
 

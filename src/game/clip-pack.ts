@@ -1674,9 +1674,10 @@ export class Guard {
   /**
    * The same on a live skeleton, for the frames a baked clip cannot answer for (a cross-fade between two clips):
    * `bones` in BONES order, as the mixer has just left them (the chin tip already on the head). Arms that are in
-   * the body are moved out, this frame only. Returns true if it moved one.
+   * the body are moved out, this frame only. Returns true if it moved one. `letGo`: the clip now playing alone is
+   * one the guard leaves as drawn (CLEAN_OWN_CLIPS).
    */
-  live(bones: (THREE.Object3D | null)[], W: THREE.Quaternion[], P: THREE.Vector3[], state: Float32Array): boolean {
+  live(bones: (THREE.Object3D | null)[], W: THREE.Quaternion[], P: THREE.Vector3[], state: Float32Array, letGo = false): boolean {
     for (let i = 0; i < NB; i++) {
       const b = bones[i], p = PARENT[i];
       if (!b) { W[i].copy(p < 0 ? _q.identity() : W[p]); P[i].copy(p < 0 ? this.rig.off[i] : _v.copy(this.rig.off[i]).applyQuaternion(W[p]).add(P[p])); continue; }
@@ -1693,7 +1694,8 @@ export class Guard {
       if (!bones[ua] || !bones[fa] || !bones[hd]) continue;
       E.copy(P[fa]); Tw.copy(P[hd]);
       this.sw = 0;
-      const moved = this.free(s, W, P, E, Tw, SKIN, null);
+      // (letGo: nothing is asked for any more, the push of the frames before only eases back to nothing)
+      const moved = letGo ? 0 : this.free(s, W, P, E, Tw, SKIN, null);
       // the push this frame wants (in the chest's frame), reached from the last frame's by no more than LIVE_STEP:
       // a solve with no memory can change its mind from one frame to the next, and an arm must not jump for it
       if (moved > 2e-4) { E.sub(P[fa]).applyQuaternion(L_Q); Tw.sub(P[hd]).applyQuaternion(L_Q); } else { E.set(0, 0, 0); Tw.set(0, 0, 0); }
@@ -1760,6 +1762,15 @@ export function guardFor(model: THREE.Object3D, height: number, key: string): Gu
   }
   return g;
 }
+
+/**
+ * Own clips that are AUTHORED CLEAN: the guard leaves them exactly as they are drawn. The guard's shapes
+ * stand a margin off the skin, and beside a child's chest that margin is wider than the room a runner's arm
+ * has: guarded, her run came out with both forearms held in front, or with the arms spread like wings.
+ * A clip may be in this set only while `node tools/tests/noclip.mjs --only <clip>` (the real skin, not the
+ * guard's shapes) is at or under its line for every body that has the clip (docs/CLIPS_HANDOFF.md, 6).
+ */
+export const CLEAN_OWN_CLIPS: ReadonlySet<string> = new Set(['run']);
 
 const ownClips = new Map<string, THREE.AnimationClip>();
 /**
