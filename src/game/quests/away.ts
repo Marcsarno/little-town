@@ -187,6 +187,9 @@ export abstract class AwayQuests extends QuietScene {
     }
     const who = this.talking?.who ?? this.quip?.who ?? null;
     if (who && !ui.say.hidden) ui.placeSay(this.head(who));
+    // one pointer only: while the place shows its own pointing hand (the shoe store's "Bye!" after the last line),
+    // the bubble's little tap-to-go-on hand is hidden
+    ui.say.classList.toggle('nogo', !ui.say.hidden && this.ownHint());
     if (hide && !ui.say.hidden && !this.talking) ui.hideSay();
     // the catcher covers the play rect while a line waits for a tap
     const c = this.catcher;
@@ -195,6 +198,12 @@ export abstract class AwayQuests extends QuietScene {
       const p = this.stage.playRect();
       Object.assign(c.style, { left: `${p.x}px`, top: `${p.y}px`, width: `${p.w}px`, height: `${p.h}px` });
     }
+  }
+
+  /** The place shows its own pointing hand now (a place hint, src/places/tennis/place-hint.ts)? */
+  protected ownHint() {
+    const hand = this.stage.container.querySelector('.pl-hint-hand') as HTMLElement | null;
+    return !!hand && !hand.hidden;
   }
 
   /** Everything quest-ish hidden now (the scene is busy with its own thing)? */

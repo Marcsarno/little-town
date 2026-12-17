@@ -27,12 +27,19 @@ type Seq = Generator<void, void, void>;
 
 /** What each person's own clips are, besides the ten contract ones in their model. */
 const PACK: Record<FamilyId, string[]> = {
-  mom: ['stir', 'hug'],
-  dad: ['read_sit', 'hand_up', 'high_five'],
+  mom: ['stir', 'hug', 'hug_low'],
+  dad: ['read_sit', 'hand_up', 'high_five', 'high_five_low'],
   lilah: ['clap', 'jump', 'hand_up'],
-  djadju: ['talk', 'nod', 'hug'],
-  babcia: ['talk', 'nod', 'hug'],
+  djadju: ['talk', 'nod', 'hug', 'hug_low'],
+  babcia: ['talk', 'nod', 'hug', 'hug_low'],
 };
+/**
+ * The grown-ups' own versions for a child (docs/CLIPS_HANDOFF.md 7): `hug_low` with her `hug` (they start together,
+ * the squeeze at 1.05 s) and `high_five_low` with her `high_five` (the slap at 0.58 s at her hand's height, no bow).
+ * The distance between their feet (m) for each.
+ */
+const HUG_LOW_GAP: Partial<Record<FamilyId, number>> = { dad: 0.5, mom: 0.55, djadju: 0.55, babcia: 0.55 };
+const HIGH_FIVE_LOW_GAP: Partial<Record<FamilyId, number>> = { dad: 0.68, mom: 0.68, djadju: 0.68, babcia: 0.6 };
 /** The clips Arianna needs for the things to do together. */
 const HER_PACK = ['hug', 'high_five', 'clap'];
 
@@ -972,10 +979,11 @@ export class Family {
   private *hug(m: Member): Seq {
     const a = m.actor!, her = this.d.player.actor;
     for (const p of m.props) p.visible = false;
-    yield* this.meet(m, a.object.position, this.gap(m, 'hug', 0.34));
+    const low = a.has('hug_low') && HUG_LOW_GAP[m.id] !== undefined;
+    yield* this.meet(m, a.object.position, low ? HUG_LOW_GAP[m.id]! + this.gapTweak : this.gap(m, 'hug', 0.34));
     const squeeze = packEvent('hug', 'squeeze') ?? 1.05;
     void her.playOnce('hug');
-    void a.playOnce('hug');
+    void a.playOnce(low ? 'hug_low' : 'hug');
     let t = 0;
     let burst = false;
     while (her.busy || a.busy) {
@@ -1014,7 +1022,10 @@ export class Family {
       a.stop();
     })();
     const at = new THREE.Vector3(out.x, 0, out.z);
-    const meet = this.meet(m, at, this.hf ? this.hf.gap + DAD_BACK + this.gapTweak : this.gap(m, 'high_five', 0.6), this.hf?.shift ?? 0, true);
+    // his own high five for a child (no bow, the slap at her hand's height); else the bend fitted by solveHighFive
+    const low = a.has('high_five_low');
+    const meet = low ? this.meet(m, at, (HIGH_FIVE_LOW_GAP[m.id] ?? 0.68) + this.gapTweak, 0, true)
+      : this.meet(m, at, this.hf ? this.hf.gap + DAD_BACK + this.gapTweak : this.gap(m, 'high_five', 0.6), this.hf?.shift ?? 0, true);
     for (let wd = false, md = false; ;) {
       if (!wd) wd = !!walk.next().done;
       if (!md) md = !!meet.next().done;
@@ -1029,14 +1040,14 @@ export class Family {
     }
     const slap = packEvent('high_five', 'slap') ?? 0.58;
     void her.playOnce('high_five');
-    void a.playOnce('high_five');
+    void a.playOnce(low ? 'high_five_low' : 'high_five');
     let t = 0;
     let hit = false;
     const ss = (e0: number, e1: number, x: number) => { const k = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
     while (her.busy || a.busy) {
       t += this.dt;
       // he bends down to her (in at the start, held through the slap, out again)
-      m.lean = (this.hf?.theta ?? 0) * DAD_BEND * ss(0.05, 0.4, t) * (1 - ss(0.85, 1.15, t));
+      m.lean = low ? 0 : (this.hf?.theta ?? 0) * DAD_BEND * ss(0.05, 0.4, t) * (1 - ss(0.85, 1.15, t));
       if (!hit && t >= slap) {
         hit = true;
         const c = this.midpoint(m, true);

@@ -1,4 +1,4 @@
-// The ten quests of docs/QUESTS.md section 3. A quest with no steps yet is not built: it is skipped when
+// The quests of docs/QUESTS.md section 3 and "The next ten quests". A quest with no steps yet is not built: it is skipped when
 // the next quest is chosen (so the order goes on with the next built one) and never offered as a replay.
 // Words live in text.ts; this file says what happens.
 import { TEXT } from './text';
@@ -125,6 +125,72 @@ export const QUESTS: QuestDef[] = [
       { id: 'party', kind: 'act', to: { person: 'mom' }, radius: 2.0, custom: 'party', button: T.surprise.party.button, icon: '🎉', strip: T.surprise.party.strip, after: T.surprise.party.after },
     ],
   },
+  // ---------------------------------------------------------------- quests 11 to 20 (docs/QUESTS.md "The next ten")
+  // The home ones (11, 12, 13, 19, 20) are built in home2.ts with the quest camera kit (camkit.ts); 14 to 18 are
+  // the town's and the places' (not built yet: no steps, so they are skipped).
+  {
+    id: 'bathrun', n: 11, title: T.bathrun.title, giver: 'mom', stars: 3, bubbles: 6, keepsake: 'keep_duckie', keepName: T.bathrun.keepsake, keepIcon: '🦆',
+    intro: T.bathrun.intro,
+    steps: [
+      // he hides three times (the bed curtain, the laundry basket, the play tent); a peek each (home2.ts)
+      { id: 'find', kind: 'custom', custom: 'bath_hide', count: 3, icon: '🐶', strip: T.bathrun.find.strip },
+      // stiff as a plank in her arms; Lilah and Dad salute him on the way
+      { id: 'carry', kind: 'custom', custom: 'bath_carry', icon: '🛁', strip: T.bathrun.carry.strip },
+      { id: 'scrub', kind: 'station', station: 'bath', variant: 'bathrun', button: T.bathrun.scrub.button, icon: '🧽', strip: T.bathrun.scrub.strip },
+      // CAM slowmo + orbit: the big wet-dog shake
+      { id: 'shake', kind: 'custom', custom: 'bath_shake', icon: '💦', strip: T.bathrun.shake.strip, after: T.bathrun.shake.after },
+      // a quest-only station on the bathroom floor (stations2.ts): towel rub, out comes a puffball
+      { id: 'dry', kind: 'station', station: 'towel', button: T.bathrun.dry.button, icon: '🧺', strip: T.bathrun.dry.strip, after: T.bathrun.dry.after },
+    ],
+  },
+  {
+    id: 'pancake', n: 12, title: T.pancake.title, giver: 'djadju', stars: 3, bubbles: 6, keepsake: 'keep_pancake', keepName: T.pancake.keepsake, keepIcon: '🥞',
+    cast: ['djadju', 'babcia'],
+    intro: T.pancake.intro,
+    steps: [
+      { id: 'mix', kind: 'station', station: 'batter', button: T.pancake.mix.button, icon: '🥣', strip: T.pancake.mix.strip },
+      { id: 'flip', kind: 'station', station: 'griddle', button: T.pancake.flip.button, icon: '🍳', strip: T.pancake.flip.strip },
+      // CAM crane + slowmo: the third flip sticks to the ceiling
+      { id: 'stuck', kind: 'custom', custom: 'pan_stuck', icon: '😮', strip: T.pancake.stuck.strip, after: T.pancake.stuck.after },
+      { id: 'down', kind: 'custom', custom: 'pan_poke', icon: '🧹', strip: T.pancake.down.strip, after: T.pancake.down.after },
+      { id: 'eat', kind: 'custom', custom: 'pan_eat', icon: '🥞', strip: T.pancake.eat.strip, after: T.pancake.eat.after },
+    ],
+  },
+  {
+    id: 'tooth', n: 13, title: T.tooth.title, giver: 'lilah', stars: 3, bubbles: 6, keepsake: 'keep_tooth', keepName: T.tooth.keepsake, keepIcon: '🦷',
+    intro: T.tooth.intro,
+    steps: [
+      { id: 'find', kind: 'custom', custom: 'tooth_find', count: 3, icon: '🦷', strip: T.tooth.find.strip },
+      { id: 'box', kind: 'custom', custom: 'tooth_box', icon: '📦', strip: T.tooth.box.strip, after: T.tooth.box.after },
+      // night falls; tiptoe to her pillow
+      { id: 'sneak', kind: 'custom', custom: 'tooth_sneak', icon: '🌙', strip: T.tooth.sneak.strip },
+      // CAM dolly along the moonbeam: Gumdrop the tooth fairy; then morning
+      { id: 'fairy', kind: 'custom', custom: 'tooth_fairy', icon: '✨', strip: T.tooth.fairy.strip, after: T.tooth.morning },
+    ],
+  },
+  {
+    // her own tummy gives it: the "!" over her head
+    id: 'snack', n: 19, title: T.snack.title, giver: 'arianna', stars: 2, bubbles: 5, keepsake: 'keep_spoon', keepName: T.snack.keepsake, keepIcon: '🥄',
+    cast: ['djadju', 'babcia'],
+    intro: T.snack.intro,
+    steps: [
+      { id: 'sneak', kind: 'custom', custom: 'snack_sneak', icon: '🌙', strip: T.snack.sneak.strip },
+      { id: 'freezer', kind: 'custom', custom: 'snack_freezer', icon: '🧊', strip: T.snack.freezer.strip },
+      // CAM pullback: everyone on the kitchen floor in the freezer light
+      { id: 'share', kind: 'custom', custom: 'snack_share', icon: '🍦', strip: T.snack.share.strip, after: T.snack.share.after },
+    ],
+  },
+  {
+    id: 'photo', n: 20, title: T.photo.title, giver: 'mom', stars: 4, bubbles: 8, keepsake: 'keep_photo', keepName: T.photo.keepsake, keepIcon: '🖼️',
+    cast: ['djadju', 'babcia'],
+    intro: T.photo.intro,
+    steps: [
+      { id: 'gather', kind: 'custom', custom: 'photo_gather', count: 5, icon: '📸', strip: T.photo.gather.strip },
+      // CAM dolly to the tripod's view
+      { id: 'sofa', kind: 'custom', custom: 'photo_sofa', icon: '🛋️', strip: T.photo.sofa.strip },
+      { id: 'cheese', kind: 'custom', custom: 'photo_cheese', icon: '📸', strip: T.photo.cheese.strip, after: T.photo.cheese.after },
+    ],
+  },
 ];
 
 export const questById = (id: string) => QUESTS.find((q) => q.id === id) ?? null;
@@ -139,4 +205,7 @@ export const REPLAY = { stars: 1, bubbles: 2 };
 export const KEEPSAKE_SLOT: Record<string, number> = {
   keep_shoe: 18, keep_cookie: 19, keep_sock: 20, keep_pierogi: 21, keep_frame: 22, keep_duck: 23,
   keep_ball: 13, keep_soap: 14, keep_hamster: 15, keep_hat: 16,
+  // quests 11 to 20: the second shelf (shelf.ts), slots 24..47, its top row first
+  keep_duckie: 42, keep_pancake: 43, keep_tooth: 44, keep_kite: 45, keep_robot: 46, keep_squish: 47,
+  keep_ribbon: 37, keep_board: 38, keep_spoon: 39, keep_photo: 40,
 };

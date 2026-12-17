@@ -421,6 +421,135 @@ export const TEXT = {
       ] as Line[],
     },
   },
+
+  // ---------------------------------------------------------------- quests 11 to 20 (the home ones: home2.ts)
+  bathrun: {
+    title: "Baxter's Bath Escape",
+    keepsake: 'Bath duckie',
+    intro: [['mom', 'Baxter! Time for a BATH!']] as Line[],
+    /** He hears "bath": ears up, a freeze, gone. */
+    escape: [['arianna', 'He ran away!'], ['mom', 'Find him, Ari!']] as Line[],
+    find: {
+      strip: 'Find Baxter',
+      button: 'Peek!',
+      /** Said when she is near each hiding place (the giveaway), then when she peeks. */
+      near: ['I see a tail!', 'Why is the basket moving?', 'Two eyes in the tent!'],
+      peek: [
+        [['baxter', 'Yip!'], ['arianna', 'Come back!']],
+        [['arianna', "Baxter! Those are Dad's undies!"]],
+        [['arianna', 'GOT you!'], ['baxter', 'Woof...']],
+      ] as Line[][],
+    },
+    carry: {
+      strip: 'Carry him to the tub',
+      quip: 'He is stiff as a plank!',
+      salute: { lilah: 'Bye bye, Baxter!', dad: 'Be brave, buddy!' } as Record<string, string>,
+    },
+    scrub: { strip: 'Scrub scrub!', button: 'Scrub scrub!' },
+    shake: {
+      strip: 'Uh oh...',
+      after: [['mom', 'Eek!'], ['dad', '...I am fine.']] as Line[],
+    },
+    dry: {
+      strip: 'Dry him off',
+      button: 'Dry him off',
+      after: [['arianna', 'He is a PUFFBALL!'], ['mom', 'Squeaky clean!']] as Line[],
+    },
+  },
+  pancake: {
+    title: 'The Giant Pancake',
+    keepsake: 'Tiny pancake',
+    intro: [
+      ['djadju', 'When I was a boy...'],
+      ['djadju', 'I flipped a pancake to the MOON!'],
+      ['arianna', 'No way!'],
+    ] as Line[],
+    mix: { strip: 'Mix the batter', button: 'Mix the batter' },
+    flip: { strip: 'Flip it!', button: 'Flip it!', count: ['ONE!', 'TWO!', 'THREE!'] },
+    stuck: {
+      strip: 'Where did it go?',
+      after: [['arianna', 'It is stuck on the CEILING!'], ['djadju', 'See? Almost the moon!']] as Line[],
+    },
+    down: {
+      strip: 'Get it down',
+      button: 'Poke it!',
+      after: [['lilah', 'Djadju has a pancake hat!'], ['djadju', 'Hat? What hat?']] as Line[],
+    },
+    eat: {
+      strip: 'Eat pancakes!',
+      button: 'Eat!',
+      after: [['dad', 'Mmm!'], ['babcia', 'The best pancakes!'], ['djadju', 'Next time... the moon!']] as Line[],
+    },
+  },
+  tooth: {
+    title: "Lilah's Lost Tooth",
+    keepsake: 'Tooth box',
+    intro: [['lilah', 'My toof fell out!'], ['lilah', 'And now it is LOST!']] as Line[],
+    find: {
+      strip: "Find Lilah's tooth",
+      button: 'Look!',
+      found: [
+        [['arianna', 'A coin, a sock...'], ['arianna', 'and a VERY old cookie!']],
+        [['arianna', "Just Baxter's bone!"]],
+        [['arianna', 'Found it! In the apple!']],
+      ] as Line[][],
+    },
+    box: {
+      strip: 'Put it in the tooth box',
+      button: 'Tooth box',
+      after: [['lilah', 'Now the tooth fairy can come!']] as Line[],
+    },
+    night: [['lilah', 'Good night!'], ['arianna', 'Shh... Lilah is asleep.']] as Line[],
+    sneak: { strip: 'Tiptoe! Lilah is asleep', button: 'Under the pillow' },
+    fairy: { strip: 'Who is that?' },
+    morning: [['lilah', 'A COIN! The fairy came!'], ['arianna', 'Hee hee!']] as Line[],
+  },
+  snack: {
+    title: 'Midnight Snack Mission',
+    keepsake: 'Golden spoon',
+    intro: [['arianna', 'Grrrumble...'], ['arianna', 'My tummy is SO hungry!']] as Line[],
+    sneak: {
+      strip: 'Tiptoe to the kitchen',
+      quiet: 'Shh! Freeze!',
+      mumble: 'Mmm... pierogi...',
+    },
+    freezer: {
+      strip: 'Open the freezer',
+      button: 'Open the freezer',
+      dad: [['dad', 'Shh!'], ['arianna', 'DAD?!']] as Line[],
+      mom: [['mom', 'Shh!']] as Line[],
+      babcia: [['babcia', 'Shh!']] as Line[],
+      djadju: [['djadju', 'Shh! Pierogi?']] as Line[],
+    },
+    share: {
+      strip: 'Share the ice cream',
+      /** The button: "Spoon for Dad" ... */
+      spoon: 'Spoon for',
+      baxter: 'Lid for Baxter',
+      after: [['mom', 'Back to bed, everyone!'], ['dad', 'Shh!']] as Line[],
+    },
+  },
+  photo: {
+    title: 'The Family Photo',
+    keepsake: 'Family photo',
+    intro: [['mom', 'One nice photo.'], ['mom', 'Just ONE.'], ['arianna', 'Easy!']] as Line[],
+    gather: {
+      strip: 'Gather everyone',
+      button: 'Photo time!',
+      come: { djadju: 'Huh? A photo!', lilah: 'You found me!', dad: 'Coming!', babcia: 'One moment!', baxter: 'Woof!' } as Record<string, string>,
+    },
+    sofa: { strip: 'Sit on the sofa', button: 'Sit down' },
+    cheese: {
+      strip: 'Say cheese!',
+      button: 'Cheese!',
+      oops: [
+        [['mom', 'Baxter! Down!']],
+        [['lilah', 'Ah... ah... CHOO!']],
+        [['mom', 'Who is THAT?']],
+      ] as Line[][],
+      after: [['mom', 'PERFECT!'], ['arianna', 'It goes on the wall!']] as Line[],
+    },
+  },
 };
 
 /** Lines a replay starts with instead of the intro (the first time's intro would not make sense twice). */
@@ -435,6 +564,11 @@ export const REPLAY_INTRO: Partial<Record<string, Line[]>> = {
   gi: [['mom', 'Pee-yoo! The gi bag AGAIN!'], ['arianna', 'Washing time!']],
   hamster: [['nora', 'Oh no! He got out AGAIN!'], ['arianna', 'Clue time!']],
   surprise: [['dad', 'Psst! Another party for Mom!'], ['dad', "Shh! It's a secret!"], ['arianna', 'Surprise time!']],
+  bathrun: [['mom', 'Baxter! Bath time AGAIN!']],
+  pancake: [['djadju', 'Pancakes again! To the moon!'], ['arianna', 'Not the ceiling!']],
+  tooth: [['lilah', 'Another toof fell out!'], ['arianna', 'Tooth hunt time!']],
+  snack: [['arianna', 'Grrrumble... again!']],
+  photo: [['mom', 'One more nice photo.'], ['mom', 'Just ONE.']],
 };
 
 /**

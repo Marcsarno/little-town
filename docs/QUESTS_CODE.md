@@ -167,3 +167,42 @@ back on). A quest `q:*` action may replace "Let's go". `describe()` adds `questP
   The card's list comes from `HomeScene.questList()` through `hud.beforeCard`.
 - `QuestUi.placePointer(at, size = 48)`: the second argument is the pointer's size in px (the town can pass 72
   for the car); it scales the face and arrow through the CSS variable `--ps`.
+
+## Quests 11, 12, 13, 19, 20 and the quest camera (Dec 17)
+
+Files: `camkit.ts` (the camera kit), `home2.ts` (`HomeQuests2`: the custom steps of the five home quests; `home.ts`
+routes any custom step it does not know to `q2.run()`), `stations2.ts` (the towel, batter and griddle stations, plus
+`holdOf` / `inHand` for props held by a clip's hold sidecar). Defs, text and keepsakes are in `defs.ts`, `text.ts`;
+keepsakes 24-47 sit on the second shelf (west wall, `shelf.ts`).
+
+**Camera kit** (`camkit.ts`, no home imports). A place builds `new QuestCam(rig)` with its own rig:
+`rig.base()` is its follow camera's pose now (`{pos, look, fov}`), `rig.show(pose | null)` puts an override on (null
+hands back), `rig.safe?(pos, subject)` pushes a pose out of walls and people, `rig.hud?(hidden)` hides the HUD. Each
+frame the place calls `cam.update(realDt)` and scales its scene dt by `cam.timeScale`; a tap anywhere calls
+`cam.skip()`. Moves return a promise that ends after the ease back to the follow view (in 0.55 s, out 0.6 s; never
+longer than ~3 s with the hold):
+- `dolly(subject, {from, to, height, dir, lookY, fov, secs, hold})`: straight in along `dir` (from the subject).
+- `orbit(subject, {deg, dist, height, startDeg, lookY, fov, secs, hold})`: a part-circle round it.
+- `crane(subject, {y0, y1, look0, look1, dist, dir, fov, secs, hold})`: up, the look rising (the ceiling pancake).
+- `pullback(() => points[], {dir, near, far, pitch, fov, secs, hold})`: back until every point is in the picture.
+- `slowmo(secs, scale)`: the scene runs slow for a moment (no camera change).
+`subject` is a `Vector3` or a function returning one (followed each frame). `describe()` feeds `__lt.quests().home.cam`.
+
+**Home rig** (`home2.ts homeRig`): base = the follow camera, show = `follow.cine`, safe = above the wall tops when
+outside her room, off furniture when low, clear of every person (unless above their head). `home-scene.ts` aims the
+wall-fade at `q2.camSubject()` while a move is on and no view or family button shows during quests 11-20.
+
+**Steps as built** (see `docs/QUESTS.md` for the design):
+- bathrun: find Baxter (3 peeks, dolly over her shoulder), carry him (sneak carry), bath station `bathrun` variant
+  (scrub_pet, rinse_pet; foam beard and hat), the shake (orbit, everyone splashed), towel station (puffball).
+- pancake: batter station, griddle station (the flip sticks), crane up to the ceiling pancake, broom poke (it lands
+  on Djadju as a beret), the family eats at the table.
+- tooth: three places one at a time (sofa cushions, Baxter's bowl, the apple), the tooth box, night falls (sneak to
+  Lilah asleep on the beanbag, box under the pillow), Gumdrop as the tooth fairy (moonbeam, dolly), a coin, morning.
+- snack: night sneak past snoring Djadju (freeze when the snore stops), the freezer (the family pops up, pullback),
+  a spoon each, the lid for Baxter.
+- photo: five busy people fetched one at a time, sit on the sofa, four "Cheese!" shots seen from the tripod (Baxter
+  jumps in, Lilah sneezes, Gumdrop photobombs, then the perfect one); the last shot is the real render, kept as a
+  JPEG in localStorage `lt-photo` and hung on the living-room wall (`atHome` puts it back after a reload).
+
+Tests: `tools/tests/quests.mjs --only r` runs each from the "!" to the card (an auto-player, no pictures).

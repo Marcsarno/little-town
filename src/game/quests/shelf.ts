@@ -11,7 +11,9 @@ import { makeProp } from './props';
 
 const MIN_BOX = 64;
 /** What fits in a cubby (m): its opening less a little room. */
-const CUBBY = { w: 0.16, h: 0.2 };   // px: a keepsake's touch box (the cubbies are small from the room camera)
+const CUBBY = { w: 0.16, h: 0.2 };
+/** The second shelf: its back against the bedroom's west wall (x), its middle at z (clear of the desk). */
+const SHELF2 = { wallX: -7.93, z: -4.72 };   // px: a keepsake's touch box (the cubbies are small from the room camera)
 
 interface Item { id: string; o: THREE.Object3D; base: THREE.Vector3; wob: number; pop: number }
 
@@ -35,6 +37,37 @@ export class KeepsakeShelf {
     if (shelf && this.slots.size) {
       const front = new THREE.Box3().setFromObject(shelf).max.z;
       for (const p of this.slots.values()) p.z = Math.max(p.z, front - 0.035);
+      this.second(shelf);
+    }
+  }
+
+  /**
+   * Quests 11 to 20 (docs/QUESTS.md): a second cubby shelf beside the first, the same model placed in code. The
+   * north wall has no room left beside it (the bed), so it stands in the corner on the west wall, facing the room
+   * (+X); its cubbies are slots 24..47 (slot n of the first shelf + 24).
+   */
+  private second(shelf: THREE.Object3D) {
+    const box1 = new THREE.Box3().setFromObject(shelf);
+    const c1 = box1.getCenter(new THREE.Vector3());
+    const depth = box1.max.z - box1.min.z;
+    // turn a quarter (front +Z to +X) about the first shelf's middle, then move it to the west wall
+    const turn = new THREE.Matrix4().makeRotationY(Math.PI / 2);
+    const g = new THREE.Matrix4().makeTranslation(SHELF2.wallX + depth / 2, 0, SHELF2.z)
+      .multiply(turn).multiply(new THREE.Matrix4().makeTranslation(-c1.x, 0, -c1.z));
+    const two = shelf.clone(true);
+    two.name = 'squishy_shelf_2';
+    two.matrixAutoUpdate = false;
+    two.matrix.copy(g).multiply(shelf.matrixWorld);
+    two.matrix.decompose(two.position, two.quaternion, two.scale);
+    two.matrixAutoUpdate = true;
+    this.group.add(two);
+    two.updateMatrixWorld(true);
+    const front = new THREE.Box3().setFromObject(two).max.x;
+    for (const [n, p] of [...this.slots]) {
+      if (n >= 24) continue;
+      const q = p.clone().applyMatrix4(g);
+      q.x = Math.max(q.x, front - 0.035);
+      this.slots.set(n + 24, q);
     }
   }
 
@@ -64,6 +97,7 @@ export class KeepsakeShelf {
     const size = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
     o.scale.multiplyScalar(Math.min(1.45, CUBBY.h / Math.max(1e-3, size.y), CUBBY.w / Math.max(1e-3, size.x)));
     o.position.copy(at);
+    if ((KEEPSAKE_SLOT[id] ?? 0) >= 24) o.rotation.y = Math.PI / 2;   // the second shelf faces the room (+X)
     this.group.add(o);
     const it: Item = { id, o, base: o.scale.clone(), wob: 0, pop: pop ? 1 : 0 };
     this.items.push(it);

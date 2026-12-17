@@ -605,11 +605,38 @@ const BATH_NEAR = 0.06, BATH_SIDE = 0.18;
 const BATH_STAND = { x: -0.1, z: 0.23 };
 
 /**
- * Her arms do the step with clips the pack has (anim_people.json; none is made for a bath, these are the nearest):
- * `stir` (one hand swirls, the other holds a bottle) pours the bubbles, `wash_hands` (hands rubbing together in front
- * at tub height) scrubs while the button is held, `stir` again with the little sprayer rinses. Missing clips: idle.
+ * Her arms do the step with clips the pack has (anim_people.json): `stir` (one hand swirls, the other holds a
+ * bottle) pours the bubbles, `scrub_pet` (leaning over the rim, both hands scrubbing his back) scrubs while the button
+ * is held, `rinse_pet` (the hand shower in her right hand, the left on his back) rinses. Both are made for this tub's
+ * rim: his back goes where their `hands` say (scrubSpot). Without them: `wash_hands` and `stir`, as before.
  */
-const BATH_CLIPS = ['stir', 'wash_hands'];
+const BATH_CLIPS = ['stir', 'wash_hands', 'scrub_pet', 'rinse_pet'];
+/** Where his back is from his origin while he sits (m): up, and back along his length (measured on the model). */
+const DOG_BACK = { up: 0.3, back: 0.06 };
+/** How far ahead of her scrubbing hands his origin goes (his back toward the hips under them, m). */
+const HANDS_TO_HIPS = 0.15;
+
+/** A quest's look for the bath (bath variants other than 'rainbow'; src/game/quests sets them). */
+export const bathExtras: Record<string, (c: ActivityCtx) => void> = {};
+
+/** Her hands' spot for a clip (`hands`: her right, forward, up from between her feet), world. */
+function handsSpot(c: ActivityCtx, clip: string) {
+  const h = (packInfo(clip) as unknown as { hands?: [number, number, number] } | undefined)?.hands;
+  if (!h) return null;
+  const p = c.player.pos;
+  return new THREE.Vector3(p.x, h[2], p.z).addScaledVector(c.right, h[0]).addScaledVector(c.forward, h[1]);
+}
+
+/** Baxter moves (a little slide in the water) so that his back is under her scrubbing hands. */
+function dogToHands(c: ActivityCtx) {
+  const spot = handsSpot(c, 'scrub_pet');
+  if (!spot) return Promise.resolve();
+  const b = c.baxter, from = b.pos.clone();
+  const fw = new THREE.Vector3(Math.sin(b.actor.yaw), 0, Math.cos(b.actor.yaw));
+  // (her hands on his back toward his hips: his head stays clear of her face as she leans over the rim)
+  const to = spot.clone().addScaledVector(fw, HANDS_TO_HIPS).setY(Math.max(from.y, spot.y - DOG_BACK.up));
+  return c.tween(0.3, (k) => b.pos.lerpVectors(from, to, k));
+}
 
 export const bath: Activity = {
   // seen from the far side of the tub, a little above: her face over the rim, Baxter in the water in front of her
@@ -638,6 +665,7 @@ export const bath: Activity = {
     { name: 'sprayer', at: [0.25, 0.5, 0.3], hidden: true, code: true, make: () => group('sprayer', cyl(0.014, 0.014, 0.12, 0xb0bec5), cyl(0.035, 0.022, 0.035, 0xcfd8dc).translateY(0.075)) },
   ],
   variant(c, name) {
+    if (bathExtras[name]) { bathExtras[name](c); return; }
     // the art quest: Baxter is covered in Lilah's crayon stripes, so the bath water turns every colour
     if (name !== 'rainbow') return;
     const swapped: { m: THREE.Mesh; mat: THREE.Material | THREE.Material[] }[] = [];
@@ -672,6 +700,7 @@ export const bath: Activity = {
     let have: string[] = [];
     const clips = addPackClips(her, BATH_CLIPS).then((n) => { have = n; }).catch(() => {});
     const play = (clip: string) => { if (have.includes(clip)) her.play(clip); else her.play('idle'); };
+    const scrubClip = () => (have.includes('scrub_pet') ? 'scrub_pet' : 'wash_hands');
     /** A thing into her hand (its own size), shown. */
     const take = (o: THREE.Object3D, side: 'R' | 'L') => {
       o.visible = true;
@@ -684,7 +713,7 @@ export const bath: Activity = {
     c.every((dt) => {
       if (rubT < 0) return;
       rubT += dt;
-      if (rubT > 0.3 && her.current === 'wash_hands') her.play('idle');
+      if (rubT > 0.3 && her.current === scrubClip()) her.play('idle');
     });
     return [
       {
@@ -714,9 +743,10 @@ export const bath: Activity = {
         begin() {
           take(sponge, 'R');
           rubT = 1;
+          void dogReady.then(() => (have.includes('scrub_pet') ? dogToHands(c) : undefined));
         },
         progress(k) {
-          if (her.current !== 'wash_hands') play('wash_hands');
+          if (her.current !== scrubClip()) play(scrubClip());
           rubT = 0;
           if (Math.random() < 0.3) {
             audio.scrub();
@@ -739,12 +769,20 @@ export const bath: Activity = {
         // the little sprayer: water from her hand onto him, the bubbles wash away
         gesture: { kind: 'tap' }, target: dog.object, caption: 'Rinse him!', icon: '🚿',
         async react() {
-          take(sprayer, 'R');
-          play('stir');
+          await clips;
+          const rinse = have.includes('rinse_pet');
+          sprayer.visible = true;
+          const hold = rinse ? (packInfo('rinse_pet') as unknown as { hold?: Hold } | undefined)?.hold ?? null : null;
+          if (!gripInHand(c, sprayer, 'R', 0.4, hold)) setWorldPos(sprayer, handPoint(c, 0.7, 0.3));
+          play(rinse ? 'rinse_pet' : 'stir');
           audio.splash(0.22, 1.5);
-          const done = c.tween(1.8, (k) => {
+          const back = () => {
+            const s = rinse ? handsSpot(c, 'scrub_pet') : null;
+            return s ? s.setY(s.y - 0.02) : dog.object.position.clone().setY(dog.object.position.y + 0.25);
+          };
+          const done = c.tween(rinse ? 2.4 : 1.8, (k) => {
             // the spray lands on his back (not between them: drops rose over her face)
-            if (Math.random() < 0.5) c.fx.burst(dog.object.position.clone().setY(dog.object.position.y + 0.25), 0x8fd8ff, 2);
+            if (Math.random() < 0.5) c.fx.burst(back(), 0x8fd8ff, 2);
             for (let i = 0; i < 6; i++) bub(i).scale.setScalar(Math.max(0.001, 1 - k));
           });
           await done;

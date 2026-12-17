@@ -37,6 +37,10 @@ import { QuestUi } from './ui';
 import type { BaxterGuide } from './guide';
 import type { ActionCandidate } from '../action';
 import { PLACE_ICON } from '../router';
+import type { FollowCamera } from '../follow-camera';
+import type { Daylight } from '../../core/lights';
+import { QuestCam } from './camkit';
+import { HomeQuests2, homeRig } from './home2';
 
 export interface HomeQuestDeps {
   scene: THREE.Scene;
@@ -60,6 +64,9 @@ export interface HomeQuestDeps {
   findElf: () => void;
   /** Baxter the guide (src/game/quests/guide.ts), or null. */
   guide?: BaxterGuide | null;
+  /** The play camera (the quest camera kit's moves, quests 11 to 20) and the light (their night scenes). */
+  follow?: FollowCamera;
+  light?: Daylight;
 }
 
 const FAMILY: Who[] = ['mom', 'dad', 'lilah', 'djadju', 'babcia'];
@@ -172,33 +179,38 @@ export class HomeQuests implements QuestScene {
   readonly where = 'home';
   readonly ui: QuestUi;
   readonly shelf: KeepsakeShelf;
-  private live = true;
-  private t = 0;
-  private asset: ModelAsset | null = null;
+  live = true;
+  t = 0;
+  asset: ModelAsset | null = null;
   private assetDone = false;
   private assetP: Promise<ModelAsset | null> | null = null;
   private waits: Wait[] = [];
   /** Every line said here, latest last (tests). */
-  private said: string[] = [];
-  private stripText: { text: string; icon: string } | null = null;
-  private count: string | null = null;
+  said: string[] = [];
+  stripText: { text: string; icon: string } | null = null;
+  count: string | null = null;
   private v = new THREE.Vector3();
-  private arrow: THREE.Group;
+  arrow: THREE.Group;
   /** What the guide points at now (null: nothing). */
-  private guide: (() => Place3 | null) | null = null;
-  private talking: { res: () => void; t: number; who: Who } | null = null;
+  guide: (() => Place3 | null) | null = null;
+  talking: { res: () => void; t: number; who: Who } | null = null;
   /** The give / card picture (see GIVE_LOOK_NORTH): who is in it with her; null: she is followed as usual. */
-  private framing: { who: FamilyId } | null = null;
-  private quip: { who: Who; text: string; t: number } | null = null;
-  private offering: { def: QuestDef; res: () => void; walking: boolean } | null = null;
+  framing: { who: FamilyId } | null = null;
+  quip: { who: Who; text: string; t: number } | null = null;
+  offering: { def: QuestDef; res: () => void; walking: boolean } | null = null;
+  /** A beat that plays by itself (a camera move, a joke): HomeScene shows no other button meanwhile. */
+  get quiet() {
+    return this.cam.active || this.q2.beat;
+  }
+
   /** The quest's thing for the action button: its look, what pressing does, how deep in range she is (0 at it, 1 at the edge). */
-  private button: { key: string; look: ActionLook; press: () => void; depth: () => number } | null = null;
+  button: { key: string; look: ActionLook; press: () => void; depth: () => number } | null = null;
   /** The grandparents are on their way in (doorbell, front door) for a quest that needs them. */
   private arriving = false;
   /** Where she was when the last quip began: it goes when she walks on about 1.5 m. */
   private quipFrom: { x: number; z: number } | null = null;
   /** "Quick! Distract Mom!" (the surprise): what the strip says meanwhile. */
-  private alarm: { text: string; icon: string } | null = null;
+  alarm: { text: string; icon: string } | null = null;
   /** The steps Mom has come peeking in (the cake, the balloons: once each). */
   private distracted = new Set<string>();
   private stepT = 0;
@@ -245,8 +257,8 @@ export class HomeQuests implements QuestScene {
   private stinkMat = new THREE.SpriteMaterial({ map: this.stinkTex, transparent: true, depthWrite: false, toneMapped: false });
   private stationWant: { id: string; variant?: string; label?: string; icon: string; res: () => void } | null = null;
   private elfWant: (() => void) | null = null;
-  private carried: THREE.Object3D | null = null;
-  private finds: Find[] = [];
+  carried: THREE.Object3D | null = null;
+  finds: Find[] = [];
   private crumbs: Crumb[] = [];
   private crumbEaten = 0;
   private crumbEnd: THREE.Vector3 | null = null;
@@ -257,8 +269,8 @@ export class HomeQuests implements QuestScene {
   private belly = 0;
   private tummy: THREE.Mesh | null = null;
   private tummyR = 0.05;
-  private sleepZ: (() => THREE.Vector3 | null)[] = [];
-  private snoring = false;
+  sleepZ: (() => THREE.Vector3 | null)[] = [];
+  snoring = false;
   private snoreT = 0;
   private steam = false;
   private puffs: Puff[] = [];
@@ -283,11 +295,17 @@ export class HomeQuests implements QuestScene {
     g.strokeStyle = '#ffb36b';
     g.stroke();
   });
-  private zMat = new THREE.SpriteMaterial({ map: this.zTex, transparent: true, depthWrite: false, toneMapped: false });
+  zMat = new THREE.SpriteMaterial({ map: this.zTex, transparent: true, depthWrite: false, toneMapped: false });
   private smellMat = new THREE.SpriteMaterial({ map: this.smellTex, transparent: true, depthWrite: false, toneMapped: false });
 
-  constructor(private d: HomeQuestDeps) {
+  /** The quest camera kit (camkit.ts) on the home's follow camera, and quests 11 to 20's home bits (home2.ts). */
+  readonly cam: QuestCam;
+  readonly q2: HomeQuests2;
+
+  constructor(readonly d: HomeQuestDeps) {
     this.ui = new QuestUi(d.stage);
+    this.cam = new QuestCam(homeRig(this));
+    this.q2 = new HomeQuests2(this);
     this.shelf = new KeepsakeShelf(d.house, d.scene);
     this.arrow = this.makeArrow();
     d.scene.add(this.arrow);
@@ -309,6 +327,7 @@ export class HomeQuests implements QuestScene {
       if (!this.live) return;
       this.shelf.fill(this.asset);
       this.showFrame();
+      this.q2.atHome(this.asset);   // the family photo on the wall (quest 20)
       if (!save.quests.active) propsNeeded(false, d.scene);
     });
   }
@@ -326,22 +345,22 @@ export class HomeQuests implements QuestScene {
     return this.assetP;
   }
 
-  private prop(name: string) {
+  prop(name: string) {
     return makeProp(this.asset, name);
   }
 
   // ------------------------------------------------------------------ waiting on game time
-  private until(test: () => boolean) {
+  until(test: () => boolean) {
     return new Promise<void>((res) => this.waits.push({ test, res }));
   }
 
-  private wait(s: number) {
+  wait(s: number) {
     const end = this.t + s;
     return this.until(() => this.t >= end);
   }
 
   /** f(k) once a frame for `dur` seconds of game time, k 0..1 (ends on exactly 1). */
-  private async anim(dur: number, f: (k: number) => void) {
+  async anim(dur: number, f: (k: number) => void) {
     const t0 = this.t;
     f(0);
     while (this.live && this.t - t0 < dur) {
@@ -351,7 +370,7 @@ export class HomeQuests implements QuestScene {
     f(1);
   }
 
-  private idle() {
+  idle() {
     return this.until(() => !this.d.busy());
   }
 
@@ -401,7 +420,7 @@ export class HomeQuests implements QuestScene {
   }
 
   /** A line she says by herself that goes away on its own (no tap needed). */
-  private say(who: Who, text: string, secs = 2.2) {
+  say(who: Who, text: string, secs = 2.2) {
     if (this.talking) return;
     this.quip = { who, text, t: secs };
     this.quipFrom = { x: this.d.player.pos.x, z: this.d.player.pos.z };
@@ -416,7 +435,7 @@ export class HomeQuests implements QuestScene {
   }
 
   /** The step's job is done: saved now (a reload moves on), then its joke. */
-  private done(def: QuestDef, index: number) {
+  done(def: QuestDef, index: number) {
     quests.stepDone(def.id, index);
     audio.ding(1.2);
     this.guide = null;
@@ -445,7 +464,8 @@ export class HomeQuests implements QuestScene {
         break;
       }
       case 'custom':
-        if (step.custom === 'crumbs') await this.doCrumbs(def, index);
+        if (this.q2.has(step.custom ?? '')) await this.q2.run(def, step, index);
+        else if (step.custom === 'crumbs') await this.doCrumbs(def, index);
         else if (step.custom === 'thief') await this.doThief(def, index);
         else if (step.custom === 'frame') await this.doFrame(def, step, index);
         else if (step.custom === 'mom_art') await this.doMomArt(def, index);
@@ -485,6 +505,13 @@ export class HomeQuests implements QuestScene {
   stationQuest(id: string) {
     const w = this.stationWant;
     return w && w.id === id ? { variant: w.variant, label: w.label, icon: w.icon } : null;
+  }
+
+  /** The one station a quest of 11-20 waits for: no other station offers its button meanwhile (one thing to do; '-': none). */
+  onlyStation(): string | null {
+    const w = this.stationWant, a = save.quests.active;
+    if (!a || !HomeQuests2.MINE.has(a.id)) return null;
+    return w ? w.id : '-';   // a step that is not a station: none of them
   }
 
   private async doGive(def: QuestDef, step: StepDef, index: number) {
@@ -535,7 +562,7 @@ export class HomeQuests implements QuestScene {
    * giver with a "!". Tier 0: it wins over ordinary things in range. Null: nothing of the quest here.
    */
   questAction(): ActionCandidate | null {
-    if (this.d.busy() || this.talking || this.ui.cardOpen) return null;
+    if (this.d.busy() || this.talking || this.ui.cardOpen || this.cam.active) return null;
     if (this.alarmBtn) { const b = this.alarmBtn; return { key: 'quest:alarm', id: 'quest', tier: 0, depth: 0, look: b.look, press: b.press }; }
     const b = this.button;
     if (b) return { key: b.key, id: 'quest', tier: 0, depth: b.depth(), look: b.look, press: b.press };
@@ -545,7 +572,9 @@ export class HomeQuests implements QuestScene {
     const o = this.offering;
     if (o && !o.walking && !this.arriving && (!isFamily(o.def.giver) || this.d.family?.shownNow(o.def.giver))) {
       const depth = this.depth({ person: o.def.giver }, giveReach(o.def.giver) + 0.4);
-      return { key: `quest:talk:${o.def.id}`, id: 'quest', tier: 2, depth, look: { icon: TALK.icon, label: TALK.label, kind: 'quest' }, press: () => void this.startOffer(o) };
+      // her own tummy (the snack quest): the button says what it is
+      const look = o.def.giver === 'arianna' ? { icon: '🍦', label: 'Snack time!', kind: 'quest' as const } : { icon: TALK.icon, label: TALK.label, kind: 'quest' as const };
+      return { key: `quest:talk:${o.def.id}`, id: 'quest', tier: 2, depth, look, press: () => void this.startOffer(o) };
     }
     return null;
   }
@@ -564,7 +593,7 @@ export class HomeQuests implements QuestScene {
   }
 
   /** 0 standing at a thing's spot .. 1 at `r` m from it (> 1 farther; Infinity when it is not there). */
-  private depth(ref: Ref, r: number) {
+  depth(ref: Ref, r: number) {
     const p = this.place(ref);
     if (!p) return Infinity;
     return Math.hypot(this.d.player.pos.x - p.floor.x, this.d.player.pos.z - p.floor.z) / r;
@@ -1000,7 +1029,7 @@ export class HomeQuests implements QuestScene {
     }
   }
 
-  private later(s: number, f: () => void) {
+  later(s: number, f: () => void) {
     return this.wait(s).then(() => { if (this.live) f(); });
   }
 
@@ -1058,7 +1087,7 @@ export class HomeQuests implements QuestScene {
   }
 
   /** Lines for the tests (quest events that are not speech). */
-  private log: string[] = [];
+  log: string[] = [];
 
   // ------------------------------------------------------------------ the shoe quest
   /** "Take the shoe outside": she carries it (both arms), a green stink trails, everyone she passes says so. */
@@ -1541,8 +1570,9 @@ export class HomeQuests implements QuestScene {
   }
 
   // ------------------------------------------------------------------ the jokes after a hand-over / a button
-  private async custom(name: string, after: Line[]) {
+  async custom(name: string, after: Line[]) {
     const f = this.d.family;
+    if (await this.q2.after(name, after)) return;
     switch (name) {
       case 'cookie_burp': {
         // Dad munches; Gumdrop pops up on the back of his chair and burps glitter; Dad sees no elf at all
@@ -1794,6 +1824,7 @@ export class HomeQuests implements QuestScene {
       if (step >= 2) put('cake', COFFEE_TABLE.cake);
       if (step >= 2) this.layBalloons();
     }
+    this.q2.setWorld(def, step);
   }
 
   /** Take every quest thing out of the house (the quest is over, or the scene goes). */
@@ -1846,6 +1877,7 @@ export class HomeQuests implements QuestScene {
     this.dogKey = '';
     this.clearGi();
     for (const id of ['mom', 'lilah', 'babcia'] as FamilyId[]) { f?.stopWalk(id); f?.questPose(id, null); }
+    this.q2.clear();
   }
 
   private hideSocks() {
@@ -1898,7 +1930,7 @@ export class HomeQuests implements QuestScene {
   }
 
   /** She holds a prop (null: empty hands). Both-arms things use her `carry` clip. */
-  private setCarry(name: string | null) {
+  setCarry(name: string | null) {
     const a = this.d.player.actor;
     if (this.carried && this.carried.name === name) return;
     this.carried?.removeFromParent();
@@ -1929,7 +1961,7 @@ export class HomeQuests implements QuestScene {
   }
 
   // ------------------------------------------------------------------ where things are
-  private place(ref: Ref): Place3 | null {
+  place(ref: Ref): Place3 | null {
     const w = this.d.world;
     if ('person' in ref) {
       const who = ref.person;
@@ -1940,6 +1972,11 @@ export class HomeQuests implements QuestScene {
       if (who === 'baxter') {
         const b = this.d.baxter.pos;
         return { at: b.clone().setY(0.9), floor: { x: b.x, z: b.z }, name: 'baxter' };
+      }
+      if (who === 'arianna') {
+        // her own tummy gives the snack quest: she is always "near" herself
+        const p = this.d.player.pos;
+        return { at: p.clone().setY(1.6), floor: { x: p.x, z: p.z }, name: 'arianna' };
       }
       if (!isFamily(who)) return null;
       const a = this.d.family?.actorOf(who);
@@ -1962,19 +1999,19 @@ export class HomeQuests implements QuestScene {
     return { at: c.setY(box.max.y + 0.3), floor: w.nearestFree(c.x, c.z), name: `spot:${ref.spot}` };
   }
 
-  private near(ref: Ref, r: number) {
+  near(ref: Ref, r: number) {
     const p = this.place(ref);
     if (!p) return false;
     return Math.hypot(this.d.player.pos.x - p.floor.x, this.d.player.pos.z - p.floor.z) < r;
   }
 
-  private toScreen(v: THREE.Vector3) {
+  toScreen(v: THREE.Vector3) {
     const q = v.clone().project(this.d.camera());
     return { x: ((q.x + 1) / 2) * this.d.stage.width, y: ((1 - q.y) / 2) * this.d.stage.height, behind: q.z > 1 };
   }
 
   /** The giver's head point (world) for the "!" and the bubbles. */
-  private headOf(who: Who): THREE.Vector3 | null {
+  headOf(who: Who): THREE.Vector3 | null {
     if (who === 'gumdrop') { const e = this.d.elf.object.position; return new THREE.Vector3(e.x, e.y + 0.4, e.z); }
     if (who === 'baxter') { const b = this.d.baxter.pos; return new THREE.Vector3(b.x, 0.5, b.z); }
     if (who === 'arianna') { const p = this.d.player.pos; return new THREE.Vector3(p.x, 1.25, p.z); }
@@ -1985,6 +2022,8 @@ export class HomeQuests implements QuestScene {
   /** A tap on the 3D view (column px). True when the quests used it. */
   tap(x: number, y: number): boolean {
     if (this.ui.cardOpen) return true;
+    // a camera move: a tap anywhere skips it (back to her view)
+    if (this.cam.active) { this.cam.skip(); return true; }
     if (this.talking) {
       if (this.talking.t > 0.3) this.talking.res();
       return true;
@@ -2015,6 +2054,7 @@ export class HomeQuests implements QuestScene {
         return true;
       }
     }
+    if (this.q2.tap(x, y)) return true;
     if (act && a && act.steps[a.step]?.kind === 'find' && !this.d.busy()) {
       let best: Find | null = null, bd = Infinity;
       for (const f of this.finds) {
@@ -2214,6 +2254,7 @@ export class HomeQuests implements QuestScene {
     this.updateBalloons();
     this.updateShoe(dt);
     this.updateGi(dt);
+    this.q2.update(dt);
 
     this.updateCrumbs(dt);
     this.updateFx(dt);
@@ -2234,7 +2275,7 @@ export class HomeQuests implements QuestScene {
     const g = this.d.guide;
     if (!g) return;
     const d = this.d;
-    g.hold(this.hiding || !!this.chase || (this.guilty && this.dogKey === 'guilty') || this.dogWalk);
+    g.hold(this.hiding || !!this.chase || (this.guilty && this.dogKey === 'guilty') || this.dogWalk || this.q2.holdsDog());
     let target: { x: number; z: number; name: string } | null = null;
     let door: { x: number; z: number; icon: string } | null = null;
     const o = this.offering;
@@ -2268,6 +2309,7 @@ export class HomeQuests implements QuestScene {
 
   /** A tap in the thumb zone: it only moves a line on (or closes nothing else). */
   tapLine() {
+    if (this.cam.active) { this.cam.skip(); return true; }
     if (this.talking && this.talking.t > 0.3) { this.talking.res(); return true; }
     return false;
   }
@@ -2385,7 +2427,7 @@ export class HomeQuests implements QuestScene {
   }
   private stowed: { o: THREE.Object3D; carry: Actor['carry']; visible: boolean } | null = null;
 
-  private puff(mat: THREE.SpriteMaterial, at: THREE.Vector3, v: THREE.Vector3, size: number, life = 1.8) {
+  puff(mat: THREE.SpriteMaterial, at: THREE.Vector3, v: THREE.Vector3, size: number, life = 1.8) {
     if (this.puffs.length > 40) return;
     const fx = mat === this.stinkMat || mat === this.smellMat;
     if (fx && this.putAway()) return;
@@ -2642,6 +2684,8 @@ export class HomeQuests implements QuestScene {
         chase: this.chase ? { ...this.chase, spot: CHASE[Math.min(CHASE.length - 1, this.chase.n)] } : null,
         dog: { x: +d.baxter.pos.x.toFixed(2), z: +d.baxter.pos.z.toFixed(2), clip: d.baxter.actor.current, follow: d.baxter.follow, belt: !!d.baxter.actor.model.getObjectByName('gi_belt') },
       },
+      cam: this.cam.describe(),
+      q2: this.q2.describe(),
     };
   }
 
@@ -2654,6 +2698,8 @@ export class HomeQuests implements QuestScene {
   dispose() {
     this.live = false;
     this.waits = [];
+    this.cam.stop();
+    this.q2.dispose();
     if (this.d.stations.onDone) this.d.stations.onDone = null;
     this.d.player.locked = false;
     this.d.player.actor.carry = null;

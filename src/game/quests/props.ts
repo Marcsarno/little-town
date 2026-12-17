@@ -10,6 +10,8 @@ import { cloneModel, forgetModel, loadModel, setResident, type ModelAsset } from
 import { collect } from '../../core/release';
 
 const FILE = 'quest_props';
+/** Quests 11 to 20's props (docs/QUESTS.md "New props"): a second file so the first stays small. */
+const FILE2 = 'quest_props_2';
 
 /** Contract sizes (m): the longest side of each prop (the stand-ins are drawn to it). */
 export const PROP_SIZE: Record<string, number> = {
@@ -23,29 +25,39 @@ export const PROP_SIZE: Record<string, number> = {
 export const BALLOON_COLORS = [0xff6f9c, 0x6fc3ff, 0xffd34d];
 
 /** Is the file in this build's list of models (tools/optimize-models.mjs writes it into index.html)? null: no list (dev). */
-function listed(): boolean | null {
+function listed(file = FILE): boolean | null {
   try {
     const v = JSON.parse(document.getElementById('model-versions')?.textContent || '{}') as Record<string, string>;
-    return Object.keys(v).length ? `${FILE}.glb` in v : null;
+    return Object.keys(v).length ? `${file}.glb` in v : null;
   } catch {
     return null;
   }
 }
 
 let asset: Promise<ModelAsset | null> | null = null;
+/** The second file, once read (makeProp looks there for a name the first file has not got). */
+let second: ModelAsset | null = null;
 
-/** Load the props file if this build has it (once). A build without it never asks for it (no 404). */
+/** Load the props files if this build has them (once). A build without one never asks for it (no 404). */
 export function loadQuestProps(): Promise<ModelAsset | null> {
-  if (!asset) asset = listed() === false ? Promise.resolve(null) : loadModel(FILE);
+  if (!asset) {
+    const one = listed() === false ? Promise.resolve(null) : loadModel(FILE);
+    const two = listed(FILE2) === false ? Promise.resolve(null) : loadModel(FILE2);
+    asset = Promise.all([one, two]).then(([a, b]) => { second = b; return a ?? b; });
+  }
   return asset;
 }
 
 /** A quest is on (or not): keep the file in memory while it is. Off: forget it, keeping what `scene` still uses. */
 export function propsNeeded(on: boolean, scene: THREE.Object3D | null = null) {
   setResident(FILE, on);
+  setResident(FILE2, on);
   if (!on && asset) {
-    forgetModel(FILE, scene ? collect(scene) : null);
+    const keep = scene ? collect(scene) : null;
+    forgetModel(FILE, keep);
+    forgetModel(FILE2, keep);
     asset = null;
+    second = null;
   }
 }
 
@@ -54,7 +66,11 @@ export function propsNeeded(on: boolean, scene: THREE.Object3D | null = null) {
  * geometry and materials, so nothing ties it to the file.
  */
 export function makeProp(a: ModelAsset | null, name: string, own = false): THREE.Object3D {
-  const real = a?.scene.getObjectByName(name);
+  let real = a?.scene.getObjectByName(name);
+  if (!real && second && second !== a) {
+    real = second.scene.getObjectByName(name);
+    if (real) a = second;
+  }
   let o: THREE.Object3D;
   if (!real && name === 'sock_pile' && a?.scene.getObjectByName('sock_0')) {
     // the file has no pile: five of its own socks heaped up

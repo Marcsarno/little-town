@@ -36,6 +36,8 @@
 // q: quest 9 (hamster): "Ms. Nora needs you at school", the "!" over her (no lesson yet), the chewed pencil trail
 //    out to the playground, three clue cards (three big answers in the thumb zone, a wrong answer's hint), the
 //    finds, a reload mid-clues, the carrot, back to class, the cage, the card, then the lesson
+// r: quests 11-13, 19, 20 (bathrun, pancake, tooth, snack, photo): each offered in turn, started from the "!", run by a
+//    plain auto-player to the reward card, which pays its stars, bubbles and keepsake
 import fs from 'node:fs';
 import { launch, serveDist } from '../lib.mjs';
 import { PHONE, WIDE, assertReachable, layout, toClient } from '../layout.mjs';
@@ -1689,8 +1691,8 @@ try {
   // ------------------------------------------------------------------ f: replays
   if (run('f')) {
     const g = await Game.open('f');
-    const ALL = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'gi', 'hamster', 'surprise'];
-    const KEEPS = ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_frame', 'keep_duck', 'keep_ball', 'keep_soap', 'keep_hamster', 'keep_hat'];
+    const ALL = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'gi', 'hamster', 'surprise', 'bathrun', 'pancake', 'tooth', 'snack', 'photo'];
+    const KEEPS = ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_frame', 'keep_duck', 'keep_ball', 'keep_soap', 'keep_hamster', 'keep_hat', 'keep_duckie', 'keep_pancake', 'keep_tooth', 'keep_spoon', 'keep_photo'];
     await g.page.evaluate(([d, k]) => __lt.setQuests({ done: d, keepsakes: k, times: Object.fromEntries(d.map((x) => [x, 1])) }), [ALL, KEEPS]);
     await g.reload();
     await g.tick(1);
@@ -1702,6 +1704,9 @@ try {
     const id = q.offered.id;
     if (['ducks', 'balls', 'hamster'].includes(id)) {
       check(`f: the replay (${id}) waits out of the house: the home strip calls her there`, ((await g.h()).strip ?? '').length > 0, (await g.h()).strip);
+    } else if (['bathrun', 'pancake', 'tooth', 'snack', 'photo'].includes(id)) {
+      // (quests 11-20 are played start to card in r; here only that the replay is on offer at home)
+      check(`f: the replay (${id}) is offered at home`, q.offered.giverAt === 'home', JSON.stringify(q.offered));
     } else if (id === 'gi') {
       // the gi's last step is at the gym (played in p): set on there, the home strip sends her to drive
       await g.page.evaluate(() => __lt.setQuests({ active: { id: 'gi', step: 3, got: [], replay: true, day: 1 } }));
@@ -1959,6 +1964,44 @@ try {
     await hamster(g, { pics: true, reload: true });
     await finishAll(g);
     await g.close();
+  }
+  // ------------------------------------------------------------------ r: quests 11, 12, 13, 19, 20 (home) start, finish, pay
+  // A plain auto-player: tap the "!", tap the lines, go where the guide points, press the quest button, do a task's
+  // steps; then the reward card (stars, bubbles, keepsake). Camera moves are let run (no taps while one is on).
+  if (run('r')) {
+    const ten = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'gi', 'hamster', 'surprise'];
+    const NEW = [['bathrun', 3, 6, 'keep_duckie'], ['pancake', 3, 6, 'keep_pancake'], ['tooth', 3, 6, 'keep_tooth'], ['snack', 2, 5, 'keep_spoon'], ['photo', 4, 8, 'keep_photo']];
+    for (const [id, stars, bubbles, keepsake] of NEW) {
+      const g = await Game.open(`r-${id}`);
+      const d = [...ten, ...NEW.slice(0, NEW.findIndex((x) => x[0] === id)).map((x) => x[0])];
+      await g.page.evaluate((d) => __lt.setQuests({ done: d, keepsakes: [], times: Object.fromEntries(d.map((x) => [x, 1])), active: null }), d);
+      await g.reload();
+      const q0 = await g.q();
+      if (!check(`r: ${id} is the quest offered next`, q0.offered?.id === id, JSON.stringify(q0.offered))) { await g.close(); continue; }
+      let before = await g.st();   // (taken again after a task: a station pays its own star as a job)
+      let started = false, card = false;
+      for (let t = 0; t < 420 && !card; t += 0.3) {
+        const s = await g.page.evaluate(() => {
+          const q = __lt.quests(), h = q.home, a = __lt.action(), gd = __lt.guide(), sc = __lt.scene;
+          return { active: q.active?.id ?? null, card: !!h?.card, talking: !!h?.talking, bang: h?.bang ?? null, cam: !!h?.cam?.active,
+            task: !!sc.stations.run, btn: { id: a.id, box: a.box }, floor: h?.guide?.floor ?? (gd.target ? { x: gd.target.x, z: gd.target.z } : null),
+            locked: sc.player.locked, her: { x: sc.player.pos.x, z: sc.player.pos.z } };
+        });
+        if (s.active === id) started = true;
+        if (s.card) { card = true; break; }
+        if (s.cam) { await g.tick(0.3); continue; }
+        if (s.talking) { const p = await g.neutral(); await g.tap(p.x, p.y); await g.tick(0.3); continue; }
+        if (s.task) { for (let k = 0; k < 12 && await g.page.evaluate(() => __lt.stationStep()); k++) await g.tick(0.4); await g.tick(1.5); before = await g.st(); continue; }
+        if (s.btn.box && (s.btn.id === 'quest' || s.btn.id === 'station')) { await g.tapBox(s.btn.box); await g.tick(0.6); continue; }
+        if (s.bang && !s.active) { await g.tapBox(s.bang); await g.tick(0.6); continue; }
+        if (s.floor && !s.locked && Math.hypot(s.floor.x - s.her.x, s.floor.z - s.her.z) > 0.5) { await g.teleport(s.floor.x, s.floor.z); await g.tick(0.5); continue; }
+        await g.tick(0.3);
+      }
+      check(`r: ${id} starts from the "!" and runs to the reward card`, started && card, JSON.stringify({ started, card, active: (await g.q()).active }));
+      if (card) await rewardCard(g, id, before, { stars, bubbles, keepsake }, { noShelf: true });
+      check(`r: ${id} no script errors`, realErr(g.log).length === 0, realErr(g.log).slice(0, 3).join(' | '));
+      await g.close();
+    }
   }
 } catch (e) {
   check('the run finished without a script error', false, String(e?.stack ?? e).split('\n').slice(0, 4).join(' | '));

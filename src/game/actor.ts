@@ -58,6 +58,8 @@ export class Actor {
   speed = 0;
   /** A clip that replaces walk, run and standing still while something is carried in both arms (quests: `carry`); null = the usual clips. */
   carry: string | null = null;
+  /** The carry clip's own walking speed (m/s) when it is not a walk's (a quest's tiptoe, `sneak`); null: the walk's. */
+  carrySpeed: number | null = null;
   /** The head bone of a person, tipped chin-up a little while a high camera looks down at her (CHIN_UP_MAX). */
   private head: THREE.Object3D | null = null;
   /**
@@ -286,7 +288,7 @@ export class Actor {
     const walk = this.clip('walk').speed ?? 1;
     if (this.carry && this.anim.has(this.carry)) {
       // carrying: the carry walk at the speed she moves, held still when she stops
-      this.play(this.carry, speed < 0.05 ? 0 : Math.min(MAX_RATE, Math.max(0.5, speed / walk)));
+      this.play(this.carry, speed < 0.05 ? 0 : Math.min(MAX_RATE, Math.max(0.5, speed / (this.carrySpeed ?? walk))));
       return;
     }
     const run = this.clip('run').speed ?? walk * 2.2;

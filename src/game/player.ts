@@ -19,6 +19,8 @@ export class Player {
   locked = false;
   /** While scripted (an activity) the actor is driven from outside: only its animation runs here. */
   scripted = false;
+  /** A cap on how fast the stick moves her (m/s): a quest's tiptoe. Infinity: none. */
+  maxSpeed = Infinity;
   private vx = 0;
   private vz = 0;
   private stride = 0;
@@ -61,7 +63,7 @@ export class Player {
       return;
     }
     const push = this.locked ? 0 : clamp(Math.hypot(stick.x, stick.y));
-    const speed = this.speedFor(push);
+    const speed = Math.min(this.maxSpeed, this.speedFor(push));
     const dx = push > 0 ? stick.x / Math.hypot(stick.x, stick.y) : 0;
     const dz = push > 0 ? -stick.y / Math.hypot(stick.x, stick.y) : 0;
     const k = damp(ACCEL, dt);

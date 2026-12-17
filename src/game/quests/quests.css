@@ -81,6 +81,7 @@
 .q-say .go { position: absolute; right: 8px; bottom: 4px; font-size: 26px; animation: q-tap 0.9s ease-in-out infinite; }
 .q-say.quip { padding-right: 14px; border-color: #ffe08a; }
 .q-say.quip .go { display: none; }
+.q-say.nogo .go { display: none; }
 .q-say::after {
   content: '';
   position: absolute;
@@ -321,3 +322,6 @@
 .tip-spark { flex: none; width: 72px; font-size: 60px; text-align: center; animation: tip-zone 0.9s ease-in-out infinite alternate; }
 @keyframes tip-zone { from { opacity: 0.55; scale: 0.94; } to { opacity: 1; scale: 1.04; } }
 @keyframes tip-thumb { from { translate: 0 0; } to { translate: 14px -14px; } }
+
+/* A quest camera move (camkit.ts): the HUD, the strip and the pointers step aside while it runs; a tap skips it. */
+.q-cine .hud, .q-cine .q-strip, .q-cine .q-bang, .q-cine .q-pointer, .q-cine .bx-badge, .q-cine .q-zzz { visibility: hidden !important; }

@@ -5,7 +5,7 @@ import { save } from '../../core/save';
 import { seeded, shuffle, type Rng } from '../../core/rng';
 import { ball, box, cyl, disc, group, setWorldPos, setWorldQuat, worldPos } from './kit';
 import { at, boing, gripInHand, handPoint, hop, letGo, tilt } from './moves';
-import { addPackClips } from '../clip-pack';
+import { addPackClips, packEvent, packInfo } from '../clip-pack';
 import type { Activity, ActivityCtx, Step, TouchApi } from './types';
 import { blob, WipeLayer } from './wipe';
 
@@ -554,7 +554,47 @@ export const dishes: Activity = {
 // Baxter sits beside the food bowl from the first frame, side-on, and starts eating after the second scoop.
 const FEED_STAND = { x: 0, z: 0.3 };
 const FEED_DOG = { x: -0.62, z: 0.82 };
-const FEED_CLIPS = ['stir'];
+const FEED_CLIPS = ['stir', 'pour_bag'];
+/** The food bag's width in her two hands (m): `pour_bag` leaves about 0.27 m between her mittens. */
+const BAG_WIDE = 0.27;
+
+/**
+ * The food bag between her two hands as `pour_bag` holds it (anim_people.json `hold`): parented to her right hand,
+ * its width along the axis to the left hand, its open top along `face`, its middle half way between the hands, the
+ * hands 0.05 m above its bottom. False when the clip or her hand is missing.
+ */
+function bagInHands(c: ActivityCtx, bag: THREE.Object3D) {
+  const hold = (packInfo('pour_bag') as unknown as { hold?: { axis: [number, number, number]; face: [number, number, number]; span?: number } } | undefined)?.hold;
+  const sock = c.player.actor.model.getObjectByName('socket_hand_R');
+  if (!hold || !sock) return false;
+  bag.updateWorldMatrix(true, false);
+  const ws = bag.getWorldScale(new THREE.Vector3());
+  // its own size (no turn): width along x, height along y
+  const q0 = bag.quaternion.clone(), s0 = bag.scale.clone();
+  bag.quaternion.identity();
+  bag.scale.set(1, 1, 1);
+  bag.updateMatrix();
+  const par = bag.parent;
+  bag.removeFromParent();
+  bag.position.set(0, 0, 0);
+  bag.updateMatrixWorld(true);
+  const size = new THREE.Box3().setFromObject(bag).getSize(new THREE.Vector3());
+  if (par) par.add(bag);
+  bag.quaternion.copy(q0);
+  bag.scale.copy(s0);
+  sock.updateWorldMatrix(true, false);
+  sock.add(bag);
+  const k = 1 / Math.max(1e-4, sock.getWorldScale(new THREE.Vector3()).x);
+  const A = new THREE.Vector3(...hold.axis).normalize();
+  const F = new THREE.Vector3(...hold.face);
+  F.addScaledVector(A, -F.dot(A)).normalize();
+  bag.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(A, F, new THREE.Vector3().crossVectors(A, F)));
+  const wide = BAG_WIDE / Math.max(1e-3, size.x * ws.x);
+  bag.scale.set(ws.x * k * wide, ws.y * k, ws.z * k);
+  const span = hold.span ?? 0.407;
+  bag.position.copy(A.clone().multiplyScalar(span / 2 * k)).addScaledVector(F, -0.05 * k);
+  return true;
+}
 /** Where the food bag rests during the task (station-local): behind the food bowl, between Baxter and her feet. */
 const FEED_BAG = { x: -0.34, z: 0.5 };
 
@@ -605,15 +645,34 @@ export const feed: Activity = {
     setWorldPos(bag, bagAt.setY(worldPos(bag).y));
     let have: string[] = [];
     const clips = addPackClips(her, FEED_CLIPS).then((n) => { have = n; }).catch(() => {});
-    const homes = new Map([bag, jug].map((o) => [o, { p: worldPos(o), q: o.getWorldQuaternion(new THREE.Quaternion()) }]));
+    const homes = new Map([bag, jug].map((o) => [o, { p: worldPos(o), q: o.getWorldQuaternion(new THREE.Quaternion()), s: o.scale.clone() }]));
     const putBack = (o: THREE.Object3D) => {
       letGo(c, o);
       const h = homes.get(o)!;
       setWorldPos(o, h.p);
       setWorldQuat(o, h.q);
+      if (o.parent === c.scene) o.scale.copy(h.s);
     };
     c.cleanup(() => { for (const o of [bag, jug]) if (o.parent !== c.scene) putBack(o); });
     // the thing in her hand, her arm out over the bowl (the stirring clip), tipped while it pours
+    // the food: the bag in both hands, `pour_bag` (the food falls from its `pour` to its `stop`)
+    const pourBag = async (grow: (k: number) => void) => {
+      await clips;
+      if (!have.includes('pour_bag') || !bagInHands(c, bag)) return pour(bag, 'L', food, () => audio.rattle(), grow, 0xb5763d);
+      const t0 = packEvent('pour_bag', 'pour') ?? 0.56, t1 = packEvent('pour_bag', 'stop') ?? 1.1;
+      const top = worldPos(food);
+      const mouth = () => { const m = new THREE.Vector3(); bag.updateWorldMatrix(true, true); new THREE.Box3().setFromObject(bag).getCenter(m); return m; };
+      const play = her.playOnce('pour_bag');
+      await c.wait(t0);
+      audio.rattle();
+      await c.tween(t1 - t0, (k) => {
+        grow(k);
+        if (Math.random() < 0.35) { const m = mouth(); c.fx.burst(new THREE.Vector3(m.x + (top.x - m.x) * 0.6, (m.y + top.y) / 2, m.z + (top.z - m.z) * 0.6), 0xb5763d, 2); }
+      });
+      await play;
+      putBack(bag);
+      her.play('idle');
+    };
     const pour = async (thing: THREE.Object3D, side: 'L' | 'R', over: THREE.Object3D, sound: () => void, grow: (k: number) => void, color: number) => {
       await clips;
       if (!gripInHand(c, thing, side, 0.3)) setWorldPos(thing, handPoint(c, 0.75, 0.3));
@@ -629,12 +688,12 @@ export const feed: Activity = {
     return [
       {
         gesture: { kind: 'tap' }, target: bag, caption: 'Pour the food!', icon: '🥣',
-        react: () => pour(bag, 'L', food, () => audio.rattle(), (k) => { kib.visible = true; kib.scale.copy(kibS).multiplyScalar(Math.max(0.01, k * 0.6)); }, 0xb5763d),
+        react: () => pourBag((k) => { kib.visible = true; kib.scale.copy(kibS).multiplyScalar(Math.max(0.01, k * 0.6)); }),
       },
       {
         gesture: { kind: 'tap' }, target: bag, caption: 'More food!', icon: '🥣',
         react: async () => {
-          await pour(bag, 'L', food, () => audio.rattle(), (k) => kib.scale.copy(kibS).multiplyScalar(0.6 + 0.4 * k), 0xb5763d);
+          await pourBag((k) => kib.scale.copy(kibS).multiplyScalar(0.6 + 0.4 * k));
           // nom nom: he gets up and puts his nose in the bowl
           dog.rest = 'idle';
           dog.play('sniff');

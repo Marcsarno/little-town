@@ -31,6 +31,8 @@ export class FollowCamera {
   /** Column size and where her middle should be on it (share of the column height from the top). */
   private screen = { w: 390, h: 844, spotY: 0.45 };
   private shift = 0;
+  /** A quest camera move (src/game/quests/camkit.ts): while set, the camera is exactly this pose (lens shift included). */
+  cine: { pos: THREE.Vector3; look: THREE.Vector3; fov: number; shift: number } | null = null;
 
   /** bounds: [minX, minZ, maxX, maxZ] the look-at point may move in. */
   constructor(private bounds: [number, number, number, number]) {}
@@ -90,6 +92,15 @@ export class FollowCamera {
     this.place();
   }
 
+  /** The view without a quest camera move (the kit eases from and back to it). */
+  basePose() {
+    const pos = new THREE.Vector3().copy(this.target).addScaledVector(this.dir, this.distance);
+    const look = this.target.clone();
+    const k = this.shotBlend;
+    if (k > 0) { pos.lerp(this.shotPos, k); look.lerp(this.shotLook, k); }
+    return { pos, look, fov: FOV + (this.shotFov - FOV) * k, shift: (this.screen.spotY - 0.5) * (1 - k) };
+  }
+
   private place() {
     const pos = this.tmpPos.copy(this.target).addScaledVector(this.dir, this.distance);
     const look = this.tmpLook.copy(this.target);
@@ -104,7 +115,8 @@ export class FollowCamera {
     // close-ups centre their work again
     // (the view offset is given in column px, so the camera keeps the column's real aspect: three's
     // setViewOffset sets aspect = fullWidth / fullHeight)
-    const shift = (this.screen.spotY - 0.5) * (1 - k);
+    let shift = (this.screen.spotY - 0.5) * (1 - k);
+    if (this.cine) { pos.copy(this.cine.pos); look.copy(this.cine.look); fov = this.cine.fov; shift = this.cine.shift; }
     const cam = this.camera;
     const { w, h } = this.screen;
     if (cam.fov !== fov || this.shift !== shift || !cam.view || cam.view.fullWidth !== w || cam.view.fullHeight !== h) {

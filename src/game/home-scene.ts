@@ -276,6 +276,8 @@ export class HomeScene implements GameScene {
       busy: () => this.stations.busy || this.views.busy || !!this.family?.busy || this.leaving || this.ctx.hud.titleOpen || this.tutorial.blocking,
       poke: (o) => this.wobbler.poke(o, 0.6),
       guide: this.guide,
+      follow: this.follow,
+      light: this.light,
       elfFound: () => this.found,
       findElf: () => {
         if (!this.found) this.findElf();
@@ -546,6 +548,8 @@ export class HomeScene implements GameScene {
     const out: ActionCandidate[] = [];
     const busy = this.stations.busy || this.views.busy;
     if (this.leaving || busy || this.family?.busy || this.ctx.hud.titleOpen) return out;
+    // a quest beat that plays by itself (a camera move, a joke): no other button meanwhile
+    if (this.quest?.quiet) return out;
     const p = this.player.pos;
     const t = this.tutorial.action();
     if (t) out.push(t);
@@ -571,15 +575,18 @@ export class HomeScene implements GameScene {
         out.push({ key: `out:${d.id}`, id: 'out', tier: 2, depth: Math.hypot(p.x - d.pos[0], p.z - d.pos[1]) / DOOR_RADIUS, look: { icon: drive ? '🚗' : '🚪', label: drive ? 'Drive out' : 'Go out', kind: 'out' }, press: () => { this.doorNear = door; void this.goOut(door); } });
       }
     }
+    const only = this.quest?.onlyStation() ?? null;
     for (const { st, depth } of this.stations.inReach(p, 1.3)) {
+      if (only && st.id !== only) continue;
       const sq = this.quest?.stationQuest(st.id) ?? null;
       const look = sq?.label ? { icon: sq.icon, label: sq.label, kind: 'station' } : this.stations.look(st);
       out.push({ key: `station:${st.id}`, id: 'station', tier: sq ? 0 : 2, depth, look, press: () => void this.stations.start(st.id, this.quest?.stationQuest(st.id) ?? {}) });
     }
-    for (const v of this.views.inReach(p, 1.3)) {
+    // (quests 11 to 20: only the quest's own thing; no views or family moves to wander off to meanwhile)
+    for (const v of only ? [] : this.views.inReach(p, 1.3)) {
       out.push({ key: `view:${v.spot.id}`, id: 'station', tier: 2, depth: v.depth, look: this.views.look(v.spot), press: () => { if (!this.stations.busy) void this.views.open(v.spot.id); } });
     }
-    const fv = this.family && !this.family.busy ? this.family.near() : null;
+    const fv = this.family && !this.family.busy && !only ? this.family.near() : null;
     if (fv) {
       const at = this.family!.posOf(fv.id);
       const depth = at ? Math.hypot(at.x - p.x, at.z - p.z) / REACH[fv.id] : 1;
@@ -665,6 +672,10 @@ export class HomeScene implements GameScene {
 
   // ------------------------------------------------------------------ frame
   update(dt: number) {
+    // a quest camera move (src/game/quests/camkit.ts) runs on real time; its slowmo slows the whole scene
+    const cam = this.quest?.cam;
+    cam?.update(dt);
+    if (cam) dt *= cam.timeScale;
     this.player.update(dt, this.ctx.input.stick);
     this.baxter.update(dt, this.player.pos, this.player.actor.speed);
     this.elf.update(dt);
@@ -725,6 +736,8 @@ export class HomeScene implements GameScene {
       const targets = [{ p: new THREE.Vector3(p.x, 0.3, p.z), keep: 0.1 }, { p: new THREE.Vector3(p.x, 0.6, p.z), keep: 0.1 }, { p: new THREE.Vector3(p.x, 1.05, p.z), keep: 0.1 }];
       const run = this.stations.run;
       if (run && this.follow.shotBlend > 0.5) targets.push({ p: run.st.focus.clone(), keep: 0.35 });
+      const sub = this.quest?.q2.camSubject();   // a quest camera move: what it looks at stays in plain view
+      if (sub) targets.push({ p: sub, keep: 0.35 });
       // a close-up: everything of the house in front of the work is hidden while it lasts
       this.occluders.update(dt, this.follow.camera.position, targets, this.stations.closeUp() ?? this.views.closeUp());
     }
