@@ -96,6 +96,9 @@ async function friend(id: 'kayla' | 'harper', tint: Partial<typeof LOOKS.arianna
   return a;
 }
 
+/** The edge pointer's face in the town (px): the default 48 was easy to miss from the car. */
+const TOWN_POINTER = 72;
+
 export class TownQuests extends AwayQuests {
   private kit: ReturnType<TownScene['questKit']>;
   /** Where the where-to guide was set by the quest (tests). */
@@ -807,7 +810,7 @@ export class TownQuests extends AwayQuests {
     const t = this.town.navPointer();
     const ui = this.ui;
     if (!t || this.hidden() || this.talking || ui.cardOpen) { ui.placePointer(null); return; }
-    const st = this.stage, play = st.playRect(), M = 44;
+    const st = this.stage, play = st.playRect(), M = 56;   // the face is 72 px here (its arrow ring 108): kept whole inside the rect
     const x0 = M, x1 = st.width - M, y0 = Math.max(play.y, ui.stripBottom()) + M, y1 = play.y + play.h - M;
     const s = this.kit.project(t.x, 0.6, t.z);
     if (s && s.x > x0 && s.x < x1 && s.y > y0 && s.y < y1) { ui.placePointer(null); return; }
@@ -820,7 +823,7 @@ export class TownQuests extends AwayQuests {
     if (ux > 1e-6) k = Math.min(k, (x1 - c.x) / ux); else if (ux < -1e-6) k = Math.min(k, (x0 - c.x) / ux);
     if (uy > 1e-6) k = Math.min(k, (y1 - c.y) / uy); else if (uy < -1e-6) k = Math.min(k, (y0 - c.y) / uy);
     if (!Number.isFinite(k)) k = 0;
-    ui.placePointer({ x: c.x + ux * k, y: c.y + uy * k, angle: Math.atan2(uy, ux) });
+    ui.placePointer({ x: c.x + ux * k, y: c.y + uy * k, angle: Math.atan2(uy, ux) }, TOWN_POINTER);
   }
 
   /** The "!" over the tennis club's door while Coach Theo's quest is on offer. */

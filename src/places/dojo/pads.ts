@@ -172,7 +172,10 @@ export class Pads {
     this.hand.hidden = !b || !this.hintHand;
     for (const [k, el] of this.pads) el.classList.toggle('glow', !!b && k === id);
     if (!b) return;
-    const x = b.x + b.w / 2, y = b.y + b.h / 2;
+    // on the picture of the pad, not its middle: the ring and the hand covered the word beside it ("Jab")
+    const pic = this.pads.get(id!)!.querySelector('.pic');
+    const pb = pic ? this.boxOf(pic as HTMLElement) : null;
+    const x = pb ? pb.x + pb.w / 2 : b.x + b.w / 2, y = pb ? pb.y + pb.h / 2 : b.y + b.h / 2;
     this.ring.style.left = this.hand.style.left = x + 'px';
     this.ring.style.top = this.hand.style.top = y + 'px';
   }

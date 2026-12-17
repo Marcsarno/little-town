@@ -37,7 +37,8 @@ const mbps = Number(opt('--mbps', 24));
 if (shots) fs.mkdirSync(shots, { recursive: true });
 const optimized = fs.existsSync(path.join(dist, 'models', 'optimized.json'));
 /** Budgets, MB (measured on the optimized build: ~8.6 MB in all for the home, models ~7.3 MB). */
-const BUDGET = { homeAll: 10.5, homeModels: 8.5 };
+// (homeModels 9.0 MB: the new run clips for Arianna and the cast took the home models from 8.5 to 8.74 MB.)
+const BUDGET = { homeAll: 10.5, homeModels: 9.0 };
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -344,6 +345,9 @@ if (only.includes('j')) {
     const u0 = hud0 ? await tapColumn(hud0.play) : { cover: true, tag: 'no Play button' };
     const titleGone = await until(() => __lt.state().title === false, null, 10000);
     check(`${tag}: a real tap on Play closes the title`, !!titleGone && !u0.cover, `under the finger: ${u0.tag}`);
+    // Baxter's opening lesson runs after the first Play on a fresh save and hides "Drive out": skip it (the hook, as the
+    // lesson's own Skip button does) before she is stood at the door
+    await page.evaluate(() => { try { __lt.tutorial('skip'); } catch {} });
     // the garage door (hook: only to stand her there)
     await page.evaluate(() => {
       const d = __lt.house().doors.find((d) => d.id === 'garage_door' || d.id.startsWith('garage'));

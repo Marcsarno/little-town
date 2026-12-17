@@ -461,6 +461,8 @@ const toyPh = (i: number) => {
 // ------------------------------------------------------------------ teeth
 /** The toothpaste foam: how far under the mouth point it sits (m) and its biggest scale (was 1.4: a blob on her nose). */
 const FOAM_DOWN = 0.03, FOAM_MAX = 0.7;
+/** How much of the way toward the camera she turns her body for the "done" smile (the clip turns her head away from it). */
+const SMILE_TURN = 0.6;
 export const teeth: Activity = {
   id: 'teeth', side: -150, pitch: 22, fov: 60, girlInFrame: false, label: 'Brush teeth', icon: '🪥', room: 'bathroom', view: 1.25,
   // one cut to the close-up once she is on the stool (the camera easing in went through the wall on the way)
@@ -550,7 +552,14 @@ export const teeth: Activity = {
             // brush out, held up, a big smile at the mirror (event `smile`), then the brush goes back
             const smile = packEvent('brush_teeth_done', 'smile') ?? 0.5;
             void c.wait(smile).then(() => audio.sparkle(0.1));
-            await c.player.actor.playOnce('brush_teeth_done');
+            // the clip turns her head to the mirror, away from the camera: she turns her body toward the camera
+            // (SMILE_TURN of the way) for the smile, so the smile faces the picture, and back after
+            const a = c.player.actor, y0 = a.yaw, cam = c.toCamera();
+            const dy = Math.atan2(Math.sin(Math.atan2(cam.x, cam.z) - y0), Math.cos(Math.atan2(cam.x, cam.z) - y0)) * SMILE_TURN;
+            await c.tween(0.3, (k) => a.turnTo(y0 + dy * k, 1, 1e9));
+            await a.playOnce('brush_teeth_done');
+            await c.tween(0.3, (k) => a.turnTo(y0 + dy * (1 - k), 1, 1e9));
+            a.yaw = y0;
           }
           letGo(c, brush);
           held = false;

@@ -582,16 +582,12 @@ try {
       let q = await sch();
       for (let t = 0; t < 14 && q.auto; t += 0.5) { await tick(0.5); q = await sch(); }
       if (id === 'slide') await shot('recess-after-sign');
-      await page.waitForTimeout(450);   // the toy button's 0.35 s pop-in (CSS, real time) overshoots to 1.14x: measure and tap it at rest
-      const go = (await bxs()).ui.go;
-      const walked = !q.auto && q.action === 'pl_' + id && !!go;
-      if (go) probs.push(...(await assertReachable(page, [{ ...go, name: id + ' button' }], `(f) ${id}`, { throws: false, button: true, el: '.pl-school-recess' })).problems);
-      check(`(f) ${id}: a real tap on its sign walks her to the toy, its button shows (56 px+, reachable)`, walked && probs.length === 0, probs.slice(0, 3).join(' | ') + ` action ${q.action}, auto ${q.auto}`);
-      if (!walked) continue;
-      await touchBox(go);
+      // she tapped the sign: the toy starts by itself when she gets there (no toy button any more, no second tap)
       await tick(0.3);
       q = await sch();
-      if (q.activity !== id) { check(`(f) ${id}: its button starts it`, false, `activity ${q.activity}`); continue; }
+      const walked = !q.auto && q.activity === id;
+      check(`(f) ${id}: a real tap on its sign walks her to the toy and it starts by itself (no button to find)`, walked && probs.length === 0, probs.slice(0, 3).join(' | ') + ` action ${q.action}, auto ${q.auto}, activity ${q.activity}`);
+      if (!walked) continue;
       await everywhere(`(f) recess, ${id}`, 'school', { thumb: false });
       if (id === 'slide') {
         for (let ride = 0; ride < 2; ride++) {

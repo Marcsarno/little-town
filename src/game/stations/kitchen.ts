@@ -555,6 +555,8 @@ export const dishes: Activity = {
 const FEED_STAND = { x: 0, z: 0.3 };
 const FEED_DOG = { x: -0.62, z: 0.82 };
 const FEED_CLIPS = ['stir'];
+/** Where the food bag rests during the task (station-local): behind the food bowl, between Baxter and her feet. */
+const FEED_BAG = { x: -0.34, z: 0.5 };
 
 /** Baxter at his bowl (side-on to the camera, nose to the food), sitting. */
 function dogAtBowl(c: ActivityCtx) {
@@ -597,6 +599,10 @@ export const feed: Activity = {
     const kib = c.part('kibble'), water = c.part('water');
     const kibS = kib.scale.clone(), watS = water.scale.clone();
     const her = c.player.actor, dog = c.baxter.actor;
+    // the house puts the food bag where Baxter sits (at her left, level with the bowls): set it on the floor behind the
+    // food bowl instead, clear of him and of her feet; the station puts it back on its shelf spot when the task ends
+    const bagAt = c.local(FEED_BAG.x, 0, FEED_BAG.z);
+    setWorldPos(bag, bagAt.setY(worldPos(bag).y));
     let have: string[] = [];
     const clips = addPackClips(her, FEED_CLIPS).then((n) => { have = n; }).catch(() => {});
     const homes = new Map([bag, jug].map((o) => [o, { p: worldPos(o), q: o.getWorldQuaternion(new THREE.Quaternion()) }]));

@@ -210,6 +210,8 @@ export class Family {
   visiting: boolean;
   /** While true nobody says hello (a quest's speech bubble is up). */
   quiet = false;
+  /** A quest's picture: the camera looks at this floor point (set every frame by the quest; null: follow her). */
+  look: { x: number; z: number } | null = null;
   /** Column px: hello bubbles stay below this (the quest strip's bottom edge; 0 = no strip). */
   topLimit = 0;
   /** People a quest holds in a pose (no routine, no hello, no together-button), see questPose(). */
@@ -829,6 +831,8 @@ export class Family {
 
   /** While a together-action runs the camera looks between the two of them (null: follow her as usual). */
   focus(): THREE.Vector3 | null {
+    // a quest asked for a picture with her and one person in it (HomeQuests: the shoe quest's give and its card)
+    if (this.look) return this.v2.set(this.look.x, 0, this.look.z);
     const r = this.run;
     if (!r?.m.actor) return null;
     const a = r.m.actor.object.position, p = this.her();

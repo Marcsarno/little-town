@@ -359,14 +359,14 @@
 
 /* the hint: the park's ring and ghost hand (src/places/town/park.css), on the pad to tap */
 .pl-dojo-ghostring {
-  position: absolute; width: 76px; height: 76px; margin: -38px 0 0 -38px; border-radius: 50%; box-sizing: border-box;
+  position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; box-sizing: border-box;
   border: 5px solid rgba(255, 255, 255, 0.95);
   box-shadow: 0 0 0 4px rgba(255, 196, 61, 0.75), 0 0 18px 6px rgba(255, 230, 140, 0.8);
   animation: pl-dojo-ringpulse 0.9s ease-in-out infinite;
 }
 @keyframes pl-dojo-ringpulse { 0%, 100% { transform: scale(0.85); opacity: 0.75; } 50% { transform: scale(1.12); opacity: 1; } }
 .pl-dojo-ghosthand {
-  position: absolute; font-size: 56px; line-height: 1; margin: -6px 0 0 -22px;
+  position: absolute; font-size: 56px; line-height: 1; margin: 6px 0 0 -30px;
   filter: drop-shadow(0 4px 4px rgba(74, 47, 60, 0.35));
   animation: pl-dojo-ghosttap 0.9s ease-in-out infinite;
 }

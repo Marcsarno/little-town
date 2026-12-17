@@ -94,10 +94,10 @@ function ownScale(sock: THREE.Object3D) {
   return 1 / Math.max(1e-3, rel);
 }
 
-/** The cookie quest: Gumdrop sits on the back of the armchair, right behind Dad, for the burp. */
-const ELF_BURP_SPOT = { pos: [1.7, 0.84, -2.63] as [number, number, number], yaw: -0.436 };
+/** The cookie quest: Gumdrop sits on the back of the armchair, beside Dad's head (0.15 m east: right behind it he was hidden), for the burp. */
+const ELF_BURP_SPOT = { pos: [1.85, 0.84, -2.58] as [number, number, number], yaw: -0.436 };
 /** The snore quest: Djadju asleep in the yellow armchair; Dad reads at the kitchen table meanwhile. */
-const DJADJU_CHAIR = { x: 1.54, z: -2.28, yaw: -0.436, clip: 'sit', seat: 0.45, asleep: true };
+const DJADJU_CHAIR = { x: 1.49, z: -2.17, yaw: -0.436, clip: 'sit', seat: 0.45, asleep: true };
 const DAD_KITCHEN = { x: 5.45, z: -3.74, yaw: 0, clip: 'read_sit', seat: 0.47 };
 const DJADJU_UP = { x: 1.25, z: -1.75, yaw: -0.5, clip: 'idle' };
 /** The art quest: Lilah by her scribbled wall, very proud, a marker in her hand; Mom comes to look at the end. */
@@ -119,6 +119,12 @@ const PARTY_SPOTS: Partial<Record<FamilyId, { x: number; z: number }>> = {
 };
 /** The shoe quest: Babcia stands in the living room holding her shoe out; Baxter sits very still beside her. */
 const BABCIA_SHOE = { x: 0.15, z: 0.15, yaw: 0, clip: 'idle' };
+/**
+ * The shoe quest's give and its end card: the camera looks at a point this many metres north of the northern one of her
+ * and Babcia, so both stand low in the picture (Babcia was above the strip and under the speech bubble, off the top;
+ * the card covers 150 to 400 px from the top, and with this both stand below it, her feet above the bottom edge).
+ */
+const GIVE_LOOK_NORTH = 0.85;
 const BAXTER_GUILTY = { x: 0.85, z: 0.35, yaw: -0.3 };
 const GUILTY_NEAR = 5.5;   // m from his spot: nearer than this he sits there (the living room), else he follows her
 /** Outside: past the kitchen door into the yard. */
@@ -181,6 +187,8 @@ export class HomeQuests implements QuestScene {
   /** What the guide points at now (null: nothing). */
   private guide: (() => Place3 | null) | null = null;
   private talking: { res: () => void; t: number; who: Who } | null = null;
+  /** The give / card picture (see GIVE_LOOK_NORTH): who is in it with her; null: she is followed as usual. */
+  private framing: { who: FamilyId } | null = null;
   private quip: { who: Who; text: string; t: number } | null = null;
   private offering: { def: QuestDef; res: () => void; walking: boolean } | null = null;
   /** The quest's thing for the action button: its look, what pressing does, how deep in range she is (0 at it, 1 at the edge). */
@@ -485,6 +493,7 @@ export class HomeQuests implements QuestScene {
     this.guide = () => this.place(to);
     await this.until(() => !this.d.busy() && !this.talking && this.near(to, giveReach(who)));
     this.guide = null;
+    if (def.id === 'shoe' && isFamily(who)) this.framing = { who };   // Babcia and she both in the picture
     // hand it over: she turns to them, the thing flies into their hands
     const p = this.d.player;
     p.locked = true;
@@ -2111,6 +2120,7 @@ export class HomeQuests implements QuestScene {
     const counts = () => { if (this.live) d.hud.setCounts({ stars: totalStars(), squishies: save.squishies, day: save.day }); };
     setTimeout(counts, 1400);
     await card;
+    this.framing = null;
     counts();
     if (r.keepsake && this.shelf.ok) await this.flyKeepsake(r.keepsake);
     this.clearWorld();
@@ -2126,6 +2136,17 @@ export class HomeQuests implements QuestScene {
         g.rest(bed ? { x: bed[0], z: bed[2], yaw: bed[3] } : null);
       }
     }
+  }
+
+  /** The give / card picture: the camera looks between her and the person, a bit north. */
+  private updateFraming() {
+    const f = this.d.family;
+    if (!f) return;
+    const fr = this.framing;
+    const a = fr ? f.actorOf(fr.who) : null;
+    if (!fr || !a) { f.look = null; if (fr) this.framing = null; return; }
+    const her = this.d.player.pos, him = a.object.position;
+    f.look = { x: (her.x + him.x) / 2, z: Math.min(her.z, him.z) - GIVE_LOOK_NORTH };
   }
 
   /** The keepsake flies from her to its cubby and pops in. */
@@ -2155,6 +2176,7 @@ export class HomeQuests implements QuestScene {
     this.t += dt;
     const d = this.d;
     if (this.talking) this.talking.t += dt;
+    this.updateFraming();
     for (const w of this.waits.slice()) if (w.test()) { this.waits.splice(this.waits.indexOf(w), 1); w.res(); }
 
     // walk-into finds
@@ -2635,7 +2657,7 @@ export class HomeQuests implements QuestScene {
     if (this.d.stations.onDone) this.d.stations.onDone = null;
     this.d.player.locked = false;
     this.d.player.actor.carry = null;
-    if (this.d.family) { this.d.family.quiet = false; this.d.family.faceHer([]); }
+    if (this.d.family) { this.d.family.quiet = false; this.d.family.faceHer([]); this.d.family.look = null; }
     this.clearWorld();
     this.hat?.removeFromParent();
     for (const q of this.puffs) { q.s.removeFromParent(); q.s.material.dispose(); }
