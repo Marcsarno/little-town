@@ -124,3 +124,9 @@ export const SKILL_NAME: Record<SkillId, string> = {
   plural: 'Plurals', past: 'Past tense', contract: 'Contractions', fix: 'Fix the sentence', abc: 'ABC order',
   build: 'Build a sentence', context: 'Context clues', passage: 'Reading a story',
 };
+
+/**
+ * How dark the screen goes in a fade between two pictures (recess, the class, a quest scene): never fully, so no
+ * frame is ever a blank purple rectangle (the swap happens under a dim picture, not under nothing).
+ */
+export const FADE_PEAK = 0.85;

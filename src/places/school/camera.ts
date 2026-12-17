@@ -42,6 +42,10 @@ export class PlayCamera {
     const p = THREE.MathUtils.degToRad(pitch);
     const cam = this.camera;
     cam.fov = FOV;
+    // the depth range hugs what is in view: the lawn and the sand are only a millimetre apart in school.glb, and with
+    // a near plane at half a metre a camera 40 m away cannot tell them apart (a striped, flickering ground)
+    cam.near = Math.max(0.5, dist * 0.5);
+    cam.far = dist * 3 + 40;
     cam.position.set(target.x, target.y + Math.sin(p) * dist, target.z + Math.cos(p) * dist);
     cam.lookAt(target);
     cam.setViewOffset(w, h, 0, h / 2 - cy, w, h);

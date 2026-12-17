@@ -83,6 +83,7 @@ export class TownScene implements GameScene {
   usingModel = false;
   world!: World;
   private footWorld: World | null = null;
+  private footSet: { colliders: Collider[]; bounds: [number, number, number, number] } | null = null;
   private graph!: RoadGraph;
   private cam!: TownCamera;
   private light!: Daylight;
@@ -587,13 +588,18 @@ export class TownScene implements GameScene {
     this.setMode('drive');
   }
 
-  /** A free spot beside the car on the door side (or the other side, or behind). */
-  private besideCar(towards: [number, number]) {
+  /**
+   * A free spot beside the car, clear of it (the camera looks from the south, so a car's side hides the legs of
+   * someone standing close behind it: the spot is a whole stride past the car's side, and `towards` picks the side).
+   * `faceCamera` prefers the side toward the camera (south), where nothing stands between her and the picture.
+   */
+  private besideCar(towards: [number, number], faceCamera = false) {
     const d = this.driver, rx = Math.cos(d.yaw), rz = -Math.sin(d.yaw);
-    const side = Math.sign((towards[0] - d.x) * rx + (towards[1] - d.z) * rz) || 1;
-    const off = this.car.width / 2 + 0.5;
-    const tries: [number, number][] = [[side * rx * off, side * rz * off], [-side * rx * off, -side * rz * off], [-Math.sin(d.yaw) * 1.4, -Math.cos(d.yaw) * 1.4]];
-    for (const [ox, oz] of tries) if (this.world.overlap(d.x + ox, d.z + oz, 0.3) === 0) return { x: d.x + ox, z: d.z + oz };
+    let side = Math.sign((towards[0] - d.x) * rx + (towards[1] - d.z) * rz) || 1;
+    if (faceCamera && Math.abs(rz) > 0.3) side = Math.sign(rz) || 1;
+    const off = this.car.width / 2 + 1.15;
+    const tries: [number, number][] = [[side * rx * off, side * rz * off], [-side * rx * off, -side * rz * off], [-Math.sin(d.yaw) * 2.2, -Math.cos(d.yaw) * 2.2]];
+    for (const [ox, oz] of tries) if (this.world.overlap(d.x + ox, d.z + oz, 0.35) === 0) return { x: d.x + ox, z: d.z + oz };
     return { x: d.x + tries[0][0], z: d.z + tries[0][1] };
   }
 
@@ -604,7 +610,7 @@ export class TownScene implements GameScene {
     this.setMode('hop');
     this.markVisited(r.place.id);
     const g = this.girl, d = this.dog;
-    const spot = this.besideCar(r.place.door);
+    const spot = this.besideCar(r.place.door, true);
     const from = g.object.getWorldPosition(new THREE.Vector3());
     const dFrom = d.object.getWorldPosition(new THREE.Vector3());
     this.scene.attach(g.object);
@@ -687,6 +693,7 @@ export class TownScene implements GameScene {
     });
     near.push({ t: 'box', x: d.x, z: d.z, w: this.car.width, d: this.car.length, rot: d.yaw });
     this.footWorld = new World(near, [x0, z0, x1, z1]);
+    this.footSet = { colliders: near, bounds: [x0, z0, x1, z1] };
     this.player = new Player(this.girl, this.footWorld);
     this.baxter = new Baxter(this.dog, this.footWorld);
     this.player.place(this.girl.object.position.x, this.girl.object.position.z, this.girl.yaw);
@@ -718,9 +725,25 @@ export class TownScene implements GameScene {
     this.park?.end('car');
     this.setMode('board');
     const spot = this.besideCar([this.girl.object.position.x, this.girl.object.position.z]);
-    const walk = this.girl.moveTo(spot.x, spot.z, 2.2, this.footWorld);
-    await Promise.race([walk, tween(4, () => {})]);
-    if (this.left) return;
+    // she walks (briskly) the whole way round the walls and the people, then hops in from beside the car: a short
+    // time limit used to cut the walk and hop her across the park from wherever she was
+    const g = this.girl.object.position;
+    let from: { x: number; z: number } = { x: g.x, z: g.z };
+    const wp: { x: number; z: number }[] = [];
+    // the way is planned on a copy of the park's ground with the people in it as obstacles (a corridor one person
+    // fills is then not taken); with no way round, the plain ground and the side-steps below do their best
+    const fs = this.footSet;
+    const plan = fs && this.park ? new World([...fs.colliders, ...this.park.bodyColliders(0.35)], fs.bounds) : this.footWorld;
+    const planned = plan ? plan.path(from, spot) : [];
+    for (const q of planned.length ? planned : this.footWorld ? this.footWorld.path(from, spot) : []) wp.push(q);
+    if (!wp.length) wp.push(spot);
+    for (const q of wp) {
+      for (const r of this.park ? this.park.detour(from, q) : [q]) {
+        await Promise.race([this.girl.moveTo(r.x, r.z, 3.0, this.footWorld), tween(Math.hypot(r.x - from.x, r.z - from.z) / 2 + 1.5, () => {})]);
+        if (this.left) return;
+        from = { x: this.girl.object.position.x, z: this.girl.object.position.z };
+      }
+    }
     await this.hopIn();
   }
 
@@ -831,7 +854,12 @@ export class TownScene implements GameScene {
       const door = this.atRing.place.door;
       // a door behind the car (south of it, as in the grey-box town) needs the car higher on the screen
       this.cam.spotWish = door[1] > d.z + 1 ? 0.45 : 0.74;
-      this.cam.update(dt, (d.x + door[0]) / 2, (d.z + door[1]) / 2, 0, 0);
+      // the car keeps to the middle third of the picture sideways, and the door stays in it too: the camera leans toward
+      // the door by 12% of the picture's width and, when the door is far to the side (the garden door of home is 8.5 m
+      // away: half-way would push the car to the screen edge), pulls back until both fit
+      const dx = door[0] - d.x, viewW = Math.max(11, Math.abs(dx) / 0.56);
+      this.cam.zoomWish = 11 / viewW;
+      this.cam.update(dt, d.x + Math.sign(dx) * Math.min(Math.abs(dx) / 2, viewW * 0.12), (d.z + door[1]) / 2, 0, 0);
     } else {
       this.cam.foot = Math.max(0, this.cam.foot - dt * 1.5);
       this.cam.spotWish = 0.74;
@@ -1015,12 +1043,39 @@ export class TownScene implements GameScene {
     return true;
   }
 
+  private signV = new THREE.Vector3();
+  private signW = new THREE.Vector3();
+  /**
+   * A place's sign floats 3 m up; seen from the south that is near the top of the picture when the place is at the
+   * top, and it would sit on the star chips. The sign comes down until its top edge is under the pills (never
+   * under 0.4 m high, never lower than it already is); a sign that still reaches the pills then (its place is at
+   * the top edge of the picture) fades out until the car comes closer. Returns true while it must be hidden.
+   */
+  private keepSignBelowPills(r: Ring): boolean {
+    const st = this.ctx.stage, cam = this.cam.camera, minTop = st.playRect().y + 4;
+    const gy = r.group.position.y, h = r.sign.position.y;
+    const at = this.signV.set(r.group.position.x + r.sign.position.x, gy + h, r.group.position.z + r.sign.position.z);
+    const a = this.signW.copy(at).project(cam);
+    if (a.z > 1) return false;
+    const sy = ((1 - a.y) / 2) * st.height;
+    const b = this.signV.copy(at).setY(at.y - 1).project(cam);
+    const ppm = (((1 - b.y) / 2) * st.height - sy);        // px per metre going down
+    if (ppm < 1) return false;
+    const half = (r.sign.scale.y / 2) * ppm * 0.9;          // the picture of the sign is not the whole sprite square
+    const over = minTop - (sy - half);
+    if (over <= 0) return false;
+    const y = Math.max(0.4, h - over / ppm);
+    r.sign.position.y = y;
+    return over - (h - y) * ppm > 2;
+  }
+
   private updateRings(dt: number) {
     for (const r of this.rings) {
       r.sign.position.y = 3.0 + Math.sin(this.time * 2 + r.group.position.x) * 0.12;
+      const tuck = this.keepSignBelowPills(r);
       const near = Math.hypot(r.place.park[0] - this.driver.x, r.place.park[1] - this.driver.z) < RING_R + 0.8 || this.atRing === r;
       const sm = r.sign.material as THREE.SpriteMaterial;
-      sm.opacity += ((near ? 0.3 : 1) - sm.opacity) * Math.min(1, dt * 5);
+      sm.opacity += ((tuck ? 0 : near ? 0.3 : 1) - sm.opacity) * Math.min(1, dt * 5);
       sm.transparent = true;
       const k = 0.4 + 0.25 * Math.sin(this.time * 3);
       (r.glow.material as THREE.MeshBasicMaterial).opacity = r.armed ? k + 0.1 : 0.18;

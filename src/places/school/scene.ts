@@ -21,7 +21,7 @@ import { generate, STATIC_BANK } from './questions';
 import { Recess, ring } from './recess';
 import { RecessUi } from './recess-ui';
 import { loadRoom, type Room } from './room';
-import { subjectOf, type Level, type Question, type Subject } from './types';
+import { FADE_PEAK, subjectOf, type Level, type Question, type Subject } from './types';
 import { SchoolUi } from './ui';
 import { quests } from '../../game/quests/manager';
 import './quest';
@@ -137,6 +137,7 @@ export class SchoolScene implements GameScene {
     this.lesson = buildLesson({ reading: this.slice.levelR as Level, math: this.slice.levelM as Level }, new Set(this.slice.seen), rng);
     this.shuffleRng = rng;
     this.ui = new SchoolUi(this.ctx.stage.container);
+    this.ui.noteLimit = () => this.ctx.stage.thumbZone().y;
     this.ui.on('choose', (k) => { this.idleT = Math.min(this.idleT, 0); this.choose(k); });
     this.ui.on('next', () => this.next());
     this.hint = new PlaceHint(this.ctx.stage.container);
@@ -332,10 +333,12 @@ export class SchoolScene implements GameScene {
 
   /** The Next / Finish button's centre (column px), or null. */
   private nextSpot() {
-    const c = this.ui.centerOf('[data-act="next"]');
-    if (!c || this.stage !== 'answered' || this.phase !== 'lesson') return null;
+    const r = this.ui.rectOf('[data-act="next"]');
+    if (!r || this.stage !== 'answered' || this.phase !== 'lesson') return null;
     const b = this.ctx.stage.container.getBoundingClientRect();
-    return { x: c.x - b.left, y: c.y - b.top, r: 46 };
+    // the ring sits at the right end of the long button, inside it, so the word ("Next", "Finish") stays clear of it
+    const rad = Math.min(r.height / 2 - 4, 30);
+    return { x: r.right - b.left - rad - 14, y: r.top - b.top + r.height / 2, r: rad };
   }
 
   private next() {
@@ -377,12 +380,12 @@ export class SchoolScene implements GameScene {
     for (const p of [this.maya, this.jo]) void seatedClip(p, 'hand_up', true);
     this.cheer(true);
     await tween(1.6, () => {});
-    await tween(0.35, (k) => this.ctx.hud.setFade(k));
+    await tween(0.35, (k) => this.ctx.hud.setFade(k * FADE_PEAK));
     this.recess.start();
     this.scene.background = new THREE.Color(0x9bdd55);   // the lawn's green past the fence (the wide shot shows beyond the ground), not the classroom's cream
     this.phase = 'recess';
     this.recess.update(0);
-    await tween(0.35, (k) => this.ctx.hud.setFade(1 - k));
+    await tween(0.35, (k) => this.ctx.hud.setFade((1 - k) * FADE_PEAK));
   }
 
   /** The bell after recess: back at the desks, and the end card. */
@@ -394,7 +397,7 @@ export class SchoolScene implements GameScene {
     const s = this.recess.project(m.setY(this.maya.height + 0.15));
     this.rui.say('The bell! Back to class!', s.x, s.y, 1.5);
     await tween(1.3, () => {});
-    await tween(0.35, (k) => this.ctx.hud.setFade(k));
+    await tween(0.35, (k) => this.ctx.hud.setFade(k * FADE_PEAK));
     this.recess.stop();
     this.scene.background = new THREE.Color(0xfff0d6);
     this.toClassroom();
@@ -415,7 +418,7 @@ export class SchoolScene implements GameScene {
     this.cheer(true);
     void this.teacher.actor.playOnce(this.teacher.actor.has('clap') ? 'clap' : 'wave');
     audio.jingle();
-    await tween(0.35, (k) => this.ctx.hud.setFade(1 - k));
+    await tween(0.35, (k) => this.ctx.hud.setFade((1 - k) * FADE_PEAK));
   }
 
   private done() {

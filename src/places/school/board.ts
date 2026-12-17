@@ -39,7 +39,9 @@ export function boardFor(q: Question, answered = false): BoardText {
   else if (p.length <= 22) big = p;
   else big = sub === 'math' ? '1 2 3' : 'A b c';
   if (answered && right) {
-    if (big.includes('?')) return { big: big.replace('?', right), small, done: true };
+    // only a "?" that stands for the missing number or word ("3 - 2 = ?", "bed + time = ?") is filled in; a whole
+    // question ("Is 41 even or odd?") stays as it is and the answer goes on a line of its own under it
+    if (big.includes('?') && /(=\s*|^\s*)\?\s*$/.test(big)) return { big: big.replace('?', right), small, done: true };
     if (big.includes('☐')) return { big: big.replace('☐', right), small, done: true };
     if (big.includes('_')) return { big: big.replace(/_+/, right), small, done: true };
     return { big, small, answer: right, done: true };

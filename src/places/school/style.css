@@ -40,7 +40,7 @@
 .pl-school-card h2 { margin: 0; font-size: 22px; line-height: 1.2; color: var(--ink); text-align: center; }
 .pl-school-story { background: #fff2d9; border-radius: 14px; padding: 6px 12px; }
 .pl-school-story b { font-size: 18px; color: #b9742c; }
-.pl-school-story p { margin: 0; font-size: 18px; line-height: 1.25; }
+.pl-school-story p { margin: 0; font-size: 19px; line-height: 1.25; }
 
 /* the hint / "why" note, just under the card */
 .pl-school-note {
@@ -168,8 +168,12 @@
 /* speech bubble (its tail points down at the speaker) */
 .pl-school-bubble {
   position: absolute;
+  z-index: 4;   /* over the edge signs: a bubble is read whole */
   transform: translate(-50%, -100%);
-  max-width: 220px;
+  /* as wide as its words (a fixed 220 px box let "The bell! Back to class!" run out of its bubble and off the screen) */
+  width: max-content;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
   padding: 8px 16px;
   border-radius: 18px;
   background: #fffdf6;
@@ -177,7 +181,6 @@
   font-size: 22px;
   font-weight: 800;
   text-align: center;
-  white-space: nowrap;
 }
 .pl-school-bubble::after {
   content: '';

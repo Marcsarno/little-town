@@ -27,6 +27,7 @@ import type { ModelAsset } from '../../core/models';
 import { PlayCamera, type Shot } from './camera';
 import { standUp, type Person } from './people';
 import { PlaceHint } from '../tennis/place-hint';
+import { FADE_PEAK } from './types';
 import type { SchoolScene } from './scene';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -204,11 +205,11 @@ export class SchoolQuests extends AwayQuests {
   /** Classroom or playground (a short fade between them, like the bell's). */
   private async toArea(a: Area, cut = false) {
     if (this.area === a && !cut) return;
-    if (!cut) await this.anim(0.35, (k) => this.kit.hud.setFade(k));
+    if (!cut) await this.anim(0.35, (k) => this.kit.hud.setFade(k * FADE_PEAK));
     this.area = a;
     this.kit.scene.background = new THREE.Color(a === 'yard' ? 0x9bdd55 : 0xfff0d6);
     this.snap = true;
-    if (!cut) { await this.wait(0.15); await this.anim(0.35, (k) => this.kit.hud.setFade(1 - k)); }
+    if (!cut) { await this.wait(0.15); await this.anim(0.35, (k) => this.kit.hud.setFade((1 - k) * FADE_PEAK)); }
   }
 
   /** The quest's cage on the pet table instead of the model's (its door open until he is home). */
@@ -302,14 +303,14 @@ export class SchoolQuests extends AwayQuests {
 
   /** Out the door: both on the playground by the gate. */
   private async toYard(cut = false) {
-    if (!cut) await this.anim(0.35, (k) => this.kit.hud.setFade(k));
+    if (!cut) await this.anim(0.35, (k) => this.kit.hud.setFade(k * FADE_PEAK));
     this.area = 'yard';
     this.kit.scene.background = new THREE.Color(0x9bdd55);
     this.stand(this.girl, GATE.x, GATE.z, Math.PI);
     this.stand(this.nora, NORA_GATE.x, NORA_GATE.z, -Math.PI * 0.75);
     this.focus = () => [...this.herPts(), ...this.noraPts()];
     this.snap = true;
-    if (!cut) { await this.wait(0.15); await this.anim(0.35, (k) => this.kit.hud.setFade(1 - k)); }
+    if (!cut) { await this.wait(0.15); await this.anim(0.35, (k) => this.kit.hud.setFade((1 - k) * FADE_PEAK)); }
   }
 
   // ------------------------------------------------------------------ 2 the clue cards
@@ -535,7 +536,7 @@ export class SchoolQuests extends AwayQuests {
       this.focus = () => [...this.herPts(), ...this.noraPts()];
       await this.button('🏫', TEXT.hamster.cage.button);
       if (!this.live) return;
-      await this.anim(0.35, (k) => this.kit.hud.setFade(k));
+      await this.anim(0.35, (k) => this.kit.hud.setFade(k * FADE_PEAK));
       this.area = 'class';
       this.kit.scene.background = new THREE.Color(0xfff0d6);
       this.stand(g, DOOR_IN.x, DOOR_IN.z - 0.2, Math.PI);
@@ -543,7 +544,7 @@ export class SchoolQuests extends AwayQuests {
       this.holdHamster(true);
       this.snap = true;
       await this.wait(0.15);
-      await this.anim(0.35, (k) => this.kit.hud.setFade(1 - k));
+      await this.anim(0.35, (k) => this.kit.hud.setFade((1 - k) * FADE_PEAK));
     } else if (!this.hamster) this.holdHamster(true);
     if (!this.live || !this.cage) return;
     // a tap on the cage: she walks over, he hops in, the door shuts, the class cheers

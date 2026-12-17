@@ -15,6 +15,8 @@ export class SchoolUi {
   private card: HTMLDivElement;
   private note: HTMLDivElement;
   private panel: HTMLDivElement;
+  /** The lowest y the note may reach (the top of the thumb zone: nothing she reads goes under her thumb). */
+  noteLimit: () => number = () => Infinity;
   private handlers: { choose?: (i: number) => void; next?: () => void; done?: () => void } = {};
 
   constructor(container: HTMLElement) {
@@ -91,8 +93,12 @@ export class SchoolUi {
     const n = this.note;
     n.hidden = false;
     n.className = 'pl-school-note ' + cls;
-    n.style.top = this.cardBottom() + 8 + 'px';
     n.innerHTML = html;
+    // the note sits just above the answer buttons (over the classroom floor), never over the board she reads
+    const first = this.panel.firstElementChild as HTMLElement | null;
+    const below = this.cardBottom() + 8;
+    const above = first && !this.panel.hidden ? this.panel.offsetTop + first.offsetTop - n.offsetHeight - 12 : below;
+    n.style.top = Math.max(below, Math.min(above, this.noteLimit() - n.offsetHeight - 4)) + 'px';
   }
 
   /** A wrong tap: the button shakes and goes quiet, a gentle hint appears. Nothing is lost. */
@@ -154,6 +160,12 @@ export class SchoolUi {
     if (!el) return null;
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  /** The box of a thing inside the card or panel in screen px, or null. */
+  rectOf(selector: string) {
+    const el = this.panel.querySelector<HTMLElement>(selector) ?? this.card.querySelector<HTMLElement>(selector);
+    return el ? el.getBoundingClientRect() : null;
   }
 
   text() {

@@ -557,87 +557,87 @@ const context: Question[] = CONTEXT_ROWS.map(([level, sentence, word, opts]) => 
 // ------------------------------------------------------------------ short stories
 interface Story { title: string; text: string; qs: [Level, string, string[], string, string][] }
 export const STORIES: Story[] = [
-  { title: "Baxter's Ball", text: 'Baxter has a red ball. He likes to chase it in the yard. One day the ball rolled under the fence. Arianna found a long stick and pulled it back. Baxter wagged his tail and licked her hand.', qs: [
+  { title: "Baxter's Ball", text: 'Baxter\'s red ball rolled under the fence. Arianna got it back with a stick, and Baxter wagged his tail.', qs: [
     [1, 'What color is Baxter\'s ball?', ['red', 'blue', 'green'], 'Look at the first sentence.', 'The story says Baxter has a red ball.'],
-    [1, 'Who found a stick?', ['Arianna', 'Baxter', 'Lilah'], 'Look at sentence four.', 'Arianna found a long stick.'],
-    [2, 'Where did the ball roll?', ['under the fence', 'into the pond', 'up a tree'], 'Look at sentence three.', 'The ball rolled under the fence.'],
+    [1, 'Who got the ball back?', ['Arianna', 'Baxter', 'Lilah'], 'Look at the second sentence.', 'Arianna got it back with a stick.'],
+    [2, 'Where did the ball roll?', ['under the fence', 'into the pond', 'up a tree'], 'Look at the first sentence.', 'The ball rolled under the fence.'],
     [3, 'Why did Baxter wag his tail?', ['He was happy to get his ball', 'He was cold', 'He was sleepy'], 'How does a dog act when it is happy?', 'Arianna got his ball back, so he was happy.']] },
-  { title: "Gumdrop's Hiding Spot", text: 'Every night, Gumdrop the elf finds a new place to hide. Last night he hid in the cereal box. Arianna laughed when she saw his red hat sticking out. Lilah wanted to touch him. Arianna said, "No touching, or he loses his magic!"', qs: [
-    [1, 'Where did Gumdrop hide last night?', ['in the cereal box', 'under the bed', 'in the car'], 'Look at sentence two.', 'He hid in the cereal box.'],
-    [2, 'What did Arianna see sticking out?', ['his red hat', 'his green shoe', 'his long beard'], 'Look at sentence three.', 'She saw his red hat sticking out.'],
+  { title: "Gumdrop's Hiding Spot", text: 'Last night Gumdrop the elf hid in the cereal box, with his red hat sticking out. Arianna said, "No touching, or he loses his magic!"', qs: [
+    [1, 'Where did Gumdrop hide last night?', ['in the cereal box', 'under the bed', 'in the car'], 'Look at the first sentence.', 'He hid in the cereal box.'],
+    [2, 'What was sticking out?', ['his red hat', 'his green shoe', 'his long beard'], 'Look at the first sentence.', 'His red hat was sticking out.'],
     [3, 'Why should Lilah not touch Gumdrop?', ['so he keeps his magic', 'because he is hot', 'because he is asleep'], 'Read what Arianna said.', 'If you touch him, he loses his magic.']] },
-  { title: 'Tennis Day', text: 'On Saturday, Arianna went to her tennis lesson. The coach tossed her ten balls. She hit the first ball into the net. She kept trying, and soon the balls flew over. The coach gave her a high five.', qs: [
+  { title: 'Tennis Day', text: 'On Saturday, Arianna hit her first tennis ball into the net. She kept trying, and the coach gave her a high five.', qs: [
     [1, 'When did Arianna go to tennis?', ['on Saturday', 'on Monday', 'at night'], 'Look at the first sentence.', 'She went on Saturday.'],
     [1, 'Who gave her a high five?', ['the coach', 'Lilah', 'Dad'], 'Look at the last sentence.', 'The coach gave her a high five.'],
-    [2, 'Where did the first ball go?', ['into the net', 'over the fence', 'into the pond'], 'Look at sentence three.', 'Her first ball went into the net.'],
-    [3, 'What is this story mostly about?', ['Arianna keeps trying at tennis', 'A coach loses a ball', 'Baxter digs a hole'], 'What happens in most of the sentences?', 'She missed at first, kept trying, and got better.']] },
-  { title: 'The Yellow Belt', text: 'Arianna goes to jiu-jitsu two times a week. She has a white belt with four stripes. Today her coach called her to the front of the mat. He tied a yellow belt around her waist. Everyone clapped and cheered.', qs: [
-    [1, 'What color belt did she get today?', ['yellow', 'white', 'black'], 'Look at sentence four.', 'The coach tied a yellow belt on her.'],
-    [2, 'How many stripes were on her white belt?', ['four', 'two', 'ten'], 'Look at sentence two.', 'Her white belt had four stripes.'],
-    [3, 'How do you think Arianna felt?', ['proud', 'bored', 'angry'], 'Everyone clapped for her. How would you feel?', 'She got a new belt and everyone cheered, so she felt proud.']] },
-  { title: "Lilah's Squishy", text: 'Lilah has a pink squishy shaped like a dumpling. She squeezes it when she feels upset. One day she could not find it. Arianna looked under the couch and found it. Lilah gave her a big hug.', qs: [
+    [2, 'Where did the first ball go?', ['into the net', 'over the fence', 'into the pond'], 'Look at the first sentence.', 'Her first ball went into the net.'],
+    [3, 'What is this story mostly about?', ['Arianna keeps trying at tennis', 'A coach loses a ball', 'Baxter digs a hole'], 'What happens in both sentences?', 'She missed at first, kept trying, and got a high five.']] },
+  { title: 'The Yellow Belt', text: 'Arianna had a white belt with four stripes. Today her coach tied a yellow belt on her, and everyone cheered.', qs: [
+    [1, 'What color belt did she get today?', ['yellow', 'white', 'black'], 'Look at the second sentence.', 'The coach tied a yellow belt on her.'],
+    [2, 'How many stripes were on her white belt?', ['four', 'two', 'ten'], 'Look at the first sentence.', 'Her white belt had four stripes.'],
+    [3, 'How do you think Arianna felt?', ['proud', 'bored', 'angry'], 'Everyone cheered for her. How would you feel?', 'She got a new belt and everyone cheered, so she felt proud.']] },
+  { title: "Lilah's Squishy", text: 'Lilah has a squishy shaped like a dumpling. Arianna found it under the couch, and Lilah gave her a big hug.', qs: [
     [1, 'What shape is Lilah\'s squishy?', ['a dumpling', 'a star', 'a cat'], 'Look at the first sentence.', 'It is shaped like a dumpling.'],
-    [2, 'Where was the squishy?', ['under the couch', 'in the bath', 'at school'], 'Look at sentence four.', 'Arianna found it under the couch.'],
+    [2, 'Where was the squishy?', ['under the couch', 'in the bath', 'at school'], 'Look at the second sentence.', 'Arianna found it under the couch.'],
     [3, 'Why did Lilah hug Arianna?', ['Arianna found her squishy', 'Arianna gave her a cookie', 'It was her birthday'], 'What did Arianna do just before the hug?', 'Arianna found the lost squishy.']] },
-  { title: 'Rainy Day', text: 'It rained all day on Sunday. Arianna and Lilah could not play outside. They built a fort with blankets and pillows. Baxter crawled inside and fell asleep. The girls read books with a flashlight.', qs: [
-    [1, 'What did the girls build?', ['a fort', 'a snowman', 'a car'], 'Look at sentence three.', 'They built a fort with blankets and pillows.'],
+  { title: 'Rainy Day', text: 'It rained all day, so the girls built a fort with blankets. Baxter crawled inside and fell asleep.', qs: [
+    [1, 'What did the girls build?', ['a fort', 'a snowman', 'a car'], 'Look at the first sentence.', 'They built a fort with blankets.'],
     [2, 'Why did the girls stay inside?', ['It was raining', 'It was too hot', 'They were sick'], 'Look at the first sentence.', 'It rained all day.'],
-    [2, 'What did Baxter do in the fort?', ['fell asleep', 'ate a book', 'barked at the rain'], 'Look at sentence four.', 'Baxter crawled inside and fell asleep.'],
+    [2, 'What did Baxter do in the fort?', ['fell asleep', 'ate a book', 'barked at the rain'], 'Look at the second sentence.', 'Baxter crawled inside and fell asleep.'],
     [3, 'What is this story mostly about?', ['fun inside on a rainy day', 'a trip to the beach', 'a lost dog'], 'Think about the whole story.', 'The girls had fun inside while it rained.']] },
-  { title: 'The Class Hamster', text: 'Our class has a hamster named Peanut. Peanut lives in a cage by the window. Each week, one student gets to feed him. This week it is Arianna\'s turn. She gives Peanut seeds and fresh water.', qs: [
+  { title: 'The Class Hamster', text: 'Peanut is the class hamster, and his cage is by the window. This week it is Arianna\'s turn to give him seeds and water.', qs: [
     [1, 'What kind of pet is Peanut?', ['a hamster', 'a fish', 'a bird'], 'Look at the first sentence.', 'Peanut is a hamster.'],
-    [1, 'Whose turn is it to feed Peanut?', ['Arianna\'s', 'the teacher\'s', 'Lilah\'s'], 'Look at sentence four.', 'This week it is Arianna\'s turn.'],
-    [2, 'Where is the cage?', ['by the window', 'in the hall', 'on the bus'], 'Look at sentence two.', 'The cage is by the window.'],
-    [2, 'What does Arianna give Peanut?', ['seeds and water', 'cake and milk', 'a ball'], 'Look at the last sentence.', 'She gives him seeds and fresh water.']] },
-  { title: "Baxter's Bath", text: 'Baxter rolled in the mud at the park. He was brown from his nose to his tail! At home, Arianna filled the tub with warm water. Baxter did not like the bubbles, but he liked the towel. When he was dry, he ran around the house.', qs: [
+    [1, 'Whose turn is it to feed Peanut?', ['Arianna\'s', 'the teacher\'s', 'Lilah\'s'], 'Look at the second sentence.', 'This week it is Arianna\'s turn.'],
+    [2, 'Where is the cage?', ['by the window', 'in the hall', 'on the bus'], 'Look at the first sentence.', 'The cage is by the window.'],
+    [2, 'What does Arianna give Peanut?', ['seeds and water', 'cake and milk', 'a ball'], 'Look at the last sentence.', 'She gives him seeds and water.']] },
+  { title: "Baxter's Bath", text: 'Baxter rolled in the mud, so Arianna gave him a bath. He did not like the bubbles, but he liked the towel.', qs: [
     [1, 'Why did Baxter need a bath?', ['He rolled in mud', 'He ate a cake', 'He was too hot'], 'Look at the first sentence.', 'He rolled in the mud.'],
-    [2, 'What did Baxter like?', ['the towel', 'the bubbles', 'the cold water'], 'Look at sentence four.', 'He did not like the bubbles, but he liked the towel.'],
-    [2, 'What did he do when he was dry?', ['ran around the house', 'went to sleep', 'rolled in the mud'], 'Look at the last sentence.', 'He ran around the house.']] },
-  { title: 'Making Dumplings', text: 'Grandma came over to make dumplings. She showed Arianna how to fold the dough. Arianna\'s first dumpling looked like a lumpy ball. Grandma said, "Mine looked like that at first too!" By the end, Arianna could make them all by herself.', qs: [
-    [1, 'Who showed Arianna how to make dumplings?', ['Grandma', 'Lilah', 'the coach'], 'Look at sentence two.', 'Grandma showed her how.'],
-    [2, 'What did her first dumpling look like?', ['a lumpy ball', 'a star', 'a flat pancake'], 'Look at sentence three.', 'It looked like a lumpy ball.'],
-    [3, 'What is this story mostly about?', ['Arianna learns to make dumplings', 'Grandma goes shopping', 'Baxter eats the dough'], 'Think about the beginning and the end.', 'Grandma teaches her, and she learns to make them.']] },
-  { title: 'A Note from Gumdrop', text: 'One morning, Arianna found a tiny note on the table. It was from Gumdrop. The note said, "Look in the place where you brush your teeth." Arianna ran to the bathroom. Gumdrop was sitting in her toothbrush cup!', qs: [
-    [1, 'Who wrote the note?', ['Gumdrop', 'Mom', 'Lilah'], 'Look at sentence two.', 'The note was from Gumdrop.'],
-    [2, 'Where was Gumdrop?', ['in her toothbrush cup', 'in the fridge', 'on the roof'], 'Look at the last sentence.', 'He was sitting in her toothbrush cup.'],
+    [2, 'What did Baxter like?', ['the towel', 'the bubbles', 'the cold water'], 'Look at the second sentence.', 'He did not like the bubbles, but he liked the towel.'],
+    [2, 'What did Arianna give Baxter?', ['a bath', 'a new toy', 'a hat'], 'Look at the first sentence.', 'She gave him a bath.']] },
+  { title: 'Making Dumplings', text: 'Grandma showed Arianna how to fold dumplings. The first one looked like a lumpy ball, but soon she made them by herself.', qs: [
+    [1, 'Who showed Arianna how to make dumplings?', ['Grandma', 'Lilah', 'the coach'], 'Look at the first sentence.', 'Grandma showed her how.'],
+    [2, 'What did her first dumpling look like?', ['a lumpy ball', 'a star', 'a flat pancake'], 'Look at the second sentence.', 'It looked like a lumpy ball.'],
+    [3, 'What is this story mostly about?', ['Arianna learns to make dumplings', 'Grandma goes shopping', 'Baxter eats the dough'], 'Think about both sentences.', 'Grandma teaches her, and she learns to make them.']] },
+  { title: 'A Note from Gumdrop', text: 'Arianna found a tiny note from Gumdrop: "Look where you brush your teeth." She ran to the bathroom, and he was in her toothbrush cup!', qs: [
+    [1, 'Who wrote the note?', ['Gumdrop', 'Mom', 'Lilah'], 'Look at the first sentence.', 'The note was from Gumdrop.'],
+    [2, 'Where was Gumdrop?', ['in her toothbrush cup', 'in the fridge', 'on the roof'], 'Look at the last sentence.', 'He was in her toothbrush cup.'],
     [3, 'Why did Arianna run to the bathroom?', ['The note gave her a clue', 'She was late for school', 'Baxter was barking'], 'What did the note say?', 'You brush your teeth in the bathroom: the note was a clue.']] },
-  { title: 'Recess', text: 'At recess, Arianna\'s class went to the playground. Some kids went down the slide. Arianna and her friend played jump rope. They counted every jump out loud. They got to twenty before the bell rang.', qs: [
-    [1, 'Where did the class go?', ['to the playground', 'to the library', 'home'], 'Look at the first sentence.', 'They went to the playground.'],
-    [1, 'What did Arianna play?', ['jump rope', 'tag', 'soccer'], 'Look at sentence three.', 'She played jump rope.'],
+  { title: 'Recess', text: 'At recess, Arianna and her friend played jump rope on the playground. They counted every jump and got to twenty.', qs: [
+    [1, 'Where did Arianna go at recess?', ['to the playground', 'to the library', 'home'], 'Look at the first sentence.', 'She went to the playground.'],
+    [1, 'What did Arianna play?', ['jump rope', 'tag', 'soccer'], 'Look at the first sentence.', 'She played jump rope.'],
     [2, 'How many jumps did they count?', ['twenty', 'ten', 'five'], 'Look at the last sentence.', 'They got to twenty.']] },
-  { title: 'Lilah Learns to Ride', text: 'Lilah got a new bike with training wheels. She was scared to try it. Arianna held the back of the seat and walked next to her. Soon Lilah was riding on her own. "I did it!" she shouted.', qs: [
+  { title: 'Lilah Learns to Ride', text: 'Lilah got a new bike but was scared to ride it. Arianna held the seat until Lilah rode alone and shouted, "I did it!"', qs: [
     [1, 'What did Lilah get?', ['a new bike', 'a puppy', 'a squishy'], 'Look at the first sentence.', 'She got a new bike.'],
-    [2, 'How did Arianna help?', ['She held the seat', 'She rode the bike', 'She called Dad'], 'Look at sentence three.', 'Arianna held the back of the seat.'],
+    [2, 'How did Arianna help?', ['She held the seat', 'She rode the bike', 'She called Dad'], 'Look at the second sentence.', 'Arianna held the seat.'],
     [3, 'How did Lilah feel at the end?', ['happy and proud', 'sad', 'sleepy'], 'Read what she shouted.', 'She shouted "I did it!", so she felt happy and proud.']] },
-  { title: 'Baxter and the Mail', text: 'Every day at noon, the mail truck comes down our street. Baxter hears it before anyone else. He runs to the window and wags his tail. The mail carrier waves to him. Baxter thinks she is his best friend.', qs: [
+  { title: 'Baxter and the Mail', text: 'Every day at noon, the mail truck comes, and Baxter runs to the window. The mail carrier waves to him.', qs: [
     [1, 'When does the mail truck come?', ['at noon', 'at bedtime', 'on Sunday night'], 'Look at the first sentence.', 'It comes every day at noon.'],
-    [2, 'Where does Baxter run?', ['to the window', 'to his bed', 'to the car'], 'Look at sentence three.', 'He runs to the window.'],
-    [2, 'Who waves to Baxter?', ['the mail carrier', 'the teacher', 'Grandma'], 'Look at sentence four.', 'The mail carrier waves to him.']] },
-  { title: 'The Lost Tooth', text: 'Arianna\'s front tooth was very wiggly. She bit into a crunchy apple at lunch. Out came the tooth! She put it in a little box to keep it safe. That night, she put the box under her pillow.', qs: [
-    [1, 'Where did she put the box that night?', ['under her pillow', 'in her backpack', 'in the yard'], 'Look at the last sentence.', 'She put it under her pillow.'],
-    [2, 'What made the tooth come out?', ['a crunchy apple', 'a soft cookie', 'a tennis ball'], 'Look at sentence two.', 'She bit into a crunchy apple.'],
-    [3, 'Why did she put the tooth in a box?', ['to keep it safe', 'to give it to Baxter', 'to paint it'], 'Look at sentence four.', 'She wanted to keep it safe.']] },
-  { title: 'Christmas Lights', text: 'Dad got out the long ladder. He hung bright lights on the roof. Arianna handed him the clips, one by one. When it got dark, they turned the lights on. The whole house glowed red and green.', qs: [
-    [1, 'What did Dad hang on the roof?', ['lights', 'a swing', 'a flag'], 'Look at sentence two.', 'He hung bright lights.'],
-    [2, 'How did Arianna help?', ['She handed him clips', 'She climbed the roof', 'She cooked dinner'], 'Look at sentence three.', 'She handed him the clips.'],
+    [2, 'Where does Baxter run?', ['to the window', 'to his bed', 'to the car'], 'Look at the first sentence.', 'He runs to the window.'],
+    [2, 'Who waves to Baxter?', ['the mail carrier', 'the teacher', 'Grandma'], 'Look at the last sentence.', 'The mail carrier waves to him.']] },
+  { title: 'The Lost Tooth', text: 'Arianna bit a crunchy apple, and her wiggly tooth came out! She put it in a little box under her pillow to keep it safe.', qs: [
+    [1, 'Where did she put the box?', ['under her pillow', 'in her backpack', 'in the yard'], 'Look at the last sentence.', 'She put it under her pillow.'],
+    [2, 'What made the tooth come out?', ['a crunchy apple', 'a soft cookie', 'a tennis ball'], 'Look at the first sentence.', 'She bit a crunchy apple.'],
+    [3, 'Why did she put the tooth in a box?', ['to keep it safe', 'to give it to Baxter', 'to paint it'], 'Look at the last sentence.', 'She wanted to keep it safe.']] },
+  { title: 'Christmas Lights', text: 'Dad hung bright lights on the roof, and Arianna handed him the clips. At night the whole house glowed red and green.', qs: [
+    [1, 'What did Dad hang on the roof?', ['lights', 'a swing', 'a flag'], 'Look at the first sentence.', 'He hung bright lights.'],
+    [2, 'How did Arianna help?', ['She handed him clips', 'She climbed the roof', 'She cooked dinner'], 'Look at the first sentence.', 'She handed him the clips.'],
     [2, 'What colors did the house glow?', ['red and green', 'blue and white', 'pink and purple'], 'Look at the last sentence.', 'The house glowed red and green.']] },
-  { title: 'The Garden', text: 'Arianna planted three seeds in a pot. She watered them every morning. After one week, tiny green leaves popped up. Lilah asked, "When will we see flowers?" Arianna said, "We have to be patient."', qs: [
+  { title: 'The Garden', text: 'Arianna planted three seeds and watered them every morning. When Lilah asked about flowers, she said, "We have to be patient."', qs: [
     [1, 'How many seeds did she plant?', ['three', 'one', 'ten'], 'Look at the first sentence.', 'She planted three seeds.'],
-    [2, 'What did she do every morning?', ['watered the seeds', 'dug them up', 'picked flowers'], 'Look at sentence two.', 'She watered them every morning.'],
+    [2, 'What did she do every morning?', ['watered the seeds', 'dug them up', 'picked flowers'], 'Look at the first sentence.', 'She watered them every morning.'],
     [3, 'What does "patient" mean here?', ['able to wait', 'very fast', 'very loud'], 'The flowers will take a long time.', 'Patient means you can wait calmly.']] },
-  { title: 'The Library', text: 'On Fridays, Arianna\'s class visits the school library. First, Mr. Bell reads them a story. Then each child picks one book to take home. Arianna always looks for books about dogs. This week she found one about a Jack Russell, just like Baxter!', qs: [
+  { title: 'The Library', text: 'On Fridays, Arianna\'s class visits the school library, and each child picks a book. She found one about a Jack Russell, just like Baxter!', qs: [
     [1, 'When does the class go to the library?', ['on Fridays', 'on Mondays', 'every night'], 'Look at the first sentence.', 'They go on Fridays.'],
-    [2, 'What books does Arianna look for?', ['books about dogs', 'books about cars', 'books about space'], 'Look at sentence four.', 'She looks for books about dogs.'],
+    [2, 'What does each child pick?', ['a book', 'a toy', 'a snack'], 'Look at the first sentence.', 'Each child picks a book.'],
     [3, 'Why did she like this week\'s book?', ['It was about a dog like Baxter', 'It had no words', 'It was very short'], 'Look at the last sentence.', 'It was about a Jack Russell, just like Baxter.']] },
-  { title: 'Squishy Swap', text: 'Arianna brought her squishies to school for show and tell. Her friend Maya had a squishy shaped like a frog. Arianna had two dumpling squishies. They traded one dumpling for the frog. Both girls were happy with the trade.', qs: [
-    [1, 'What was Maya\'s squishy?', ['a frog', 'a cat', 'a dumpling'], 'Look at sentence two.', 'Maya had a frog squishy.'],
-    [2, 'What did Arianna trade?', ['a dumpling squishy', 'her lunch', 'a tennis ball'], 'Look at sentence four.', 'She traded one dumpling for the frog.'],
-    [3, 'What is this story mostly about?', ['Two friends trade squishies', 'A frog jumps in a pond', 'Arianna loses her squishies'], 'Think about the whole story.', 'Arianna and Maya trade squishies, and both are happy.']] },
-  { title: 'Morning Rush', text: 'Arianna woke up late! She brushed her teeth fast and put on her shoes. Mom handed her a banana for breakfast. Baxter barked goodbye at the door. Arianna got to the bus just in time.', qs: [
-    [1, 'What did she eat for breakfast?', ['a banana', 'pancakes', 'a dumpling'], 'Look at sentence three.', 'Mom handed her a banana.'],
+  { title: 'Squishy Swap', text: 'Arianna and her friend Maya traded squishies. Arianna gave a dumpling for Maya\'s frog, and both girls were happy.', qs: [
+    [1, 'What was Maya\'s squishy?', ['a frog', 'a cat', 'a dumpling'], 'Look at the second sentence.', 'Maya had a frog squishy.'],
+    [2, 'What did Arianna trade?', ['a dumpling squishy', 'her lunch', 'a tennis ball'], 'Look at the second sentence.', 'She traded a dumpling for the frog.'],
+    [3, 'What is this story mostly about?', ['Two friends trade squishies', 'A frog jumps in a pond', 'Arianna loses her squishies'], 'Think about both sentences.', 'Arianna and Maya trade squishies, and both are happy.']] },
+  { title: 'Morning Rush', text: 'Arianna woke up late, so she hurried and ate a banana from Mom. She got to the bus just in time.', qs: [
+    [1, 'What did she eat for breakfast?', ['a banana', 'pancakes', 'a dumpling'], 'Look at the first sentence.', 'Mom gave her a banana.'],
     [2, 'Why did Arianna have to hurry?', ['She woke up late', 'It was raining', 'Baxter ran away'], 'Look at the first sentence.', 'She woke up late.'],
     [3, 'Did she make it to the bus?', ['yes, just in time', 'no, she missed it', 'she rode her bike'], 'Look at the last sentence.', 'She got to the bus just in time.']] },
-  { title: 'A Forward Roll', text: 'Arianna showed Lilah a forward roll on the soft rug. "Tuck your chin and roll like a ball," she said. Lilah tried, but she fell to the side. She tried again and again. On the third try, she rolled straight!', qs: [
+  { title: 'A Forward Roll', text: 'On the soft rug, Arianna said, "Tuck your chin and roll like a ball." Lilah fell at first, but on the third try she rolled straight!', qs: [
     [1, 'Where did they practice?', ['on the soft rug', 'on the table', 'in the street'], 'Look at the first sentence.', 'They practiced on the soft rug.'],
     [2, 'What tip did Arianna give?', ['tuck your chin', 'close your eyes', 'jump high'], 'Read what Arianna said.', 'She said to tuck your chin and roll like a ball.'],
     [3, 'On which try did Lilah roll straight?', ['the third try', 'the first try', 'the tenth try'], 'Look at the last sentence.', 'She rolled straight on the third try.']] },

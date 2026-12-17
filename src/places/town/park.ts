@@ -801,6 +801,7 @@ export class Park {
   /** `walking`: she is on foot and free (not walking back to the car). */
   update(dt: number, walking: boolean, stick: Stick) {
     this.time += dt;
+    if (!this.toy) this.softBodies();
     const herSpeed = this.her.speed;
     this.stillFor = herSpeed < 0.05 && Math.hypot(stick.x, stick.y) < 0.1 ? this.stillFor + dt : 0;
     for (const f of this.friends) {
@@ -846,6 +847,68 @@ export class Park {
     if (!walking && this.toy) this.end('car');
     this.updateHearts(dt);
     this.placeBubbles(dt);
+  }
+
+  /** The people as circle colliders `pad` m wider than their bodies (for planning a way round them). */
+  bodyColliders(pad: number) {
+    return this.bodies().map((b) => ({ t: 'circle' as const, x: b.x, z: b.z, r: b.r + pad }));
+  }
+
+  /** The people (not Baxter) as circles on the ground, for walking round them. */
+  private bodies(): { x: number; z: number; r: number }[] {
+    const out: { x: number; z: number; r: number }[] = [];
+    for (const f of this.friends) if (f.actor && f.appear >= 1) out.push({ x: f.actor.object.position.x, z: f.actor.object.position.z, r: f.id === 'harper' ? 0.3 : 0.4 });
+    return out;
+  }
+
+  /**
+   * Waypoints from a to b (b last) that go round the people standing in the way, one side-step each, on the
+   * side that is free ground and shorter. Her walk back to the car uses it: a straight line would run into Chris.
+   */
+  detour(a: P2, b: P2): P2[] {
+    const out: P2[] = [];
+    let from = a;
+    const left = this.bodies();
+    for (let guard = 0; guard < 6; guard++) {
+      const dx = b.x - from.x, dz = b.z - from.z, L2 = dx * dx + dz * dz || 1e-6;
+      let best: { c: { x: number; z: number; r: number }; t: number } | null = null;
+      for (const c of left) {
+        const t = THREE.MathUtils.clamp(((c.x - from.x) * dx + (c.z - from.z) * dz) / L2, 0, 1);
+        const d = Math.hypot(from.x + dx * t - c.x, from.z + dz * t - c.z);
+        if (d < c.r + 0.65 && (!best || t < best.t)) best = { c, t };
+      }
+      if (!best) break;
+      left.splice(left.indexOf(best.c), 1);
+      const L = Math.sqrt(L2), nx = -dz / L, nz = dx / L, R = best.c.r + 0.9;
+      const opts = [1, -1].map((sg) => ({ x: best!.c.x + nx * R * sg, z: best!.c.z + nz * R * sg }));
+      const free = opts.filter((o) => this.d.world.overlap(o.x, o.z, 0.3) === 0);
+      const pick = (free.length ? free : opts).sort((p, q) => Math.hypot(p.x - from.x, p.z - from.z) + Math.hypot(b.x - p.x, b.z - p.z) - (Math.hypot(q.x - from.x, q.z - from.z) + Math.hypot(b.x - q.x, b.z - q.z)))[0];
+      out.push(pick);
+      from = pick;
+    }
+    out.push(b);
+    return out;
+  }
+
+  /**
+   * People and Baxter are soft bodies for her on foot: a plain circle push-out (a few centimetres a frame at most
+   * would not be enough when someone steps in front of her, so it is the full overlap), through the walls' own
+   * sliding so it never pushes her into a collider. Off while a thing to do runs (those place her themselves:
+   * catch, tag and the fetch spot stand close to their friend on purpose).
+   */
+  private softBodies() {
+    const her = this.her.object.position;
+    const bodies: [THREE.Vector3, number][] = [];
+    for (const f of this.friends) if (f.actor && f.appear >= 1) bodies.push([f.actor.object.position, f.id === 'harper' ? 0.3 : 0.4]);
+    bodies.push([this.dog.object.position, 0.3]);
+    for (const [c, r] of bodies) {
+      const dx = her.x - c.x, dz = her.z - c.z, dd = Math.hypot(dx, dz), min = r + 0.3;
+      if (dd >= min || dd < 1e-4) continue;
+      const k = (min - dd) / dd;
+      const p = this.d.world.move({ x: her.x, z: her.z }, dx * k, dz * k);
+      her.x = p.x;
+      her.z = p.z;
+    }
   }
 
   /** Ducks paddle in slow loops and bob; a thing to do (feeding) may steer them. */

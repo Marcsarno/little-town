@@ -46,6 +46,8 @@ export interface Activity {
   complete: boolean;
   /** Ready to be ended (complete, or waiting for "Done"). */
   over: boolean;
+  /** She really played it (a slide down, a kick, a hop): counts for the end card even if she was done quickly. */
+  played?(): boolean;
   /** 0..1 how far along (for the test hook). */
   progress: number;
   start(): void;
@@ -279,6 +281,7 @@ export class Slide implements Activity {
   progress = 0;
   state: 'climb' | 'top' | 'slide' | 'bottom' = 'climb';
   rides = 0;
+  played() { return this.rides >= 1; }
   private s = 0;
   private v = 0;
   private len: number[] = [];
@@ -453,6 +456,7 @@ export class Hopscotch implements Activity {
   progress = 0;
   /** Squares tapped right so far (0..10). */
   next = 0;
+  played() { return this.next >= 1; }
   /** Where she stands (0 = before square 1). */
   private on = 0;
   private jumping = false;
@@ -673,7 +677,8 @@ export class Hopscotch implements Activity {
     const s1 = this.sq(0), sn = this.sq(n);
     if (lo === 0) pts.push(V(s1.x, 0, s1.z + 0.75));
     pts.push(V(sn.x, BADGE_Y + BADGE / 2 + 0.3, sn.z), V(sn.x, BADGE_Y - BADGE / 2 - 0.2, sn.z));
-    return { points: [...pts, ...girlPoints(c.girl)], pitch: 50, girl: girlPos(c.girl), girlH: c.girl.height };
+    // steeper than the rest of the yard: the squares ahead of her would otherwise stand behind her head and shoulders
+    return { points: [...pts, ...girlPoints(c.girl)], pitch: 64, girl: girlPos(c.girl), girlH: c.girl.height, minGirl: 112 };
   }
 
   cues(): Record<string, Box> {
@@ -700,6 +705,7 @@ export class Kick implements Activity {
   over = false;
   progress = 0;
   kicks = 0;
+  played() { return this.kicks >= 1; }
   goals = 0;
   private busy = false;
   private ready = false;

@@ -1061,7 +1061,7 @@ class Ducks extends Base {
   }
 
   hint() {
-    if (!this.ready) return null;
+    // the ring sits on the water in front of her from the moment the game starts (while she walks to the shore too)
     const her = this.c.her.object.position;
     const p = this.c.project(V(her.x, this.c.spots.pond!.y, her.z - 1.5));
     return p ? { kind: 'tap' as const, x: p.x, y: p.y } : null;

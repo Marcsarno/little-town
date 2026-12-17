@@ -274,7 +274,7 @@ export class Recess {
     if (!a) return;
     const d = this.d;
     a.stop();
-    if (!this.played.includes(a.id) && (a.complete || a.t > 6)) this.played.push(a.id);
+    if (!this.played.includes(a.id) && (a.complete || a.t > 6 || a.played?.())) this.played.push(a.id);
     this.act = null;
     d.ui.setActs([]);
     d.ui.setBeat(null);
@@ -300,7 +300,7 @@ export class Recess {
     const k = packFit(f.p.actor, 'high_five')?.k ?? 1;
     // she turns toward the camera side; the friend comes to stand in front of her
     const dir = V(gp.x < 30 ? 1 : -1, 0, 0.4).normalize();
-    const spot = gp.clone().addScaledVector(dir, 0.62 * Math.max(0.9, k));
+    const spot = gp.clone().addScaledVector(dir, 0.76 * Math.max(0.9, k));
     f.mode = 'five';
     f.face = gp.clone();
     void f.p.actor.moveTo(spot.x, spot.z, 2.6, null).then(async () => {
@@ -704,9 +704,12 @@ export class Recess {
     const slidePad = (sh: Shot): Shot => ({ ...sh, points: [...sh.points, V(girlPos(g).x - 0.85, 0, girlPos(g).z)] });
     if (this.act) return this.act.id === 'slide' ? slidePad(this.act.shot()) : this.act.shot();
     if (this.intro > 0) {
-      // the whole playground: every toy (people may be small)
-      const pts = ACT_IDS.flatMap((id) => this.gearPoints(id));
-      return { points: [...pts, ...girlPoints(g)], pitch: 50, girl: girlPos(g), girlH: g.height, wide: true };
+      // the opening shot: Arianna and her two friends, with the toy nearest the gate in the picture, close enough to
+      // read the children (about 56 px tall or more); the other toys get their edge signs when the shot ends
+      const gp = girlPos(g);
+      const near = ACT_IDS.map((id) => ({ s: this.spotOf(id), d: Math.hypot(this.spotOf(id).x - gp.x, this.spotOf(id).z - gp.z) })).sort((a, b) => a.d - b.d)[0].s;
+      const folks = this.friends.flatMap((f) => { const w = f.p.actor.object.position; return [V(w.x, f.p.height + 0.1, w.z), V(w.x, 0, w.z)]; });
+      return { points: [V(near.x, 0, near.z), V(near.x, 1.0, near.z), ...folks, ...girlPoints(g)], pitch: 50, girl: gp, girlH: g.height, minGirl: 56 };
     }
     const fr = this.friendPoints();
     const keepTop = fr.filter((q) => q.y > 0.5);
