@@ -521,3 +521,10 @@ walk. Can you give the same improvements to the run?" The walk and the kicks are
 - Lesson: on Arianna's body the guard's shells are wider than the room a tucked arm has. Any close-to-body arm
   motion has to be exempted and checked on the real skin with noclip.
 - Cost: one Fable helper, two rounds, about 355k tokens and 80 minutes in all.
+- Online: deployment `dpl_HtNS83cCkPYtnz2RFnEj1hsxYFNA` of `53a8644` (Dec 17, 00:04 UTC), live check clean (0 errors,
+  `arianna.json` run length 0.5333). Director's checks on the clean build of `ae83010`: home 116/116, quests
+  680/680, town 123/123, school 99/99, squishy shop 43/43, tennis 52/52, dojo 73/73, sound 43/43; noclip on every
+  clip unchanged (8 of 256 leads, 93 of 320 others); the same stale fails as the build before (flow recess, load
+  j, clips 78 vs 54). New, small: `load.mjs` f, home models 8.74 MB against an 8.5 MB budget (longer run clips);
+  `spin.mjs` flags `stir` and `sweep_mop` on Arianna in her gi (2.8 and 5.1 degrees carried after the clip).
+  The home suite is `tools/test.mjs`, not `tools/tests/home.mjs`.
