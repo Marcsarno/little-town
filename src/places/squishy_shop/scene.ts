@@ -215,7 +215,10 @@ export class ShopScene implements GameScene {
     this.syncCounts();
     // the arrival: close on the surprise machine, then back to the whole wall (a tap skips it)
     const mx = this.machine.position.x, my = this.machineY;
-    this.cine.arrive({ pos: new THREE.Vector3(mx, my + 0.6, D * 0.42), look: new THREE.Vector3(mx, my + 0.2, 0), fov: this.baseFov }, 1.3);
+    // (Pippa stands right of the machine: the opening shot looks between the two and is not as close, so she is whole in it too)
+    const pb = this.pippa.group.visible ? this.pippa.box() : null;
+    const ax = pb ? this.wx((this.ctx.stage.width / 2 + pb.x + pb.w / 2) / 2 + 4, 0) : mx;
+    this.cine.arrive({ pos: new THREE.Vector3(ax, my + 0.6, D * 0.55), look: new THREE.Vector3(ax, my + 0.2, 0), fov: this.baseFov }, 1.3);
     const w = window as unknown as { __squishy_shop?: unknown };
     w.__squishy_shop = this.hooks();
   }
@@ -530,7 +533,7 @@ export class ShopScene implements GameScene {
     const pippaPx = Math.min(180 * f, space * 2, headRoom);
     if (space >= 56 && pippaPx >= 96) {
       const counterW = Math.min(space - 14, 110 * f + 10);
-      this.pippa.layout({ cx: mRight + 6 + 4 + counterW / 2, floorY, heightPx: pippaPx, counterW }, (x, y, z) => new THREE.Vector3(this.wx(x, z), this.wy(y, z), z));
+      this.pippa.layout({ cx: mRight + 6 + 4 + counterW / 2, floorY, heightPx: pippaPx, counterW, maxRight: w - 6 }, (x, y, z) => new THREE.Vector3(this.wx(x, z), this.wy(y, z), z));
       this.pippa.group.visible = true;
     } else this.pippa.group.visible = false;
 
@@ -846,7 +849,7 @@ export class ShopScene implements GameScene {
   }
 
   /** The ring and ghost hand: the machine's button while a go is there (free or paid for), the squishy in her hands
-   *  (hold, then let go) and, after three squeezes, Done; with no go left, after a while one of her own squishies on
+   *  (hold, then let go) and, after the first squeeze, Done; with no go left, after a while one of her own squishies on
    *  the shelf (tap to play with it again). A soft sparkle on the machine while a go is free. */
   private steerHint(dt: number) {
     const st = this.ctx.stage;
@@ -858,14 +861,14 @@ export class ShopScene implements GameScene {
     if (!this.cine.arriving && !this.left && !quest) {
       if (this.mode === 'shop' && canGo) key = 'go';
       else if (this.mode === 'shop' && owned && this.shopIdle > 4) key = 'slot:' + owned.def.id;
-      else if (this.mode === 'hero' && this.hero) key = this.hero.squeezes >= 3 ? 'done' : 'hero';
+      else if (this.mode === 'hero' && this.hero) key = this.hero.squeezes >= 1 ? 'done' : 'hero';
     }
     if (key !== this.hintKey) {
       this.hintKey = key;
       const col = () => st.container.getBoundingClientRect();
       const el = (e: HTMLElement, r: number) => () => { const b = e.getBoundingClientRect(), c = col(); return b.width ? { x: b.left - c.left + b.width / 2, y: b.top - c.top + b.height / 2, r } : null; };
       if (key === 'go') this.hint.set({ gesture: 'tap', at: el(this.goBtn, 50) });
-      else if (key === 'done') this.hint.set({ gesture: 'tap', at: el(this.doneBtn, 46), first: false });
+      else if (key === 'done') this.hint.set({ gesture: 'tap', at: el(this.doneBtn, 46), now: true });
       else if (key === 'hero') this.hint.set({ gesture: 'hold', at: () => { const c = this.px(this.heroPos.x, this.heroPos.y + this.heroH * 0.45, HERO_Z); return { x: c.x, y: c.y, r: 60 }; } });
       else if (key.startsWith('slot:') && owned) this.hint.set({ gesture: 'tap', at: () => ({ x: owned.cx, y: owned.cy, r: Math.min(40, this.cellH / 2 + 4) }) });
       else this.hint.set(null);

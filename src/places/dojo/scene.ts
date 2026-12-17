@@ -77,7 +77,7 @@ const BAG_ROW: Record<string, [number, number]> = { maya: [-4.0, -1.1], sam: [-3
 const WORD_BAND = 46;
 const VIEWS: Record<string, View> = {
   line: { yaw: 1.0, pitch: 0.5, fov: 34 },
-  demo: { yaw: -0.22, pitch: 0.42, fov: 32 },
+  demo: { yaw: -1.3, pitch: 0.5, fov: 32 },
   warm: { yaw: -0.8, pitch: 0.42, fov: 32 },
   warmLow: { yaw: -0.8, pitch: 0.5, fov: 32 },
   end: { yaw: 0.12, pitch: 0.32, fov: 32 },
@@ -389,7 +389,7 @@ export class DojoScene implements GameScene {
     this.ui.setStrip(info.icon, info.title, this.steps.length, i);
     // the very first card waits for the opening camera move (it would hide the line)
     if (id === 'bow_in' && this.time < 0.01) this.later(1.5, () => { if (this.stepI === 0 && !this.ended) this.ui.showBanner(info.icon, info.title, info.line, 1.8); });
-    else this.ui.showBanner(info.icon, info.title, info.line, 1.8);
+    else this.ui.showBanner(info.icon, info.title, info.line, id === 'bow_out' ? 1.1 : 1.8);   // (the bow-out card is short: the children are walking in behind it)
     this.clearInput();
     this.co = this.stepCo(id);
     this.co.next(0);
@@ -467,25 +467,46 @@ export class DojoScene implements GameScene {
   }
 
   /**
-   * The opening: the camera starts low in front of the west end of the kneeling line and glides along the faces
-   * to her in the middle, then up to the line shot (1.5 s; it stays between the line and the coach's back, above
-   * his head on the way up).
+   * The opening: the camera starts close on the coach and Arianna (both whole in the picture) and opens out to the
+   * line shot (1.5 s).
    */
   private lineGlide() {
-    const line = this.lineSpots();
-    const first = line[0][0], her = this.her;
-    const fwd = (p: Person) => new THREE.Vector3(Math.sin(p.actor.yaw), 0, Math.cos(p.actor.yaw));
-    const head = (p: Person) => p.pos.clone().add(new THREE.Vector3(0, 0.62, 0));
-    // (the coach kneels 1.5 m in front of her: the camera keeps within 1.15 m of the line, west of him)
-    const k0 = lookShot(first.pos.clone().addScaledVector(fwd(first), 1.1).add(new THREE.Vector3(-0.9, 0.72, 0)), head(first).add(new THREE.Vector3(0.5, -0.05, 0)), 54);
-    const k1 = lookShot(her.pos.clone().addScaledVector(fwd(her), 1.15).add(new THREE.Vector3(-0.8, 1.15, 0)), head(her), 54);
+    // The opening move starts close on the coach and Arianna (both whole in the picture, under the bubble) and
+    // opens out to the whole line.
+    const st = this.ctx.stage;
+    const pair = [this.boxOf(this.her, 'seiza'), this.boxOf(this.coach, 'seiza', 'talk')];
+    const k0 = fit(pair, VIEWS.line, st.width, st.height, this.sceneRect(), 24);
     this.glide.hold(k0);
-    this.startCine('line-glide', [k0, k1, this.playShot], 1.5);
+    this.startCine('line-glide', [k0, this.playShot], 1.5);
   }
 
-  private frameLine() {
-    const boxes = this.lineSpots().map(([p]) => this.boxOf(p, 'seiza'));
-    return { boxes, view: VIEWS.line };
+  /** The whole line (kneeling at their spots); `walking`: also wherever she stands now, so she never leaves the picture on the way in. */
+  private frameLine(walking = false) {
+    const boxes = this.lineSpots().map(([p, x, z, yaw]) => {
+      const spot = placeBox(p.extents('seiza'), new THREE.Vector3(x, p.pos.y, z), yaw);
+      if (p === this.coach) spot.union(placeBox(p.extents('talk'), new THREE.Vector3(x, p.pos.y, z), yaw));
+      return walking && p === this.her ? spot.union(this.boxOf(p, 'idle')) : spot;
+    });
+    return { boxes, view: VIEWS.line, margin: 20 };
+  }
+
+  /**
+   * Walk to a spot in the line the long way round: south of the bag, then along one lane in front of the line
+   * (whoever left first is ahead, so nobody overtakes or crosses), then up to the spot.
+   */
+  private *lineWalk(p: Person, x: number, z: number, yaw: number, delay: number, speed = 1.5): Co {
+    p.actor.rest = 'idle';
+    yield* this.wait(delay);
+    const legs: [number, number][] = [];
+    if (p.pos.x < -1.9) legs.push([-2.3, -1.5]);
+    legs.push([x, -1.8]);
+    for (const [lx, lz] of legs) {
+      p.go(lx, lz, Math.atan2(lx - p.pos.x, lz - p.pos.z), speed);
+      yield* this.until(() => Math.hypot(p.pos.x - lx, p.pos.z - lz) < 0.25, 8);
+    }
+    p.go(x, z, yaw, speed);
+    yield* this.until(() => p.settled, 4);
+    if (!p.settled) p.place(x, z, yaw, p.pos.y);
   }
 
   private shoot(name: string, f: () => { boxes: THREE.Box3[]; view: View; margin?: number; noBand?: boolean }, cut = false) {
@@ -542,7 +563,16 @@ export class DojoScene implements GameScene {
   private *bowOut(): Co {
     this.say(LINES.bowOut, 2.4);
     for (const p of this.people()) p.play('idle', 1, 0.4);
-    yield* this.gather(this.lineSpots());
+    // the camera is on the line (and on whoever is on the way to it) from the first step, not on the bag
+    this.shoot('line', () => this.frameLine(true), true);
+    const spots = this.lineSpots();
+    const kidsIn = spots.filter(([p]) => p !== this.coach).sort((a, b) => b[0].pos.x - a[0].pos.x);   // the nearest to the line first: nobody walks through anyone
+    const coachSpot = spots.find(([p]) => p === this.coach)!;
+    const done = new Set<Person>();
+    kidsIn.forEach(([p, x, z, yaw], i) => this.spawn((function* (self): Co { yield* self.lineWalk(p, x, z, yaw, i * 0.9); done.add(p); })(this)));
+    this.coach.go(coachSpot[1], coachSpot[2], coachSpot[3], 2);   // he is there before the children come along the lane
+    yield* this.until(() => done.size === kidsIn.length && this.coach.settled, 12);
+    if (!this.coach.settled) this.coach.place(coachSpot[1], coachSpot[2], coachSpot[3], this.coach.pos.y);
     for (const [p] of this.lineSpots()) { p.play('seiza', 1, 0.5); p.actor.rest = 'seiza'; }
     this.shoot('line', () => this.frameLine());
     yield* this.wait(0.8);
@@ -704,7 +734,7 @@ export class DojoScene implements GameScene {
   }
 
   private *warmup(moves: string[], reps: number): Co {
-    this.say(LINES.warm + ' Stand up!', 2.4);
+    this.say(LINES.warm + ' Stand up!', 6);   // stays until the coach's first move takes over
     this.shoot('warm-demo', () => this.frameWarm(WARMUPS[moves[0] as keyof typeof WARMUPS], true));
     yield* this.toWarmSpots();
     for (let i = 0; i < moves.length; i++) yield* this.warmMove(WARMUPS[moves[i] as keyof typeof WARMUPS], reps, i);
@@ -721,7 +751,7 @@ export class DojoScene implements GameScene {
     const clip = m?.clip ?? 'jj_stance';
     if (coach) {
       const by = this.demoBy ?? this.coach;
-      const boxes = [this.her, this.maya].filter((p) => p !== by).map((p) => this.boxOf(p, clip, m?.turn ? 'idle' : undefined));
+      const boxes = this.warmKids().filter((p) => p !== by).map((p) => this.boxOf(p, clip, m?.turn || !m ? 'idle' : undefined));
       if (by === this.coach) boxes.push(this.boxOf(by, clip));
       else {
         // a kid shows it from the class's spot: the whole of the roll, there and back
@@ -731,7 +761,7 @@ export class DojoScene implements GameScene {
         if (tr) b.union(placeBox(by.extents('idle'), at.clone().add(rot(tr, WEST)), WEST));
         boxes.push(b);
       }
-      return { boxes, view: VIEWS.demo };
+      return { boxes, view: VIEWS.demo, margin: 14 };
     }
     const boxes = this.warmKids().map((p) => {
       const at = new THREE.Vector3(WARM[p.id][0], 0.04, WARM[p.id][1]);
@@ -776,7 +806,7 @@ export class DojoScene implements GameScene {
     const by = m.id === 'roll' ? this.kid(ROLL_KID) : this.coach;
     this.demoBy = by;
     this.shoot('warm-demo', () => this.frameWarm(m, true));
-    this.say(`${index === 0 ? '' : 'Next: '}${m.name}! ${by === this.coach ? m.show : `Watch ${KIDS.find((k) => k.id === by.id)?.name ?? 'Leo'}! ${m.show}`}`, 3.2);
+    this.say(`${index === 0 ? '' : 'Next: '}${m.name}! ${by === this.coach ? m.show : `Watch ${KIDS.find((k) => k.id === by.id)?.name ?? 'Leo'}! ${m.show}`}`, 1.3 + this.len(m.clip) + 0.5);   // the line stays through the whole demo
     for (const k of kids) k.play('jj_stance', 1, 0.3);
     if (by !== this.coach) this.coach.play('talk', 1, 0.3);
     by.play(m.clip, 0, 0.4);
@@ -795,7 +825,7 @@ export class DojoScene implements GameScene {
       this.slide(by, WARM[by.id][0], WARM[by.id][1], WEST, 0.6);
     } else if (m.turn || m.lying) this.slide(this.coach, COACH_WARM[0], COACH_WARM[1], EAST, 0.6);
     this.demoBy = null;
-    this.say(m.lying ? 'Lie on your back!' : 'Your turn!', 2);
+    this.say(m.lying ? 'Lie on your back!' : index === 0 ? 'Your turn! Tap as the ring shrinks!' : 'Your turn!', index === 0 ? 3.5 : 2);
     // lying moves start from the slid-forward spot so the travel ends near the spot
     for (const k of kids) {
       const tr = packFit(k.actor, m.clip)?.travel;

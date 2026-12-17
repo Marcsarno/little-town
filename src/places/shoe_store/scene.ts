@@ -51,7 +51,7 @@ const POKE = ['pick_table', 'bench', 'mirror', 'till', 'foot_measure', 'rack_rou
 const CLERK_PACK = ['talk', 'clap', 'nod', 'hand_up'];
 
 type Mode = 'in' | 'shop' | 'walk' | 'gag' | 'box' | 'counter' | 'left';
-interface Pair { name: string; o: THREE.Object3D; slot: THREE.Vector3; small: number; big: number; out: boolean }
+interface Pair { name: string; o: THREE.Object3D; slot: THREE.Vector3; small: number; big: number; out: boolean; shown: number }
 
 export class ShoeStoreScene implements GameScene {
   readonly id = 'shoe_store';
@@ -91,6 +91,8 @@ export class ShoeStoreScene implements GameScene {
   /** Ring + ghost hand on the next thing to tap (a pair she has not tried, or Babcia's box), the count of pairs. */
   private hint!: PlaceHint;
   private hintKey = '';
+  /** The quest's step here is done: "Go home" (the hint goes to "Bye!"). */
+  goHome = false;
   private shimmer!: Shimmer;
   private readonly cine = new Cine();
   /** The flippers' waddle round a little circle, and the skates' windmill (radians, her own running angle). */
@@ -160,7 +162,7 @@ export class ShoeStoreScene implements GameScene {
       const size = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
       const long = Math.max(size.x, size.z, 0.05);
       const slot = this.spots.get(`pick_slot_${i}`)!.clone();
-      const p: Pair = { name, o, slot, small: PAIR_LONG / long, big: SHOW_LONG / long, out: false };
+      const p: Pair = { name, o, slot, small: PAIR_LONG / long, big: SHOW_LONG / long, out: false, shown: SHOW_LONG / long };
       o.scale.setScalar(p.small);
       o.position.copy(slot);
       o.rotation.y = 0.35 - i * 0.35;
@@ -392,13 +394,17 @@ export class ShoeStoreScene implements GameScene {
     p.out = true;
     const show = this.spots.get('show_spot')!;
     const from = p.o.position.clone(), r0 = p.o.rotation.y;
-    const to = show.clone();
+    const ts = this.spots.get('try_spot')!;
+    // the roller skates go on her feet (not up on the stage, where her slide would run through them); the rest show big on the stage
+    const onFeet = p.name === 'shoes_skates';
+    const to = onFeet ? new THREE.Vector3(ts.x, 0.06, ts.z + 0.05) : show.clone();
+    const endScale = onFeet ? p.small * 1.1 : p.big;
+    p.shown = endScale;
     void this.anim(0.7, (k) => {
       p.o.position.lerpVectors(from, to, k).setY(from.y + (to.y - from.y) * k + Math.sin(Math.PI * k) * 0.8);
-      p.o.scale.setScalar(p.small + (p.big - p.small) * k);
-      p.o.rotation.y = r0 + (0.25 - r0) * k;
+      p.o.scale.setScalar(p.small + (endScale - p.small) * k);
+      p.o.rotation.y = r0 + ((onFeet ? 0 : 0.25) - r0) * k;
     });
-    const ts = this.spots.get('try_spot')!;
     await this.walkTo(ts.x, ts.z);
     if (this.left) return;
     this.her.yaw = 0.6;   // half turned to the stage and the camera
@@ -406,7 +412,8 @@ export class ShoeStoreScene implements GameScene {
     this.gag = { name: p.name as Silly, t: 0 };
     this.herBase.copy(this.her.object.position);
     // the camera leans in on the gag (she is across the shop at the mirror) and eases back as it ends
-    this.cine.punch(this.her.object.position.clone().setX(this.herBase.x + 0.35).setY(0.7), 0.42, 2.6);
+    // (she stands at the left of the picture: the look-in aims well toward the middle, so she stays whole in it)
+    this.cine.punch(this.her.object.position.clone().setX(this.herBase.x + 0.9).setY(0.7), 0.3, 2.6);
     await this.runGag(p);
     if (this.left) return;
     this.gag = null;
@@ -417,11 +424,11 @@ export class ShoeStoreScene implements GameScene {
     void this.clerk?.playOnce('clap');
     this.onTried?.(p.name as Silly);
     // the pair hops back to its pad; she comes back to the table
-    const back = p.o.position.clone();
+    const back = p.o.position.clone(), rot0 = p.o.rotation.y;
     void this.anim(0.6, (k) => {
       p.o.position.lerpVectors(back, p.slot, k).setY(back.y + (p.slot.y - back.y) * k + Math.sin(Math.PI * k) * 0.6);
-      p.o.scale.setScalar(p.big + (p.small - p.big) * k);
-      p.o.rotation.y = 0.25 + (r0 - 0.25) * k;
+      p.o.scale.setScalar(p.shown + (p.small - p.shown) * k);
+      p.o.rotation.y = rot0 + (r0 - rot0) * k;
     }).then(() => { p.out = false; });
     const ps = this.spots.get('pick_spot')!;
     await this.walkTo(ps.x, ps.z);
@@ -471,7 +478,8 @@ export class ShoeStoreScene implements GameScene {
         const s = Math.sin(k * Math.PI * 2);
         a.object.position.x = this.herBase.x + Math.sin(k * Math.PI) * 0.7;
         a.object.rotation.z = -s * 0.14;
-        p.o.rotation.y = 0.25 + k * Math.PI * 2;
+        p.o.position.x = a.object.position.x;   // the skates are on her feet: they roll with her
+        p.o.rotation.y = 0;
       });
       a.play('idle');
     }
@@ -541,7 +549,7 @@ export class ShoeStoreScene implements GameScene {
     if (this.view === 'shop') {
       for (const x of [-1.05, 1.05]) for (const z of [1.1, 1.6]) pts.push(new THREE.Vector3(x, 0.75, z), new THREE.Vector3(x, 0, z));
       pts.push(S('pick_spot', 0), S('pick_spot', HER_H + 0.1));
-      pts.push(S('try_spot', HER_H + 0.25), S('try_spot', 0).setX(-1.75));
+      pts.push(S('try_spot', HER_H + 0.25), S('try_spot', 0).setX(-2.2));   // (room to her left for the honk-wobble: she is whole in the picture in every gag)
       pts.push(S('show_spot', 1.05), S('show_spot', 0).setX(0.75));
       pts.push(S('clerk_spot', CLERK_H + 0.15), S('clerk_spot', 0).setZ(-2.2));   // the clerk behind the counter, in view
     } else {
@@ -627,11 +635,14 @@ export class ShoeStoreScene implements GameScene {
     const st = this.ctx.stage;
     const boxReady = !!this.box && this.box.visible && this.boxOn && !this.boxOpen && this.box.parent === this.scene;
     const untried = this.pairs.filter((p) => !this.tries.includes(p.name) && !p.out);
-    const target: THREE.Object3D | null = this.mode !== 'shop' || this.cine.arriving ? null : boxReady ? this.box : untried[0]?.o ?? null;
-    const key = target ? target.name : '';
+    // the step is done and the strip says "Go home": the ring and the hand are on "Bye!" (top right)
+    const bye = this.goHome && !this.left;
+    const target: THREE.Object3D | null = bye || this.mode !== 'shop' || this.cine.arriving ? null : boxReady ? this.box : untried[0]?.o ?? null;
+    const key = bye ? 'bye' : target ? target.name : '';
     if (key !== this.hintKey) {
       this.hintKey = key;
-      if (target) this.hint.set({ gesture: 'tap', idle: 3, at: () => { const b = this.boxOf(target); return { x: b.x + b.w / 2, y: b.y + b.h / 2, r: Math.max(38, Math.min(56, b.w / 2 + 4)) }; } });
+      if (bye) this.hint.set({ gesture: 'tap', now: true, idle: 3, at: () => { const r = this.byeBtn.getBoundingClientRect(), c = st.container.getBoundingClientRect(); return r.width ? { x: r.left - c.left + r.width / 2, y: r.top - c.top + r.height / 2, r: 46 } : null; } });
+      else if (target) this.hint.set({ gesture: 'tap', idle: 3, at: () => { const b = this.boxOf(target); return { x: b.x + b.w / 2, y: b.y + b.h / 2, r: Math.max(38, Math.min(56, b.w / 2 + 4)) }; } });
       else this.hint.set(null);
     }
     this.hint.update(dt);

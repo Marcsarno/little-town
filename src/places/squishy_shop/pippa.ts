@@ -36,6 +36,8 @@ export interface PippaLayout {
   /** Her height and the counter's width, column px. */
   heightPx: number;
   counterW: number;
+  /** The right edge she must stay inside (column px): her waving arm reaches about 0.32 of her height to the side. */
+  maxRight?: number;
 }
 
 export type PippaConvert = (px: number, py: number, z: number) => THREE.Vector3;
@@ -127,6 +129,11 @@ export class Pippa {
     this.ready = true;
   }
 
+  /** Where she stands: behind her counter, a little to its left when the screen's edge is near (her whole body, arms out, stays in the picture). */
+  private standX(l: PippaLayout) {
+    return l.maxRight === undefined ? l.cx : l.cx - Math.max(0, l.cx + 0.25 * l.heightPx - l.maxRight);
+  }
+
   /** Where she stands (from the scene's layout); called whenever the screen changes. */
   layout(l: PippaLayout, convert: PippaConvert) {
     this.lay = l;
@@ -137,8 +144,9 @@ export class Pippa {
   private place() {
     const l = this.lay, cv = this.convert;
     if (!l || !cv) return;
-    const feet = cv(l.cx, l.floorY, PIPPA_Z);
-    const head = cv(l.cx, l.floorY - l.heightPx, PIPPA_Z);
+    const sx = this.standX(l);
+    const feet = cv(sx, l.floorY, PIPPA_Z);
+    const head = cv(sx, l.floorY - l.heightPx, PIPPA_Z);
     const unitsPerMetre = (head.y - feet.y) / HEIGHT;
     this.pxPerMetre = l.heightPx / HEIGHT;
     this.group.position.set(feet.x, feet.y, PIPPA_Z);
@@ -161,7 +169,7 @@ export class Pippa {
     const l = this.lay;
     if (!l) return null;
     const w = Math.min(l.counterW, l.heightPx * 0.62);
-    return { x: l.cx - w / 2, y: l.floorY - l.heightPx, w, h: l.heightPx };
+    return { x: this.standX(l) - w / 2, y: l.floorY - l.heightPx, w, h: l.heightPx };
   }
 
   counterBox() {

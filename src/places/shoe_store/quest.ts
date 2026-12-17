@@ -55,6 +55,7 @@ export class ShoeQuests extends AwayQuests {
         quests.stepDone(def.id, index);   // saved now: a reload goes on from "Bring them to Babcia"
         const next = def.steps[index + 1];
         if (next) { const s = stripFor(next, 'shoe_store'); this.strip(s.text, s.icon); }
+        this.store.goHome = true;   // the hint goes to "Bye!"
         await this.talk(def.steps[index].after ?? []);
         res();
       };
@@ -86,6 +87,7 @@ export class ShoeQuests extends AwayQuests {
     s.onTried = null;
     s.onBox = null;
     s.boxOn = false;
+    s.goHome = false;
   }
 }
 
