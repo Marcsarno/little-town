@@ -560,3 +560,35 @@ builds go online in stages once the director has reviewed a play reel of what ch
   the director has reviewed the sheets.
 - After that: Opus builds the quest camera kit and quests 11-20 (`docs/QUESTS.md`), hooks the new task moves into the
   bath and feed stations; then Lilah's own run, walk-to-run phase match, and the diary viewer rebuild.
+
+## State on Dec 17, 2026 (midday): moves, place fixes and the first five new quests
+
+Production is still `53a8644` (the new run). Nothing below is online yet.
+
+- Accepted and committed (director reviewed the pictures):
+  - `f583894` 29 new people moves + four Baxter clips (pack is 83 clips; details in `docs/CLIPS_HANDOFF.md` section 7).
+    Weak but kept: `shush` / `shield_face` hands stop at Arianna's chin, `read_sit` book at her chin, `nervous` subtle;
+    Lilah unreadable in close-hand clips; Babcia / Djadju over the 5 mm limit on some new clips.
+  - `4bebcf9` packet B (dojo, tennis, shops; 12 fixes). Left over: tennis camera still far (she is ~19% of the screen
+    height; closer breaks the ball-in-view checks); tennis star burst over HUD text; dojo bow-out not re-measured.
+  - `e05e276` packet A (town, school; 15 fixes). Verified on a clean copy: town 123/123, flow 186/186, school 98/99
+    (check (j) still expects the old wide recess shot: stale). Left over: recess intro sparse (kids ~40 px), home
+    arrival roof ~35% of the screen, first duck hint frame over the counter chip.
+  - Lesson: verify a helper's work on a clean copy (`git archive` + only its files), never on the shared working tree.
+    Packet A's own run showed 10 false park fails because another helper's half-done files were in its build.
+- `ea7f6a8` (first pass, under review): quest camera kit `src/game/quests/camkit.ts` (dolly, orbit, crane, pullback,
+  slowmo; `homeRig` in `home2.ts` is the worked example for a place adapter) and home quests 11 bathrun, 12 pancake,
+  13 tooth, 19 snack, 20 photo (`home2.ts`, `stations2.ts`). Bath / feed stations use `scrub_pet`, `rinse_pet`,
+  `pour_bag`; grown-up hugs and high fives use `hug_low` / `high_five_low` (so the home suite's (n) checks need the new
+  clip names). Reels: scratch `w11/quests_home/<id>/`.
+  - Director's review: bath, pancake and the photo tripod view are good. Sent back (one fix round, same Opus helper):
+    tooth-fairy shot murky (too dark, fairy tiny, Arianna's back in the way); snack night too dark, Dad a black shape,
+    ring overlapping; photo: Baxter lands inside the coffee table, the print flies through the shot, nothing shown for
+    "It goes on the wall"; pancake hard cut to the table; third bath peek hides Baxter behind her head; feed bag
+    covers her chin.
+  - Stations pay their own daily-job star even when a quest uses them (bathrun gives +1 on top of its reward).
+- The account hit its 5-hour usage limit at ~10:00 UTC with three helpers running; from now on one helper at a time
+  plus the director's test scripts.
+- Still to do: town quests 14 kite, 15 ballbot, 16 bigsquish, 17 showtell, 18 stripe (Opus, with the camera kit);
+  Lilah's own run and arms, walk-to-run phase match (Fable); small leftovers above (Sonnet); diary viewer rebuild
+  (83 clips); music when the user's Suno tracks arrive.
