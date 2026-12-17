@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-16T22:51:31Z",
+ "updated": "2026-12-17T07:22:41Z",
  "streams": [
   {
    "id": "plan",
@@ -2588,6 +2588,36 @@
      "w": 1800,
      "h": 1065,
      "caption": "Before and after: from the side, from the game camera running away, and from the front"
+    }
+   ]
+  },
+  {
+   "n": 82,
+   "at": "2026-12-17T07:22:41Z",
+   "stream": "heroes",
+   "kind": "render",
+   "title": "29 new moves for the next ten quests",
+   "text": [
+    "The animation helper finished the moves the new quests need: scrubbing and rinsing Baxter at the real tub, pouring his food from the bag, flipping a pancake, yawning, sneezing, flying a kite, pushing the giant squishy, a deep breath before show and tell, and more. Grown-ups now bend down to hug and high-five her. Baxter got four new ones: shake off, chase his tail, jump in, and going stiff when carried. Checked on every frame: no arm passes through a face or body on Arianna, Mom or Dad. Weak ones kept for now: her 'shush' and 'shield face' hands stop at chin height because her arms are short."
+   ],
+   "images": [
+    {
+     "src": "img/082-29-new-moves-for-the-next-ten-qu-1.jpg",
+     "w": 1571,
+     "h": 1800,
+     "caption": "Bath rinse, food pour, dripping wet, pancake flip, looking up"
+    },
+    {
+     "src": "img/082-29-new-moves-for-the-next-ten-qu-2.jpg",
+     "w": 1670,
+     "h": 1800,
+     "caption": "Baxter: carried stiff, shake off, chase tail, jump in"
+    },
+    {
+     "src": "img/082-29-new-moves-for-the-next-ten-qu-3.jpg",
+     "w": 1432,
+     "h": 1800,
+     "caption": "Grown-ups bend down to hug her"
     }
    ]
   }
