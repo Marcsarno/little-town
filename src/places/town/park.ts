@@ -801,7 +801,7 @@ export class Park {
   /** `walking`: she is on foot and free (not walking back to the car). */
   update(dt: number, walking: boolean, stick: Stick) {
     this.time += dt;
-    if (!this.toy) this.softBodies();
+    if (!this.toy) this.softBodies(walking, dt, Math.hypot(stick.x, stick.y) > 0.2);
     const herSpeed = this.her.speed;
     this.stillFor = herSpeed < 0.05 && Math.hypot(stick.x, stick.y) < 0.1 ? this.stillFor + dt : 0;
     for (const f of this.friends) {
@@ -896,20 +896,65 @@ export class Park {
    * sliding so it never pushes her into a collider. Off while a thing to do runs (those place her themselves:
    * catch, tag and the fetch spot stand close to their friend on purpose).
    */
-  private softBodies() {
+  private softBodies(walking: boolean, dt: number, pushing: boolean) {
     const her = this.her.object.position;
-    const bodies: [THREE.Vector3, number][] = [];
-    for (const f of this.friends) if (f.actor && f.appear >= 1) bodies.push([f.actor.object.position, f.id === 'harper' ? 0.3 : 0.4]);
-    bodies.push([this.dog.object.position, 0.3]);
-    for (const [c, r] of bodies) {
+    const prev = this.softPrev;
+    if (!walking || this.d.player.scripted) { this.softTouch.clear(); this.softPrev = { x: her.x, z: her.z }; return; }
+    const hx = prev ? her.x - prev.x : 0, hz = prev ? her.z - prev.z : 0, hl = Math.hypot(hx, hz);
+    const bodies: [string, THREE.Vector3, number][] = [];
+    for (const f of this.friends) if (f.actor && f.appear >= 1) bodies.push([f.id, f.actor.object.position, f.id === 'harper' ? 0.3 : 0.4]);
+    bodies.push(['dog', this.dog.object.position, 0.3]);
+    for (const [id, c, r] of bodies) {
       const dx = her.x - c.x, dz = her.z - c.z, dd = Math.hypot(dx, dz), min = r + 0.3;
-      if (dd >= min || dd < 1e-4) continue;
-      const k = (min - dd) / dd;
-      const p = this.d.world.move({ x: her.x, z: her.z }, dx * k, dz * k);
-      her.x = p.x;
-      her.z = p.z;
+      const st = this.softTouch.get(id);
+      if (dd >= min - 0.005) {
+        if (st && (st.gone += dt) > 0.3) this.softTouch.delete(id);
+        continue;
+      }
+      const s = st ?? { side: 0, fixed: false, stuck: 0, gone: 0, t: 0, ax: 0, az: 0 };
+      this.softTouch.set(id, s);
+      s.gone = 0;
+      // held for 0.3 s (no way round is free: wall on one side, the dog on the other): she walks through rather than stay
+      // held; the body lets go of her until she has been clear of it for a moment
+      if (s.stuck > 0.3 || dd < 1e-4) continue;
+      const rx = dx / dd, rz = dz / dd, tx = -rz, tz = rx;
+      const tryOf = (side: number) => {
+        // slide round the body's rim in the direction she is heading, keeping her forward progress
+        const ang = side * Math.min(Math.max(hl, 0.05) / dd, 0.6);
+        const nx = rx * Math.cos(ang) - rz * Math.sin(ang), nz = rx * Math.sin(ang) + rz * Math.cos(ang);
+        const p = this.d.world.move({ x: her.x, z: her.z }, c.x + nx * min - her.x, c.z + nz * min - her.z);
+        const free = Math.hypot(p.x - c.x, p.z - c.z) >= min - 0.03;
+        return { p, free, gain: Math.hypot(p.x - her.x, p.z - her.z) };
+      };
+      if (!s.side) {
+        const along = tx * hx + tz * hz;
+        if (hl > 1e-4 && Math.abs(along) > 0.15 * hl) { s.side = along > 0 ? 1 : -1; s.fixed = true; }
+        else {
+          const a = tryOf(1), b = tryOf(-1);
+          s.side = a.free && (!b.free || a.gain >= b.gain) ? 1 : -1;
+        }
+      }
+      let o = tryOf(s.side);
+      if (!o.free && !s.fixed) {
+        const o2 = tryOf(-s.side);
+        if (o2.free) { s.side = -s.side; o = o2; }
+      }
+      if (o.free) { her.x = o.p.x; her.z = o.p.z; }
     }
+    // held: in touch and pushing on the stick, yet less than 0.2 m further on than 0.4 s ago
+    for (const s of this.softTouch.values()) {
+      if (s.gone > 0 || !pushing) { s.t = 0; continue; }
+      if (s.t === 0) { s.ax = her.x; s.az = her.z; }
+      s.t += dt;
+      if (s.t >= 0.4) {
+        if (Math.hypot(her.x - s.ax, her.z - s.az) < 0.2) s.stuck = 1;
+        s.t = 0;
+      }
+    }
+    this.softPrev = { x: her.x, z: her.z };
   }
+  private softPrev: P2 | null = null;
+  private softTouch = new Map<string, { side: number; fixed: boolean; stuck: number; gone: number; t: number; ax: number; az: number }>();
 
   /** Ducks paddle in slow loops and bob; a thing to do (feeding) may steer them. */
   duckGoals: (P2 | null)[] = [];
