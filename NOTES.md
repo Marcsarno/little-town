@@ -528,3 +528,35 @@ walk. Can you give the same improvements to the run?" The walk and the kicks are
   j, clips 78 vs 54). New, small: `load.mjs` f, home models 8.74 MB against an 8.5 MB budget (longer run clips);
   `spin.mjs` flags `stir` and `sweep_mop` on Arianna in her gi (2.8 and 5.1 degrees carried after the clip).
   The home suite is `tools/test.mjs`, not `tools/tests/home.mjs`.
+
+## State on Dec 17, 2026: finishing the unfinished list
+
+The user (Dec 17): "Just keep it going. Keep working on it. I'll have the music ready probably by tomorrow. But let's
+finish up the things that aren't done yet." The one-fix-at-a-time hold is over; up to two unrelated helpers side by side,
+builds go online in stages once the director has reviewed a play reel of what changed.
+
+- `93d9ac4` (not online yet; production is still `53a8644`): seven small visual fixes at home (food bag at the bowl,
+  Babcia in frame when you give her something, elf burp spot, Djadju's seat, dojo ring on the pad picture, bigger town
+  pointer, teeth smile turn) and stale test steps in `flow.mjs` / `load.mjs` (home models budget now 9.0 MB, not yet
+  checked on an optimized build).
+- Place play reels (real taps, 0 console errors, all six finished): scratch `w10/reels/<town|school|tennis|dojo|squishy|shoestore>/`.
+  Scripts there (`reel-lib.mjs`, one `.mjs` per place, `sheets.py`) are the way to re-record a place.
+- Director's findings from those reels, being fixed in two packets:
+  - A (town + school, Sonnet, running): get-out at the park lands her on the car with a hard zoom; she walks through
+    Chris and Baxter; no hint for "tap the water"; hop-in hidden by the arch pillar; arriving home the roof fills the
+    screen; home pin over the star chip (+ 3 flow fails, pin box 1 px). School: "oddodd" on the board and "Finish"
+    overflowing its ring; "Yes!" strip over the answer; long small reading passage; far, glitchy recess wide shot;
+    high-five bodies overlap; hopscotch squares hidden; bell bubble cut off; one blank purple frame; end card says
+    "1 thing" after two toys.
+  - B (dojo + tennis + shops, next): dojo warm-up demo framed with the kids small at the top and ~6 s with no cue;
+    bow-out bunches the kids on the bag and loses Arianna off screen ~2 s; coach cut off at the left edge on arrival.
+    Tennis: swipe hint sits low on the fence far below her feet; court small and far; winning high five leans over the
+    net with bodies/rackets overlapping and the end card on top; lesson ~4 min. Squishy shop: Pippa cut off at the
+    right edge; nothing points at Done after the squeeze. Shoe store: zoom puts her half off the left edge; skates
+    overlap her torso; no hint at Bye after the step; hint hand on the speech bubble.
+- Fable moves helper (running): 24 quest moves, `scrub_pet` / `rinse_pet` / `pour_bag`, `read_sit` redo, `hug_low`,
+  `high_five_low`, four Baxter clips (`stiff_carried`, `shake_off`, `chase_tail`, `jump_in`); evidence in scratch
+  `w10/moves/`. Its files (blender/, `anim_people.*`, `baxter.*`, `clips.mjs`, `anatomy.mjs`) are uncommitted until
+  the director has reviewed the sheets.
+- After that: Opus builds the quest camera kit and quests 11-20 (`docs/QUESTS.md`), hooks the new task moves into the
+  bath and feed stations; then Lilah's own run, walk-to-run phase match, and the diary viewer rebuild.
