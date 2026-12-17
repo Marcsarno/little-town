@@ -206,3 +206,24 @@ wall-fade at `q2.camSubject()` while a move is on and no view or family button s
   JPEG in localStorage `lt-photo` and hung on the living-room wall (`atHome` puts it back after a reload).
 
 Tests: `tools/tests/quests.mjs --only r` runs each from the "!" to the card (an auto-player, no pictures).
+
+**Fix round (Dec 17, after review):**
+- One night look for tooth and snack (`NIGHT` in `home2.ts`): a soft blue tint, the lights turned down only to about
+  85 % / 45 %, so the room stays readable. `freeCam` lets a scripted shot skip the rig's wall rule (the tooth and
+  ring shots are framed by hand); the house's south side counts as open (`HOUSE_SOUTH`).
+- tooth: she sits behind the pillow (`WATCH`) and watches; a low camera from the south-west (`FAIRY_DIR`) frames the
+  fairy landing at `FAIRY_LAND` with her face behind; the moonbeam is a soft fresnel cone (`makeBeam`); the box slides
+  out from under the lifted pillow and flies to the fairy, the coin is left on the pillow.
+- snack: a cold point light from the open freezer (`coldLight`, made during the night fade: no shader hitch at the
+  reveal), a drawn freezer inside (`freezerTex`); she opens it from a step back (`FREEZER_SPOT`) and the family pops
+  up beside and in front of her (`POP`); the ring (`RING`) is wider and seen from the freezer side (`RING_CAM`), Baxter
+  parked at `DOG_RING`.
+- photo: Baxter's leap lands on the coffee table's top (`COFFEE`, `topAt`); each print comes out once the camera is
+  back; the hung photo is above the TV (`WALL_PHOTO`; the wreath over the fireplace hid the old spot), its lines are
+  said in the step and a short dolly shows it pop onto the wall before the card. Render-target and reloaded pictures
+  are turned upright for the glTF quads (v runs down).
+- pancake: everyone goes to the breakfast table under a 0.7 s dip to dark (`dip`), not a cut.
+- bathrun: at the tent he hops out 0.6 m to the freer side of the line from her to the door (`TENT_POP_SIDE`); the
+  camera is set from where she stands, 1.5 m behind her and a little to his side, so she and he are side by side.
+- feed station (`stations/kitchen.ts`): the bag in her hands is 70 % as tall and deep and held 0.1 m up its side
+  (`BAG_TALL`, `BAG_GRIP`), so lifted it stays below her chin.

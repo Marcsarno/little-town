@@ -971,7 +971,8 @@ if (only.includes('n')) {
   }
 
   // ---- greeting, button, action, for Mom, Dad, Lilah (day 1) and the grandparents (day 2)
-  const hugs = { mom: 'hug', djadju: 'hug', babcia: 'hug', dad: 'high_five', lilah: 'clap' };
+  // (the grown-ups bend down to her: the low hug and the low high five, family.ts)
+  const hugs = { mom: 'hug_low', djadju: 'hug_low', babcia: 'hug_low', dad: 'high_five_low', lilah: 'clap' };
   const LABEL = { mom: 'Hug', dad: 'High five', lilah: 'Play', djadju: 'Hug', babcia: 'Hug' };
   for (const [day, ids] of [[1, ['mom', 'dad', 'lilah']], [2, ['djadju', 'babcia']]]) {
     for (const id of ids) {

@@ -188,7 +188,7 @@ export const QUESTS: QuestDef[] = [
       { id: 'gather', kind: 'custom', custom: 'photo_gather', count: 5, icon: '📸', strip: T.photo.gather.strip },
       // CAM dolly to the tripod's view
       { id: 'sofa', kind: 'custom', custom: 'photo_sofa', icon: '🛋️', strip: T.photo.sofa.strip },
-      { id: 'cheese', kind: 'custom', custom: 'photo_cheese', icon: '📸', strip: T.photo.cheese.strip, after: T.photo.cheese.after },
+      { id: 'cheese', kind: 'custom', custom: 'photo_cheese', icon: '📸', strip: T.photo.cheese.strip },   // (its lines are said in the step: the wall shot follows them)
     ],
   },
 ];

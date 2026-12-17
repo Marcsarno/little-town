@@ -32,6 +32,8 @@ const ROOMS: [number, number, number, number][] = [
   [-8, -6, -3, 0.5], [-3, -6, 3, 0.5], [3, -6, 8, 0.5], [-8, 0.5, -4.8, 6], [-4.8, 0.5, -0.8, 6], [-0.8, 0.5, 3.2, 6], [3.2, 0.5, 8, 6], [8, -6, 13, 6],
 ];
 const WALL_TOP = 2.4;
+/** The house's south edge (its walls there are cut low). */
+const HOUSE_SOUTH = 6;
 /** How far the camera keeps from anyone (heads and hair are wide). */
 const CLEAR = 0.7;
 const roomOf = (x: number, z: number) => ROOMS.find((r) => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) ?? null;
@@ -55,11 +57,12 @@ export function homeRig(h: HomeQuests): CamRig {
     },
     safe: (pos, subject) => {
       const r = roomOf(subject.x, subject.z);
-      if (!r) return;
-      const inside = Math.min(pos.x - r[0], r[2] - pos.x, pos.z - r[1], r[3] - pos.z);
+      if (!r || h.q2?.freeCam) return;
+      // (the house's south walls are cut low for the play camera: south of a room on that side is open, not a wall)
+      const inside = Math.min(pos.x - r[0], r[2] - pos.x, pos.z - r[1], r[3] >= HOUSE_SOUTH ? 99 : r[3] - pos.z);
       const minY = WALL_TOP + 0.4 - Math.max(0, inside) * 1.6;
       if (pos.y < minY) pos.y = minY;
-      if (inside > 0 && pos.y < 1.3) {
+      if (inside > 0 && pos.y < 1.3 && pos.z < HOUSE_SOUTH) {
         const w = h.d.world;
         if (w.overlap(pos.x, pos.z, 0.12) > 0) { const f = w.nearestFree(pos.x, pos.z); pos.x = f.x; pos.z = f.z; }
       }
@@ -100,11 +103,14 @@ const HIDES = [
 ];
 const CURTAIN = { x: -5.3, z: -5.42, y0: 0.7, y1: 2.08, w: 1.3 };
 const TENT_EYES = { x: 2.45, y: 0.34, z: 1.97, gap: 0.075 };
+/** He hops out of the tent this far to one side of the line from her to its door (m): clear of her in the picture. */
+const TENT_POP_SIDE = 0.6;
 /** What each peek's camera looks at (and how far round from her side it comes, so she stays beside it). */
 const SHOT = [
   { v: V(-5.3, 0.75, -5.55), x: -5.3, z: -5.55, turn: 0.25 },
   { v: V(-5.3, 0.5, 1.05), x: -5.3, z: 1.05, turn: -0.2 },
-  { v: V(2.45, 0.45, 1.7), x: 2.45, z: 1.7, turn: 0.25 },
+  // (the tent: framed from where she stands, see peek(): he hops out to one side of her, the camera a little to that side)
+  { v: V(2.45, 0.45, 1.7), x: 2.45, z: 1.7, turn: 0 },
 ];
 const BATH_STAND = { x: -6.75, z: 1.45 };
 const MOM_BATH = { x: -5.55, z: 2.55, yaw: -2.3, clip: 'idle' };
@@ -152,10 +158,19 @@ const APPLE = { x: 5.45, y: 0.62, z: -2.42 };
 const BOWL = { x: 7.45, z: -1.1 };
 /** Her pillow beside the beanbag (code-made: Lilah has no bed), and the top of it. */
 const PILLOW = { x: 0.72, z: 4.8, top: 0.16 };
+/** Where she puts the box under the pillow and then watches the fairy from. */
+const WATCH = { x: PILLOW.x + 0.19, z: PILLOW.z - 0.52 };
+/** The fairy shot (from the south-west, low, the open side of the house): its line, and where he lands. */
+const FAIRY_DIR = V(-0.35, 0, 0.94).normalize();
+const FAIRY_LAND = { x: PILLOW.x + 0.15, z: PILLOW.z + 0.32 };
 /** The `point` clip's arm is 49 degrees right of the way she faces: she turns this much left of the thing. */
 const POINT_TURN = THREE.MathUtils.degToRad(49);
 const SNEAK_SPEED = 0.7;
-const NIGHT = { hemi: 0x5866a8, ground: 0x2a2440, hi: 1.0, sun: 0x9db4ff, si: 0.7, bg: 0x1a1f3d };
+/**
+ * Night in the house (quests 13 and 19 share it): a soft blue over a room that still reads on a phone. The light
+ * keeps most of the day's strength (`hi`, `si` are factors on the day's own), only its colour goes moon-blue.
+ */
+const NIGHT = { hemi: 0x8c9ef0, ground: 0x5e5a96, hi: 0.85, sun: 0x9fb4ff, si: 0.45, bg: 0x3b4a7c };
 
 // ------------------------------------------------------------------ 19. snack
 /** Djadju asleep in the armchair; the others out of sight (garage, hall, bathroom) until they tiptoe in. */
@@ -169,13 +184,28 @@ const SNACK_AWAY = {
 /** The fridge (its freezer on top; the model is one piece: the open door and the light are code). */
 const FRIDGE = { x: 3.5, z: -5.17, hingeX: 3.87, y0: 1.05, y1: 1.84, w: 0.72 };
 /** Everyone on the kitchen floor in a ring in front of the fridge (she sits with her back to it, facing the camera). */
-const RING_C = { x: 3.9, z: -4.05 };
+const RING_C = { x: 4.2, z: -3.85 };
 const RING: Record<'arianna' | 'dad' | 'mom' | 'babcia' | 'djadju', { x: number; z: number }> = {
-  // (wide enough for grown-ups' knees: at 0.6 m they sat in each other)
-  arianna: { x: 3.9, z: -4.78 }, dad: { x: 3.05, z: -4.25 }, mom: { x: 4.75, z: -4.25 }, babcia: { x: 3.3, z: -3.3 }, djadju: { x: 4.5, z: -3.3 },
+  // (round the tub, open to the freezer-side camera (north-east, over the counter): the grandparents across, Dad
+  // and Mom at the sides, she at the near corner with her back to it; no two sitting bodies touch from there or
+  // from the play camera)
+  arianna: { x: 4.5, z: -4.72 }, dad: { x: 3.7, z: -3.95 }, mom: { x: 4.72, z: -3.85 }, babcia: { x: 3.75, z: -3.05 }, djadju: { x: 4.62, z: -3.02 },
 };
-const ringYaw = (p: { x: number; z: number }) => Math.atan2(RING_C.x - p.x, RING_C.z - p.z);
+/** The ring shot: the camera high over the counter by the fridge, looking down the kitchen at their faces. */
+// (from the north, a little east: the open freezer door stands west of the line to Dad, not in it)
+const RING_CAM = { at: V(4.2, 0.35, -3.75), dir: V(0.25, 0, -1).normalize() };
+/** Baxter sits by her in the ring (out of the tub). */
+const DOG_RING = { x: 5.1, z: -4.55 };
+/** Where each one pops up round her at the freezer (all apart, as the play camera sees them). */
+// (she opens it from a step back; they pop up between her and the fridge and beside it, facing her and so the
+// play camera: none stands south of her, where the camera saw only backs)
+const POP = { dad: { x: FRIDGE.hingeX + 0.4, z: FRIDGE.z + 0.6 }, mom: { x: 4.65, z: -4.25 }, babcia: { x: 3.3, z: -3.85 }, djadju: { x: 4.3, z: -3.45 } };
+const FREEZER_SPOT = { x: FRIDGE.x + 0.2, z: FRIDGE.z + 1.4 };
+// (they look at the tub, turned a little to the freezer side: the ring shot sees their faces)
+const ringYaw = (p: { x: number; z: number }) => Math.atan2(RING_C.x - p.x, RING_C.z - 0.5 - p.z);
 const SNORE = { loud: 2.6, quiet: 1.6 };
+/** The open freezer's glow (candela). */
+const COLD_LIGHT = 3;
 
 // ------------------------------------------------------------------ 20. photo
 /** Where each one is busy before the photo (Djadju asleep in the armchair, Dad reading at the table, Babcia at the
@@ -198,10 +228,12 @@ const PHOTO = {
   lilah: { x: -1.2, z: -2.62, yaw: Math.PI, sit: false },
 };
 const DOG_PHOTO = { x: -0.38, z: -2.66 };
+/** The middle of the coffee table (between the sofa and the TV; its top is about 0.4 m up). */
+const COFFEE = { x: -0.82, z: -3.3 };
 /** The tripod, off to one side north of the sofa (the camera moves stand in its line of sight), and its lens. */
 const TRIPOD = { x: 0.3, z: -4.35, lensY: 1.12 };
-/** The family photo on the living room's north wall (beside the TV). */
-const WALL_PHOTO = { x: 0.55, y: 1.45, z: -5.96 };
+/** The family photo on the living room's north wall, above the TV (the wreath over the fireplace hid it there). */
+const WALL_PHOTO = { x: -1.33, y: 1.66, z: -5.89 };   // (the wall's face is at z -5.925)
 const PHOTO_KEY = 'lt-photo';
 
 export class HomeQuests2 {
@@ -236,6 +268,8 @@ export class HomeQuests2 {
   /** The day's light, kept while a quest makes it night (tooth). */
   private day: { hemi: number; ground: number; hi: number; sun: number; si: number; bg: THREE.Color | null } | null = null;
   /** Gumdrop as the elf hunt left him (the tooth fairy borrows him). */
+  /** A shot whose camera places are known clear (the rig skips its wall rule). */
+  freeCam = false;
   private elfBack: { pos: THREE.Vector3; yaw: number; rest: string } | null = null;
   private wings: THREE.Object3D | null = null;
   private wingS = 1;
@@ -362,6 +396,7 @@ export class HomeQuests2 {
       this.seated = null;
     }
     this.cake = null;
+    this.freeCam = false;
     this.d.player.maxSpeed = Infinity;
     this.twinkle = null;
     // the prints' pictures (the one on the wall stays)
@@ -686,11 +721,37 @@ export class HomeQuests2 {
     // (over her shoulder: from behind her on the line to the hiding place, a little round; the phone is tall, so she
     // stands in the bottom of the picture and the hiding place above her, never side by side)
     const look = SHOT[i];
-    const toHer = V(p.pos.x - look.x, 0, p.pos.z - look.z).normalize().applyAxisAngle(V(0, 1, 0), look.turn * 0.3);   // (a big turn put her out of the tall picture's side)
-    this.sub = () => look.v.clone();
+    let toHer = V(p.pos.x - look.x, 0, p.pos.z - look.z).normalize().applyAxisAngle(V(0, 1, 0), look.turn * 0.3);   // (a big turn put her out of the tall picture's side)
+    let at = look.v.clone();
     // (from behind her all the way: it starts farther out than she stands and stops just behind her back)
     const dh = Math.hypot(p.pos.x - look.v.x, p.pos.z - look.v.z);
-    const shot = h.cam.dolly(look.v, { dir: toHer, from: dh + 2.3, to: dh + 1.6, height: 2.0, secs: 1.3, hold: 0.9, fov: 56, lookY: look.v.y - 0.15 });
+    let from = dh + 2.3, to = dh + 1.6, height = 2.0, fov = 56, lookY = look.v.y - 0.15;
+    let pop: THREE.Vector3 | null = null;
+    if (i === 2) {
+      // the tent: he hops out to the freer side of the line from her to the door, 0.6 m off it; the camera stands
+      // 1.5 m behind her, a little to his side, looking between them: she on one side of the picture, he on the other
+      const door = V(TENT_EYES.x, 0, TENT_EYES.z);
+      const f = door.clone().sub(p.pos).setY(0).normalize(), r = V(f.z, 0, -f.x);
+      const base = door.clone().addScaledVector(f, -0.15);
+      const tries = [1, -1].map((sg) => {
+        const want = base.clone().addScaledVector(r, sg * TENT_POP_SIDE), got = d.world.nearestFree(want.x, want.z);
+        return { sg, p: V(got.x, 0, got.z), off: Math.hypot(got.x - want.x, got.z - want.z) };
+      }).sort((a, b2) => a.off - b2.off);
+      const sg = tries[0].sg;
+      pop = tries[0].p;
+      const cam = p.pos.clone().setY(0).addScaledVector(f, -1.5).addScaledVector(r, sg * 0.2);
+      at = p.pos.clone().setY(0.4).addScaledVector(f, 1.2).addScaledVector(r, sg * 0.15);
+      toHer = cam.clone().sub(at).setY(0);
+      to = toHer.length();
+      toHer.normalize();
+      from = to + 0.5;
+      height = 1.6;
+      fov = 60;
+      lookY = 0.4;
+    }
+    const subj = at.clone();
+    this.sub = () => subj.clone();
+    const shot = h.cam.dolly(subj, { dir: toHer, from, to, height, secs: 1.3, hold: 0.9, fov, lookY });
     await h.wait(0.8);
     if (i === 0) {
       // the curtain flies open: there he is, on her pillow
@@ -733,9 +794,14 @@ export class HomeQuests2 {
       for (const e of this.hide.eyes) e.visible = false;
       b.pos.set(TENT_EYES.x, 0, TENT_EYES.z + 0.1);
       b.actor.object.visible = true;
+      if (pop) b.actor.yaw = Math.atan2(pop.x - b.pos.x, pop.z - b.pos.z);
+      void b.actor.playOnce('jump');
+      // (a hop out of the door to the side: in the clear beside her, not behind her head)
+      const f3 = b.pos.clone(), hop = pop ?? f3;
+      await h.anim(0.35, (k) => b.pos.set(f3.x + (hop.x - f3.x) * k, Math.sin(Math.PI * k) * 0.3, f3.z + (hop.z - f3.z) * k));
+      b.pos.y = 0;
       b.actor.yaw = Math.atan2(p.pos.x - b.pos.x, p.pos.z - b.pos.z);
       d.fx.burst(b.pos.clone().setY(0.4), 0xfff2a8, 14);
-      void b.actor.playOnce('jump');
       await h.talk(T.bathrun.find.peek[2]);
       await shot;
       // he comes to her (to be picked up)
@@ -1083,9 +1149,23 @@ export class HomeQuests2 {
     me.scripted = false;
     await shot;
     this.sub = null;
+    // everyone to the breakfast table under a quick dip to dark (never a cut: nobody is seen jumping there)
+    await this.dip(() => this.panWorld(4));
     this.beat = false;
     me.locked = false;
     h.done(def, index);
+  }
+
+  /** A quick dip to dark and back over the play area (0.25 s down, `mid` in the dark, 0.35 s up). */
+  private async dip(mid: () => void) {
+    const el = document.createElement('div');
+    Object.assign(el.style, { position: 'absolute', inset: '0', background: '#241c2c', pointerEvents: 'none', opacity: '0', zIndex: '5' });
+    this.d.stage.container.appendChild(el);
+    await this.h.anim(0.25, (k) => { el.style.opacity = String(k); });
+    mid();
+    await this.h.wait(0.12);
+    await this.h.anim(0.35, (k) => { el.style.opacity = String(1 - k); });
+    el.remove();
   }
 
   private beretOn() {
@@ -1177,9 +1257,9 @@ export class HomeQuests2 {
     const mix = (a: number, b: number) => new THREE.Color(a).lerp(new THREE.Color(b), k);
     L.hemi.color.copy(mix(D.hemi, NIGHT.hemi));
     L.hemi.groundColor.copy(mix(D.ground, NIGHT.ground));
-    L.hemi.intensity = D.hi + (NIGHT.hi - D.hi) * k;
+    L.hemi.intensity = D.hi * (1 + (NIGHT.hi - 1) * k);
     L.sun.color.copy(mix(D.sun, NIGHT.sun));
-    L.sun.intensity = D.si + (NIGHT.si - D.si) * k;
+    L.sun.intensity = D.si * (1 + (NIGHT.si - 1) * k);
     if (D.bg) this.d.scene.background = D.bg.clone().lerp(new THREE.Color(NIGHT.bg), k);
   }
 
@@ -1383,7 +1463,8 @@ export class HomeQuests2 {
       if (zzz <= 0 && Math.hypot(me.pos.x - TOOTH.bean.x, me.pos.z - TOOTH.bean.z) < 2.6) { zzz = 4; h.say('lilah', 'Zzz...', 2); }
       return false;
     });
-    await this.press('quest:tooth:pillow', T.tooth.sneak.button, '🌙', this.spot(PILLOW.x, PILLOW.z, 0.3, 'pillow'), 1.1);
+    // (the spot is just behind the pillow: there she sits to watch, and the fairy shot sees her face over it)
+    await this.press('quest:tooth:pillow', T.tooth.sneak.button, '🌙', this.spot(WATCH.x, WATCH.z, 0.3, 'pillow'), 0.7);
     on = false;
     if (!h.live) return;
     this.beat = true;
@@ -1413,8 +1494,14 @@ export class HomeQuests2 {
   /** The moonbeam: a pale see-through cone from up high down onto the pillow. */
   private makeBeam(top: THREE.Vector3, foot: THREE.Vector3) {
     const len = top.distanceTo(foot);
-    const g = new THREE.CylinderGeometry(0.12, 0.4, len, 24, 1, true);
-    const m = new THREE.MeshBasicMaterial({ color: 0xdfe9ff, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const g = new THREE.CylinderGeometry(0.14, 0.45, len, 32, 1, true);
+    // soft: bright down its middle, nothing at its edges (as seen from the camera), fading out at the top and the floor
+    const m = new THREE.ShaderMaterial({
+      uniforms: { color: { value: new THREE.Color(0xe4ecff) } },
+      vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec2 vUv; void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform vec3 color; varying vec3 vN; varying vec3 vV; varying vec2 vUv; void main() { float f = pow(abs(dot(normalize(vN), normalize(vV))), 2.5); float l = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.7, 1.0, vUv.y)); gl_FragColor = vec4(color * f * l * 0.32, 1.0); }',
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
     const beam = new THREE.Mesh(g, m);
     beam.position.copy(top).add(foot).multiplyScalar(0.5);
     beam.quaternion.setFromUnitVectors(V(0, 1, 0), top.clone().sub(foot).normalize());
@@ -1430,13 +1517,20 @@ export class HomeQuests2 {
     await this.still();
     const P = V(PILLOW.x, PILLOW.top, PILLOW.z);
     if (!this.elfBack) this.elfBack = { pos: e.object.position.clone(), yaw: e.yaw, rest: e.rest };
-    // down the moonbeam from up high (north-west of the pillow) comes Gumdrop, in paper wings
-    const top = P.clone().add(V(-0.8, 2.3, -1.0));
-    // (he lands on the far side of the pillow from her, facing the camera: on her side she hid him)
-    const land = V(PILLOW.x + 0.05, 0, PILLOW.z + 0.32);
-    const beam = this.put(this.makeBeam(top, V(PILLOW.x, 0, PILLOW.z)));
+    // she sits down behind the pillow to watch, turned to it: the camera sees her face over the pillow
+    me.scripted = true;
+    me.locked = true;
+    me.pos.set(WATCH.x, 0, WATCH.z);
+    me.actor.yaw = Math.atan2(FAIRY_LAND.x - WATCH.x, FAIRY_LAND.z - WATCH.z);
+    this.seated = { x: WATCH.x, z: WATCH.z - 0.2 };
+    if ((await addPackClips(me.actor, ['sit_floor'])).includes('sit_floor')) me.actor.play('sit_floor');
+    // down the moonbeam from up high (behind the pillow, the room's far side) comes Gumdrop, in paper wings
+    const top = P.clone().add(V(0.5, 2.3, -0.7));
+    // (he lands on the camera's side of the pillow, facing it, in the clear between the sleepers and the watcher)
+    const land = V(FAIRY_LAND.x, 0, FAIRY_LAND.z);
+    const beam = this.put(this.makeBeam(top, V(PILLOW.x, 0, PILLOW.z + 0.1)));
     e.object.position.copy(top);
-    e.yaw = Math.atan2(land.x - top.x, land.z - top.z);
+    e.yaw = 0;
     e.rest = 'idle';
     e.play('idle');
     const wings = this.prop('fairy_wings');
@@ -1445,38 +1539,59 @@ export class HomeQuests2 {
     this.worn.push({ o: wings });
     this.wings = wings;
     this.wingS = wings.scale.x;
-    // a soft halo round him (at night he was a dark speck; a halo, not a light: a new light recompiles every
-    // material in the house, a hitch mid-scene)
-    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
+    // a soft glow round him (a halo, not a light: a new light recompiles every material in the house, a hitch)
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false }));
     glow.position.set(0, 0.2, 0);
     e.object.add(glow);
-    // CAM: a dolly in along the moonbeam, from the north-west and high (she stands to one side, east of the pillow;
-    // behind her the fairy was hidden)
-    const at = () => P.clone().lerp(e.object.position, 0.35);
-    this.sub = at;
-    const shot = h.cam.dolly(at, { dir: V(-0.45, 0, -1), from: 3.0, to: 2.0, height: 1.5, secs: 2.8, hold: 1.0, fov: 52 });
+    // CAM: from the south, low, in on the pillow (the open side of the house): the fairy big in the middle, Lilah
+    // asleep on the left, Arianna watching on the right, the room's far wall behind (no outdoors in the picture)
+    // (from a little west: the pillow in the middle, the fairy beside it, she at the right edge; Lilah just out)
+    const at = V((land.x + PILLOW.x) / 2, 0.25, (land.z + PILLOW.z) / 2);
+    this.sub = () => at.clone();
+    this.freeCam = true;   // (low over the open south side: the places are known clear)
+    const shot = h.cam.dolly(at, { dir: FAIRY_DIR, from: 2.3, to: 1.35, height: 0.62, secs: 5.2, hold: 0.5, fov: 46, lookY: 0.33 });
     audio.sparkle(0.3);
-    await h.anim(1.7, (k) => {
+    await h.anim(1.6, (k) => {
       const s = 1 - (1 - k) * (1 - k);
       e.object.position.lerpVectors(top, land, s);
       e.object.position.y += Math.sin(k * Math.PI * 3) * 0.06 * (1 - k);
     });
     e.object.position.copy(land);
-    // the swap: the box goes in a twinkle, a shiny coin on the pillow
+    // the swap, one beat at a time: he lifts the pillow, the box is there; it goes in a twinkle; a coin on the pillow
+    e.yaw = -Math.PI / 2 + 0.3;   // (west, to the box at his side, a little to the camera)
     void e.playOnce('pickup');
-    await h.wait(0.3);
+    const pil = this.named('q_pillow');
+    const py = pil?.position.y ?? 0.11;
     const box = this.named('q_tooth_box');
-    if (box) box.visible = false;
+    // (the box at his side, as deep as he stands: he turns side-on to it, never his back to the camera)
+    const bAt = V(land.x - 0.26, 0, land.z - 0.04), bUnder = V(PILLOW.x + 0.05, 0, PILLOW.z + 0.04);
+    if (box) { box.visible = true; box.position.copy(bUnder); box.rotation.set(0, -0.4, 0); }
+    // (the pillow up, the box slides out from under it to his side)
+    await h.anim(0.5, (k) => {
+      if (pil) { pil.position.y = py + 0.22 * Math.min(1, k * 1.6); pil.position.z = PILLOW.z - 0.16 * Math.min(1, k * 1.6); }
+      if (box) box.position.lerpVectors(bUnder, bAt, Math.max(0, k * 1.6 - 0.6));
+    });
+    await h.wait(0.5);
+    if (box) {
+      const b0 = box.position.clone();
+      const hb = land.clone().setY(0.22);
+      await h.anim(0.45, (k) => { box.position.lerpVectors(b0, hb, k); box.position.y += Math.sin(Math.PI * k) * 0.12; box.scale.setScalar(2.2 * (1 - 0.6 * k)); });
+      await h.wait(0.25);
+      box.visible = false;
+      d.fx.burst(hb.clone(), 0xfff2a8, 12);
+    }
+    audio.sparkle(0.2);
+    await h.anim(0.3, (k) => { if (pil) { pil.position.y = py + 0.22 * (1 - k); pil.position.z = PILLOW.z - 0.16 * (1 - k); } });
     const coin = this.put(this.prop('coin'));
     coin.name = 'q_coin';
-    coin.scale.setScalar(1.6);
-    coin.position.set(P.x, (this.named('q_pillow')?.position.y ?? 0.075) + 0.07, P.z);
+    coin.scale.setScalar(1.8);
+    coin.position.set(P.x, (pil?.position.y ?? 0.075) + 0.075, P.z);
     d.fx.burst(coin.position.clone().setY(coin.position.y + 0.05), 0xfff2a8, 16);
     audio.sparkle(0.3);
     await h.wait(0.5);
     // a wave and a wink at the camera
-    const cam = d.camera().position;
-    e.yaw = Math.atan2(cam.x - e.object.position.x, cam.z - e.object.position.z);
+    const cp = d.camera().position;
+    e.yaw = Math.atan2(cp.x - e.object.position.x, cp.z - e.object.position.z);
     void e.playOnce('wave');
     await h.wait(0.5);
     d.fx.burst(e.object.position.clone().setY(0.33), 0xffffff, 6);
@@ -1491,6 +1606,7 @@ export class HomeQuests2 {
     beam.visible = false;
     if (this.elfBack) { e.object.position.copy(this.elfBack.pos); e.yaw = this.elfBack.yaw; e.rest = this.elfBack.rest; e.play(e.rest); this.elfBack = null; }
     await shot;
+    this.freeCam = false;
     this.sub = null;
     // morning: the light comes back, Lilah up with the coin held high
     audio.tone({ freq: 520, to: 880, dur: 0.5, vol: 0.06, type: 'sine' });
@@ -1523,6 +1639,7 @@ export class HomeQuests2 {
     if (step >= 3) return;
     // (night: the sneak fades into it; a step after it, a reload, starts there)
     if (step >= 1 || this.day) this.nightK(1);
+    if (step >= 1) this.coldLight();
     if (f) for (const id of ['dad', 'mom', 'babcia', 'djadju', 'lilah'] as FamilyId[]) void addPackClips(f.actorOf(id) ?? this.d.player.actor, ['sit_floor', 'shush', 'eat_spoon_sit']);
     if (step <= 1) for (const [id, pose] of Object.entries(SNACK_AWAY)) f?.questPose(id as FamilyId, pose);
     else f?.questPose('lilah', SNACK_AWAY.lilah);
@@ -1539,18 +1656,49 @@ export class HomeQuests2 {
       door = this.put(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xf1f1ec, roughness: 0.5 })));
       door.name = 'q_freezer_door';
       door.position.set(FRIDGE.hingeX, (FRIDGE.y0 + FRIDGE.y1) / 2, FRIDGE.z);
-      const inside = this.put(new THREE.Mesh(new THREE.PlaneGeometry(FRIDGE.w - 0.08, FRIDGE.y1 - FRIDGE.y0 - 0.08), new THREE.MeshBasicMaterial({ color: 0xdff3ff })));
+      const inside = this.put(new THREE.Mesh(new THREE.PlaneGeometry(FRIDGE.w - 0.08, FRIDGE.y1 - FRIDGE.y0 - 0.08), new THREE.MeshBasicMaterial({ map: this.freezerTex() })));
       inside.name = 'q_freezer_inside';
       inside.position.set(FRIDGE.x, (FRIDGE.y0 + FRIDGE.y1) / 2, FRIDGE.z + 0.004);
-      const pool = this.put(new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fd4ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false })));
+      const pool = this.put(new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fd4ff, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false })));
       pool.name = 'q_freezer_light';
       pool.scale.set(0.9, 1, 1.1);
       pool.position.set(FRIDGE.x + 0.3, 0.012, FRIDGE.z + 1.0);
     }
     const on = k > 0;
     door.visible = on;
+    const cold = this.named('q_cold_light') as THREE.PointLight | undefined;
+    if (cold) cold.intensity = COLD_LIGHT * k;
     door.rotation.y = 1.45 * k;
     for (const n of ['q_freezer_inside', 'q_freezer_light']) { const o = this.named(n); if (o) { o.visible = on; o.scale.x = n === 'q_freezer_light' ? 0.9 * Math.max(0.05, k) : 1; } }
+  }
+
+  /**
+   * The freezer's cold glow on their faces: a point light, made with the night (at intensity 0) so the house's
+   * materials recompile during the fade, never at the reveal; the door turns it up.
+   */
+  private coldLight() {
+    if (this.named('q_cold_light')) return;
+    const l = new THREE.PointLight(0xcfe6ff, 0, 4.5, 1.2);
+    l.name = 'q_cold_light';
+    l.position.set(FRIDGE.x + 0.1, 1.35, FRIDGE.z + 0.45);
+    this.put(l);
+  }
+
+  /** Inside the freezer: frosty blue, brighter at the top, two shelves and some tubs (not a flat white card). */
+  private freezerTex() {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 96;
+    const g = c.getContext('2d')!;
+    const gr = g.createLinearGradient(0, 0, 0, 96);
+    gr.addColorStop(0, '#f4fbff'); gr.addColorStop(1, '#9cc8ea');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 96);
+    g.fillStyle = '#7fb0d8';
+    for (const y of [34, 66]) g.fillRect(0, y, 64, 3);
+    const tubs = [[6, 20, '#f6a5c0'], [26, 22, '#ffe08a'], [44, 18, '#b6e3a8'], [10, 52, '#c9b6f2'], [36, 50, '#f6a5c0'], [18, 84, '#ffd0a0']] as const;
+    for (const [x, y, col] of tubs) { g.fillStyle = col; g.fillRect(x, y - 12, 15, 12); g.fillStyle = '#ffffff88'; g.fillRect(x, y - 12, 15, 3); }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
   }
 
   /** The family (and she) cross-legged on the floor round the tub. */
@@ -1585,6 +1733,7 @@ export class HomeQuests2 {
     if (!this.day) {
       this.beat = true;
       await this.still();
+      this.coldLight();
       await h.anim(1.0, (k) => this.nightK(k));
       this.beat = false;
       me.locked = false;
@@ -1625,7 +1774,7 @@ export class HomeQuests2 {
 
   private async snackFreezer(def: QuestDef, index: number) {
     const h = this.h, d = this.d, me = d.player, a = me.actor, f = d.family;
-    await this.press('quest:snack:freezer', T.snack.freezer.button, '🧊', this.spot(FRIDGE.x + 0.1, FRIDGE.z + 0.75, 1.4, 'freezer'), 0.9);
+    await this.press('quest:snack:freezer', T.snack.freezer.button, '🧊', this.spot(FREEZER_SPOT.x, FREEZER_SPOT.z, 1.4, 'freezer'), 0.6);
     if (!h.live) return;
     this.beat = true;
     await this.still();
@@ -1637,7 +1786,7 @@ export class HomeQuests2 {
     audio.tone({ freq: 300, to: 520, dur: 0.35, vol: 0.06, type: 'triangle' });
     await h.anim(0.45, (k) => this.fridgeOpen(k));
     d.fx.burst(V(FRIDGE.x, 1.4, FRIDGE.z + 0.2), 0xdff3ff, 14);
-    const dadAt = { x: FRIDGE.hingeX + 0.35, z: FRIDGE.z + 0.55 };
+    const dadAt = POP.dad;
     f?.questPose('dad', { ...dadAt, yaw: Math.atan2(me.pos.x - dadAt.x, me.pos.z - dadAt.z), clip: 'idle' });
     const spoon = this.put(this.prop('spoon'));
     spoon.name = 'q_dad_spoon';
@@ -1654,18 +1803,25 @@ export class HomeQuests2 {
       void f?.playOnce(id, 'shush');
       await h.talk(lines);
     };
-    await come('mom', T.snack.freezer.mom, { x: 4.75, z: -3.75 });
-    await come('babcia', T.snack.freezer.babcia, { x: 2.95, z: -3.75 });
-    await come('djadju', T.snack.freezer.djadju, { x: 4.4, z: -3.05 });
+    await come('mom', T.snack.freezer.mom, POP.mom);
+    await come('babcia', T.snack.freezer.babcia, POP.babcia);
+    await come('djadju', T.snack.freezer.djadju, POP.djadju);
     // everyone down on the floor round the tub, in the freezer light
     spoon.visible = false;
     this.seatRing();
     this.makeTub();
+    // Baxter sits by her, out of the tub
+    this.takeDog();
+    d.baxter.pos.set(DOG_RING.x, 0, DOG_RING.z);
+    d.baxter.actor.yaw = Math.atan2(RING_C.x - DOG_RING.x, RING_C.z - DOG_RING.z);
+    d.baxter.actor.rest = 'sit_idle';
+    d.baxter.actor.play('sit_idle');
     d.fx.burst(V(RING_C.x, 0.3, RING_C.z), 0xffffff, 10);
-    // CAM: pull back from the tub to the whole family on the kitchen floor (from the south, the open side)
-    const people = () => [me.pos.clone(), ...(['dad', 'mom', 'babcia', 'djadju'] as FamilyId[]).map((id) => f?.actorOf(id)?.object.position.clone()).filter((v): v is THREE.Vector3 => !!v)];
+    // CAM: pull back from the tub on the freezer side, low: their faces in the cold light (her back to us)
     this.sub = () => V(RING_C.x, 0.4, RING_C.z);
-    await h.cam.pullback(people, { dir: V(0.2, 0, 1), secs: 2.4, hold: 1.0, near: 2.5, far: 4.2, pitch: 52, fov: 50 });
+    this.freeCam = true;   // (by the fridge, over the counter: the wall rule would lift it to the ceiling)
+    await h.cam.dolly(RING_CAM.at, { dir: RING_CAM.dir, from: 1.5, to: 2.1, height: 1.94, secs: 2.4, hold: 1.4, fov: 62 });
+    this.freeCam = false;
     this.sub = null;
     this.beat = false;
     h.done(def, index);
@@ -1706,7 +1862,7 @@ export class HomeQuests2 {
     const lid = this.named('q_tub_lid');
     const b = d.baxter;
     this.takeDog();
-    const spot = V(RING_C.x + 0.75, 0, RING_C.z + 0.45);
+    const spot = V(RING_C.x - 0.4, 0, RING_C.z + 1.3);
     if (lid) { const l0 = lid.position.clone(); await h.anim(0.4, (k) => lid.position.set(l0.x + (spot.x - l0.x) * k, Math.sin(Math.PI * k) * 0.35, l0.z + (spot.z - l0.z) * k)); }
     audio.bark();
     await this.dash(spot.x + 0.3, spot.z + 0.05, 2.2);
@@ -1739,6 +1895,7 @@ export class HomeQuests2 {
     if (!url || !save.quests.done.includes('photo')) return;
     const tex = new THREE.TextureLoader().load(url);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.flipY = false;   // (the frame and the keepsake are glTF quads: their v runs down)
     this.hangPhoto(tex);
     const keep = this.d.scene.getObjectByName('keep_photo_picture') as THREE.Mesh | undefined;
     if (keep?.isMesh) keep.material = new THREE.MeshBasicMaterial({ map: tex });
@@ -1890,6 +2047,9 @@ export class HomeQuests2 {
     const d = this.d, r = d.stage.renderer;
     const rt = new THREE.WebGLRenderTarget(w, hgt);
     rt.texture.colorSpace = THREE.SRGBColorSpace;
+    // (a render is stored bottom row first and the print and frame are glTF quads, v down: turn it the right way up)
+    rt.texture.repeat.set(1, -1);
+    rt.texture.offset.set(0, 1);
     const cam = new THREE.PerspectiveCamera(46, w / hgt, 0.1, 30);
     cam.position.set(TRIPOD.x, TRIPOD.lensY, TRIPOD.z + 0.3);
     cam.lookAt(SOFA.x, 0.8, SOFA.z + 0.25);
@@ -1968,10 +2128,12 @@ export class HomeQuests2 {
       if (n === 0) {
         // Baxter leaps at the camera
         void b.actor.playOnce('jump_in');
-        // (straight at the camera's picture, from in front of the sofa)
-        const jt = V(SOFA.x + 0.05, 0, SOFA.z - 1.2);
+        // (straight at the camera's picture, from in front of the sofa: he lands ON the coffee table, all four feet
+        // on its top, never through it)
+        const jt = V(COFFEE.x, 0, COFFEE.z);
+        const top = this.topAt(jt.x, jt.z, 0);
         b.actor.yaw = Math.atan2(TRIPOD.x - dog0.x, TRIPOD.z - dog0.z);
-        await h.anim(0.4, (k) => b.pos.set(dog0.x + (jt.x - dog0.x) * k, Math.sin(Math.PI * k) * 0.6, dog0.z + (jt.z - dog0.z) * k));
+        await h.anim(0.45, (k) => b.pos.set(dog0.x + (jt.x - dog0.x) * k, top * k + Math.sin(Math.PI * k) * 0.6, dog0.z + (jt.z - dog0.z) * k));
       } else if (n === 1) {
         void f?.playOnce('lilah', 'sneeze');
         await h.wait(0.85);
@@ -1993,18 +2155,32 @@ export class HomeQuests2 {
       await this.flash();
       const rt = this.snap(n === 3 ? 320 : 192, n === 3 ? 256 : 192);
       if (n === 3) this.keepPicture(rt);
-      await this.print(rt, n);
+      // (the print comes out once the camera is back: it never flies through the tripod's picture)
       await shot;
       this.sub = null;
+      await this.print(rt, n);
       if (n < 3) {
         await h.talk(T.photo.cheese.oops[n]);
         if (n === 0) { b.pos.copy(dog0); b.actor.play('sit_idle'); }
         if (elfBack) { e.object.position.copy(elfBack.pos); e.yaw = elfBack.yaw; e.rest = elfBack.rest; e.play(e.rest); }
       } else {
-        // the perfect one: up it goes on the wall
+        // the perfect one: up it goes on the wall (CAM: a short look at the wall, the photo pops up there, then back)
+        await h.talk(T.photo.cheese.after);
+        if (!h.live) return;
+        const wall = V(WALL_PHOTO.x, WALL_PHOTO.y, WALL_PHOTO.z);
+        this.sub = () => wall;
+        this.freeCam = true;
+        const look = h.cam.dolly(wall, { dir: V(0.2, 0, 1), from: 2.6, to: 2.0, height: 0.05, secs: 2.6, hold: 0.6, fov: 50 });
+        await h.wait(0.9);
         this.hangPhoto(rt.texture);
-        d.fx.burst(V(WALL_PHOTO.x, WALL_PHOTO.y, WALL_PHOTO.z + 0.2), 0xfff2a8, 16);
+        this.wallPhoto?.scale.setScalar(0.01);
+        d.fx.burst(V(WALL_PHOTO.x, WALL_PHOTO.y - 0.2, WALL_PHOTO.z + 0.2), 0xfff2a8, 16);
         audio.sparkle(0.25);
+        const fr = this.wallPhoto;
+        await h.anim(0.35, (k) => fr?.scale.setScalar(1.3 * Math.max(0.01, k < 0.75 ? k / 0.75 * 1.15 : 1.15 - (k - 0.75) / 0.25 * 0.15)));
+        await look;
+        this.freeCam = false;
+        this.sub = null;
       }
       this.beat = false;
     }

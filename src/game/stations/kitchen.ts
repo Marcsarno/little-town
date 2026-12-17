@@ -557,11 +557,14 @@ const FEED_DOG = { x: -0.62, z: 0.82 };
 const FEED_CLIPS = ['stir', 'pour_bag'];
 /** The food bag's width in her two hands (m): `pour_bag` leaves about 0.27 m between her mittens. */
 const BAG_WIDE = 0.27;
+/** In her hands the bag is a little shorter (share of its height) and held higher up its side (m above its bottom):
+ * lifted, it reaches no higher than her chin, so her face shows through the whole pour. */
+const BAG_TALL = 0.7, BAG_GRIP = 0.1;
 
 /**
  * The food bag between her two hands as `pour_bag` holds it (anim_people.json `hold`): parented to her right hand,
  * its width along the axis to the left hand, its open top along `face`, its middle half way between the hands, the
- * hands 0.05 m above its bottom. False when the clip or her hand is missing.
+ * hands BAG_GRIP above its bottom (and the bag BAG_TALL of its height and depth). False when the clip or her hand is missing.
  */
 function bagInHands(c: ActivityCtx, bag: THREE.Object3D) {
   const hold = (packInfo('pour_bag') as unknown as { hold?: { axis: [number, number, number]; face: [number, number, number]; span?: number } } | undefined)?.hold;
@@ -590,9 +593,9 @@ function bagInHands(c: ActivityCtx, bag: THREE.Object3D) {
   F.addScaledVector(A, -F.dot(A)).normalize();
   bag.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(A, F, new THREE.Vector3().crossVectors(A, F)));
   const wide = BAG_WIDE / Math.max(1e-3, size.x * ws.x);
-  bag.scale.set(ws.x * k * wide, ws.y * k, ws.z * k);
+  bag.scale.set(ws.x * k * wide, ws.y * k * BAG_TALL, ws.z * k * BAG_TALL);
   const span = hold.span ?? 0.407;
-  bag.position.copy(A.clone().multiplyScalar(span / 2 * k)).addScaledVector(F, -0.05 * k);
+  bag.position.copy(A.clone().multiplyScalar(span / 2 * k)).addScaledVector(F, -BAG_GRIP * k);
   return true;
 }
 /** Where the food bag rests during the task (station-local): behind the food bowl, between Baxter and her feet. */
