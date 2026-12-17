@@ -83,20 +83,22 @@ const Q_FAMILY = ['shield_face', 'look_up', 'eat_sit', 'pose_photo'];           
 const Q_SNACK = ['shush', 'sit_floor', 'eat_spoon_sit'];                                  // the midnight snack: her and the grown-ups
 const Q_HERS = ['drip_wet', 'flip_pan', 'poke_up', 'point', 'yawn', 'hold_up', 'kite_hold', 'shake_tree', 'duck_cover', 'push', 'squeeze_hug',
   'nervous', 'deep_breath', 'present_show', 'freeze_step', 'sneeze'];
+const Q_TASKS = ['scrub_pet', 'rinse_pet', 'pour_bag'];                                 // her three task moves (the dog's bath, the food bag)
+const LOW = ['hug_low', 'high_five_low'];                                                // a grown-up's hug and high five for a child of her height
 const USAGE = {
   // the gym (src/places/dojo/people.ts PACK): the coach shows every warm-up move but the forward roll (Leo
   // shows that one), shows the strikes, and has the noodle
   arianna_gi: [...DOJO, 'belt_receive'],
   maya_gi: DOJO, leo_gi: DOJO, zoe_gi: DOJO, sam_gi: DOJO,
-  coach_dojo: [...DOJO_SOLO, ...STRIKES, 'noodle_swing', 'call_combo', 'clap', 'high_five', 'hug', 'talk', 'nod', ...DOJO_OLD, 'belt_tie', 'hold_board'],
+  coach_dojo: [...DOJO_SOLO, ...STRIKES, 'noodle_swing', 'call_combo', 'clap', 'high_five', 'hug', 'talk', 'nod', ...DOJO_OLD, 'belt_tie', 'hold_board', 'high_five_low'],
   // home (src/game/family.ts), tennis, school, the park (park-data.ts), and the gym's family bench
-  arianna: [...new Set(['hug', 'high_five', 'clap', ...TENNIS, ...SCHOOL_KID, 'throw', 'catch', 'kneel_pet', 'jump', 'tag_run', ...Q_FAMILY, ...Q_SNACK, ...Q_HERS])],
-  mom: ['stir', 'hug', 'clap', 'talk', ...Q_FAMILY, ...Q_SNACK],
-  dad: ['read_sit', 'hand_up', 'high_five', 'clap', 'hug', 'talk', ...Q_FAMILY, ...Q_SNACK, 'drip_wet'],
+  arianna: [...new Set(['hug', 'high_five', 'clap', ...TENNIS, ...SCHOOL_KID, 'throw', 'catch', 'kneel_pet', 'jump', 'tag_run', ...Q_FAMILY, ...Q_SNACK, ...Q_HERS, ...Q_TASKS])],
+  mom: ['stir', 'hug', 'clap', 'talk', ...Q_FAMILY, ...Q_SNACK, ...LOW],
+  dad: ['read_sit', 'hand_up', 'high_five', 'clap', 'hug', 'talk', ...Q_FAMILY, ...Q_SNACK, 'drip_wet', ...LOW],
   lilah: ['clap', 'jump', 'hand_up', 'hug', 'talk', ...Q_FAMILY, 'yawn', 'hold_up', 'sneeze'],
-  djadju: ['talk', 'nod', 'hug', 'clap', ...Q_FAMILY, ...Q_SNACK],
-  babcia: ['talk', 'nod', 'hug', 'clap', ...Q_FAMILY, ...Q_SNACK],
-  coach_tennis: [...TENNIS, 'duck_cover'],
+  djadju: ['talk', 'nod', 'hug', 'clap', ...Q_FAMILY, ...Q_SNACK, ...LOW],
+  babcia: ['talk', 'nod', 'hug', 'clap', ...Q_FAMILY, ...Q_SNACK, ...LOW],
+  coach_tennis: [...TENNIS, 'duck_cover', 'high_five_low'],
   classmate_maya: SCHOOL_KID, classmate_jo: SCHOOL_KID,
   teacher: ['talk', 'nod', 'clap'],
   clerk: ['talk', 'nod', 'clap', 'push'],

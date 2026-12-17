@@ -266,3 +266,129 @@ one is built per body the way the walk is. `RUN` and `_gait` stay in the file: t
   difference from the committed GLBs (float noise, under 0.000001). `sleep` already differed from
   the committed GLBs before this work (Arianna 0.038 m, 0.35 in a rotation) and was left alone.
   Lilah's old run measures 20 mm in `noclip`; her guard is off (section 5), so that is how it was.
+
+## 7. The next ten quests: 29 new moves, `read_sit` redone, four Baxter clips
+
+For the game builders. The pack `public/models/anim_people.glb` now has 83 clips (was 54;
+704,444 to 1,141,268 bytes, sidecar 42,801 to 55,458). The 53 other old clips are the same key for
+key (`glbdiff`, below); `read_sit` is the only old clip that changed. `baxter.glb` has 13 clips
+(was 9; 1,282,128 to 1,531,652 bytes). Nothing in `src/` was touched. Numbers are for Arianna
+unless said; directions are her right, forward, up; `hands` in the sidecar is the point between
+her hands (or the holding hand) measured from the point between her feet.
+
+### 7.1 People clips
+
+| clip | length | loop | events | json extras | notes |
+|---|---|---|---|---|---|
+| `scrub_pet` | 2.0 | loop | none | `ik` both, `hands: [0.018, 0.317, 0.561]` | leaning over the tub's rim, both hands scrubbing in small circles. Made for the real tub rim (0.555 m), not for a dog on the floor: put the dog's back at `hands` |
+| `rinse_pet` | 2.0 | loop | none | `ik` both, `props: {R: sprayer}`, `hold`, `hands` | hand shower in the RIGHT hand, sweeping over the dog; `hold.axis` runs from the grip to the spray head, `hold.face` is the way the water leaves |
+| `pour_bag` | 1.6 | once | `pour` 0.56, `stop` 1.1 | `ik` both, `roll`, `props: {R: bag}`, `hold` with `other`, `hands` | food bag between both hands, tipped over the bowl; the food falls from `pour` to `stop` |
+| `shield_face` | 1.2 | once | `hit` 0.2 | `ik` head both | both arms up in front of the face, leans back, flinches twice, peeks |
+| `drip_wet` | 2.0 | loop | none | | arms held out, looks at each arm, shakes her hands |
+| `flip_pan` | 1.4 | once | `flip` 0.42, `catch` 1.0 | `props: {R: pan}`, `hold` | the pancake is in the air between `flip` and `catch` |
+| `look_up` | 2.0 | loop | none | `ik: {R: head}` | head back, hand shading her eyes |
+| `eat_sit` | 2.0 | loop | `bite` 0.5 | `ik: {R: head}`, `props: {R: fork}`, `seat: 0.244` | on a chair at a table; between bites the fork hand rests 0.52 m above the floor and 0.215 m in front of her (by the plate) |
+| `poke_up` | 1.6 | loop | `poke` 0.27, `poke2` 1.07 | `ik: {R: chest}`, `roll`, `props: {R: broom}`, `hold` | ONE hand: the broom's low end is in her right hand, left fist on her hip (her two hands cannot meet on one handle). The top of the handle jabs up at each event |
+| `point` | 1.4 | once | `point` 0.5 | | right arm out to her right front |
+| `yawn` | 2.4 | once | none | `ik: {R: head}` | hand to the mouth, a stretch |
+| `hold_up` | 1.8 | once | `up` 0.7 | `props: {R: tooth}`, `hold` | crouch, then up on her toes with the right hand held high and out to the side; holds the last pose |
+| `kite_hold` | 2.0 | loop | none | `ik` both, `props: {L: kite_spool}`, `hands` | spool in the LEFT hand, right hand on the string, leaning back, looking up |
+| `shake_tree` | 1.2 | loop | `push` 0.27, `push2` 0.87 | `ik` both, `hands: [0, 0.245, 0.655]` | palms on the trunk: put the trunk's near face at `hands` |
+| `duck_cover` | 1.6 | loop | none | `ik` head both | deep crouch, hands over her ears, one peek a loop |
+| `push` | 1.2 | loop | `heave` 0.45 | `ik` both, `hands: [0, 0.36, 0.565]` | leaning into something heavy, the rear foot on its toes: put the thing's near face at `hands` |
+| `squeeze_hug` | 1.6 | once | `squeeze` 0.75 | | hugging something small to her chest (a toy, Baxter) |
+| `nervous` | 2.0 | loop | none | `ik` both | hands fidgeting at her tummy, weight shifting, looking about |
+| `deep_breath` | 2.4 | once | `full` 1.0, `out` 1.35 | | arms open wide on the breath in, down at her sides on the way out |
+| `present_show` | 2.0 | loop | none | `props: {R: treasure}`, `hold` | the right hand holds a thing out to show it |
+| `hold_board` | 2.0 | loop | none | `ik` both, `roll`, `props: {R: board}`, `hold` with `other`, `hands` | a board held in both hands in front of her hips |
+| `shush` | 1.4 | once | `shh` 0.45 | `ik: {R: head}` | leans in, right hand up in front of her mouth, looks side to side |
+| `sit_floor` | 2.4 | loop | none | `ik` hips both, `seat: 0`, `mat` | cross-legged on the floor, hands on her knees |
+| `eat_spoon_sit` | 2.0 | loop | `bite` 0.64 | `ik: {R: head, L: hips}`, `props: {R: spoon, L: ice_cream_tub}`, `hold`, `seat: 0`, `mat` | cross-legged, tub in the left hand on her lap, spoon in the right |
+| `freeze_step` | 0.8 | once | none | | stops dead in mid-step and holds it |
+| `pose_photo` | 1.2 | once | `cheese` 0.62 | `ik: {R: head}` | hip out, hand up by her face, holds the last pose |
+| `sneeze` | 1.6 | once | `achoo` 0.9 | | two gasps and a fold forward |
+| `hug_low` | 2.3 | once | `squeeze` 1.05 | `ik` both | FOR GROWN-UPS: bends at the hips and knees and closes the arms at a 1.2 m child's shoulders. Same length and event time as `hug`, which she plays |
+| `high_five_low` | 1.2 | once | `slap` 0.58 | `ik: {R: chest}` | FOR GROWN-UPS: a small lean and the right hand down to where her `high_five` slaps. Same length and event time as her `high_five` |
+
+`read_sit` (4.0 s loop, `page` 2.75, `props: {L: book}`, `seat: 0.244`, as before) now has
+`ik: {R: hips, L: hips}` (was chest) and a `note`. The hands are near the middle of the lap with
+nearly straight arms, so the game's book (fixed in the left socket, see 7.4) sits between both
+hands on a grown-up as well.
+
+### 7.2 Standing two people for the pair moves
+
+Both face each other; the distance is between the two actors' origins.
+
+- **`hug_low` with her `hug`**: 0.50 m for Dad, 0.55 m for Mom, Djadju and Babcia (at 0.50 their
+  faces go into her hair). Start both at the same moment: both squeeze at 1.05 s. The grown-up's
+  hands land on her shoulders (0.55 to 0.76 m up), not behind her back.
+- **`high_five_low` with her `high_five`**: both slap at 0.58 s. Her right hand is then 0.768 m up
+  and 0.337 m in front of her. The grown-up's right hand at that moment (his left, up, forward):
+  Dad (-0.038, 0.844, 0.322), Mom (-0.022, 0.731, 0.303), Djadju (-0.134, 0.743, 0.353), Babcia
+  (-0.134, 0.735, 0.253), tennis coach (0.001, 0.778, 0.267). So stand them 0.68 m apart (0.62 for
+  the coach, 0.60 for Babcia). Djadju's and Babcia's hands are 0.10 to 0.17 m to one side of hers:
+  shift them that much sideways if the hands must touch. **The slap is at 0.77 m, not at the
+  1.15 m the brief gave**: 0.77 m is where her own `high_five` puts her hand, and her arm (0.29 m
+  from shoulder to palm, shoulder at 0.68 m) cannot reach 1.15 m in front of her.
+
+### 7.3 Baxter
+
+| clip | length | loop | events | notes |
+|---|---|---|---|---|
+| `stiff_carried` | 2.0 | loop | none | a rigid plank, legs straight out, only the tail tip moves. The origin is still the point under him at paw height (his back is 0.26 m above it): the game lifts and turns him |
+| `shake_off` | 1.4 | once | `spray` 0.6 | wet-dog shake from the head down to the tail; hardest from 0.45 to 1.0 s |
+| `chase_tail` | 1.2 | loop | none | one turn to his left per loop on the spot (the yaw is in the clip), a stumble at 0.72 to 1.0 s |
+| `jump_in` | 1.0 | once | `up` 0.22, `peak` 0.42, `land` 0.64 | a leap on the spot, 0.24 m high: the game carries him forward between `up` and `land` |
+
+**A rebuild of Baxter does not give the accepted mesh back vertex for vertex.** New Baxter clips
+are therefore built to a scratch folder and grafted onto the accepted file:
+`python3 blender/baxter/graft_clips.py --base public/models/baxter.glb --built <scratch>/baxter.glb --clips a,b --out public/models/baxter.glb --json-built <scratch>/baxter.json --json-out public/models/baxter.json`
+(the nine old clips, the mesh, the skin and the nodes stay the accepted file's own bytes; build
+to scratch first with `blender/baxter/build.py -- --out <scratch>`).
+
+### 7.4 Rules found while making these (for the next person who authors clips)
+
+- **Run `anatomy.mjs --only <clips>` on new clips while fixing, not only `noclip` and `spin`.**
+  `spin` passes at 60 frames a second under 40 degrees a frame; the audit at 30 frames a second
+  found folded ankles, a float of 6 cm, elbows bending backwards and one-frame forearm turns that
+  the pictures at sheet size, `noclip` and `spin` had all let through.
+- **`tiptoe()` takes the rise off the pose's `drop`.** Call it once per pose, each time from a
+  flat-footed copy; calling it on a pose that was already raised counts the rise twice and she
+  floats.
+- **Her shoe is stiff and 0.19 m long in front of the ankle.** A rear foot behind a bent leg folds
+  the ankle under the audit's limit (68 degrees with a straight knee, 52 with the knee bent 90).
+  Lift the heel steeply and keep the rear knee nearly straight, or keep both feet flat.
+- **A hand near the head** (`ik: head`) must be reachable with the elbow clearly bent and the
+  authoring keep-out idle there. A straight arm at the mouth, or a target the keep-out has to push,
+  makes grown-ups' elbows twitch or flip (their arms are 1.6 to 1.8 times hers).
+- **A dip of a centimetre there and back in 0.2 s is a wrist move, not an arm move.** The spoon's
+  dig in `eat_spoon_sit` as a hand path turned Dad's forearm 52 degrees in one frame; as a turn of
+  the wrist with the hand still it is clean.
+- **A hand target the keep-out has to push every frame jitters** (near the chest, the lap, the
+  thighs). Move the target out until the keep-out is idle.
+- **Do not fade a solved arm in from the arm's angles with a weight** (`pwR` from 0): the two
+  arms have different turns about the forearm's length and the hand turns over in one frame.
+  Lead the hand from where it hangs to its place with the arm solved all the way (`shield_face`).
+  A straight hanging arm that starts to bend has the same fault: start from a slightly bent arm.
+- **Arianna cannot bring both hands together in front of her chest** (arm 0.29 m, chest and head
+  in the way). Two hands on one thin handle is out; one hand, or hands 0.16 m apart, works.
+- **The guard can hold a lead's hand where it was pushed.** Arms that come down in front of her
+  body leave her right hand hanging forward; bring them down at her sides. In `read_sit` it lifts
+  her hands to about 0.555 m whatever the bake says, so on her the book is in front of her chin.
+- **The game's book** (`makeBook` in `src/game/family.ts`, `book()` in `src/places/clips/props.ts`)
+  sits in `socket_hand_L` at an offset of (0.09, 0.02, 0.05) that is not scaled with the person,
+  while the book itself is. On Dad it is rolled about 10 degrees, on Mom about 16. Scaling the
+  offset with the person would square it; that is game code.
+- **`noclip` on Babcia shows up to 124 mm in `pose_photo`** during the fade-out of the clip, and
+  Lilah fails most hand-near-body clips (6 to 89 mm). Neither is guarded; the four leads are at
+  0 to 4 mm on every new clip.
+
+### 7.5 Tools
+
+- `blender/people/anim/sheet.mjs` (contact sheets from a game build) gained `--stage` (plain
+  stand-ins for what a clip is done at: the tub rim, a trunk, a table, a ball), `--stage-all`
+  (the stage for every person, not only Arianna), the game's book in the left socket for
+  `read_sit` under `--props`, and `--with model:clip:metres` (a second person that far in front, facing the first, playing that
+  clip: `--clips hug_low --people dad --with arianna:hug:0.5`).
+- `tools/tests/clips.mjs` expects 83 clips; `tools/tests/anatomy.mjs` has the new clips in its
+  lists (`Q_TASKS`, `LOW`, the quest moves).

@@ -15,6 +15,10 @@
 // partner clip. --per-person writes <clip>_<person>.png instead of one sheet with every person.
 // --props draws a plain stand-in for the prop of a clip whose json has `hold` (a pan, a broom, a board, a
 // spoon, a small thing: grey sticks and plates, placed from `hold` the way the game should place the real one).
+// --stage draws plain stand-ins for what a clip is done AT (STAGE below: the tub's rim and a dog-sized lump for
+// scrub_pet, a bowl on the floor for pour_bag, a trunk for shake_tree...), at their real sizes, the same for every
+// person. --with model:clip:metres stands a second person that far in front of the first, facing them, doing that
+// clip (a child in front of a grown-up for hug_low and high_five_low).
 // Needs a build opened with ?audit=1 (window.__pack) and the clip viewer place.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,6 +43,22 @@ const suffix = opt('--suffix', '');
 const partnerOpt = opt('--partner', null);
 const perPerson = args.includes('--per-person');
 const showProps = args.includes('--props');
+const showStage = args.includes('--stage');
+const stageAll = args.includes('--stage-all');     // the stage for every person (default: only for Arianna, whose sizes it has)
+const withOpt = opt('--with', null)?.split(':') ?? null;      // [model, clip, metres]
+/** What a clip is done at, as plain shapes in the first person's frame (three.js: x = her left, y up, z = her front),
+ *  metres: box [cx, cy, cz, sx, sy, sz], ball [cx, cy, cz, rx, ry, rz], cyl [cx, cy, cz, radius, height]. */
+const TUB = [{ box: [0, 0.28, 0.165, 1.0, 0.56, 0.07], color: 0xffffff, opacity: 0.55 }, { box: [0, 0.25, 0.52, 1.0, 0.5, 0.62], color: 0x9fd6f0, opacity: 0.25 },
+  { ball: [0, 0.42, 0.33, 0.2, 0.125, 0.09], color: 0xf3ead8 }, { ball: [-0.2, 0.6, 0.33, 0.075, 0.075, 0.075], color: 0xf3ead8 }];
+const STAGE = {
+  scrub_pet: TUB, rinse_pet: TUB,
+  pour_bag: [{ cyl: [0, 0.03, 0.42, 0.11, 0.06], color: 0xef5350 }],
+  shake_tree: [{ cyl: [0, 0.8, 0.245 + 0.07 + 0.16, 0.16, 1.6], color: 0x9a6b43 }],
+  push: [{ ball: [0, 0.5, 0.36 + 0.07 + 0.5, 0.5, 0.5, 0.5], color: 0xf48fb1, opacity: 0.8 }],
+  squeeze_hug: [{ ball: [0, 0.6, 0.45, 0.22, 0.22, 0.22], color: 0xf48fb1, opacity: 0.8 }],
+  eat_sit: [{ box: [0, 0.2, -0.02, 0.3, 0.04, 0.3], color: 0xb08a58 }, { box: [0, 0.5, 0.42, 0.7, 0.04, 0.4], color: 0xd8b88a, opacity: 0.7 }],
+  read_sit: [{ box: [0, 0.2, -0.02, 0.3, 0.04, 0.3], color: 0xb08a58 }],
+};
 const tmp = opt('--tmp', '/tmp/claude-0/s/015063221998/scratchpad/anim/frames');
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(tmp, { recursive: true });
@@ -60,21 +80,21 @@ const info = await page.evaluate(async () => (await __pack.load()).json.clips);
 const clips = opt('--clips', 'all') === 'all' ? Object.keys(info) : opt('--clips').split(',');
 
 /** In the page: pose `model` (and a partner) at time t of a clip, frame the whole clip for a view, draw. */
-async function draw([model, partner, clip, t, view, first, showProps]) {
+async function draw([model, partner, clip, t, view, first, showProps, stageDef, withOpt]) {
   const P = window.__pack, T = P.THREE, sc = window.__clips.scene;
   const S = (window.__sheet ??= { actors: {}, frames: {} });
   const get = async (m, slot) => (S.actors[m + slot] ??= await P.actor(m));
   const a = await get(model, 'a');
   // (a person's own clip, walk or run, is not in the pack: its length is in the person's sidecar)
   const inf = P.info(clip) ?? { length: a.clip(clip).length, loop: true };
-  const b = inf.pair ? await get(partner ?? model, 'b') : null;
+  const b = inf.pair ? await get(partner ?? model, 'b') : withOpt ? await get(withOpt[0], 'b') : null;
   sc.paused = true;
   for (const o of [...sc.scene.children]) if (o.name?.startsWith('actor_')) o.removeFromParent();
   sc.scene.add(a.object);
   a.object.position.set(0, 0, 0);
   a.yaw = 0;
   let bc = null;
-  if (b) {
+  if (b && inf.pair) {
     // as the gym places a pair (src/places/dojo/scene.ts pairSpots): the two fitted offsets averaged
     bc = inf.pair.partner;
     const oa = P.fit(a, clip).offset, ob = P.fit(b, bc).offset;
@@ -84,16 +104,55 @@ async function draw([model, partner, clip, t, view, first, showProps]) {
     b.yaw = inf.pair.yaw;
     sc.scene.add(b.object);
   }
+  if (b && !inf.pair) {
+    // --with: a second person in front of the first, facing them
+    bc = withOpt[1];
+    b.object.position.set(0, 0, Number(withOpt[2]));
+    b.yaw = Math.PI;
+    sc.scene.add(b.object);
+  }
+  if (stageDef) {
+    const g = new T.Group();
+    g.name = 'actor_stage';
+    for (const d of stageDef) {
+      const mat = new T.MeshStandardMaterial({ color: d.color ?? 0xcccccc, roughness: 0.8, transparent: (d.opacity ?? 1) < 1, opacity: d.opacity ?? 1 });
+      let m;
+      if (d.box) { m = new T.Mesh(new T.BoxGeometry(d.box[3], d.box[4], d.box[5]), mat); m.position.set(d.box[0], d.box[1], d.box[2]); }
+      else if (d.ball) { m = new T.Mesh(new T.SphereGeometry(1, 20, 14), mat); m.scale.set(d.ball[3], d.ball[4], d.ball[5]); m.position.set(d.ball[0], d.ball[1], d.ball[2]); }
+      else { m = new T.Mesh(new T.CylinderGeometry(d.cyl[3], d.cyl[3], d.cyl[4], 20), mat); m.position.set(d.cyl[0], d.cyl[1], d.cyl[2]); }
+      g.add(m);
+    }
+    sc.scene.add(g);
+  }
   const pose = (tt) => {
     for (const [x, c] of [[a, clip], [b, bc]]) {
       if (!x) continue;
-      x.play('idle', 1, 0); x.play(c, 1, 0); x.update(Math.min(tt, inf.length - 1e-4)); x.object.updateMatrixWorld(true);
+      const len = x === a ? inf.length : (P.info(c)?.length ?? inf.length);
+      x.play('idle', 1, 0); x.play(c, 1, 0); x.update(Math.min(tt, len - 1e-4)); x.object.updateMatrixWorld(true);
     }
   };
   // a stand-in for the held prop, from the json's `hold` (axis and face in the socket's own axes)
   const prop = () => {
     for (const o of [...sc.scene.children]) if (o.name === 'actor_prop') o.removeFromParent();
     const h = inf.hold;
+    // the book of read_sit: the game's own book (src/places/clips/props.ts), in the left hand's socket as the game puts it
+    a.model.getObjectByName('sheet_book')?.removeFromParent();
+    if (showProps && Object.values(inf.props ?? {})[0] === 'book') {
+      const sockL = a.model.getObjectByName('socket_hand_L');
+      if (sockL) {
+        const bk = new T.Group();
+        bk.name = 'sheet_book';
+        const pm = new T.MeshStandardMaterial({ color: 0x6fa8dc, roughness: 0.7 });
+        const pa = new T.Mesh(new T.BoxGeometry(0.17, 0.012, 0.22), pm); pa.position.set(0.085, 0, 0);
+        const pb = pa.clone(); pb.position.x = -0.085;
+        bk.add(pa, pb);
+        bk.rotation.x = -1.2;
+        bk.position.set(0.09, 0.02, 0.05);
+        bk.scale.setScalar((a.sidecar?.height ?? 1.2) / 1.2);
+        sockL.add(bk);
+        a.object.updateMatrixWorld(true);
+      }
+    }
     if (!showProps || !h || !h.axis) return;
     const sock = a.model.getObjectByName(h.socket);
     if (!sock) return;
@@ -123,6 +182,17 @@ async function draw([model, partner, clip, t, view, first, showProps]) {
     } else if (kind === 'board') {
       const span = other ? other.getWorldPosition(new T.Vector3()).sub(p0).dot(ax) : h.reach * 2;
       const b = new T.Mesh(new T.BoxGeometry(0.26, span, 0.018), mat(0xd8b88a)); b.position.y = span / 2; g.add(b);
+    } else if (kind === 'bag') {
+      // a food bag between the hands: its width along the axis, its open top the way `face` looks
+      const span = other ? other.getWorldPosition(new T.Vector3()).sub(p0).dot(ax) : h.reach * 2;
+      const b = new T.Mesh(new T.BoxGeometry(0.1, Math.max(0.05, span - 0.13), 0.25), mat(0x7e57c2)); b.position.set(0, span / 2, 0.075); g.add(b);
+      const top = new T.Mesh(new T.BoxGeometry(0.104, Math.max(0.05, span - 0.126), 0.03), mat(0xffd54f)); top.position.set(0, span / 2, 0.195); g.add(top);
+    } else if (kind === 'sprayer') {
+      // a hand shower: the handle along the axis, the head at `reach`, the water leaving it along `face`
+      stick(-0.03, h.reach, 0.011, 0xb0bec5);
+      const d = new T.Mesh(new T.CylinderGeometry(0.036, 0.03, 0.022, 16), mat(0xcfd8dc)); d.rotation.x = Math.PI / 2; d.position.set(0, h.reach, 0.008); g.add(d);
+      const w = new T.Mesh(new T.ConeGeometry(0.05, 0.13, 12, 1, true), new T.MeshStandardMaterial({ color: 0x6fc8ff, transparent: true, opacity: 0.45, side: T.DoubleSide }));
+      w.rotation.x = -Math.PI / 2; w.position.set(0, h.reach, 0.085); g.add(w);
     } else if (kind === 'spoon') {
       stick(-0.02, h.reach - 0.012, 0.004);
       const b = new T.Mesh(new T.SphereGeometry(0.014, 10, 8), mat(0x8a8f98)); b.scale.z = 0.5; b.position.y = h.reach; g.add(b);
@@ -214,7 +284,7 @@ for (const clip of clips) {
       for (const [j, t0] of ts.entries()) {
         const t = t0 * k;
         const f = `${tmp}/${clip}_${person}_${view}_${j}.png`;
-        const size = await page.evaluate(draw, [person, partnerOpt, clip, t, view, j === 0, showProps]);
+        const size = await page.evaluate(draw, [person, partnerOpt, clip, t, view, j === 0, showProps, showStage && (stageAll || person.startsWith('arianna')) ? STAGE[clip] ?? null : null, withOpt]);
         const col = await page.evaluate(() => { const r = __lt.layout().column; return { x: r.x, y: r.y }; });
         await page.screenshot({ path: f, clip: { x: col.x, y: col.y + (size.h - size.w) / 2, width: size.w, height: size.w } });
         row.push(`${t.toFixed(2)}s${marks[j] ? ' ' + marks[j] : ''}`, f);

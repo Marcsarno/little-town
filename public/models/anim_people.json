@@ -3814,6 +3814,29 @@
    },
    "note": "two people 0.6 m apart facing each other meet in the middle"
   },
+  "hug_low": {
+   "loop": false,
+   "length": 2.3,
+   "events": {
+    "squeeze": 1.05
+   },
+   "ik": {
+    "R": "chest",
+    "L": "chest"
+   },
+   "note": "a grown-up hugging a child of 1.2 m: the same times as `hug`, which she plays"
+  },
+  "high_five_low": {
+   "loop": false,
+   "length": 1.2,
+   "events": {
+    "slap": 0.58
+   },
+   "ik": {
+    "R": "chest"
+   },
+   "note": "a grown-up's high five for a child: the same times as her `high_five`"
+  },
   "jump": {
    "loop": false,
    "length": 1.0,
@@ -3835,13 +3858,14 @@
     "page": 2.75
    },
    "ik": {
-    "R": "chest",
-    "L": "chest"
+    "R": "hips",
+    "L": "hips"
    },
    "props": {
     "L": "book"
    },
-   "seat": 0.244
+   "seat": 0.244,
+   "note": "the open book lies across the lap in front of the chest, tipped toward the face, under the left hand (the game's book is fixed in the left socket: its middle is 0.09 m to the right of that hand); the right hand lies on the right page and turns the page at `page`. Hands measured from the hips, so the book stays square on a grown-up"
   },
   "stir": {
    "loop": true,
@@ -4097,6 +4121,596 @@
    "length": 0.4,
    "events": {},
    "speed": 1.318
+  },
+  "shield_face": {
+   "loop": false,
+   "length": 1.2,
+   "events": {
+    "hit": 0.2
+   },
+   "ik": {
+    "R": "head",
+    "L": "head"
+   },
+   "note": "both arms up in front of her face against a splash (arms up at `hit`), a lean back, a peek over the hands",
+   "chinUp": false
+  },
+  "drip_wet": {
+   "loop": true,
+   "length": 2.0,
+   "events": {},
+   "note": "soaked: arms held out from her sides, looks at herself, shakes her hands"
+  },
+  "flip_pan": {
+   "loop": false,
+   "length": 1.4,
+   "events": {
+    "flip": 0.42,
+    "catch": 1.0
+   },
+   "props": {
+    "R": "pan"
+   },
+   "note": "pan in socket_hand_R, see `hold`: `axis` runs from the grip along the handle to the middle of the pan (`reach` metres from the socket, Arianna), `face` is the way the open side of the pan looks (up). The pancake leaves the pan at `flip` and is back in it at `catch`. Starts and ends in the same pose (the pan held out), so flips chain",
+   "pivot": {
+    "L": [
+     [
+      0.3,
+      0.95
+     ]
+    ],
+    "R": [
+     [
+      0.3,
+      0.95
+     ]
+    ]
+   },
+   "hold": {
+    "socket": "socket_hand_R",
+    "axis": [
+     -0.0,
+     -0.8253,
+     0.5646
+    ],
+    "face": [
+     -0.0,
+     0.5646,
+     0.8253
+    ],
+    "reach": 0.17,
+    "at": 0.0
+   }
+  },
+  "look_up": {
+   "loop": true,
+   "length": 2.0,
+   "events": {},
+   "ik": {
+    "R": "head"
+   },
+   "note": "looking up at the ceiling, the right hand at her temple like a visor",
+   "chinUp": false
+  },
+  "eat_sit": {
+   "loop": true,
+   "length": 2.0,
+   "events": {
+    "bite": 0.5
+   },
+   "ik": {
+    "R": "head"
+   },
+   "props": {
+    "R": "fork"
+   },
+   "seat": 0.244,
+   "note": "seated at a table: the right hand brings a bite to her mouth (`bite`), then she chews with a wiggle",
+   "chinUp": false
+  },
+  "poke_up": {
+   "loop": true,
+   "length": 1.6,
+   "events": {
+    "poke": 0.27,
+    "poke2": 1.07
+   },
+   "ik": {
+    "R": "chest"
+   },
+   "roll": true,
+   "props": {
+    "R": "broom"
+   },
+   "note": "broom in socket_hand_R, see `hold`: `axis` runs up the handle from her right hand (the low end of the handle is in it); one hand, the left fist is on her hip. The top jabs the ceiling at `poke` and `poke2`",
+   "pivot": {
+    "L": [
+     [
+      0.0,
+      1.6
+     ]
+    ],
+    "R": [
+     [
+      0.0,
+      1.6
+     ]
+    ]
+   },
+   "hold": {
+    "socket": "socket_hand_R",
+    "axis": [
+     0.0003,
+     -0.8261,
+     0.5635
+    ],
+    "face": [
+     0.2302,
+     -0.5483,
+     -0.8039
+    ],
+    "reach": 0.0,
+    "at": 0.27
+   }
+  },
+  "point": {
+   "loop": false,
+   "length": 1.4,
+   "events": {
+    "point": 0.5
+   },
+   "note": "looks, then points with a straight right arm to her front right: 49 degrees to the right of the way she faces, a little above level (held 0.5 to 1.05)"
+  },
+  "yawn": {
+   "loop": false,
+   "length": 2.4,
+   "events": {},
+   "ik": {
+    "R": "head"
+   },
+   "note": "a big yawn: right fist to her mouth, left arm stretched out and up",
+   "chinUp": false
+  },
+  "hold_up": {
+   "loop": false,
+   "length": 1.8,
+   "events": {
+    "up": 0.7
+   },
+   "props": {
+    "R": "tooth"
+   },
+   "note": "a small thing in socket_hand_R held up high (ends held: play it, do not playOnce); see `hold`: `axis` points out of the top of her fist (the way the thing should stick up), `face` is the side that looks at the camera in front of her",
+   "pivot": {
+    "L": [
+     [
+      0.45,
+      1.8
+     ]
+    ],
+    "R": [
+     [
+      0.45,
+      1.8
+     ]
+    ]
+   },
+   "hold": {
+    "socket": "socket_hand_R",
+    "axis": [
+     -0.5605,
+     -0.8274,
+     -0.035
+    ],
+    "face": [
+     0.3171,
+     -0.2535,
+     0.9139
+    ],
+    "reach": 0.02,
+    "at": 1.8
+   }
+  },
+  "kite_hold": {
+   "loop": true,
+   "length": 2.0,
+   "events": {},
+   "ik": {
+    "R": "chest",
+    "L": "chest"
+   },
+   "props": {
+    "L": "kite_spool"
+   },
+   "note": "the right hand is up in front on the string, the left low with the spool. `hands`: the right hand socket at the start of the loop (her right, forward, up from the point between her feet, Arianna); the string goes up and forward from there; she tugs it down at 0.3 and 1.4",
+   "hands": [
+    0.114,
+    0.106,
+    0.82
+   ]
+  },
+  "shake_tree": {
+   "loop": true,
+   "length": 1.2,
+   "events": {
+    "push": 0.27,
+    "push2": 0.87
+   },
+   "ik": {
+    "R": "chest",
+    "L": "chest"
+   },
+   "note": "`hands`: the middle between her palms on the trunk (Arianna): the trunk's near side is 0.07 m further forward",
+   "hands": [
+    0.0,
+    0.245,
+    0.655
+   ]
+  },
+  "duck_cover": {
+   "loop": true,
+   "length": 1.6,
+   "events": {},
+   "ik": {
+    "R": "head",
+    "L": "head"
+   },
+   "note": "crouched with her hands on her head; a peek up at 0.85 to 1.05",
+   "chinUp": false
+  },
+  "push": {
+   "loop": true,
+   "length": 1.2,
+   "events": {
+    "heave": 0.45
+   },
+   "ik": {
+    "R": "chest",
+    "L": "chest"
+   },
+   "note": "`hands`: the middle between her palms at the heave (Arianna): the thing's near side is 0.07 m further forward",
+   "hands": [
+    0.0,
+    0.36,
+    0.565
+   ]
+  },
+  "squeeze_hug": {
+   "loop": false,
+   "length": 1.6,
+   "events": {
+    "squeeze": 0.75
+   },
+   "note": "arms round a big round thing about 0.3 m in front; she lifts it a little at 0.98",
+   "pivot": {
+    "L": [
+     [
+      0.8,
+      1.25
+     ]
+    ],
+    "R": [
+     [
+      0.8,
+      1.25
+     ]
+    ]
+   }
+  },
+  "nervous": {
+   "loop": true,
+   "length": 2.0,
+   "events": {},
+   "ik": {
+    "R": "chest",
+    "L": "chest"
+   },
+   "note": "knees knocking, hands twisting in front of her; a look up at 1.2 to 1.5"
+  },
+  "deep_breath": {
+   "loop": false,
+   "length": 2.4,
+   "events": {
+    "full": 1.0,
+    "out": 1.35
+   },
+   "pivot": {
+    "L": [
+     [
+      0.5,
+      1.7
+     ]
+    ],
+    "R": [
+     [
+      0.5,
+      1.7
+     ]
+    ]
+   }
+  },
+  "present_show": {
+   "loop": true,
+   "length": 2.0,
+   "events": {},
+   "props": {
+    "R": "treasure"
+   },
+   "note": "a thing on her open right hand held out in front to her right at shoulder height; see `hold`: `axis` is straight up from the hand (stand the thing along it), `face` the side that looks forward",
+   "hold": {
+    "socket": "socket_hand_R",
+    "axis": [
+     -0.9633,
+     -0.0866,
+     0.254
+    ],
+    "face": [
+     0.1183,
+     -0.9866,
+     0.1121
+    ],
+    "reach": 0.03,
+    "at": 0.0
+   }
+  },
+  "hold_board": {
+   "loop": true,
+   "length": 2.0,
+   "events": {},
+   "ik": {
+    "R": "chest",
+    "L": "chest"
+   },
+   "roll": true,
+   "props": {
+    "R": "board"
+   },
+   "note": "for a grown-up: a board held upright between the hands; see `hold`: `axis` runs from the right hand socket across the board to the left hand, `face` is the side the kick comes at, `reach` is half the way between the hands (Arianna; measure the two sockets on the person who holds it), `hands` the middle of the board (Arianna)",
+   "hands": [
+    0.023,
+    0.235,
+    0.365
+   ],
+   "hold": {
+    "socket": "socket_hand_R",
+    "axis": [
+     0.8082,
+     -0.3595,
+     0.4665
+    ],
+    "face": [
+     -0.5885,
+     -0.4611,
+     0.6642
+    ],
+    "reach": 0.1762,
+    "at": 0.0,
+    "measured": 0.3523,
+    "other": "socket_hand_L",
+    "span": 0.3523
+   }
+  },
+  "shush": {
+   "loop": false,
+   "length": 1.4,
+   "events": {
+    "shh": 0.45
+   },
+   "ik": {
+    "R": "head"
+   },
+   "note": "the right hand upright in front of her lips, leaning in",
+   "chinUp": false
+  },
+  "sit_floor": {
+   "loop": true,
+   "length": 2.4,
+   "events": {},
+   "ik": {
+    "R": "hips",
+    "L": "hips"
+   },
+   "seat": 0.0,
+   "note": "cross-legged on the floor (the origin is on the floor under her seat)",
+   "mat": true
+  },
+  "eat_spoon_sit": {
+   "loop": true,
+   "length": 2.0,
+   "events": {
+    "bite": 0.64
+   },
+   "ik": {
+    "R": "head",
+    "L": "hips"
+   },
+   "props": {
+    "R": "spoon",
+    "L": "ice_cream_tub"
+   },
+   "seat": 0.0,
+   "note": "cross-legged on the floor, the tub in her lap under her left hand; spoon in socket_hand_R, see `hold`: `axis` runs from the handle to the bowl of the spoon (at her mouth at `bite`, `reach` metres from the socket), `face` is the open side of the bowl",
+   "mat": true,
+   "hold": {
+    "socket": "socket_hand_R",
+    "axis": [
+     -0.3478,
+     -0.0947,
+     0.9328
+    ],
+    "face": [
+     -0.9085,
+     0.2801,
+     -0.3103
+    ],
+    "reach": 0.085,
+    "at": 0.7,
+    "measured": 0.1159
+   },
+   "chinUp": false
+  },
+  "freeze_step": {
+   "loop": false,
+   "length": 0.8,
+   "events": {},
+   "note": "caught mid-tiptoe on her left foot (ends held: play it, do not playOnce)",
+   "plant": {
+    "L": [
+     [
+      0.0,
+      0.8
+     ]
+    ]
+   }
+  },
+  "pose_photo": {
+   "loop": false,
+   "length": 1.2,
+   "events": {
+    "cheese": 0.62
+   },
+   "ik": {
+    "R": "head"
+   },
+   "note": "the right hand by her cheek, the left arm out to her left for the next person (ends held: play it, do not playOnce)",
+   "chinUp": false
+  },
+  "sneeze": {
+   "loop": false,
+   "length": 1.6,
+   "events": {
+    "achoo": 0.9
+   }
+  },
+  "scrub_pet": {
+   "loop": true,
+   "length": 2.0,
+   "events": {},
+   "ik": {
+    "R": "chest",
+    "L": "chest"
+   },
+   "note": "leaning over the tub's rim, both hands scrubbing in small circles on a dog in the tub. `hands`: the middle between her hands (her right, forward, up from the point between her feet, Arianna): put the dog's back there",
+   "plant": {
+    "L": [
+     [
+      0.0,
+      2.0
+     ]
+    ],
+    "R": [
+     [
+      0.0,
+      2.0
+     ]
+    ]
+   },
+   "hands": [
+    0.018,
+    0.317,
+    0.561
+   ]
+  },
+  "rinse_pet": {
+   "loop": true,
+   "length": 2.0,
+   "events": {},
+   "ik": {
+    "R": "chest",
+    "L": "chest"
+   },
+   "props": {
+    "R": "sprayer"
+   },
+   "note": "hand shower in socket_hand_R, see `hold`: `axis` runs from the grip to the spray head (`reach` metres from the socket), `face` is the way the water leaves it (down onto the dog). `hands`: the right hand socket in the middle of its sweep (Arianna); it sweeps 0.075 m to either side; the left hand rests on the dog at scrub_pet's `hands`",
+   "plant": {
+    "L": [
+     [
+      0.0,
+      2.0
+     ]
+    ],
+    "R": [
+     [
+      0.0,
+      2.0
+     ]
+    ]
+   },
+   "hands": [
+    0.158,
+    0.328,
+    0.683
+   ],
+   "hold": {
+    "socket": "socket_hand_R",
+    "axis": [
+     -0.0705,
+     -0.9705,
+     0.2307
+    ],
+    "face": [
+     0.9153,
+     0.029,
+     0.4017
+    ],
+    "reach": 0.09,
+    "at": 0.0
+   }
+  },
+  "pour_bag": {
+   "loop": false,
+   "length": 1.6,
+   "events": {
+    "pour": 0.56,
+    "stop": 1.1
+   },
+   "ik": {
+    "R": "chest",
+    "L": "chest"
+   },
+   "roll": true,
+   "props": {
+    "R": "bag"
+   },
+   "note": "a food bag between both hands, held by its bottom corners (the hands are 0.05 m above its bottom), see `hold`: `axis` runs from the right hand socket through the bag to the left one, `span` metres away (the middle of the bag is half way; `reach` is only the socket to the bag's near side); `face` is the way the bag's open top points (up while she holds it, forward and down while it pours). Her mittens leave about 0.27 m between them (the sockets are `span` apart): a bag that wide fills her hands. The food falls from `pour` to `stop`; `hands`: the middle between her hands while it pours (Arianna): the bag's mouth is 0.19 m forward and 0.08 m down from there. Starts and ends in the same hold, so pours chain",
+   "plant": {
+    "L": [
+     [
+      0.0,
+      1.6
+     ]
+    ],
+    "R": [
+     [
+      0.0,
+      1.6
+     ]
+    ]
+   },
+   "hands": [
+    -0.0,
+    0.222,
+    0.417
+   ],
+   "hold": {
+    "socket": "socket_hand_R",
+    "axis": [
+     1.0,
+     0.0021,
+     -0.0014
+    ],
+    "face": [
+     0.0014,
+     0.0066,
+     1.0
+    ],
+    "reach": 0.065,
+    "at": 0.0,
+    "measured": 0.407,
+    "other": "socket_hand_L",
+    "span": 0.407
+   }
   }
  }
 }

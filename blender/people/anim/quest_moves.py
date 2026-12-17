@@ -15,7 +15,7 @@ import math
 from mathutils import Vector
 
 from lib.clips import hang
-from moves import (BOTH, HIPS, M, _c, _fk, _hip_hand, _seated_base, curve, feet, foot, head_point, over, stand, swing,
+from moves import (BOTH, HIPS, M, SOCKET, _c, _fk, _hip_hand, _seated_base, curve, feet, foot, head_point, over, stand, swing,
                    with_blink, wrist_for)
 
 
@@ -51,7 +51,9 @@ def _hh(g, p, s, pt, el, w=1.0):
     pose p, the elbow pointing `el`; w < 1: that share of the way there from where the arm angles put it."""
     p["el" + s] = el
     p["w%sw" % s] = wrist_for(g, p, s, head_point(g, p, pt), el)
-    p["pw" + s] = w
+    # (never exactly 0: at 0 the solver leaves the arm as its angles have it, with their roll along the arm, and the
+    # first frame after that is the IK's arm with its own roll: the hand turns over in one frame)
+    p["pw" + s] = max(w, 1e-3)
     p["flat" + s] = 0.0
     return p
 
@@ -98,20 +100,27 @@ def shield_face(g, t):
     then lowers her hands and peeks out over them."""
     st = stand(g, 0.13)
     el = (1.0, -0.1, -0.6)
-    up = over(st, drop=0.09, hip=(0, -0.07, 0), hips=(0, -5, 0), spine=(0, -7, 0), chest=(0, -8, 0), neck=(0, 6, 0), head=(8, 12, 4),
-              handR=(38, 0), handL=(38, 0), blink=1.0)
-    back = over(up, drop=0.13, hip=(0, -0.10, 0), spine=(0, -9, 0), chest=(0, -10, 0), head=(12, 15, 5))
-    fl = over(back, drop=0.10, hip=(0.01, -0.085, 0), head=(5, 13, -2))
+    up = over(st, drop=0.09, hip=(0, -0.07, 0), hips=(0, -5, 0), spine=(0, -5, 0), chest=(0, -5, 0), neck=(0, 6, 0), head=(3, 12, 2),
+              handR=(15, 0), handL=(15, 0), blink=1.0)
+    back = over(up, drop=0.13, hip=(0, -0.10, 0), spine=(0, -7, 0), chest=(0, -6, 0), head=(4, 15, 3))
+    fl = over(back, drop=0.10, hip=(0.01, -0.085, 0), head=(2, 13, -2))
     peek = over(st, drop=0.07, hip=(0, -0.05, 0), hips=(0, -3, 0), spine=(0, -4, 0), chest=(0, -5, 0), neck=(0, 2, 0), head=(-6, 2, -5),
-                handR=(22, 0), handL=(22, 0), blink=-0.1)
-    body = curve([(0.0, st), (0.2, up), (0.32, back), (0.46, fl), (0.6, back), (0.74, fl), (0.95, peek), (1.02, peek, "hold"), (1.2, st)], t)
-    HI = {"R": (0.078, 0.243, 0.088), "L": (-0.062, 0.248, 0.100)}
-    IN = {"R": (0.070, 0.232, 0.092), "L": (-0.056, 0.238, 0.104)}
-    LO = {"R": (0.150, 0.215, -0.010), "L": (-0.145, 0.215, 0.010)}
-    w = _ss(0.0, 0.22, t) * (1 - _ss(0.98, 1.2, t))
+                handR=(10, 0), handL=(10, 0), blink=-0.1)
+    body = curve([(0.0, st), (0.3, up), (0.42, back), (0.54, fl), (0.66, back), (0.78, fl), (0.97, peek), (1.03, peek, "hold"), (1.2, st)], t)
+    HI = {"R": (0.085, 0.218, 0.000), "L": (-0.085, 0.218, 0.000)}
+    IN = {"R": (0.080, 0.214, 0.008), "L": (-0.080, 0.214, 0.008)}
+    LO = {"R": (0.130, 0.195, -0.030), "L": (-0.130, 0.195, -0.030)}
+    w = _ss(0.0, 0.32, t) * (1 - _ss(0.98, 1.2, t))
+    # (the hands are led from where they hang to the face and back, the arm solved all the way: a weight
+    # that fades the solved arm in from the angles' arm turns the forearm over about its own length in one frame)
+    Rw, pw = _fk(g, body)
     for s in "RL":
-        pt = _pt([(0.0, HI[s]), (0.2, HI[s]), (0.32, IN[s]), (0.46, HI[s]), (0.6, IN[s]), (0.74, HI[s]), (0.95, LO[s]), (1.2, LO[s])], t)
-        _hh(g, body, s, pt, el, w)
+        pt = _pt([(0.0, HI[s]), (0.3, HI[s]), (0.42, IN[s]), (0.54, HI[s]), (0.66, IN[s]), (0.78, HI[s]), (0.97, LO[s]), (1.2, LO[s])], t)
+        sh, hd = pw["upper_arm." + s], pw["hand." + s]
+        rest = sh + (hd + (hd - pw["forearm." + s]).normalized() * SOCKET - sh) * 0.96
+        rest = (-rest.x, -rest.y, rest.z)
+        face = head_point(g, body, pt)
+        _wrist_at(g, body, s, tuple(a + (b - a) * w for a, b in zip(rest, face)), el)
     return body
 
 
@@ -172,14 +181,14 @@ def look_up(g, t):
     w = 2 * math.pi * t / T
     s1, s2 = math.sin(w), math.sin(2 * w)
     p = stand(g, 0.14)
-    p.update(drop=0.045 + 0.006 * s2, hip=(0.012 * s1, 0.04, 0), hips=(0, -4, 1.0 * s1), spine=(0, -8, -0.8 * s1), chest=(-4, -10, 0),
-             neck=(2 * s1, -14, 0), head=(3 * s1, -22 + 1.5 * s2, 2 * s1), armL=(34, -14, 30, 2), handL=(10, 0), handR=(0, 0))
-    _hh(g, p, "R", (0.185, 0.165, 0.150), (1.0, 0.1, -0.3))
+    p.update(drop=0.045 + 0.006 * s2, hip=(0.012 * s1, 0.04, 0), hips=(0, -4, 1.0 * s1), spine=(0, -6, -0.8 * s1), chest=(-4, -8, 0),
+             neck=(2 * s1, -11, 0), head=(3 * s1, -17 + 1.5 * s2, 2 * s1), armL=(34, -14, 30, 2), handL=(10, 0), handR=(0, 0))
+    _hh(g, p, "R", (0.212, 0.140, 0.085), (1.0, 0.1, -0.3))
     return with_blink(p, t, (1.3,))
 
 
-EAT_LOW = (0.085, 0.262, -0.090)       # the fork loaded, in front of her chin
-EAT_MOUTH = (0.045, 0.248, 0.056)      # the hand at the bite (the fork bridges the last centimetres)
+EAT_PLATE = (0.100, 0.215, 0.520)      # the fork hand by her plate (floor frame; the table top is at 0.5): an easy reach, the elbow well bent
+EAT_MOUTH = (0.075, 0.230, 0.008)      # the hand at the bite (the fork bridges the last centimetres)
 
 
 def eat_sit(g, t):
@@ -189,28 +198,36 @@ def eat_sit(g, t):
     b = _seated_base(g)
     b.update(armL=(22, 38, 12, 84), handL=(-10, 30), handR=(0, 0))
     low = over(b, hips=(0, -2, 0), spine=(0, 7, 0), chest=(0, 4, 0), neck=(0, -4, 0), head=(5, -9, 0), blink=0.0)
-    bite = over(b, hips=(0, -1, 0), spine=(0, 9, 0), chest=(0, 6, 0), neck=(0, -6, 0), head=(2, -14, 0), blink=0.85)
+    bite = over(b, hips=(0, -1, 0), spine=(0, 10, 0), chest=(0, 7, 0), neck=(0, -1, 0), head=(2, -2, 0), blink=0.85)
     c1 = over(b, hips=(0, -3, 2), spine=(0, 6, 4), chest=(5, 2, 4), neck=(0, -6, -2), head=(-4, -16, -8), blink=1.0)
     c2 = over(b, hips=(0, -3, -2), spine=(0, 6, -4), chest=(-5, 2, -4), neck=(0, -6, 2), head=(4, -16, 8), blink=1.0)
-    body = curve([(0.0, low), (0.45, bite), (0.62, bite, "hold"), (0.95, c1), (1.2, c2), (1.45, c1), (1.7, c2), (2.0, low)], t, loop=True, T=T)
-    pt = _pt([(0.0, EAT_LOW), (0.2, EAT_LOW), (0.45, EAT_MOUTH), (0.62, EAT_MOUTH, "hold"), (0.95, EAT_LOW), (2.0, EAT_LOW)], t, loop=True, T=T)
-    return _hh(g, body, "R", pt, (1.0, -0.15, -0.6))
+    body = curve([(0.0, low), (0.5, bite), (0.64, bite, "hold"), (1.0, c1), (1.25, c2), (1.5, c1), (1.75, c2), (2.0, low)], t, loop=True, T=T)
+    # (her arm only just reaches her mouth: she leans her head down into the bite, so the elbow stays clearly bent there.
+    # A hand held at the end of a straight arm near the head has no steady elbow, and a grown-up's elbow then twitches)
+    mouth = head_point(g, body, EAT_MOUTH)
+    pt = _pt([(0.0, EAT_PLATE), (0.1, EAT_PLATE), (0.5, mouth), (0.64, mouth, "hold"), (1.08, EAT_PLATE), (2.0, EAT_PLATE)], t, loop=True, T=T)
+    _wrist_at(g, body, "R", pt, (1.0, -0.15, -0.6))
+    del body["pwR"]
+    return body
 
 
 def poke_up(g, t):
-    """Poking the ceiling with the broom (loop): both hands on the low end of the handle in front of
-    her chest, the broom straight up; she sinks at the knees, then jabs it up on her toes, head
-    right back to watch; twice a loop."""
+    """Poking the ceiling with the broom (loop): the broom straight up in her right hand, held in front of her
+    right shoulder (the low end of the handle in her fist), the other fist on her hip; she sinks at the knees,
+    then jabs it up on her toes, head right back to watch; twice a loop.
+    (One hand: both her hands do not reach one handle in front of her chest, her forearms are too short to pass her
+    own chest. Drawn with two, the left hand ended up a hand's width beside the broom and hopped about.)"""
     T = 1.6
     st = stand(g, 0.14)
     st.update(feet(g, 0.14, tR=10, tL=-10))
     low = over(st, drop=0.13, hip=(0, -0.03, 0), hips=(0, 3, 0), spine=(0, -3, 0), chest=(0, -6, 0), neck=(0, -10, 0), head=(0, -20, 0),
-               wR=(0.025, 0.152, -0.035), wL=(0.0, 0.15, 0.05), gripL=(0.095, 1.0), elR=(1.0, -0.3, -0.6), elL=(1.0, -0.3, -0.6),
-               aimR=(0.07, 0.02, 1), handL=(20, 0), root=(0, 0, 0))
+               wR=(0.174, 0.168, -0.030), elR=(1.0, -0.3, -0.6), aimR=(0.07, 0.02, 1), root=(0, 0, 0))
     hi = over(low, drop=0.0, hip=(0, 0.02, 0), hips=(0, -2, 0), spine=(0, -6, 0), chest=(0, -9, 0), neck=(0, -12, 0), head=(0, -24, 0),
-              wR=(0.025, 0.162, 0.065), aimR=(0.07, -0.02, 1))
+              wR=(0.154, 0.172, 0.065), aimR=(0.07, -0.02, 1))
     tiptoe(g, hi, 20, 0.14, 10, -10)
-    mid = over(low, drop=0.05, wR=(0.025, 0.158, 0.005), head=(0, -22, 0))
+    mid = over(low, drop=0.05, wR=(0.164, 0.170, 0.005), head=(0, -22, 0))
+    for p in (low, hi, mid):
+        _hip_hand(g, p, "L")
     keys = [(0.0, low), (0.25, hi), (0.33, hi, "hold"), (0.5, mid), (0.8, low), (1.05, hi), (1.13, hi, "hold"), (1.3, mid), (1.6, low)]
     return with_blink(curve(keys, t, loop=True, T=T), t, (0.6, 1.4))
 
@@ -232,7 +249,7 @@ def point(g, t):
     return with_blink(curve(keys, t), t, (1.2,))
 
 
-YAWN_HAND = (0.030, 0.236, 0.062)     # the back of her mitten over her mouth
+YAWN_HAND = (0.092, 0.226, -0.055)     # the back of her mitten over her mouth
 
 
 def yawn(g, t):
@@ -243,13 +260,13 @@ def yawn(g, t):
     a = hang(g)
     rise = over(st, drop=0.025, spine=(0, -3, 0), chest=(0, -5, 0), neck=(0, -4, 0), head=(0, -8, 0), armR=(48, 20, 46, 80), armL=(60, -4, 80, 10),
                 blink=0.5)
-    peak = over(st, drop=0.035, hip=(0.015, 0.02, 0), hips=(0, -3, 2), spine=(0, -6, 4), chest=(-6, -8, 4), neck=(0, -6, 2), head=(-4, -14, 6),
+    peak = over(st, drop=0.035, hip=(0.015, 0.02, 0), hips=(0, -3, 2), spine=(0, -6, 4), chest=(-6, -8, 4), neck=(0, -5, 2), head=(-4, -10, 6),
                 armR=(52, 26, 50, 96), armL=(128, -8, 148, -4), handL=(30, 0), blink=1.0)
-    more = over(peak, hip=(0.02, 0.025, 0), spine=(0, -7, 6), chest=(-8, -9, 5), head=(-6, -16, 8), armL=(136, -12, 158, -8))
+    more = over(peak, hip=(0.02, 0.025, 0), spine=(0, -7, 6), chest=(-8, -9, 5), head=(-6, -12, 8), armL=(136, -12, 158, -8))
     sag = over(st, drop=0.05, hips=(0, 3, 0), spine=(0, 5, 0), chest=(0, 4, 0), neck=(0, 1, 0), head=(0, 1, 0),
                armR=(a[0] + 6, 8, a[2] + 6, 20), armL=(a[0] + 10, 2, a[2] + 12, 10), blink=0.8)
     body = curve([(0.0, st), (0.4, rise), (0.85, peak), (1.35, more), (1.5, more, "hold"), (1.95, sag), (2.4, st)], t)
-    w = _ss(0.3, 0.8, t) * (1 - _ss(1.5, 1.9, t))
+    w = _ss(0.22, 0.9, t) * (1 - _ss(1.5, 2.08, t))
     _hh(g, body, "R", YAWN_HAND, (1.0, -0.2, -0.5), w)
     return with_blink(body, t, (2.15,))
 
@@ -263,12 +280,15 @@ def hold_up(g, t):
     start = over(st, drop=0.03, spine=(0, 4, 0), chest=(4, 3, 0), neck=(4, 2, 0), head=(8, 4, 0), armR=(26, 42, 22, 98), handR=(0, 0),
                  root=(0, 0, 0))
     dip = over(start, drop=0.14, hips=(0, 5, 0), spine=(0, 3, 0), armR=(26, 30, 20, 80), head=(8, 1, 0))
-    top = over(st, drop=-0.01, hip=(-0.02, 0.01, 0), hips=(-3, -2, 2), spine=(0, -4, 2), chest=(-4, -6, 2), neck=(6, -6, 0), head=(14, -14, 4),
-               armR=arm_to(UP), handR=(0, 0), blink=-0.1)
+    flat = over(st, drop=0.006, hip=(-0.02, 0.01, 0), hips=(-3, -2, 2), spine=(0, -4, 2), chest=(-4, -6, 2), neck=(6, -6, 0), head=(14, -14, 4),
+                armR=arm_to(UP), handR=(0, 0), blink=-0.1)
+    # (tiptoe() takes the rise off the pose's `drop`: once per pose, each from the flat-footed one, or the hips go up
+    # twice and the feet hang in the air)
+    top = dict(flat)
     tiptoe(g, top, 15, 0.13)
-    over_ = over(top, armR=arm_to((0.46, 0.20, 0.87)))
+    over_ = over(flat, armR=arm_to((0.46, 0.20, 0.87)))
     tiptoe(g, over_, 20, 0.13)
-    settle = over(top, head=(14, -12, 5))
+    settle = over(flat, head=(14, -12, 5))
     tiptoe(g, settle, 13, 0.13)
     for p in (start, dip):
         _hip_hand(g, p, "L")
@@ -301,16 +321,16 @@ TREE_AT = (0.0, 0.245, 0.655)      # the middle between her palms on the trunk
 
 
 def shake_tree(g, t):
-    """Shaking the tree (loop): both palms on the trunk in front of her chest, one foot forward; she
+    """Shaking the tree (loop): both palms on the trunk in front of her chest, both feet flat, one a little ahead; she
     rocks back with her arms long, then drives in and shoves it, twice a loop, looking up into the
     branches as it goes."""
     T = 1.2
     st = stand(g, 0.12)
-    st.update(feet(g, 0.12, fR=-0.12, fL=0.06, tR=10, tL=-4, toesR=16))
+    st.update(feet(g, 0.12, fR=-0.03, fL=0.06, tR=10, tL=-4))
     el = (1.0, -0.3, -0.5)
-    back = over(st, drop=0.15, hip=(0, -0.15, 0), hips=(0, 2, 0), spine=(0, 1, 0), chest=(0, 0, 0), neck=(0, -8, 0), head=(0, -12, 0),
+    back = over(st, drop=0.12, hip=(0, -0.13, 0), hips=(0, 2, 0), spine=(0, 1, 0), chest=(0, 0, 0), neck=(0, -8, 0), head=(0, -12, 0),
                 handR=(50, 0), handL=(50, 0))
-    push = over(st, drop=0.10, hip=(0, 0.06, 0), hips=(0, 9, 0), spine=(0, 5, 0), chest=(0, 3, 0), neck=(0, -12, 0), head=(0, -22, 0),
+    push = over(st, drop=0.08, hip=(0, 0.06, 0), hips=(0, 9, 0), spine=(0, 5, 0), chest=(0, 3, 0), neck=(0, -12, 0), head=(0, -22, 0),
                 handR=(62, 0), handL=(62, 0), blink=0.5)
     body = curve([(0.0, back), (0.25, push), (0.33, push, "hold"), (0.6, back), (0.85, push), (0.93, push, "hold"), (1.2, back)], t, loop=True, T=T)
     k = _bump(0.12, 0.5, t % T) + _bump(0.72, 1.1, t % T)
@@ -331,16 +351,21 @@ def duck_cover(g, t):
     down = over(st, drop=0.46, hip=(0, -0.20, 0), hips=(0, 34, 0), spine=(0, 20, 0), chest=(0, 10, 0), neck=(0, 8, 0), head=(0, 6, 0),
                 handR=(0, 0), handL=(0, 0), blink=1.0)
     shiver = over(down, drop=0.48, head=(0, 8, 0))
-    peek = over(down, drop=0.42, spine=(0, 16, 0), chest=(0, 6, 0), neck=(6, -8, 0), head=(12, -20, 3), blink=-0.1)
+    peek = over(down, drop=0.43, spine=(0, 17, 0), chest=(0, 7, 0), neck=(0, -6, 0), head=(0, -13, 0), blink=-0.1)
     body = curve([(0.0, down), (0.25, shiver), (0.5, down), (0.85, peek), (1.05, peek, "hold"), (1.35, shiver), (1.6, down)], t, loop=True, T=T)
     for s, sign in (("R", 1), ("L", -1)):
-        _hh(g, body, s, (sign * 0.226, -0.01, 0.215), (1.0, 0.25, -0.5))
+        _hh(g, body, s, (sign * 0.272, 0.03, 0.085), (1.0, 0.25, -0.5))
     return body
 
 
 # ================================================================== 16. the giant squishy
 
 PUSH_AT = (0.0, 0.36, 0.565)      # the middle between her palms at the heave
+
+
+# the back foot (how far behind, heel up in degrees), then the coil's and the heave's (drop, hips forward): her shoe is long
+# and stiff, so the back leg has to stay nearly straight or the ankle folds further than an ankle goes
+PUSH_LEGS = (-0.28, 64, 0.10, 0.02, 0.08, 0.07)
 
 
 def push(g, t):
@@ -351,12 +376,12 @@ def push(g, t):
     st = stand(g, 0.11)
     el = (1.0, -0.2, -0.7)
     lean = dict(hips=(0, 22, 0), spine=(0, 9, 0), chest=(0, 5, 0), neck=(0, -16, 0), head=(0, -26, 0), handR=(60, 0), handL=(60, 0))
-    coil = over(st, drop=0.25, hip=(0, 0.0, 0), **lean)
-    heave = over(st, drop=0.19, hip=(0, 0.10, 0), blink=0.9, **lean)
+    coil = over(st, drop=PUSH_LEGS[2], hip=(0, PUSH_LEGS[3], 0), **lean)
+    heave = over(st, drop=PUSH_LEGS[4], hip=(0, PUSH_LEGS[5], 0), blink=0.9, **lean)
     heave.update(hips=(0, 26, 0), head=(0, -18, 0))
     for p in (coil, heave):
         p.update(foot(g, "L", -0.11, 0.04, None, 0, -4))
-        p.update(foot(g, "R", 0.11, -0.19, None, 44, 10))
+        p.update(foot(g, "R", 0.11, PUSH_LEGS[0], None, PUSH_LEGS[1], 10))
     body = curve([(0.0, coil), (0.45, heave), (0.58, heave, "hold"), (1.2, coil)], t, loop=True, T=T)
     k = _bump(0.2, 0.95, t % T)
     for s, sign in (("R", 1), ("L", -1)):
@@ -412,15 +437,16 @@ def deep_breath(g, t):
     a = hang(g)
     half = over(st, drop=0.0, spine=(0, -2, 0), chest=(0, -4, 0), neck=(0, -2, 0), head=(0, -4, 0), armR=(54, 8, 66, 24), armL=(54, 8, 66, 24),
                 handR=(-10, 0), handL=(-10, 0), blink=0.6)
-    full = over(st, drop=-0.01, hips=(0, -2, 0), spine=(0, -5, 0), chest=(0, -9, 0), neck=(0, -4, 0), head=(0, -10, 0),
+    flat = over(st, drop=0.004, hips=(0, -2, 0), spine=(0, -5, 0), chest=(0, -9, 0), neck=(0, -4, 0), head=(0, -10, 0),
                 armR=(84, 6, 106, 14), armL=(84, 6, 106, 14), handR=(-20, 0), handL=(-20, 0), blink=1.0)
+    full = dict(flat)
     tiptoe(g, full, 12)
-    top = over(full, chest=(0, -10, 0), armR=(88, 4, 112, 10), armL=(88, 4, 112, 10))
+    top = over(flat, chest=(0, -10, 0), armR=(88, 4, 112, 10), armL=(88, 4, 112, 10))     # (from the flat-footed pose: see hold_up)
     tiptoe(g, top, 14)
-    out1 = over(st, drop=0.02, spine=(0, 1, 0), chest=(0, 1, 0), head=(0, 2, 0), armR=(60, 22, 52, 40), armL=(60, 22, 52, 40),
+    out1 = over(st, drop=0.02, spine=(0, 1, 0), chest=(0, 1, 0), head=(0, 2, 0), armR=(62, 6, 60, 14), armL=(62, 6, 60, 14),
                 handR=(20, 0), handL=(20, 0), blink=1.0)
-    out2 = over(st, drop=0.045, spine=(0, 4, 0), chest=(0, 4, 0), neck=(0, 0, 0), head=(0, 0, 0), armR=(a[0] + 4, 12, a[2] + 2, 22),
-                armL=(a[0] + 4, 12, a[2] + 2, 22), blink=0.7)
+    out2 = over(st, drop=0.045, spine=(0, 4, 0), chest=(0, 4, 0), neck=(0, 0, 0), head=(0, 0, 0), armR=(a[0] + 14, 2, a[2] + 12, 6),
+                armL=(a[0] + 14, 2, a[2] + 12, 6), blink=0.7)     # (down at her sides: brought down in front, the game's guard holds one hand out there)
     keys = [(0.0, st), (0.5, half), (1.0, full), (1.3, top), (1.65, out1), (2.05, out2), (2.4, st)]
     return curve(keys, t)
 
@@ -462,7 +488,7 @@ def hold_board(g, t):
 
 # ================================================================== 19. the midnight snack
 
-SHUSH_HAND = (0.016, 0.218, 0.030)    # the mitten upright in front of her lips
+SHUSH_HAND = (0.048, 0.230, -0.022)    # the mitten upright in front of her lips
 
 
 def shush(g, t):
@@ -472,11 +498,14 @@ def shush(g, t):
     a = hang(g)
     lean = over(st, drop=0.09, hip=(0, 0.02, 0), hips=(-4, 5, 0), spine=(-4, 4, 0), chest=(-8, 3, 0), neck=(6, -8, 0), head=(8, -17, 0),
                 armR=(30, 34, 30, 100), armL=(46, -6, 58, 14), handL=(-20, 0), handR=(0, 0), blink=-0.15)
-    l2 = over(lean, drop=0.10, head=(-10, -16, -2), neck=(0, -8, 0))
-    l3 = over(lean, drop=0.09, head=(16, -17, 2), neck=(8, -8, 0))
-    body = curve([(0.0, st), (0.3, lean), (0.45, lean), (0.7, l2), (0.95, l3), (1.1, lean), (1.4, st)], t)
-    w = _ss(0.05, 0.36, t) * (1 - _ss(1.08, 1.38, t))
-    _hh(g, body, "R", SHUSH_HAND, (0.45, 0.5, -1.0), w)
+    l2 = over(lean, drop=0.10, head=(2, -16, -2), neck=(2, -8, 0))
+    l3 = over(lean, drop=0.09, head=(14, -17, 2), neck=(8, -8, 0))
+    body = curve([(0.0, st), (0.36, lean), (0.48, lean), (0.7, l2), (0.92, l3), (1.04, lean), (1.4, st)], t)
+    w = _ss(0.0, 0.45, t) * (1 - _ss(0.98, 1.4, t))
+    # (on its way up and down the hand swings out round her chest: on the straight line it brushes the chest, the
+    # keep-out nudges it frame by frame and the elbow wobbles)
+    k = (1 - _ss(0.1, 0.42, t)) + _ss(1.02, 1.3, t)
+    _hh(g, body, "R", (SHUSH_HAND[0] + 0.07 * k, SHUSH_HAND[1] + 0.03 * k, SHUSH_HAND[2] - 0.05 * k), (0.45, 0.5, -1.0), w)
     del a
     return with_blink(body, t, (1.25,))
 
@@ -492,18 +521,18 @@ def _cross_legged(g):
 def sit_floor(g, t):
     """Sitting cross-legged on the floor (loop): hands on her knees, slow breathing, and a look to
     one side and then the other."""
-    T = 3.0
+    T = 2.4
     w = 2 * math.pi * t / T
     br = math.sin(w)
-    look = _bump(0.3, 1.5, t % T) - _bump(1.6, 2.9, t % T)
+    look = _bump(0.2, 1.2, t % T) - _bump(1.3, 2.3, t % T)
     p = _cross_legged(g)
-    p.update(spine=(3 * look, 9 + 0.8 * br, 0), chest=(6 * look, 5 - 1.5 * br, 0), neck=(8 * look, 0, 0), head=(16 * look, -4 + 1.0 * br, 2 * look),
-             wRh=(0.175, 0.105, 0.085), wLh=(-0.175, 0.110, 0.080), elR=(1.0, -0.5, 0.0), elL=(1.0, -0.5, 0.0))
-    return with_blink(p, t, (1.55, 2.95))
+    p.update(spine=(3 * look, 9 + 0.8 * br, 0), chest=(4 * look, 5 - 1.5 * br, 0), neck=(9 * look, 0, 0), head=(17 * look, -4 + 1.0 * br, 2 * look),
+             wRh=(0.180, 0.115, 0.085), wLh=(-0.180, 0.120, 0.080), elR=(1.0, -0.5, 0.0), elL=(1.0, -0.5, 0.0))
+    return with_blink(p, t, (1.25,))
 
 
-TUB_HAND = (0.035, 0.165, 0.075)       # the right hand at the tub in her lap (hips frame)
-SPOON_MOUTH = (0.060, 0.236, 0.040)    # the right hand at the bite (head frame)
+TUB_HAND = (0.050, 0.195, 0.120)       # the right hand at the tub in her lap (hips frame)
+SPOON_MOUTH = (0.081, 0.230, 0.011)    # the right hand at the bite (head frame)
 
 
 def eat_spoon_sit(g, t):
@@ -513,16 +542,20 @@ def eat_spoon_sit(g, t):
     b = _cross_legged(g)
     b.update(wLh=(-0.075, 0.150, 0.030), elL=(1.0, -0.6, -0.2), handL=(-10, 0), handR=(0, 0))
     dig = over(b, spine=(0, 11, 0), chest=(0, 7, 0), neck=(0, -2, 0), head=(4, -3, 0), blink=0.0)
-    bite = over(b, spine=(0, 9, 0), chest=(0, 5, 0), neck=(0, -6, 0), head=(2, -14, 0), blink=0.85)
+    bite = over(b, spine=(0, 11, 0), chest=(0, 7, 0), neck=(0, 1, 0), head=(2, -1, 0), blink=0.85)
     m1 = over(b, spine=(0, 7, 4), chest=(5, 3, 4), neck=(0, -7, -2), head=(-4, -18, -8), blink=1.0)
     m2 = over(b, spine=(0, 7, -4), chest=(-5, 3, -4), neck=(0, -7, 2), head=(4, -18, 8), blink=1.0)
     body = curve([(0.0, dig), (0.22, dig), (0.62, bite), (0.78, bite, "hold"), (1.02, m1), (1.24, m2), (1.46, m1), (1.68, m2), (2.0, dig)], t, loop=True, T=T)
     tub = hips_point(g, body, TUB_HAND)
-    scoop = hips_point(g, body, (TUB_HAND[0] - 0.02, TUB_HAND[1] + 0.02, TUB_HAND[2] - 0.02))
     mouth = head_point(g, body, SPOON_MOUTH)
-    near = head_point(g, body, (SPOON_MOUTH[0] + 0.03, SPOON_MOUTH[1] + 0.035, SPOON_MOUTH[2] - 0.11))
-    T_ = _pt([(0.0, tub), (0.12, scoop), (0.24, tub), (0.62, mouth), (0.78, mouth, "hold"), (1.02, near), (1.68, near), (2.0, tub)], t, loop=True, T=T)
+    # after the bite the spoon comes down to wait over the tub while she wiggles (held up by her mouth her arm is
+    # at full stretch once her head tips back: no steady elbow, and a grown-up's elbow twitches)
+    wait = hips_point(g, body, (TUB_HAND[0] + 0.030, TUB_HAND[1] + 0.015, TUB_HAND[2] + 0.050))
+    # (the dig is a turn of the wrist with the hand still: a 1 cm dip of the hand there and back in 0.2 s turned a
+    # grown-up's forearm 52 degrees in one frame)
+    T_ = _pt([(0.0, tub), (0.22, tub, "hold"), (0.62, mouth), (0.78, mouth, "hold"), (1.06, wait), (1.6, wait), (2.0, tub)], t, loop=True, T=T)
     _wrist_at(g, body, "R", T_, (1.0, -0.2, -0.5))
+    body["handR"] = (24 * _bump(0.0, 0.26, t), 0)
     del body["pwR"]
     return body
 
@@ -583,15 +616,119 @@ def sneeze(g, t):
                     armR=(30 + 4 * k, 12 + 8 * k, 26 + 2 * k, 40 + 22 * k), armL=(30 + 4 * k, 12 + 8 * k, 26 + 2 * k, 40 + 22 * k),
                     handR=(10, 0), handL=(10, 0), blink=blink)
     g1, r1, g2, r2, g3 = gasp(1.0, 0.5), gasp(0.6, 0.6), gasp(2.0, 0.75), gasp(1.5, 0.85), gasp(3.1, 1.0)
-    choo = over(st, drop=0.20, hip=(0, -0.13, 0), hips=(0, 24, 0), spine=(0, 14, 0), chest=(0, 9, 0), neck=(0, 4, 0), head=(0, 6, 0),
-                armR=(46, -42, 58, -24), armL=(46, -42, 58, -24), handR=(-20, 0), handL=(-20, 0), blink=1.0)
-    reb = over(choo, drop=0.16, hips=(0, 18, 0), spine=(0, 10, 0), head=(0, 3, 0), armR=(40, -26, 46, -8), armL=(40, -26, 46, -8))
+    choo = over(st, drop=0.18, hip=(0, -0.10, 0), hips=(0, 18, 0), spine=(0, 10, 0), chest=(0, 7, 0), neck=(0, 2, 0), head=(0, 3, 0),
+                armR=(44, -28, 54, -10), armL=(44, -28, 54, -10), handR=(-10, 0), handL=(-10, 0), blink=1.0)
+    reb = over(choo, drop=0.15, hips=(0, 14, 0), spine=(0, 8, 0), head=(0, 2, 0), armR=(40, -18, 46, -2), armL=(40, -18, 46, -2))
     dz1 = over(st, drop=0.05, hips=(0, 6, 0), spine=(0, 4, 2), chest=(0, 2, 2), neck=(-6, 2, 3), head=(-12, 4, 7),
                armR=(a[0] + 8, 6, a[2] + 10, 18), armL=(a[0] + 8, 6, a[2] + 10, 18), blink=0.7)
     dz2 = over(dz1, drop=0.03, spine=(0, 2, -2), chest=(0, 1, -2), neck=(6, 0, -3), head=(12, 0, -7), blink=0.3)
-    keys = [(0.0, st), (0.14, g1), (0.26, r1), (0.4, g2), (0.52, r2), (0.72, g3), (0.8, g3, "hold"), (0.9, choo), (1.04, reb), (1.22, dz1), (1.38, dz2),
+    keys = [(0.0, st), (0.14, g1), (0.26, r1), (0.4, g2), (0.52, r2), (0.7, g3), (0.76, g3, "hold"), (0.9, choo), (1.04, reb), (1.22, dz1), (1.38, dz2),
             (1.6, st)]
     return curve(keys, t)
+
+
+# ================================================================== the bath and feeding tasks
+# The house's tub is 0.56 m to the top of its rim, higher than her hips (0.44): she stands at the rim and
+# leans over it, and Baxter's back is 0.54 m up where the bath task sits him. So the hands work at
+# SCRUB_AT, over the rim on his back, not down at her knees (there they would be inside the tub's wall).
+# Stand her 0.13 m from the outside of the rim; the dog's back under SCRUB_AT.
+
+SCRUB_AT = (0.0, 0.31, 0.555)      # the middle between her hands on the dog (her right, forward, up from between her feet)
+SCRUB_T = 2.0
+RUB_P = 0.5                        # one circle of a hand
+
+
+def _over_tub(g, t, T, lean=1.0):
+    """Leaning over the rim: seat back, a round back, knees a little bent, eyes down on the dog."""
+    w = 2 * math.pi * t / T
+    s1, s2 = math.sin(w), math.sin(2 * w)
+    p = stand(g, 0.13)
+    p.update(feet(g, 0.13, tR=10, tL=-10))
+    p.update(drop=0.05 + 0.012 * s2, hip=(0.012 * s1, -0.04 * lean, 0), hips=(0, 20 * lean, 1.0 * s1), spine=(0, 10 * lean, 0),
+             chest=(0, 6 * lean, 0), neck=(0, -6 * lean, 0), head=(3 * s1, -8 * lean + 1.5 * s2, 2.5 * s1))
+    return p
+
+
+def scrub_pet(g, t):
+    """Scrubbing Baxter in the tub (loop): leaning over the rim, both hands on his back going round in
+    small circles, a half turn apart, the shoulders working with them and her head bobbing along."""
+    r = 2 * math.pi * t / RUB_P
+    sr, cr = math.sin(r), math.cos(r)
+    p = _over_tub(g, t, SCRUB_T)
+    p["spine"] = (-2.5 * sr, p["spine"][1], 0)
+    p["chest"] = (-5.0 * sr, p["chest"][1] + 1.5 * cr, 0)
+    p["neck"] = (4.0 * sr, p["neck"][1], 0)
+    el = (1.0, -0.35, 0.15)
+    for s, sign in (("R", 1), ("L", -1)):
+        a = r + (0 if s == "R" else math.pi)
+        T = (SCRUB_AT[0] + sign * 0.105 + 0.046 * math.cos(a), SCRUB_AT[1] + 0.046 * math.sin(a), SCRUB_AT[2] + 0.008 * math.sin(2 * a))
+        _wrist_at(g, p, s, T, el)
+        del p["pw" + s]
+    p.update(handR=(-25, 0), handL=(-25, 0))
+    return with_blink(p, t, (1.1,))
+
+
+RINSE_AT = (0.105, 0.30, 0.675)    # the hand with the hand shower, in the middle of its sweep
+RINSE_SWEEP = 0.07
+
+
+def rinse_pet(g, t):
+    """Rinsing him (loop): the right hand holds the hand shower over his back and sweeps it from side to
+    side, the left hand rests on him to keep him there; she watches the water go."""
+    w = 2 * math.pi * t / SCRUB_T
+    sw = math.sin(2 * w)                    # two sweeps a loop
+    p = _over_tub(g, t, SCRUB_T, 0.75)
+    p["chest"] = (-4.0 * sw, p["chest"][1], 0)
+    p["neck"] = (-3.0 * sw, p["neck"][1], 0)
+    p["head"] = (p["head"][0] - 6.0 * sw, p["head"][1], p["head"][2])
+    _wrist_at(g, p, "R", (RINSE_AT[0] - RINSE_SWEEP * sw, RINSE_AT[1] + 0.012 * math.cos(2 * w), RINSE_AT[2] + 0.008 * math.cos(4 * w)), (1.0, -0.2, 0.3))
+    _wrist_at(g, p, "L", (SCRUB_AT[0] - 0.115, SCRUB_AT[1] - 0.005, SCRUB_AT[2] + 0.004 * math.sin(w)), (1.0, -0.35, 0.15))
+    del p["pwR"], p["pwL"]
+    p.update(handR=(-38 + 6 * math.cos(2 * w), 0), handL=(-25, 0))
+    return with_blink(p, t, (0.7,))
+
+
+BAG_HALF = 0.155                   # each wrist this far from the middle: her forearms cannot come nearer in front of her chest
+POUR_AT = 0.56
+
+
+def _bag_turn(tip):
+    """The right hand's turn (solve.py aimR / faceR) for a bag between her palms tipped `tip` degrees forward:
+    at 0 the hand is as it falls with the forearm forward and the palm in; the bag turns with it as one thing."""
+    a = math.radians(34.0 - tip)
+    return dict(aimR=(0.0, math.cos(a), math.sin(a)), faceR=(0.0, -math.sin(a), math.cos(a)))
+
+
+BAG_GRIP = 0.05                    # her hands hold the bag this far above its bottom
+BAG_TALL = 0.25
+
+
+def pour_bag(g, t):
+    """Pouring Baxter's food: she holds the bag by its bottom corners in front of her, its top at her
+    collar; she lifts it a little, looks down at the bowl, bends over with her arms out long and tips it
+    forward and down, gives it two shakes as the food runs out, and brings it back up. Starts and ends
+    in the same hold, so pours chain.
+    (Her sleeves are as thick as her chest is deep: forearms in front of her chest are 0.3 m apart. And her
+    arms are 0.22 m long: a bag held by its middle would swing its bottom into her tummy as it tips.)"""
+    st = stand(g, 0.13)
+    st.update(feet(g, 0.13, tR=10, tL=-10))
+    st.update(root=(0, 0, 0))
+    el = dict(elR=(1.0, -0.2, -0.3), elL=(1.0, -0.2, -0.3))
+
+    def arms(f, u):
+        return dict(wR=(BAG_HALF, f, u), wL=(-BAG_HALF, f, u))
+    hold = over(st, drop=0.03, hip=(0, -0.01, 0), hips=(0, -1, 0), spine=(0, -2, 0), chest=(0, -2, 0), neck=(0, 2, 0), head=(0, 5, 0),
+                **arms(0.176, -0.022), **el, **_bag_turn(0))
+    up = over(hold, drop=0.0, spine=(0, -4, 0), chest=(0, -4, 0), neck=(0, 5, 0), head=(0, 12, 0), **arms(0.168, 0.0), **_bag_turn(-6))
+    tip = over(hold, drop=0.13, hip=(0, -0.09, 0), hips=(0, 20, 0), spine=(0, 10, 0), chest=(0, 6, 0), neck=(0, -4, 0), head=(0, -4, 0),
+               **arms(0.203, 0.078), **_bag_turn(112))
+    sh1 = over(tip, drop=0.15, **arms(0.203, 0.066), **_bag_turn(124))
+    sh2 = over(tip, drop=0.12, **arms(0.203, 0.088), **_bag_turn(106))
+    keys = [(0.0, hold), (0.22, up), (0.52, tip), (0.64, sh1), (0.76, sh2), (0.88, sh1), (1.0, sh2), (1.1, tip), (1.38, hold), (1.6, hold)]
+    p = swing(keys, t)
+    # both hands turn with the bag
+    p.update(aimL=p["aimR"], faceL=p["faceR"])
+    return with_blink(p, t, (1.45,))
 
 
 # ================================================================== the table
@@ -614,12 +751,12 @@ QUEST_CLIPS = {
     "look_up": _c(2.0, look_up, True, ik=HEAD_R, chin=False, note="looking up at the ceiling, the right hand at her temple like a visor"),
     "eat_sit": _c(2.0, eat_sit, True, ik=HEAD_R, chin=False, events={"bite": 0.5}, seat=0.244, props={"R": "fork"},
                   note="seated at a table: the right hand brings a bite to her mouth (`bite`), then she chews with a wiggle"),
-    "poke_up": _c(1.6, poke_up, True, ik=BOTH, roll=True, events={"poke": 0.27, "poke2": 1.07}, props={"R": "broom"}, pivot=UP_TOES(0.0, 1.6),
-                  hold={"side": "R", "dir": (0.07, -0.02, 1), "face": (0, 1, 0), "reach": 0.0, "at": 0.27, "other": "L"},
+    "poke_up": _c(1.6, poke_up, True, ik={"R": "chest"}, roll=True, events={"poke": 0.27, "poke2": 1.07}, props={"R": "broom"}, pivot=UP_TOES(0.0, 1.6),
+                  hold={"side": "R", "dir": (0.07, -0.02, 1), "face": (0, 1, 0), "reach": 0.0, "at": 0.27},
                   note="broom in socket_hand_R, see `hold`: `axis` runs up the handle from her right hand (the low end of the handle is in it); "
-                       "the left hand holds the handle `span` metres further up. The top jabs the ceiling at `poke` and `poke2`"),
+                       "one hand, the left fist is on her hip. The top jabs the ceiling at `poke` and `poke2`"),
     # 13 tooth
-    "point": _c(1.4, point, False, events={"point": 0.5}, note="looks, then points with a straight right arm to her front right"),
+    "point": _c(1.4, point, False, events={"point": 0.5}, note="looks, then points with a straight right arm to her front right: 49 degrees to the right of the way she faces, a little above level (held 0.5 to 1.05)"),
     "yawn": _c(2.4, yawn, False, ik=HEAD_R, chin=False, note="a big yawn: right fist to her mouth, left arm stretched out and up"),
     "hold_up": _c(1.8, hold_up, False, events={"up": 0.7}, props={"R": "tooth"}, pivot=UP_TOES(0.45, 1.8),
                   hold={"side": "R", "dir": (0.5, 0.22, 0.84), "face": (0, 1, 0), "reach": 0.02, "at": 1.8},
@@ -654,7 +791,7 @@ QUEST_CLIPS = {
                           "(Arianna; measure the two sockets on the person who holds it), `hands` the middle of the board (Arianna)"),
     # 19 snack
     "shush": _c(1.4, shush, False, ik=HEAD_R, chin=False, events={"shh": 0.45}, note="the right hand upright in front of her lips, leaning in"),
-    "sit_floor": _c(3.0, sit_floor, True, ik=HIPS, mat=True, seat=0.0, note="cross-legged on the floor (the origin is on the floor under her seat)"),
+    "sit_floor": _c(2.4, sit_floor, True, ik=HIPS, mat=True, seat=0.0, note="cross-legged on the floor (the origin is on the floor under her seat)"),
     "eat_spoon_sit": _c(2.0, eat_spoon_sit, True, ik={"R": "head", "L": "hips"}, mat=True, seat=0.0, chin=False, events={"bite": 0.64},
                         props={"R": "spoon", "L": "ice_cream_tub"},
                         hold={"side": "R", "dir": "mouth", "face": (0, 0, 1), "reach": 0.085, "at": 0.7},
@@ -667,6 +804,24 @@ QUEST_CLIPS = {
     "pose_photo": _c(1.2, pose_photo, False, ik=HEAD_R, chin=False, events={"cheese": 0.62},
                      note="the right hand by her cheek, the left arm out to her left for the next person (ends held: play it, do not playOnce)"),
     "sneeze": _c(1.6, sneeze, False, events={"achoo": 0.9}),
+    # the bath and feeding tasks (src/game/stations: today the bath plays `stir` and `wash_hands`, feeding plays `stir`)
+    "scrub_pet": _c(SCRUB_T, scrub_pet, True, ik=BOTH, hands={"side": "RL", "at": 0.125}, plant=UP_TOES(0.0, SCRUB_T),
+                    note="leaning over the tub's rim, both hands scrubbing in small circles on a dog in the tub. `hands`: the middle "
+                         "between her hands (her right, forward, up from the point between her feet, Arianna): put the dog's back there"),
+    "rinse_pet": _c(SCRUB_T, rinse_pet, True, ik=BOTH, hands={"side": "R", "at": 0.0}, plant=UP_TOES(0.0, SCRUB_T), props={"R": "sprayer"},
+                    hold={"side": "R", "dir": (0, 0.92, -0.38), "face": (0, -0.38, -0.92), "reach": 0.09, "at": 0.0},
+                    note="hand shower in socket_hand_R, see `hold`: `axis` runs from the grip to the spray head (`reach` metres from the "
+                         "socket), `face` is the way the water leaves it (down onto the dog). `hands`: the right hand socket in the middle "
+                         "of its sweep (Arianna); it sweeps 0.075 m to either side; the left hand rests on the dog at scrub_pet's `hands`"),
+    "pour_bag": _c(1.6, pour_bag, False, ik=BOTH, roll=True, events={"pour": POUR_AT, "stop": 1.1}, props={"R": "bag"}, plant=UP_TOES(0.0, 1.6),
+                   hands={"side": "RL", "at": 0.7},
+                   hold={"side": "R", "dir": "other", "face": (0, 0, 1), "reach": 0.065, "at": 0.0, "other": "L"},
+                   note="a food bag between both hands, held by its bottom corners (the hands are 0.05 m above its bottom), see `hold`: `axis` "
+                        "runs from the right hand socket through the bag to the left one, `span` metres away (the middle of the bag is half "
+                        "way; `reach` is only the socket to the bag's near side); `face` is the way the bag's open top points (up while she "
+                        "holds it, forward and down while it pours). Her mittens leave about 0.27 m between them (the sockets are `span` apart): a bag that wide fills her hands. "
+                        "The food falls from `pour` to `stop`; `hands`: the middle between her hands while it pours (Arianna): the bag's "
+                        "mouth is 0.19 m forward and 0.08 m down from there. Starts and ends in the same hold, so pours chain"),
 }
 
 

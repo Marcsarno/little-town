@@ -1063,6 +1063,52 @@ def high_five(g, t):
     return with_blink(curve(keys, t), t, (1.0,))
 
 
+def hug_low(g, t):
+    """A grown-up hugging a child of 1.2 m who stands in front: the knees bend (feet apart, toes out, so the
+    knees open either side of her), the hips go back and the trunk leans over her, the head stays up above
+    hers and lies over to one side, and the arms come down to her shoulders and close on them. Same times as
+    `hug`, which the child plays."""
+    base = stand(g, 0.15)
+    base.update(feet(g, 0.15, tR=12, tL=-12), drop=0.022)
+    el = (1.0, -0.5, 0.1)
+    # (the hanging arms a little bent, the elbows back: a straight arm has no elbow to start from, and the first frame
+    # of the reach then turns the forearm over)
+    base.update(wR=(0.183, 0.022, -0.106), wL=(-0.183, 0.022, -0.106), elR=(0.5, -1.0, -0.1), elL=(0.5, -1.0, -0.1))
+    openp = over(base, drop=0.12, hip=(0, -0.08, 0), hips=(0, 9, 0), spine=(0, 3, 0), chest=(0, 0, 0), neck=(0, 2, 0), head=(0, 8, 0),
+                 wR=(0.25, 0.11, 0.05), wL=(-0.25, 0.11, 0.05), handR=(10, 0), handL=(10, 0), elR=el, elL=el)
+    wrap = over(base, elR=el, elL=el, drop=0.25, hip=(0, -0.16, 0), hips=(0, 16, 0), spine=(0, 8, 0), chest=(0, 4, 0), neck=(4, -9, 0), head=(18, -9, -12),
+                wR=(0.115, 0.195, 0.000), wL=(-0.115, 0.195, 0.000), handR=(30, 0), handL=(30, 0))
+    squeeze1 = over(wrap, drop=0.27, hip=(0.03, -0.16, 0), hips=(3, 17, 3), chest=(3, 5, 4), head=(22, -8, -16), blink=0.9,
+                    wR=(0.106, 0.198, -0.004), wL=(-0.106, 0.198, -0.004))
+    squeeze2 = over(wrap, drop=0.27, hip=(-0.03, -0.16, 0), hips=(-3, 17, -3), chest=(-3, 5, -4), head=(15, -8, -10), blink=0.9,
+                    wR=(0.106, 0.198, -0.004), wL=(-0.106, 0.198, -0.004))
+    keys = [(0.0, base), (0.4, openp), (0.8, wrap), (1.05, squeeze1), (1.35, squeeze2), (1.6, wrap), (1.9, openp), (2.3, base)]
+    return curve(keys, t)
+
+
+HIGH5_LOW = (0.030, 0.136, -0.033)     # the wrist at the slap, from the chest joint in the chest's frame
+
+
+def high_five_low(g, t):
+    """A grown-up giving a child a high five: the knees bend and the trunk leans down to her, the right
+    hand comes up in front, palm to her, at the height her own `high_five` slaps; it takes the slap, gives
+    a little, and he stands up again. The feet stay where they are. Same times as `high_five`."""
+    base = stand(g)
+    a = hang(g)
+    W = HIGH5_LOW
+    el = (0.5, -0.5, -1.0)
+    base.update(armL=a, wR=(0.19, 0.03, -0.115), elR=el)
+    up = over(base, drop=0.06, hip=(0, -0.03, 0), hips=(0, 4, 0), head=(0, 6, 0), wR=(0.175, 0.075, -0.105), handR=(15, 0))
+    ready = over(base, drop=0.17, hip=(0, -0.13, 0), hips=(-4, 13, 0), spine=(0, 6, 0), chest=(-6, 4, 0), neck=(0, 2, 0), head=(4, 10, 0),
+                 wR=(W[0] + 0.02, W[1] - 0.03, W[2] - 0.01), handR=(45, 0))
+    slap = over(ready, hip=(0, -0.11, 0), chest=(-8, 4, 0), wR=W, handR=(50, 0))
+    give = over(slap, hip=(0, -0.12, 0), wR=(W[0] + 0.005, W[1] - 0.028, W[2] - 0.004), handR=(40, 0), blink=0.6)
+    after = over(base, drop=0.10, hip=(0, -0.07, 0), hips=(0, 7, 0), spine=(0, 3, 0), head=(0, 8, 0), wR=(0.15, 0.10, -0.08), handR=(15, 0))
+    home = over(base, drop=0.03, wR=(0.185, 0.045, -0.11))
+    keys = [(0.0, base), (0.16, up), (0.4, ready), (0.52, ready), (0.58, slap, "hold"), (0.68, give), (0.9, after), (1.06, home), (1.2, base)]
+    return with_blink(curve(keys, t), t, ())
+
+
 def jump(g, t):
     a = hang(g)
     base = stand(g)
@@ -1098,19 +1144,40 @@ def hand_up(g, t):
     return with_blink(p, t, (1.4,))
 
 
+READ_T = 4.0
+READ_L = (-0.085, 0.180, -0.013)       # the left wrist: that hand lies on the left page (chest frame)
+READ_R = (0.075, 0.178, -0.005)        # the right wrist: that hand lies on the right page
+# (both hands near the middle, the arms almost straight and the elbows dropping straight down: a grown-up's arms
+# are longer and his hands land further apart, and the game's book rides the left hand at a fixed 0.09 m, so only
+# hands near the middle keep the book in front of him with his right hand still on it; and the forearm then points
+# the same way on every body, which is what keeps the book square)
+# the left hand's turn: with it the game's book (fixed in the left socket, 0.09 m along the hand's own side axis) lies
+# across her, its pages tipped 40 degrees up toward her face, its middle 0.09 m to the right of that hand
+READ_AIM, READ_FACE = (0.0, 0.964, -0.266), (0.0, -0.266, -0.964)
+
+
 def read_sit(g, t):
-    T = 4.0
+    """Reading in a chair (loop, seated): the open book lies on her left hand in front of her chest,
+    tipped toward her face, the right hand resting on the right page; her head is down in it and her
+    eyes go along the lines (a small turn of the head from left to right, twice), then the right hand
+    lifts, turns the page over to the left (`page`) and comes back while she looks up for a moment."""
+    T = READ_T
     base = _seated_base(g)
-    base.update(spine=(0, 10, 0), chest=(0, 6, 0), neck=(0, 6, 0), head=(0, 14, 0),
-                wR=(0.07, 0.16, -0.10), wL=(-0.07, 0.16, -0.10), elR=(1, -0.2, -0.7), elL=(1, -0.2, -0.7),
-                handR=(40, 40), handL=(40, 40))
-    pinch = over(base, wR=(0.10, 0.18, -0.06), handR=(30, 60))
-    turn = over(base, wR=(-0.04, 0.19, -0.04), handR=(30, 90), head=(-6, 14, 0))
-    keys = [(0.0, base), (2.2, base), (2.45, pinch), (2.75, turn), (3.0, turn, "hold"), (3.35, base), (4.0, base)]
+    base.update(spine=(0, 8, 0), chest=(0, 5, 0), neck=(0, 8, 0), head=(0, 15, 0),
+                wL=READ_L, wR=READ_R, elL=(0.15, -0.2, -1), elR=(0.15, -0.2, -1),
+                aimL=READ_AIM, faceL=READ_FACE, handR=(-25, 0))
+    lineL = over(base, neck=(-3, 8, 0), head=(-7, 15, 0))
+    lineR = over(base, neck=(3, 9, 0), head=(7, 17, 0))
+    lift = over(base, wR=(0.085, 0.195, 0.040), handR=(-5, 20), neck=(2, 7, 0), head=(5, 13, 0))
+    turn = over(base, wR=(0.040, 0.205, 0.060), handR=(10, 50), neck=(0, 5, 0), head=(-2, 8, 0))
+    done = over(base, wR=(0.068, 0.192, 0.020), handR=(-10, 20), neck=(-2, 4, 0), head=(-4, 4, 0), blink=-0.05)
+    keys = [(0.0, lineL), (0.95, lineR), (1.15, lineL), (2.1, lineR), (2.3, base), (2.5, lift), (2.75, turn), (2.9, done), (3.3, done, "hold"),
+            (3.7, base), (4.0, lineL)]
     p = curve(keys, t, loop=True, T=T)
     w = 2 * math.pi * t / T
-    p["chest"] = (p["chest"][0], p["chest"][1] + 1.2 * math.sin(w), p["chest"][2])
-    return with_blink(p, t, (0.9, 3.5))
+    p["chest"] = (p["chest"][0], p["chest"][1] + 1.0 * math.sin(w), p["chest"][2])
+    p["aimL"], p["faceL"] = READ_AIM, READ_FACE
+    return with_blink(p, t, (1.6, 3.6))
 
 
 def stir(g, t):
@@ -1721,9 +1788,16 @@ CLIPS = {
     "hug": _c(2.3, hug, False, events={"squeeze": 1.05}, note="arms round a partner standing about 0.3 m in front"),
     "high_five": _c(1.2, high_five, False, ik={"R": "chest"}, events={"slap": 0.58},
                     note="two people 0.6 m apart facing each other meet in the middle"),
+    "hug_low": _c(2.3, hug_low, False, ik=BOTH, events={"squeeze": 1.05},
+                  note="a grown-up hugging a child of 1.2 m: the same times as `hug`, which she plays"),
+    "high_five_low": _c(1.2, high_five_low, False, ik={"R": "chest"}, events={"slap": 0.58},
+                        note="a grown-up's high five for a child: the same times as her `high_five`"),
     "jump": _c(1.0, jump, False, events={"takeoff": 0.36, "land": 0.62}),
     "hand_up": _c(2.0, hand_up, True, seat=0.244),
-    "read_sit": _c(4.0, read_sit, True, ik=BOTH, events={"page": 2.75}, props={"L": "book"}, seat=0.244),
+    "read_sit": _c(4.0, read_sit, True, ik={"R": "hips", "L": "hips"}, events={"page": 2.75}, props={"L": "book"}, seat=0.244,
+                   note="the open book lies across the lap in front of the chest, tipped toward the face, under the left hand (the game's "
+                        "book is fixed in the left socket: its middle is 0.09 m to the right of that hand); the right hand lies on the "
+                        "right page and turns the page at `page`. Hands measured from the hips, so the book stays square on a grown-up"),
     "stir": _c(1.2, stir, True, ik=BOTH, props={"R": "spoon", "L": "bowl"}),
     "sweep_mop": _c(1.6, sweep_mop, True, ik=BOTH, props={"R": "mop"}),
     "carry": _c(C.WALK["T"], carry, True, ik=BOTH, props={"R": "box"}, speed="walk"),

@@ -456,7 +456,7 @@ def stiff_carried(t):
     return P
 
 
-SHAKE_LEN = 1.6
+SHAKE_LEN = 1.4
 SHAKE_P = 5 / FPS            # one shake to and fro: five frames
 
 
@@ -467,7 +467,7 @@ def shake_off(t):
 
     def part(delay):
         """(to and fro -1..1, how hard 0..1) for a part the shake reaches `delay` seconds after the head."""
-        env = ss(0.22 + delay, 0.42 + delay, t) * (1 - ss(0.95 + delay, 1.22 + delay, t))
+        env = ss(0.2 + delay, 0.38 + delay, t) * (1 - ss(0.8 + delay, 1.05 + delay, t))
         return wave(t - delay, SHAKE_P) * env, env
 
     h, eh = part(0.0)
@@ -476,8 +476,8 @@ def shake_off(t):
     hp, ep = part(0.23)
     tl, et = part(0.32)
     ear, ee = part(0.07)
-    brace = ss(0.0, 0.2, t) * (1 - ss(1.25, 1.5, t))
-    after = ss(1.3, 1.5, t)
+    brace = ss(0.0, 0.18, t) * (1 - ss(1.1, 1.35, t))
+    after = ss(1.12, 1.32, t)
     P["root"] = F(0, -0.014 * brace + 0.004 * abs(c), 0.006 * c)
     P["root_rot"] = (-3 * brace, 0, 5 * c)
     P["chest"] = (-2 * brace, 3 * c, 13 * c)
@@ -489,7 +489,7 @@ def shake_off(t):
     # the ears are thrown out by the shake and trail it
     P["ear_L"] = (10 * ee, 0, -22 * ee - 30 * ear)
     P["ear_R"] = (10 * ee, 0, 22 * ee - 30 * ear)
-    P["eyes"] = 1 - 0.9 * ss(0.12, 0.26, t) * (1 - ss(1.22, 1.38, t))
+    P["eyes"] = 1 - 0.9 * ss(0.12, 0.26, t) * (1 - ss(1.05, 1.2, t))
     wag = tail_wag(t, 0.2, 30 * after, up=-8 * after)
     P["tail_1"] = (wag["tail_1"][0] - 10 * et, wag["tail_1"][1] + 30 * tl, 0)
     P["tail_2"] = (0, wag["tail_2"][1] + 34 * wave(t - 0.36, SHAKE_P) * et, 0)
@@ -597,8 +597,8 @@ def jump_in(t):
     rise = bump(ta - 0.08, JUMP_IN_PEAK, t)                      # nose up on the way up
     dive = bump(JUMP_IN_PEAK, tl + 0.05, t)                      # nose down on the way down
     stretch = ss(ta, ta + 0.12, t) * (1 - ss(tl - 0.2, tl - 0.05, t))
-    reach = ss(JUMP_IN_PEAK, tl - 0.08, t) * (1 - ss(tl - 0.03, tl + 0.04, t))     # front paws out for the landing
-    P["root"] = F(0, -0.05 * crouch - 0.036 * land + air)
+    reach = ss(JUMP_IN_PEAK, tl - 0.1, t) * (1 - ss(tl - 0.07, tl, t))     # front paws out for the landing
+    P["root"] = F(0, -0.05 * crouch - 0.036 * land + air + 0.008 * bump(ta - 0.05, ta + 0.08, t))   # (the push-off: the hind paws leave the floor, not go through it)
     P["root_rot"] = (-7 * crouch + 26 * rise - 17 * dive + 4 * land, 0, 0)
     P["hips"] = (9 * crouch - 6 * stretch, 0, 0)
     P["spine"] = (-4 * crouch + 3 * stretch, 0, 0)

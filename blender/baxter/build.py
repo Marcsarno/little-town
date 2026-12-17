@@ -1,11 +1,12 @@
 """Builds Baxter (Jack Russell Terrier) for Little Town: mesh, rig, clips, export, review.
 
     blender42 -b --factory-startup -P blender/baxter/build.py -- [--no-preview] [--fast]
-              [--only-turnaround] [--out DIR] [--sheets clip,clip,... --sheets-out DIR --sheets-px 240]
+              [--only-turnaround] [--out DIR] [--sheets clip,clip,... --sheets-out DIR --sheets-px 240 --sheets-side]
 
 --out DIR writes baxter.glb and baxter.json there instead of public/models (to try clips without touching
 the game's files). --sheets draws a contact sheet per named clip (8 frames from three quarters in front and
-8 from the game's high camera in front of him) into --sheets-out as baxter_<clip>.png.
+8 from the game's high camera in front of him) into --sheets-out as baxter_<clip>.png; --sheets-side: from the
+side instead of three quarters.
 
 Writes public/models/baxter.glb + baxter.json and art/review/baxter/*.png.
 """
@@ -201,7 +202,7 @@ def quest_sheets(arm, body, names, out_dir, n=8):
         tz = 0.19 + 0.5 * max(0.0, high)
         dist = 1.6 + 1.6 * max(0.0, high)
         paths = []
-        for view, yaw, elev in (("3/4", 42, 14), ("game", 0, 52)):
+        for view, yaw, elev in ((("side", 90, 8) if "--sheets-side" in argv else ("3/4", 42, 14)), ("game", 0, 52)):
             for j, f in enumerate(picks):
                 pose_frame(arm, name, f)
                 preview.orbit(cam, yaw, elev, dist, (0, -0.02, tz))
