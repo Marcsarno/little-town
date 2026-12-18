@@ -294,7 +294,7 @@ export class Ipad {
     const s = this.d.scene();
     const host = this.ready && !this.d.switching() ? hostOf(s) : null;
     const show = !!host && !this.d.hud.titleOpen && host.free();
-    this.showButton(show, host);
+    this.showButton(show, host, h);
     if (host) {
       const b = host.body();
       if (b && !this.fitted.has(b.actor)) {
@@ -302,8 +302,8 @@ export class Ipad {
         if (!b.actor.has('ipad_out')) void addPackClips(b.actor, ['ipad_out', 'ipad_hold', 'ipad_away']);
       }
     }
-    if (show) this.arrive();
-    this.hintStep(h, show);
+    if (this.btnShown) this.arrive();
+    this.hintStep(h, this.btnShown);
     // a while after it is ready (game time), the squishy album's pictures are made, one a frame (render())
     if (this.ready && !this.thumbs && !this.thumbsLoading) {
       this.idleT += h;
@@ -313,17 +313,26 @@ export class Ipad {
     this.tripStep(h);
   }
 
-  private showButton(on: boolean, host: IpadHost | null) {
+  private showButton(want: boolean, host: IpadHost | null, h: number) {
+    const st = this.d.stage, p = st.playRect();
+    const size = st.height < 560 ? 64 : 72;
+    // below the quest strip and its bubbles, never in the lower 45% of the screen (her thumbs' half), and never over
+    // anything else she can tap (a quest "!", a place's button): then the next free place on the right edge, or none
+    let top: number | null = null;
+    if (want) {
+      const lo = Math.round(p.y + 6), hi = Math.floor(st.height * 0.55 - size);
+      const pref = host?.buttonTop?.() ?? null;
+      const top0 = Math.round(Math.max(lo, Math.min(pref ?? p.y + 140, hi)));
+      this.lookT -= h;
+      if (this.lookT <= 0 || !this.btnShown) { this.lookT = 0.1; this.blockers = this.tapTargets(); }
+      top = this.freeSlot(top0, lo, hi, size);
+    }
+    const on = top !== null;
     if (on !== this.btnShown) {
       this.btnShown = on;
       this.btn.hidden = !on;
     }
-    if (!on) return;
-    const st = this.d.stage, p = st.playRect();
-    const size = st.height < 560 ? 64 : 72;
-    // below the quest strip and its bubbles, never in the lower 45% of the screen (her thumbs' half)
-    const want = host?.buttonTop?.() ?? null;
-    const top = Math.round(Math.max(p.y + 6, Math.min(want ?? p.y + 140, Math.floor(st.height * 0.55 - size))));
+    if (top === null) return;
     const key = `${top}:${size}`;
     if (key !== this.sizeKey) {
       this.sizeKey = key;
@@ -334,6 +343,36 @@ export class Ipad {
     const txt = n ? String(n) : '';
     if (this.badge.textContent !== txt) this.badge.textContent = txt;
     this.badge.hidden = !n;
+  }
+
+  /** Seconds (game time) to the next look at what else can be tapped, and what that was (layer px). */
+  private lookT = 0;
+  private blockers: { x: number; y: number; w: number; h: number }[] = [];
+
+  /** Everything else on screen she can tap now: the quest "!", buttons, the places' tap targets (layer px). */
+  private tapTargets() {
+    const lr = this.layer.getBoundingClientRect();
+    const out: { x: number; y: number; w: number; h: number }[] = [];
+    for (const e of this.d.container.querySelectorAll<HTMLElement>('.q-bang, .tap, button, [role="button"], [data-act]')) {
+      if (this.layer.contains(e)) continue;
+      const r = e.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) continue;
+      const cs = getComputedStyle(e);
+      if (cs.visibility === 'hidden' || cs.pointerEvents === 'none' || Number(cs.opacity) < 0.05) continue;
+      out.push({ x: r.left - lr.left, y: r.top - lr.top, w: r.width, h: r.height });
+    }
+    return out;
+  }
+
+  /** The top for the button nearest `top0` (down first, then up) whose box plus 12 px covers nothing; null if none. */
+  private freeSlot(top0: number, lo: number, hi: number, size: number): number | null {
+    const right = parseFloat(getComputedStyle(this.btn).right) || 10;
+    const x = this.layer.clientWidth - right - size;
+    const clear = (t: number) => !this.blockers.some((b) => b.x < x + size + 12 && b.x + b.w > x - 12 && b.y < t + size + 12 && b.y + b.h > t - 12);
+    for (let t = top0; t <= hi; t += 8) if (clear(t)) return t;
+    for (let t = top0 - 8; t >= lo; t -= 8) if (clear(t)) return t;
+    if (hi >= lo && clear(hi)) return hi;
+    return null;
   }
 
   /** A new offer: its message arrives now (the ding, the wiggle, the badge), once. */
