@@ -1,8 +1,8 @@
 # Arianna's iPad (the game's menu, in first person)
 
 A round button in every scene's HUD lifts her iPad: she takes it out with both hands (`ipad_out`), the camera glides
-over her shoulder into her eyes, her first-person hands raise it (`ipad_fp.glb`, clip `raise`), then the camera eases
-in until the screen is 94% of the page's width (the case's sides may run off; its top and bottom, her thumbs on the
+over her shoulder into her eyes, the first-person iPad rises (`ipad_fp.glb`, clip `raise`; no hands are drawn), then the camera eases
+in until the screen is 94% of the page's width (the case's sides may run off; its top and bottom, the case's
 lower corners and a band of soft world stay in view; on a short, wide page it fits by height) and the menu is on its
 screen. A tap outside the screen puts it away (the same, backwards: the camera eases out, `lower`, the camera pulls
 back, `ipad_away`). Open about 1.3 s, close under 1 s. While it is out, game time stands still: the scene is not
@@ -24,9 +24,8 @@ down from above her when a wall is in its way.
 `main.ts` makes one `Ipad`; while it is out (`ipad.holding`) `step()` skips `clock`, the scene and the HUD and calls
 `ipad.update(h)`; `draw()` lets `ipad.render()` draw. `ipad.glb` and `ipad_fp.glb` are fetched 3.5 s after the game is
 playable (outside the start budget of `tools/tests/load.mjs`); the button shows once they are in (both are resident).
-Four seconds (game time) later the squishy album's pictures are made, three a frame. The first-person hands are moved
-(in code) from a third of the way up the case's sides to its lower corners, so the page screen up close never covers
-the thumbs.
+Four seconds (game time) later the squishy album's pictures are made, three a frame. The first-person rig's hand meshes
+(`hand_L`, `hand_R`) are hidden in code: only the case and the screen are drawn, with no hands, thumbs or shadows.
 
 ## How a scene joins
 

@@ -60,8 +60,6 @@ const HIDE_NEAR = 1.3, HAIR_UP = 0.1;
 const ZOOM_W = 0.94, ZOOM_CASE_H = 0.9;
 /** Things nearer her eyes than this (in front) are put out of sight while the iPad is up; she turns from big ones. */
 const NEAR_CLEAR = 0.75;
-/** The first-person hands sit at the case's lower corners (moved from a third of the way up; metres, in the case's frame). */
-const HAND_IN = 0.021, HAND_DOWN = 0.072;
 
 // timelines (seconds): standing (she takes it out) and seated (the camera only); ZOOM: the camera eases in after the raise
 const OPEN_STAND = { glide0: 0.16, glide1: 0.8, raise: 0.64 };
@@ -206,16 +204,10 @@ export class Ipad {
     this.paint();
 
     this.fpScene.add(new THREE.HemisphereLight(0xfff6ee, 0x8a7f78, 1.7));
-    // the key light from up left and in front: it gives her hands their roundness and the thumbs a shadow on the bezel
+    // the key light from up left and in front: it gives the case its roundness
     const key = new THREE.DirectionalLight(0xffffff, 2.1);
     key.position.set(-0.32, 0.42, 0.25);
     key.target.position.set(0, -0.03, -0.53);
-    key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
-    const sc = key.shadow.camera;
-    sc.left = -0.26; sc.right = 0.26; sc.top = 0.26; sc.bottom = -0.26; sc.near = 0.1; sc.far = 1.6;
-    key.shadow.bias = -0.0008;
-    key.shadow.normalBias = 0.002;
     this.fpScene.add(key, key.target);
   }
 
@@ -244,18 +236,8 @@ export class Ipad {
       if (m.name === 'ipad') this.fpCase = m;
     });
     if (this.fpScreen) this.corners = screenCorners(this.fpScreen.geometry);
-    // her hands hold the case by its lower corners (the thumbs on the bottom bezel, under the glass): moved there from
-    // a third of the way up the sides, where the page screen, now up close, would cover them and the sides run off
-    for (const n of ['hand_L', 'hand_R']) {
-      const hnd = root.getObjectByName(n) as THREE.Mesh | undefined;
-      if (!hnd?.isMesh) continue;
-      hnd.geometry.computeBoundingBox();
-      const side = Math.sign(hnd.geometry.boundingBox!.getCenter(this.tmp).x + hnd.position.x) || (n === 'hand_L' ? -1 : 1);
-      hnd.position.x -= side * HAND_IN;
-      hnd.position.y -= HAND_DOWN;
-    }
-    // the thumbs' shadows on the bezel
-    root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = m.name !== 'ipad_screen'; m.receiveShadow = true; } });
+    // no first-person hands: only the case and the screen are drawn (the menu's own button is at the bottom of the screen)
+    root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.name !== 'ipad' && m.name !== 'ipad_screen') m.visible = false; });
     this.fpMixer = new THREE.AnimationMixer(root);
     for (const c of fp.animations) {
       const a = this.fpMixer.clipAction(c);

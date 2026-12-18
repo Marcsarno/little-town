@@ -31,7 +31,7 @@ export function ipadSave(): IpadSlice {
 export const NAME: Record<string, string> = {
   mom: 'Mom', dad: 'Dad', lilah: 'Lilah', djadju: 'Djadju', babcia: 'Babcia', gumdrop: 'Gumdrop', baxter: 'Baxter',
   arianna: 'My ideas', kayla: 'Kayla', harper: 'Harper', theo: 'Coach Theo', clerk: 'Shoe Store', nora: 'Ms. Nora',
-  rafa: 'Coach Rafa', pippa: 'Pippa', maya: 'Maya', jo: 'Jo',
+  rafa: 'Coach Rafa', pippa: 'Pippa', maya: 'Maya', jo: 'Jo', gregory: 'Gregory',
 };
 
 export interface Msg {
@@ -67,9 +67,11 @@ export function offerKey(): string | null {
 function msgOf(def: QuestDef, state: Msg['state'], key: string): Msg {
   const m = MSG[def.id];
   const who = (m?.from ?? def.giver) as Who;
+  // a replay offer (key id@day) may have its own words ("Rematch?")
+  const t = state === 'new' && key.includes('@') && m?.again ? m.again : m;
   return {
     id: def.id, key, who, name: NAME[who] ?? who, face: FACE[who] ?? '🙂',
-    text: m?.msg ?? 'Can you help me?', reply: m?.reply ?? 'On my way!', state,
+    text: t?.msg ?? 'Can you help me?', reply: t?.reply ?? 'On my way!', state,
   };
 }
 
