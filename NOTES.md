@@ -592,3 +592,37 @@ Production is still `53a8644` (the new run). Nothing below is online yet.
 - Still to do: town quests 14 kite, 15 ballbot, 16 bigsquish, 17 showtell, 18 stripe (Opus, with the camera kit);
   Lilah's own run and arms, walk-to-run phase match (Fable); small leftovers above (Sonnet); diary viewer rebuild
   (83 clips); music when the user's Suno tracks arrive.
+
+## State on Dec 18, 2026: place fixes and the first five new quests online (`6486cc4`)
+
+Production is `6486cc4` (deployment `dpl_2xA3YVZZuFxXaXtjfResk79YQYjC`), live check 0 errors. Link sent to the user.
+
+- In this build: packets A and B (place fixes), the park fix, home quests 11, 12, 13, 19, 20 with the quest camera,
+  the bath / feed moves, `hug_low` / `high_five_low`.
+- `db28c99`: the home five after one fix round (tooth-fairy shot, snack night, photo x3, pancake cut, bath peek, feed
+  bag). Director re-reviewed tooth-08, snack-06, photo-09: accepted.
+- `6486cc4` park fix. The re-recorded town reel (not any suite) showed Arianna held between Chris and the bench for
+  40 s+ after packet A's body push. `softBodies()` in `park.ts` now skips scripted walks, deflects her sideways and
+  lets go if she is held. Leftover: she can overlap Chris by up to 0.17 m for under 0.3 s (`CHRIS_HOME` in
+  `park-data.ts` sits too close to the bench).
+- Director's runs on clean copies: `e05e276` home 116/116, quests 680/680, flow 186/186, town 123/123, school 98/99
+  ((j) stale), dojo 73/73, squishy 43/43, tennis 51/52 ((b) coach 74 px vs 75), clips 19/19, load pass, sound pass.
+  `db28c99`: quests 738/738, home 115/116, load FAIL. `6486cc4`: flow 186/186, town 123/123.
+- Known in the live build:
+  - Load budget broken: home before first playable frame 10.90 MB (budget 10.5), models 9.65 (budget 9.0), because
+    `quest_props_2.glb` loads with `quest_props.glb`. Lazy loading is part of the place-quest packet below.
+  - Home (y) "Play again" fails only when tapped with 0 ms real wait after the game starts (works from 60 ms on).
+  - Hamster quest checks flake: `answer()` in `src/places/school/quest.ts` hides the clue card with a real-time
+    `setTimeout(250)` that can race the tests' clock.
+  - noclip: 8 lead pairs over 5 mm (`hold_board` prop 21 mm, `tennis_backhand` 18.8, `tennis_serve` 13.6, mom `stir`
+    10, `cross` 8.5); spin: 7 hits (`tennis_serve`, `wash_hands_done` whips; small carries). For the Fable packet.
+- `43f211d` (work in progress, NOT deployed): place quests 14 kite, 15 ballbot, 18 stripe and lazy loading of the
+  second prop file. The Opus builder was cut off by a machine restart before its checks were green (town 113/123:
+  park views broken in normal play; quests 154/156). Director reviewed its reels (scratch `w13/`): ball robot good;
+  kite sky game good but the camera passes through the Christmas tree going up and down, and the shake step is a far
+  top-down shot; stripe board break is shot from behind her so the kick is hidden. A second Opus helper is finishing
+  it with those notes.
+- Then: quests 16 bigsquish and 17 showtell (Opus); leftover packet (Sonnet): recess opening shot, stale school (j),
+  tennis camera and coach size, home arrival roof, duck hint, dojo bow-out re-check, `CHRIS_HOME`, Dad's seat spot,
+  Djadju back gap; Fable packet: Lilah's run and arms, walk-to-run phase match, the noclip / spin overages; diary
+  viewer rebuild (83 clips); music when the user's Suno tracks arrive (`docs/AUDIO_PLAN.md`).
