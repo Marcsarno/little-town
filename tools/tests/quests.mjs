@@ -41,6 +41,10 @@
 // s: quests 14, 15, 18 (kite in the park, ballbot at the club, stripe at the gym): each offered in turn, started from
 //    the "!", played to the reward card with real taps (its one button, the swipes, the pads; the cloud rings are left
 //    to the wind, which brings a missed ring round nearer), which pays its stars, bubbles and keepsake
+// t: quests 16, 17 (bigsquish in the town and the park, showtell at school and home): each offered in turn, started from
+//    the "!", played to the reward card with real taps (Push x3, Follow it!, Get out, Squeeze! x3, Get in; the pick card,
+//    the held breath, the story cards with a wrong one first, High five!), its camera beats run, the squishy stays in
+//    the picture while it leads the car, and the card pays its stars, bubbles and keepsake
 import fs from 'node:fs';
 import { launch, serveDist } from '../lib.mjs';
 import { PHONE, WIDE, assertReachable, layout, toClient } from '../layout.mjs';
@@ -1698,8 +1702,8 @@ try {
   // ------------------------------------------------------------------ f: replays
   if (run('f')) {
     const g = await Game.open('f');
-    const ALL = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'gi', 'hamster', 'surprise', 'bathrun', 'pancake', 'tooth', 'snack', 'photo', 'kite', 'ballbot', 'stripe'];
-    const KEEPS = ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_frame', 'keep_duck', 'keep_ball', 'keep_soap', 'keep_hamster', 'keep_hat', 'keep_duckie', 'keep_pancake', 'keep_tooth', 'keep_spoon', 'keep_photo', 'keep_kite', 'keep_robot', 'keep_board'];
+    const ALL = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'gi', 'hamster', 'surprise', 'bathrun', 'pancake', 'tooth', 'snack', 'photo', 'kite', 'ballbot', 'stripe', 'bigsquish', 'showtell'];
+    const KEEPS = ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_frame', 'keep_duck', 'keep_ball', 'keep_soap', 'keep_hamster', 'keep_hat', 'keep_duckie', 'keep_pancake', 'keep_tooth', 'keep_spoon', 'keep_photo', 'keep_kite', 'keep_robot', 'keep_board', 'keep_squish', 'keep_ribbon'];
     await g.page.evaluate(([d, k]) => __lt.setQuests({ done: d, keepsakes: k, times: Object.fromEntries(d.map((x) => [x, 1])) }), [ALL, KEEPS]);
     await g.reload();
     await g.tick(1);
@@ -1711,9 +1715,9 @@ try {
     const id = q.offered.id;
     if (['ducks', 'balls', 'hamster'].includes(id)) {
       check(`f: the replay (${id}) waits out of the house: the home strip calls her there`, ((await g.h()).strip ?? '').length > 0, (await g.h()).strip);
-    } else if (['bathrun', 'pancake', 'tooth', 'snack', 'photo', 'kite', 'ballbot', 'stripe'].includes(id)) {
+    } else if (['bathrun', 'pancake', 'tooth', 'snack', 'photo', 'kite', 'ballbot', 'stripe', 'bigsquish', 'showtell'].includes(id)) {
       // (quests 11-20 are played start to card in r and the place sections; here only where the replay is on offer)
-      const at = { ballbot: 'tennis', stripe: 'dojo' }[id] ?? 'home';
+      const at = { ballbot: 'tennis', stripe: 'dojo', bigsquish: 'town', showtell: 'school' }[id] ?? 'home';
       check(`f: the replay (${id}) is offered at ${at}`, q.offered.giverAt === at, JSON.stringify(q.offered));
     } else if (id === 'gi') {
       // the gi's last step is at the gym (played in p): set on there, the home strip sends her to drive
@@ -2090,6 +2094,131 @@ try {
       check(`s: ${id} starts from the "!" and runs to the reward card`, started && card && !!before, JSON.stringify({ started, card, before: !!before, active: (await g.q()).active, log: (await g.q()).place?.kite?.log ?? (await g.q()).place?.log }));
       if (card && before) await placeReward(g, id, before, { stars, bubbles, keepsake }, {});
       check(`s: ${id} no script errors`, realErr(g.log).length === 0, realErr(g.log).slice(0, 3).join(' | '));
+      await g.close();
+    }
+  }
+  // ------------------------------------------------------------------ t: quests 16, 17 (bigsquish, showtell) start, finish, pay
+  if (run('t')) {
+    const base = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'gi', 'hamster', 'surprise', 'bathrun', 'pancake', 'tooth', 'snack', 'photo', 'kite', 'ballbot', 'stripe'];
+    // --- bigsquish: Pippa at the squishy shop's door in the town
+    {
+      const g = await Game.open('t-bigsquish');
+      await g.page.evaluate((d) => __lt.setQuests({ done: d, keepsakes: [], times: Object.fromEntries(d.map((x) => [x, 1])), active: null }), base);
+      await g.reload();
+      const q0 = await g.q();
+      if (check('t: bigsquish is the quest offered next (given in the town)', q0.offered?.id === 'bigsquish' && q0.offered.giverAt === 'town', JSON.stringify(q0.offered)) && await driveOut(g, 't bigsquish')) {
+        await g.page.evaluate(() => __town.go('squishy_shop'));
+        let p = null;
+        for (let t = 0; t < 200 && !p?.bang; t += 0.5) { await g.tick(0.5); p = (await g.q()).place; }
+        let started = false, card = false, before = null, roofGo = false;
+        const seen = { lead: 0, leadOn: 0 }, taps = [];
+        let sawGetIn = false;
+        if (check('t: bigsquish: the "!" over Pippa at the shop', !!p?.bang && p.offeredBy === 'pippa', JSON.stringify({ bang: p?.bang, by: p?.offeredBy }))) {
+          await g.tapBox(p.bang);
+          const l0 = await placeTalk(g, 'bigsquish intro', { first: 6 });
+          started = l0.length >= 2 && (await g.q()).active?.id === 'bigsquish';
+          check('t: bigsquish: the tap starts it, Pippa\'s intro', started, JSON.stringify(l0));
+        }
+        for (let t = 0; started && t < 700; t += 0.3) {
+          const q = await g.q(), pl = q.place, b = pl?.bs;
+          if (pl?.card) { card = true; break; }
+          if (!before && q.active?.id === 'bigsquish' && q.active.step === q.active.steps - 1) before = await savedGame(g.page);
+          if (b?.mode === 'lead' && b.s > 0.5 && b.squishy?.box && (await where(g)).at === 'town' && !b.cam?.active && b.her?.seated) {
+            // leading the car along the road: the squishy is in the picture (its middle on screen)
+            const x = b.squishy.box.x + b.squishy.box.w / 2, y = b.squishy.box.y + b.squishy.box.h / 2;
+            seen.lead++;
+            if (x > 0 && x < 390 && y > 60 && y < 844) seen.leadOn++;
+          }
+          if (b?.mode === 'soak' && pl?.action === 'backcar' && taps.filter((x) => x === 'q:bs_squeeze').length < 3) sawGetIn = true;
+          if (b?.cam?.active || b?.beat) { await g.tick(0.3); continue; }
+          if (pl?.talking) { const n = await g.neutral(); await g.tap(n.x, n.y); await g.tick(0.3); continue; }
+          if (b?.button && pl.actionBox) { await g.tick(0.5); const box = (await g.q()).place.actionBox; if (box) { taps.push(b.button); await g.tapBox(box); } await g.tick(0.6); continue; }
+          if (/Get (out|in)/.test(pl?.strip ?? '') || pl?.action === 'getout' || (pl?.action === 'backcar' && taps.filter((x) => x === 'q:bs_squeeze').length === 3)) {
+            const ab = await g.page.evaluate(() => __town.boxes().action);
+            if (ab) { taps.push(pl.action); await g.tapBox(ab); await g.tick(0.8); continue; }
+          }
+          // the squishy on the roof: the ride back to Pippa (the auto-drive, as the strip's guide does)
+          if (b?.mode === 'roof' && !roofGo) { roofGo = true; await g.tick(1.0); await g.page.evaluate(() => __town.go('squishy_shop')); }
+          await g.tick(0.3);
+        }
+        const fin = (await g.q()).place?.bs;
+        check('t: bigsquish: out of the car by the pond, no "Get in" until the squeeze is done', !taps.slice(0, taps.lastIndexOf('q:bs_squeeze')).includes('backcar') && !sawGetIn, JSON.stringify({ taps, sawGetIn }));
+        const pushes = taps.filter((x) => x === 'q:bs_push').length, squeezes = taps.filter((x) => x === 'q:bs_squeeze').length;
+        check('t: bigsquish starts from the "!" and runs to the reward card (Push x3, Follow it!, Squeeze! x3, real taps)', started && card && !!before && pushes === 3 && squeezes === 3 && taps.includes('q:bs_follow'), JSON.stringify({ started, card, before: !!before, taps, log: fin?.log }));
+        const camLog = fin?.cam?.log ?? [];
+        check('t: bigsquish: its camera beats ran (the pop in slowmo, the chase dolly, the squeeze orbit)', ['slowmo', 'dolly', 'orbit'].every((m) => camLog.includes(m)) && fin?.chased, JSON.stringify({ camLog, chased: fin?.chased }));
+        check('t: bigsquish: leading the car, the squishy stays in the picture', seen.lead >= 5 && seen.leadOn / seen.lead >= 0.85, JSON.stringify(seen));
+        if (card && before) await placeReward(g, 'bigsquish', before, { stars: 3, bubbles: 8, keepsake: 'keep_squish' }, {});
+      }
+      check('t: bigsquish no script errors', realErr(g.log).length === 0, realErr(g.log).slice(0, 3).join(' | '));
+      await g.close();
+    }
+    // --- showtell: Ms. Nora at school, the pick at home (racket: Jo's high five), the breath and the story at school
+    {
+      const g = await Game.open('t-showtell');
+      const d = [...base, 'bigsquish'];
+      await g.page.evaluate((d) => __lt.setQuests({ done: d, keepsakes: [], times: Object.fromEntries(d.map((x) => [x, 1])), active: null }), d);
+      await g.reload();
+      const q0 = await g.q();
+      let started = false, card = false, before = null, wrongTapped = false, held = false;
+      if (check('t: showtell is the quest offered next (given at school)', q0.offered?.id === 'showtell' && q0.offered.giverAt === 'school', JSON.stringify(q0.offered)) && await driveOut(g, 't showtell') && await driveIn(g, 'school', '__school')) {
+        await g.tick(1.5);
+        let q = await g.q();
+        const sch = await g.page.evaluate(() => __school.scene.held);
+        if (check('t: showtell: no lesson yet; the "!" over Ms. Nora', sch && !!q.place?.bang && q.place.offeredBy === 'nora', JSON.stringify({ sch, bang: q.place?.bang, by: q.place?.offeredBy }))) {
+          await g.tapBox(q.place.bang);
+          const l0 = await placeTalk(g, 'showtell intro', { first: 6 });
+          q = await g.q();
+          check('t: showtell: the intro, then the strip sends her home to pick (the lesson goes on)', l0.length >= 2 && q.active?.id === 'showtell' && q.active.step === 0 && !(await g.page.evaluate(() => __school.scene.held)), JSON.stringify({ l0, active: q.active }));
+          await leaveTo(g, 'home');
+          let pick = null;
+          for (let t = 0; t < 20 && !pick; t += 0.3) { await g.tick(0.3); pick = (await g.h())?.q2?.pick ?? null; }
+          if (check('t: showtell: at home the pick card shows three things', pick?.length === 3, JSON.stringify(pick))) {
+            // (the card pops in: read the boxes once it has settled)
+            await g.page.waitForTimeout(700);
+            await g.tick(0.3);
+            pick = (await g.h()).q2.pick;
+            await g.reach('showtell pick', pick.map((x) => ({ name: x.id, ...x.box })), { el: '.q-pick' });
+            await g.tapBox(pick.find((x) => x.id === 'racket').box);
+            await g.talk('showtell pick', { first: 4 });
+            q = await g.q();
+            check('t: showtell: picked the racket and belt; on to the school', q.active?.step === 1 && q.active.got.includes('pick:racket'), JSON.stringify(q.active));
+            started = q.active?.step === 1;
+          }
+        }
+        if (started && await driveOut(g, 't showtell 2') && await driveIn(g, 'school', '__school')) {
+          for (let t = 0; t < 600; t += 0.3) {
+            const q = await g.q(), pl = q.place, s = pl?.show;
+            if (pl?.card) { card = true; break; }
+            if (!before && q.active?.id === 'showtell' && q.active.step === q.active.steps - 1) before = await savedGame(g.page);
+            if (s?.cam?.active) { await g.tick(0.3); continue; }
+            if (pl?.talking) { const n = await g.neutral(); await g.tap(n.x, n.y); await g.tick(0.3); continue; }
+            if (s?.hold?.box && !s.hold.full) {
+              // a real press held down: the balloon fills, then let go
+              const lay = await g.lay(), c = toClient(lay, s.hold.box.x + s.hold.box.w / 2, s.hold.box.y + s.hold.box.h / 2);
+              await g.page.mouse.move(c.x, c.y); await g.page.mouse.down();
+              for (let k = 0; k < 12 && !(await g.q()).place?.show?.hold?.full; k++) await g.tick(0.25);
+              held = !!(await g.q()).place?.show?.hold?.full;
+              await g.page.mouse.up(); await g.tick(0.6);
+              continue;
+            }
+            if (s?.story?.some((c) => c.next)) {
+              if (!wrongTapped) { const w = s.story.find((c) => !c.next && !c.read); wrongTapped = true; await g.tapBox(w.box); await g.tick(0.8); }
+              await g.tapBox(s.story.find((c) => c.next).box);
+              await g.tick(0.8);
+              continue;
+            }
+            if (pl?.button?.box) { await g.tick(0.4); await g.tapBox(pl.button.box); await g.tick(0.6); continue; }
+            await g.tick(0.3);
+          }
+          const fin = (await g.q()).place;
+          const log = fin?.log ?? [], camLog = fin?.show?.cam?.log ?? [];
+          check('t: showtell runs to the reward card (a held breath, three story cards in order, a wrong one wobbles, High five!)', card && !!before && held && ['breath', 'card0', 'card1', 'card2', 'high_five'].every((x) => log.includes(x)) && log.some((x) => x.startsWith('card_wrong')), JSON.stringify({ card, before: !!before, held, log }));
+          check('t: showtell: its camera beats ran (the dolly to her, the pullback on the class)', ['dolly', 'pullback'].every((m) => camLog.includes(m)), JSON.stringify(camLog));
+          if (card && before) await placeReward(g, 'showtell', before, { stars: 3, bubbles: 6, keepsake: 'keep_ribbon' }, {});
+        }
+      }
+      check('t: showtell no script errors', realErr(g.log).length === 0, realErr(g.log).slice(0, 3).join(' | '));
       await g.close();
     }
   }

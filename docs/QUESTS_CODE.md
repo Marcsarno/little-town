@@ -266,3 +266,28 @@ Each is an `AwayQuests` adapter's custom steps; the camera kit runs on the place
   only the wall behind (the watching kids stand two each side, `WATCH`, not behind her white gi); `board:foot` in the log is the ankle-to-board distance at the snap (0.20 m; the clip's foot is ~0.12
   m past the ankle). The kick clip is never straight-legged (knee ~40 degrees at its reach).
 - Tests: quests.mjs (f) knows kite/ballbot/stripe; test.mjs (y) waits out the job card's 0.4 s entrance before tapping.
+
+## Quests 16, 17: The Giant Squishy (town, park) and Show and Tell (school, home) (Dec 18)
+
+- **bigsquish** (`src/places/town/bigsquish.ts`, `BigSquish`, made by `town/quest.ts` when the quest is on or offered):
+  Pippa at the squishy shop's door, the squishy stuck in it (a code-built stand-in, no model: scale squash and hops).
+  Push! x3 (a held low east side shot, `pushShot`), POP (`slowmo`; it flies over the kids and lands across the road,
+  away from the camera), Follow it! (the car's auto-drive to the park; the squishy keeps a lead that is short when the
+  road runs across the portrait screen; `TownScene.questLookDrive` leans the drive camera toward it at any speed),
+  the chase (CAM `dolly` in front of it on the long straight), the leap into the pond (a held shot of the pond and
+  sky, `leapShot`), Get out, Squeeze! x3 on the north shore (Harper beside her; rainbows onto the real ducks; CAM
+  `orbit` + slowmo on the third), Get in, it rides home on the roof, hops down to Pippa (`homeShot`). Held shots
+  blend in over 0.7 s (`setShot`); the shop's parking ring hides while one is on near it (it reads as a wall).
+  While it soaks in the pond (not yet squeezed dry) her "Get in" is hidden. `TownScene.questSeat()` re-seats the
+  park's people after the quest.
+- **showtell** (`src/game/quests/home2.ts` `showPick`, `src/places/school/quest.ts` `doBreath` / `doTell`): Ms. Nora's
+  "!" at school (the intro keeps the establishing shot); the step is at home, so `wayTo` lets the lesson run; at home
+  a pick card (Baxter, squishies, racket + belt, kept as `pick:<id>` in `got`). At school: CAM `dolly` from the back of
+  the class to her (wobbly knees), a held button fills a balloon (let go when full), then three story cards to tap in
+  order (shown in the order 2, 3, 1; a wrong one wobbles; a tap while she is still saying the last card counts for
+  the next). The breath and the cards use a close, low shot (`close`, `closePts`: her about 150 px, the view rect
+  above the cards / the hold button). Then CAM `pullback` on the class and the ending: Baxter (he sneaks to Ms.
+  Nora's desk; CAM `dolly` on the desk: the bitten sandwich, "Burp!" over him), squishies (they hop to Maya and
+  Jo), racket (Jo comes up: the High five! button).
+- Tests: `tools/tests/quests.mjs --only t` plays both from the "!" to the card with real taps (bigsquish: the
+  squishy stays on screen while it leads; showtell with the racket pick: a real held press, a wrong card first).

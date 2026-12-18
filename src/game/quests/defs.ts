@@ -127,7 +127,7 @@ export const QUESTS: QuestDef[] = [
   },
   // ---------------------------------------------------------------- quests 11 to 20 (docs/QUESTS.md "The next ten")
   // The home ones (11, 12, 13, 19, 20) are built in home2.ts with the quest camera kit (camkit.ts); 14, 15, 18 are
-  // the town's and the places' (below, after 20); 16 and 17 are not built yet.
+  // the town's and the places' (below, after 20); 16 and 17 come last (built after the others).
   {
     id: 'bathrun', n: 11, title: T.bathrun.title, giver: 'mom', stars: 3, bubbles: 6, keepsake: 'keep_duckie', keepName: T.bathrun.keepsake, keepIcon: '🦆',
     intro: T.bathrun.intro,
@@ -227,6 +227,37 @@ export const QUESTS: QuestDef[] = [
       // CAM slowmo + low orbit on her front kick through the board
       { id: 'board', kind: 'custom', custom: 'stripe_board', where: 'dojo', button: T.stripe.board.button, icon: '🪵', strip: T.stripe.board.strip, after: T.stripe.board.after },
       { id: 'bow', kind: 'custom', custom: 'stripe_bow', where: 'dojo', button: T.stripe.bow.button, icon: '🙇', strip: T.stripe.bow.strip, after: T.stripe.bow.after },
+    ],
+  },
+  // ---------------------------------------------------------------- 16, 17 (docs/QUESTS_CODE.md "Quests 16 and 17"), built last
+  {
+    // Pippa waits at her shop's door in the town with the giant squishy stuck in it; the town and the park
+    // (src/places/town/bigsquish.ts)
+    id: 'bigsquish', n: 16, title: T.bigsquish.title, giver: 'pippa', giverAt: 'town', call: T.bigsquish.call, callIcon: '🧸',
+    stars: 3, bubbles: 8, keepsake: 'keep_squish', keepName: T.bigsquish.keepsake, keepIcon: '🧸',
+    intro: T.bigsquish.intro,
+    steps: [
+      // three pushes on Pippa's count; CAM slowmo: pop! it shoots out and bounces away
+      { id: 'push', kind: 'custom', custom: 'bs_push', where: 'town', count: 3, button: T.bigsquish.push.button, icon: '👐', strip: T.bigsquish.push.strip, after: T.bigsquish.push.after },
+      // it bounces ahead to the park (CAM dolly: a low chase on the long straight) and into the pond
+      { id: 'follow', kind: 'custom', custom: 'bs_follow', where: 'town', button: T.bigsquish.follow.button, icon: '🏎️', strip: T.bigsquish.follow.strip },
+      // three squeezes: rainbows over Harper and the ducks (CAM slowmo + orbit on the last)
+      { id: 'squeeze', kind: 'custom', custom: 'bs_squeeze', where: 'town', count: 3, button: T.bigsquish.squeeze.button, icon: '🌈', strip: T.bigsquish.squeeze.strip, after: T.bigsquish.squeeze.after },
+      // on the car's roof back to Pippa
+      { id: 'home', kind: 'custom', custom: 'bs_home', where: 'town', icon: '🚗', strip: T.bigsquish.home.strip, after: T.bigsquish.home.after },
+    ],
+  },
+  {
+    // Ms. Nora tells her at school; she picks what to bring at home; then the class (src/places/school/quest.ts, home2.ts)
+    id: 'showtell', n: 17, title: T.showtell.title, giver: 'nora', giverAt: 'school', call: T.showtell.call, callIcon: '⭐',
+    stars: 3, bubbles: 6, keepsake: 'keep_ribbon', keepName: T.showtell.keepsake, keepIcon: '🎀',
+    intro: T.showtell.intro,
+    steps: [
+      { id: 'pick', kind: 'custom', custom: 'show_pick', icon: '🎒', strip: T.showtell.pick.strip },
+      // CAM dolly from the back of the class to her at the front (her knees wobble); hold the button to breathe
+      { id: 'breath', kind: 'custom', custom: 'show_breath', where: 'school', button: T.showtell.breath.button, icon: '🎈', strip: T.showtell.breath.strip },
+      // three picture cards in order; the class claps (CAM pullback); then what she brought does its thing
+      { id: 'tell', kind: 'custom', custom: 'show_tell', where: 'school', count: 3, icon: '🃏', strip: T.showtell.tell.strip, after: T.showtell.tell.after },
     ],
   },
 ];

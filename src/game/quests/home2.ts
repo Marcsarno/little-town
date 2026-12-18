@@ -21,6 +21,7 @@ import { quests } from './manager';
 import { makeProp } from './props';
 import { BATTER_ENTRY, batterStation, GRIDDLE_ENTRY, griddleStation, holdOf, inHand, ownBox, TOWEL_ENTRY, towelStation, type StationHooks } from './stations2';
 import { TEXT, type Line } from './text';
+import { PlaceHint } from '../../places/tennis/place-hint';
 import type { Place3, QuestDef, StepDef } from './types';
 
 const T = TEXT;
@@ -305,10 +306,11 @@ export class HomeQuests2 {
     'tooth_find', 'tooth_box', 'tooth_sneak', 'tooth_fairy',
     'snack_sneak', 'snack_freezer', 'snack_share',
     'photo_gather', 'photo_sofa', 'photo_cheese',
+    'show_pick',
   ]);
 
   /** The quests built here. */
-  static readonly MINE = new Set(['bathrun', 'pancake', 'tooth', 'snack', 'photo']);
+  static readonly MINE = new Set(['bathrun', 'pancake', 'tooth', 'snack', 'photo', 'showtell']);
 
   has(name: string) {
     return HomeQuests2.CUSTOMS.has(name);
@@ -334,6 +336,7 @@ export class HomeQuests2 {
       case 'photo_gather': await this.photoGather(def, index); break;
       case 'photo_sofa': await this.photoSofa(def, index); break;
       case 'photo_cheese': await this.photoCheese(def, index); break;
+      case 'show_pick': await this.showPick(def, index); break;
       default: this.h.done(def, index);
     }
   }
@@ -365,6 +368,10 @@ export class HomeQuests2 {
 
   /** Everything of these quests out of the house (the quest is over, or the scene goes). */
   clear() {
+    this.pickPanel?.remove();
+    this.pickPanel = null;
+    this.pickHint?.dispose();
+    this.pickHint = null;
     for (const o of this.things) o.removeFromParent();
     this.things = [];
     for (const w of this.worn) w.o.removeFromParent();
@@ -431,6 +438,8 @@ export class HomeQuests2 {
 
   update(dt: number) {
     const d = this.d, b = d.baxter;
+    // show and tell: the pick card follows the layout, its hint runs on game time
+    if (this.pickPanel) { this.pickPlace?.(); this.pickHint?.update(dt); }
     if (this.dogCtl || this.carrying) b.follow = false;
     // Baxter in her arms: across her chest, stiff as a plank (his origin is under him at paw height)
     if (this.carrying) {
@@ -504,6 +513,10 @@ export class HomeQuests2 {
       dog: { x: +b.pos.x.toFixed(2), y: +b.pos.y.toFixed(2), z: +b.pos.z.toFixed(2), clip: b.actor.current, visible: b.actor.object.visible },
       things: this.things.map((o) => o.name),
       log: this.log.slice(-20),
+      pick: this.pickPanel ? [...this.pickPanel.querySelectorAll<HTMLButtonElement>('button')].map((b) => {
+        const r = b.getBoundingClientRect(), c = this.d.stage.container.getBoundingClientRect();
+        return { id: b.dataset.pick, box: { x: r.left - c.left, y: r.top - c.top, w: r.width, h: r.height } };
+      }) : null,
     };
   }
 
@@ -2185,5 +2198,79 @@ export class HomeQuests2 {
       this.beat = false;
     }
     h.done(def, index);
+  }
+
+  // ================================================================== 17. Show and Tell (its home part)
+  private pickPanel: HTMLDivElement | null = null;
+  private pickHint: PlaceHint | null = null;
+  private pickPlace: (() => void) | null = null;
+
+  /**
+   * "Pick what to show": three big pictures on a card in the middle of the play rect (Baxter, her squishies, her
+   * racket and belt); any one is right. She says what she picked (Baxter jumps for joy if it is him). The pick is kept
+   * in the quest's `got` as `pick:<id>` for the school (src/places/school/quest.ts), which keeps it across its steps.
+   */
+  private async showPick(def: QuestDef, index: number) {
+    const h = this.h, d = this.d, P = T.showtell.pick;
+    await h.wait(0.5);
+    if (!h.live) return;
+    h.say('arianna', P.ask, 2.4);
+    const ids = ['baxter', 'squish', 'racket'];
+    const pics: Record<string, string> = { baxter: '🐶', squish: '🧸', racket: '🎾🥋' };
+    const st = d.stage, c = st.container;
+    const panel = document.createElement('div');
+    panel.className = 'q-pick';
+    panel.innerHTML = ids.map((id) => `<button data-pick="${id}"><i class="emo">${pics[id]}</i><span>${P.names[id]}</span></button>`).join('');
+    c.insertBefore(panel, c.querySelector('.hud'));
+    this.pickPanel = panel;
+    const place = () => {
+      const play = st.playRect(), w = Math.min(st.width - 24, 366);
+      panel.style.width = `${w}px`;
+      panel.style.left = `${(st.width - w) / 2}px`;
+      panel.style.top = `${Math.round(play.y + play.h * 0.5 - 85)}px`;
+    };
+    place();
+    this.pickPlace = place;
+    const hint = new PlaceHint(c);
+    hint.root.style.zIndex = '40';
+    this.pickHint = hint;
+    const mid = panel.querySelectorAll<HTMLButtonElement>('button')[1];
+    hint.set({ gesture: 'tap', at: () => {
+      if (!mid.isConnected) return null;
+      const b = mid.getBoundingClientRect(), r = c.getBoundingClientRect();
+      return { x: b.left - r.left + b.width / 2, y: b.top - r.top + b.height / 2, r: Math.min(56, b.width / 2 + 6) };
+    } });
+    let picked: string | null = null;
+    await new Promise<void>((res) => {
+      for (const b of panel.querySelectorAll<HTMLButtonElement>('button')) {
+        b.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (picked) return;
+          picked = b.dataset.pick!;
+          b.classList.add('chosen');
+          panel.classList.add('done');
+          audio.pop(1.4, 0.2);
+          audio.sparkle(0.12);
+          res();
+        });
+      }
+    });
+    hint.set(null);
+    this.log.push(`show:pick:${picked}`);
+    await h.wait(0.6);
+    panel.remove();
+    this.pickPanel = null;
+    hint.dispose();
+    this.pickHint = null;
+    if (!h.live) return;
+    const id = picked ?? 'baxter';
+    if (id === 'baxter') void d.baxter.actor.playOnce('jump');
+    else void d.player.actor.playOnce('cheer');
+    await h.talk([['arianna', P.picked[id]]]);
+    if (!h.live) return;
+    h.done(def, index);
+    // kept for the school (the next steps); stepDone empties `got`, so it goes in after
+    quests.found(`pick:${id}`);
   }
 }

@@ -3,7 +3,8 @@
 // never mean, nobody is told off; Baxter and Gumdrop are never in trouble, they are just silly).
 //
 // A line is [who, text]. who: mom, dad, lilah, djadju, babcia, gumdrop, baxter, arianna, and out in town
-// kayla, harper, theo (Coach Theo), clerk (the shoe store), nora (Ms. Nora at school) and rafa (Coach Rafa, jiu-jitsu).
+// kayla, harper, theo (Coach Theo), clerk (the shoe store), nora (Ms. Nora at school), rafa (Coach Rafa, jiu-jitsu),
+// pippa (the squishy shop) and maya and jo (her classmates).
 // `strip` is what the quest strip under the top band says for a step (3 to 6 words).
 // `say` is said when the step begins (one tap each to go on), `after` when it is done.
 // `quips` are little lines she says by herself while she does a step (they go away on their own).
@@ -31,7 +32,7 @@ export const UI = {
 /** Who is talking: a small face in front of every bubble, for a reader who is just starting. */
 export const FACE: Record<Who, string> = {
   mom: '👩', dad: '👨', lilah: '👧', djadju: '👴', babcia: '👵', gumdrop: '🧝', baxter: '🐶', arianna: '😊',
-  kayla: '👩‍🦰', harper: '🧒', theo: '🧢', clerk: '🙋', nora: '👩‍🏫', rafa: '🥋',
+  kayla: '👩‍🦰', harper: '🧒', theo: '🧢', clerk: '🙋', nora: '👩‍🏫', rafa: '🥋', pippa: '🧸', maya: '👧', jo: '👦',
 };
 
 /**
@@ -631,6 +632,85 @@ export const TEXT = {
       after: [['rafa', 'You earned it, Ari!'], ['arianna', 'I will keep half the board!']] as Line[],
     },
   },
+
+  // ---------------------------------------------------------------- quests 16, 17 (the town and the park; home and school)
+  bigsquish: {
+    title: 'The Giant Squishy',
+    keepsake: 'A mini giant squishy',
+    call: 'Pippa needs help at her shop!',
+    intro: [['pippa', 'Ari! I ordered a LARGE squishy.'], ['pippa', 'It is as big as a CAR!'], ['arianna', 'And it is stuck in the door!']] as Line[],
+    push: {
+      strip: 'Push! 1, 2, 3!',
+      button: 'Push!',
+      /** Pippa counts each push; the squishy squeaks thinner. */
+      count: ['One!', 'Two!', 'THREE!'],
+      pop: 'POP!',
+      after: [['pippa', 'Oh no! It is bouncing away!'], ['arianna', 'I will catch it!']] as Line[],
+    },
+    follow: {
+      strip: 'Follow that squishy!',
+      button: 'Follow it!',
+      /** It waits for the car now and then. */
+      wait: 'Boing! Boing!',
+      pond: 'SPLASH!',
+      /** Parked at the park: out of the car. */
+      out: 'Get out!',
+    },
+    squeeze: {
+      strip: 'Squeeze it!',
+      button: 'Squeeze!',
+      drink: 'It drank the pond!',
+      /** Harper (and the ducks) under the rainbow, one line a squeeze. */
+      harper: ['A rainbow!', 'Again! Again!', 'I am a wet duck!'],
+      after: [['harper', 'Best rainbow EVER!'], ['arianna', 'Come on, squishy. Home time!']] as Line[],
+    },
+    home: {
+      strip: 'Take it back to Pippa',
+      hop: 'Hop on!',
+      after: [['pippa', 'My squishy! You found it!'], ['pippa', 'Next time I order a SMALL.']] as Line[],
+    },
+  },
+  showtell: {
+    title: 'Show and Tell',
+    keepsake: 'A gold star ribbon',
+    call: 'Ms. Nora has news!',
+    intro: [['nora', 'Tomorrow is show and tell!'], ['nora', 'Bring something special.'], ['arianna', 'I know just the thing!']] as Line[],
+    pick: {
+      strip: 'Pick what to show',
+      ask: 'What should I bring?',
+      /** The three choices (a big picture each). */
+      names: { baxter: 'Baxter', squish: 'Squishies', racket: 'Racket + belt' } as Record<string, string>,
+      picked: { baxter: 'Baxter! You are coming to school!', squish: 'All my squishies!', racket: 'My racket and my belt!' } as Record<string, string>,
+    },
+    breath: {
+      strip: 'Take a big breath',
+      button: 'Hold and breathe',
+      full: 'Let go!',
+      wobble: 'My knees are wobbly...',
+      nora: 'Big breath, Ari. You can do it!',
+      out: 'Phew!',
+    },
+    tell: {
+      strip: 'Tell the class',
+      /** Three picture cards to tap in order: each is one short line to read. */
+      cards: {
+        baxter: [['🐶', 'This is Baxter.'], ['🦴', 'He is my dog.'], ['💨', 'He runs SO fast!']],
+        squish: [['🧸', 'These are my squishies.'], ['☁️', 'They are so soft.'], ['🤲', 'You can squeeze one!']],
+        racket: [['🎾', 'This is my racket.'], ['🥋', 'This is my belt.'], ['💪', 'I play tennis AND jiu-jitsu!']],
+      } as Record<string, [string, string][]>,
+      next: 'Tap card',
+      clap: 'Yay, Ari!',
+      /** What happens after the clapping, by what she brought. */
+      end: {
+        baxter: [['nora', 'Wait... where is my sandwich?'], ['arianna', 'BAXTER!']],
+        squish: [['maya', 'Squish!'], ['jo', 'SQUIIISH!']],
+        racket: [['jo', 'So cool! High five?']],
+      } as Record<string, Line[]>,
+      burp: 'Burp!',
+      five: 'High five!',
+      after: [['nora', 'A gold star for Ari!'], ['arianna', 'I did it!']] as Line[],
+    },
+  },
 };
 
 /** Lines a replay starts with instead of the intro (the first time's intro would not make sense twice). */
@@ -653,6 +733,8 @@ export const REPLAY_INTRO: Partial<Record<string, Line[]>> = {
   kite: [['dad', 'Windy again! Kite time!'], ['dad', 'I will meet you there!']],
   ballbot: [['theo', 'Oh no! The robot again!'], ['arianna', 'Swing time!']],
   stripe: [['rafa', 'Ready for another board?'], ['arianna', 'Hi-YA!']],
+  bigsquish: [['pippa', 'Oh no! It is stuck AGAIN!'], ['arianna', 'Push time!']],
+  showtell: [['nora', 'Show and tell again tomorrow!'], ['arianna', 'Yay! I know what to bring!']],
 };
 
 /**

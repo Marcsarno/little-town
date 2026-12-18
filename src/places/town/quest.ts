@@ -8,7 +8,8 @@
 //   - Coach Theo's balls (`balls`): six big glowing tennis balls in town (four on roads, one in the pond that
 //     pops out when she drives by, one hugged by Harper, who trades it for a high five); the arrows lead to the
 //     nearest one left; a "!" over the tennis club's door while Coach Theo's quest is the one on offer;
-//   - Kite Day (`kite`): Dad meets her at the park; the steps run on foot there (kite.ts).
+//   - Kite Day (`kite`): Dad meets her at the park; the steps run on foot there (kite.ts);
+//   - The Giant Squishy (`bigsquish`): Pippa by the squishy shop's door; the push, the chase, the pond (bigsquish.ts).
 // Nothing can be failed: the ducks always catch up, every ball can be reached from a road.
 import * as THREE from 'three';
 import { audio } from '../../core/audio';
@@ -28,6 +29,7 @@ import { LOOKS, makePerson } from '../../game/placeholder';
 import { glowTexture } from './look';
 import { FRIEND_HEIGHT, POND } from './park-data';
 import { freeObject } from './park';
+import { BigSquish } from './bigsquish';
 import { KiteDay } from './kite';
 import type { TownScene } from './scene';
 
@@ -133,13 +135,15 @@ export class TownQuests extends AwayQuests {
   private log: string[] = [];
   private honked = 0;
   private kite: KiteDay | null = null;
+  private bs: BigSquish | null = null;
+  private bsNoRings = false;
 
   constructor(private town: TownScene) {
     super('town', town.questKit().stage);
     this.kit = town.questKit();
     town.questTick = (dt) => this.update(dt);
     town.questHorn = () => this.onHorn();
-    town.questAction = (id) => (id.startsWith('q:kite') ? this.kite?.action(id) : this.actionWant && this.actionWant.id === id && this.actionWant.press());
+    town.questAction = (id) => (id.startsWith('q:kite') ? this.kite?.action(id) : id.startsWith('q:bs') ? this.bs?.action(id) : this.actionWant && this.actionWant.id === id && this.actionWant.press());
     // the "!" over a place's door while its giver's quest is on offer (Coach Theo at the club): only a sign
     const b = document.createElement('div');
     b.className = 'q-bang q-door';
@@ -167,6 +171,8 @@ export class TownQuests extends AwayQuests {
   private talkingAt(): P | null {
     const a = quests.active?.id ?? quests.offered()?.def.id;
     if (a === 'ducks' && this.kayla) return { x: this.kayla.object.position.x, z: this.kayla.object.position.z };
+    const pip = this.bs?.pippa;
+    if (a === 'bigsquish' && pip && this.carDist(pip.object.position) < 12) return { x: pip.object.position.x, z: pip.object.position.z };
     return null;
   }
 
@@ -184,6 +190,31 @@ export class TownQuests extends AwayQuests {
       done: (i) => { const d = questById('kite'); if (d) this.done(d, i); },
     });
     return this.kite;
+  }
+
+  /** The Giant Squishy's part (made when it is on offer or on in the town). */
+  private bigSquish() {
+    this.bs ??= new BigSquish({
+      town: this.town, kit: this.kit, stage: this.stage,
+      live: () => this.live,
+      talk: (l) => this.talk(l),
+      say: (w, t, s) => this.say(w, t, s),
+      wait: (s) => this.wait(s),
+      until: (f) => this.until(f),
+      anim: (d, f) => this.anim(d, f),
+      count: (c) => { this.count = c; },
+      done: (i) => { const d = questById('bigsquish'); if (d) this.done(d, i); },
+      hold: (on) => this.hold('bs', on),
+      target: (p, place) => {
+        this.target = p ? () => p : null;
+        if (place !== undefined) this.guideTo = place;
+      },
+    });
+    return this.bs;
+  }
+
+  private bsOn() {
+    return save.quests.active?.id === 'bigsquish';
   }
 
   /** Kite Day is on (its steps run on foot in the park). */
@@ -323,6 +354,12 @@ export class TownQuests extends AwayQuests {
       void this.loadDucks(DUCK_HOME);
       this.target = () => KAYLA_CAR;
     }
+    if (def.id === 'bigsquish') {
+      const b = this.bigSquish();
+      void b.stage();
+      this.target = () => b.carSpot;
+      this.guideTo = 'squishy_shop';
+    }
     // the strip keeps saying who wants her until she taps the "!"
     if (def.call) this.strip(def.call, def.callIcon ?? '❗');
     return true;
@@ -358,6 +395,13 @@ export class TownQuests extends AwayQuests {
       if (step.id === 'run') return k.run(index);
       if (step.id === 'tree') return k.shake(index);
       if (step.id === 'clouds') return k.clouds(index);
+    }
+    if (def.id === 'bigsquish') {
+      const b = this.bigSquish();
+      if (step.id === 'push') return b.push(index);
+      if (step.id === 'follow') return b.follow(index);
+      if (step.id === 'squeeze') return b.squeezeIt(index);
+      if (step.id === 'home') return b.home(index);
     }
     return Promise.resolve();   // a town step this build does not know: never stuck
   }
@@ -756,6 +800,7 @@ export class TownQuests extends AwayQuests {
     this.hold('card', false);
     this.town.questLook = null;
     this.kite?.release();
+    this.bs?.release();
     this.kit.refreshHud();
   }
 
@@ -764,6 +809,7 @@ export class TownQuests extends AwayQuests {
     let w: THREE.Vector3 | null = null;
     if (who === 'arianna') w = this.town.girl.object.getWorldPosition(new THREE.Vector3()).setY(1.25);
     else if (who === 'kayla' && this.kayla) w = this.kayla.object.position.clone().setY(FRIEND_HEIGHT.kayla + 0.1);
+    else if ((who === 'pippa' || (who === 'harper' && this.bsOn())) && this.bs?.head(who)) w = this.bs.head(who);
     else if (who === 'harper' && this.harper) w = this.harper.object.position.clone().setY(FRIEND_HEIGHT.harper + 0.12);
     else if (who === 'dad') w = this.kite?.head('dad') ?? null;
     if (!w) return null;
@@ -772,13 +818,14 @@ export class TownQuests extends AwayQuests {
     if (!s || s.x < 10 || s.x > st.width - 10 || s.y < play.y || s.y > play.y + play.h) return null;
     // the "!" only near the giver
     if (who === 'kayla' && this.offeredBy === 'kayla' && this.carDist(this.kayla!.object.position) > GIVER_SEE && !this.talking) return null;
+    if (who === 'pippa' && this.offeredBy === 'pippa' && (this.carDist(this.bs!.carSpot) > GIVER_SEE || this.town.driver.v > 1.5) && !this.talking) return null;
     return s;
   }
 
   protected hidden() {
     const m = this.kit.mode();
     // Kite Day's steps are on foot in the park: the strip stays
-    if (m === 'foot' && this.kiteOn()) return false;
+    if (m === 'foot' && (this.kiteOn() || this.bsOn())) return false;
     return m === 'pick' || m === 'foot' || m === 'board';
   }
 
@@ -786,8 +833,11 @@ export class TownQuests extends AwayQuests {
     this.updateDucks(dt);
     this.updateBalls(dt);
     this.kite?.frame(dt);
+    this.bs?.frame(dt);
+    this.bsRings();
     // Kite Day: parked at the park, the strip says to get out
     if (this.at('kite', 0) && this.kit.mode() !== 'foot' && this.parkedAt() === 'park') this.stripOver = { text: TEXT.kite.drive.out, icon: '🚪' };
+    else if (this.at('bigsquish', 2) && this.kit.mode() !== 'foot' && this.parkedAt() === 'park') this.stripOver = { text: TEXT.bigsquish.follow.out, icon: '🚪' };
     else if (this.stripOver?.text === TEXT.kite.drive.out) this.stripOver = null;
     for (const a of [this.kayla, this.harper]) {
       if (!a) continue;
@@ -804,7 +854,7 @@ export class TownQuests extends AwayQuests {
     const w = this.actionWant;
     const show = !!w && this.kit.mode() === 'drive' && !this.talking && !this.ui.cardOpen && w.on();
     if (show && ui.actionId !== w!.id && (ui.actionId === null || ui.actionId === 'letsgo' || ui.actionId.startsWith('q:'))) { ui.setAction(w!.id, w!.icon, w!.label); ui.hideHorn(true); }
-    else if (!show && ui.actionId?.startsWith('q:') && !ui.actionId.startsWith('q:kite')) { ui.setAction(null); ui.hideHorn(false); }
+    else if (!show && ui.actionId?.startsWith('q:') && !ui.actionId.startsWith('q:kite') && !ui.actionId.startsWith('q:bs')) { ui.setAction(null); ui.hideHorn(false); }
     // the strip may say "Wait for the ducks" for a moment
     if (this.stripOver && this.stripKey) this.ui.setStrip(this.stripOver.text, this.stripOver.icon);
     this.placeDoorBang();
@@ -834,6 +884,21 @@ export class TownQuests extends AwayQuests {
   }
 
   private softLook = false;
+
+  /**
+   * The Giant Squishy at the shop (on offer, the push, the way back): the shop's ring does not catch the car (no
+   * "Go in"; the quest stops the car by Pippa itself), and a car driving itself there stops at the spot.
+   */
+  private bsRings() {
+    const b = this.bs, a = save.quests.active;
+    const on = !!b && (a ? a.id === 'bigsquish' && a.step !== 2 : quests.offered()?.def.id === 'bigsquish') && b.nearShop();
+    if (on) {
+      this.town.questNoRings = true;
+      const au = this.town.auto;
+      if (au.active && au.goal?.id === 'squishy_shop' && this.carDist(b!.carSpot) < 0.9) au.stop('quest');
+    } else if (this.bsNoRings) this.town.questNoRings = false;
+    this.bsNoRings = on;
+  }
 
   protected updateUi(dt: number) {
     super.updateUi(dt);
@@ -921,6 +986,7 @@ export class TownQuests extends AwayQuests {
       log: this.log.slice(-20),
       honked: this.honked,
       kite: this.kite?.describe() ?? null,
+      bs: this.bs?.describe() ?? null,
     };
   }
 
@@ -942,6 +1008,8 @@ export class TownQuests extends AwayQuests {
     for (const a of [this.kayla, this.harper]) a?.object.removeFromParent();
     this.kite?.dispose();
     this.kite = null;
+    this.bs?.dispose();
+    this.bs = null;
     for (const d of this.ducks) d.o.removeFromParent();
     for (const b of this.balls) b.o.removeFromParent();
     this.ducks = [];

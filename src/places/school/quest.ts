@@ -11,6 +11,16 @@
 //   3 "Give him the carrot": the one thumb button; he climbs into her hands (a code wobble while he nibbles).
 //   4 "Take him home to his cage": "Back to class" (the thumb button), a tap on the cage, he hops in, the door shuts,
 //     the class cheers.
+// Quest 17, "Show and Tell" (`showtell`): Ms. Nora's "!" in the classroom; after her news the lesson runs as usual
+// (the first step, what to bring, is at home: home2.ts). Back at school she stands at the front with it (Baxter, her
+// squishies, or her racket and belt):
+//   "Take a big breath": CAM `dolly` from the back of the class to her (her knees wobble: `nervous`); the thumb button
+//     "Hold and breathe" fills a balloon while it is held ("Let go!" when full): `deep_breath`, "Phew!".
+//   "Tell the class": three picture cards in the thumb zone, numbered, to tap in order (a wrong one wobbles and the
+//     ring shows the right one); each is a line she says, holding the thing out (`present_show`); the class claps
+//     (CAM `pullback`); then Baxter has eaten Ms. Nora's sandwich, or the whole class squeezes a squishy, or Jo comes
+//     up for a high five (the thumb button).
+// The quest takes no taps on the 3D view; during a camera beat a tap anywhere skips it.
 // Her own camera (PlayCamera, the playground's) frames what each moment needs into the play rect; taps on the
 // pencils and the cage go through a see-through layer over the play rect, hit-tested on their screen boxes.
 import * as THREE from 'three';
@@ -27,7 +37,14 @@ import type { ModelAsset } from '../../core/models';
 import { PlayCamera, type Shot } from './camera';
 import { standUp, type Person } from './people';
 import { PlaceHint } from '../tennis/place-hint';
+import { holdRacket } from '../tennis/strokes';
 import { FADE_PEAK } from './types';
+import { QuestCam, type CamPose, type CamRig } from '../../game/quests/camkit';
+import { Actor } from '../../game/actor';
+import { makeBaxter } from '../../game/cast';
+import { packEvent } from '../../game/clip-pack';
+import { loadSquishyModels, makeSquishyMesh } from '../squishy_shop/mesh';
+import { BUILTIN } from '../squishy_shop/collection';
 import type { SchoolScene } from './scene';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -53,6 +70,15 @@ const SPOTS: Record<string, { at: [number, number]; her: [number, number]; nora:
   goal: { at: [38.15, 0.85], her: [37.55, 1.45], nora: [36.75, 1.7] },
 };
 const HER_SPEED = 1.5, NORA_SPEED = 1.2;
+/** Show and Tell: she stands at the front of the class facing it, Ms. Nora to her right by the board. */
+const FRONT = { x: 0.3, z: -2.5 };
+const NORA_FRONT = { x: -1.95, z: -2.95 };
+/** Ms. Nora's desk (school.json: the collider at (-3.6, -2.2)) and where her sandwich sits on it. */
+const NORA_DESK = { x: -3.55, z: -2.2 };
+const BAX_DESK = { x: -2.7, z: -1.75 };
+/** The order the story cards are shown in (the numbers on them say the order to tap). */
+const STORY_ORDER = [1, 2, 0];
+type Pick = 'baxter' | 'squish' | 'racket';
 
 type Area = 'class' | 'yard';
 
@@ -71,6 +97,7 @@ export class SchoolQuests extends AwayQuests {
   private hamster: THREE.Object3D | null = null;
   private held = false;
   private wobble = 0;
+  private storyQueued: number | null = null;
   private arrow: THREE.Group;
   /** What the camera frames now (world points), and whether the girl is the main thing. */
   private focus: () => THREE.Vector3[] = () => [];
@@ -87,9 +114,26 @@ export class SchoolQuests extends AwayQuests {
   private log: string[] = [];
   /** An establishing shot for now (everything in focus fits; she may be small). */
   private wideShot = false;
+  /** Show and Tell's close shot of her at the front (the breath and the story cards). */
+  private close = false;
   /** Ring + ghost hand on what to touch now: the "!", the pencil or the cage, the thumb button. */
   private hint: PlaceHint;
   private hintKey = '';
+  // ---- Show and Tell
+  private qcam: QuestCam;
+  private beatCam = new THREE.PerspectiveCamera(40, 390 / 844, 0.05, 80);
+  private beatView: CamPose | null = null;
+  private showSet = false;
+  private showThings: THREE.Object3D[] = [];
+  private dog: Actor | null = null;
+  private sandwich: THREE.Object3D | null = null;
+  private squishes: THREE.Object3D[] = [];
+  private pulse = 0;
+  private holdBtn: HTMLButtonElement;
+  private breath: { fill: number; down: boolean; res: (() => void) | null; full: boolean } | null = null;
+  private story: HTMLDivElement;
+  private storyWant: { next: number; res: (() => void) | null; wrong: number } | null = null;
+  private storyOn = false;
 
   constructor(private school: SchoolScene) {
     super('school', school.questKit().stage);
@@ -138,9 +182,30 @@ export class SchoolQuests extends AwayQuests {
     this.arrow = makeArrow();
     this.kit.scene.add(this.arrow);
     this.hint = new PlaceHint(c);
+    // Show and Tell: the hold button (a balloon fills while it is held) and the three story cards
+    const hb = document.createElement('button');
+    hb.className = 'q-leave q-hold';
+    hb.hidden = true;
+    hb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.breathDown(true); });
+    c.insertBefore(hb, hud);
+    this.holdBtn = hb;
+    window.addEventListener('pointerup', this.breathUp);
+    window.addEventListener('pointercancel', this.breathUp);
+    this.story = document.createElement('div');
+    this.story.className = 'q-answers q-story';
+    this.story.hidden = true;
+    this.story.addEventListener('pointerdown', (e) => {
+      const t = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-k]');
+      if (!t) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.storyTap(+t.dataset.k!);
+    });
+    c.insertBefore(this.story, hud);
+    this.qcam = new QuestCam(this.rig());
     this.held = school.held;
     if (this.held) {
-      void loadQuestProps().then((a) => { if (!this.live) return; this.asset = a; this.setCage(true); });
+      void loadQuestProps().then((a) => { if (!this.live) return; this.asset = a; if (!this.showOn()) this.setCage(true); });
       this.toArea('class', true);
     }
   }
@@ -156,6 +221,14 @@ export class SchoolQuests extends AwayQuests {
     super.strip(this.school.held ? text : null, icon);
   }
 
+  /** Show and Tell's first step is at home: the lesson runs now (the town shows the way home after school). */
+  wayTo(where: string | null) {
+    if (this.held && where && where !== 'school' && save.quests.active?.id === 'showtell') {
+      this.release();
+      super.strip(null);
+    }
+  }
+
   runStep(def: QuestDef, index: number): Promise<void> | null {
     const step = def.steps[index];
     if ((step.where ?? 'home') !== 'school') return null;
@@ -165,9 +238,11 @@ export class SchoolQuests extends AwayQuests {
   private async step(def: QuestDef, index: number) {
     if (!this.asset) this.asset = await loadQuestProps();
     if (!this.live) return;
-    this.setCage(true);
+    if (def.id !== 'showtell') this.setCage(true);
     const step = def.steps[index];
     switch (step.custom) {
+      case 'show_breath': await this.doBreath(def, index); break;
+      case 'show_tell': await this.doTell(def, index); break;
       case 'pencils': await this.doPencils(def, index); break;
       case 'clues': await this.doClues(def, index); break;
       case 'carrot': await this.doCarrot(def, index); break;
@@ -594,6 +669,465 @@ export class SchoolQuests extends AwayQuests {
     await this.talk(def.steps[index].after ?? []);
   }
 
+
+  // ------------------------------------------------------------------ quest 17: Show and Tell
+  /** Show and Tell is on (or on offer). */
+  private showOn() {
+    const a = save.quests.active;
+    return (a ? a.id : quests.offered()?.def.id) === 'showtell';
+  }
+
+  /** What she brought (picked at home, kept in the quest's `got` as `pick:<id>`). */
+  private pick(): Pick {
+    const p = (save.quests.active?.got ?? []).find((g) => g.startsWith('pick:'))?.slice(5);
+    return p === 'squish' || p === 'racket' ? p : 'baxter';
+  }
+
+  /** The camera kit on a camera of its own (the school's quest camera shows it while a beat runs). */
+  private rig(): CamRig {
+    return {
+      base: (): CamPose => {
+        const c = this.cam.camera;
+        return { pos: c.position.clone(), look: this.cam.look.clone(), fov: c.fov, shift: c.view ? c.view.offsetY / Math.max(1, c.view.fullHeight) : 0 };
+      },
+      show: (p) => {
+        this.beatView = p;
+        if (!p) return;
+        const c = this.beatCam, st = this.stage;
+        c.position.copy(p.pos);
+        c.fov = p.fov;
+        c.aspect = st.width / Math.max(1, st.height);
+        c.near = 0.05;
+        c.lookAt(p.look);
+        c.setViewOffset(st.width, st.height, 0, (p.shift ?? 0) * st.height, st.width, st.height);
+        c.updateProjectionMatrix();
+        c.updateMatrixWorld();
+      },
+      safe: (pos) => {
+        // inside the classroom (or above it), never in a person
+        if (pos.y < 2.6) { pos.x = THREE.MathUtils.clamp(pos.x, -4.7, 4.7); pos.z = THREE.MathUtils.clamp(pos.z, -3.7, 3.75); }
+        pos.y = Math.max(pos.y, 0.9);
+        for (const p of [this.girl, this.nora, this.kit.maya, this.kit.jo]) {
+          const o = p.actor.object.position, ex = pos.x - o.x, ez = pos.z - o.z, e = Math.hypot(ex, ez);
+          if (e < 0.7 && pos.y < p.height + 0.3) { const k = 0.7 / Math.max(e, 1e-3); pos.x = o.x + ex * k; pos.z = o.z + ez * k; }
+        }
+      },
+      hud: (hidden) => this.stage.container.classList.toggle('q-cine', hidden),
+    };
+  }
+
+  /** She at the front of the class with what she brought, Ms. Nora by the board, her sandwich on the desk. */
+  private async setupShow() {
+    if (this.showSet) return;
+    this.showSet = true;
+    if (!this.asset) this.asset = await loadQuestProps();
+    await this.toArea('class', true);
+    if (!this.live) return;
+    this.setCage(false);
+    this.stand(this.girl, FRONT.x, FRONT.z, 0);
+    this.stand(this.nora, NORA_FRONT.x, NORA_FRONT.z, Math.atan2(FRONT.x - NORA_FRONT.x, FRONT.z + 1.2 - NORA_FRONT.z));
+    this.kit.room.board.draw({ big: 'Show and tell!', small: 'Today!' });
+    // Ms. Nora's lunch on her desk (the room's own desk top, found by looking down onto it)
+    const top = this.deskTop();
+    const sw = makeProp(this.asset, 'sandwich');
+    sw.position.set(NORA_DESK.x, top, NORA_DESK.z);
+    sw.rotation.y = 0.5;
+    sw.scale.setScalar(1.3);
+    sw.name = 'quest_sandwich';
+    this.kit.scene.add(sw);
+    this.sandwich = sw;
+    this.showThings.push(sw);
+    await this.bring(this.pick());
+    this.snap = true;
+  }
+
+  private deskTop() {
+    const ray = new THREE.Raycaster(V(NORA_DESK.x, 3, NORA_DESK.z), V(0, -1, 0), 0, 3);
+    const hit = ray.intersectObject(this.kit.room.root, true).find((h) => h.point.y > 0.3 && h.point.y < 1.3);
+    return hit ? hit.point.y : 0.76;
+  }
+
+  /** In a hand socket, at a size in metres (the socket's own scale undone). */
+  private inHand(a: Actor, side: 'L' | 'R', o: THREE.Object3D, size = 1) {
+    const hand = a.model.getObjectByName('socket_hand_' + side);
+    if (hand) { o.scale.multiplyScalar(size / Math.max(0.2, hand.getWorldScale(new THREE.Vector3()).x)); hand.add(o); }
+    else { o.scale.multiplyScalar(size); o.position.set(side === 'R' ? -0.25 : 0.25, 0.6, 0.2); a.object.add(o); }
+    this.showThings.push(o);
+    return o;
+  }
+
+  /** What she brought: Baxter sitting by her, her squishies (one in her hand), or her racket and belt. */
+  private async bring(p: Pick) {
+    const g = this.girl.actor;
+    if (p === 'baxter') {
+      const d = await makeBaxter().catch(() => null);
+      if (!d || !this.live) return;
+      d.object.position.set(FRONT.x + 0.62, 0, FRONT.z + 0.18);
+      d.yaw = -0.2;
+      d.rest = 'sit';
+      d.play('sit', 1, 0);
+      this.kit.scene.add(d.object);
+      this.dog = d;
+      this.showThings.push(d.object);
+    } else if (p === 'squish') {
+      await loadSquishyModels().catch(() => null);
+      if (!this.live) return;
+      const ids = BUILTIN.slice(0, 3);
+      const hand = makeSquishyMesh(ids[0], 1);
+      this.inHand(g, 'R', hand, 0.2);
+      this.squishes = [hand];
+      ids.slice(1).forEach((d, i) => {
+        const m = makeSquishyMesh(d, 0.2);
+        m.position.set(FRONT.x + (i ? 0.48 : -0.5), 0, FRONT.z + 0.3);
+        m.rotation.y = i ? -0.3 : 0.3;
+        this.kit.scene.add(m);
+        this.showThings.push(m);
+        this.squishes.push(m);
+      });
+    } else {
+      this.showThings.push(holdRacket(g.model, this.girl.height, 'R'));
+      const belt = makeProp(this.asset, 'belt_loose');
+      belt.rotation.set(0, 0, Math.PI / 2);
+      this.inHand(g, 'L', belt, 1);
+    }
+    this.log.push('bring:' + p);
+  }
+
+  private clearShow() {
+    this.close = false;
+    for (const o of this.showThings) o.removeFromParent();
+    this.showThings = [];
+    this.squishes = [];
+    this.dog = null;
+    this.sandwich = null;
+    this.showSet = false;
+    this.breath = null;
+    this.storyWant = null;
+    this.storyQueued = null;
+    this.storyOn = false;
+    this.beatView = null;
+    this.stage.container.classList.remove('q-cine');
+  }
+
+  /** Points of what she brought (for framing). */
+  private bringPts(): THREE.Vector3[] {
+    if (this.dog) { const p = this.dog.object.position; return [V(p.x, 0, p.z), V(p.x, 0.5, p.z)]; }
+    return this.squishes.slice(1).map((m) => m.getWorldPosition(new THREE.Vector3()).setY(0.25));
+  }
+
+  private kidHeads(): THREE.Vector3[] {
+    return [this.kit.maya, this.kit.jo].map((p) => p.actor.object.position.clone().setY(0.95));
+  }
+
+  // ---- "Take a big breath"
+  private async doBreath(def: QuestDef, index: number) {
+    await this.setupShow();
+    if (!this.live) return;
+    const g = this.girl.actor, pick = this.pick();
+    g.rest = g.has('nervous') ? 'nervous' : 'idle';
+    g.play(g.rest, 1, 0.2);
+    this.focus = () => [...this.closePts(), ...this.bringPts()];
+    this.close = true;
+    await this.wait(0.5);
+    if (!this.live) return;
+    // CAM dolly: from the back of the class, over the desks, to her at the front (her knees wobble)
+    this.say('arianna', TEXT.showtell.breath.wobble, 3.2);
+    const sub = () => this.girl.actor.object.position.clone().setY(0.72);
+    await this.qcam.dolly(sub, { dir: V(0.1, 0, 1), from: 6.0, to: 3.3, height: 0.85, lookY: 0.66, fov: 40, secs: 2.8, hold: 1.0 });
+    if (!this.live) return;
+    void this.nora.actor.playOnce(this.nora.actor.has('talk') ? 'talk' : 'wave');
+    this.say('nora', TEXT.showtell.breath.nora, 2.8);
+    await this.wait(1.2);
+    if (!this.live) return;
+    // hold the button: the balloon fills (she breathes in), let go when it is full (she breathes out)
+    await new Promise<void>((res) => {
+      this.breath = { fill: 0, down: false, res, full: false };
+      this.drawHold();
+    });
+    this.breath = null;
+    if (!this.live) return;
+    g.rest = 'idle';
+    this.say('arianna', TEXT.showtell.breath.out, 1.8);
+    audio.noise({ dur: 0.9, vol: 0.05, type: 'bandpass', freq: 900, to: 300 });
+    this.log.push('breath');
+    quests.stepDone(def.id, index);
+    quests.found('pick:' + pick);
+    await this.wait(1.4);
+  }
+
+  private breathDown(on: boolean) {
+    const b = this.breath;
+    if (!b || this.talking) return;
+    if (on) {
+      if (b.down) return;
+      b.down = true;
+      this.hint.done();
+      const g = this.girl.actor;
+      // in slowly: the clip's "full" moment comes as the balloon fills
+      if (g.has('deep_breath')) g.play('deep_breath', (packEvent('deep_breath', 'full') ?? 1.0) / 1.6, 0.2);
+      audio.noise({ dur: 1.5, vol: 0.04, type: 'bandpass', freq: 400, to: 1200 });
+      return;
+    }
+    if (!b.down) return;
+    b.down = false;
+    if (b.full) {
+      const g = this.girl.actor;
+      if (g.has('deep_breath')) g.play('deep_breath', 1, 0.1);
+      this.kit.fx.burst(g.object.position.clone().setY(1.1), 0xfff2a8, 20);
+      audio.ding(1.2);
+      const r = b.res;
+      b.res = null;
+      r?.();
+    } else {
+      const g = this.girl.actor;
+      g.play(g.rest, 1, 0.3);
+    }
+  }
+
+  private breathUp = () => this.breathDown(false);
+
+  private drawHold() {
+    const b = this.breath;
+    if (!b) return;
+    const label = b.full ? TEXT.showtell.breath.full : TEXT.showtell.breath.button;
+    if (this.holdBtn.dataset.label !== label) {
+      this.holdBtn.dataset.label = label;
+      this.holdBtn.innerHTML = `<i class="bal">🎈</i><span>${label}</span>`;
+    }
+    this.holdBtn.classList.toggle('full', b.full);
+    this.holdBtn.style.setProperty('--fill', (0.55 + 0.9 * b.fill).toFixed(3));
+    const pc = (b.fill * 100).toFixed(1);
+    this.holdBtn.style.backgroundImage = b.full ? '' : `linear-gradient(90deg, rgba(255,255,255,0.38) ${pc}%, rgba(255,255,255,0) ${pc}%), linear-gradient(#ffb3cf, #ff7aa8)`;
+  }
+
+  // ---- "Tell the class"
+  private async doTell(def: QuestDef, index: number) {
+    await this.setupShow();
+    if (!this.live) return;
+    const g = this.girl.actor, pick = this.pick();
+    const cards = TEXT.showtell.tell.cards[pick];
+    g.rest = 'idle';
+    g.play('idle', 1, 0.3);
+    this.focus = () => [...this.closePts(), ...this.bringPts()];
+    this.close = true;
+    this.story.innerHTML = STORY_ORDER.map((k) => `<button data-k="${k}"><i class="n">${k + 1}</i><i class="emo">${cards[k][0]}</i><span>${cards[k][1]}</span></button>`).join('');
+    this.storyOn = true;
+    audio.pop(1.2, 0.12);
+    this.count = `0/${cards.length}`;
+    for (let k = 0; k < cards.length; k++) {
+      this.story.querySelectorAll('button').forEach((b) => b.classList.toggle('next', +b.dataset.k! === k));
+      // a tap on this card while she was still saying the last one counts now
+      if (this.storyQueued === k) { this.storyQueued = null; audio.ding(1.1 + k * 0.12); }
+      else {
+        this.storyQueued = null;
+        await new Promise<void>((res) => (this.storyWant = { next: k, res, wrong: 0 }));
+      }
+      if (!this.live) return;
+      const rb = this.story.querySelector(`button[data-k="${k}"]`);
+      rb?.classList.add('read');
+      rb?.classList.remove('next');
+      this.count = `${k + 1}/${cards.length}`;
+      this.log.push('card' + k);
+      // she says it, holding it out proudly
+      g.rest = g.has('present_show') ? 'present_show' : 'idle';
+      g.play(g.rest, 1, 0.25);
+      this.say('arianna', cards[k][1], 2.2);
+      if (pick === 'baxter' && this.dog) { void this.dog.playOnce(k === 2 ? 'jump' : 'bark'); if (k === 0) audio.bark(); }
+      if (pick === 'squish') { this.pulse = 0.6; audio.squeak(1.4); }
+      await this.wait(2.0);
+      if (!this.live) return;
+      // Baxter slips off while nobody looks (he has seen the sandwich)
+      if (pick === 'baxter' && k === 1) void this.sneak();
+    }
+    this.storyWant = null;
+    this.storyOn = false;
+    this.story.hidden = true;
+    this.count = null;
+    g.rest = 'idle';
+    g.play('cheer', 1, 0.3);
+    quests.stepDone(def.id, index);
+    // the class claps: CAM pullback from her to the whole room
+    this.close = false;
+    this.kit.cheerKids();
+    void this.nora.actor.playOnce(this.nora.actor.has('clap') ? 'clap' : 'wave');
+    audio.jingle();
+    this.kit.fx.confettiAt(this.girl.actor.object.position.clone().setY(1.5), 60);
+    this.say('maya', TEXT.showtell.tell.clap, 2.4);
+    const subs = () => [this.girl.actor.object.position.clone().setY(0.8), ...this.kidHeads(), this.nora.actor.object.position.clone().setY(1.2)];
+    await this.qcam.pullback(subs, { near: 2.6, far: 6.4, pitch: 30, fov: 46, secs: 2.6, hold: 0.8 });
+    if (!this.live) return;
+    g.play('idle', 1, 0.3);
+    const end = TEXT.showtell.tell.end[pick];
+    if (pick === 'baxter') await this.endBaxter(end);
+    else if (pick === 'squish') await this.endSquish(end);
+    else await this.endFive(end);
+  }
+
+  private storyTap(k: number) {
+    const w = this.storyWant;
+    const btn = this.story.querySelector<HTMLButtonElement>(`button[data-k="${k}"]`);
+    if (!btn || btn.classList.contains('read')) return;
+    // between two cards (she is still saying the last one): keep the tap for when she is done
+    if (!w && this.storyOn && !this.talking) { this.storyQueued = k; return; }
+    if (!w || this.talking || this.qcam.active) return;
+    if (k === w.next) {
+      audio.ding(1.1 + k * 0.12);
+      const b = this.boxOf(btn);
+      if (b) this.hint.good(b.x + b.w / 2, b.y);
+      const r = w.res;
+      w.res = null;
+      this.storyWant = null;
+      r?.();
+      return;
+    }
+    // not that one yet: it wobbles, the ring goes to the right one
+    w.wrong++;
+    btn.classList.remove('shake');
+    void btn.offsetWidth;
+    btn.classList.add('shake');
+    audio.pop(0.8, 0.12);
+    this.log.push('card_wrong' + k);
+  }
+
+  /** Baxter trots off to Ms. Nora's desk (and the sandwich). */
+  private async sneak() {
+    const d = this.dog;
+    if (!d) return;
+    await d.moveTo(BAX_DESK.x, BAX_DESK.z, 1.6, this.worlds.class);
+    if (!this.live || !this.dog) return;
+    d.yaw = Math.atan2(NORA_DESK.x - BAX_DESK.x, NORA_DESK.z - BAX_DESK.z);
+    void d.playOnce('sniff');
+    this.log.push('sneak');
+  }
+
+  private async endBaxter(end: [Who, string][]) {
+    const d = this.dog;
+    await this.talk([end[0]]);
+    if (!this.live) return;
+    // everyone looks at the desk: the sandwich has a big bite out of it, and Baxter...
+    if (d && Math.hypot(d.object.position.x - BAX_DESK.x, d.object.position.z - BAX_DESK.z) > 0.4) { d.stop(); d.object.position.set(BAX_DESK.x, 0, BAX_DESK.z); }
+    this.focus = () => [...this.herPts(), ...this.noraPts(), V(NORA_DESK.x, 0.9, NORA_DESK.z), ...(d ? [V(d.object.position.x, 0, d.object.position.z)] : [])];
+    for (const p of [this.girl, this.nora]) this.face(p, NORA_DESK.x, NORA_DESK.z);
+    // CAM dolly: in on the desk (the bitten sandwich, Baxter, Ms. Nora), high enough to clear the kids' heads
+    const desk = V((NORA_DESK.x + BAX_DESK.x) / 2 + 0.25, 0.45, (NORA_DESK.z + BAX_DESK.z) / 2);
+    void this.qcam.dolly(() => desk, { dir: V(0.2, 0, 1), from: 4.9, to: 4.2, height: 2.3, lookY: 0.5, fov: 50, secs: 2.4, hold: 1.2 });
+    await this.wait(0.8);
+    if (!this.live) return;
+    if (this.sandwich) {
+      const b = makeProp(this.asset, 'sandwich_bitten');
+      b.position.copy(this.sandwich.position);
+      b.rotation.copy(this.sandwich.rotation);
+      b.scale.copy(this.sandwich.scale);
+      b.name = 'quest_sandwich_bitten';
+      this.sandwich.removeFromParent();
+      this.kit.scene.add(b);
+      this.showThings.push(b);
+      this.sandwich = b;
+      this.kit.fx.burst(b.position.clone().setY(b.position.y + 0.1), 0xf3d9a4, 14);
+    }
+    await this.wait(0.5);
+    if (!this.live) return;
+    // BURP
+    if (d) {
+      void d.playOnce('bark');
+      const at = this.screen(d.object.position.clone().setY(0.7));
+      this.hint.good(at.x, at.y - 20);
+      this.say('baxter', TEXT.showtell.tell.burp, 1.8);
+    }
+    audio.tone({ freq: 140, to: 80, dur: 0.45, vol: 0.18, type: 'sawtooth' });
+    this.log.push('burp');
+    await this.wait(1.0);
+    if (!this.live) return;
+    await this.talk([end[1]]);
+  }
+
+  private async endSquish(end: [Who, string][]) {
+    // her squishies hop over to Maya and Jo: the whole class squeezes one
+    const kids = [this.kit.maya, this.kit.jo];
+    await Promise.all(this.squishes.slice(1).map(async (m, i) => {
+      const kid = kids[i];
+      const hand = kid.actor.model.getObjectByName('socket_hand_R');
+      const to = hand ? hand.getWorldPosition(new THREE.Vector3()) : kid.actor.object.position.clone().setY(0.75);
+      const from = m.position.clone();
+      audio.pop(1.3 + i * 0.2, 0.15);
+      await this.anim(0.6, (k) => { m.position.lerpVectors(from, to, k); m.position.y += Math.sin(Math.PI * k) * 0.8; });
+      if (hand) { m.position.set(0, 0, 0); m.scale.setScalar(0.18 / Math.max(0.2, hand.getWorldScale(new THREE.Vector3()).x)); hand.add(m); }
+    }));
+    if (!this.live) return;
+    this.focus = () => [...this.herPts(), ...this.kidHeads(), ...this.kidHeads().map((p) => p.clone().setY(0.4))];
+    for (const [who, text] of end) {
+      this.pulse = 0.8;
+      audio.squeak(who === 'jo' ? 1.0 : 1.5);
+      audio.squish();
+      await this.talk([[who, text]]);
+      if (!this.live) return;
+    }
+  }
+
+  private async endFive(end: [Who, string][]) {
+    // Jo comes up to the front: high five!
+    const jo = this.kit.jo;
+    const to = { x: FRONT.x - 0.62, z: FRONT.z + 0.42 };
+    this.focus = () => [...this.herPts(), V(jo.actor.object.position.x, 0, jo.actor.object.position.z), V(jo.actor.object.position.x, jo.height, jo.actor.object.position.z)];
+    await this.walk(jo, to.x, to.z, 1.3);
+    if (!this.live) return;
+    this.face(jo, FRONT.x, FRONT.z);
+    this.face(this.girl, to.x, to.z);
+    await this.talk(end);
+    if (!this.live) return;
+    await this.button('✋', TEXT.showtell.tell.five);
+    if (!this.live) return;
+    for (const p of [this.girl, jo]) void p.actor.playOnce(p.actor.has('high_five') ? 'high_five' : 'cheer');
+    await this.wait(packEvent('high_five', 'slap') ?? 0.58);
+    if (!this.live) return;
+    audio.pop(1.6, 0.25);
+    audio.sparkle(0.14);
+    const mid = this.girl.actor.object.position.clone().lerp(jo.actor.object.position, 0.5).setY(1.15);
+    this.kit.fx.burst(mid, 0xfff2a8, 26);
+    this.hint.good(this.screen(mid).x, this.screen(mid).y, TEXT.showtell.tell.five);
+    this.log.push('high_five');
+    await this.wait(0.9);
+  }
+
+  /** Every frame while it is on: the balloon, Baxter, the squishies' squeeze. */
+  private showFrame(dt: number) {
+    const b = this.breath;
+    if (b) {
+      if (b.down && !b.full) b.fill = Math.min(1, b.fill + dt / 1.6);
+      else if (!b.down && !b.full) b.fill = Math.max(0, b.fill - dt / 0.9);
+      if (b.fill >= 1 && !b.full) { b.full = true; audio.sparkle(0.12); }
+      this.drawHold();
+    }
+    this.dog?.update(dt);
+    this.pulse = Math.max(0, this.pulse - dt);
+    for (const m of this.squishes) {
+      const k = this.pulse > 0 ? Math.sin(this.pulse * 18) * 0.18 * this.pulse : 0;
+      m.scale.y = m.scale.x * (1 - Math.abs(k));
+    }
+  }
+
+  private showDescribe() {
+    if (!this.showSet && !this.storyWant && !this.breath) return null;
+    return {
+      pick: this.pick(),
+      dog: this.dog ? { x: +this.dog.object.position.x.toFixed(2), z: +this.dog.object.position.z.toFixed(2) } : null,
+      sandwich: this.sandwich?.name ?? null,
+      hold: this.breath ? { fill: +this.breath.fill.toFixed(2), full: this.breath.full, box: this.boxOf(this.holdBtn), text: this.holdBtn.textContent?.trim() ?? '' } : null,
+      story: this.storyOn && !this.story.hidden ? [...this.story.querySelectorAll<HTMLButtonElement>('button[data-k]')].map((b) => ({ k: +b.dataset.k!, text: b.textContent?.trim() ?? '', read: b.classList.contains('read'), next: b.classList.contains('next'), box: this.boxOf(b) })) : null,
+      next: this.storyWant?.next ?? null,
+      beat: this.qcam.moveName,
+      cam: this.qcam.describe(),
+      herPx: this.herPx(),
+    };
+  }
+
+  /** Her height on the screen now (px), through whichever camera shows. */
+  private herPx() {
+    const cam = this.beatView ? this.beatCam : this.cam.camera, p = this.girl.actor.object.position;
+    const a = p.clone().project(cam), b = p.clone().setY(this.girl.height).project(cam);
+    return Math.round(Math.abs(a.y - b.y) / 2 * this.stage.height);
+  }
+
   // ------------------------------------------------------------------ the thumb button, taps
   private button(icon: string, label: string) {
     this.btn.innerHTML = `<i class="emo">${icon}</i><span>${label}</span>`;
@@ -602,6 +1136,7 @@ export class SchoolQuests extends AwayQuests {
 
   /** A tap on the play rect while 3D things can be tapped: the nearest touch box it is in. */
   private tapAt(x: number, y: number) {
+    if (this.qcam.active) { this.qcam.skip(); return; }
     if (this.talking) { this.tapLine(); return; }
     for (const t of this.taps) {
       const b = this.tapBox(t.o);
@@ -620,7 +1155,7 @@ export class SchoolQuests extends AwayQuests {
 
   private syncTapLayer() {
     const p = this.stage.playRect();
-    this.tapLayer.hidden = !this.taps.length || !!this.talking || this.ui.cardOpen;
+    this.tapLayer.hidden = (!this.taps.length && !this.qcam.active) || !!this.talking || this.ui.cardOpen;
     if (!this.tapLayer.hidden) Object.assign(this.tapLayer.style, { left: `${p.x}px`, top: `${p.y}px`, width: `${p.w}px`, height: `${p.h}px` });
   }
 
@@ -643,7 +1178,7 @@ export class SchoolQuests extends AwayQuests {
   }
 
   private screen(p: THREE.Vector3) {
-    const v = p.clone().project(this.cam.camera);
+    const v = p.clone().project(this.beatView ? this.beatCam : this.cam.camera);
     return { x: ((v.x + 1) / 2) * this.stage.width, y: ((1 - v.y) / 2) * this.stage.height };
   }
 
@@ -658,6 +1193,12 @@ export class SchoolQuests extends AwayQuests {
     return [V(p.x - 0.3, 0, p.z), V(p.x + 0.3, 0, p.z), V(p.x, this.girl.height + 0.1, p.z)];
   }
 
+  /** Her with a little room round her (the close shot at the front: about 150 px tall, not a face filling the screen). */
+  private closePts() {
+    const p = this.girl.actor.object.position;
+    return [V(p.x - 1.3, 0, p.z), V(p.x + 1.3, 0, p.z), V(p.x, this.girl.height + 0.45, p.z)];
+  }
+
   private noraPts() {
     const p = this.nora.actor.object.position;
     return [V(p.x, 0, p.z), V(p.x, this.nora.height + 0.1, p.z)];
@@ -669,16 +1210,22 @@ export class SchoolQuests extends AwayQuests {
     let top = Math.max(play.y, this.ui.stripBottom() + 6);
     if (!this.card.hidden) { const r = this.boxOf(this.card); if (r) top = Math.max(top, r.y + r.h + 6); }
     // 34 px off the bottom: a thing on the floor at the frame's edge still has its whole 64 px touch box in the play rect
-    const bottom = play.y + play.h - 34;
+    let bottom = play.y + play.h - 34;
+    if (this.storyOn && !this.story.hidden) { const r = this.boxOf(this.story); if (r && r.h > 0) bottom = Math.min(bottom, r.y - 8); }
+    if (this.breath) { const r = this.boxOf(this.holdBtn); if (r && r.h > 0) bottom = Math.min(bottom, r.y - 8); }
     return { x: 0, y: top, w: st.width, h: Math.max(160, bottom - top) };
   }
 
   private shot(): Shot {
     const g = this.girl, p = g.actor.object.position;
     const pts = this.focus();
-    const offerPts = this.area === 'class' && !save.quests.active ? [...this.noraPts(), CAGE.clone(), CAGE.clone().setY(0.9), ...this.herPts()] : [];
+    // (Show and Tell's intro, before she goes home to pick: still the establishing shot, Ms. Nora in it)
+    const a = save.quests.active, intro = !a || (a.id === 'showtell' && a.step === 0);
+    const offerPts = this.area === 'class' && intro ? [...this.noraPts(), ...(this.showOn() ? [] : [CAGE.clone(), CAGE.clone().setY(0.9)]), ...this.herPts()] : [];
     const all = [...this.herPts(), ...pts, ...offerPts];
     // on offer: an establishing shot (Ms. Nora with her "!", the open cage and Arianna all in it)
+    // show and tell at the front: lower and nearer, she is the one everybody looks at (the class behind the camera)
+    if (this.close) return { points: all, pitch: 24, girl: V(p.x, 0, p.z), girlH: g.height, minGirl: 150 };
     if (offerPts.length || this.wideShot) return { points: all, pitch: 50, girl: V(p.x, 0, p.z), girlH: g.height, wide: true };
     return { points: all, pitch: this.area === 'class' ? 50 : 46, girl: V(p.x, 0, p.z), girlH: g.height, minGirl: 90 };   // (no keepTop for Ms. Nora: lifting the view for her head pushed the thing to tap off the bottom; the steps put her in `focus` when she matters)
   }
@@ -689,7 +1236,9 @@ export class SchoolQuests extends AwayQuests {
     const st = this.stage;
     this.cam.update(dt, this.shot(), st.width, st.height, this.viewRect(), this.snap, 3);
     this.snap = false;
-    this.school.questCam = this.cam.camera;
+    this.qcam.update(dt);
+    this.school.questCam = this.beatView ? this.beatCam : this.cam.camera;
+    this.showFrame(dt);
     this.school.questLight = this.cam.look;
     // the arrow bounces over the thing to go to
     if (this.arrow.visible) {
@@ -708,6 +1257,8 @@ export class SchoolQuests extends AwayQuests {
     // what takes touches now
     this.syncTapLayer();
     this.btn.hidden = !this.btnPress || !!this.talking || this.ui.cardOpen;
+    this.holdBtn.hidden = !this.breath || !!this.talking || this.ui.cardOpen;
+    this.story.hidden = !this.storyOn || this.ui.cardOpen;
     this.steerHint(dt);
   }
 
@@ -715,7 +1266,8 @@ export class SchoolQuests extends AwayQuests {
    *  at the edge while it is still off the screen), or the thumb button (Carrot, Back to class). */
   private steerHint(dt: number) {
     const free = !this.talking && !this.ui.cardOpen;
-    const key = this.offeredBy && !this.talking ? 'bang' : this.taps.length && free ? 'tap:' + this.taps[0].name : this.btnPress && !this.btn.hidden ? 'btn' : '';
+    const key = this.offeredBy && !this.talking ? 'bang' : this.taps.length && free ? 'tap:' + this.taps[0].name : this.btnPress && !this.btn.hidden ? 'btn'
+      : this.breath && !this.holdBtn.hidden && !this.breath.full ? 'hold' : this.breath?.full && !this.holdBtn.hidden ? 'letgo' : this.storyWant && free ? 'story:' + this.storyWant.next + ':' + this.storyWant.wrong : '';
     if (key !== this.hintKey) {
       this.hintKey = key;
       if (key === 'bang') this.hint.set({ gesture: 'tap', at: () => { const b = this.ui.bangBox(); return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2, r: 42 } : null; } });
@@ -731,6 +1283,11 @@ export class SchoolQuests extends AwayQuests {
           return { x: Math.max(r, Math.min(v.w - r, x)), y: Math.max(v.y + r, Math.min(v.y + v.h - r, y)), r };
         } });
       } else if (key === 'btn') this.hint.set({ gesture: 'tap', at: () => { const b = this.boxOf(this.btn); return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2, r: Math.min(52, b.h / 2 + 10) } : null; } });
+      else if (key === 'hold') this.hint.set({ gesture: 'hold', now: true, at: () => { const b = this.boxOf(this.holdBtn); return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2, r: Math.min(52, b.h / 2 + 10) } : null; } });
+      else if (key.startsWith('story:')) {
+        const k = this.storyWant!.next;
+        this.hint.set({ gesture: 'tap', now: this.storyWant!.wrong > 0 || k === 0, at: () => { const b = this.boxOf(this.story.querySelector(`button[data-k="${k}"]`)); return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2, r: Math.min(44, b.h / 2 + 8) } : null; } });
+      }
       else this.hint.set(null);
     }
     this.hint.update(dt);
@@ -755,7 +1312,9 @@ export class SchoolQuests extends AwayQuests {
   }
 
   protected head(who: Who): { x: number; y: number } | null {
-    const p = who === 'nora' ? this.nora : who === 'arianna' ? this.girl : null;
+    // Baxter (show and tell): over his head
+    if (who === 'baxter' && this.dog) { const o = this.dog.object.position; return this.screen(V(o.x, 0.75, o.z)); }
+    const p = who === 'nora' ? this.nora : who === 'arianna' ? this.girl : who === 'maya' ? this.kit.maya : who === 'jo' ? this.kit.jo : null;
     if (!p) return null;
     const o = p.actor.object.position;
     const s = this.screen(V(o.x, (p.seatTop !== null ? 0.75 : 1) * p.height + 0.12 + o.y, o.z));
@@ -778,6 +1337,7 @@ export class SchoolQuests extends AwayQuests {
 
   /** The quest is done with the school: the hamster is home, the lesson starts. */
   private release() {
+    this.clearShow();
     this.clearThings();
     this.hamster?.removeFromParent();
     this.hamster = null;
@@ -785,6 +1345,7 @@ export class SchoolQuests extends AwayQuests {
     this.setCage(false);
     this.arrowAt(null);
     this.wideShot = false;
+    this.close = false;
     this.held = false;
     this.school.questRelease();
   }
@@ -809,6 +1370,7 @@ export class SchoolQuests extends AwayQuests {
       hamster: h ? { inHands: h.parent === this.girl.actor.object, peek: !!h.userData.peek, box: this.tapBox(h) } : null,
       cage: this.cage ? { door: this.cageDoor ? +this.cageDoor.rotation.y.toFixed(2) : null, box: this.tapBox(this.cage) } : null,
       pencils: this.pencils.map((p) => ({ i: p.i, got: p.got })),
+      show: this.showDescribe(),
       log: this.log.slice(-16),
     };
   }
@@ -823,6 +1385,12 @@ export class SchoolQuests extends AwayQuests {
     this.btn.remove();
     this.card.remove();
     this.answers.remove();
+    this.clearShow();
+    this.qcam.stop();
+    this.holdBtn.remove();
+    this.story.remove();
+    window.removeEventListener('pointerup', this.breathUp);
+    window.removeEventListener('pointercancel', this.breathUp);
     if (this.school.questTick) this.school.questTick = null;
     this.school.questCam = null;
     this.school.questLight = null;

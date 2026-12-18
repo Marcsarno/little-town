@@ -330,3 +330,37 @@
 /* A quest camera move (camkit.ts): the HUD, the strip and the pointers step aside while it runs; a tap skips it. */
 .q-cine .hud, .q-cine .q-strip, .q-cine .q-bang, .q-cine .q-pointer, .q-cine .bx-badge, .q-cine .q-zzz { visibility: hidden !important; }
 .q-cine .pl-town, .q-cine .pl-hint { visibility: hidden !important; }
+
+/* ---- quest 17 (Show and Tell) at home: what to bring, three big pictures on one card in the middle of the play rect */
+.q-pick {
+  position: absolute; z-index: 30; box-sizing: border-box; height: 170px; padding: 12px;
+  display: flex; gap: 10px; border-radius: 26px; background: #fffdf4; border: 4px solid #ffc84d;
+  box-shadow: 0 6px 0 rgba(74, 47, 60, 0.16), 0 14px 24px rgba(74, 47, 60, 0.22);
+  animation: q-strip-in 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.q-pick button {
+  flex: 1 1 0; min-width: 0; border: none; border-radius: 20px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 6px; background: linear-gradient(#ffffff, #f2ecff); color: var(--ink);
+  font: 800 19px / 1.05 var(--font); box-shadow: 0 5px 0 #c7b8ea, 0 8px 14px rgba(74, 47, 60, 0.18); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: opacity 0.35s, transform 0.35s;
+}
+.q-pick button .emo { font-style: normal; font-size: 46px; line-height: 1; white-space: nowrap; }
+.q-pick button span { text-align: center; }
+.q-pick.done button { opacity: 0.25; transform: scale(0.9); }
+.q-pick.done button.chosen { opacity: 1; transform: scale(1.12); background: linear-gradient(#c9f7c1, #8fe08a); box-shadow: 0 5px 0 #5fae5a; }
+
+/* ---- quest 17 at school: the three picture cards to read in order (in the thumb zone, like the clue answers) */
+.q-answers.q-story button { justify-content: flex-start; padding: 0 14px; font-size: 22px; text-align: left; }
+.q-answers.q-story button .n {
+  flex: 0 0 34px; height: 34px; border-radius: 17px; background: #ffc84d; color: #7a3d10; font: 800 20px / 34px var(--font);
+  text-align: center; font-style: normal;
+}
+.q-answers.q-story button.next { background: linear-gradient(#fff6c9, #ffe27a); box-shadow: 0 5px 0 #e0b23c, 0 8px 14px rgba(74, 47, 60, 0.18); }
+.q-answers.q-story button.read { background: linear-gradient(#c9f7c1, #8fe08a); box-shadow: 0 5px 0 #5fae5a; }
+.q-answers.q-story button.shake { animation: q-wobble 0.4s; }
+@keyframes q-wobble { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+
+/* ---- quest 17: "Hold and breathe": the thumb button with a balloon that fills while it is held */
+.q-leave.q-hold { background: linear-gradient(#ffb3cf, #ff7aa8); box-shadow: 0 6px 0 #d94f82, 0 10px 18px rgba(120, 30, 70, 0.3); text-shadow: 0 2px 0 rgba(140, 30, 70, 0.4); }
+.q-leave.q-hold.full { background: linear-gradient(#c9f7c1, #6fd06a); box-shadow: 0 6px 0 #4f9e4a, 0 10px 18px rgba(30, 90, 40, 0.3); }
+.q-leave.q-hold .bal { font-style: normal; font-size: 30px; display: inline-block; transform: scale(var(--fill, 0.6)); transition: transform 0.08s; }

@@ -147,6 +147,8 @@ export class TownScene implements GameScene {
   questLook: { x: number; z: number } | null = null;
   /** questLook also while not held, as long as the car is slow (a giver waiting by the road). */
   questLookSoft = false;
+  /** questLook while driving at any speed (a quest that leads the car: both stay in the picture). */
+  questLookDrive = false;
   /** The big button pressed with a quest id ('q:...'). */
   questAction: ((id: string) => void) | null = null;
   /** The horn was honked. */
@@ -436,6 +438,11 @@ export class TownScene implements GameScene {
     d.yaw = 0;
     d.rest = 'sit';
     d.play('sit');
+  }
+
+  /** A quest that hopped her out while the car stood puts her back in her seat (bigsquish.ts). */
+  questSeat() {
+    this.seatPeople();
   }
 
   pickCar(id: CarId) {
@@ -861,7 +868,7 @@ export class TownScene implements GameScene {
       const v = (this.questFoot ? this.questFocus : null) ?? this.park?.view() ?? { x: p.x, z: p.z, zoom: 1 };
       this.cam.zoomWish = 1 + (v.zoom - 1) * this.cam.foot;
       this.cam.update(dt, v.x, v.z, 0, 0);
-    } else if (this.questLook && this.mode === 'drive' && (this.questHold || (this.questLookSoft && Math.abs(d.v) < 2.5))) {
+    } else if (this.questLook && this.mode === 'drive' && (this.questHold || this.questLookDrive || (this.questLookSoft && Math.abs(d.v) < 2.5))) {
       // a quest line by the road: the car and who talks both in the picture (someone south of the car: the car higher up)
       this.cam.foot = Math.max(0, this.cam.foot - dt * 1.5);
       this.cam.spotWish = this.questLook.z > d.z + 1 ? 0.45 : 0.6;

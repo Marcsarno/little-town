@@ -8,8 +8,9 @@ import type { Line } from './text';
 /** Who can talk or be a giver. */
 export type Who = 'mom' | 'dad' | 'lilah' | 'djadju' | 'babcia' | 'gumdrop' | 'baxter' | 'arianna'
   /** People out in the town and the places: Kayla and Harper (the park), Coach Theo (tennis), the shoe store's clerk,
-   *  Ms. Nora (school) and Coach Rafa (the jiu-jitsu gym). */
-  | 'kayla' | 'harper' | 'theo' | 'clerk' | 'nora' | 'rafa';
+   *  Ms. Nora (school) and Coach Rafa (the jiu-jitsu gym); Pippa (the squishy shop, out at its door in the town for
+   *  quest 16) and Maya and Jo (her classmates, quest 17). */
+  | 'kayla' | 'harper' | 'theo' | 'clerk' | 'nora' | 'rafa' | 'pippa' | 'maya' | 'jo';
 
 /**
  * A thing a step points at. The scene the step is in turns it into a place in its world.

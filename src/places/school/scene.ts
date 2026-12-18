@@ -224,7 +224,9 @@ export class SchoolScene implements GameScene {
     if (this.held) {
       // Professor Nibbles is out: no lesson yet (quest.ts runs first)
       this.ui.hideLesson();
-      this.room.board.draw({ big: 'Oh no!', small: 'Where is Professor Nibbles?' });
+      // (Show and Tell: its own board)
+      const show = (save.quests.active?.id ?? quests.offered()?.def.id) === 'showtell';
+      this.room.board.draw(show ? { big: 'Show and tell!', small: save.quests.active ? 'Today!' : 'Tomorrow!' } : { big: 'Oh no!', small: 'Where is Professor Nibbles?' });
     } else {
       this.showQuestion();
       // the arrival: on the board first, then back to her at her desk (a tap anywhere skips it)
