@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-17T07:22:41Z",
+ "updated": "2026-12-18T04:39:33Z",
  "streams": [
   {
    "id": "plan",
@@ -2618,6 +2618,48 @@
      "w": 1432,
      "h": 1800,
      "caption": "Grown-ups bend down to hug her"
+    }
+   ]
+  },
+  {
+   "n": 83,
+   "at": "2026-12-18T04:39:33Z",
+   "stream": "engine",
+   "kind": "milestone",
+   "title": "Five new home quests go online",
+   "text": [
+    "Build 6486cc4 is live. Five new quests at home, each with its own camera moves: Baxter's bath run, pancake flip, the tooth fairy, the midnight snack and the family photo. The same build has the fixes from the play-through review of the town, school, dojo, tennis club and both shops, and a fix for a bug found only by replaying the park on video: people and Baxter could hold Arianna in place. Checks on a clean copy: quests 738 of 738, town 123 of 123, flow 186 of 186. Known: the first load is about 1 MB over budget until the second prop file loads on demand."
+   ],
+   "images": [
+    {
+     "src": "img/083-five-new-home-quests-go-online-1.jpg",
+     "w": 390,
+     "h": 844,
+     "caption": "Bath run: Baxter caught in the play room"
+    },
+    {
+     "src": "img/083-five-new-home-quests-go-online-2.jpg",
+     "w": 390,
+     "h": 844,
+     "caption": "Pancake flip, seen from the pan"
+    },
+    {
+     "src": "img/083-five-new-home-quests-go-online-3.jpg",
+     "w": 390,
+     "h": 844,
+     "caption": "The tooth fairy night"
+    },
+    {
+     "src": "img/083-five-new-home-quests-go-online-4.jpg",
+     "w": 390,
+     "h": 844,
+     "caption": "Midnight snack with the family"
+    },
+    {
+     "src": "img/083-five-new-home-quests-go-online-5.jpg",
+     "w": 390,
+     "h": 844,
+     "caption": "The family photo"
     }
    ]
   }
