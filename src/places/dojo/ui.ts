@@ -229,6 +229,7 @@ export class DojoUi {
     this.root.appendChild(w);
     const W = this.root.clientWidth || window.innerWidth;
     const half = w.offsetWidth / 2;
+    w.style.width = w.offsetWidth + 1 + 'px';   // keep its measured width (near the right edge it would shrink and wrap)
     w.style.left = Math.max(12 + half, Math.min(W - 12 - half, x)) + 'px';
     setTimeout(() => w.remove(), 1500);
   }

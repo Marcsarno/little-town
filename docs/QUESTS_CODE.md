@@ -227,3 +227,24 @@ Tests: `tools/tests/quests.mjs --only r` runs each from the "!" to the card (an 
   camera is set from where she stands, 1.5 m behind her and a little to his side, so she and he are side by side.
 - feed station (`stations/kitchen.ts`): the bag in her hands is 70 % as tall and deep and held 0.1 m up its side
   (`BAG_TALL`, `BAG_GRIP`), so lifted it stays below her chin.
+
+## Quests 14, 15, 18: away quests in the park, the club and the gym (Dec 17)
+
+Each is an `AwayQuests` adapter's custom steps; the camera kit runs on the place's own camera (a rig per place).
+- **kite** (`src/places/town/kite.ts`, `KiteDay`, made by `town/quest.ts` when the quest is on): Dad gives it at home
+  and meets her at the park (the kid car seats her and Baxter only). The drive step guides to the park (where-to
+  arrows); parked there the strip says "Get out!"; on foot the quest walks her (`TownScene.questFoot`: no stick, the
+  park's toys quiet, "Get in" gives way to the step's button) and frames its own points (`questFocus` from
+  `Park.view(points, minPx)`). Run! (CAM crane up with the kite; a gust puts it in the Christmas tree, the park's
+  big tree), Shake! x5 (ball, sock, an acorn off Dad's head, a duck, then the kite), the cloud rings (the camera
+  blends to a sky view behind the kite via `TownScene.questView`; drag anywhere steers; a missed ring comes round
+  again nearer the kite, so it always ends).
+- **ballbot** (`src/places/tennis/ballbot.ts`, `quest.ts`): the "!" over Coach Theo at the club; six swipes dent
+  the robot (wobble, dizzy face); the winner into the red button (CAM dolly + slow-mo, BOOP); the bucket; one big
+  High five button.
+- **stripe** (`src/places/dojo/quest.ts`): Coach Rafa's "!"; the class jumps to bag time for three combos on the
+  pads; the board held up and the Kick ring (CAM orbit round her and Rafa as the foot breaks it); the bow-out, the
+  stripe pressed on her belt, the high five, half the board held up.
+- Props: quest 11-20 props are in `quest_props_2.glb`, fetched only once such a quest is on (`props.ts
+  secondWanted/usesSecond`; the manager waits for it before the first step) or a keepsake from it must be drawn.
+- Tests: `tools/tests/quests.mjs --only s` runs each from the "!" to the card (real taps, swipes, pads).

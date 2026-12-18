@@ -8,6 +8,7 @@ import { seeded } from '../../core/rng';
 import { PLACE_TITLES } from '../../places/registry';
 import { save, writeSave } from '../../core/save';
 import { builtQuests, questById, REPLAY } from './defs';
+import { loadQuestProps, usesSecond } from './props';
 import { REPLAY_INTRO, UI } from './text';
 import type { QuestDef, QuestScene, Reward, StepDef, Who } from './types';
 
@@ -17,7 +18,8 @@ export function stripFor(step: StepDef, here: string): { text: string; icon: str
   if (where === here) return { text: step.strip, icon: step.icon };
   if (where === 'home') return { text: UI.goHome, icon: '🏠' };
   // a place out in the town: she drives there (the town itself: the strip says what to do there)
-  if (where === 'town') return here === 'home' ? { text: `${UI.driveTo} town`, icon: '🚗' } : { text: step.strip, icon: step.icon };
+  // (a town step that is itself "Drive to the park" says so at home too)
+  if (where === 'town') return here === 'home' && !step.strip.startsWith(UI.driveTo) ? { text: `${UI.driveTo} town`, icon: '🚗' } : { text: step.strip, icon: step.icon };
   const name = (PLACE_TITLES[where] ?? where.replace(/_/g, ' ')).toLowerCase();
   return { text: `${UI.driveTo} ${name}`, icon: '🚗' };
 }
@@ -120,6 +122,12 @@ export class QuestManager {
         await this.finish(sc, def);
         continue;
       }
+      // quests 11 to 20: their props are in the second file, fetched now that such a quest is on (never before), and
+      // read before a step can ask for a prop (no stand-in popping into the real one mid-step)
+      if (usesSecond(def.id)) {
+        await loadQuestProps();
+        if (!this.alive(sc, token)) return;
+      }
       const step = def.steps[a.step];
       const s = stripFor(step, sc.where);
       sc.strip(s.text, s.icon);
@@ -141,6 +149,7 @@ export class QuestManager {
   begin(def: QuestDef, replay: boolean) {
     save.quests.active = { id: def.id, step: 0, got: [], replay, day: save.day };
     writeSave();
+    if (usesSecond(def.id)) void loadQuestProps();   // its props file starts coming while the intro plays
     this.log.push(`${def.id}:start`);
   }
 

@@ -1014,16 +1014,19 @@ export class Park {
     return [new THREE.Vector3(o.x, 0, o.z), new THREE.Vector3(o.x, top, o.z)];
   }
 
-  /** Where the camera looks and how close, so she is big enough and what she is doing fits the play rect. */
-  view(): { x: number; z: number; zoom: number } {
+  /**
+   * Where the camera looks and how close, so she is big enough and what she is doing fits the play rect. A quest
+   * (Kite Day) may ask to frame its own points instead, with her kept at least `minPx` tall (default HER_PX_MIN).
+   */
+  view(quest?: THREE.Vector3[], minPx = HER_PX_MIN): { x: number; z: number; zoom: number } {
     const st = this.d.stage, W = st.width, H = st.height, play = st.playRect();
     const aspect = W / H;
     const viewH = Math.max(FOOT_W / aspect, FOOT_MIN_H);
     const k = H / viewH;                                   // px per metre (across the view) at zoom 1
     const herPerp = HER_H * Math.cos(PITCH);
-    const zFree = HER_PX / (k * herPerp), zMin = HER_PX_MIN / (k * herPerp);
+    const zFree = HER_PX / (k * herPerp), zMin = Math.min(HER_PX_MIN, minPx) / (k * herPerp);
     const p = this.her.object.position;
-    const pts = this.toy?.focus() ?? this.friendFocus();
+    const pts = quest ? [...quest] : this.toy?.focus() ?? this.friendFocus();
     if (!pts.length) return { x: p.x, z: p.z, zoom: zFree };
     pts.push(new THREE.Vector3(p.x, 0, p.z), new THREE.Vector3(p.x, HER_H, p.z));
     const cp = Math.cos(PITCH), sp = Math.sin(PITCH);
@@ -1033,11 +1036,12 @@ export class Park {
       s0 = Math.min(s0, s); s1 = Math.max(s1, s);
       x0 = Math.min(x0, q.x - 0.25); x1 = Math.max(x1, q.x + 0.25);
     }
-    const M = 30;
-    const fit = Math.min((play.h - 2 * M) / (k * Math.max(0.5, s1 - s0)), (W - 2 * M) / (k * Math.max(0.5, x1 - x0))) * 0.94;
+    // a quest's points clear of the strip (and a line said over a head) at the top
+    const M = 30, top = quest ? 96 : M;
+    const fit = Math.min((play.h - top - M) / (k * Math.max(0.5, s1 - s0)), (W - 2 * M) / (k * Math.max(0.5, x1 - x0))) * 0.94;
     const zoom = THREE.MathUtils.clamp(fit, zMin * (this.toy?.herScale ?? 1), zFree);
     const px = k * zoom;
-    const spotY = play.y + play.h * SPOT_FOOT;
+    const spotY = quest ? play.y + top + (play.h - top - M) / 2 : play.y + play.h * SPOT_FOOT;
     const sc = (s0 + s1) / 2;
     const sT = sc - (spotY - (play.y + play.h / 2)) / px;
     const z = p.z + (0.4 * cp - sT) / sp;

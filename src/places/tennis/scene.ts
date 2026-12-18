@@ -170,6 +170,16 @@ export class TennisScene implements GameScene {
   questSwipe: ((sw: Swipe) => void) | null = null;
   /** The quest adapter's frame step. */
   questTick: ((dt: number) => void) | null = null;
+  /** The quest camera (src/game/quests/camkit.ts): called first each frame with real seconds; returns the scene's time scale (slowmo). */
+  questPre: ((realDt: number) => number) | null = null;
+  /** A quest camera pose over the play camera (null: the play camera). */
+  questView: { pos: THREE.Vector3; look: THREE.Vector3; fov: number; shift?: number } | null = null;
+  /** A touch while the quest has the club: true means the quest took it (a camera move skipped). */
+  questTap: (() => boolean) | null = null;
+  /** Which way she and the coach face while held (null: the usual: she faces the net, he faces her). */
+  questFace: { her?: number; coach?: number } | null = null;
+  /** The play camera's pose this frame, before questView (the quest camera's normal view). */
+  readonly playPose = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 40, shift: 0 };
 
   constructor(private ctx: PlaceContext) {}
 
@@ -192,7 +202,20 @@ export class TennisScene implements GameScene {
         if (her) { self.herGoal.copy(her); self.herBy = self.time + 1.4; }
         if (coach) { self.coachGoal.copy(coach); self.coachBy = self.time + 1.4; }
       },
+      /** Put her / the coach at a spot at once (no walk). */
+      snap(who: 'her' | 'coach', at: THREE.Vector3, yaw: number) {
+        const p = who === 'her' ? self.her : self.coach;
+        (who === 'her' ? self.herGoal : self.coachGoal).copy(at).setY(0);
+        p.actor.object.position.set(at.x, 0, at.z);
+        p.actor.yaw = yaw;
+      },
+      /** Are they at their spots? */
+      settled(who: 'her' | 'coach', r = 0.08) {
+        return who === 'her' ? self.near(self.her, self.herGoal, r) : self.near(self.coach, self.coachGoal, r);
+      },
       sfx,
+      club: self.club,
+      camera: self.camera,
     };
   }
 
@@ -338,6 +361,7 @@ export class TennisScene implements GameScene {
       const st = this.ctx.stage;
       if (y < st.safe.top + TOP_BAND) return;
       if (this.cine.arriving) { this.cine.skip(); return; }
+      if (this.held && this.questTap?.()) return;
       this.finger = { id, x0: x, y0: y, t0: performance.now(), fired: false };
       this.ui.touch(x, y);
       this.touched();
@@ -974,6 +998,8 @@ export class TennisScene implements GameScene {
 
   // ------------------------------------------------------------------ per frame
   update(dt: number) {
+    // a quest camera move may slow the scene down (its own clock runs in real seconds)
+    if (this.questPre) dt *= this.questPre(dt);
     this.time += dt;
     this.frameDt = dt;
     this.phaseT += dt;
@@ -1065,8 +1091,9 @@ export class TennisScene implements GameScene {
     // at the high five they turn to each other; otherwise she faces the net and the coach faces her
     const meet = this.phase === 'highfive' || this.phase === 'end';
     const dx = this.coachGoal.x - this.herGoal.x, dz = this.coachGoal.z - this.herGoal.z;
-    this.footwork(this.her, this.herGoal, this.herBy, dt, meet ? Math.atan2(dx, dz) : HER_YAW, 2.6);
-    this.footwork(this.coach, this.coachGoal, this.coachBy, dt, meet ? Math.atan2(-dx, -dz) : COACH_YAW, 3.2);
+    const qf = this.held ? this.questFace : null;
+    this.footwork(this.her, this.herGoal, this.herBy, dt, qf?.her ?? (meet ? Math.atan2(dx, dz) : HER_YAW), 2.6);
+    this.footwork(this.coach, this.coachGoal, this.coachBy, dt, qf?.coach ?? (meet ? Math.atan2(-dx, -dz) : COACH_YAW), 3.2);
     this.her.actor.update(dt);
     this.coach.actor.update(dt);
     this.targets.update(dt);
@@ -1413,6 +1440,21 @@ export class TennisScene implements GameScene {
     cam.setViewOffset(W, H, 0, -off, W, H);
     cam.updateProjectionMatrix();
     if (!snap) this.cine.apply(cam, new THREE.Vector3(fx * 0.35, 0, fz - ct), this.frameDt);
+    // the quest camera's normal view is this one; a quest pose (camkit) goes over it
+    const pp = this.playPose;
+    pp.pos.copy(cam.position);
+    pp.look.copy(cam.position).add(cam.getWorldDirection(new THREE.Vector3()).multiplyScalar(10));
+    pp.fov = cam.fov;
+    pp.shift = cam.view?.enabled ? cam.view.offsetY / H : 0;
+    const qv = this.held ? this.questView : null;
+    if (qv) {
+      cam.position.copy(qv.pos);
+      cam.fov = qv.fov;
+      cam.setViewOffset(W, H, 0, (qv.shift ?? 0) * H, W, H);
+      cam.lookAt(qv.look);
+      cam.updateMatrixWorld(true);
+      cam.updateProjectionMatrix();
+    }
   }
 
   /** World point -> column px. */

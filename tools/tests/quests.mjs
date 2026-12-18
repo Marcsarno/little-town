@@ -38,6 +38,9 @@
 //    finds, a reload mid-clues, the carrot, back to class, the cage, the card, then the lesson
 // r: quests 11-13, 19, 20 (bathrun, pancake, tooth, snack, photo): each offered in turn, started from the "!", run by a
 //    plain auto-player to the reward card, which pays its stars, bubbles and keepsake
+// s: quests 14, 15, 18 (kite in the park, ballbot at the club, stripe at the gym): each offered in turn, started from
+//    the "!", played to the reward card with real taps (its one button, the swipes, the pads; the cloud rings are left
+//    to the wind, which brings a missed ring round nearer), which pays its stars, bubbles and keepsake
 import fs from 'node:fs';
 import { launch, serveDist } from '../lib.mjs';
 import { PHONE, WIDE, assertReachable, layout, toClient } from '../layout.mjs';
@@ -2000,6 +2003,88 @@ try {
       check(`r: ${id} starts from the "!" and runs to the reward card`, started && card, JSON.stringify({ started, card, active: (await g.q()).active }));
       if (card) await rewardCard(g, id, before, { stars, bubbles, keepsake }, { noShelf: true });
       check(`r: ${id} no script errors`, realErr(g.log).length === 0, realErr(g.log).slice(0, 3).join(' | '));
+      await g.close();
+    }
+  }
+  // ------------------------------------------------------------------ s: quests 14, 15, 18 (away) start, finish, pay
+  if (run('s')) {
+    const base = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'gi', 'hamster', 'surprise', 'bathrun', 'pancake', 'tooth', 'snack', 'photo'];
+    const AWAY = [['kite', 3, 6, 'keep_kite'], ['ballbot', 3, 7, 'keep_robot'], ['stripe', 4, 7, 'keep_board']];
+    const swipeUp = async (g, f) => {
+      const lay = await g.lay(), a = toClient(lay, f.x, f.y), b = toClient(lay, f.x, f.y - 170);
+      await g.page.mouse.move(a.x, a.y); await g.page.mouse.down();
+      for (let i = 1; i <= 5; i++) { await g.page.mouse.move(a.x + ((b.x - a.x) * i) / 5, a.y + ((b.y - a.y) * i) / 5); await g.tick(1 / 60); }
+      await g.page.mouse.up();
+    };
+    for (const [id, stars, bubbles, keepsake] of AWAY) {
+      const g = await Game.open(`s-${id}`);
+      const d = [...base, ...AWAY.slice(0, AWAY.findIndex((x) => x[0] === id)).map((x) => x[0])];
+      await g.page.evaluate((d) => __lt.setQuests({ done: d, keepsakes: [], times: Object.fromEntries(d.map((x) => [x, 1])), active: null }), d);
+      await g.reload();
+      const q0 = await g.q();
+      if (!check(`s: ${id} is the quest offered next`, q0.offered?.id === id, JSON.stringify(q0.offered))) { await g.close(); continue; }
+      let started = false, card = false, before = null;
+      const last = (q) => q.active?.id === id && q.active.step === q.active.steps - 1;
+      if (id === 'kite') {
+        // Dad gives it at home; she drives to the park and gets out; the steps run there on foot
+        const dad = (await g.page.evaluate(() => __lt.family(false))).find((m) => m.id === 'dad');
+        started = !!(await startFromBang(g, id, [dad.x, dad.z + 1.0], {}));
+        if (started && await driveOut(g, 's kite')) {
+          await g.page.evaluate((maxS) => {
+            const pts = __town.route('park');
+            let k = 0;
+            for (let t = 0; t < maxS && __lt.state().mode === 'drive'; t += 0.1) {
+              const c = __town.scene.driver;
+              while (k < pts.length - 1 && Math.hypot(pts[k].x - c.x, pts[k].z - c.z) < 2.2) k++;
+              const dx = pts[k].x - c.x, dz = pts[k].z - c.z, len = Math.hypot(dx, dz) || 1;
+              __lt.stick(dx / len, -dz / len);
+              for (let i = 0; i < 6; i++) __lt.tick(1 / 60, false);
+            }
+            __lt.stick(0, 0);
+          }, 150);
+          await g.tick(2);
+          check('s: kite: parked at the park, the strip says "Get out!"', ((await g.q()).place?.strip ?? '').includes('Get out!'), (await g.q()).place?.strip);
+          const ab = await g.page.evaluate(() => __town.boxes().action);
+          if (ab) await g.tapBox(ab);
+        }
+      } else {
+        const [place, hook] = id === 'ballbot' ? ['tennis', '__tennis'] : ['dojo', '__dojo'];
+        if (await driveOut(g, `s ${id}`) && await driveIn(g, place, hook)) {
+          await g.tick(2.5);
+          const b = (await g.q()).place?.bang;
+          if (check(`s: ${id}: the "!" over the giver`, !!b, '')) { await g.tapBox(b); await g.tick(0.6); started = (await g.q()).active?.id === id; }
+        }
+      }
+      // the auto-player: lines, the one button, a ball to swipe, the pad to hit, the ring, Bow
+      let lastKey = '';
+      for (let t = 0; started && t < 420; t += 0.3) {
+        const q = await g.q(), p = q.place;
+        if (p?.card) { card = true; break; }
+        if (!before && last(q)) before = await savedGame(g.page);
+        if (p?.cam?.active || p?.kite?.beat) { await g.tick(0.3); continue; }
+        if (p?.talking) { const n = await g.neutral(); await g.tap(n.x, n.y); await g.tick(0.3); continue; }
+        if (id === 'kite' && p?.kite?.button && p.actionBox) { await g.tick(0.5); await g.tapBox((await g.q()).place.actionBox); await g.tick(0.6); continue; }
+        if (id === 'ballbot') {
+          if (p?.five) { await g.tapBox(p.five); await g.tick(0.6); continue; }
+          if (p?.bot?.ball) { await g.tick(0.5); await swipeUp(g, await g.page.evaluate(() => __tennis.swipeFrom())); await g.tick(0.9); continue; }
+        }
+        if (id === 'stripe') {
+          const s = await g.page.evaluate(() => __dojo.state()), bx = await g.page.evaluate(() => __dojo.boxes());
+          if (s.step === 'bag' && s.bag?.turn && s.bag.next) {
+            const key = `${s.bag.round}-${s.bag.retries}-${s.bag.expect}`;
+            if (key !== lastKey) { lastKey = key; const pad = (await g.page.evaluate(() => __dojo.pads())).find((x) => x.id === s.bag.next); if (pad) await g.tapBox(pad.box); }
+            await g.tick(0.05);
+            continue;
+          }
+          if (bx.beat) { await g.tick(1.45); await g.tapBox(bx.beat); await g.tick(0.5); continue; }
+          const bow = bx.buttons?.find((x) => /Bow/.test(x.name));
+          if (bow) { await g.tapBox(bow); await g.tick(0.6); continue; }
+        }
+        await g.tick(0.3);
+      }
+      check(`s: ${id} starts from the "!" and runs to the reward card`, started && card && !!before, JSON.stringify({ started, card, before: !!before, active: (await g.q()).active, log: (await g.q()).place?.kite?.log ?? (await g.q()).place?.log }));
+      if (card && before) await placeReward(g, id, before, { stars, bubbles, keepsake }, {});
+      check(`s: ${id} no script errors`, realErr(g.log).length === 0, realErr(g.log).slice(0, 3).join(' | '));
       await g.close();
     }
   }

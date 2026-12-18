@@ -38,7 +38,7 @@ import { Pads } from './pads';
 import { Shimmer } from '../../game/shimmer';
 
 type Co = Generator<void, void, number>;
-type StepId = 'bow_in' | 'warmup' | 'bag' | 'bow_out';
+export type StepId = 'bow_in' | 'warmup' | 'bag' | 'bow_out';
 const CLASS_STEPS: StepId[] = ['bow_in', 'warmup', 'bag', 'bow_out'];
 const STEP_INFO: Record<StepId, { title: string; icon: string; line: string }> = {
   bow_in: { title: 'Bow in', icon: '🙇', line: 'Say hello to Coach Rafa!' },
@@ -181,6 +181,19 @@ export class DojoScene implements GameScene {
   /** The loot sparkle (src/game/shimmer.ts): gold on her gi while the gi quest has the gym, the bag until she hits it. */
   private shimmer!: Shimmer;
   private questHeld = false;
+  // ---- quest hooks (src/places/dojo/quest.ts, quest 18 "The Stripe"); all null outside that quest: the class as it was
+  /** Every frame (real seconds): runs the quest camera; scene time is multiplied by what it returns (slow motion). */
+  questPre: ((realDt: number) => number) | null = null;
+  /** The quest camera's pose: shown instead of the class camera while set. */
+  questView: { pos: THREE.Vector3; look: THREE.Vector3; fov: number } | null = null;
+  /** A tap: true when the quest took it (it skips its camera move). */
+  questTap: (() => boolean) | null = null;
+  /** Bag time plays these combos (the quest's "show three combos") instead of the class plan. */
+  questCombos: MoveId[][] | null = null;
+  /** The class script stops at these points until the promise settles (null: it goes on at once). */
+  questAt: ((at: 'combo' | 'bagEnd' | 'award' | 'end') => Promise<void> | null) | null = null;
+  /** The gold shimmer on her gi while a quest holds the class (quest 8); quest 18 points at the coach instead. */
+  questGlow = true;
   private bagStats = { combos: 0, done: 0, retries: 0, wrongs: 0, bonks: 0, blocks: 0, taps: 0, finishers: 0, perfect: 0, log: [] as string[] };
 
   // input
@@ -322,6 +335,7 @@ export class DojoScene implements GameScene {
 
   private tap() {
     if (this.left) return;
+    if (this.questTap?.()) return;
     // a tap skips a camera move
     if (this.cine && !this.cine.done) { this.cine.skip(); this.slowWin = null; const l = this.cineLog[this.cineLog.length - 1]; if (l) l.skipped = true; }
     this.tapAt = this.time;
@@ -587,6 +601,7 @@ export class DojoScene implements GameScene {
     for (const p of this.people()) { p.actor.rest = 'idle'; p.play('idle', 1, 0.4); }
     this.shoot('hero', () => this.frameHero());
     yield* this.wait(0.9);
+    yield* this.questWait('award');
     const wasBelt = this.slice.belt;
     this.award();
     this.awardAt = this.time;
@@ -611,6 +626,7 @@ export class DojoScene implements GameScene {
     this.shoot('hero', () => this.frameHero(), true);
     yield* this.wait(0.4);
     yield* this.highFive();
+    yield* this.questWait('end');
   }
 
   /**
@@ -1022,7 +1038,7 @@ export class DojoScene implements GameScene {
     }
     yield* this.untilCine();
     // the class plan: which combos, and the pads she has
-    const plan = classPlan(this.classNo);
+    const plan = this.questCombos ? { ...classPlan(this.classNo), combos: this.questCombos.map((c) => [...c]), memory: false } : classPlan(this.classNo);
     this.plan = plan;
     this.known = knownBefore(this.classNo);
     this.bagStats.combos = plan.combos.length;
@@ -1056,6 +1072,7 @@ export class DojoScene implements GameScene {
       }
       for (const m of fresh) this.pads.markNew(MOVES[m].pad, false);
       yield* this.celebrate(tries === 0);
+      yield* this.questWait('combo');
       beat = Math.max(0.34, beat * 0.97);
     }
     this.pads.hide();
@@ -1066,6 +1083,29 @@ export class DojoScene implements GameScene {
     if (this.noodle) this.noodle.visible = false;
     for (const [p] of list) { p.actor.rest = 'idle'; p.play('idle', 1, 0.5); }
     yield* this.wait(0.5);
+    yield* this.questWait('bagEnd');
+  }
+
+  /** A quest stop (questAt): waits until the quest lets the class go on. */
+  private *questWait(at: 'combo' | 'bagEnd' | 'award' | 'end'): Co {
+    const p = this.questAt?.(at);
+    if (!p) return;
+    let done = false;
+    void p.then(() => (done = true), () => (done = true));
+    while (!done) yield;
+  }
+
+  /** The quest jumps the class to these steps now (quest 18: straight to Bag time, then the bow-out). */
+  questJump(steps: StepId[]) {
+    if (this.ended) return;
+    this.co = null;
+    this.timers = [];
+    this.bowT = -1;
+    this.kneelAll(0);
+    this.cine = null;
+    this.slowWin = null;
+    this.steps = steps;
+    this.startStep(0);
   }
 
   /** The pads for the moves she knows, in the thumb zone. */
@@ -1372,7 +1412,7 @@ export class DojoScene implements GameScene {
     if (this.slowWin && this.time >= this.slowWin.to) this.slowWin = null;
     this.timeScale += (want - this.timeScale) * Math.min(1, realDt * 25);
     if (Math.abs(this.timeScale - want) < 0.01) this.timeScale = want;
-    const dt = realDt * this.timeScale;
+    const dt = realDt * this.timeScale * (this.questPre ? this.questPre(realDt) : 1);
     this.time += dt;
     // timers
     if (this.timers.length) {
@@ -1431,7 +1471,7 @@ export class DojoScene implements GameScene {
    */
   private sparkles(dt: number) {
     const sh = this.shimmer, her = this.her;
-    if (this.questHeld) sh.set('quest:gi', () => her.pos.clone().setY(her.pos.y + her.height * 0.5), { kind: 'gold', size: 1.2 });
+    if (this.questHeld && this.questGlow) sh.set('quest:gi', () => her.pos.clone().setY(her.pos.y + her.height * 0.5), { kind: 'gold', size: 1.2 });
     else sh.off('quest:gi');
     const bagOn = this.steps[this.stepI] === 'bag' && !this.ended && this.plan !== null && this.bagStats.taps === 0;
     if (bagOn) sh.set('do:bag', () => this.bag.object.position.clone().setY(this.room.matTop + 1.05), { kind: 'normal', size: 1.1 });
@@ -1486,6 +1526,14 @@ export class DojoScene implements GameScene {
       if (this.cine.done) this.cine = null;
     } else if (!snap) this.glide.update(dt, 3.2);
     this.glide.write(dt);
+    const qv = this.questView;
+    if (qv) {
+      this.camera.position.copy(qv.pos);
+      this.camera.fov = qv.fov;
+      this.camera.lookAt(qv.look);
+      this.camera.updateProjectionMatrix();
+      this.camera.updateMatrixWorld(true);
+    }
     // the pictures' side views (test hook `setCam`)
     const dc = this.debugCam;
     if (dc) {

@@ -7,7 +7,8 @@
 //     last one wanders to a house window once and a honk brings it back; at the pond they hop in one by one;
 //   - Coach Theo's balls (`balls`): six big glowing tennis balls in town (four on roads, one in the pond that
 //     pops out when she drives by, one hugged by Harper, who trades it for a high five); the arrows lead to the
-//     nearest one left; a "!" over the tennis club's door while Coach Theo's quest is the one on offer.
+//     nearest one left; a "!" over the tennis club's door while Coach Theo's quest is the one on offer;
+//   - Kite Day (`kite`): Dad meets her at the park; the steps run on foot there (kite.ts).
 // Nothing can be failed: the ducks always catch up, every ball can be reached from a road.
 import * as THREE from 'three';
 import { audio } from '../../core/audio';
@@ -19,6 +20,7 @@ import { addPackClips } from '../../game/clip-pack';
 import { AwayQuests } from '../../game/quests/away';
 import { registerQuestScene } from '../../game/quests/adapters';
 import { quests, stripFor } from '../../game/quests/manager';
+import { questById } from '../../game/quests/defs';
 import { loadQuestProps, makeProp } from '../../game/quests/props';
 import { TEXT } from '../../game/quests/text';
 import type { QuestDef, Reward, Who } from '../../game/quests/types';
@@ -26,6 +28,7 @@ import { LOOKS, makePerson } from '../../game/placeholder';
 import { glowTexture } from './look';
 import { FRIEND_HEIGHT, POND } from './park-data';
 import { freeObject } from './park';
+import { KiteDay } from './kite';
 import type { TownScene } from './scene';
 
 type P = { x: number; z: number };
@@ -129,13 +132,14 @@ export class TownQuests extends AwayQuests {
   private target: (() => P | null) | null = null;
   private log: string[] = [];
   private honked = 0;
+  private kite: KiteDay | null = null;
 
   constructor(private town: TownScene) {
     super('town', town.questKit().stage);
     this.kit = town.questKit();
     town.questTick = (dt) => this.update(dt);
     town.questHorn = () => this.onHorn();
-    town.questAction = (id) => this.actionWant && this.actionWant.id === id && this.actionWant.press();
+    town.questAction = (id) => (id.startsWith('q:kite') ? this.kite?.action(id) : this.actionWant && this.actionWant.id === id && this.actionWant.press());
     // the "!" over a place's door while its giver's quest is on offer (Coach Theo at the club): only a sign
     const b = document.createElement('div');
     b.className = 'q-bang q-door';
@@ -167,6 +171,26 @@ export class TownQuests extends AwayQuests {
   }
 
   // ------------------------------------------------------------------ people and things
+  /** Kite Day's part (made when the quest is on in the town). */
+  private kiteDay() {
+    this.kite ??= new KiteDay({
+      town: this.town, kit: this.kit, stage: this.stage,
+      live: () => this.live,
+      talk: (l) => this.talk(l),
+      say: (w, t, s) => this.say(w, t, s),
+      wait: (s) => this.wait(s),
+      until: (f) => this.until(f),
+      count: (c) => { this.count = c; },
+      done: (i) => { const d = questById('kite'); if (d) this.done(d, i); },
+    });
+    return this.kite;
+  }
+
+  /** Kite Day is on (its steps run on foot in the park). */
+  private kiteOn() {
+    return save.quests.active?.id === 'kite';
+  }
+
   private loadKayla() {
     if (!this.kaylaP) this.kaylaP = friend('kayla', KAYLA_TINT, ['talk', 'clap', 'hand_up', 'nod']).then((a) => {
       if (!this.live) { freeObject(a.object); return null; }
@@ -328,6 +352,13 @@ export class TownQuests extends AwayQuests {
       if (step.id === 'splash') return this.doSplash(def, index);
     }
     if (def.id === 'balls' && step.id === 'find') return this.doBalls(def, index);
+    if (def.id === 'kite') {
+      const k = this.kiteDay();
+      if (step.id === 'drive') { this.wayTo('park'); return k.drive(index); }
+      if (step.id === 'run') return k.run(index);
+      if (step.id === 'tree') return k.shake(index);
+      if (step.id === 'clouds') return k.clouds(index);
+    }
     return Promise.resolve();   // a town step this build does not know: never stuck
   }
 
@@ -724,6 +755,7 @@ export class TownQuests extends AwayQuests {
   protected afterReward(_def: QuestDef, _r: Reward) {
     this.hold('card', false);
     this.town.questLook = null;
+    this.kite?.release();
     this.kit.refreshHud();
   }
 
@@ -733,6 +765,7 @@ export class TownQuests extends AwayQuests {
     if (who === 'arianna') w = this.town.girl.object.getWorldPosition(new THREE.Vector3()).setY(1.25);
     else if (who === 'kayla' && this.kayla) w = this.kayla.object.position.clone().setY(FRIEND_HEIGHT.kayla + 0.1);
     else if (who === 'harper' && this.harper) w = this.harper.object.position.clone().setY(FRIEND_HEIGHT.harper + 0.12);
+    else if (who === 'dad') w = this.kite?.head('dad') ?? null;
     if (!w) return null;
     const s = this.kit.project(w.x, w.y, w.z);
     const st = this.stage, play = st.playRect();
@@ -744,12 +777,18 @@ export class TownQuests extends AwayQuests {
 
   protected hidden() {
     const m = this.kit.mode();
+    // Kite Day's steps are on foot in the park: the strip stays
+    if (m === 'foot' && this.kiteOn()) return false;
     return m === 'pick' || m === 'foot' || m === 'board';
   }
 
   protected frame(dt: number) {
     this.updateDucks(dt);
     this.updateBalls(dt);
+    this.kite?.frame(dt);
+    // Kite Day: parked at the park, the strip says to get out
+    if (this.at('kite', 0) && this.kit.mode() !== 'foot' && this.parkedAt() === 'park') this.stripOver = { text: TEXT.kite.drive.out, icon: '🚪' };
+    else if (this.stripOver?.text === TEXT.kite.drive.out) this.stripOver = null;
     for (const a of [this.kayla, this.harper]) {
       if (!a) continue;
       // face the car when it is near
@@ -765,7 +804,7 @@ export class TownQuests extends AwayQuests {
     const w = this.actionWant;
     const show = !!w && this.kit.mode() === 'drive' && !this.talking && !this.ui.cardOpen && w.on();
     if (show && ui.actionId !== w!.id && (ui.actionId === null || ui.actionId === 'letsgo' || ui.actionId.startsWith('q:'))) { ui.setAction(w!.id, w!.icon, w!.label); ui.hideHorn(true); }
-    else if (!show && ui.actionId?.startsWith('q:')) { ui.setAction(null); ui.hideHorn(false); }
+    else if (!show && ui.actionId?.startsWith('q:') && !ui.actionId.startsWith('q:kite')) { ui.setAction(null); ui.hideHorn(false); }
     // the strip may say "Wait for the ducks" for a moment
     if (this.stripOver && this.stripKey) this.ui.setStrip(this.stripOver.text, this.stripOver.icon);
     this.placeDoorBang();
@@ -881,6 +920,7 @@ export class TownQuests extends AwayQuests {
       balls: this.balls.map((b) => ({ id: b.id, kind: b.kind, got: b.got, x: r2(b.o.position.x), z: r2(b.o.position.z), box: b.o.visible ? box(b.ball, 0) : null })),
       log: this.log.slice(-20),
       honked: this.honked,
+      kite: this.kite?.describe() ?? null,
     };
   }
 
@@ -900,6 +940,8 @@ export class TownQuests extends AwayQuests {
     t.questPlace = null;
     if (this.kit.ui.actionId?.startsWith('q:')) { this.kit.ui.setAction(null); this.kit.ui.hideHorn(false); }
     for (const a of [this.kayla, this.harper]) a?.object.removeFromParent();
+    this.kite?.dispose();
+    this.kite = null;
     for (const d of this.ducks) d.o.removeFromParent();
     for (const b of this.balls) b.o.removeFromParent();
     this.ducks = [];

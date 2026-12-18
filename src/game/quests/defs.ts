@@ -126,8 +126,8 @@ export const QUESTS: QuestDef[] = [
     ],
   },
   // ---------------------------------------------------------------- quests 11 to 20 (docs/QUESTS.md "The next ten")
-  // The home ones (11, 12, 13, 19, 20) are built in home2.ts with the quest camera kit (camkit.ts); 14 to 18 are
-  // the town's and the places' (not built yet: no steps, so they are skipped).
+  // The home ones (11, 12, 13, 19, 20) are built in home2.ts with the quest camera kit (camkit.ts); 14, 15, 18 are
+  // the town's and the places' (below, after 20); 16 and 17 are not built yet.
   {
     id: 'bathrun', n: 11, title: T.bathrun.title, giver: 'mom', stars: 3, bubbles: 6, keepsake: 'keep_duckie', keepName: T.bathrun.keepsake, keepIcon: '🦆',
     intro: T.bathrun.intro,
@@ -189,6 +189,44 @@ export const QUESTS: QuestDef[] = [
       // CAM dolly to the tripod's view
       { id: 'sofa', kind: 'custom', custom: 'photo_sofa', icon: '🛋️', strip: T.photo.sofa.strip },
       { id: 'cheese', kind: 'custom', custom: 'photo_cheese', icon: '📸', strip: T.photo.cheese.strip },   // (its lines are said in the step: the wall shot follows them)
+    ],
+  },
+  // ---------------------------------------------------------------- 14, 15, 18: away from home (docs/QUESTS_CODE.md "Quests 14, 15, 18")
+  {
+    // Dad at home; then the park in the town on foot (src/places/town/kite.ts)
+    id: 'kite', n: 14, title: T.kite.title, giver: 'dad', stars: 3, bubbles: 6, keepsake: 'keep_kite', keepName: T.kite.keepsake, keepIcon: '🪁',
+    intro: T.kite.intro,
+    steps: [
+      // drive to the park and get out: Dad waits there with the kite
+      { id: 'drive', kind: 'custom', custom: 'kite_drive', where: 'town', icon: '🚗', strip: T.kite.drive.strip },
+      // hold "Run!": she runs, the kite climbs (CAM crane), then a gust puts it in the big tree
+      { id: 'run', kind: 'custom', custom: 'kite_run', where: 'town', button: T.kite.run.button, icon: '🪁', strip: T.kite.run.strip },
+      { id: 'tree', kind: 'custom', custom: 'kite_tree', where: 'town', button: T.kite.tree.button, icon: '🌳', strip: T.kite.tree.strip },
+      { id: 'clouds', kind: 'custom', custom: 'kite_clouds', where: 'town', count: 5, icon: '☁️', strip: T.kite.clouds.strip, after: T.kite.clouds.after },
+    ],
+  },
+  {
+    // Coach Theo behind the bench with a bucket on his head; the ball robot (src/places/tennis/quest.ts)
+    id: 'ballbot', n: 15, title: T.ballbot.title, giver: 'theo', giverAt: 'tennis', call: T.ballbot.call, callIcon: '🎾',
+    stars: 3, bubbles: 7, keepsake: 'keep_robot', keepName: T.ballbot.keepsake, keepIcon: '🤖',
+    intro: T.ballbot.intro,
+    steps: [
+      { id: 'hit', kind: 'custom', custom: 'bot_hit', where: 'tennis', count: 6, icon: '🎾', strip: T.ballbot.hit.strip },
+      // CAM slowmo + dolly on the winning ball
+      { id: 'button', kind: 'custom', custom: 'bot_button', where: 'tennis', icon: '🔴', strip: T.ballbot.button.strip, say: T.ballbot.button.say, after: T.ballbot.button.after },
+      { id: 'five', kind: 'custom', custom: 'bot_five', where: 'tennis', button: T.ballbot.five.button, icon: '✋', strip: T.ballbot.five.strip, after: T.ballbot.five.after },
+    ],
+  },
+  {
+    // Coach Rafa at the gym: three combos of the pad game, the board, the bow (src/places/dojo/quest.ts)
+    id: 'stripe', n: 18, title: T.stripe.title, giver: 'rafa', giverAt: 'dojo', call: T.stripe.call, callIcon: '🥋',
+    stars: 4, bubbles: 7, keepsake: 'keep_board', keepName: T.stripe.keepsake, keepIcon: '🪵',
+    intro: T.stripe.intro,
+    steps: [
+      { id: 'combos', kind: 'custom', custom: 'stripe_combos', where: 'dojo', count: 3, icon: '🥊', strip: T.stripe.combos.strip, after: T.stripe.combos.after },
+      // CAM slowmo + low orbit on her front kick through the board
+      { id: 'board', kind: 'custom', custom: 'stripe_board', where: 'dojo', button: T.stripe.board.button, icon: '🪵', strip: T.stripe.board.strip, after: T.stripe.board.after },
+      { id: 'bow', kind: 'custom', custom: 'stripe_bow', where: 'dojo', button: T.stripe.bow.button, icon: '🙇', strip: T.stripe.bow.strip, after: T.stripe.bow.after },
     ],
   },
 ];

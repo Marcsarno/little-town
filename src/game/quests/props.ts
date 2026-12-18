@@ -8,6 +8,8 @@
 import * as THREE from 'three';
 import { cloneModel, forgetModel, loadModel, setResident, type ModelAsset } from '../../core/models';
 import { collect } from '../../core/release';
+import { save } from '../../core/save';
+import { QUESTS } from './defs';
 
 const FILE = 'quest_props';
 /** Quests 11 to 20's props (docs/QUESTS.md "New props"): a second file so the first stays small. */
@@ -35,28 +37,61 @@ function listed(file = FILE): boolean | null {
 }
 
 let asset: Promise<ModelAsset | null> | null = null;
+let asset2: Promise<ModelAsset | null> | null = null;
 /** The second file, once read (makeProp looks there for a name the first file has not got). */
 let second: ModelAsset | null = null;
+/** Is the second file a resident now (propsNeeded(true) came while it was wanted)? */
+let resident = false;
 
-/** Load the props files if this build has them (once). A build without one never asks for it (no 404). */
-export function loadQuestProps(): Promise<ModelAsset | null> {
-  if (!asset) {
-    const one = listed() === false ? Promise.resolve(null) : loadModel(FILE);
-    const two = listed(FILE2) === false ? Promise.resolve(null) : loadModel(FILE2);
-    asset = Promise.all([one, two]).then(([a, b]) => { second = b; return a ?? b; });
-  }
-  return asset;
+/** Quests 11 to 20 and their keepsakes: what needs the second file. */
+const LATER = QUESTS.filter((q) => q.n >= 11);
+const LATER_IDS = new Set(LATER.map((q) => q.id));
+const LATER_KEEPS = new Set(LATER.map((q) => q.keepsake));
+
+/**
+ * Does anything need the second file now: a quest 11 to 20 is on, or a keepsake from it is on the shelf? A new game
+ * (and quests 1 to 10) never fetch it (about 1 MB less before the first playable frame at home).
+ */
+export function secondWanted() {
+  const a = save.quests.active;
+  return (!!a && LATER_IDS.has(a.id)) || save.quests.keepsakes.some((k) => LATER_KEEPS.has(k));
 }
 
-/** A quest is on (or not): keep the file in memory while it is. Off: forget it, keeping what `scene` still uses. */
+/** A quest from 11 to 20? (the manager waits for the second file before such a quest's first step) */
+export const usesSecond = (id: string) => LATER_IDS.has(id);
+
+/**
+ * Load the props files if this build has them (once each). A build without one never asks for it (no 404). The
+ * second file only while secondWanted() (or once something asked for it); calling again later, when a quest 11 to
+ * 20 has begun, loads it then.
+ */
+export function loadQuestProps(): Promise<ModelAsset | null> {
+  if (!asset) asset = listed() === false ? Promise.resolve(null) : loadModel(FILE);
+  if (!asset2 && !secondWanted()) return asset;
+  const two = loadSecondProps();
+  return Promise.all([asset, two]).then(([a, b]) => a ?? b);
+}
+
+/** The second file (quests 11 to 20), once; makeProp finds its props as soon as it is read. */
+export function loadSecondProps(): Promise<ModelAsset | null> {
+  if (!asset2) {
+    if (resident) setResident(FILE2, true);
+    asset2 = (listed(FILE2) === false ? Promise.resolve(null) : loadModel(FILE2)).then((b) => { second = b; return b; });
+  }
+  return asset2;
+}
+
+/** A quest is on (or not): keep the files in memory while it is. Off: forget them, keeping what `scene` still uses. */
 export function propsNeeded(on: boolean, scene: THREE.Object3D | null = null) {
+  resident = on;
   setResident(FILE, on);
-  setResident(FILE2, on);
-  if (!on && asset) {
+  setResident(FILE2, on && !!asset2);
+  if (!on && (asset || asset2)) {
     const keep = scene ? collect(scene) : null;
     forgetModel(FILE, keep);
     forgetModel(FILE2, keep);
     asset = null;
+    asset2 = null;
     second = null;
   }
 }

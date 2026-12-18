@@ -550,6 +550,87 @@ export const TEXT = {
       after: [['mom', 'PERFECT!'], ['arianna', 'It goes on the wall!']] as Line[],
     },
   },
+
+  // ---------------------------------------------------------------- quests 14, 15, 18 (away: the park, the club, the gym)
+  kite: {
+    title: 'Kite Day',
+    keepsake: 'A mini kite',
+    intro: [['dad', 'Windy day! Let us fly a kite!'], ['arianna', 'Yay! To the park!'], ['dad', 'I will meet you there!']] as Line[],
+    drive: {
+      strip: 'Drive to the park',
+      /** Dad waits at the park with the kite (the kid car has room for her and Baxter only). */
+      hello: [['dad', 'Here! Hold the string!']] as Line[],
+      /** Parked at the park: out of the car. */
+      out: 'Get out!',
+    },
+    run: {
+      strip: 'Run!',
+      button: 'Run!',
+      /** The kite is up; then a gust takes it into the tree. */
+      up: 'It is flying!',
+      gust: [['arianna', 'Oh no! The tree ate it!'], ['dad', 'Give it a shake!']] as Line[],
+    },
+    tree: {
+      strip: 'Shake the tree',
+      button: 'Shake!',
+      /** What falls out first (the kite comes out last). */
+      fall: ['A ball!', 'A sock?!', 'Bonk! Ow, my head!', 'QUACK!'],
+      kite: 'My kite!',
+    },
+    clouds: {
+      strip: 'Fly through the clouds',
+      after: [['dad', 'Five clouds! You are a kite star!'], ['arianna', 'Best kite day EVER!']] as Line[],
+    },
+  },
+  ballbot: {
+    title: 'The Ball Robot Goes Bonkers',
+    keepsake: 'A tiny dizzy robot',
+    call: 'Go to the tennis club',
+    /** On offer at the club (the call strip would say "Go to the tennis club" while she is in it). */
+    help: 'Help Coach Theo!',
+    intro: [['theo', 'Help! My ball robot went bonkers!'], ['theo', 'It will not stop!'], ['arianna', 'I will stop it, Coach!']] as Line[],
+    hit: {
+      strip: 'Hit 6 balls back',
+      go: 'Swipe up to hit!',
+      bonk: ['Bonk!', 'Boing!', 'Clang!', 'Bonk!', 'Dizzy!', 'Wobble!'],
+    },
+    button: {
+      strip: 'Hit the red button!',
+      say: [['theo', 'Now! Hit the red button!']] as Line[],
+      after: [['theo', 'Ow! My bucket!'], ['arianna', 'It is asleep now. Shh!']] as Line[],
+    },
+    five: {
+      strip: 'High five, Coach!',
+      button: 'High five!',
+      after: [['theo', 'The best robot fixer ever!']] as Line[],
+    },
+  },
+  stripe: {
+    title: 'The Stripe',
+    keepsake: 'Half of your board',
+    call: 'Go to jiu-jitsu',
+    /** On offer in the gym (the class waits, kneeling in the line). */
+    help: 'Talk to Coach Rafa!',
+    intro: [['rafa', 'Ari! Today you can earn a stripe!'], ['arianna', 'A stripe? Really?!'], ['rafa', 'Show me your best combos.']] as Line[],
+    combos: {
+      strip: 'Show three combos',
+      after: [['rafa', 'Super combos! Now the board!']] as Line[],
+    },
+    board: {
+      strip: 'Break the board!',
+      button: 'Kick!',
+      ready: 'Front kick when it glows!',
+      crack: ['CRACK!', 'Hi-YA!'],
+      after: [['rafa', 'WOW! Right in two!']] as Line[],
+    },
+    bow: {
+      strip: 'Bow',
+      button: 'Bow',
+      stripe: 'A new stripe!',
+      wrap: 'Here is your stripe!',
+      after: [['rafa', 'You earned it, Ari!'], ['arianna', 'I will keep half the board!']] as Line[],
+    },
+  },
 };
 
 /** Lines a replay starts with instead of the intro (the first time's intro would not make sense twice). */
@@ -569,6 +650,9 @@ export const REPLAY_INTRO: Partial<Record<string, Line[]>> = {
   tooth: [['lilah', 'Another toof fell out!'], ['arianna', 'Tooth hunt time!']],
   snack: [['arianna', 'Grrrumble... again!']],
   photo: [['mom', 'One more nice photo.'], ['mom', 'Just ONE.']],
+  kite: [['dad', 'Windy again! Kite time!'], ['dad', 'I will meet you there!']],
+  ballbot: [['theo', 'Oh no! The robot again!'], ['arianna', 'Swing time!']],
+  stripe: [['rafa', 'Ready for another board?'], ['arianna', 'Hi-YA!']],
 };
 
 /**

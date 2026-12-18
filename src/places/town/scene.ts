@@ -151,6 +151,17 @@ export class TownScene implements GameScene {
   questAction: ((id: string) => void) | null = null;
   /** The horn was honked. */
   questHorn: (() => void) | null = null;
+  /** On foot in the park for a quest (Kite Day): the stick does not move her (the quest walks her), the park's
+   *  things to do keep quiet, and the on-foot camera looks at `questFocus` when it is set. */
+  questFoot = false;
+  questFocus: { x: number; z: number; zoom: number } | null = null;
+  /** A quest camera pose over the normal view (src/game/quests/camkit.ts), or null. `shift`: the lens shift as a share
+   *  of the picture height (the view offset's y). */
+  questView: { pos: THREE.Vector3; look: THREE.Vector3; fov: number; shift?: number } | null = null;
+  /** The normal view of this frame (before questView), for the quest camera kit's base pose. */
+  readonly questBase = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 32, shift: 0 };
+  private questViewOn = false;
+  private questScripted = false;
 
   constructor(private ctx: PlaceContext) {}
 
@@ -165,6 +176,9 @@ export class TownScene implements GameScene {
       project: (x: number, y: number, z: number) => this.projectPoint(x, y, z),
       refreshHud: () => this.refreshHud(),
       mode: () => this.mode,
+      input: this.ctx.input,
+      foot: () => this.footWorld,
+      camera: this.cam.camera,
     };
   }
 
@@ -810,6 +824,10 @@ export class TownScene implements GameScene {
 
     // people
     if (this.player && this.mode === 'foot') {
+      // a quest walks her (Kite Day): her own stick waits
+      if (this.questFoot) this.player.scripted = true;
+      else if (this.questScripted) this.player.scripted = false;
+      this.questScripted = this.questFoot;
       this.player.update(dt, this.park ? this.park.filter(stick) : stick);
     } else {
       this.girl.update(dt);
@@ -821,7 +839,7 @@ export class TownScene implements GameScene {
     }
     if (this.baxter && (this.mode === 'foot' || this.mode === 'board')) this.baxter.update(dt, this.girl.object.position, this.girl.speed);
     else this.dog.update(dt);
-    if (this.park && (this.mode === 'foot' || this.mode === 'board')) this.park.update(dt, this.mode === 'foot', stick);
+    if (this.park && (this.mode === 'foot' || this.mode === 'board')) this.park.update(dt, this.mode === 'foot' && !this.questFoot, this.questFoot ? { x: 0, y: 0 } : stick);
 
     this.updatePickups(dt);
     this.questTick?.(dt);
@@ -840,7 +858,7 @@ export class TownScene implements GameScene {
       this.cam.foot = Math.min(1, this.cam.foot + dt * 1.5);
       const p = this.girl.object.position;
       // in the park the camera comes close (she stays big) and frames what she is doing
-      const v = this.park?.view() ?? { x: p.x, z: p.z, zoom: 1 };
+      const v = (this.questFoot ? this.questFocus : null) ?? this.park?.view() ?? { x: p.x, z: p.z, zoom: 1 };
       this.cam.zoomWish = 1 + (v.zoom - 1) * this.cam.foot;
       this.cam.update(dt, v.x, v.z, 0, 0);
     } else if (this.questLook && this.mode === 'drive' && (this.questHold || (this.questLookSoft && Math.abs(d.v) < 2.5))) {
@@ -865,7 +883,31 @@ export class TownScene implements GameScene {
       this.cam.spotWish = 0.74;
       this.cam.update(dt, d.x, d.z, (d.x - px) / Math.max(dt, 1e-4), (d.z - pz) / Math.max(dt, 1e-4));
     }
+    this.applyQuestView();
     this.light.follow(this.cam.target);
+  }
+
+  /** The quest camera over the normal view (the normal one is kept in questBase first). */
+  private applyQuestView() {
+    const c = this.cam.camera, b = this.questBase;
+    if (!this.questViewOn) b.fov = c.fov;
+    b.pos.copy(c.position);
+    b.look.copy(this.cam.target);
+    b.shift = c.view ? c.view.offsetY / Math.max(1, c.view.fullHeight) : 0;
+    const v = this.questView;
+    if (v) {
+      const st = this.ctx.stage;
+      c.position.copy(v.pos);
+      c.lookAt(v.look);
+      c.fov = v.fov;
+      c.setViewOffset(st.width, st.height, 0, (v.shift ?? 0) * st.height, st.width, st.height);
+      c.updateMatrixWorld();
+      this.questViewOn = true;
+    } else if (this.questViewOn) {
+      c.fov = b.fov;
+      c.updateProjectionMatrix();
+      this.questViewOn = false;
+    }
   }
 
   /** Give the camera the column size and the play rect (portrait framing). */

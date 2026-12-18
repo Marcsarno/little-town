@@ -238,6 +238,10 @@
 
 /* the jiu-jitsu gym while the gi quest holds the class: the class's own strip and banner wait */
 #game.q-dojo-held .pl-dojo-strip, #game.q-dojo-held .pl-dojo-banner { visibility: hidden; }
+/* quest 18 (The Stripe) runs the class: the quest strip leads, the class's own strip and step cards wait */
+#game.q-dojo-quest .pl-dojo-strip, #game.q-dojo-quest .pl-dojo-banner { visibility: hidden; }
+/* and its camera beat: the gym's buttons, bubble and belt band step out of the picture too */
+.q-cine .pl-dojo-belt, .q-cine .pl-dojo-strip, .q-cine .pl-dojo-say, .q-cine .pl-dojo-beat, .q-cine .pl-dojo-btn, .q-cine .pl-dojo-hint, .q-cine .pl-dojo-meter, .q-cine .pl-dojo-banner { visibility: hidden !important; }
 
 /* Professor Nibbles' clue card (school): the card under the strip, the three answers stacked in the thumb zone
    (the quiz exception of docs/PORTRAIT.md: [data-i] like the lesson's answers) */
@@ -325,3 +329,4 @@
 
 /* A quest camera move (camkit.ts): the HUD, the strip and the pointers step aside while it runs; a tap skips it. */
 .q-cine .hud, .q-cine .q-strip, .q-cine .q-bang, .q-cine .q-pointer, .q-cine .bx-badge, .q-cine .q-zzz { visibility: hidden !important; }
+.q-cine .pl-town, .q-cine .pl-hint { visibility: hidden !important; }
