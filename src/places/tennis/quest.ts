@@ -45,7 +45,9 @@ const SEAT_TOP = 1.5, FOOT_REST = 1.146, THEO_SEAT = 0.444;
 /** The high five at the net: her on her side, Gregory 0.60 m across and 0.07 m toward his own left (docs/CLIPS_HANDOFF.md 7.2). */
 const FIVE_HER = new THREE.Vector3(4.1, 0, 0.3);   // just outside the right net post (x 3.5): no net between them
 const FIVE_HIM = new THREE.Vector3(0.07, 0, -0.6);
-const MATCH_FIVE_CAM = new THREE.Vector3(-0.75, 0, 0.66);  // the high five and trophy camera: court side, toward her end
+const MATCH_FIVE_CAM = new THREE.Vector3(-0.75, 0, 0.66);
+// the slap itself: from his end of the court, side-on, her face over his shoulder (he is shorter), clear of the net post
+const MATCH_SLAP_CAM = new THREE.Vector3(-0.85, 0, -0.55);  // the high five and trophy camera: court side, toward her end
 const FIVE_BACK = new THREE.Vector3(0.75, 0, 0.3);    // where Gregory bounces to after the slap (from her spot): beside her as the camera sees it
 const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
 
@@ -729,7 +731,8 @@ export class TennisQuests extends AwayQuests {
     const who = won ? her : greg;
     this.mlog.push('winnershot');
     // round the winner, from the front (her face, not her back)
-    await this.cam.orbit(() => who.actor.object.position.clone().setY(who.height * 0.6), { deg: 50, startDeg: won ? 180 : 0, dist: won ? 3.0 : 2.7, height: 0.6, secs: 1.8, hold: 0.4, fov: 42 });
+    // (stay: held until the cut to the high five, never back to the court view)
+    await this.cam.orbit(() => who.actor.object.position.clone().setY(who.height * 0.6), { deg: 50, startDeg: won ? 180 : 0, dist: won ? 3.0 : 2.7, height: 0.6, secs: 1.8, hold: 0.4, fov: 42, stay: true });
     if (!this.live) return;
     if (greg.actor.current === 'flop') await this.gregUp();
     if (!this.live) return;
@@ -739,18 +742,14 @@ export class TennisQuests extends AwayQuests {
     club.gregFace = 0;
     // she stands in her plain idle from here (the ready crouch leans her into him at this distance)
     if (her.actor.has('idle')) { this.herRest ??= her.actor.rest; her.actor.rest = 'idle'; }
-    kit.place(FIVE_HER, null);
-    club.gregTo(FIVE_HER.clone().add(FIVE_HIM), 1.8);
     const mid = FIVE_HER.clone().add(FIVE_HIM.clone().multiplyScalar(0.5)).setY(0.9);
     this.mlog.push('five');
-    // the camera is waiting at the post as they run in (the play camera would watch an empty court):
-    // from the court side, a little toward her end, both side on, the net post out of the way
-    const shot = this.cam.dolly(mid, { from: 3.4, to: 2.5, height: 0.35, dir: MATCH_FIVE_CAM.clone(), lookY: 0.95, fov: 44, secs: 3.4, hold: 0.5 });
-    await this.until(() => kit.settled('her', 0.05) && club.gregSettled(0.05));
-    if (!this.live) return;
+    // a film cut: both are already at the net post when the high five shot starts (no empty court while they run
+    // there), from his end, side-on, both head to toe (stay: held until the trophy shot cuts in)
     kit.snap('her', FIVE_HER, Math.PI);
     club.gregSnap(FIVE_HER.clone().add(FIVE_HIM), 0);
-    await this.wait(0.3);
+    const shot = this.cam.dolly(mid, { from: 3.9, to: 3.3, height: 0.45, dir: MATCH_SLAP_CAM.clone(), lookY: 0.85, fov: 46, secs: 2.2, hold: 0.4, stay: true, cut: true });
+    await this.wait(0.75);
     if (!this.live) return;
     void her.actor.playOnce(her.actor.has('high_five_down') ? 'high_five_down' : 'high_five');
     const hisFive = greg.actor.playOnce('high_five');
@@ -771,19 +770,27 @@ export class TennisQuests extends AwayQuests {
     if (won) {
       const t = makeProp(asset, 'keep_trophy');
       const sz = new THREE.Box3().setFromObject(t).getSize(new THREE.Vector3());
-      t.scale.setScalar(0.55 / Math.max(0.05, sz.y));
-      t.position.copy(her.actor.object.position).setY(1.65);
-      t.name = 'quest_trophy';
-      kit.scene.add(t);
-      this.trophy = t;
+      t.scale.setScalar(0.42 / Math.max(0.05, sz.y));
+      // centred on its own axis (it spins: an off-centre model would circle round her), then just over her head
+      // (her trophy, not a thing in the sky): its foot a hand above her hair
+      t.position.set(0, 0, 0);
+      t.updateMatrixWorld(true);
+      const tb = new THREE.Box3().setFromObject(t), tc = tb.getCenter(new THREE.Vector3());
+      t.position.set(-tc.x, -tb.min.y, -tc.z);
+      const holder = new THREE.Group();
+      holder.add(t);
+      holder.position.copy(her.actor.object.position).setY((her.height ?? 1.25) + 0.12);
+      holder.name = 'quest_trophy';
+      kit.scene.add(holder);
+      this.trophy = holder;
       audio.sparkle(0.16);
-      kit.fx.burst(t.position.clone().setY(1.9), 0xffd34d, 30);
+      kit.fx.burst(holder.position.clone().setY(holder.position.y + 0.3), 0xffd34d, 30);
       this.mlog.push('trophy');
       // the same side as the high five, backed off and up: both of them head to toe, the trophy over her head
-      await this.cam.dolly(FIVE_HER.clone().addScaledVector(FIVE_BACK, 0.5).setY(1.15), { from: 3.9, to: 3.3, height: 0.25, dir: MATCH_FIVE_CAM.clone(), lookY: 1.2, fov: 50, secs: 1.8, hold: 0.6 });
+      // held under the card (stay), released when the card goes
+      await this.cam.dolly(FIVE_HER.clone().addScaledVector(FIVE_BACK, 0.35).setY(1.1), { from: 3.7, to: 3.1, height: 0.3, dir: MATCH_FIVE_CAM.clone(), lookY: 1.15, fov: 50, secs: 1.8, hold: 0.6, stay: true, cut: true });
       if (!this.live) return;
-      club.questFace = null;
-      club.gregFace = null;
+      // (they keep facing the camera under the card: matchReset lets go)
     }
     finishMatch(won);
     quests.stepDone(def.id, index);
@@ -848,6 +855,7 @@ export class TennisQuests extends AwayQuests {
     this.mb?.hideScore();
     const again = await (this.mb ??= new MatchBoard(this.stage.container)).showCard({ won, stars: r.stars, bubbles: r.bubbles, keepsake: !!r.keepsake, keepName: def.keepName });
     if (!this.live) return;
+    this.cam.release();
     this.trophy?.removeFromParent();
     this.trophy = null;
     this.mb?.hideScore();

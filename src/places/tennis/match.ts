@@ -231,7 +231,7 @@ export class MatchBoard {
     this.bigT = seconds;
   }
 
-  /** The reward card; resolves true for "Rematch!". The lose card has two big buttons, the win card a tap anywhere. */
+  /** The reward card; resolves true for "Rematch!". The lose card: Rematch in the action slot (bottom right), Done in the way-out slot (bottom left); the win card a tap anywhere. */
   showCard(c: MatchCard): Promise<boolean> {
     const t = TEXT.match.card;
     this.card.innerHTML = `
@@ -244,7 +244,7 @@ export class MatchBoard {
     this.card.hidden = false;
     this.card.classList.toggle('lose', !c.won);
     this.btns.hidden = c.won;
-    this.btns.innerHTML = c.won ? '' : `<button class="q-leave m-again" data-act="rematch"><i class="emo">🎾</i><span>${esc(t.rematch)}</span></button><button class="q-leave m-done" data-act="done"><i class="emo">👍</i><span>${esc(t.done)}</span></button>`;
+    this.btns.innerHTML = c.won ? '' : `<button class="m-again lt-do" data-act="rematch"><i class="emo">🎾</i><span>${esc(t.rematch)}</span></button><button class="m-done lt-exit" data-act="done" aria-label="${esc(t.done)}"><i class="x">✕</i><span>${esc(t.done)}</span></button>`;
     return new Promise((res) => (this.cardRes = res));
   }
 

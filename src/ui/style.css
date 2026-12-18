@@ -168,18 +168,30 @@ html, body {
 }
 #game .lt-do[data-kind='done'] > .emo, #game .lt-do[data-kind='done'] > svg { filter: grayscale(1) opacity(0.55); }
 #game .lt-do .clock {
-  position: absolute;
-  left: calc(var(--u) * 4.2);
-  top: 8px;
-  width: 30px;
-  height: 30px;
+  position: relative;
+  flex: none;
+  width: calc(var(--u) * 6.4);
+  height: calc(var(--u) * 6.4);
   border-radius: 50%;
-  border: 3px solid #fff;
   box-sizing: border-box;
-  background: conic-gradient(#6a737d calc(var(--pie, 0) * 360deg), #ffffff 0);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  border: 3px solid #fff;
+  /* the ring fills grey as the wait runs out (--pie 0..1) */
+  background: conic-gradient(#8a939c calc(var(--pie, 0) * 360deg), #f4f6f8 0);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  display: grid;
+  place-items: center;
 }
-#game .lt-do .clock::after { content: '\23F1\FE0F'; position: absolute; right: -14px; bottom: -12px; font: 18px/1 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; text-shadow: none; }
+#game .lt-do .clock > i {
+  font: calc(var(--u) * 3.6) / 1 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+  font-style: normal;
+  text-shadow: none;
+  width: 72%;
+  height: 72%;
+  border-radius: 50%;
+  background: #fff;
+  display: grid;
+  place-items: center;
+}
 #game .lt-do.wobble { animation: lt-wobble 0.5s ease-in-out; }
 @keyframes lt-wobble { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-5deg); } 40% { transform: rotate(4deg); } 60% { transform: rotate(-3deg); } 80% { transform: rotate(2deg); } }
 /* a task's step: same green; a step to hold fills from the left while it is held; between steps it rests */

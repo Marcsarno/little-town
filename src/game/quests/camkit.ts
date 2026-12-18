@@ -39,7 +39,10 @@ const smooth = (k: number) => k * k * (3 - 2 * k);
 const clamp01 = (k: number) => Math.max(0, Math.min(1, k));
 
 /** Common options: `secs` the move itself (eases in and out are added: IN + secs + hold + OUT <= about 4 s). */
-interface ShotOpts { secs?: number; hold?: number; fov?: number }
+/** `stay`: at the end the shot holds its last picture (the promise resolves) until the next shot or release(): the next shot
+ *  glides on from there, never back through the normal view (no sweep across an empty court between two shots). */
+/*  `cut`: the shot starts at once on its first picture (a film cut), no glide in. */
+interface ShotOpts { secs?: number; hold?: number; fov?: number; stay?: boolean; cut?: boolean }
 
 /** Seconds of the ease from the normal view into a shot, and back out. */
 const IN = 0.55, OUT = 0.6, SKIP_OUT = 0.3;
@@ -50,8 +53,10 @@ interface Shot {
   secs: number;
   hold: number;
   t: number;
-  /** 'in' | 'move' | 'out'; out starts from `from`. */
-  phase: 'in' | 'move' | 'out';
+  /** 'in' | 'move' | 'held' (stay) | 'out'; out starts from `from`, in from `start` (or the normal view). */
+  phase: 'in' | 'move' | 'held' | 'out';
+  stay: boolean;
+  start: CamPose | null;
   outT: number;
   outDur: number;
   from: CamPose | null;
@@ -72,7 +77,7 @@ export class QuestCam {
 
   /** A move or a slowmo is on (the scene holds her still; a tap skips). */
   get active() {
-    return !!this.shot || !!this.slow;
+    return (!!this.shot && this.shot.phase !== 'held') || !!this.slow;
   }
 
   get moveName() {
@@ -82,7 +87,7 @@ export class QuestCam {
   /** A tap: the move goes straight to a short ease back to the normal view; a slowmo ends. */
   skip() {
     const s = this.shot;
-    if (s && s.phase !== 'out') this.beginOut(s, SKIP_OUT);
+    if (s && s.phase !== 'out' && s.phase !== 'held') this.beginOut(s, SKIP_OUT);
     if (this.slow) { this.slow.t = Math.max(this.slow.t, this.slow.secs); }
   }
 
@@ -157,16 +162,24 @@ export class QuestCam {
     return new Promise<void>((res) => (this.slow = { t: 0, secs: Math.min(1, secs), scale, res }));
   }
 
+  /** A held (stay) shot eases back to the normal view. */
+  release() {
+    const s = this.shot;
+    if (s && s.phase === 'held') this.beginOut(s, OUT);
+  }
+
   // ------------------------------------------------------------------ running a shot
   private run(name: string, subject: Sub, o: ShotOpts, path: (u: number, s: THREE.Vector3) => CamPose) {
     this.shot?.res();
+    // a shot on screen (held or not): the new one starts from that picture
+    const start = this.shot && this.current ? { pos: this.current.pos.clone(), look: this.current.look.clone(), fov: this.current.fov, shift: this.current.shift } : null;
     this.log.push(name);
     const sub = () => at(subject);
     const secs = Math.max(0.6, Math.min(2.8, o.secs ?? 1.8));
     const hold = Math.max(0, Math.min(1.2, o.hold ?? 0.3));
     this.rig.hud?.(true);
     return new Promise<void>((res) => {
-      this.shot = { path: (u) => path(u, sub()), subject: sub, secs, hold, t: 0, phase: 'in', outT: 0, outDur: OUT, from: null, res, name };
+      this.shot = { path: (u) => path(u, sub()), subject: sub, secs, hold, t: 0, phase: o.cut ? 'move' : 'in', stay: !!o.stay, start, outT: 0, outDur: OUT, from: null, res, name };
     });
   }
 
@@ -205,13 +218,18 @@ export class QuestCam {
     let pose: CamPose;
     if (s.phase === 'in') {
       const k = smooth(clamp01(s.t / IN));
-      pose = this.blend(this.rig.base(), s.path(0), k, subject);
+      pose = this.blend(s.start ?? this.rig.base(), s.path(0), k, subject);
       if (s.t >= IN) { s.phase = 'move'; s.t = 0; }
     } else if (s.phase === 'move') {
       const u = smooth(clamp01(s.t / s.secs));
       pose = s.path(u);
       this.rig.safe?.(pose.pos, subject);
-      if (s.t >= s.secs + s.hold) this.beginOut(s, OUT);
+      if (s.t >= s.secs + s.hold) {
+        if (s.stay) { s.phase = 'held'; s.res(); } else this.beginOut(s, OUT);
+      }
+    } else if (s.phase === 'held') {
+      pose = s.path(1);
+      this.rig.safe?.(pose.pos, subject);
     } else {
       s.outT += realDt;
       const k = smooth(clamp01(s.outT / s.outDur));

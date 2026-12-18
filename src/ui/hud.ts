@@ -328,7 +328,8 @@ export class Hud {
       const l = look ?? ACTIONS[id as ActionId];
       this.action.dataset.id = id;
       this.action.dataset.kind = l.kind ?? '';
-      this.action.innerHTML = `${pic(l.icon)}<span>${l.label}</span>${l.kind === 'done' ? '<b class="clock"></b>' : ''}`;
+      // done for now: the clock IS the picture (a stopwatch in a ring that fills as the wait runs out), not the task's
+      this.action.innerHTML = l.kind === 'done' ? `<b class="clock"><i>⏱️</i></b><span>${l.label}</span>` : `${pic(l.icon)}<span>${l.label}</span>`;
       this.fitLabel();
       this.bump(this.action);
     }
