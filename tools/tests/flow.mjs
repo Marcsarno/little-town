@@ -121,7 +121,9 @@ async function reachTop(label, b, el) {
   const t = lay.topBand;
   const inBand = b.x >= t.x - 0.5 && b.y >= t.y - 0.5 && b.x + b.w <= t.x + t.w + 0.5 && b.y + b.h <= t.y + t.h + 0.5;
   const inPlay = inside(b, lay.playRect);
-  check(`${label}: reachable (top band or play rect, >= 56 px, not covered)`, (inBand || inPlay) && Math.min(b.w, b.h) >= 56 && hit === 'ok', `box ${fmtBox(b)}, band ${JSON.stringify(t)}, hit ${hit}`);
+  // Dec 19 button map (docs/INTERACTION.md section 0): the way out and the action button live in the bottom slot row
+  const inThumb = inside(b, lay.thumbZone);
+  check(`${label}: reachable (top band, play rect or slot row, >= 56 px, not covered)`, (inBand || inPlay || inThumb) && Math.min(b.w, b.h) >= 56 && hit === 'ok', `box ${fmtBox(b)}, band ${JSON.stringify(t)}, hit ${hit}`);
 }
 
 // ------------------------------------------------------------------ m: everywhere
@@ -527,7 +529,7 @@ try {
         const cur = await page.evaluate(() => __school.current());
         if (!cur) break;
         const answers = await boxesOf('.pl-school-panel [data-i]');
-        await reach(`(c) school question ${i + 1}`, answers, { button: true, el: '.pl-school' });
+        await reach(`(c) school question ${i + 1}`, answers, { above: true, el: '.pl-school' });
         if (i === 0) await shot('school-question');
         if (i === 1) {
           const wrong = cur.buttons.findIndex((_, k) => k !== cur.rightIndex);
@@ -624,6 +626,14 @@ try {
     check('(f) two toys played', ['slide', 'hopscotch'].every((x) => rs.played.includes(x)), rs.played.join(','));
     // Back to class
     b = await bxs();
+    // Dec 19 button map: one action button, so "To class" shows once she walks off the toy's spot
+    for (let i = 0; i < 4 && !b.ui.back; i++) {
+      await page.evaluate(() => __lt.stick(0, 1));
+      await tick(0.6);
+      await page.evaluate(() => __lt.stick(0, 0));
+      await tick(0.6);
+      b = await bxs();
+    }
     const nLeft = (await placeLeft()).length;
     const lessonStarsBefore = rs.lessonStars;
     await touchBox(b.ui.back);
@@ -787,7 +797,8 @@ try {
     await tick(0.5);
     const db = await page.evaluate(() => __dojo.boxes());
     const btn = db.buttons[0];
-    await reach('(h) dojo end card', btn ? [{ ...btn, name: 'Back to town' }] : [], { button: true, el: '.pl-dojo-end' });
+    // Dec 19 button map: the end card's way out is the pulsing ✕ Leave (bottom left), not a button on the card
+    await reach('(h) dojo end card', btn ? [{ ...btn, name: 'Back to town' }] : [], { button: true, el: '.pl-dojo-end, .pl-dojo-exit' });
     const card = await page.evaluate(() => document.querySelector('.pl-dojo-card')?.textContent ?? '');
     await shot('dojo-end-card');
     s = await dj();

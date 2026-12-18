@@ -7,6 +7,55 @@ tutorial", then "Baxter guides her from quest to quest so she never feels lost".
 does all four, and how a place can use the same parts. (Design: docs/QUESTS.md "Baxter the guide";
 portrait zones: docs/PORTRAIT.md.)
 
+## 0. The button map (Dec 19; every screen but tennis)
+
+The owner (Dec 19): "Sometimes buttons appear in different spots, and you don't know where you click one time
+versus another time. It should be easy and intuitive for a kid." So every screen (home, every task, the
+wardrobe and decorate views, the town, the park, school and recess, the dojo, the squishy and shoe shops) puts
+the same kinds of button in the same places:
+
+```
+ +--------------------------------------+
+ | 0  0  1     [quest strip]   [jobs/?] |  top band (64 px): counters left, quest strip centre,
+ |            ( speech line )           |  sound / jobs pill / where-to pin top right; speech in one band
+ |                               [iPad] |  under it, never over a button; iPad: right edge, upper half
+ |                                      |
+ |            the world / task          |
+ |                                      |
+ |- - - - - - - - - - - - - - - - - - - |  bottom 30 %: only these three
+ | ( X )                    [ pic  Do ] |
+ | Stop      joystick       [ word    ] |
+ +--------------------------------------+
+   lt-exit (84 round)        lt-do (200 x 92)
+```
+
+- **Bottom right: ONE action button** (`#game .lt-do`, `src/ui/style.css` "THE BUTTON MAP"): 200 x 92 px, green,
+  white bold text 24 px (18 px for its small second line), a picture and one to three words. Every place uses
+  the class; no place sets its own size, colour or spot.
+- **Bottom left: ONE way out** (`#game .lt-exit`): a round 84 px white button with a red ring, a red ✕ and one
+  word ("Stop" in a task or a view, "Leave" in a place). It is the only exit control: no Back, Bye, Done or
+  Get in variants. It is there from the first frame of every task and mini-game; one tap leaves, no question, no
+  penalty, nothing half-done (a task left in its first 2 s counts for nothing and starts no wait). At the end of
+  a lesson (school, dojo) it pulses (`.call`) instead of a separate Done button.
+- **Colours mean one thing each**: green = do it; grey with a ⏱ = done for now; red ✕ = leave.
+- **Nothing else tappable in the bottom 30 %** but those two and the joystick. A place's own choice buttons
+  (school answers, dojo pads, wardrobe swatches) sit above that row; tennis keeps its own court controls.
+- Sizes: action ≥ 72 px tall, everything else ≥ 64 px; text 18 px or more, bold, high contrast, never cut off.
+- **Never started by accident**: the action button fires on release; a finger that slides 14 px becomes the
+  joystick; a finger that lands within 0.4 s of the label changing (`ARM_S`), or while she is still walking
+  (speed ≥ 0.6 m/s, `hud.still`), becomes the joystick too. The town's button follows the same rule.
+- **Done for now** (`stations/system.ts` `CHORES`, `REST_S`): a finished chore rests 6 minutes of play time
+  (`save.playT`, scene time, never a real timer) or until she sleeps. Its button shows the chore's picture in
+  grey, "Done!" and a ⏱ badge whose pie fills as the wait runs out; pressing it wobbles the button and says
+  one short line once ("All clean! Later!"). Its sparkle is off while it rests. A quest step that needs the
+  station overrides the wait. Chores: cook, dishes, feed, bed, tidy, teeth, bath, mop, water. Play (never rests):
+  piano, tree, swing, fetch, TV, the views, family, the toys and the places' games.
+- **Chores do not crowd the quest's thing** (`home-scene.ts` `QUIET_R`): while a quest step's thing is active,
+  any other station, view or person within 2.5 m of it is not offered (no button, no sparkle) unless she is at
+  least 1 m nearer to that other thing.
+- **Words**: action + thing in one to three plain words, the same on the button and beside the ring, matching
+  the gesture: "Scrub ..." for rub, "Hold ..." for hold, a swipe shows its arrow (⬆ ⬇ ⬅ ➡).
+
 ## 1. The shimmer (`src/game/shimmer.ts`)
 
 A small, calm sparkle on everything she can do something with. Done (or picked up), it fades out; a daily
@@ -65,12 +114,12 @@ moved the first one up, so the button under her thumb changed place.
   from an ordinary thing, and never while her finger is down on the button.
 - **Fires on release**, not on touch:
   - A press that slides more than 14 px becomes the joystick (`Hud.toStick` → `Input.adopt`).
-  - So does a finger that lands within 0.2 s of the label changing.
+  - So does a finger that lands within 0.4 s of the label changing (`ARM_S`), or while she is still walking.
   - So a thumb that lands to walk never starts anything.
-  - Back, Play and the jobs pill still act on touch; they are far from the action button.
+  - The ✕ way out, Play and the jobs pill still act on touch; they are far from the action button.
 - **Nothing tappable next to or under it** (rule d): the two-button stacking is gone (`.station2` is no
-  longer made), the jobs pill and the counters stay in the top band, and the Back button keeps its place on
-  the left.
+  longer made), the jobs pill and the counters stay in the top band, and the ✕ way out keeps its place on
+  the left (section 0).
 - **3D taps** stay, but only for things that cannot start anything by accident:
   - Gumdrop when he is found (a deliberate tap on him).
   - The quest's "!" and its finds.
@@ -274,7 +323,7 @@ action button or something."
   (`holdStep`; a quick tap still scrubs for 0.6 s). Letting go stops; the progress stays. A step finished under a
   held button never starts the next one: a new press is needed.
 - Touching the thing itself still works and does the same; the two never disagree. The button acts the moment
-  the finger lands (no joystick in a task); `Back` stays bottom left.
+  the finger lands (no joystick in a task); the ✕ Stop stays bottom left, from the task's first frame.
 - Hooks: `__lt.stepButton()` (look, the finger), `__lt.holdButton(on)`, `__lt.press('step')`.
 
 ### The first five tasks (Job C)

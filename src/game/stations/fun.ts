@@ -66,7 +66,7 @@ export const tree: Activity = {
     for (let i = 0; i < 6; i++) {
       const b = c.part(`bauble_${i}`), slot = c.part(`slot_${i}`);
       out.push({
-        gesture: { kind: 'tap' }, target: dot, caption: i === 0 ? 'Tap the sparkle!' : 'Hang it here!',
+        gesture: { kind: 'tap' }, target: dot, caption: i === 0 ? 'Pick a ball!' : 'Hang it up!',
         begin() {
           dot.position.copy(worldPos(slot));
           dot.visible = true;
@@ -151,7 +151,7 @@ export const piano: Activity = {
     };
     pianoNotes.set(c, 0);
     return TUNE.map((n, j): Step => ({
-      gesture: { kind: 'tap' }, target: keys[n], caption: j === 0 ? 'Play this key!' : 'This one!',
+      gesture: { kind: 'tap' }, target: keys[n], caption: 'Play the key!',
       begin() { lit = n; },
       touch(x, y, api) {
         // the glowing key wins inside its own touch box; elsewhere the nearest key plays
@@ -229,7 +229,7 @@ export const water: Activity = {
       const plant = c.part(`plant_${i}`);
       let p = new THREE.Vector3();
       out.push({
-        gesture: { kind: 'hold', seconds: 1.1 }, target: plant, caption: i === 0 ? 'Hold to water!' : 'Hold!',
+        gesture: { kind: 'hold', seconds: 1.1 }, target: plant, caption: 'Hold to water!',
         begin() {
           p = worldPos(plant);
           void hop(c, can, at(p, p.y + 0.3).addScaledVector(c.forward, -0.12), 0.15, 0.4).then(() => c.tween(0.2, (k) => (can.rotation.x = 0.7 * k)));
@@ -285,7 +285,7 @@ const PIVOT_H = 2.3;
 const ROPE = 1.85;
 
 export const swing: Activity = {
-  id: 'swing', side: 25, pitch: 38, label: 'Go on the swing', icon: '🌳', room: 'yard', view: 2.6,
+  id: 'swing', side: 25, pitch: 38, label: 'Ride the swing', icon: '🌳', room: 'yard', view: 2.6,
   frame: (c) => [c.part('seat'), c.local(0, 1.25, 0), c.local(0, 0, 0)],
   tally: (c) => ({ icon: '💨', of: 6, done: () => swingPushes.get(c) ?? 0 }),
   parts: () => [
@@ -488,7 +488,7 @@ export const fetch: Activity = {
     };
     fetched.set(c, 0);
     return [0, 1, 2].map((n): Step => ({
-      gesture: { kind: 'swipe', dir: 'up' }, target: b, caption: n === 0 ? 'Throw the ball!' : 'Again!',
+      gesture: { kind: 'swipe', dir: 'up' }, target: b, caption: 'Throw the ball!',
       swiped(dx) { side = Math.max(-1, Math.min(1, dx * 2)); },
       react: () => throwOnce(n).then(() => void fetched.set(c, n + 1)),
     }));

@@ -135,7 +135,7 @@ export const scrub: Activity = {
       api.done();
     };
     return [{
-      gesture: { kind: 'rub', amount: 1 }, target: null, caption: 'Scrub it off!',
+      gesture: { kind: 'rub', amount: 1 }, target: null, caption: 'Scrub the wall!',
       meter: () => Math.min(1, layer.clean / CLEAN_ENOUGH),
       begin() {
         void hop(c, sp, new THREE.Vector3(a.x - 0.04, 0.55, c.entry.pos[1]), 0.2, 0.45).then(() => at(new THREE.Vector3(a.x, 0.55, c.entry.pos[1])));

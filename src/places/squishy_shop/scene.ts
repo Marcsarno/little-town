@@ -409,10 +409,10 @@ export class ShopScene implements GameScene {
     r.className = 'pl-squishy_shop';
     r.innerHTML = `
       <div class="pl-squishy_shop-count"><i>🧸</i><span></span></div>
-      <button class="pl-squishy_shop-leave" aria-label="Leave"><i>🚪</i><span>Bye!</span></button>
-      <button class="pl-squishy_shop-go" aria-label="Surprise machine"></button>
+      <button class="pl-squishy_shop-leave lt-exit" aria-label="Leave"><i class="x">✕</i><span>Leave</span></button>
+      <button class="pl-squishy_shop-go lt-do" aria-label="Surprise machine"></button>
       <div class="pl-squishy_shop-banner" hidden></div>
-      <button class="pl-squishy_shop-done" hidden aria-label="Done">${CHECK_SVG}<span>Done</span></button>`;
+      <button class="pl-squishy_shop-done lt-do" hidden aria-label="Keep it">${CHECK_SVG}<span>Keep it!</span></button>`;
     const hud = this.ctx.stage.container.querySelector('.hud');
     this.ctx.stage.container.insertBefore(r, hud);
     const q = <T extends HTMLElement>(s: string) => r.querySelector(s) as T;
@@ -444,8 +444,9 @@ export class ShopScene implements GameScene {
     this.countEl.textContent = `${this.ownedCount()} / ${this.items.length}`;
     const free = freeGoToday(this.slice);
     const afford = bubbles() >= RULES.GO_PRICE;
-    this.goBtn.className = 'pl-squishy_shop-go ' + (free ? 'free' : 'price' + (afford ? '' : ' no'));
-    this.goBtn.innerHTML = free ? 'FREE!' : `${BUBBLE_SVG}<span>${RULES.GO_PRICE}</span>`;
+    // the button map's action slot (docs/INTERACTION.md 0): a picture and what happens ("Turn it!"), the price below
+    this.goBtn.className = 'pl-squishy_shop-go lt-do ' + (free ? 'free' : 'price' + (afford ? '' : ' no'));
+    this.goBtn.innerHTML = free ? '<i class="emo">🎁</i><span>Turn it!<small>Free!</small></span>' : `${BUBBLE_SVG}<span>Turn it!<small>${RULES.GO_PRICE} bubbles</small></span>`;
     const busy = this.mode !== 'shop';
     this.goBtn.classList.toggle('busy', busy);
     this.doneBtn.hidden = !(this.mode === 'in' || this.mode === 'hero');
@@ -464,7 +465,7 @@ export class ShopScene implements GameScene {
     const key = `${w}x${h}|${stage.safe.top}|${stage.safe.bottom}`;
     if (!force && key === this.size) return;
     this.size = key;
-    const play = stage.playRect(), thumb = stage.thumbZone(), band = stage.topBand();
+    const play = stage.playRect(), thumb = stage.thumbZone();
     // a window much shorter than a phone (held sideways) shrinks everything a little
     const f = (this.f = clamp(h / 740, 0.5, 1));
     const k = (this.k = K0 * f);
@@ -525,14 +526,15 @@ export class ShopScene implements GameScene {
     const p = this.px(m.position.x, this.machineY - 2.0 * this.ms, 1.1);
     const bw = Math.min(170, Math.max(130, 2.3 * this.ms * k)), bh = BTN_H;
     const by = clamp(p.y - bh / 2, thumb.y + 4, thumb.y + thumb.h - bh - 4);
-    this.place(this.goBtn, w / 2 - bw / 2, by, bw, bh);
-    this.goBtn.style.fontSize = '32px';
+    // (the big button is in the button map's action slot, bottom right: src/ui/style.css)
+    void bw; void by;
 
     // --- Pippa and her counter: in the free corner right of the machine's foot (nothing to tap there)
     const mRight = w / 2 + 1.55 * this.ms * k * zf;
     const space = w - mRight - 8;
     this.pippa.setMinBubbleY(shelfTop + shelfH + 6);
-    const floorY = bottomPx - 8 * f;
+    // (her counter stands on the slot row's top edge, so the action button in the bottom-right slot never covers her)
+    const floorY = Math.min(bottomPx - 8 * f, thumb.y + thumb.h - 22 - 96 - 10);
     const headRoom = floorY - (shelfTop + shelfH + 4);   // she never reaches up into the shelf (a short column: she is smaller, or not there)
     const pippaPx = Math.min(180 * f, space * 2, headRoom);
     if (space >= 56 && pippaPx >= 96) {
@@ -552,10 +554,7 @@ export class ShopScene implements GameScene {
     this.padBase = Math.min(1, (w - 40) / (3.2 * k * zh));
 
     // --- buttons and cards
-    const lw = Math.min(124, w * 0.3);
-    this.place(this.leaveBtn, w - 12 - stage.safe.right - lw, band.y + (band.h - 56) / 2, lw, 56);
-    const dw = 200;
-    this.place(this.doneBtn, w / 2 - dw / 2, thumb.y + thumb.h - BTN_H - 24, dw, BTN_H);
+    // "✕ Leave" and the action button: the button map's two slots (src/ui/style.css), not placed here
     this.place(this.countEl.parentElement!, w / 2 - 70, play.y + 2 * f, 140, 32 * f);
     const bst = this.bannerEl.style;
     bst.top = `${play.y + 6}px`;

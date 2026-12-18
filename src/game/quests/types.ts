@@ -9,8 +9,8 @@ import type { Line } from './text';
 export type Who = 'mom' | 'dad' | 'lilah' | 'djadju' | 'babcia' | 'gumdrop' | 'baxter' | 'arianna'
   /** People out in the town and the places: Kayla and Harper (the park), Coach Theo (tennis), the shoe store's clerk,
    *  Ms. Nora (school) and Coach Rafa (the jiu-jitsu gym); Pippa (the squishy shop, out at its door in the town for
-   *  quest 16) and Maya and Jo (her classmates, quest 17). */
-  | 'kayla' | 'harper' | 'theo' | 'clerk' | 'nora' | 'rafa' | 'pippa' | 'maya' | 'jo';
+   *  quest 16) and Maya and Jo (her classmates, quest 17); Gregory (her tennis friend at the club, quest 21). */
+  | 'kayla' | 'harper' | 'theo' | 'clerk' | 'nora' | 'rafa' | 'pippa' | 'maya' | 'jo' | 'gregory';
 
 /**
  * A thing a step points at. The scene the step is in turns it into a place in its world.
@@ -88,6 +88,11 @@ export interface QuestDef {
   callIcon?: string;
   intro: Line[];
   steps: StepDef[];
+  /**
+   * The reward may depend on how it went (quest 21, the match: a win gives the keepsake, a first loss a smaller
+   * reward). Called by the manager with the usual reward; `owned`: the keepsake is already on the shelf.
+   */
+  reward?: (base: Reward, info: { fresh: boolean; owned: boolean }) => Reward;
 }
 
 /**

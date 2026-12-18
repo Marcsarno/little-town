@@ -1,6 +1,7 @@
 // The quests of docs/QUESTS.md section 3 and "The next ten quests". A quest with no steps yet is not built: it is skipped when
 // the next quest is chosen (so the order goes on with the next built one) and never offered as a replay.
 // Words live in text.ts; this file says what happens.
+import { matchRecord } from '../../places/tennis/progress';
 import { TEXT } from './text';
 import type { QuestDef } from './types';
 
@@ -84,6 +85,24 @@ export const QUESTS: QuestDef[] = [
       { id: 'find', kind: 'collect', where: 'town', find: 'balls', count: 6, icon: '🎾', strip: T.balls.find.strip, after: T.balls.find.all },
       { id: 'hit', kind: 'custom', custom: 'basket', where: 'tennis', count: 6, icon: '🧺', strip: T.balls.hit.strip, after: T.balls.hit.after },
     ],
+  },
+  {
+    // quest 21: Gregory, her tennis friend, wants a real match (src/places/tennis/match.ts, quest.ts). Offered right after
+    // Coach Theo's balls quest (the order of this list); a win puts the trophy on the shelf, a first loss gives less
+    // and the trophy waits for her first win (a rematch from the card, or the replays later)
+    id: 'match', n: 21, title: T.match.title, giver: 'gregory', giverAt: 'tennis', call: T.match.call, callIcon: '🎾',
+    stars: 3, bubbles: 7, keepsake: 'keep_trophy', keepName: T.match.keepsake, keepIcon: '🏆',
+    intro: T.match.intro,
+    steps: [
+      // CAM walk-on, slow motion on match point's last hit, the winner shot; the high five at the net
+      { id: 'play', kind: 'custom', custom: 'match', where: 'tennis', icon: '🎾', strip: T.match.play.strip, say: T.match.play.say },
+    ],
+    reward: (base, { owned }) => {
+      const won = matchRecord().last === 'won';
+      if (won && !owned) return { stars: 3, bubbles: 7, keepsake: 'keep_trophy', replay: base.replay };
+      if (!won && !base.replay) return { stars: 2, bubbles: 4, keepsake: null, replay: false };
+      return { ...base, keepsake: null };
+    },
   },
   {
     // Mom's stinky gi bag: the washer and the clothesline on the yard side (home.ts), Baxter's belt chase in the yard,
@@ -277,4 +296,6 @@ export const KEEPSAKE_SLOT: Record<string, number> = {
   // quests 11 to 20: the second shelf (shelf.ts), slots 24..47, its top row first
   keep_duckie: 42, keep_pancake: 43, keep_tooth: 44, keep_kite: 45, keep_robot: 46, keep_squish: 47,
   keep_ribbon: 37, keep_board: 38, keep_spoon: 39, keep_photo: 40,
+  // quest 21
+  keep_trophy: 41,
 };

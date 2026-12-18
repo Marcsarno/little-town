@@ -50,6 +50,8 @@ export class DojoUi {
   onButton: (id: string) => void = () => {};
   onBeat: () => void = () => {};
 
+  private exitBtn!: HTMLButtonElement;
+
   constructor(container: HTMLElement) {
     const r = this.root;
     r.className = 'pl-dojo';
@@ -59,9 +61,10 @@ export class DojoUi {
       <div class="pl-dojo-meter" hidden><i class="emo">🤝</i><div class="bar"><b></b></div><span></span></div>
       <div class="pl-dojo-say" hidden><i class="emo">🥋</i><span></span></div>
       <div class="pl-dojo-banner" hidden></div>
-      <button class="pl-dojo-beat" hidden><div class="ring"></div><i class="emo"></i><span>Tap!</span></button>
+      <button class="pl-dojo-beat lt-do" hidden><div class="ring"></div><i class="emo"></i><span>Tap!</span></button>
       <div class="pl-dojo-arrow" hidden><div class="shaft"><i></i></div><b></b></div>
-      <button class="pl-dojo-btn" hidden></button>
+      <button class="pl-dojo-btn lt-do" hidden></button>
+      <button class="pl-dojo-exit lt-exit" data-id="leave" aria-label="Leave"><i class="x">✕</i><span>Leave</span></button>
       <div class="pl-dojo-hint" hidden><i class="emo">👆</i></div>
       <div class="pl-dojo-end" hidden></div>`;
     const hud = container.querySelector('.hud');
@@ -81,6 +84,9 @@ export class DojoUi {
     const press = (e: PointerEvent, f: () => void) => { e.preventDefault(); e.stopPropagation(); f(); };
     this.btn.addEventListener('pointerdown', (e) => press(e, () => this.onButton(this.btn.dataset.id ?? '')));
     this.beat.addEventListener('pointerdown', (e) => press(e, () => this.onBeat()));
+    // the one way out (bottom left, from the first frame: docs/INTERACTION.md 0)
+    this.exitBtn = q('.pl-dojo-exit');
+    this.exitBtn.addEventListener('pointerdown', (e) => press(e, () => this.onButton('leave')));
     this.end.addEventListener('pointerdown', (e) => {
       const b = (e.target as HTMLElement).closest('button');
       if (b) press(e, () => this.onButton(b.dataset.id ?? ''));
@@ -251,7 +257,9 @@ export class DojoUi {
         <p>${esc(v.line)}</p>
         <div class="take"><i class="emo">⭐</i><b>+${v.take}</b><span>stars for you!</span></div>
       </div>
-      <button class="go" data-id="back"><i class="emo">🚗</i><span>Back to town</span></button>`;
+`;
+    // no other button at the end: the way out ("✕ Leave") calls her
+    this.exitBtn.classList.add('call');
   }
 
   get endShown() {
@@ -292,7 +300,7 @@ export class DojoUi {
     const parts: [string, Element | null][] = [
       ['belt', this.beltEl], ['strip', this.strip], ['say', this.say], ['meter', this.meter], ['banner', this.banner],
       ['beat', this.beat], ['arrow', this.arrow.querySelector('.shaft')], ['button', this.btn], ['hint', this.hintEl],
-      ['endCard', this.end.querySelector('.pl-dojo-card')], ['back', this.end.querySelector('button')],
+      ['endCard', this.end.querySelector('.pl-dojo-card')], ['back', this.exitBtn],
     ];
     for (const [k, el] of parts) {
       const b = this.boxOf(el);

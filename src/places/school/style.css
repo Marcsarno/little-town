@@ -63,21 +63,24 @@
 
 /* the answers: the thumb zone, stacked (2-3 answers) or 2 x 2 */
 .pl-school-panel {
+  /* the answers sit just above the thumb zone's two slots (docs/INTERACTION.md 0: "✕ Leave" bottom left, "Next" bottom right) */
   position: absolute;
   left: 12px;
   right: 12px;
-  bottom: var(--safe-b, 0px);
-  height: var(--thumb-h);
+  bottom: calc(var(--safe-b, 0px) + 122px);
+  height: calc(var(--thumb-h) - 76px);
   box-sizing: border-box;
-  padding-bottom: 10px;
+  padding-bottom: 4px;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   gap: 12px;
 }
 .pl-school-panel.grid { display: grid; grid-template-columns: 1fr 1fr; align-content: end; }
+.pl-school-panel.odd button:last-child { grid-column: span 2; }
+.pl-school-panel.long { grid-template-columns: 1fr; height: 224px; }
 .pl-school-panel button {
-  min-height: 60px;
+  min-height: 64px;
   padding: 4px 12px;
   border-radius: 18px;
   background: linear-gradient(#ffffff, #fff1f5);
@@ -89,8 +92,8 @@
   box-shadow: inset 0 0 0 3px #f2a9c0, 0 5px 0 #e48aa8;
   transition: transform 0.1s;
 }
-.pl-school-panel[data-t='1'] button { font-size: 20px; min-height: 58px; }
-.pl-school-panel[data-t='2'] button { font-size: 18px; min-height: 56px; padding: 2px 10px; }
+.pl-school-panel[data-t='1'] button { font-size: 20px; min-height: 64px; }
+.pl-school-panel[data-t='2'] button { font-size: 18px; min-height: 64px; padding: 2px 10px; }
 .pl-school-panel[data-t='2'] { gap: 12px; }
 .pl-school-panel button:active:not(:disabled) { transform: translateY(3px); }
 .pl-school-panel button.wrong { background: #ece6df; color: #a8998a; box-shadow: inset 0 0 0 2.5px #d8c9ba; }
@@ -146,24 +149,12 @@
 }
 .pl-school-clock .emo { font-size: 24px; }
 .pl-school-clock.low b { color: #e0566b; }
-.pl-school-back {
-  position: absolute;
-  right: 12px;
-  top: calc(var(--band-top, 0px) + 4px);
-  height: 56px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 16px 0 12px;
-  border-radius: 28px;
-  background: linear-gradient(#fff7e0, #ffe3a3);
-  color: #6b4a1e;
-  font-size: 20px;
-  font-weight: 800;
-  box-shadow: inset 0 0 0 3px #f2c14e, 0 4px 0 #d9a42c;
-}
-.pl-school-back .emo { font-size: 26px; }
-.pl-school-back:active { transform: translateY(3px); }
+/* recess: "To class" is the action button when nothing else is (the button map, docs/INTERACTION.md 0) */
+.pl-school-recess:has(.pl-school-toy:not([hidden])) .pl-school-back,
+.pl-school-recess:has(.pl-school-beat:not([hidden])) .pl-school-back,
+.pl-school-recess:has(.pl-school-acts:not([hidden])) .pl-school-back { display: none !important; }
+/* an activity's "✕ Stop" takes the way-out slot from the school's "✕ Leave" while it shows */
+#game:has(.pl-school-acts:not([hidden]) .done) .pl-school-exit { display: none; }
 
 /* speech bubble (its tail points down at the speaker) */
 .pl-school-bubble {
@@ -221,55 +212,17 @@
   100% { transform: translate(-50%, -80%) scale(1); opacity: 0; }
 }
 
-/* the swing's beat button: left of the thumb zone, a ring closes on it as she passes the bottom */
-.pl-school-beat {
-  position: absolute;
-  left: 28px;
-  bottom: calc(var(--safe-b, 0px) + (var(--thumb-h) - 120px) / 2);
-  width: 120px;
-  height: 120px;
-  padding: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 38%, #fff7d6, #ffd34d 70%, #f2b21c);
-  box-shadow: 0 6px 0 #d1920f, 0 10px 18px rgba(120, 80, 0, 0.3);
-  color: #7a4a00;
-}
-.pl-school-beat .emo { display: block; font-size: 40px; line-height: 1; margin-top: 4px; }
-.pl-school-beat span { display: block; font-size: 24px; font-weight: 900; }
-.pl-school-beat .ring { position: absolute; inset: -6px; border-radius: 50%; border: 7px solid #ff6f91; pointer-events: none; }
-.pl-school-beat.now .ring { border-color: #7cc96a; }
-.pl-school-beat.hit { animation: pl-school-bump 0.35s cubic-bezier(0.3, 1.8, 0.5, 1); }
-@keyframes pl-school-bump { 0% { transform: scale(1); } 40% { transform: scale(1.14); } 100% { transform: scale(1); } }
+/* the swing's beat button: the action button (the button map), a ring closes on its picture as she passes the bottom */
+#game .pl-school-beat { overflow: visible; }
+.pl-school-beat .emo { display: block; font-size: 40px; line-height: 1; }
+.pl-school-beat span { display: block; font-size: 26px; font-weight: 900; }
+.pl-school-beat .ring { position: absolute; left: 2px; top: 50%; width: 70px; height: 70px; margin-top: -35px; box-sizing: border-box; border-radius: 50%; border: 7px solid #ff6f91; pointer-events: none; }
+.pl-school-beat.now .ring { border-color: #ffffff; }
+#game .pl-school-beat.hit { animation: pl-school-bump 0.35s cubic-bezier(0.3, 1.8, 0.5, 1); }
+@keyframes pl-school-bump { 0% { transform: scale(1); } 40% { transform: scale(1.1); } 100% { transform: scale(1); } }
 
-/* an activity's buttons: bottom right of the thumb zone (Again above Done) */
-.pl-school-acts {
-  position: absolute;
-  right: 16px;
-  bottom: calc(var(--safe-b, 0px) + 22px);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 14px;
-}
-.pl-school-acts button {
-  min-height: 64px;
-  min-width: 140px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 0 22px 0 16px;
-  border-radius: 32px;
-  background: linear-gradient(#7fd6e8, #46b3d0);
-  color: #fff;
-  font-size: 26px;
-  font-weight: 800;
-  text-shadow: 0 2px 0 rgba(20, 90, 120, 0.45);
-  box-shadow: 0 5px 0 #2c8aa6;
-}
-.pl-school-acts button.again { background: linear-gradient(#ff8fb1, #f2678f); box-shadow: 0 5px 0 #c94a72; text-shadow: 0 2px 0 rgba(150, 40, 80, 0.4); }
-.pl-school-acts button .emo { font-size: 28px; }
-.pl-school-acts button:active { transform: translateY(3px); }
+/* an activity's buttons: "Again!" in the action slot, "✕ Stop" in the way-out slot (src/ui/style.css) */
+.pl-school-acts { display: contents; }
 
 /* the end card's recess line */
 .pl-school-card.end .recess { font-size: 20px; color: #2f9a52; font-weight: 800; }

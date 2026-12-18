@@ -144,6 +144,9 @@ export class SchoolScene implements GameScene {
     this.ui.on('next', () => this.next());
     this.hint = new PlaceHint(this.ctx.stage.container);
     this.ui.on('done', () => this.done());
+    // "✕ Leave" (the one way out, there from the first frame): at the end it is the normal end (the stars); before it,
+    // she just goes (nothing is lost; the lesson starts fresh next time)
+    this.ui.on('leave', () => this.leaveNow());
     this.rui = new RecessUi(this.ctx.stage.container);
     this.rui.onButton = (b, arg) => {
       if (b === 'back') this.recess.bell();
@@ -423,6 +426,15 @@ export class SchoolScene implements GameScene {
     void this.teacher.actor.playOnce(this.teacher.actor.has('clap') ? 'clap' : 'wave');
     audio.jingle();
     await tween(0.35, (k) => this.ctx.hud.setFade((1 - k) * FADE_PEAK));
+  }
+
+  /** The way out, any time: the normal end once the lesson is over, else straight out (no stars, nothing lost). */
+  leaveNow() {
+    if (this.stage === 'end' && this.phase === 'done') { this.done(); return; }
+    if (this.stage === 'left') return;
+    this.stage = 'left';
+    writeSave();
+    this.ctx.leave({ stars: 0, next: 'town' });
   }
 
   private done() {

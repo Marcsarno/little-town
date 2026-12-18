@@ -78,7 +78,7 @@ export function washerStation(get: () => GiWorld | null): Activity {
       c.cleanup(() => { for (const b of foam) { b.removeFromParent(); b.geometry.dispose(); (b.material as THREE.Material).dispose(); } });
       return [
         {
-          gesture: { kind: 'tap' }, target: w.gi, caption: 'Put it in!',
+          gesture: { kind: 'tap' }, target: w.gi, caption: 'Put gi in!',
           begin() {
             // the bag goes on the machine, the door swings open
             w.carry(false);

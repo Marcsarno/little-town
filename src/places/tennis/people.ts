@@ -130,6 +130,23 @@ export async function loadCoach(): Promise<{ coach: Person; usingCoachModel: boo
   return { coach, usingCoachModel: !!real, modelId };
 }
 
+const GREG_LOOK: PersonLook = { skin: 0xf2cfb4, hair: 0xa8784e, top: 0xff8a2a, bottom: 0x2a3a6a, shoes: 0xffffff };
+/** Gregory's own moves from the pack (docs/CLIPS_HANDOFF.md 8.1): the hyper ones. */
+export const GREG_MOVES = ['hyper_idle', 'fist_pump', 'flop', 'flop_up', 'zoomies'];
+
+/**
+ * Gregory, her tennis friend (quest 21, docs/IPAD_AND_MATCH.md 1): `gregory.glb` (1.10 m, his own bouncy run), the
+ * same tennis dressing as everyone (the pack's strokes, a racket in the right hand, measured contact points), and his
+ * hyper moves. Loaded with the club (never in the game's first load). A placeholder figure if the model is missing.
+ */
+export async function loadGregory(): Promise<Person> {
+  const actor = await Actor.create('gregory', 1.1, () => makePerson(GREG_LOOK, 1.1), contractClips(0.886, 2.19));
+  const p = await dress(actor, actor.sidecar.height ?? 1.1);
+  const got = await addPackClips(actor, GREG_MOVES);
+  if (got.includes('hyper_idle')) { actor.rest = 'hyper_idle'; actor.play('hyper_idle', 1, 0); }
+  return p;
+}
+
 /** A point in a person's own frame -> world, for a person standing at `pos` turned by `yaw`. */
 export function toWorld(local: THREE.Vector3, pos: THREE.Vector3, yaw: number) {
   return local.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).add(pos);

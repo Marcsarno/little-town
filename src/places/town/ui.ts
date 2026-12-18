@@ -7,6 +7,7 @@
 // Nothing she must tap while driving or walking sits where a steering thumb lands: the joystick starts
 // anywhere in the lower half of the column (src/core/input.ts ZONE = 0.5), and a button there swallows
 // the touch. Buttons act on pointerdown (fast for small hands) and never reach the joystick.
+import { ARM_S } from '../../ui/hud';
 import './style.css';
 import { CAR_IDS, CAR_NAMES, type CarId } from './cars';
 import { lookOf } from './look';
@@ -35,7 +36,7 @@ export class TownUi {
   private fadeEl: HTMLDivElement;
   private ghost: HTMLDivElement;
   /** A press on "Let's go!" waiting for its release (it fires on release; sliding away makes it the joystick). */
-  private pending: { id: number; x: number; y: number } | null = null;
+  private pending: { id: number; x: number; y: number; key: string } | null = null;
   private driveOn = false;
   private hornOff = false;
   /** id of the big action button ('goin', 'backcar') or null when hidden */
@@ -61,7 +62,8 @@ export class TownUi {
         }).join('')}</div>
       </div>
       <button class="pl-town-wherebtn" hidden aria-label="Where to?"><i>📍</i></button>
-      <button class="pl-town-action" hidden></button>
+      <button class="pl-town-action lt-do" hidden></button>
+      <button class="pl-town-exit lt-exit" hidden aria-label="Leave"><i class="x">✕</i><span>Leave</span></button>
       <button class="pl-town-horn" hidden aria-label="Horn">${HORN}</button>
       <div class="pl-town-autobadge" hidden></div>
       <div class="pl-town-ghost" hidden><b></b><i>👆</i></div>
@@ -97,14 +99,18 @@ export class TownUi {
     });
     tap(this.whereBtn, () => this.openWhere(this.where.hidden));
     tap(this.horn, () => this.handlers.horn?.());
-    // the big button: at once on touch, except "Let's go!" (it sits where a steering thumb may land): it fires on
-    // release, and a press that slides more than 14 px becomes the joystick (docs/INTERACTION.md rule c)
+    // the big button (docs/INTERACTION.md 0): it sits where a steering thumb lands, so it fires on release; a press
+    // that slides more than 14 px, or lands within ARM_S of the label changing, becomes the joystick
     this.action.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      if (this.actionId === 'letsgo') this.pending = { id: e.pointerId, x: e.clientX, y: e.clientY };
-      else this.press(this.actionId ?? '');
+      if (this.armT < ARM_S) { this.handlers.adopt?.(e.pointerId, e.clientX, e.clientY); return; }
+      this.pending = { id: e.pointerId, x: e.clientX, y: e.clientY, key: this.actionKey };
+      this.action.classList.add('pressed');
     });
+    // the way out (bottom left, the same everywhere): at once on touch
+    this.exitBtn = r.querySelector('.pl-town-exit')!;
+    tap(this.exitBtn, () => this.press('backcar'));
     window.addEventListener('pointermove', this.slide);
     window.addEventListener('pointerup', this.release);
     window.addEventListener('pointercancel', this.cancel);
@@ -115,6 +121,7 @@ export class TownUi {
     if (!p || p.id !== e.pointerId) return;
     if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 14) {
       this.pending = null;
+      this.action.classList.remove('pressed');
       this.handlers.adopt?.(e.pointerId, p.x, p.y);
     }
   };
@@ -122,11 +129,20 @@ export class TownUi {
     const p = this.pending;
     if (!p || p.id !== e.pointerId) return;
     this.pending = null;
-    if (this.actionId === 'letsgo') this.press('letsgo');
+    this.action.classList.remove('pressed');
+    if (p.key === this.actionKey) this.press(this.actionId ?? '');
   };
   private cancel = (e: PointerEvent) => {
-    if (this.pending?.id === e.pointerId) this.pending = null;
+    if (this.pending?.id === e.pointerId) { this.pending = null; this.action.classList.remove('pressed'); }
   };
+  /** Game time since the big button's label last changed (a finger landing before ARM_S steers instead). */
+  private armT = 0;
+  private actionKey = '';
+  private exitBtn!: HTMLButtonElement;
+  /** Every frame (game time): the big button's arming clock. */
+  tick(dt: number) {
+    this.armT += dt;
+  }
 
   /** "Driving to the Shoe Store": the badge while the car drives itself (null hides it); `steer` turns its wheel (-1..1). */
   setAutoBadge(goal: { name: string; icon: string; color: string } | null, steer = 0) {
@@ -246,11 +262,18 @@ export class TownUi {
     this.horn.hidden = !this.driveOn || this.hornOff || !this.where.hidden;
   }
 
-  /** The big button (the HUD's own one is hidden while a place is open). `sub` is a smaller second line (the place's name). */
+  /**
+   * The big button (the HUD's own one is hidden while a place is open). `sub` is a smaller second line (the place's
+   * name). 'backcar' (back to the car from the park on foot) is the way out: it shows as the cross bottom left.
+   */
   setAction(id: string | null, icon = '', label = '', sub = '') {
+    const key = id === null ? '' : `${id}|${icon}|${label}|${sub}`;
+    if (key !== this.actionKey) { this.actionKey = key; this.armT = 0; }
     this.actionId = id;
-    this.action.hidden = id === null;
-    if (id) {
+    const out = id === 'backcar';
+    this.exitBtn.hidden = !out;
+    this.action.hidden = id === null || out;
+    if (id && !out) {
       this.action.dataset.id = id;
       this.action.innerHTML = `<i>${icon}</i><span>${label}${sub ? `<small>${sub}</small>` : ''}</span>`;
     }
@@ -274,12 +297,12 @@ export class TownUi {
     return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : null;
   }
 
-  /** The big button's box / centre in column px. */
+  /** The big button's box / centre in column px ('backcar': the way out, bottom left). */
   actionBox() {
-    return this.boxOf(this.action);
+    return this.boxOf(this.actionId === 'backcar' ? this.exitBtn : this.action);
   }
   actionAt() {
-    return this.centre(this.action)!;
+    return this.centre(this.actionId === 'backcar' ? this.exitBtn : this.action)!;
   }
   hornBox() {
     return this.boxOf(this.horn);
@@ -301,8 +324,8 @@ export class TownUi {
     for (const b of this.root.querySelectorAll<HTMLElement>('button')) {
       if (b.offsetParent === null) continue;
       const zone = b.closest('.pl-town-where, .pl-town-picker') || b.classList.contains('pl-town-horn') ? 'play'
-        : b.classList.contains('pl-town-wherebtn') || b.dataset.id === 'backcar' ? 'band' : 'thumb';
-      out.push({ name: b.dataset.car || b.dataset.where || b.className.replace('pl-town-', '') || 'button', play: zone === 'play', zone, ...this.boxOf(b)! });
+        : b.classList.contains('pl-town-wherebtn') ? 'band' : 'thumb';
+      out.push({ name: b.dataset.car || b.dataset.where || b.className.split(' ')[0].replace('pl-town-', '') || 'button', play: zone === 'play', zone, ...this.boxOf(b)! });
     }
     return out;
   }

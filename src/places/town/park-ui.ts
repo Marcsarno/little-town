@@ -1,6 +1,6 @@
 // The park's own DOM, inside the town's layer (so the town's button list and the layout checks see it):
-// up to two toy buttons stacked bottom-right in the thumb zone (the "Car" button is bottom-left), the
-// "Done" button while a thing to do is on, the happy streak number at the top of the play rect, the
+// ONE toy button in the action slot (bottom right, docs/INTERACTION.md 0), the way out of a thing to do ("✕ Stop",
+// bottom left, where the town's "✕ Leave" back to the car is otherwise), the happy streak number at the top of the play rect, the
 // hint hand, speech bubbles over heads and the "+1 star" pop. Buttons act on pointerdown.
 import './park.css';
 import { TOYS, type ToyId } from './park-data';
@@ -30,7 +30,7 @@ export class ParkUi {
     r.className = 'pl-town-park';
     for (let i = 0; i < 2; i++) {
       const b = document.createElement('button');
-      b.className = 'pl-town-park-toy';
+      b.className = 'pl-town-park-toy lt-do';
       b.hidden = true;
       b.style.setProperty('--row', String(i));
       r.appendChild(b);
@@ -38,9 +38,9 @@ export class ParkUi {
       this.tap(b, () => { const id = b.dataset.toy as ToyId | undefined; if (id) this.handlers.toy?.(id); });
     }
     this.done = document.createElement('button');
-    this.done.className = 'pl-town-park-done';
+    this.done.className = 'pl-town-park-done lt-exit';
     this.done.hidden = true;
-    this.done.innerHTML = '<i>✅</i><span>Done</span>';
+    this.done.innerHTML = '<i class="x">✕</i><span>Stop</span>';
     this.tap(this.done, () => this.handlers.done?.());
     this.streakEl = document.createElement('div');
     this.streakEl.className = 'pl-town-park-streak';
@@ -76,7 +76,7 @@ export class ParkUi {
   /** The toy buttons (bottom first); an empty list hides them. */
   setToys(ids: ToyId[]) {
     if (ids.length === this.shown.length && ids.every((id, i) => id === this.shown[i])) return;
-    this.shown = ids.slice(0, 2);
+    this.shown = ids.slice(0, 1);   // one button, never two (the nearest toy)
     this.toyBtns.forEach((b, i) => {
       const id = this.shown[i];
       b.hidden = !id;

@@ -108,9 +108,9 @@ async function layoutChecks(page, label) {
   problems.push(...r1.problems);
   const r2 = await assertReachable(page, [bx(bxs.go, 'machine button')], label + ' go', { throws: false, button: true, el: '.pl-squishy_shop-go' });
   problems.push(...r2.problems);
-  // Bye: in the top band, 56 px, not on the HUD pills
+  // the way out ("✕ Leave"): Dec 19 button map (docs/INTERACTION.md 0), bottom left in the slot row, 56 px, uncovered
   const leave = bxs.leave;
-  if (!inRect(leave, lay.topBand)) problems.push(`Bye ${px(leave)} is not inside the top band ${JSON.stringify(lay.topBand)}`);
+  if (!inRect(leave, lay.thumbZone) || leave.x + leave.w > lay.thumbZone.x + lay.thumbZone.w / 2) problems.push(`Bye ${px(leave)} is not bottom left in the thumb zone ${JSON.stringify(lay.thumbZone)}`);
   if (Math.min(leave.w, leave.h) < 56) problems.push(`Bye ${px(leave)} is under 56 px`);
   const lc = lay.column;
   const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('.pl-squishy_shop-leave') ? 'ok' : (document.elementFromPoint(x, y)?.className ?? 'nothing'), [leave.x + leave.w / 2 + lc.x, leave.y + leave.h / 2 + lc.y]);

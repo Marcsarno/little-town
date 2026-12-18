@@ -199,3 +199,74 @@ the mats and the cans), `contacts()`, `swing(dir, power)`, `skipStep()`,
 - **Coach Theo's ball quest** (`quest.ts`): ring + tapping hand on the "!", then in the basket drill a ring on the swipe
   pad with the hand flicking toward the basket (after 3 s idle); "Back to town" is hidden while the drill runs; every
   ball in the basket sparkles "+1".
+
+## The match against Gregory (quest 21, Dec 18)
+
+Her friend Gregory (6, hyper; `gregory.glb` 1.1 m, his own `run`/`walk`/`wave`, the pack's strokes and `GREG_MOVES`:
+`hyper_idle` as his rest, `fist_pump`, `flop`, `flop_up`, `zoomies`; `people.ts loadGregory`) is loaded with the club
+(not with the game). With no match on he bounces by the side of the court (`GREG_SIDE`, -4.75 / 3.4, off the lesson's
+court and out of its shots), waves when she arrives and does the zoomies now and then. While the match is offered he
+waits by the net with the "!" (`GREG_OFFER`).
+
+**Offer**: the quest `match` sits right after `balls` (quest 7) in `QUESTS`, so it is offered as soon as Coach Theo's
+balls quest is done. Gregory's iPad message: "Want to play a REAL match? I will win!!" / "You are on!"; once done, the
+replay rules bring it back as "Rematch?".
+
+**Files**: `match.ts` (MatchBrain: who does what and all the tuning in `TUNE`; MatchBoard: the DOM scoreboard, VS card,
+big word, the card with Rematch), `scene.ts` "the match against Gregory" section (a point played on the lesson's
+machinery), `quest.ts` `doMatch` (the steps and beats), `progress.ts` (`placeSave('tennis').match`: played, won, last).
+
+**A point** (`TennisScene.matchPoint(brain)` resolves `{ winner, why }`): she serves the first point, then they take
+turns (from the right on even points of each server's count). Her serve: the lesson's serve (swipe; a soft one by
+itself after 9 s with no touch), always in, into his box. His serve: toss and contact on the serve clip's events; a
+fault sails over the side fence (her point). Every ball she hits is answered by `brain.answer(shot)`:
+- an error (net, way out long or wide, a wild late swing "whiff", or "reach": he runs, stops short and flops as it
+  goes by) with chance `base[rally] + clean/soft + band(lead)` (clamped 0.04..0.85),
+  `base = [0.21, 0.27, 0.35, 0.45, 0.57]` (the longer the rally, the wilder), clean +0.06, soft -0.04, shares
+  net 35 / out 30 / whiff 20 / reach 15;
+- else a ball back: great (deep to the corner away from her, 0.92 s) with 0.22 (+0.12 at her lead 2, +0.3 at 3, +0.6
+  at 4+), and when she leads a great one may be a winner she cannot reach (0.15 / 0.4 / 0.7 / 0.9 at lead 1 / 2 / 3 /
+  4); floaty (high and soft, 1.2 s) 0.33; else normal (1.05 s). After she missed, his next balls are easy (no great
+  ones, kinder targets, the lesson's widened timing and the swipe hand again).
+- Rubber band `band(lead)`: -0.3 at her lead 4+, -0.11 at 3, +0.16 at -2, +0.3 at -3 or less; his fault 0.12 (+0.14
+  at -2, +0.25 at -3, -0.06 at +3). Her late swing clips the tape (his point) 40% of the time while she is not behind.
+He gets to almost everything: his own fast run (footwork max 3.4 m/s), contact on the strokes' events.
+
+**Tuning run** (`w18/tools/sim.mjs`, 20 matches, a scripted child who swipes at 80% of the balls, 0.6 s early to 0.35 s
+late, serves after 0.7-2 s): she won 14 of 20 (70%); scores 5-3 x5, 4-5 x4, 5-1 x4, 5-2 x3, 5-4 x2, 3-5, 1-5; no 5-0
+either way; 7.7 points a match; 94 s of points (60-122) plus about 30 s of lines, walk-on and ending: about 2 minutes.
+With no touch at all he wins (her serve still goes in by itself and he still makes errors), the match ends.
+
+**Between points** (`quest.ts pointBeat`): his point: `fist_pump` and a line ("YES! Gregory power!"), sometimes the
+zoomies when he leads by 2; her point: the `flop` (held on its last frame) and a line by what went wrong ("The net
+jumped!", "Byeee, ball!", "I had it! I TOTALLY had it!", "Best of nine?"), `flop_up` before the next point; then Coach
+Theo's call ("2 - 1, Arianna!", "Match point!"). Theo sits in the umpire's chair (`match_props.glb umpire_chair` at
+the left net post, x -4.35, facing the court; his own `sit` clip, root at seat top 1.5 - 0.444). Bubbles: Gregory's
+beside him (or under his feet when there is no room), Theo's (off the picture) at the left of the court with no tail,
+never on the scoreboard or the swipe pad.
+
+**Camera**: the match camera (`frameMatch`) sits low and far behind her (`MCAM` = height 3.8, 11 m behind her, looking
+10 m ahead; `?mcam=h,back,ahead` to try others): Gregory's head right under the scoreboard, her feet at the bottom of
+the play rect, the ball (while over the court) between; a sideways nudge and a wider lens keep her, Gregory and the
+ball in the picture across; the frame grows fast and shrinks slowly. The near fence and Theo's ball basket are put away
+during the match. Gregory is about 68 px tall on average (posed mesh; smaller only in a flop or a lob). Beats
+(camkit): the walk-on (VS card, a dolly in front of Gregory as he runs to his end; a tap skips), slow motion (1 s at
+0.3) on match point's last hit (`matchCue`, given when the point's outcome is sure), the winner's orbit from the
+front, the high five just outside the right net post (no net between them; her `high_five_down`, his `high_five`,
+0.60 m apart, him 0.07 m to his left; the camera waits there, court side, as they run in; she walks there in her
+plain `idle`, not the ready crouch that leans her into him; after the slap he bounces to her side, square to the
+camera's line), a win: confetti, "You won!", the trophy (`keep_trophy`, 0.55 m) spinning over her head, from the same
+side, both of them turned to the camera, head to toe. The quest's "Back to town" button stays hidden while a match is on. A loss: "So
+close!", his fist pump and a kind line, the card's Rematch button. With no touch at all the reel run ended 2-5 in
+114 s of game time.
+
+**Reward**: `QuestDef.reward` (types.ts, used by manager.finish) reads `progress.matchRecord().last`: a win pays 3
+stars, 7 bubbles and the trophy the first time; the first match lost pays 2 + 4 (the trophy waits for her first win);
+replays the usual 1 + 2 (the trophy still on a first win). Rematch on the lost card: `quests.restart('match', true)`,
+straight into another match.
+
+**Test hooks**: `__tennis.matchStart()` (a brain, the club in match mode, no quest round it), `matchPoint(brain)`,
+`matchEnd()`; `state().match` (score, server, match point, answer, the brain's log), `boxes().gregory`,
+`sizes().gregory`, contacts with `step: 'match'` and Gregory's box; `__lt.quests().place.match` (log of beats, the
+board / card text and boxes). Tests: `tools/tests/tennis.mjs --only g` (also fails, with the stuck state, if a point
+never ends), `tools/tests/quests.mjs --only u`.

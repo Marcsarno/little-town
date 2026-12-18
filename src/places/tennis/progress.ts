@@ -42,3 +42,22 @@ export function finishLesson(s: TennisSave, r: { stars: number; bestStreak: numb
 /** The sticker for the n-th lesson (1-based), a cycle of pictures. */
 export const STICKERS = ['🎾', '🏆', '⭐', '🌈', '🦄', '🐶', '🍩', '🚀', '🌸', '🐬'];
 export const stickerFor = (n: number) => STICKERS[(Math.max(1, n) - 1) % STICKERS.length];
+
+// ------------------------------------------------------------------ the match against Gregory (quest 21, match.ts)
+/** Her matches against Gregory: how many, how many she won, how the last one ended (the quest's reward reads it). */
+export interface MatchRecord { played: number; won: number; last: 'won' | 'lost' | null }
+
+export function matchRecord(): MatchRecord {
+  const s = placeSave<Record<string, unknown>>('tennis', {});
+  const m = (s.match ?? {}) as Partial<MatchRecord>;
+  return { played: count(m.played), won: count(m.won), last: m.last === 'won' || m.last === 'lost' ? m.last : null };
+}
+
+/** Bank a match (before the quest's step is done, so the reward sees it). */
+export function finishMatch(won: boolean) {
+  const s = placeSave<Record<string, unknown>>('tennis', {});
+  const m = matchRecord();
+  s.match = { played: m.played + 1, won: m.won + (won ? 1 : 0), last: won ? 'won' : 'lost' };
+  writeSave();
+  return s.match as MatchRecord;
+}

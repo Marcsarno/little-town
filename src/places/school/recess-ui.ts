@@ -29,11 +29,11 @@ export class RecessUi {
     r.className = 'pl-school-recess';
     r.innerHTML = `
       <div class="pl-school-clock" hidden><i class="emo">⏰</i><b>2:00</b></div>
-      <button class="pl-school-back" data-b="back" hidden><i class="emo">🏫</i><span>Back to class</span></button>
+      <button class="pl-school-back lt-do" data-b="back" hidden><i class="emo">🏫</i><span>To class</span></button>
       <div class="pl-school-bubble" hidden></div>
-      <button class="pl-school-beat" data-b="beat" hidden><div class="ring"></div><i class="emo">🌈</i><span>Tap!</span></button>
+      <button class="pl-school-beat lt-do" data-b="beat" hidden><div class="ring"></div><i class="emo">🌈</i><span>Tap!</span></button>
       <div class="pl-school-acts" hidden></div>
-      <button class="pl-school-toy" data-b="go" hidden></button>
+      <button class="pl-school-toy lt-do" data-b="go" hidden></button>
       <div class="pl-school-hand" hidden><i class="emo">👆</i></div>
       <div class="pl-school-marks"></div>`;
     const hud = container.querySelector('.hud');
@@ -196,7 +196,10 @@ export class RecessUi {
     if (this.acts.dataset.key === key) return;
     this.acts.dataset.key = key;
     this.acts.hidden = list.length === 0;
-    this.acts.innerHTML = list.map((b) => `<button data-b="${b.id}" class="${b.id}"><i class="emo">${b.icon}</i><span>${esc(b.label)}</span></button>`).join('');
+    // the button map (docs/INTERACTION.md 0): "Again!" is the action button, the way out of the game is "✕ Stop"
+    this.acts.innerHTML = list.map((b) => b.id === 'done'
+      ? `<button data-b="done" class="done lt-exit" aria-label="Stop"><i class="x">✕</i><span>Stop</span></button>`
+      : `<button data-b="${b.id}" class="${b.id} lt-do"><i class="emo">${b.icon}</i><span>${esc(b.label)}</span></button>`).join('');
   }
 
   update(dt: number) {

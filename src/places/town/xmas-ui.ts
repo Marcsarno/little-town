@@ -21,7 +21,7 @@ export class XmasUi {
       <div class="pl-xmas-chip" hidden><i>🎁</i><span>0/3</span></div>
       <div class="pl-xmas-say" hidden></div>
       <div class="pl-xmas-card" hidden><div class="gifts">🎁🎁🎁</div><h2>Presents delivered!</h2><p>Merry Christmas, Arianna!</p><div class="stars">+2 ⭐</div></div>
-      <button class="pl-xmas-ok" hidden><i>🎄</i><span>Hooray!</span></button>`;
+      <button class="pl-xmas-ok lt-do" hidden><i>🎄</i><span>Hooray!</span></button>`;
     parent.appendChild(r);
     this.chip = r.querySelector('.pl-xmas-chip')!;
     this.bubble = r.querySelector('.pl-xmas-say')!;

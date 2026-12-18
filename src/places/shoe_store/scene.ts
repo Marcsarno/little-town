@@ -254,7 +254,7 @@ export class ShoeStoreScene implements GameScene {
   private buildUi() {
     const r = this.root;
     r.className = 'pl-shoe_store';
-    r.innerHTML = `<button class="pl-shoe_store-leave" aria-label="Leave"><i>🚪</i><span>Bye!</span></button>`;
+    r.innerHTML = `<button class="pl-shoe_store-leave lt-exit" aria-label="Leave"><i class="x">✕</i><span>Leave</span></button>`;
     const c = this.ctx.stage.container;
     c.insertBefore(r, c.querySelector('.hud'));
     this.byeBtn = r.querySelector('.pl-shoe_store-leave')!;
@@ -267,9 +267,8 @@ export class ShoeStoreScene implements GameScene {
   }
 
   private layoutUi() {
-    const st = this.ctx.stage, band = st.topBand();
-    const w = Math.min(124, st.width * 0.3);
-    Object.assign(this.byeBtn.style, { left: `${st.width - 12 - st.safe.right - w}px`, top: `${band.y + (band.h - 56) / 2}px`, width: `${w}px`, height: '56px' });
+    // "✕ Leave" is in the button map's way-out slot, bottom left (src/ui/style.css #game .lt-exit): nothing to place
+    void this.byeBtn;
   }
 
   // ------------------------------------------------------------------ enter / exit

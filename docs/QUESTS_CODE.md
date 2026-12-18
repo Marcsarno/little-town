@@ -291,3 +291,17 @@ Each is an `AwayQuests` adapter's custom steps; the camera kit runs on the place
   Jo), racket (Jo comes up: the High five! button).
 - Tests: `tools/tests/quests.mjs --only t` plays both from the "!" to the card with real taps (bigsquish: the
   squishy stays on screen while it leads; showtell with the racket pick: a real held press, a wrong card first).
+
+## Quest 21: the match against Gregory (Dec 18)
+
+- `match` sits right after `balls` in `QUESTS` (offered once quest 7 is done); giver `gregory` (new `Who`, face 👦🏼,
+  iPad name "Gregory"), `giverAt: 'tennis'`, one custom step `match` (`src/places/tennis/quest.ts doMatch`, the point
+  play in `scene.ts`, the brain and the scoreboard in `match.ts`; docs/places/tennis.md "The match against Gregory").
+- New `QuestDef.reward(base, { fresh, owned })` (types.ts; manager.finish calls it): the match pays by the result
+  (win 3 + 7 + `keep_trophy` the first time; first loss 2 + 4, no trophy). `TennisQuests.reward` shows the match's own
+  card (MatchBoard) with Rematch / Done on a loss; Rematch is `quests.restart('match', true)`.
+- `MSG` may have `again` (the replay offer's words: "Rematch?"); `src/game/ipad/data.ts msgOf` uses it for a replay.
+- Props: `match_props.glb` (umpire_chair, keep_trophy) is the third props file (`props.ts loadMatchProps`), fetched
+  only when the match is on or the trophy is on the shelf.
+- Tests: `tools/tests/quests.mjs --only u` (offer, iPad message, the match with real swipes, the card); f knows it.
+

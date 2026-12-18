@@ -27,14 +27,17 @@ const inside = (b, r) => b.x >= r.x - 0.5 && b.y >= r.y - 0.5 && b.x + b.w <= r.
  * that names `label` and the offending box.
  */
 export async function assertReachable(page, boxes, label, opts = {}) {
-  const { button = false, min = 56, throws = true, el = null } = opts;
+  const { button = false, min = 56, throws = true, el = null, above = false } = opts;
   const lay = await layout(page);
-  const zone = button ? lay.thumbZone : lay.playRect;
+  // { above: true }: a place's own choice buttons (school answers, wardrobe swatches) sit just above the slot row
+  // (docs/INTERACTION.md section 0), anywhere from the play rect's top down to the thumb zone's bottom
+  const zone = above ? { x: lay.playRect.x, y: lay.playRect.y, w: lay.playRect.w, h: lay.thumbZone.y + lay.thumbZone.h - lay.playRect.y }
+    : button ? lay.thumbZone : lay.playRect;
   const problems = [];
   for (const [i, b] of boxes.entries()) {
     const name = b.name ?? `#${i}`;
     const box = `${name} {x ${b.x.toFixed(0)}, y ${b.y.toFixed(0)}, w ${b.w.toFixed(0)}, h ${b.h.toFixed(0)}}`;
-    if (!inside(b, zone)) problems.push(`${box} is not inside the ${button ? 'thumb zone' : 'play rect'} ${JSON.stringify(zone)}`);
+    if (!inside(b, zone)) problems.push(`${box} is not inside the ${above ? 'play rect + thumb zone' : button ? 'thumb zone' : 'play rect'} ${JSON.stringify(zone)}`);
     if (Math.min(b.w, b.h) < min) problems.push(`${box} is smaller than ${min} px`);
     const c = toClient(lay, b.x + b.w / 2, b.y + b.h / 2);
     const hit = await page.evaluate(([x, y, sel]) => {

@@ -20,6 +20,10 @@ import { PlaceHint } from './place-hint';
 import { addPackClips, packEvent } from '../../game/clip-pack';
 import { QuestCam, type CamPose, type CamRig } from '../../game/quests/camkit';
 import { BotWorld, THEO_HIDE, type Flight } from './ballbot';
+import { loadMatchProps } from '../../game/quests/props';
+import { MatchBoard, MatchBrain } from './match';
+import { GREG_SIDE, type PointEnd } from './scene';
+import { finishMatch, matchRecord } from './progress';
 
 /** Coach Theo's basket, just over the net on his side (big enough to read from her end). */
 export const BASKET = new THREE.Vector3(-1.0, 0, -3.0);
@@ -33,6 +37,17 @@ const BOT_BACK = 0.85;         // s from her racket to the robot's face
 /** Quest 15's high five: she stays on her spot, he comes to her right side, 0.62 m (docs/CLIPS_HANDOFF.md 7.2). */
 const FIVE_GAP = 0.62;
 const FIVE_DIR = new THREE.Vector3(1, 0, -0.2).normalize();   // he stands at her right: from behind her both are seen side on
+
+/** Quest 21: the umpire's chair at the left net post, facing the court (+X); Theo sits on its seat (top 1.5 m). */
+const CHAIR = new THREE.Vector3(-4.35, 0, 0);
+const CHAIR_YAW = Math.PI / 2;
+const SEAT_TOP = 1.5, FOOT_REST = 1.146, THEO_SEAT = 0.444;
+/** The high five at the net: her on her side, Gregory 0.60 m across and 0.07 m toward his own left (docs/CLIPS_HANDOFF.md 7.2). */
+const FIVE_HER = new THREE.Vector3(4.1, 0, 0.3);   // just outside the right net post (x 3.5): no net between them
+const FIVE_HIM = new THREE.Vector3(0.07, 0, -0.6);
+const MATCH_FIVE_CAM = new THREE.Vector3(-0.75, 0, 0.66);  // the high five and trophy camera: court side, toward her end
+const FIVE_BACK = new THREE.Vector3(0.75, 0, 0.3);    // where Gregory bounces to after the slap (from her spot): beside her as the camera sees it
+const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
 
 interface Flying { o: THREE.Object3D; from: THREE.Vector3; t: number }
 
@@ -60,6 +75,16 @@ export class TennisQuests extends AwayQuests {
   private fiveBtn: HTMLButtonElement;
   private fivePress: (() => void) | null = null;
   readonly cam: QuestCam;
+  // ---- quest 21, the match (match.ts)
+  private mb: MatchBoard | null = null;
+  private brain: MatchBrain | null = null;
+  private chair: THREE.Object3D | null = null;
+  private trophy: THREE.Object3D | null = null;
+  /** Her resting clip before the match's high five swapped it for 'idle'. */
+  private herRest: string | null = null;
+  /** The match step is on (no "Back to town"; the iPad waits). */
+  private matchUp = false;
+  private mlog: string[] = [];
 
   constructor(private club: TennisScene) {
     super('tennis', club.questKit().stage);
@@ -88,6 +113,13 @@ export class TennisQuests extends AwayQuests {
     this.cam = new QuestCam(this.rig());
     club.questPre = (dt) => { this.cam.update(dt); return this.cam.timeScale; };
     club.questTap = () => { if (!this.cam.active) return false; this.cam.skip(); return true; };
+    // match point's last hit: the slow motion
+    club.matchCue = () => { this.mlog.push('slowmo'); void this.cam.slowmo(1.0, 0.3); };
+  }
+
+  /** The iPad waits through the match too (and its card). */
+  get ipadBusy() {
+    return super.ipadBusy || this.matchUp || !!this.mb?.cardOpen;
   }
 
   /** The club's camera for the quest camera: the play view as it is, a pose over it, kept off the net and people. */
@@ -115,6 +147,7 @@ export class TennisQuests extends AwayQuests {
   protected canOffer(def: QuestDef) {
     if (def.giverAt !== 'tennis' || !this.club.held) return false;
     if (def.id === 'ballbot') this.strip(TEXT.ballbot.help, '❗');
+    else if (def.id === 'match') this.strip(TEXT.match.help, '🎾');
     else if (def.call) this.strip(def.call, def.callIcon ?? '❗');
     // the ball robot: spraying balls everywhere, Coach Theo hiding behind the bench with a bucket on his head
     if (def.id === 'ballbot') void this.botAt(0, true);
@@ -129,6 +162,7 @@ export class TennisQuests extends AwayQuests {
   runStep(def: QuestDef, index: number): Promise<void> | null {
     const step = def.steps[index];
     if ((step.where ?? 'home') !== 'tennis') return null;
+    if (step.custom === 'match') return this.doMatch(def, index).finally(() => (this.matchUp = false));
     if (step.custom === 'basket') { this.basketOn = true; return this.doBasket(def, index).finally(() => (this.basketOn = false)); }
     if (def.id === 'ballbot') {
       this.basketOn = true;   // (no "Back to town" while the robot is on)
@@ -504,10 +538,48 @@ export class TennisQuests extends AwayQuests {
     }
     if (this.basket) { const s = this.basket.scale.x, want = this.basketScale; this.basket.scale.setScalar(s + (want - s) * Math.min(1, dt * 6)); }
     // the one thumb button while the quest holds the lesson: back to town (never in the basket step)
-    this.leaveBtn.hidden = !(this.club.held && !this.talking && !this.ui.cardOpen && !this.drill && !this.basketOn) || this.cam.active;
+    this.leaveBtn.hidden = !(this.club.held && !this.talking && !this.ui.cardOpen && !this.drill && !this.basketOn && !this.matchUp && !this.club.matchOn && !this.mb?.cardOpen) || this.cam.active;
     this.fiveBtn.hidden = !this.fivePress || !!this.talking || this.ui.cardOpen || this.cam.active;
     this.bot?.update(dt, this.t);
+    this.mb?.update(dt);
+    if (this.trophy) this.trophy.rotation.y += dt * 2.2;
     this.steerHint(dt);
+  }
+
+  /**
+   * In the match the bubble never covers the scoreboard, the swipe area or Gregory: his lines beside him (on the
+   * court's open side), Coach Theo's (in the chair, off the left of the picture) at the left of the middle of the
+   * court with no tail, hers over her head as usual.
+   */
+  protected updateUi(dt: number) {
+    super.updateUi(dt);
+    const top = this.mb?.boardBottom();
+    const box = this.ui.sayBox();
+    if (top == null || !box || !this.club.matchOn) return;
+    const z = this.stage.thumbZone(), W = this.stage.width;
+    const who = this.talking?.who ?? this.quip?.who ?? null;
+    let x = box.x, y = box.y, tail = !this.ui.say.classList.contains('notail');
+    if (who === 'gregory') {
+      const h = this.head('gregory');
+      const g = this.kit.greg.actor.object.position;
+      const feet = this.kit.screen(g.clone().setY(0));
+      if (h) {
+        const roomR = W - 8 - (h.x + 30), roomL = h.x - 30 - 8;
+        if (Math.max(roomR, roomL) >= box.w) { x = roomR >= roomL ? h.x + 30 : h.x - 30 - box.w; y = h.y - 4; }
+        else { x = h.x - box.w / 2; y = feet.y + 10; }
+        tail = false;
+      }
+    } else if (who === 'theo') {
+      x = 10;
+      y = top + (z.y - top) * 0.36 - box.h / 2;
+      tail = false;
+    }
+    x = Math.max(8, Math.min(W - 8 - box.w, x));
+    y = Math.max(top + 8, Math.min(z.y - box.h - 8, y));
+    if (Math.abs(y - box.y) > 0.5 || Math.abs(x - box.x) > 0.5) {
+      this.ui.say.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+      this.ui.say.classList.toggle('notail', !tail);
+    }
   }
 
   /** What to touch now: the "!" over Theo (tap), or the swipe pad under her with the hand flicking toward the basket. */
@@ -548,11 +620,265 @@ export class TennisQuests extends AwayQuests {
     if (crouched) w = this.kit.coach.actor.object.position.clone().setY(1.25);
     else if (who === 'theo') w = this.kit.coach.actor.object.position.clone().setY(this.kit.coach.height + 0.12);
     else if (who === 'arianna') w = this.kit.her.actor.object.position.clone().setY(1.3);
+    else if (who === 'gregory') {
+      const g = this.kit.greg;
+      w = g.actor.object.position.clone().setY(g.actor.current === 'flop' ? 0.45 : g.height + 0.1);
+    }
+    if (who === 'theo' && this.club.coachHeld) {
+      // up in the umpire's chair: his head as posed
+      const h = this.kit.coach.actor.model.getObjectByName('socket_head');
+      w = h ? h.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.2, 0)) : this.kit.coach.actor.object.position.clone().setY(2.5);
+    }
     if (!w) return null;
     const s = this.kit.screen(w);
     const st = this.stage, play = st.playRect();
     if (s.x < 10 || s.x > st.width - 10 || s.y < play.y || s.y > play.y + play.h) return null;
     return s;
+  }
+
+  // ------------------------------------------------------------------ quest 21: the match against Gregory
+  /**
+   * The match (one step): Coach Theo's lines, the walk-on (the VS card and a camera swing round the court, a tap
+   * skips it), Theo up in the umpire's chair, then points to five (scene.ts plays each point; here the beats between
+   * them: Gregory's fist pump or flop and his line, Theo's call, "Match point!"), the slow motion of the last hit
+   * (club.matchCue), the winner's shot, the big word, the high five over the net, the trophy, the card.
+   */
+  private async doMatch(def: QuestDef, index: number) {
+    const club = this.club, kit = this.kit, her = kit.her, greg = kit.greg;
+    const T = TEXT.match;
+    this.matchUp = true;
+    const [asset] = await Promise.all([
+      loadMatchProps(),
+      addPackClips(her.actor, ['high_five_down']).catch(() => []),
+      addPackClips(greg.actor, ['high_five']).catch(() => []),
+    ]);
+    if (!this.live) return;
+    this.strip(null);
+    const mb = (this.mb ??= new MatchBoard(this.stage.container));
+    const brain = new MatchBrain();
+    this.brain = brain;
+    this.mlog = [];
+    // the umpire's chair at the left net post, facing the court
+    if (!this.chair) {
+      const ch = makeProp(asset, 'umpire_chair');
+      ch.position.copy(CHAIR);
+      ch.rotation.y = CHAIR_YAW;
+      ch.name = 'quest_umpire_chair';
+      kit.scene.add(ch);
+      this.chair = ch;
+    }
+    // everyone by the net for Theo's lines (she comes up to them)
+    kit.place(new THREE.Vector3(0.2, 0, 1.7), new THREE.Vector3(-0.7, 0, -1.6));
+    club.gregTo(new THREE.Vector3(0.75, 0, -1.4));
+    await this.until(() => kit.settled('her', 0.3));
+    if (!this.live) return;
+    const replay = !!save.quests.active?.replay;
+    await this.talk(replay ? T.play.again : def.steps[index].say ?? []);
+    if (!this.live) return;
+
+    // the walk-on: the VS card, she and Gregory to their ends, Theo to the chair; the camera swings round (a tap skips)
+    club.matchBrain = brain;
+    club.matchOn = true;
+    mb.showVs(2.6);
+    audio.sparkle(0.14);
+    kit.sfx.whistle();
+    kit.place(kit.spot('serve_spot_r'), CHAIR.clone().add(new THREE.Vector3(0.95, 0, 0.5)));
+    club.gregTo(new THREE.Vector3(-1.2, 0, -6.3), 1.6);
+    this.mlog.push('walkon');
+    // the walk-on: the camera meets Gregory as he runs to his end (in front of him, low), then back to her
+    await this.cam.dolly(() => greg.actor.object.position.clone().setY(0.6), { from: 4.6, to: 3.0, height: 0.5, dir: new THREE.Vector3(0.35, 0, 1), lookY: 0.75, fov: 44, secs: 2.0, hold: 0.3 });
+    if (!this.live) return;
+    mb.hideVs();
+    this.seatTheo(true);
+    // ---- the points
+    let firstServe = true;
+    while (this.live && !brain.over) {
+      mb.setScore(brain.score, brain.server, brain.matchPoint);
+      if (greg.actor.current === 'flop') await this.gregUp();
+      if (!this.live) return;
+      if (brain.matchPoint) this.say('theo', T.matchPoint, 1.8);
+      else if (firstServe && brain.server === 0) this.say('theo', T.serve, 2.6);
+      firstServe = false;
+      const end = await club.matchPoint(brain);
+      if (!this.live) return;
+      brain.point(end.winner);
+      this.mlog.push(`${end.winner ? 'G' : 'A'}:${end.why}`);
+      mb.setScore(brain.score, null, false);
+      if (brain.over) break;
+      await this.pointBeat(end);
+    }
+    if (!this.live) return;
+    club.matchStop();
+    // ---- the end
+    const won = brain.winner === 0;
+    this.mlog.push(won ? 'won' : 'lost');
+    await this.until(() => !this.cam.active);
+    if (!this.live) return;
+    mb.showBig(won ? T.win.big : T.lose.big, won ? 'win' : 'lose', 3.2);
+    audio.jingle();
+    if (won) {
+      kit.fx.confettiAt(her.actor.object.position.clone().setY(1.5), 160);
+      if (greg.actor.current !== 'flop') greg.actor.play('flop', 1);
+      if (her.actor.has('cheer')) void her.actor.playOnce('cheer');
+    } else {
+      if (greg.actor.current === 'flop') await this.gregUp();
+      void greg.actor.playOnce('fist_pump');
+    }
+    this.say('theo', won ? T.win.theo : T.lose.theo, 2.2);
+    // the winner's shot: round the winner, close
+    const who = won ? her : greg;
+    this.mlog.push('winnershot');
+    // round the winner, from the front (her face, not her back)
+    await this.cam.orbit(() => who.actor.object.position.clone().setY(who.height * 0.6), { deg: 50, startDeg: won ? 180 : 0, dist: won ? 3.0 : 2.7, height: 0.6, secs: 1.8, hold: 0.4, fov: 42 });
+    if (!this.live) return;
+    if (greg.actor.current === 'flop') await this.gregUp();
+    if (!this.live) return;
+    // ---- the high five over the net (whoever won)
+    this.say('gregory', won ? pick(T.win.greg) : pick(T.lose.greg), 2.4);
+    club.questFace = { her: Math.PI };
+    club.gregFace = 0;
+    // she stands in her plain idle from here (the ready crouch leans her into him at this distance)
+    if (her.actor.has('idle')) { this.herRest ??= her.actor.rest; her.actor.rest = 'idle'; }
+    kit.place(FIVE_HER, null);
+    club.gregTo(FIVE_HER.clone().add(FIVE_HIM), 1.8);
+    const mid = FIVE_HER.clone().add(FIVE_HIM.clone().multiplyScalar(0.5)).setY(0.9);
+    this.mlog.push('five');
+    // the camera is waiting at the post as they run in (the play camera would watch an empty court):
+    // from the court side, a little toward her end, both side on, the net post out of the way
+    const shot = this.cam.dolly(mid, { from: 3.4, to: 2.5, height: 0.35, dir: MATCH_FIVE_CAM.clone(), lookY: 0.95, fov: 44, secs: 3.4, hold: 0.5 });
+    await this.until(() => kit.settled('her', 0.05) && club.gregSettled(0.05));
+    if (!this.live) return;
+    kit.snap('her', FIVE_HER, Math.PI);
+    club.gregSnap(FIVE_HER.clone().add(FIVE_HIM), 0);
+    await this.wait(0.3);
+    if (!this.live) return;
+    void her.actor.playOnce(her.actor.has('high_five_down') ? 'high_five_down' : 'high_five');
+    const hisFive = greg.actor.playOnce('high_five');
+    await this.wait(packEvent('high_five', 'slap') ?? 0.58);
+    if (!this.live) return;
+    kit.sfx.slap();
+    kit.fx.burst(mid.clone().setY(1.25), 0xfff2a8, 26);
+    // and Gregory bounces back a step (never still)
+    // (square to the camera's line: beside her in the trophy shot, never behind her or the net post)
+    void Promise.resolve(hisFive).then(() => { if (this.live && this.matchUp) club.gregTo(FIVE_HER.clone().add(FIVE_BACK), 1.4); });
+    await shot;
+    if (!this.live) return;
+    // both turn to the camera for the trophy (her face under it, not her back)
+    const toCam = Math.atan2(MATCH_FIVE_CAM.x, MATCH_FIVE_CAM.z);
+    club.questFace = won ? { her: toCam } : null;
+    club.gregFace = won ? toCam : null;
+    // ---- the trophy (a win): big and spinning over her head
+    if (won) {
+      const t = makeProp(asset, 'keep_trophy');
+      const sz = new THREE.Box3().setFromObject(t).getSize(new THREE.Vector3());
+      t.scale.setScalar(0.55 / Math.max(0.05, sz.y));
+      t.position.copy(her.actor.object.position).setY(1.65);
+      t.name = 'quest_trophy';
+      kit.scene.add(t);
+      this.trophy = t;
+      audio.sparkle(0.16);
+      kit.fx.burst(t.position.clone().setY(1.9), 0xffd34d, 30);
+      this.mlog.push('trophy');
+      // the same side as the high five, backed off and up: both of them head to toe, the trophy over her head
+      await this.cam.dolly(FIVE_HER.clone().addScaledVector(FIVE_BACK, 0.5).setY(1.15), { from: 3.9, to: 3.3, height: 0.25, dir: MATCH_FIVE_CAM.clone(), lookY: 1.2, fov: 50, secs: 1.8, hold: 0.6 });
+      if (!this.live) return;
+      club.questFace = null;
+      club.gregFace = null;
+    }
+    finishMatch(won);
+    quests.stepDone(def.id, index);
+  }
+
+  /** Coach Theo up in the umpire's chair (now) or down by it. */
+  private seatTheo(up: boolean) {
+    const coach = this.kit.coach, club = this.club;
+    if (up) {
+      club.coachHeld = true;
+      coach.racket.visible = false;
+      const own = coach.actor.has('sit');
+      const clip = own ? 'sit' : 'read_sit';
+      coach.actor.object.position.set(CHAIR.x, own ? SEAT_TOP - THEO_SEAT : FOOT_REST, CHAIR.z);
+      coach.actor.yaw = CHAIR_YAW;
+      coach.actor.rest = clip;
+      coach.actor.play(clip, 1, 0.15);
+    } else {
+      club.coachHeld = false;
+      coach.racket.visible = true;
+      const down = CHAIR.clone().add(new THREE.Vector3(0.95, 0, 0.5));
+      this.kit.snap('coach', down, CHAIR_YAW);
+      coach.actor.rest = 'tennis_ready';
+      coach.actor.play('tennis_ready', 1, 0.2);
+    }
+  }
+
+  /** Gregory gets up from his flop (the clip), then bounces again. */
+  private async gregUp() {
+    const a = this.kit.greg.actor;
+    if (a.has('flop_up')) await a.playOnce('flop_up');
+    a.play(a.rest, 1, 0.15);
+  }
+
+  /** Between two points: the winner's beat and line, Coach Theo's call. */
+  private async pointBeat(end: PointEnd) {
+    const T = TEXT.match, greg = this.kit.greg, her = this.kit.her, brain = this.brain!;
+    if (end.winner === 1) {
+      void greg.actor.playOnce('fist_pump');
+      this.say('gregory', pick(T.won), 1.6);
+      // now and then the zoomies when he is ahead
+      if (brain.lead <= -2 && Math.random() < 0.5) void this.wait(1.2).then(() => { if (this.live && !greg.actor.busy && this.club.matchOn) void greg.actor.playOnce('zoomies'); });
+    } else {
+      if (greg.actor.current !== 'flop') greg.actor.play('flop', 1);
+      const by = end.why === 'net' ? T.net : end.why === 'out' ? T.out : end.why === 'fence' ? T.fence : end.why === 'whiff' ? T.whiff : T.lost;
+      this.say('gregory', pick(Math.random() < 0.5 ? by : T.lost), 1.7);
+      if (her.actor.has('cheer') && !her.actor.busy) void her.actor.playOnce('cheer');
+    }
+    await this.wait(1.75);
+    if (!this.live) return;
+    this.say('theo', brain.call(), 1.4);
+    await this.wait(1.3);
+  }
+
+  /** The match's own card: stars and bubbles, the trophy the first time she wins, a Rematch button when she lost. */
+  async reward(def: QuestDef, r: Reward) {
+    if (def.id !== 'match') return super.reward(def, r);
+    const won = matchRecord().last === 'won';
+    this.kit.hud.setCounts({ stars: save.stars, squishies: save.squishies, day: save.day });
+    audio.jingle();
+    this.mlog.push('card');
+    this.mb?.hideScore();
+    const again = await (this.mb ??= new MatchBoard(this.stage.container)).showCard({ won, stars: r.stars, bubbles: r.bubbles, keepsake: !!r.keepsake, keepName: def.keepName });
+    if (!this.live) return;
+    this.trophy?.removeFromParent();
+    this.trophy = null;
+    this.mb?.hideScore();
+    if (again) {
+      // straight into a rematch (the replay reward; the trophy still waits for her first win)
+      this.mlog.push('rematch');
+      this.matchReset(false);
+      quests.restart('match', true);
+      return;
+    }
+    this.matchReset(true);
+    this.club.questRelease();
+  }
+
+  /** The match is over: everyone back as before (the chair goes when the lesson starts). */
+  private matchReset(all: boolean) {
+    const club = this.club;
+    club.matchStop();
+    club.matchOn = false;
+    club.matchBrain = null;
+    club.questFace = null;
+    club.gregFace = null;
+    this.matchUp = false;
+    if (this.herRest) { this.kit.her.actor.rest = this.herRest; this.herRest = null; }
+    this.seatTheo(false);
+    this.mb?.hideScore();
+    if (all) {
+      this.chair?.removeFromParent();
+      this.chair = null;
+      club.gregTo(GREG_SIDE, 2.5);
+    }
   }
 
   protected onReward(_def: QuestDef, _r: Reward) {
@@ -583,6 +909,11 @@ export class TennisQuests extends AwayQuests {
       bot: this.bot ? { ...this.bot.describe(), ball: !!this.botBall, aim: this.botAim, theo: this.kit.coach.actor.current } : null,
       five: this.boxOf(this.fiveBtn),
       cam: this.cam.describe(),
+      match: this.brain || this.mb ? {
+        up: this.matchUp, score: this.brain ? [...this.brain.score] : null, over: this.brain?.over ?? false, winner: this.brain?.winner ?? null,
+        log: [...this.mlog], ui: this.mb?.describe() ?? null, chair: !!this.chair, trophy: !!this.trophy, theo: this.kit.coach.actor.current,
+        theoAt: this.kit.coach.actor.object.position.toArray(), greg: this.kit.greg.actor.current,
+      } : null,
     };
   }
 
@@ -599,6 +930,11 @@ export class TennisQuests extends AwayQuests {
     c.questFace = null;
     this.bot?.dispose();
     this.bot = null;
+    if (this.matchUp || this.club.matchOn) this.matchReset(true);
+    c.matchCue = null;
+    this.chair?.removeFromParent();
+    this.trophy?.removeFromParent();
+    this.mb?.dispose();
     this.leaveBtn.remove();
     this.fiveBtn.remove();
     this.hint.dispose();

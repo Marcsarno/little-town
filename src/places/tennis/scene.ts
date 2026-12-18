@@ -22,7 +22,8 @@ import type { GameScene } from '../../game/scene-manager';
 import type { PlaceContext } from '../registry';
 import { Ball, type Sample } from './ball';
 import { loadClub, type Club } from './court';
-import { loadArianna, loadCoach, toWorld, type Person, type Stroke } from './people';
+import { loadArianna, loadCoach, loadGregory, toWorld, type Person, type Stroke } from './people';
+import { TUNE, MatchBrain, type Answer, type HerShot } from './match';
 import { CourtSpec, GRAVITY, solve, solveThrough, v3, type V3 } from './physics';
 import { finishLesson, loadProgress, stickerFor, type TennisSave } from './progress';
 import { CLEAN_EARLY, CLEAN_LATE, EASY_WIDEN, LATE_MAX, MISSED, PRAISE, SOFT_EARLY, SOFT_LATE, classifySwipe, timingOf, type Swipe, type Timing } from './shots';
@@ -68,14 +69,50 @@ const FIT: [number, number, number] = ((): [number, number, number] => {
 })();
 
 type Phase = 'intro' | 'play' | 'stepEnd' | 'highfive' | 'end' | 'left';
-type BallPhase = 'wait' | 'feeding' | 'incoming' | 'outgoing' | 'dead' | 'ready' | 'serving';
+type BallPhase = 'wait' | 'feeding' | 'incoming' | 'outgoing' | 'dead' | 'ready' | 'serving' | 'oppServe';
 
 /** reach false: the coach's good shot in the game, she runs for it but it goes just past her racket */
 interface Plan { tStar: number; stroke: Stroke; stand: THREE.Vector3; hit: THREE.Vector3; widen: number; bounceAt: THREE.Vector3 | null; reach: boolean }
 interface Swing { stroke: Stroke; startAt: number; k: number; contactAt: number; tossAt: number; started: boolean; tossed: boolean; done: boolean; timing: Timing; sw: Swipe; ball: boolean }
 interface CoachSwing { stroke: Stroke; startAt: number; contactAt: number; dropAt: number; started: boolean; dropped: boolean; done: boolean; miss: boolean; drop: boolean }
 interface Box { x: number; y: number; w: number; h: number }
-interface ContactShot { who: 'arianna' | 'coach'; step: StepId; stroke: string; time: number; arianna: Box; coach: Box; ball: Box; play: Box }
+interface ContactShot { who: 'arianna' | 'coach' | 'gregory'; step: StepId | 'match'; stroke: string; time: number; arianna: Box; coach: Box; ball: Box; play: Box; gregory?: Box }
+
+// ---- the match against Gregory (quest 21, match.ts; docs/places/tennis.md "The match against Gregory")
+/** Gregory's stroke: his serve (toss, contact) or a rally shot; `miss`: the wild swing that misses. */
+interface GregSwing { stroke: Stroke; startAt: number; contactAt: number; tossAt: number; started: boolean; tossed: boolean; done: boolean; miss: boolean; serve: boolean }
+/** How a point ended: who won it and why (her / his error, the ball past her...). */
+export interface PointEnd { winner: 0 | 1; why: 'past' | 'net_her' | 'net' | 'out' | 'fence' | 'whiff' | 'reach' | 'winner' }
+/** A point in play. */
+interface MatchRun {
+  brain: MatchBrain;
+  res: (r: PointEnd) => void;
+  /** His answer to her last ball (decided at her contact). */
+  answer: Answer | null;
+  /** His last shot is going out / into the net: no ball for her (her point once it is done). */
+  hisError: 'net' | 'out' | 'fence' | null;
+  /** He can't reach her ball: he stops short and dives when it passes (at this game time). */
+  diveAt: number;
+  end: PointEnd | null;
+  endAt: number;
+  /** The slow-motion beat on match point was given; when it is due (game time). */
+  cued: boolean;
+  cueAt: number;
+  /** Her serve waited this long without a swipe: she serves softly by herself. */
+  waitT: number;
+}
+/** Where Gregory is when no match is on: at the side of the court on her half, off the playing area. */
+export const GREG_SIDE = new THREE.Vector3(-4.75, 0, 3.4);
+/** While his match is on offer: bouncing next to Coach Theo at the net. */
+export const GREG_OFFER = new THREE.Vector3(0.75, 0, -2.3);
+/** His baseline (he receives here; he serves from +-0.8). */
+const GREG_BASE = -6.3;
+const GREG_YAW = 0;
+/** The match camera: height, distance behind her, look-ahead (m); ?mcam=h,back,ahead overrides (a debug switch). */
+const MCAM: [number, number, number] = ((): [number, number, number] => {
+  const q = params.raw.get('mcam')?.split(',').map(Number);
+  return q && q.length === 3 && q.every(Number.isFinite) ? [q[0], q[1], q[2]] : [3.8, 11.0, 10];
+})();
 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -95,6 +132,28 @@ export class TennisScene implements GameScene {
   private targets!: Targets;
   private her!: Person;
   private coach!: Person;
+  /** Her friend Gregory (quest 21): at the side of the court, or across the net in their match. */
+  greg!: Person;
+  private gregGoal = new THREE.Vector3();
+  private gregBy = 0;
+  private gregSwing: GregSwing | null = null;
+  /** Which way he faces (null: his usual: her when at the side, the net in the match). */
+  gregFace: number | null = null;
+  /** Off the court: a wave when she arrives, zoomies now and then. */
+  private gregIdle = { next: 6, wave: 0 };
+  /** The match has the court (Gregory across the net, the match camera, the big scoreboard); quest.ts sets it. */
+  matchOn = false;
+  /** The brain of the match on now (for the 3D scoreboard), or null. */
+  matchBrain: MatchBrain | null = null;
+  /** A point in play. */
+  private mt: MatchRun | null = null;
+  /** The quest puts Coach Theo in the umpire's chair: no footwork for him then. */
+  coachHeld = false;
+  /** The match's beats (quest.ts): 'last' when match point's last hit is on its way (the slow motion). */
+  matchCue: ((kind: 'last') => void) | null = null;
+  private mFit = { t1: NaN, t2: NaN, u: NaN };
+  /** The match camera's sideways nudge (m), so her, Gregory and the ball all fit across. */
+  private mShift = 0;
   private usingCoachModel = false;
   private coachModel = 'dad';
   private slice!: TennisSave;
@@ -196,7 +255,7 @@ export class TennisScene implements GameScene {
   questKit() {
     const self = this;
     return {
-      stage: this.ctx.stage, hud: this.ctx.hud, scene: this.scene, fx: this.fx, her: this.her, coach: this.coach,
+      stage: this.ctx.stage, hud: this.ctx.hud, scene: this.scene, fx: this.fx, her: this.her, coach: this.coach, greg: this.greg,
       screen: (p: THREE.Vector3) => this.screen(p),
       spot: (n: string) => this.spot(n),
       /** Walk her / the coach to a spot (null: stay). */
@@ -235,7 +294,8 @@ export class TennisScene implements GameScene {
 
   // ------------------------------------------------------------------ load
   async load() {
-    const [club, her, coach] = await Promise.all([loadClub(0xd8f23a), loadArianna(), loadCoach()]);
+    const [club, her, coach, greg] = await Promise.all([loadClub(0xd8f23a), loadArianna(), loadCoach(), loadGregory()]);
+    this.greg = greg;
     this.club = club;
     this.her = her;
     this.coach = coach.coach;
@@ -282,6 +342,11 @@ export class TennisScene implements GameScene {
     this.coach.actor.object.position.set(cs.x - 1.5, 0, cs.z - 1);
     this.coach.actor.yaw = COACH_YAW;
     this.scene.add(this.coach.actor.object);
+    // Gregory waits at the side of the court (bouncing, never still)
+    greg.actor.object.position.copy(GREG_SIDE);
+    greg.actor.yaw = Math.atan2(-GREG_SIDE.x, 6.3 - GREG_SIDE.z);
+    this.gregGoal.copy(GREG_SIDE);
+    this.scene.add(greg.actor.object);
     this.herGoal.copy(her.actor.object.position);
     this.coachGoal.copy(this.coach.actor.object.position);
     this.camX = 0;
@@ -335,6 +400,14 @@ export class TennisScene implements GameScene {
       this.coachBy = this.time + 1.6;
       this.coach.actor.play('idle');
     }
+    // Gregory: by Coach Theo at the net while his match is on offer (or on), else at the side; he waves hello
+    const mine = (save.quests.active?.id ?? quests.offered()?.def.id) === 'match';
+    const g0 = mine ? GREG_OFFER : GREG_SIDE;
+    this.greg.actor.object.position.copy(g0);
+    this.gregGoal.copy(g0);
+    this.greg.actor.yaw = mine ? GREG_YAW : Math.atan2(-g0.x, 6.3 - g0.z);
+    this.gregIdle = { next: 7, wave: 1.9 };
+    if (this.greg.actor.has('wave')) this.greg.actor.play('wave');
     this.frame(true);
     (window as unknown as { __tennis: unknown }).__tennis = this.hooks();
   }
@@ -351,7 +424,7 @@ export class TennisScene implements GameScene {
     this.aimHint.dispose();
     this.fx.dispose();
     this.light.sun.shadow.map?.dispose();
-    for (const p of [this.her, this.coach]) p.actor.object.removeFromParent();
+    for (const p of [this.her, this.coach, this.greg]) p.actor.object.removeFromParent();
     const w = window as unknown as { __tennis?: { scene: unknown } };
     if (w.__tennis && w.__tennis.scene === this) delete w.__tennis;
   }
@@ -396,6 +469,7 @@ export class TennisScene implements GameScene {
   /** Every swipe (or tap) lands here; `swing()` in the test hook too. */
   private onSwipe(sw: Swipe) {
     this.touched();
+    if (this.held && this.mt) { this.matchSwipe(sw); return; }
     if (this.held) { this.questSwipe?.(sw); return; }
     if (this.phase !== 'play') { this.shadowSwing(); return; }
     if (this.bp === 'ready') { this.serve(sw); return; }
@@ -706,7 +780,7 @@ export class TennisScene implements GameScene {
   private bounced(p: THREE.Vector3, n: number) {
     sfx.bounce(n === 1 ? 1 : 0.5);
     if (n === 1 && this.bp === 'incoming' && this.plan?.bounceAt) this.landRing.visible = false;
-    if (this.bp !== 'outgoing') return;
+    if (this.bp !== 'outgoing' || this.mt) return;
     if (p.z < 0 && n === 1) {
       // a target?
       const id = this.targets.bounceHit(p);
@@ -992,7 +1066,8 @@ export class TennisScene implements GameScene {
     const b = this.board;
     if (!b) return;
     const d = this.def;
-    if (this.phase === 'end' || this.phase === 'left') b.set(['Great lesson!']);
+    if (this.held && this.matchOn && this.matchBrain) b.set([`Arianna ${this.matchBrain.score[0]} - ${this.matchBrain.score[1]} Gregory`]);
+    else if (this.phase === 'end' || this.phase === 'left') b.set(['Great lesson!']);
     else if (!d || this.held) b.set(['Tennis!']);
     else if (d.id === 'rally') b.set([`Arianna ${this.score[0]} - ${this.score[1]} Coach Theo`]);
     else b.set([this.boardTitle || d.title, `${Math.min(this.fed, d.balls)}/${d.balls}`]);
@@ -1009,7 +1084,7 @@ export class TennisScene implements GameScene {
     const d = this.def;
     this.updateBoard();
 
-    if (this.held) { /* the quest has the club: no lesson phases */ }
+    if (this.held) { if (this.mt) this.mPlay(); /* else the quest has the club: no lesson phases */ }
     else if (this.phase === 'intro' && this.introPending) { if (!this.cine.arriving) this.showIntro(); }
     else if (this.phase === 'intro') {
       const facing = Math.abs(Math.atan2(Math.sin(this.her.actor.yaw - HER_YAW), Math.cos(this.her.actor.yaw - HER_YAW))) < 0.25;
@@ -1046,7 +1121,8 @@ export class TennisScene implements GameScene {
         if (this.time >= sw.contactAt) {
           sw.done = true;
           this.her.actor.play(sw.stroke, 1);
-          if (sw.stroke === 'tennis_serve') this.serveContact(); else this.herContact();
+          if (this.mt) { if (sw.stroke === 'tennis_serve') this.mServeContact(); else this.mHerContact(); }
+          else if (sw.stroke === 'tennis_serve') this.serveContact(); else this.herContact();
         }
       }
       if (!sw.ball && sw.started && !sw.done && this.time >= sw.contactAt) sw.done = true;
@@ -1084,10 +1160,27 @@ export class TennisScene implements GameScene {
       const h = this.handPos(this.her, 'L');
       if (h) this.ball.hold(h);
     }
+    // Gregory's stroke in the match (his serve's toss and contact, or a rally shot), on the clip's own events
+    const gs = this.gregSwing;
+    if (gs && !gs.done) {
+      if (!gs.started && this.time >= gs.startAt) {
+        gs.started = true;
+        void this.greg.actor.playOnce(gs.stroke);
+        sfx.swing();
+        if (gs.miss) gs.done = true;
+      }
+      if (gs.serve && !gs.tossed) {
+        const h = this.handPos(this.greg, 'L');
+        if (h) this.ball.hold(h);
+        if (gs.started && this.time >= gs.tossAt) { gs.tossed = true; this.gregToss(); }
+      }
+      if (gs.started && !gs.done && (!gs.serve || gs.tossed) && this.time > gs.contactAt - 0.12) { pull = this.stringsPos(this.greg); pullK = smooth(1 - (gs.contactAt - this.time) / 0.12); }
+      if (gs.started && !gs.done && (!gs.serve || gs.tossed) && this.time >= gs.contactAt) this.mOppContact();
+    }
 
     this.ball.update(dt, pull, pullK);
-    if (this.bp === 'outgoing' && this.ball.mode === 'flying' && this.ball.sim.pos.z < -0.2) this.giveOver();
-    if (this.bp === 'outgoing' && this.targets.cansHit(this.ball.at)) this.targetHit('cans');
+    if (!this.mt && this.bp === 'outgoing' && this.ball.mode === 'flying' && this.ball.sim.pos.z < -0.2) this.giveOver();
+    if (!this.mt && this.bp === 'outgoing' && this.targets.cansHit(this.ball.at)) this.targetHit('cans');
 
     // people
     // at the high five they turn to each other; otherwise she faces the net and the coach faces her
@@ -1095,9 +1188,12 @@ export class TennisScene implements GameScene {
     const dx = this.coachGoal.x - this.herGoal.x, dz = this.coachGoal.z - this.herGoal.z;
     const qf = this.held ? this.questFace : null;
     this.footwork(this.her, this.herGoal, this.herBy, dt, qf?.her ?? (meet ? Math.atan2(dx, dz) : HER_YAW), 2.6);
-    this.footwork(this.coach, this.coachGoal, this.coachBy, dt, qf?.coach ?? (meet ? Math.atan2(-dx, -dz) : COACH_YAW), 3.2);
+    if (!this.coachHeld) this.footwork(this.coach, this.coachGoal, this.coachBy, dt, qf?.coach ?? (meet ? Math.atan2(-dx, -dz) : COACH_YAW), 3.2);
+    this.gregUpdate(dt);
+    this.matchHide();
     this.her.actor.update(dt);
     this.coach.actor.update(dt);
+    this.greg.actor.update(dt);
     this.targets.update(dt);
     if (this.netShake > 0 && this.club.net) {
       this.netShake = Math.max(0, this.netShake - dt * 2.5);
@@ -1312,6 +1408,508 @@ export class TennisScene implements GameScene {
     }
   }
 
+  // ------------------------------------------------------------------ the match against Gregory (quest 21)
+  // The steps (walk-on, beats between points, the end) are quest.ts's; Gregory's choices are match.ts's MatchBrain.
+  // Here a point is played with the lesson's own machinery: her swipe (arm, the forgiving timing, the pull to the
+  // strings), her serve (toss and contact on the clip events), the real ball, and Gregory's strokes on his clip events.
+
+  /** Gregory every frame: his footwork (fast and bouncy: his own run), and off the court a wave and zoomies. */
+  private gregUpdate(dt: number) {
+    const g = this.greg, a = g.actor, o = a.object.position;
+    const inMatch = this.held && this.matchOn;
+    if (!inMatch) {
+      const id = this.gregIdle;
+      if (id.wave > 0) { id.wave -= dt; if (id.wave <= 0 && a.current === 'wave') a.play(a.rest); }
+      id.next -= dt;
+      if (id.next <= 0) {
+        id.next = 7 + Math.random() * 5;
+        if (!a.busy && id.wave <= 0 && this.near(g, this.gregGoal, 0.05) && a.has('zoomies')) void a.playOnce('zoomies');
+      }
+    }
+    const her = this.her.actor.object.position;
+    const face = this.gregFace ?? (inMatch ? GREG_YAW : Math.atan2(her.x - o.x, her.z - o.z));
+    this.footwork(g, this.gregGoal, this.gregBy, dt, face, 3.4);
+  }
+
+  /** In the match the near fence (between the low camera and her feet) and Coach Theo's ball basket (on Gregory's
+   *  side) are put away; back after it. */
+  private matchHid: THREE.Object3D[] | null = null;
+  private matchHide() {
+    const on = this.held && this.matchOn;
+    if (on === !!this.matchHid) return;
+    if (on) {
+      this.matchHid = ['fence_near', 'basket'].map((n) => this.club.root.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o && o.visible);
+      for (const o of this.matchHid) o.visible = false;
+    } else {
+      for (const o of this.matchHid ?? []) o.visible = true;
+      this.matchHid = null;
+    }
+  }
+
+  /** Walk / run Gregory to a spot (null: stay), arriving by `secs` from now (quest.ts). */
+  gregTo(at: THREE.Vector3, secs = 1.4) {
+    this.gregGoal.copy(at).setY(0);
+    this.gregBy = this.time + secs;
+  }
+
+  /** Is Gregory at his spot? */
+  gregSettled(r = 0.08) {
+    return this.near(this.greg, this.gregGoal, r);
+  }
+
+  /** Put Gregory on a spot at once. */
+  gregSnap(at: THREE.Vector3, yaw: number) {
+    this.gregGoal.copy(at).setY(0);
+    this.greg.actor.object.position.set(at.x, 0, at.z);
+    this.greg.actor.yaw = yaw;
+  }
+
+  /** One point of the match (quest.ts plays them one after another); resolves with who won it and why. */
+  matchPoint(brain: MatchBrain): Promise<PointEnd> {
+    this.mt?.res({ winner: 0, why: 'past' });
+    return new Promise((res) => {
+      this.matchBrain = brain;
+      this.mt = { brain, res, answer: null, hisError: null, diveAt: Infinity, end: null, endAt: 0, cued: false, cueAt: Infinity, waitT: 0 };
+      this.ball.hide();
+      this.swing = null;
+      this.gregSwing = null;
+      this.plan = null;
+      this.pending = null;
+      this.netClipped = false;
+      this.bp = 'wait';
+      this.bpT = 0;
+      this.lastTouch = this.time;
+      const right = brain.fromRight;
+      if (brain.server === 0) {
+        // she serves from her right (+X) or left; he waits diagonally across
+        this.herGoal.copy(this.spot(right ? 'serve_spot_r' : 'serve_spot_l'));
+        this.gregGoal.set(right ? -1.2 : 1.2, 0, GREG_BASE);
+      } else {
+        // his right is -X (he faces her)
+        this.gregGoal.set(right ? -0.8 : 0.8, 0, GREG_BASE - 0.1);
+        this.herGoal.set(right ? 1.2 : -1.2, 0, 6.3);
+      }
+      this.herBy = this.gregBy = this.time + 1.3;
+    });
+  }
+
+  /** The match is over (or left): no point in play. */
+  matchStop() {
+    const m = this.mt;
+    this.mt = null;
+    this.gregSwing = null;
+    this.plan = null;
+    this.pending = null;
+    this.landRing.visible = false;
+    this.hint.set(null);
+    if (m && !m.end) m.res({ winner: 0, why: 'past' });
+  }
+
+  /** A swipe during a point. Early swipes are held only for the ball about to come (no spamming through a rally). */
+  private matchSwipe(sw: Swipe) {
+    const m = this.mt!;
+    if (m.end) { this.shadowSwing(); return; }
+    if (this.bp === 'ready') { this.serve(sw); return; }
+    if (this.swing) return;
+    if (this.bp === 'incoming' && this.plan) { this.arm(sw, this.time); return; }
+    const gs = this.gregSwing;
+    const soon = !!gs && !gs.miss && !gs.done && (gs.serve ? gs.tossed : gs.contactAt - this.time < 0.55);
+    if (soon && !m.hisError && !(m.answer && m.answer.play !== 'normal' && m.answer.play !== 'great' && m.answer.play !== 'floaty')) {
+      this.pending = { sw, t: this.time };   // held until his ball is on its way
+      return;
+    }
+    this.shadowSwing();
+  }
+
+  /** The point's frame work: the hint, the serve, who won it. */
+  private mPlay() {
+    const m = this.mt!, b = this.ball, brain = m.brain;
+    const idle = this.time - this.lastTouch;
+    const waiting = !m.end && ((this.bp === 'incoming' && !!this.plan && !this.swing) || this.bp === 'ready');
+    // the swipe hand: on her first ball, after a miss, after a few seconds without a touch
+    if (waiting && (this.hits === 0 || this.hintFor || idle > IDLE_HINT) && !this.finger && !this.hint.current) this.showHint();
+    else if (!waiting && this.hint.current && this.bp !== 'ready') this.hint.set(null);
+    const plan = this.plan;
+    if (plan && !this.swing && !this.windowCued && this.bp === 'incoming' && this.hint.current && this.time >= plan.tStar - CLEAN_EARLY * plan.widen) {
+      this.windowCued = true;
+      const s = this.screen(this.her.actor.object.position.clone().setY(1.5));
+      this.ui.popWord('Swipe!', s.x, s.y - 20, 'gold');
+    }
+    // match point's last hit is on its way: the slow motion (quest.ts)
+    if (!m.cued && this.time >= m.cueAt) { m.cued = true; this.matchCue?.('last'); }
+    const her = this.her, g = this.greg;
+    switch (this.bp) {
+      case 'wait': {
+        const ready = this.bpT > 0.5 && this.near(her, this.herGoal, 0.15) && this.near(g, this.gregGoal, 0.2) && !g.actor.busy;
+        if (ready || this.bpT > 3.5) {
+          this.snapTo(her, this.herGoal);
+          this.snapTo(g, this.gregGoal);
+          this.windowCued = false;
+          if (brain.server === 0) { this.bp = 'ready'; this.bpT = 0; this.lastTouch = this.time; }
+          else this.mOppServe();
+        }
+        break;
+      }
+      case 'ready':
+        // no swipe for a long while: she serves a soft one by herself (the match always moves on)
+        if (this.bpT > 9 && !her.actor.busy) this.serve({ aim: 0, lane: 0, power: 0, tap: true });
+        break;
+      case 'serving':
+        if (this.bpT > 3) this.mEnd({ winner: 1, why: 'past' });
+        break;
+      case 'outgoing': {
+        const a = m.answer;
+        if (this.netClipped) { if (this.bpT > 1.1) this.mEnd({ winner: 1, why: 'net_her' }); break; }
+        if (a && (a.play === 'whiff' || a.play === 'reach')) {
+          // too fast for him: he dives (the flop) as it goes by
+          if (this.time >= m.diveAt && g.actor.current !== 'flop' && g.actor.has('flop')) { m.diveAt = Infinity; g.actor.play('flop', 1.25); this.gregGoal.copy(g.actor.object.position); }
+          if (b.sim.bounces >= 2 || b.sim.pos.z < -8.2 || this.bpT > 3) this.mEnd({ winner: 0, why: a.play });
+        } else if (this.bpT > 4.5) this.mEnd({ winner: 0, why: 'reach' });
+        break;
+      }
+      case 'incoming': {
+        if (m.hisError) {
+          const done = m.hisError === 'net' ? this.bpT > 1.0 : b.sim.bounces >= 1 || Math.abs(b.sim.pos.x) > 5.4 || b.sim.pos.z > 8.8 || this.bpT > 1.9;
+          if (done) this.mEnd({ winner: 0, why: m.hisError });
+          break;
+        }
+        if (!plan) { this.mMissed(); break; }
+        if ((!this.swing || !this.swing.ball) && this.time > plan.tStar + LATE_MAX * plan.widen) this.mMissed();
+        break;
+      }
+      case 'dead':
+        if (m.end && this.time >= m.endAt) {
+          this.mt = null;
+          this.hint.set(null);
+          m.res(m.end);
+        }
+        break;
+    }
+  }
+
+  /** She let his ball go by: a lunge for it, his point; his next balls are kinder, the hand shows again. */
+  private mMissed() {
+    const plan = this.plan;
+    this.plan = null;
+    this.pending = null;
+    this.landRing.visible = false;
+    this.streak = 0;
+    this.easy = true;
+    this.hintFor = true;
+    this.mt!.brain.easy = true;
+    const a = this.her.actor;
+    if (!this.swing && !a.busy) { void a.playOnce(plan?.stroke ?? 'tennis_forehand'); sfx.swing(); }
+    this.mCue(1, this.time);
+    this.mEnd({ winner: 1, why: plan && !plan.reach ? 'winner' : 'past' });
+  }
+
+  private mEnd(r: PointEnd) {
+    const m = this.mt;
+    if (!m || m.end) return;
+    m.end = r;
+    m.endAt = this.time + 0.7;
+    this.bp = 'dead';
+    this.bpT = 0;
+    this.plan = null;
+    this.pending = null;
+    this.landRing.visible = false;
+    this.hint.set(null);
+    if (this.gregSwing && !this.gregSwing.started) this.gregSwing = null;
+    // they stop running where they are (the quest's beat comes next)
+    this.herGoal.copy(this.her.actor.object.position);
+    if (this.greg.actor.current !== 'flop') this.gregGoal.copy(this.greg.actor.object.position);
+  }
+
+  /** Her serve meets the ball: into his service box, diagonally across (always in). */
+  private mServeContact() {
+    const sw = this.swing!, m = this.mt!;
+    const at = this.stringsPos(this.her);
+    this.ball.snapTo(at);
+    const box = this.court.serveBox(0, m.brain.fromRight);
+    const cleanHit = sw.timing === 'clean';
+    const lane = sw.sw.lane;
+    const x = lane < 0 ? box[0] + 0.8 : lane > 0 ? box[2] - 0.7 : (box[0] + box[2]) / 2;
+    const target = new THREE.Vector3(x + rand(-0.15, 0.15), 0, cleanHit ? box[1] + 1.0 : box[1] + 2.0);
+    const sol = solve(this.court, vec3(at), vec3(target), cleanHit ? 0.95 - 0.15 * sw.sw.power : 1.2, 10);
+    this.ball.launch(vec3(at), sol.vel, sol.spin);
+    this.ball.kick(vec(sol.vel), 1);
+    sfx.hit(cleanHit);
+    this.fx.burst(at.clone(), 0xfff2a8, 18);
+    this.logContact('arianna', 'tennis_serve');
+    this.hits++;
+    this.streak++;
+    if (this.streak > this.bestStreak) this.bestStreak = this.streak;
+    const s = this.screen(at);
+    this.ui.popWord(cleanHit ? 'Pow!' : 'Good!', s.x, s.y - 30, cleanHit ? '' : 'soft');
+    this.bp = 'outgoing';
+    this.bpT = 0;
+    this.mOppPlan(m.brain.answer({ timing: sw.timing, tap: sw.sw.tap, power: sw.sw.power, aim: sw.sw.aim }));
+  }
+
+  /** Her racket meets his ball: back over the net (a clean hit deep and where she aimed), or a late one in the tape. */
+  private mHerContact() {
+    const sw = this.swing!, m = this.mt!;
+    const at = this.stringsPos(this.her);
+    this.ball.snapTo(at);
+    const cleanHit = sw.timing === 'clean' && !sw.sw.tap;
+    const sh: HerShot = { timing: sw.timing, tap: sw.sw.tap, power: sw.sw.power, aim: sw.sw.aim };
+    m.brain.easy = false;
+    this.easy = false;
+    if (m.brain.netClip(sh)) {
+      m.answer = null;
+      this.netClip(sw, at);
+      this.mCue(1, this.time + 0.1);
+      return;
+    }
+    const p = sw.sw.power;
+    const target = cleanHit ? new THREE.Vector3(sw.sw.aim * 2.2 + rand(-0.2, 0.2), 0, -(3.4 + 2.0 * p)) : new THREE.Vector3(sw.sw.aim * 1.3 + rand(-0.5, 0.5), 0, -rand(2.4, 3.6));
+    target.x = THREE.MathUtils.clamp(target.x, -2.6, 2.6);
+    target.z = THREE.MathUtils.clamp(target.z, -5.6, -1.2);
+    const sol = solve(this.court, vec3(at), vec3(target), cleanHit ? 1.05 - 0.25 * p : 1.2, cleanHit ? 14 : 6);
+    this.ball.launch(vec3(at), sol.vel, sol.spin);
+    this.ball.kick(vec(sol.vel), 1);
+    sfx.hit(cleanHit);
+    this.fx.burst(at.clone(), cleanHit ? 0xfff2a8 : 0xffffff, cleanHit ? 16 : 8);
+    this.hits++;
+    if (cleanHit) this.clean++;
+    this.streak++;
+    if (this.streak > this.bestStreak) this.bestStreak = this.streak;
+    const s = this.screen(at);
+    this.ui.popWord(cleanHit ? pick(['Nice!', 'Pow!', 'Yes!', 'Wow!']) : 'Good!', s.x, s.y - 40, cleanHit ? '' : 'soft');
+    this.hint.good(s.x, s.y - 10);
+    this.logContact('arianna', sw.stroke);
+    this.plan = null;
+    this.landRing.visible = false;
+    this.bp = 'outgoing';
+    this.bpT = 0;
+    this.mOppPlan(m.brain.answer(sh));
+  }
+
+  /** Where and how Gregory meets her ball (he runs there on his own fast feet), by the brain's answer. */
+  private mOppPlan(answer: Answer) {
+    const m = this.mt!;
+    m.answer = answer;
+    m.hisError = null;
+    m.diveAt = Infinity;
+    this.gregSwing = null;
+    const g = this.greg, pos = g.actor.object.position.clone();
+    let best: { s: Sample; stroke: Stroke; stand: THREE.Vector3; cost: number } | null = null;
+    for (const s of this.ball.future(4.5)) {
+      if (s.bounces !== 1 || s.p.z > -0.7) continue;
+      const p3 = vec(s.p);
+      for (const st of ['tennis_forehand', 'tennis_backhand'] as Stroke[]) {
+        const off = g.contact[st].clone().applyAxisAngle(UP, GREG_YAW);
+        const stand = p3.clone().sub(off);
+        stand.y = 0;
+        let cost = Math.abs(p3.y - off.y) * 4 + Math.max(0, -stand.z - 7.8) * 3 + Math.max(0, stand.z + 3.0) * 2 + stand.distanceTo(pos) * 0.3;
+        if (s.t < 0.5) cost += 3;
+        if (!best || cost < best.cost) best = { s, stroke: st, stand, cost };
+      }
+    }
+    if (!best) {
+      // (her ball is always in, so this is only a safety net) he cannot get it: a dive
+      m.answer = { play: 'reach', winner: false };
+      m.diveAt = this.time + 0.9;
+      return;
+    }
+    const tStar = this.time + best.s.t;
+    const cT = g.contactT[best.stroke];
+    best.stand.x = THREE.MathUtils.clamp(best.stand.x, -4.6, 4.6);
+    best.stand.z = THREE.MathUtils.clamp(best.stand.z, -8.4, -1.0);
+    this.gregGoal.copy(best.stand);
+    this.gregBy = tStar - 0.25;
+    if (answer.play === 'reach') {
+      // he runs for it but it is too fast: short of it, a dive as it goes by
+      this.gregGoal.lerpVectors(pos, best.stand, 0.55);
+      m.diveAt = tStar - 0.12;
+    } else {
+      // a wild swing that misses comes late; every other one meets the ball on the clip's contact
+      const miss = answer.play === 'whiff';
+      this.gregSwing = { stroke: best.stroke, startAt: tStar - cT + (miss ? 0.3 : 0), contactAt: miss ? Infinity : tStar, tossAt: 0, started: false, tossed: true, done: false, miss, serve: false };
+    }
+    // her point and with it the match: the slow motion starts as the ball reaches him
+    if (answer.play !== 'normal' && answer.play !== 'great' && answer.play !== 'floaty') this.mCue(0, tStar - 0.45);
+  }
+
+  /** The slow motion of match point's last hit (quest.ts): due at `at` when this point's winner takes the match. */
+  private mCue(winner: 0 | 1, at: number) {
+    const m = this.mt;
+    if (!m || m.cued || m.brain.score[winner] !== TUNE.to - 1) return;
+    m.cueAt = Math.min(m.cueAt, at);
+  }
+
+  /** His serve: he bounces into place, tosses (left hand) and hits on the serve clip's own events. */
+  private mOppServe() {
+    const m = this.mt!, g = this.greg;
+    const start = this.time + 0.35;
+    const cT = g.contactT.tennis_serve;
+    this.gregSwing = { stroke: 'tennis_serve', startAt: start, contactAt: start + cT, tossAt: start + g.tossT, started: false, tossed: false, done: false, miss: false, serve: true };
+    m.answer = m.brain.serve();
+    if (m.answer.play === 'out') this.mCue(0, start + cT - 0.25);
+    this.bp = 'oppServe';
+    this.bpT = 0;
+  }
+
+  /** His toss: from his left hand up to where his racket will meet it. */
+  private gregToss() {
+    const gs = this.gregSwing!, g = this.greg;
+    const from = this.handPos(g, 'L') ?? toWorld(g.tossHand, g.actor.object.position, GREG_YAW);
+    const to = toWorld(g.contact.tennis_serve, g.actor.object.position, GREG_YAW);
+    const T = Math.max(0.2, gs.contactAt - this.time);
+    const v = to.clone().sub(from).divideScalar(T);
+    v.y += 0.5 * GRAVITY * T;
+    this.ball.launch(vec3(from), v3(v.x, v.y, v.z));
+  }
+
+  /** Gregory's racket meets the ball: what the brain chose (a serve, a normal / great / floaty one, the net, way out). */
+  private mOppContact() {
+    const gs = this.gregSwing!, m = this.mt!;
+    gs.done = true;
+    const at = this.stringsPos(this.greg);
+    this.ball.snapTo(at);
+    const a = m.answer ?? { play: 'normal', winner: false };
+    const her = this.her.actor.object.position;
+    let target: THREE.Vector3 | null = null, flight = 1.2, spin = 6;
+    if (gs.serve) {
+      if (a.play === 'out') {
+        // way too hard: high over her head and over the side fence
+        const side = m.brain.fromRight ? 1 : -1;
+        target = new THREE.Vector3(side * rand(7.4, 8.2), 0, rand(7.2, 8.0));
+        flight = 1.3;
+        spin = 0;
+        m.hisError = 'fence';
+      } else {
+        const box = this.court.serveBox(1, m.brain.fromRight);
+        target = new THREE.Vector3((box[0] + box[2]) / 2 + rand(-0.6, 0.6), 0, box[3] - (a.play === 'floaty' ? 1.3 : 0.8));
+        flight = a.play === 'floaty' ? 1.1 : 0.95;
+      }
+    } else if (a.play === 'net') {
+      // into the net: low and short
+      const T = 0.42;
+      const to = new THREE.Vector3(THREE.MathUtils.clamp(at.x * 0.7 + rand(-0.6, 0.6), -2.6, 2.6), this.court.netH - 0.2, -0.05);
+      const v = to.clone().sub(at).divideScalar(T);
+      v.y += 0.5 * GRAVITY * T;
+      this.ball.launch(vec3(at), v3(v.x, v.y, v.z));
+      this.ball.kick(v, 0.6);
+      m.hisError = 'net';
+    } else if (a.play === 'out') {
+      // way out: long over her baseline, or wide past the side line
+      target = Math.random() < 0.6 ? new THREE.Vector3(THREE.MathUtils.clamp(her.x * 0.3 + rand(-1.5, 1.5), -2.5, 2.5), 0, rand(7.4, 8.2)) : new THREE.Vector3((Math.random() < 0.5 ? -1 : 1) * rand(3.9, 4.6), 0, rand(3.0, 5.0));
+      flight = 1.25;
+      m.hisError = 'out';
+    } else if (a.play === 'great') {
+      // deep, to the corner away from her
+      const side = her.x > 0.3 ? -1 : her.x < -0.3 ? 1 : Math.random() < 0.5 ? -1 : 1;
+      target = new THREE.Vector3(THREE.MathUtils.clamp(her.x * 0.3 + side * rand(1.5, 2.1), -2.6, 2.6), 0, rand(4.6, 5.5));
+      flight = 0.92;
+      spin = 12;
+    } else if (a.play === 'floaty') {
+      target = new THREE.Vector3(THREE.MathUtils.clamp(her.x * 0.4 + rand(-1, 1), -2.2, 2.2), 0, rand(3.4, 4.6));
+      flight = 1.2;
+      spin = 2;
+    } else if (this.easy) {
+      const ready = this.spot('player_spot');
+      target = new THREE.Vector3(THREE.MathUtils.clamp(ready.x * 0.6 + her.x * 0.4 + 0.45 + rand(-0.4, 0.5), -1.6, 1.8), 0, rand(2.9, 3.6));
+      flight = 1.2;
+    } else {
+      target = new THREE.Vector3(THREE.MathUtils.clamp(her.x * 0.4 + rand(-1.3, 1.3), -2.4, 2.4), 0, rand(3.0, 4.8));
+      flight = 1.05;
+    }
+    if (target) {
+      const sol = solve(this.court, vec3(at), vec3(target), flight, spin);
+      this.ball.launch(vec3(at), sol.vel, sol.spin);
+      this.ball.kick(vec(sol.vel), 1);
+    }
+    sfx.hit(a.play === 'great');
+    this.fx.burst(at.clone(), 0xffffff, 8);
+    this.logContact('gregory', gs.stroke);
+    this.bp = 'incoming';
+    this.bpT = 0;
+    this.windowCued = false;
+    if (m.hisError) { this.plan = null; this.pending = null; return; }
+    this.planHer(false);
+    if (a.winner && this.plan) {
+      // his great one: she runs and stretches, a little short; it goes just past her racket
+      this.plan.reach = false;
+      if (this.swing) this.swing.ball = false;
+      this.herGoal.lerpVectors(her.clone(), this.plan.stand, 0.62);
+      this.herBy = this.plan.tStar - 0.05;
+      this.mCue(1, this.plan.tStar - 0.45);
+    }
+  }
+
+  /** The match camera: behind and above her, long lens; his head and the far baseline under the scoreboard, her
+   *  feet at the bottom of the play rect, and the ball between them while it flies (the frame grows fast, shrinks slowly). */
+  private frameMatch(snap: boolean) {
+    const st = this.ctx.stage;
+    const W = st.width, H = st.height;
+    const pr = st.playRect();
+    const cam = this.camera;
+    const her = this.her.actor.object.position, gp = this.greg.actor.object.position;
+    const b = this.ball;
+    // the ball counts while it is over the court (one going out wide or past her is let go)
+    const live = !!this.mt && b.visible && b.mode !== 'hidden' && this.bp !== 'dead' && Math.abs(b.at.x) <= 3.4 && b.at.z >= -6.6 && b.at.z <= 6.8;
+    const plan = this.plan && this.bp === 'incoming' ? this.plan : null;
+    // across: her and where she meets the ball count most; then a nudge so the widest of her, Gregory and the ball
+    // sit evenly in the picture (mShift, below)
+    let midX = plan ? (her.x + plan.hit.x) / 2 : her.x;
+    midX = THREE.MathUtils.clamp(midX + this.mShift, -3.0, 3.0);
+    const wantX = midX * 0.75;
+    const wantZ = THREE.MathUtils.clamp(her.z, 3.5, 7.4);
+    const k = snap ? 1 : 0.07;
+    this.camX += (wantX - this.camX) * k;
+    this.camZ += (wantZ - this.camZ) * k;
+    const fx = this.camX, fz = this.camZ;
+    const [ch, cb, ct] = MCAM;
+    cam.position.set(fx * 0.85, ch, fz + cb);
+    const look = new THREE.Vector3(fx * 0.45, 0, fz - ct);
+    cam.lookAt(look);
+    cam.updateMatrixWorld(true);
+    const inv = cam.matrixWorldInverse;
+    const tan = (p: THREE.Vector3) => { const v = p.applyMatrix4(inv); return v.y / -v.z; };
+    const across = (p: THREE.Vector3) => { const v = p.applyMatrix4(inv); return v.x / -v.z; };
+    let t1 = tan(new THREE.Vector3(gp.x, this.greg.height + 0.12, gp.z));
+    let t2 = tan(new THREE.Vector3(her.x, 0, her.z + 0.45));
+    // left and right: her, Gregory (a little room each side) and the ball in the air
+    const xs: number[] = [];
+    for (const [p, r] of [[her, 0.55], [gp, 0.45]] as [THREE.Vector3, number][]) for (const dx of [-r, r]) xs.push(across(new THREE.Vector3(p.x + dx, 0.6, p.z)));
+    if (live) {
+      t1 = Math.max(t1, tan(b.at.clone().setY(b.at.y + 0.15)));
+      t2 = Math.min(t2, tan(b.at.clone().setY(Math.max(0, b.at.y - 0.15))));
+      for (const dx of [-0.25, 0.25]) xs.push(across(b.at.clone().setX(b.at.x + dx)));
+    }
+    const u0 = Math.min(...xs), u1 = Math.max(...xs);
+    // the nudge: half the lopsidedness, in metres at the middle of the court, eased
+    const lop = (u0 + u1) / 2 * (cb + ct) * 0.5;
+    this.mShift = THREE.MathUtils.clamp(this.mShift + lop * (snap ? 1 : 0.05), -2.5, 2.5);
+    const f = this.mFit;
+    const halfU = (u1 - u0) / 2 + 0.02;
+    if (snap || !Number.isFinite(f.t1)) { f.t1 = t1; f.t2 = t2; f.u = halfU; } else {
+      f.t1 += (t1 - f.t1) * (t1 > f.t1 ? 0.3 : 0.03);
+      f.t2 += (t2 - f.t2) * (t2 < f.t2 ? 0.3 : 0.03);
+      f.u += (halfU - f.u) * (halfU > f.u ? 0.3 : 0.03);
+    }
+    const board = this.ctx.stage.container.querySelector('.m-board') as HTMLElement | null;
+    let top = pr.y + 96;
+    if (board && !board.hidden) {
+      const r = board.getBoundingClientRect(), c = this.ctx.stage.container.getBoundingClientRect();
+      top = r.bottom - c.top;
+    }
+    const y1 = top + 10, y2 = pr.y + pr.h - 14;
+    // the lens: tall enough for Gregory's head to her feet, wide enough for all of them across
+    const aspect = W / H;
+    let T = ((f.t1 - f.t2) * H) / (2 * (y2 - y1));
+    T = Math.max(T, f.u / aspect);
+    cam.aspect = aspect;
+    cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(T));
+    // Gregory's head at y1 (the picture may end above y2 when it had to be wider)
+    const off = y1 - H / 2 + (f.t1 / T) * (H / 2);
+    cam.setViewOffset(W, H, 0, -off, W, H);
+    cam.updateProjectionMatrix();
+    if (!snap) this.cine.apply(cam, look, this.frameDt);
+    this.frameTail();
+  }
+
   // ------------------------------------------------------------------ people on the move
   private near(p: Person, goal: THREE.Vector3, r: number) {
     const o = p.actor.object.position;
@@ -1345,7 +1943,7 @@ export class TennisScene implements GameScene {
     if (a.busy) { a.turnTo(face, dt, 9); return; }
     const right = new THREE.Vector3(-Math.cos(a.yaw), 0, Math.sin(a.yaw));
     const across = Math.abs(dx * right.x + dz * right.z) / dist;
-    const shuffle = dist < 2.4 && (across > 0.55 || dist < 0.7) && speed < 2.2 && this.phase !== 'highfive' && this.phase !== 'intro';
+    const shuffle = dist < 2.4 && (across > 0.55 || dist < 0.7) && speed < 2.2 && this.phase !== 'highfive' && (this.phase !== 'intro' || !!this.mt);
     if (shuffle && a.has('tennis_shuffle')) {
       a.turnTo(face, dt, 9);
       const sp = packFit(a, 'tennis_shuffle')?.speed ?? 0.367;
@@ -1398,6 +1996,7 @@ export class TennisScene implements GameScene {
   /** Camera behind and above her looking up the court: the far baseline near the top of the play
    *  rect (under the strip and bubble), her feet near its bottom, wherever she is. */
   private frame(snap: boolean) {
+    if (this.held && this.matchOn) { this.frameMatch(snap); return; }
     const st = this.ctx.stage;
     const W = st.width, H = st.height;
     const pr = st.playRect();
@@ -1442,6 +2041,12 @@ export class TennisScene implements GameScene {
     cam.setViewOffset(W, H, 0, -off, W, H);
     cam.updateProjectionMatrix();
     if (!snap) this.cine.apply(cam, new THREE.Vector3(fx * 0.35, 0, fz - ct), this.frameDt);
+    this.frameTail();
+  }
+
+  /** The play pose is kept for the quest camera (its normal view), then a quest pose goes over it. */
+  private frameTail() {
+    const cam = this.camera, W = this.ctx.stage.width, H = this.ctx.stage.height;
     // the quest camera's normal view is this one; a quest pose (camkit) goes over it
     const pp = this.playPose;
     pp.pos.copy(cam.position);
@@ -1503,9 +2108,12 @@ export class TennisScene implements GameScene {
     return { x: s.x - r, y: s.y - r, w: r * 2, h: r * 2 };
   }
 
-  private logContact(who: 'arianna' | 'coach', stroke: string) {
+  private logContact(who: 'arianna' | 'coach' | 'gregory', stroke: string) {
     this.camera.updateMatrixWorld(true);
-    this.contactsLog.push({ who, step: this.def.id, stroke, time: this.time, arianna: this.personBox(this.her), coach: this.personBox(this.coach), ball: this.ballBox(), play: this.ctx.stage.playRect() });
+    this.contactsLog.push({
+      who, step: this.mt ? 'match' : this.def.id, stroke, time: this.time, arianna: this.personBox(this.her), coach: this.personBox(this.coach), ball: this.ballBox(), play: this.ctx.stage.playRect(),
+      ...(this.mt ? { gregory: this.personBox(this.greg) } : {}),
+    });
   }
 
   // ------------------------------------------------------------------ test hooks + snapshot
@@ -1527,7 +2135,7 @@ export class TennisScene implements GameScene {
   /** The club joins the iPad: before the lesson starts, after it ends, or while a quest has the club (never in a rally). */
   ipadHost(): IpadHost {
     return (this.ipadH ??= {
-      free: () => !this.cine.busy && !awayBusy() && (this.held || this.phase === 'end' || (this.phase === 'intro' && !this.introPending)),
+      free: () => !this.cine.busy && !awayBusy() && !this.matchOn && (this.held || this.phase === 'end' || (this.phase === 'intro' && !this.introPending)),
       body: () => ({ actor: this.her.actor, stands: !this.her.actor.moving }),
       here: () => 'tennis',
       canLeave: () => this.phase === 'end' || this.held,
@@ -1582,7 +2190,13 @@ export class TennisScene implements GameScene {
       finished: this.finished,
       newBest: this.newBest,
       ended: this.ui.endShown,
-      clips: { her: this.her.actor.current, coach: this.coach.actor.current },
+      clips: { her: this.her.actor.current, coach: this.coach.actor.current, gregory: this.greg.actor.current },
+      match: this.matchBrain ? {
+        on: this.matchOn, score: [...this.matchBrain.score], played: this.matchBrain.played, server: this.matchBrain.server,
+        matchPoint: this.matchBrain.matchPoint, over: this.matchBrain.over, winner: this.matchBrain.winner, inPoint: !!this.mt,
+        answer: this.mt?.answer?.play ?? null, log: [...this.matchBrain.log],
+      } : null,
+      gregAt: this.greg.actor.object.position.toArray(),
       steps: this.stepLog.map((s) => ({ ...s })),
       contacts: this.contactsLog.length,
       sounds: { ...played },
@@ -1602,7 +2216,7 @@ export class TennisScene implements GameScene {
         const targets: Record<string, Box> = {};
         if (self.targets.shown) for (const t of self.targets.list) targets[t.id] = self.boxOf(self.targets.outline(t.id));
         return {
-          arianna: self.personBox(self.her), coach: self.personBox(self.coach), ball: self.ball.visible ? self.ballBox() : null,
+          arianna: self.personBox(self.her), coach: self.personBox(self.coach), gregory: self.personBox(self.greg), ball: self.ball.visible ? self.ballBox() : null,
           targets, ui: self.ui.boxes(), buttons: self.ui.buttons(), playRect: self.ctx.stage.playRect(), thumbZone: self.ctx.stage.thumbZone(),
         };
       },
@@ -1610,7 +2224,7 @@ export class TennisScene implements GameScene {
       sizes() {
         self.camera.updateMatrixWorld(true);
         const t = self.targets.shown ? Object.fromEntries(self.targets.list.map((x) => [x.id, self.boxOf(self.targets.outline(x.id))])) : {};
-        return { coach: self.meshBox(self.coach), arianna: self.meshBox(self.her), left: t.left ?? null, right: t.right ?? null, cans: t.cans ?? null };
+        return { coach: self.meshBox(self.coach), arianna: self.meshBox(self.her), gregory: self.meshBox(self.greg), left: t.left ?? null, right: t.right ?? null, cans: t.cans ?? null };
       },
       /** Every contact so far (hers and the coach's) with the boxes at that moment. */
       contacts: () => self.contactsLog.map((c) => ({ ...c })),
@@ -1633,6 +2247,23 @@ export class TennisScene implements GameScene {
         her: { contact: Object.fromEntries(Object.entries(self.her.contact).map(([k, v]) => [k, v.toArray()])), contactT: self.her.contactT, tossT: self.her.tossT, pack: self.her.pack },
         coach: { contact: Object.fromEntries(Object.entries(self.coach.contact).map(([k, v]) => [k, v.toArray()])), contactT: self.coach.contactT, releaseT: self.coach.releaseT, pack: self.coach.pack, model: self.coachModel },
       }),
+      /** The tuning runs (and a test): a match with no quest round it (no lines, no beats, no camera shots). */
+      matchStart() {
+        const b = new MatchBrain();
+        self.held = true;
+        self.matchBrain = b;
+        self.matchOn = true;
+        self.coachHeld = true;
+        self.coach.actor.object.position.set(-3.9, 0, 0.6);
+        return b;
+      },
+      matchPoint: (b: MatchBrain) => self.matchPoint(b),
+      matchEnd() {
+        self.matchStop();
+        self.matchOn = false;
+        self.matchBrain = null;
+        self.coachHeld = false;
+      },
       /** Where the swipe should start (column px): the middle of the thumb zone. */
       swipeFrom() {
         const z = self.ctx.stage.thumbZone();

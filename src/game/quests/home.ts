@@ -2312,6 +2312,12 @@ export class HomeQuests implements QuestScene {
     return !!this.talking || this.ui.cardOpen || this.arriving;
   }
 
+  /** A quest line or the reward card is up right now (the home offers no button meanwhile: a tap meant for the line
+   *  must not start a High five under it). The grandparents' walk-in is not counted: Good night and the rest stay. */
+  lineUp() {
+    return !!this.talking || this.ui.cardOpen;
+  }
+
   /** A tap in the thumb zone: it only moves a line on (or closes nothing else). */
   tapLine() {
     if (this.cam.active) { this.cam.skip(); return true; }

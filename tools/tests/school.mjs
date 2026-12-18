@@ -146,7 +146,8 @@ async function checkUi(page, label, { buttons = true } = {}) {
       const dx = Math.max(a.x - (b.x + b.w), b.x - (a.x + a.w)), dy = Math.max(a.y - (b.y + b.h), b.y - (a.y + a.h));
       if (Math.max(dx, dy) < 11.5) bad.push(`buttons "${a.name}" and "${b.name}" are closer than 12px`);
     }
-    const r = await assertReachable(page, bs.map((b) => ({ ...b, name: `"${b.name}"` })), label, { button: true, el: '.pl-school', throws: false });
+    // Dec 19 button map (docs/INTERACTION.md 0): the answers sit just above the slot row (✕ Leave, Next)
+    const r = await assertReachable(page, bs.map((b) => ({ ...b, name: `"${b.name}"` })), label, { above: true, el: '.pl-school', throws: false });
     bad.push(...r.problems);
   }
   return { bad, info };
@@ -221,17 +222,22 @@ async function playLesson(g, label, { wrongAt = 1, saveShots = false, shotTag = 
   // "Back to class" with a real tap in the top band
   const back = (await page.evaluate(() => __school.boxes())).ui.back;
   const rb = await assertReachable(page, [{ ...back, name: 'Back to class' }], `${label} Back to class`, { el: '.pl-school-recess', throws: false, min: 56 });
-  const band = (await colLayout(page)).topBand;
+  // Dec 19 button map: "To class" is the action button, bottom right in the slot row
+  const band = (await colLayout(page)).thumbZone;
   const rbBad = rb.problems.filter((m) => !m.includes('play rect'));
-  if (back.y < band.y - 0.5 || back.y + back.h > band.y + band.h + 0.5) rbBad.push(`not inside the top band ${JSON.stringify(back)}`);
-  check(`${label} "Back to class" is 56px+ in the top band and reachable`, rbBad.length === 0, rbBad.join(' | '));
+  if (back.y < band.y - 0.5 || back.y + back.h > band.y + band.h + 0.5 || back.x < band.x + band.w / 2 - 0.5) rbBad.push(`not in the bottom-right slot ${JSON.stringify(back)}`);
+  check(`${label} "Back to class" is 56px+ in the bottom-right slot and reachable`, rbBad.length === 0, rbBad.join(' | '));
   await tapAt(g, back.x + back.w / 2, back.y + back.h / 2);
   await tick(page, 2.5);
   const e = await st(page);
   check(`${label} "Back to class": the bell, back at the desks, the end card`, e.phase === 'done' && e.stage === 'end' && e.ui.ending && e.stars === s.stars, `${e.phase} ${e.stage} ending ${e.ui.ending} stars ${e.stars}`);
   if (saveShots) await shot(page, `${shotTag}end-stars`, 1500);
-  const endUi = await checkUi(page, `${label} end card`);
-  check(`${label} the end card and the Done button fit the zones (Done 64px+ in the thumb zone)`, endUi.bad.length === 0 && endUi.info.btns.length === 1 && endUi.info.btns[0].h >= 64, endUi.bad.slice(0, 2).join(' | '));
+  // Dec 19 button map: no Done on the card; the one way out (✕, bottom left) pulses and carries data-act="done"
+  const endUi = await checkUi(page, `${label} end card`, { buttons: false });
+  const exitB = await page.evaluate(() => { const e = document.querySelector('.pl-school-exit'); const r = e?.getBoundingClientRect(), c = __lt.layout().column; return e && !e.hidden ? { x: r.left - c.x, y: r.top - c.y, w: r.width, h: r.height, act: e.dataset.act, call: e.classList.contains('call') } : null; });
+  const tz = (await colLayout(page)).thumbZone;
+  const exitOk = !!exitB && exitB.h >= 64 && exitB.act === 'done' && exitB.call && exitB.y >= tz.y - 0.5 && exitB.y + exitB.h <= tz.y + tz.h + 0.5;
+  check(`${label} the end card fits the zones and the ✕ way out (Done, 64px+ in the thumb zone) calls her`, endUi.bad.length === 0 && exitOk, [...endUi.bad.slice(0, 2), JSON.stringify(exitB)].join(' | '));
   const before = await page.evaluate(() => (window.__placeLeft ?? []).length);
   await tap(page, '[data-act="done"]');
   const left = await page.evaluate(() => window.__placeLeft ?? []);
@@ -616,7 +622,7 @@ if (only.includes('g')) {
   const endLine = await page.evaluate(() => document.querySelector('.pl-school-card.end .recess')?.textContent ?? '');
   check('(g) "Back to class": the end card; two or more toys add one star (lesson 1 star -> 2)', e.phase === 'done' && e.ui.ending && e.bonus === 1 && e.stars === Math.min(3, e.lessonStars + 1) && /4 things/.test(endLine), `phase ${e.phase} lesson ${e.lessonStars} bonus ${e.bonus} stars ${e.stars} line "${endLine}"`);
   await shot(page, 'end-card', 1500);
-  const endUi = await checkUi(page, '(g) end card');
+  const endUi = await checkUi(page, '(g) end card', { buttons: false });
   check('(g) the end card with the recess line fits the zones', endUi.bad.length === 0, endUi.bad.slice(0, 2).join(' | '));
   const errs = errorsOf(log);
   check('(g) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
@@ -647,8 +653,8 @@ if (only.includes('i')) {
   await startRecess(g);
   const free = await girlOk(page, '(i) free play');
   const back = (await bx(page)).ui.back;
-  const band = (await colLayout(page)).topBand;
-  check('(i) 600x800 free play: Arianna 90px+ in the play rect; "Back to class" 56px+ in the top band', free.length === 0 && back.h >= 56 && back.y >= band.y - 0.5 && back.y + back.h <= band.y + band.h + 0.5, free.join(' | ') + JSON.stringify(back));
+  const band = (await colLayout(page)).thumbZone;   // Dec 19 button map: "To class" is the bottom-right action button
+  check('(i) 600x800 free play: Arianna 90px+ in the play rect; "Back to class" 56px+ in the bottom-right slot', free.length === 0 && back.h >= 56 && back.y >= band.y - 0.5 && back.y + back.h <= band.y + band.h + 0.5 && back.x >= band.x + band.w / 2 - 0.5, free.join(' | ') + JSON.stringify(back));
   const walkBad = [];
   const there = await walkTo(g, 'hopscotch', '(i)', walkBad);
   const pressed = there ? await pressToy(g, 'hopscotch', '(i)') : { ok: false, bad: ['did not get there'] };

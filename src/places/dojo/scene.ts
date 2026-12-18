@@ -348,6 +348,7 @@ export class DojoScene implements GameScene {
 
   private button(id: string) {
     if (id === 'back') { this.back(); return; }
+    if (id === 'leave') { this.leaveNow(); return; }
     this.pressed = id;
     this.ui.hint(null);
   }
@@ -1398,6 +1399,14 @@ export class DojoScene implements GameScene {
       sfx.star(3);
       this.ctx.hud.setCounts({ stars: save.stars + this.stars, squishies: save.squishies, day: save.day });
     }, 1400);
+  }
+
+  /** "✕ Leave", any time: the normal end after the class (the stars), else straight out (nothing lost, no stars). */
+  leaveNow() {
+    if (this.left) return;
+    if (this.ended) { this.back(); return; }
+    this.left = true;
+    this.ctx.leave({ stars: 0, next: 'town' });
   }
 
   private back() {

@@ -774,6 +774,7 @@ export class TownScene implements GameScene {
   update(dt: number) {
     this.time += dt;
     this.modeTime += dt;
+    this.ui.tick(dt);
     const stick = this.ctx.input.stick;
     const d = this.driver;
     const px = d.x, pz = d.z;
@@ -1080,7 +1081,7 @@ export class TownScene implements GameScene {
     const offer = this.mode === 'drive' && this.xmas.canPick(this.driver.x, this.driver.z);
     if (offer !== this.xmas.offered) {
       this.xmas.offered = offer;
-      if (offer) { this.ui.setAction('xmaspick', '\u{1F381}', 'Presents'); this.ui.hideHorn(true); }
+      if (offer) { this.ui.setAction('xmaspick', '\u{1F381}', 'Get presents'); this.ui.hideHorn(true); }
       else { if (this.ui.actionId === 'xmaspick') this.ui.setAction(null); this.ui.hideHorn(false); }
     }
   }

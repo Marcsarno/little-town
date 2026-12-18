@@ -13,10 +13,11 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(var(--safe-b) + 8px);
+  /* above the thumb zone's bottom row, where "✕ Stop" (the button map's way out) and the tabs are */
+  bottom: calc(var(--safe-b) + 122px);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   align-items: center;
   pointer-events: none;
 }
@@ -34,17 +35,17 @@
 }
 .wr-row {
   display: flex;
-  gap: 12px;
-  height: 60px;
+  gap: 10px;
+  height: 64px;
   justify-content: center;
   align-items: center;
   pointer-events: auto;
 }
-.wr-r1 { align-self: stretch; padding: 0 16px; justify-content: flex-start; }
+.wr-r1 { position: absolute; left: 104px; right: 0; top: calc(100% + 30px); padding: 0 8px; justify-content: flex-start; }
 .wr-btn {
   position: relative;
-  width: 60px;
-  height: 60px;
+  width: 64px;
+  height: 64px;
   flex: none;
   padding: 0;
   border: 3px solid #fff;
@@ -61,7 +62,7 @@
 .wr-btn .emo { font-size: 34px; }
 .wr-back { background: #ffe1ea; border-color: #ffb3c8; }
 .wr-back .emo { font-size: 30px; }
-.wr-tab { width: 76px; background: #f3e7ff; border-color: #e3d0ff; }
+.wr-tab { width: 80px; background: #f3e7ff; border-color: #e3d0ff; }
 .wr-tab.on { background: #ff7fa8; border-color: #fff; box-shadow: 0 4px 0 #c94a72; }
 .wr-slot { border-radius: 50%; background: #e6f4ff; border-color: #cfe7ff; }
 .wr-slot.on { background: #6c86f0; border-color: #fff; box-shadow: 0 4px 0 #4c5cc0; }
@@ -92,11 +93,11 @@
   border-radius: 12px;
   background: #fff;
   border: 2px solid #ffc93c;
-  font: 900 15px / 1 var(--font);
+  font: 900 18px / 1 var(--font);
   color: #8a5300;
   box-shadow: 0 2px 0 rgba(74, 47, 60, 0.18);
 }
-.wr-lock .emo { font-size: 14px !important; }
+.wr-lock .emo { font-size: 16px !important; }
 .wr-new {
   position: absolute;
   left: 50%;

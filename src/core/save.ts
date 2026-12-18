@@ -13,6 +13,8 @@ export interface SaveData {
   elfFoundToday: boolean;
   squishiesToday: string[]; // squishy spot ids already collected today
   stationsToday: string[];  // station ids finished today (one star each)
+  playT: number;            // game seconds played in all (the chores' "done for now" clock: docs/INTERACTION.md 0)
+  choreAt: Record<string, number>;  // station id -> playT when a chore was last finished (cleared when she sleeps)
   stationTotals: Record<string, number>; // times each station was finished (replays included)
   plants: number[];         // growth stage 0..2 of each garden plant (station "water")
   wateredDay: number;       // the day the plants were last watered (0 = never)
@@ -47,7 +49,7 @@ export const freshQuests = (): QuestSave => ({ done: [], times: {}, active: null
 
 const fresh = (): SaveData => ({
   day: 1, stars: 0, squishies: 0, elfFoundToday: false, squishiesToday: [],
-  stationsToday: [], stationTotals: {}, plants: new Array(PLANTS).fill(0), wateredDay: 0, jobsBonusToday: false, visitedToday: [], outingDoneToday: false, places: {},
+  stationsToday: [], playT: 0, choreAt: {}, stationTotals: {}, plants: new Array(PLANTS).fill(0), wateredDay: 0, jobsBonusToday: false, visitedToday: [], outingDoneToday: false, places: {},
   look: { outfit: 'original', head: 'none', extra: 'none', seen: 0 }, decor: { choices: {}, seen: 0 },
   quests: freshQuests(),
   tutorialDone: false,
@@ -69,6 +71,9 @@ function read(): SaveData {
     d.elfFoundToday = raw.elfFoundToday === true;
     d.squishiesToday = strings(raw.squishiesToday);
     d.stationsToday = strings(raw.stationsToday);
+    d.playT = typeof raw.playT === 'number' && raw.playT >= 0 && Number.isFinite(raw.playT) ? raw.playT : 0;
+    if (raw.choreAt && typeof raw.choreAt === 'object' && !Array.isArray(raw.choreAt))
+      for (const [k, v] of Object.entries(raw.choreAt)) if (typeof v === 'number' && Number.isFinite(v)) d.choreAt[k] = v;
     if (raw.stationTotals && typeof raw.stationTotals === 'object')
       for (const [k, v] of Object.entries(raw.stationTotals)) if (count(v) !== null) d.stationTotals[k] = v as number;
     if (Array.isArray(raw.plants))
@@ -118,6 +123,7 @@ function clearToday() {
   save.elfFoundToday = false;
   save.squishiesToday = [];
   save.stationsToday = [];
+  save.choreAt = {};
   save.jobsBonusToday = false;
   save.visitedToday = [];
   save.outingDoneToday = false;

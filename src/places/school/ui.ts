@@ -1,7 +1,8 @@
 // The school's own screen, inside #game (the portrait column, docs/PORTRAIT.md): the question card
 // (story, question, a note with the hint) at the top of the play rect, the classroom and Arianna in
-// the 3D view below it, the answer buttons in the thumb zone, progress dots in the top band. Buttons
-// act on pointerdown (fast for small hands) and never reach the joystick. Sizes come from --u.
+// the 3D view below it, the answer buttons just above the thumb zone's two slots (docs/INTERACTION.md 0: "Next" in the
+// action slot bottom right, "✕ Leave" bottom left, from the first frame), progress dots in the top band. Buttons act
+// on pointerdown (fast for small hands) and never reach the joystick. Sizes come from --u.
 import './style.css';
 import type { Question } from './types';
 
@@ -17,19 +18,24 @@ export class SchoolUi {
   private panel: HTMLDivElement;
   /** The lowest y the note may reach (the top of the thumb zone: nothing she reads goes under her thumb). */
   noteLimit: () => number = () => Infinity;
-  private handlers: { choose?: (i: number) => void; next?: () => void; done?: () => void } = {};
+  private handlers: { choose?: (i: number) => void; next?: () => void; done?: () => void; leave?: () => void } = {};
+  private nextBtn: HTMLButtonElement;
+  readonly exitBtn: HTMLButtonElement;
 
   constructor(container: HTMLElement) {
     const r = this.root;
     r.className = 'pl-school';
-    r.innerHTML = '<div class="pl-school-dots"></div><div class="pl-school-card" hidden></div><div class="pl-school-note" aria-live="polite" hidden></div><div class="pl-school-panel" hidden></div>';
+    r.innerHTML = '<div class="pl-school-dots"></div><div class="pl-school-card" hidden></div><div class="pl-school-note" aria-live="polite" hidden></div><div class="pl-school-panel" hidden></div>'
+      + '<button class="pl-school-next lt-do" data-act="next" hidden></button><button class="pl-school-exit lt-exit" data-act="leave" aria-label="Leave"><i class="x">✕</i><span>Leave</span></button>';
     const hud = container.querySelector('.hud');
     container.insertBefore(r, hud);
     this.dots = r.querySelector('.pl-school-dots')!;
     this.card = r.querySelector('.pl-school-card')!;
     this.note = r.querySelector('.pl-school-note')!;
     this.panel = r.querySelector('.pl-school-panel')!;
-    this.panel.addEventListener('pointerdown', (e) => {
+    this.nextBtn = r.querySelector('.pl-school-next')!;
+    this.exitBtn = r.querySelector('.pl-school-exit')!;
+    r.addEventListener('pointerdown', (e) => {
       const b = (e.target as HTMLElement).closest('button');
       if (!b || b.disabled) return;
       e.preventDefault();
@@ -37,6 +43,7 @@ export class SchoolUi {
       if (b.dataset.i !== undefined) this.handlers.choose?.(Number(b.dataset.i));
       else if (b.dataset.act === 'next') this.handlers.next?.();
       else if (b.dataset.act === 'done') this.handlers.done?.();
+      else if (b.dataset.act === 'leave') this.handlers.leave?.();
     });
   }
 
@@ -59,7 +66,10 @@ export class SchoolUi {
     this.hideNote();
     const n = order.length;
     this.panel.hidden = false;
-    this.panel.className = 'pl-school-panel' + (n >= 4 ? ' grid' : '');
+    this.nextBtn.hidden = true;
+    // two columns for short answers; a long one (a whole sentence) gets the full width, one per row
+    const long = order.some((ci) => (q.choices[ci].text ?? '').length > 18);
+    this.panel.className = 'pl-school-panel grid' + (long ? ' long' : n % 2 ? ' odd' : '');
     this.panel.innerHTML = order.map((ci, k) => `<button data-i="${k}">${esc(q.choices[ci].text ?? '')}</button>`).join('');
     this.fit();
   }
@@ -126,8 +136,10 @@ export class SchoolUi {
       if (b.dataset.i === String(i)) b.classList.add('right');
       else b.remove();
     }
-    this.panel.classList.remove('grid');
-    this.panel.insertAdjacentHTML('beforeend', `<button data-act="next" class="pl-school-go">${last ? 'Finish' : 'Next'}</button>`);
+    this.panel.classList.remove('grid', 'odd', 'long');
+    // "Next" is the big button in the action slot (the same place as everywhere)
+    this.nextBtn.innerHTML = `<i class="emo">${last ? '🏁' : '➡️'}</i><span>${last ? 'Finish' : 'Next'}</span>`;
+    this.nextBtn.hidden = false;
     this.say(`<b>Yes!</b> ${esc(why)}`, 'why');
     this.fit();
   }
@@ -137,6 +149,7 @@ export class SchoolUi {
     this.card.hidden = true;
     this.hideNote();
     this.panel.hidden = true;
+    this.nextBtn.hidden = true;
     this.dots.hidden = true;
   }
 
@@ -148,15 +161,18 @@ export class SchoolUi {
       <div class="pl-school-stars">${[1, 2, 3].map((n) => `<span class="${n <= stars ? 'on' : 'off'}" style="--d:${n * 0.25}s">${n <= stars ? STAR : STAR_OFF}</span>`).join('')}</div>
       <p>${firstTry} of ${total} right the first time</p>${recess ? `<p class="recess">${esc(recess)}</p>` : ''}`;
     this.hideNote();
-    this.panel.hidden = false;
-    this.panel.className = 'pl-school-panel';
-    this.panel.innerHTML = '<button data-act="done" class="pl-school-go big">Done</button>';
+    // the end: no other button; the one way out ("✕ Leave", bottom left) calls her
+    this.panel.hidden = true;
+    this.panel.innerHTML = '';
+    this.nextBtn.hidden = true;
+    this.exitBtn.classList.add('call');
+    this.exitBtn.dataset.act = 'done';   // at the end the way out banks the stars (the same as leaving)
     this.dots.hidden = true;
   }
 
   /** Centre of a thing inside the card in screen px (tests tap there with real pointer events). */
   centerOf(selector: string) {
-    const el = this.panel.querySelector<HTMLElement>(selector) ?? this.card.querySelector<HTMLElement>(selector);
+    const el = this.panel.querySelector<HTMLElement>(selector) ?? this.card.querySelector<HTMLElement>(selector) ?? this.root.querySelector<HTMLElement>(`${selector}:not([hidden])`);
     if (!el) return null;
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -164,7 +180,7 @@ export class SchoolUi {
 
   /** The box of a thing inside the card or panel in screen px, or null. */
   rectOf(selector: string) {
-    const el = this.panel.querySelector<HTMLElement>(selector) ?? this.card.querySelector<HTMLElement>(selector);
+    const el = this.panel.querySelector<HTMLElement>(selector) ?? this.card.querySelector<HTMLElement>(selector) ?? this.root.querySelector<HTMLElement>(`${selector}:not([hidden])`);
     return el ? el.getBoundingClientRect() : null;
   }
 

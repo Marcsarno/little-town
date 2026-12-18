@@ -3,51 +3,10 @@
 .pl-town-park { position: absolute; inset: 0; pointer-events: none; }
 .pl-town-park [hidden] { display: none !important; }
 
-/* the town's big button while she is on foot in the park: the "Get in" pill (a car), in the top band, top right,
-   where the "where to?" pin is while she drives. Not bottom-left any more: that is where a walking thumb lands. */
-.pl-town-action[data-id='backcar'] {
-  left: auto;
-  right: max(12px, var(--safe-r));
-  bottom: auto;
-  top: calc(var(--band-top) + (var(--band-h) - 56px) / 2);
-  height: 56px;
-  gap: 6px;
-  padding: 0 16px 0 12px;
-  font-size: 22px;
-  animation: none;
-}
-.pl-town-action[data-id='backcar'] i { font-size: 28px; }
-
-.pl-town-park-toy, .pl-town-park-done {
-  position: absolute;
-  right: max(16px, var(--safe-r));
-  bottom: calc(var(--safe-b) + 16px + var(--row, 0) * 84px);
-  height: 72px;
-  min-width: 150px;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 0 22px 0 16px;
-  border-radius: 999px;
-  background: linear-gradient(#ffd66b, #f5ad3b);
-  color: #5a3410;
-  font-size: 26px;
-  font-weight: 800;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
-  box-shadow: 0 calc(var(--u) * 0.8) 0 #c9822a, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(74, 47, 60, 0.3);
-  animation: pl-town-park-wiggle 1.6s ease-in-out infinite;
-}
-.pl-town-park-toy[style*='--row: 1'] { animation-delay: 0.3s; }
-.pl-town-park-toy i, .pl-town-park-done i { font-style: normal; font-size: 32px; line-height: 1; }
-.pl-town-park-done {
-  background: linear-gradient(#9fe6a8, #4fbf6a);
-  color: white;
-  text-shadow: 0 2px 0 rgba(30, 100, 50, 0.35);
-  box-shadow: 0 calc(var(--u) * 0.8) 0 #2f9450, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(40, 70, 50, 0.3);
-  animation: none;
-}
+/* The park's buttons use the button map's two slots (src/ui/style.css #game .lt-do / .lt-exit): the nearest toy in the
+   action slot, "✕ Stop" (leave a thing to do) in the way-out slot, where the town's "✕ Leave" (back to the car) is
+   otherwise. Only the colour of the toy button is the park's own. */
+.pl-town:has(.pl-town-park-done:not([hidden])) .pl-town-exit { display: none; }
 @keyframes pl-town-park-wiggle { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 
 /* the happy number (catch streak), top of the play rect */

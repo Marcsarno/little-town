@@ -135,7 +135,7 @@ export function towelStation(h: StationHooks): Activity {
           },
         },
         {
-          gesture: { kind: 'rub', amount: 520 }, target: dog.object, caption: 'Rub rub!', icon: '🧽',
+          gesture: { kind: 'rub', amount: 520 }, target: dog.object, caption: 'Dry Baxter!', icon: '🧽',
           progress(k) {
             if (kneel && her.current !== 'kneel_pet') her.play('kneel_pet');
             placeDrape(Math.sin(c.player.actor.object.position.x * 0 + performance.now() / 70) * 0.12);
@@ -150,7 +150,7 @@ export function towelStation(h: StationHooks): Activity {
         },
         {
           // ta-da: the towel whips off and he is one big round puffball (in a shower cap)
-          gesture: { kind: 'tap' }, target: drape, caption: 'Ta-da!', icon: '✨',
+          gesture: { kind: 'tap' }, target: drape, caption: 'Show him!', icon: '✨',
           async react() {
             const from = worldPos(drape);
             await c.tween(0.35, (k) => { drape.position.set(from.x, from.y + k * 0.8, from.z); drape.rotation.z = k * 2; });
@@ -214,7 +214,7 @@ export function batterStation(h: StationHooks): Activity {
       };
       return [
         {
-          gesture: { kind: 'tap' }, target: flour, caption: 'Flour in!', icon: '🌾',
+          gesture: { kind: 'tap' }, target: flour, caption: 'Add flour!', icon: '🌾',
           async react() { audio.pop(1.1); await into(flour, 0xffffff); },
         },
         {
@@ -222,7 +222,7 @@ export function batterStation(h: StationHooks): Activity {
           async react() { audio.pop(1.5); await into(egg, 0xffe27a); batter.visible = true; batter.scale.setScalar(0.4); },
         },
         {
-          gesture: { kind: 'rub', amount: 480 }, target: bowl, caption: 'Stir stir!', icon: '🥄',
+          gesture: { kind: 'rub', amount: 480 }, target: bowl, caption: 'Stir the bowl!', icon: '🥄',
           begin: () => void ready.then(() => { if (stir) her.play('stir'); }),
           progress(k) {
             if (stir && her.current !== 'stir') her.play('stir');
@@ -304,7 +304,7 @@ export function griddleStation(h: StationHooks): Activity {
         await done;
       };
       return [0, 1, 2].map((n) => ({
-        gesture: { kind: 'swipe' as const, dir: 'up' as const }, target: pan, caption: n === 0 ? 'Flip it!' : n === 1 ? 'Higher!' : 'HIGHER!', icon: '🍳',
+        gesture: { kind: 'swipe' as const, dir: 'up' as const }, target: pan, caption: n === 0 ? 'Flip it!' : n === 1 ? 'Flip higher!' : 'Flip HIGHER!', icon: '🍳',
         begin: () => void take(),
         react: () => (n < 2 ? flipOnce(n) : (async () => {
           // the third: the pancake goes up and does not come down (the quest's camera follows it: pan_stuck)

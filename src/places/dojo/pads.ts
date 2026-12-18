@@ -12,6 +12,8 @@ const PAD_IDS: PadId[] = ['jab', 'hook', 'cross', 'kick', 'block'];
 const GAP = 12;
 const SIDE = 12;
 const PAD_H = 86;
+/** Room kept free bottom left for the way out (84 px button + its margin). */
+const EXIT_W = 96;
 
 export class Pads {
   readonly root = document.createElement('div');
@@ -94,8 +96,11 @@ export class Pads {
     order.forEach((id, i) => place(id, SIDE + i * (wTop + GAP), y0, wTop));
     const wHalf = (W - 2 * SIDE - GAP) / 2;
     const y1 = y0 + PAD_H + GAP;
-    place('kick', SIDE, y1, wHalf);
-    place('block', SIDE + wHalf + GAP, y1, wHalf);
+    // the bottom row leaves the bottom-left corner to "✕ Leave" (the button map's way-out slot, docs/INTERACTION.md 0)
+    const x1 = SIDE + EXIT_W, wLow = (W - x1 - SIDE - GAP) / 2;
+    void wHalf;
+    place('kick', x1, y1, wLow);
+    place('block', x1 + wLow + GAP, y1, wLow);
     for (const [id, b] of this.pads) b.hidden = !have.has(id);
     this.drawHint();
   }

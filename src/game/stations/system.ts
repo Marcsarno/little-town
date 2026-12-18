@@ -218,8 +218,25 @@ interface Ghost {
 /** The big button's look for a task step. kind 'step': press to do it; 'hold': hold it down; 'wait': a reaction plays. */
 export interface StepLook { icon: string; label: string; kind: 'step' | 'hold' | 'wait' }
 
+/**
+ * Done for now (docs/INTERACTION.md 0, the owner Dec 19: "the button should be disabled with a timer symbol on it, so it
+ * doesn't happen again"): a chore she has finished rests for REST_S seconds of play, or until she sleeps (a new day
+ * clears it), whichever is first. Play things (the piano, the swing, fetch, the tree) can be played again at once.
+ * A quest step that needs the station always wins over the rest.
+ */
+export const REST_S = 360;
+export const CHORES = new Set<string>(['cook', 'dishes', 'feed', 'bed', 'tidy', 'teeth', 'bath', 'mop', 'water']);
+/** What she says when she presses a chore that is done for now (one short line). */
+export const REST_LINE: Record<string, string> = {
+  cook: 'Yum, all done! Later!', dishes: 'All clean! Later!', feed: 'Baxter is full! Later!', bed: 'Bed is made! Later!',
+  tidy: 'All tidy! Later!', teeth: 'Teeth are clean! Later!', bath: 'Baxter is clean! Later!', mop: 'Floor is clean! Later!',
+  water: 'Plants are happy! Later!',
+};
+
 /** The hint's verb for a gesture when a step names none (at most four words, never the only instruction). */
-const CAPTION: Record<string, string> = { tap: 'Tap!', hold: 'Hold it!', rub: 'Rub rub!', swipe: 'Swipe!' };
+const CAPTION: Record<string, string> = { tap: 'Tap!', hold: 'Hold!', rub: 'Scrub!', swipe: 'Swipe!' };
+/** A swipe's words end with its arrow (the owner Dec 19: "the instructions don't translate well"). */
+const ARROW = { up: '⬆', down: '⬇', left: '⬅', right: '➡' };
 
 export class StationSystem {
   readonly list: Station[] = [];
@@ -336,8 +353,23 @@ export class StationSystem {
   /** The old star markers over each station (false: the home's shimmer shows things to do instead). */
   markers = true;
 
-  /** The button look for a station. */
+  /** A chore finished a moment ago: its button is grey with a clock and pressing it starts nothing (REST_S). */
+  resting(st: Station | string) {
+    const id = typeof st === 'string' ? st : st.id;
+    if (!CHORES.has(id) || !save.stationsToday.includes(id)) return false;
+    const at = save.choreAt[id];
+    return at !== undefined && save.playT - at < REST_S;
+  }
+
+  /** How far the rest has run (0 just done .. 1 ready again). */
+  restLeft(id: string) {
+    const at = save.choreAt[id];
+    return at === undefined ? 1 : Math.min(1, Math.max(0, (save.playT - at) / REST_S));
+  }
+
+  /** The button look for a station: its picture and words, or "Done!" with a clock while a chore rests. */
   look(st: Station) {
+    if (this.resting(st)) return { icon: st.activity.icon, label: 'Done!', kind: 'done', pie: this.restLeft(st.id) };
     const done = save.stationsToday.includes(st.id);
     return { icon: st.activity.icon, label: st.activity.label, kind: done ? 'replay' : 'station' };
   }
@@ -432,8 +464,17 @@ export class StationSystem {
       target: () => (this.run?.steps[this.run.index] === step && this.run.phase === 'steps' ? this.hintBox(step) : null),
       gesture: g,
       dir: dir ? { x: dir.x, y: dir.y } : undefined,
-      caption: step.caption ?? CAPTION[g],
+      caption: this.words(step),
     });
+  }
+
+  /** The step's words, the same on the big button and by the ring: its caption, a swipe's with the arrow of its way. */
+  words(step: Step) {
+    const w = step.caption ?? CAPTION[step.gesture.kind];
+    const d = this.run ? this.swipeDir(step) : null;
+    if (!d) return w;
+    const a = Math.abs(d.x) > Math.abs(d.y) ? (d.x > 0 ? ARROW.right : ARROW.left) : d.y > 0 ? ARROW.down : ARROW.up;
+    return `${w} ${a}`;
   }
 
   /** The working area of an activity: what it names, or every part plus her hands. */
@@ -565,6 +606,9 @@ export class StationSystem {
     this.fit(r);
     d.hud.setAction(null);
     d.hud.setCalm(true);
+    // the way out shows from the very first frame, also while she walks to the spot (docs/INTERACTION.md 0)
+    d.hud.showBack(true, 'Stop');
+    d.hud.setTask(opts.label ?? st.activity.label, opts.icon ?? st.activity.icon);
     d.player.scripted = true;
     d.input.release();
     d.input.capture = this.capture;
@@ -594,9 +638,6 @@ export class StationSystem {
       d.follow.shotBlend = 1;
       d.follow.refresh();
     }
-    d.hud.showBack(true);
-    d.hud.setTask(opts.label ?? st.activity.label, opts.icon ?? st.activity.icon);
-
     r.steps = st.activity.steps(ctx);
     const free = st.activity.freePlay ? r.steps.pop() ?? null : null;
     {
@@ -667,7 +708,8 @@ export class StationSystem {
     if (r.phase === 'react' || (r.phase === 'steps' && step?.auto !== undefined)) return this.lastLook ? { ...this.lastLook, kind: 'wait' } : null;
     if (r.phase !== 'steps' || !step) return null;
     const g = step.gesture.kind;
-    const look: StepLook = { icon: step.icon ?? r.icon, label: step.caption ?? CAPTION[g], kind: this.holdKind(step) ? 'hold' : 'step' };
+    void g;
+    const look: StepLook = { icon: step.icon ?? r.icon, label: this.words(step), kind: this.holdKind(step) ? 'hold' : 'step' };
     this.lastLook = look;
     return look;
   }
@@ -898,6 +940,7 @@ export class StationSystem {
       return;
     }
     const first = !save.stationsToday.includes(st.id);
+    save.choreAt[st.id] = save.playT;   // done for now (a chore rests REST_S; play things ignore it)
     save.stationTotals[st.id] = (save.stationTotals[st.id] ?? 0) + 1;
     const fpos = st.focus.clone().setY(st.focus.y + 0.3);
     d.fx.confettiAt(fpos, 90);

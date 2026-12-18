@@ -22,10 +22,10 @@ import type { Room } from './room';
 
 export const RECESS_SECONDS = 120;
 const LOOK: Record<ActId, { icon: string; label: string }> = {
-  swings: { icon: '🌈', label: 'Swing!' },
-  slide: { icon: '🛝', label: 'Slide!' },
-  hopscotch: { icon: '🔢', label: 'Hopscotch!' },
-  kick: { icon: '⚽', label: 'Kick!' },
+  swings: { icon: '🌈', label: 'Go swing' },
+  slide: { icon: '🛝', label: 'Go down slide' },
+  hopscotch: { icon: '🔢', label: 'Play hopscotch' },
+  kick: { icon: '⚽', label: 'Kick the ball' },
 };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const TAG_R = 2.3;

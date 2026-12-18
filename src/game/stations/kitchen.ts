@@ -102,7 +102,7 @@ export const cook: Activity = {
     for (let i = 0; i < 3; i++) {
       const cake = c.part(`pancake_${i}`);
       out.push({
-        gesture: { kind: 'tap' }, target: bowl, caption: 'Scoop the batter!',
+        gesture: { kind: 'tap' }, target: bowl, caption: 'Scoop batter!',
         async react() {
           const l0 = worldPos(ladle);
           void boing(c, bowl);
@@ -134,7 +134,7 @@ export const cook: Activity = {
         },
       });
       out.push({
-        gesture: { kind: 'tap' }, target: plate, caption: 'Onto the plate!',
+        gesture: { kind: 'tap' }, target: plate, caption: 'On the plate!',
         async react() {
           const top = worldPos(plate);
           await hop(c, cake, at(top, top.y + stackY(i)), 0.2, 0.45);
@@ -379,7 +379,7 @@ function washSpot(c: ActivityCtx) {
 export const dishes: Activity = {
   // from behind, low: the plate held up big in the middle, the rack above it; she stands at the
   // sink beside it, out of the picture
-  id: 'dishes', side: 0, pitch: 38, label: 'Wash up', icon: '🍽️', room: 'kitchen', view: 0.8,
+  id: 'dishes', side: 0, pitch: 38, label: 'Wash dishes', icon: '🍽️', room: 'kitchen', view: 0.8,
   girlInFrame: false,
   tally: (c) => ({ icon: '🍽️', of: todaysPlates(c).length, done: () => dishesClean.get(c) ?? 0 }),
   stand: (c) => ({ at: c.local(0.45, 0, 0.1), face: c.local(0, 0, 0.8) }),
@@ -478,7 +478,7 @@ export const dishes: Activity = {
         api?.done();
       };
       return {
-        gesture: { kind: 'rub', amount: 1 }, target: plate, caption: 'Scrub it clean!',
+        gesture: { kind: 'rub', amount: 1 }, target: plate, caption: 'Scrub the plate!',
         meter: () => Math.min(1, (layers[n]?.clean ?? 0) / SPARKLING),
         begin() {
           void lift(n).then(() => { if (c.live && !last) park(); });
@@ -694,7 +694,7 @@ export const feed: Activity = {
         react: () => pourBag((k) => { kib.visible = true; kib.scale.copy(kibS).multiplyScalar(Math.max(0.01, k * 0.6)); }),
       },
       {
-        gesture: { kind: 'tap' }, target: bag, caption: 'More food!', icon: '🥣',
+        gesture: { kind: 'tap' }, target: bag, caption: 'Pour more food!', icon: '🥣',
         react: async () => {
           await pourBag((k) => kib.scale.copy(kibS).multiplyScalar(0.6 + 0.4 * k));
           // nom nom: he gets up and puts his nose in the bowl

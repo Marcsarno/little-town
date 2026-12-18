@@ -3,8 +3,8 @@
   position: absolute;
   top: calc(var(--safe-t, 0px) + 2px);
   right: calc(var(--safe-r, 0px) + 10px);
-  width: 60px;
-  height: 60px;
+  width: 64px;
+  height: 64px;
   padding: 0;
   display: grid;
   place-items: center;

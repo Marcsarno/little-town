@@ -219,3 +219,68 @@
 }
 .pl-tennis-end .go .emo { font-size: 32px; }
 .pl-tennis-end .go:active { transform: translateY(3px); }
+
+/* Quest 21, the match against Gregory (match.ts MatchBoard): the big scoreboard at the top of the play rect (both
+   faces and names, five balls each, the points as big numbers, the server's ball), the "VS" card of the walk-on,
+   the big word at the end, the reward card (the quest card's look) and the lose card's two thumb buttons. */
+.m-match { position: absolute; inset: 0; pointer-events: none; font-family: var(--font); color: var(--ink); z-index: 4; }
+.m-match [hidden] { display: none !important; }
+.m-match .emo { font-style: normal; }
+.m-board {
+  position: absolute; left: 8px; right: 8px; top: calc(var(--play-top) + 6px); height: 74px; box-sizing: border-box;
+  display: flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 22px;
+  background: rgba(255, 252, 244, 0.95); box-shadow: 0 4px 0 rgba(74, 47, 60, 0.2);
+}
+.m-board .side { flex: 1; display: flex; align-items: center; gap: 5px; position: relative; min-width: 0; }
+.m-board .side.him { flex-direction: row-reverse; text-align: right; }
+.m-board .face { font-size: 34px; line-height: 1; }
+.m-board .who { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.m-board .side.him .who { align-items: flex-end; }
+.m-board .who b { font: 900 18px / 1 var(--font); color: #5a3d4a; }
+.m-board .balls { display: flex; gap: 2px; }
+.m-board .balls i { width: 11px; height: 11px; border-radius: 50%; background: #e8e1d6; display: block; }
+.m-board .her .balls i.on { background: #ff7aa8; }
+.m-board .him .balls i.on { background: #5cb8ff; }
+.m-board u { text-decoration: none; font: 900 44px / 1 var(--font); color: #e0607e; min-width: 30px; text-align: center; }
+.m-board .him u { color: #2f8fd8; }
+.m-board u.pop { animation: m-pop 0.6s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.m-board .sv { position: absolute; top: -10px; font-size: 20px; visibility: hidden; }
+.m-board .her .sv { left: 26px; }
+.m-board .him .sv { right: 26px; }
+.m-board .serve .sv { visibility: visible; animation: m-hop 0.8s ease-in-out infinite; }
+.m-board .mid { text-decoration: none; font: 900 30px / 1 var(--font); color: #a58a94; }
+.m-board .mid em { font-style: normal; color: #ff5a5a; font-size: 38px; display: inline-block; animation: m-hop 0.6s ease-in-out infinite; }
+@keyframes m-pop { 0% { transform: scale(1); } 40% { transform: scale(1.7); } 100% { transform: scale(1); } }
+@keyframes m-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+.m-vs {
+  position: absolute; left: 14px; right: 14px; top: calc(var(--play-top) + 96px); display: flex; align-items: center;
+  justify-content: center; gap: 10px; padding: 14px 10px; border-radius: 26px; background: rgba(255, 252, 244, 0.95);
+  box-shadow: 0 6px 0 rgba(74, 47, 60, 0.22);
+}
+.m-vs.in { animation: m-in 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.m-vs .p { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; }
+.m-vs .p .emo { font-size: 58px; line-height: 1; }
+.m-vs .p b { font: 900 24px / 1 var(--font); color: #e0607e; }
+.m-vs .p.him b { color: #2f8fd8; }
+.m-vs .x { font: 900 46px / 1 var(--font); color: #ffb020; text-shadow: 0 3px 0 #c97a00; }
+@keyframes m-in { from { transform: scale(0.3) rotate(-6deg); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.m-big {
+  position: absolute; left: 0; right: 0; top: calc(var(--play-top) + 14px); text-align: center;
+  font: 900 64px / 1 var(--font); color: #fff; text-shadow: 0 5px 0 #e0607e, 0 9px 16px rgba(74, 47, 60, 0.35);
+}
+.m-big.win { color: #ffd34d; text-shadow: 0 5px 0 #d08a10, 0 9px 16px rgba(74, 47, 60, 0.35); }
+.m-big.in { animation: m-in 0.55s cubic-bezier(0.3, 1.6, 0.5, 1); }
+
+.m-card { pointer-events: auto; }
+.m-card .trophy { font-size: 96px; line-height: 1.05; animation: q-bounce 0.9s ease-in-out infinite; }
+.m-card .faces { font-size: 52px; line-height: 1.1; }
+.m-card.lose h2 { color: #2f8fd8; }
+.m-btns {
+  position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b, 0px) + 24px); z-index: 7; display: flex;
+  flex-direction: column; align-items: center; gap: 16px; pointer-events: auto;
+}
+.m-btns .q-leave { position: static; margin: 0; width: 290px; height: 72px; }
+.m-btns .m-again { background: linear-gradient(#ffe36b, #ffc02e); box-shadow: 0 6px 0 #d0901a, 0 10px 18px rgba(74, 47, 60, 0.3); text-shadow: 0 2px 0 rgba(150, 90, 10, 0.45); }
+.q-cine .m-board { visibility: hidden; }

@@ -69,7 +69,7 @@ export const wash: Activity = {
         },
       },
       {
-        gesture: { kind: 'rub', amount: 520 }, target: sp, caption: 'Rub rub!', icon: '🫧', hintOn: 'button',   // a ring on her hands sat on her chest
+        gesture: { kind: 'rub', amount: 520 }, target: sp, caption: 'Rub hands!', icon: '🫧', hintOn: 'button',   // a ring on her hands sat on her chest
         begin() {
           c.scene.attach(sd);
           sd.position.copy(hands());
@@ -91,7 +91,7 @@ export const wash: Activity = {
         },
       },
       {
-        gesture: { kind: 'tap' }, target: tap, caption: 'Rinse!', icon: '🚰',
+        gesture: { kind: 'tap' }, target: tap, caption: 'Rinse hands!', icon: '🚰',
         async react() {
           wat.visible = true;
           audio.splash(0.18, 0.9);

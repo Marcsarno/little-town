@@ -226,7 +226,8 @@ if (only.includes('b')) {
       const s3 = await st(page);
       await shot(page, 'park-on-foot');
       const bf = await buttonsOk(page, '(b) park');
-      check('(b) park on foot: the "Get in" car button is reachable (top band, 56 px+, off the HUD pills)', bf.problems.length === 0 && bf.names.includes('action') && (await page.evaluate(() => __town.buttons())).find((b) => b.name === 'action').zone === 'band', bf.problems.join('; '));
+      // Dec 19 button map (docs/INTERACTION.md section 0): back to the car is the way out, "✕ Leave", bottom left
+      check('(b) park on foot: the "✕ Leave" (back to the car) button is reachable (slot row, 56 px+, off the HUD pills)', bf.problems.length === 0 && bf.names.includes('exit') && (await page.evaluate(() => __town.buttons())).find((b) => b.name === 'exit').zone === 'thumb', bf.problems.join('; ') + ' ' + bf.names.join(','));
       const moved = g0.z - s3.girl.z;
       check('(b) park: one tap on "Get out" and she is out on foot, walks with the joystick, Baxter is with her', s3.mode === 'foot' && s3.action === 'backcar' && !s3.girl.inCar && moved > 1.5 && Math.hypot(s3.baxter.x - s3.girl.x, s3.baxter.z - s3.girl.z) < 3,
         `mode ${s3.mode}, action ${s3.action}, walked ${moved.toFixed(2)} m north, Baxter ${Math.hypot(s3.baxter.x - s3.girl.x, s3.baxter.z - s3.girl.z).toFixed(2)} m away`);

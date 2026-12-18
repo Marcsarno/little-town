@@ -74,7 +74,7 @@ export const bed: Activity = {
         },
       },
       {
-        gesture: { kind: 'tap' }, target: c.part('pillow_0'), targets: () => [c.part('pillow_0'), c.part('pillow_1')], caption: 'Fluff the pillows!', icon: '☁️',
+        gesture: { kind: 'tap' }, target: c.part('pillow_0'), targets: () => [c.part('pillow_0'), c.part('pillow_1')], caption: 'Fluff pillows!', icon: '☁️',
         async react() {
           audio.pop(0.9);
           void boing(c, c.part('pillow_0'), 0.45);
@@ -84,7 +84,7 @@ export const bed: Activity = {
         },
       },
       {
-        gesture: { kind: 'tap' }, target: c.part('teddy'), caption: 'Teddy to bed!', icon: '🧸',
+        gesture: { kind: 'tap' }, target: c.part('teddy'), caption: 'Teddy on bed!', icon: '🧸',
         async react() {
           audio.squeak(0.8);
           const t = c.part('teddy');
@@ -285,7 +285,7 @@ function boxInside(c: ActivityCtx, depth: number) {
 const INSIDE_DEPTH = 0.17;
 
 export const tidy: Activity = {
-  id: 'tidy', side: 0, pitch: 60, label: 'Tidy up toys', icon: '🧸', room: 'bedroom', view: 1.8,
+  id: 'tidy', side: 0, pitch: 60, label: 'Tidy toys', icon: '🧸', room: 'bedroom', view: 1.8,
   stand: (c) => ({ at: c.local(TIDY_STAND.r, 0, TIDY_STAND.f), face: c.local(TIDY_STAND.r, 0, -1) }),
   parts: () => [
     ...[0, 1, 2, 3, 4].map((i) => ({ name: `toy_${i}`, at: [(i - 2) * 0.3, 0, 0.4] as [number, number, number], rotY: i * 1.3, make: () => toyPh(i) })),
@@ -527,7 +527,7 @@ export const teeth: Activity = {
         // scrub on the foam at her mouth (it grows as she rubs): the brush is in her fist, which the camera
         // cannot see past from any side
         // the hint is on the big button (press and hold): a ring on her mouth covered her face
-        gesture: { kind: 'rub', amount: 520 }, target: foam, caption: 'Brush brush!', icon: '🫧', hintOn: 'button',
+        gesture: { kind: 'rub', amount: 520 }, target: foam, caption: 'Brush teeth!', icon: '🫧', hintOn: 'button',
         begin() {
           c.player.actor.play(clip);
           c.scene.attach(foam);
@@ -569,7 +569,7 @@ export const teeth: Activity = {
         },
       },
       {
-        gesture: { kind: 'tap' }, target: cup, caption: 'Rinse!', icon: '🥤',
+        gesture: { kind: 'tap' }, target: cup, caption: 'Rinse mouth!', icon: '🥤',
         async react() {
           tap.visible = true;
           audio.splash(0.15, 0.8);
@@ -641,7 +641,7 @@ function dogToHands(c: ActivityCtx) {
 export const bath: Activity = {
   // seen from the far side of the tub, a little above: her face over the rim, Baxter in the water in front of her
   // (her arms reach toward the camera and away from her face, so nothing crosses it)
-  id: 'bath', dog: true, side: 180, pitch: 48, fov: 46, label: "Baxter's bath", icon: '🛁', room: 'bathroom', view: 1.5,
+  id: 'bath', dog: true, side: 180, pitch: 48, fov: 46, label: 'Wash Baxter', icon: '🛁', room: 'bathroom', view: 1.5,
   // the camera is beyond the tub's wall: one cut once she is at the rim (easing in showed the wall half-faded)
   cut: true,
   stand: (c) => ({ at: c.local(BATH_STAND.x, 0, BATH_STAND.z), face: c.local(BATH_STAND.x, 0, 2) }),
@@ -718,7 +718,7 @@ export const bath: Activity = {
     return [
       {
         // one tap: she pours the bubble bath in and swishes the water (Baxter hops in meanwhile)
-        gesture: { kind: 'tap' }, target: water, caption: 'Bubbles!', icon: '🫧',
+        gesture: { kind: 'tap' }, target: water, caption: 'Add bubbles!', icon: '🫧',
         begin() {
           dogReady = dogIn(c);
         },
@@ -767,7 +767,7 @@ export const bath: Activity = {
       },
       {
         // the little sprayer: water from her hand onto him, the bubbles wash away
-        gesture: { kind: 'tap' }, target: dog.object, caption: 'Rinse him!', icon: '🚿',
+        gesture: { kind: 'tap' }, target: dog.object, caption: 'Rinse Baxter!', icon: '🚿',
         async react() {
           await clips;
           const rinse = have.includes('rinse_pet');

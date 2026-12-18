@@ -30,7 +30,7 @@ import { RoomViews } from './wardrobe-ui';
 import { contractNotes, houseBounds, roomAt, validateHouse, type ElfSpot, type HouseData } from './house-data';
 import { Occluders } from './occluders';
 import { Player } from './player';
-import { StationSystem } from './stations/system';
+import { CHORES, REST_LINE, StationSystem } from './stations/system';
 import type { GameScene } from './scene-manager';
 import { Squishy } from './squishy';
 import { Wobbler } from './wobble';
@@ -54,6 +54,15 @@ const DOOR_RADIUS = 1.1;
 const HINT_SOFT = 25;
 /** The big button is coached (a pop and a hand) the first this-many times a guide brings her to a thing, per save. */
 const COACH_TIMES = 2;
+/**
+ * A quieter world round the quest's thing (docs/INTERACTION.md 0, the owner Dec 19: "Tasks or things around the house
+ * shouldn't fall close to quest objectives"): while a quest step is on, anything else within QUIET_R of the step's
+ * thing is not offered (no button, no sparkle) unless she stands clearly nearer to it (by QUIET_MARGIN).
+ */
+const QUIET_R = 2.5;
+const QUIET_MARGIN = 1;
+/** "Standing still or nearly" for the action button (m/s): a walking thumb never starts anything. */
+const STILL_SPEED = 0.6;
 
 export interface SceneContext {
   stage: Stage;
@@ -333,6 +342,7 @@ export class HomeScene implements GameScene {
     // in a task the same button does the step she is on (docs/INTERACTION.md "The big button does the step")
     this.ctx.hud.on('step', () => void this.stations.pressStep());
     this.ctx.hud.onHold = (on) => this.stations.holdStep(on);
+    this.ctx.hud.still = () => this.player.actor.speed < STILL_SPEED;
     this.frameCamera();
     this.follow.snap(this.player.pos);
     this.light.follow(this.follow.target);
@@ -549,8 +559,9 @@ export class HomeScene implements GameScene {
     const out: ActionCandidate[] = [];
     const busy = this.stations.busy || this.views.busy;
     if (this.leaving || busy || this.family?.busy || this.ctx.hud.titleOpen) return out;
-    // a quest beat that plays by itself (a camera move, a joke): no other button meanwhile
-    if (this.quest?.quiet) return out;
+    // a quest beat that plays by itself (a camera move, a joke), a line or the reward card: no button meanwhile (a tap
+    // meant for the line started a High five under it)
+    if (this.quest?.quiet || this.quest?.lineUp()) return out;
     const p = this.player.pos;
     const t = this.tutorial.action();
     if (t) out.push(t);
@@ -577,20 +588,27 @@ export class HomeScene implements GameScene {
       }
     }
     const only = this.quest?.onlyStation() ?? null;
+    const quiet = this.quietSpots();
+    const crowded = (x: number, z: number) => this.crowded(quiet, x, z);
     for (const { st, depth } of this.stations.inReach(p, 1.3)) {
       if (only && st.id !== only) continue;
       const sq = this.quest?.stationQuest(st.id) ?? null;
-      const look = sq?.label ? { icon: sq.icon, label: sq.label, kind: 'station' } : this.stations.look(st);
-      out.push({ key: `station:${st.id}`, id: 'station', tier: sq ? 0 : 2, depth, look, press: () => void this.stations.start(st.id, this.quest?.stationQuest(st.id) ?? {}) });
+      if (!sq && crowded(st.entry.pos[0], st.entry.pos[1])) continue;
+      // a quest step that needs the station wins over its rest (the quest is never blocked)
+      const resting = !sq && this.stations.resting(st);
+      const look = sq ? { icon: sq.icon ?? st.activity.icon, label: sq.label ?? st.activity.label, kind: 'station' } : this.stations.look(st);
+      const press = resting ? () => this.notNow(st.id) : () => void this.stations.start(st.id, this.quest?.stationQuest(st.id) ?? {});
+      out.push({ key: `station:${st.id}`, id: 'station', tier: sq ? 0 : 2, depth, look, press });
     }
     // (quests 11 to 20: only the quest's own thing; no views or family moves to wander off to meanwhile)
     for (const v of only ? [] : this.views.inReach(p, 1.3)) {
+      if (crowded(v.spot.pos[0], v.spot.pos[1])) continue;
       out.push({ key: `view:${v.spot.id}`, id: 'station', tier: 2, depth: v.depth, look: this.views.look(v.spot), press: () => { if (!this.stations.busy) void this.views.open(v.spot.id); } });
     }
     const fv = this.family && !this.family.busy && !only ? this.family.near() : null;
-    if (fv) {
-      const at = this.family!.posOf(fv.id);
-      const depth = at ? Math.hypot(at.x - p.x, at.z - p.z) / REACH[fv.id] : 1;
+    const fat = fv ? this.family!.posOf(fv.id) : null;
+    if (fv && !(fat && crowded(fat.x, fat.z))) {
+      const depth = fat ? Math.hypot(fat.x - p.x, fat.z - p.z) / REACH[fv.id] : 1;
       out.push({ key: `family:${fv.id}`, id: 'family', tier: 2, depth, look: { icon: fv.icon, label: fv.label, kind: 'family' }, press: () => { this.family?.act(fv.id); } });
     }
     // the tutorial's steps 1-3: the button offers only what Baxter is talking about (the thing he led her to, then
@@ -600,6 +618,40 @@ export class HomeScene implements GameScene {
       return out.filter((c) => c.id === 'tutorial' || (this.tutorial.step === 'sparkle' && c.key === `station:${st}`));
     }
     return out;
+  }
+
+  /**
+   * Where the quest step's things are now (floor x, z), while a step is on: the step's station (its stand spot), person
+   * or spot, and the finds not found yet. Empty with no step on (a "!" offer alone does not quiet the house).
+   */
+  private quietSpots(): { x: number; z: number }[] {
+    if (!save.quests.active || !this.quest) return [];
+    const out: { x: number; z: number }[] = [];
+    for (const t of this.quest.shimmerTargets()) {
+      if (t.id.startsWith('q:giver:')) continue;
+      const sid = t.id.startsWith('q:station:') ? t.id.slice('q:station:'.length) : null;
+      const st = sid ? this.stations.get(sid) : null;
+      out.push(st ? { x: st.entry.pos[0], z: st.entry.pos[1] } : { x: t.at.x, z: t.at.z });
+    }
+    return out;
+  }
+
+  /** Something at (x, z) is too near the quest's thing to be offered, unless she stands clearly nearer to it. */
+  private crowded(quiet: { x: number; z: number }[], x: number, z: number) {
+    const p = this.player.pos;
+    const mine = Math.hypot(p.x - x, p.z - z);
+    for (const q of quiet) {
+      if (Math.hypot(q.x - x, q.z - z) >= QUIET_R) continue;
+      if (mine + QUIET_MARGIN > Math.hypot(p.x - q.x, p.z - q.z)) return true;
+    }
+    return false;
+  }
+
+  /** A chore that is done for now was pressed: a wobble and one short line, nothing starts. */
+  private notNow(id: string) {
+    this.ctx.hud.wobble();
+    audio.pop(0.8, 0.12);
+    if (this.ctx.hud.sayText === null) this.ctx.hud.say(REST_LINE[id] ?? 'All done! Later!');
   }
 
   /** The thing the action button offers now (one or none). */
@@ -615,9 +667,12 @@ export class HomeScene implements GameScene {
     // a close-up is on: no sparkles in it at all (the sink's other station sat in the picture, and the quest's gold
     // sparkles on the sink ringed her face while she washed her hands)
     if (!this.leaving && !this.stations.run) {
+      const quiet = this.quietSpots();
       for (const st of this.stations.list) {
         const want = this.quest?.stationQuest(st.id);
-        if (save.stationsToday.includes(st.id) && !want) continue;
+        // done today: no sparkle (a chore comes back with it once its rest is over); near the quest's thing: quiet
+        if (!want && save.stationsToday.includes(st.id) && (!CHORES.has(st.id) || this.stations.resting(st))) continue;
+        if (!want && quiet.some((q) => Math.hypot(q.x - st.entry.pos[0], q.z - st.entry.pos[1]) < QUIET_R)) continue;
         const id = `st:${st.id}`;
         on.add(id);
         const f = st.focus;
@@ -751,6 +806,7 @@ export class HomeScene implements GameScene {
 
   exit() {
     this.ctx.hud.onHold = null;
+    this.ctx.hud.still = null;
     this.ctx.hud.onQuest = null;
     this.ctx.hud.beforeCard = null;
     this.tutorial.dispose();

@@ -113,42 +113,150 @@ html, body {
 .bump { animation: bump 0.45s cubic-bezier(0.3, 1.8, 0.5, 1); }
 @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.3); } 100% { transform: scale(1); } }
 
-/* ---- thumb zone: the ONE action button (docs/INTERACTION.md). Always the same place and the same size,
-   bottom right; only its picture and word change. Nothing else tappable is next to it or under it (the back
-   button is bottom left and only shows in an activity, when this one is hidden). */
-.action {
+/* ---- THE BUTTON MAP (docs/INTERACTION.md 0). Two fixed slots in the thumb zone, the same everywhere (home, tasks,
+   the town, every place and mini-game; tennis keeps its own for now):
+     .lt-do   bottom right: the ONE action button (a picture and one or two words; green = do it, grey with a clock = done
+              for now). Places put the same class on their own "do it" button.
+     .lt-exit bottom left: the ONE way out (a round button, a red cross and a word: "Stop", "Leave").
+   `#game` in front so a place's own button rules never move or restyle them. */
+#game .lt-do {
   position: absolute;
+  left: auto;
+  top: auto;
   right: calc(var(--safe-r) + 10px);
   bottom: calc(var(--safe-b) + 22px);
   width: min(200px, calc(52% - 10px));
+  min-width: 0;
   height: 92px;
+  margin: 0;
   box-sizing: border-box;
   pointer-events: auto;
   touch-action: none;
+  z-index: 3;
   display: flex;
+  flex-direction: row;
   align-items: center;
+  justify-content: flex-start;
   gap: calc(var(--u) * 0.6);
   padding: 0 calc(var(--u) * 0.9) 0 calc(var(--u) * 1.1);
   border: 4px solid rgba(255, 255, 255, 0.95);
   border-radius: 30px;
-  background: linear-gradient(#ff8fb1, #f2678f);
+  background: linear-gradient(#21874d, #1a7444);
   color: white;
   font: 800 calc(var(--u) * 3) / 1.05 var(--font);
   text-align: left;
-  box-shadow: 0 calc(var(--u) * 0.8) 0 #c94a72, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(74, 47, 60, 0.3);
-  text-shadow: 0 2px 0 rgba(150, 40, 80, 0.4);
+  box-shadow: 0 calc(var(--u) * 0.8) 0 #146238, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(74, 47, 60, 0.3);
+  text-shadow: 0 2px 0 rgba(8, 60, 30, 0.55);
   animation: pulse 1.6s ease-in-out infinite;
+  transform: none;
+  overflow: hidden;
 }
-.action span { flex: 1; min-width: 0; max-height: 2.25em; overflow: hidden; overflow-wrap: normal; word-break: normal; hyphens: none; }
-.action.pressed { animation: none; transform: translateY(4px) scale(0.97); filter: brightness(0.94); }
-.action[data-id='goodnight'] {
-  background: linear-gradient(#8fa6ff, #6a7ee8);
-  box-shadow: 0 calc(var(--u) * 0.8) 0 #4c5cc0, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(40, 40, 90, 0.3);
-  text-shadow: 0 2px 0 rgba(40, 40, 120, 0.4);
+#game .lt-do > span { flex: 1; min-width: 0; max-height: 2.25em; overflow: hidden; overflow-wrap: normal; word-break: normal; hyphens: none; font-size: calc(var(--u) * 3); }
+#game .lt-do > span.long { max-height: 3.3em; }
+#game .lt-do > small, #game .lt-do > span > small { display: block; font-size: max(18px, calc(var(--u) * 2.3)); font-weight: 800; opacity: 0.92; }
+#game .lt-do svg { width: calc(var(--u) * 5.4); height: calc(var(--u) * 5.4); flex: none; }
+#game .lt-do .emo, #game .lt-do > i { font-style: normal; font-size: calc(var(--u) * 4.4); line-height: 1; flex: none; }
+#game .lt-do.pressed { animation: none; transform: translateY(4px) scale(0.97); filter: brightness(0.94); }
+#game .lt-do[hidden] { display: none; }
+/* done for now: grey, the picture faded, a clock whose pie fills as the wait runs out (--pie 0..1); pressing it only wobbles */
+#game .lt-do[data-kind='done'], #game .lt-do[data-look='done'] {
+  background: linear-gradient(#e4e7ea, #cfd3d8);
+  color: #3d434a;
+  text-shadow: none;
+  box-shadow: 0 calc(var(--u) * 0.8) 0 #a3a9b0, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(74, 47, 60, 0.2);
+  animation: none;
 }
-.action svg { width: calc(var(--u) * 5.4); height: calc(var(--u) * 5.4); flex: none; }
-.action[hidden], .note[hidden], .title[hidden] { display: none; }
-@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+#game .lt-do[data-kind='done'] > .emo, #game .lt-do[data-kind='done'] > svg { filter: grayscale(1) opacity(0.55); }
+#game .lt-do .clock {
+  position: absolute;
+  left: calc(var(--u) * 4.2);
+  top: 8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-sizing: border-box;
+  background: conic-gradient(#6a737d calc(var(--pie, 0) * 360deg), #ffffff 0);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+#game .lt-do .clock::after { content: '\23F1\FE0F'; position: absolute; right: -14px; bottom: -12px; font: 18px/1 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; text-shadow: none; }
+#game .lt-do.wobble { animation: lt-wobble 0.5s ease-in-out; }
+@keyframes lt-wobble { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-5deg); } 40% { transform: rotate(4deg); } 60% { transform: rotate(-3deg); } 80% { transform: rotate(2deg); } }
+/* a task's step: same green; a step to hold fills from the left while it is held; between steps it rests */
+#game .lt-do[data-kind='hold']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: calc(var(--k, 0) * 100%);
+  background: rgba(255, 255, 255, 0.32);
+  pointer-events: none;
+}
+#game .lt-do[data-kind='hold'] > * { position: relative; }
+#game .lt-do[data-kind='wait'] { animation: none; filter: saturate(0.6) brightness(0.95); }
+#game .lt-do.coach { animation: coach 0.7s cubic-bezier(0.3, 1.8, 0.5, 1) 2; }
+@keyframes coach { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.16); } }
+@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+
+#game .lt-exit {
+  position: absolute;
+  left: calc(var(--safe-l) + 12px);
+  right: auto;
+  top: auto;
+  bottom: calc(var(--safe-b) + 26px);
+  width: 84px;
+  height: 84px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  box-sizing: border-box;
+  pointer-events: auto;
+  touch-action: none;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  border: 4px solid #e5484d;
+  border-radius: 50%;
+  background: #fff;
+  color: #b4232a;
+  font: 800 18px / 1 var(--font);
+  text-shadow: none;
+  box-shadow: 0 calc(var(--u) * 0.6) 0 #c23a3f, 0 calc(var(--u) * 1.2) calc(var(--u) * 2) rgba(74, 47, 60, 0.25);
+  animation: none;
+  transform: none;
+}
+#game .lt-exit > .x { font: 900 30px / 0.9 var(--font); font-style: normal; color: #d62f35; }
+#game .lt-exit > span { font-size: 18px; white-space: nowrap; }
+#game .lt-exit > :not(.x):not(span) { display: none; }
+#game .lt-exit.pressed { transform: translateY(3px) scale(0.96); }
+#game .lt-exit[hidden] { display: none; }
+#game .lt-exit.call { animation: lt-call 1.4s ease-in-out infinite; }
+@keyframes lt-call { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+
+.note[hidden], .title[hidden] { display: none; }
+/* one short line in the speech band (under the quest strip, never over a button): "All clean! Later!" */
+.hud .say {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--play-top) + 52px);
+  transform: translateX(-50%);
+  z-index: 4;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  padding: 10px 18px;
+  border-radius: 22px;
+  background: #fffdf4;
+  border: 3px solid #c9ced4;
+  color: var(--ink);
+  font: 800 20px / 1.2 var(--font);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: bump 0.35s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.hud .say[hidden] { display: none; }
 
 .note {
   position: absolute;
@@ -240,11 +348,11 @@ html, body {
   border: none;
   border-radius: 999px;
   padding: calc(var(--u) * 2.4) calc(var(--u) * 10);
-  background: linear-gradient(#7fe0a0, #44c27a);
+  background: linear-gradient(#21874d, #1a7444);
   color: #fff;
   font: 900 calc(var(--u) * 7) / 1 var(--font);
-  text-shadow: 0 3px 0 rgba(20, 110, 60, 0.45);
-  box-shadow: 0 calc(var(--u) * 1) 0 #2c9a5c, 0 calc(var(--u) * 2) calc(var(--u) * 3) rgba(40, 90, 60, 0.35);
+  text-shadow: 0 3px 0 rgba(10, 60, 30, 0.5);
+  box-shadow: 0 calc(var(--u) * 1) 0 #136238, 0 calc(var(--u) * 2) calc(var(--u) * 3) rgba(40, 90, 60, 0.35);
   animation: pulse 1.3s ease-in-out infinite;
 }
 .play:disabled { opacity: 0.5; animation: none; }
@@ -262,72 +370,14 @@ html, body {
 
 /* ---------------------------------------------------------------- stations */
 .emo { font-style: normal; font-family: 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif; line-height: 1; }
-.action .emo { font-size: calc(var(--u) * 4.4); flex: none; }
-/* the label is the size of "Back" or near it (the director: about 11 px looked tiny); a long one takes three lines */
-.action span.long { max-height: 3.3em; }
-.action[data-kind='night'] {
-  background: linear-gradient(#8fa6ff, #6a7ee8);
-  box-shadow: 0 calc(var(--u) * 0.8) 0 #4c5cc0, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(40, 40, 90, 0.3);
-  text-shadow: 0 2px 0 rgba(40, 40, 120, 0.4);
-}
-.action[data-kind='station'] {
-  background: linear-gradient(#ffc46b, #f59a3c);
-  box-shadow: 0 calc(var(--u) * 0.8) 0 #c9702a, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(74, 47, 60, 0.3);
-  text-shadow: 0 2px 0 rgba(150, 80, 20, 0.45);
-}
-.action[data-kind='replay'] {
-  background: linear-gradient(#b9a7ff, #9179f0);
-  box-shadow: 0 calc(var(--u) * 0.8) 0 #6a52c8, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(40, 30, 90, 0.3);
-  text-shadow: 0 2px 0 rgba(60, 40, 140, 0.45);
-}
-
-/* a task's step on the big button (docs/INTERACTION.md "The big button does the step"): the same place and size,
-   a green "do it" colour; a step to hold fills from the left while it is held; between steps it rests */
-.action[data-kind='step'], .action[data-kind='hold'], .action[data-kind='wait'] {
-  background: linear-gradient(#7ee0a2, #3fbf79);
-  box-shadow: 0 calc(var(--u) * 0.8) 0 #2b8f58, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(74, 47, 60, 0.3);
-  text-shadow: 0 2px 0 rgba(20, 100, 55, 0.45);
-  overflow: hidden;
-}
-.action[data-kind='hold']::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: calc(var(--k, 0) * 100%);
-  background: rgba(255, 255, 255, 0.38);
-  pointer-events: none;
-}
-.action[data-kind='hold'] > * { position: relative; }
-.action[data-kind='wait'] { animation: none; filter: saturate(0.5) brightness(0.96); }
-.action.coach { animation: coach 0.7s cubic-bezier(0.3, 1.8, 0.5, 1) 2; }
-@keyframes coach { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.16); } }
-
-.back {
-  position: absolute;
-  left: calc(var(--safe-l) + 16px);
-  bottom: calc(var(--safe-b) + 22px);
-  min-height: 72px;
-  box-sizing: border-box;
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: calc(var(--u) * 1);
-  padding: calc(var(--u) * 1.2) calc(var(--u) * 2) calc(var(--u) * 1.2) calc(var(--u) * 1.5);
-  border: none;
-  border-radius: 999px;
-  background: linear-gradient(#ffffff, #f1e6ff);
-  color: #6a4fb0;
-  font: 800 calc(var(--u) * 4) / 1 var(--font);
-  box-shadow: 0 calc(var(--u) * 0.8) 0 #b9a6e6, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(74, 47, 60, 0.25);
-}
-.back .emo { font-size: calc(var(--u) * 4.6); }
+/* the action button and the way out: see THE BUTTON MAP above (#game .lt-do, #game .lt-exit) */
 .back[hidden], .jobs-btn[hidden], .card[hidden], .hand[hidden], .task[hidden] { display: none; }
 
 .jobs-btn {
   position: absolute;
   right: calc(var(--safe-r) + 10px);
-  top: calc(var(--band-top) + (var(--band-h) - 56px) / 2);
-  height: 56px;
+  top: calc(var(--band-top) + (var(--band-h) - 64px) / 2);
+  height: 64px;
   min-width: 80px;
   justify-content: center;
   box-sizing: border-box;
@@ -529,9 +579,9 @@ html, body {
 .tut-skip {
   position: absolute;
   right: calc(var(--safe-r, 0px) + 12px);
-  top: calc(var(--band-top) + 4px);
+  top: var(--band-top);
   min-width: 96px;
-  height: 56px;
+  height: 64px;
   box-sizing: border-box;
   z-index: 6;
   pointer-events: auto;
@@ -556,7 +606,7 @@ html, body {
 .card .quests { margin-top: calc(var(--u) * 1); border-top: calc(var(--u) * 0.3) dotted #f5c79a; padding-top: calc(var(--u) * 1); }
 .card .qgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .card .qgrid button {
-  min-height: 60px;
+  min-height: 64px;
   display: grid;
   grid-template-columns: auto 1fr;
   grid-template-rows: auto auto;
@@ -603,7 +653,7 @@ body:has(.card:not([hidden])) .q-strip, body:has(.card:not([hidden])) .q-pointer
   z-index: 1;
   left: calc(var(--safe-l) + 14px);
   bottom: calc(var(--safe-b) + 14px);
-  min-height: 48px;
+  min-height: 64px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -613,7 +663,7 @@ body:has(.card:not([hidden])) .q-strip, body:has(.card:not([hidden])) .q-pointer
   border-radius: 999px;
   background: rgba(255, 248, 238, 0.85);
   color: #8a4b5c;
-  font: 800 15px / 1 var(--font);
+  font: 800 18px / 1 var(--font);
 }
 .title-reset .emo { font-size: 22px; font-style: normal; }
 .title.resetting .play, .title.resetting .title-reset { visibility: hidden; }

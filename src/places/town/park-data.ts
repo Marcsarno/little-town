@@ -39,12 +39,12 @@ export const LINES = {
 
 /** The buttons: picture and one word. */
 export const TOYS: Record<ToyId, { icon: string; label: string }> = {
-  fetch: { icon: '\u{1F3BE}', label: 'Fetch' },
-  catch: { icon: '\u{1F94E}', label: 'Catch' },
-  tag: { icon: '\u{1F3C3}', label: 'Tag' },
-  ducks: { icon: '\u{1F986}', label: 'Ducks' },
-  pet: { icon: '\u{1F436}', label: 'Pet' },
-  lights: { icon: '\u{1F4A1}', label: 'Lights' },
+  fetch: { icon: '\u{1F3BE}', label: 'Play fetch' },
+  catch: { icon: '\u{1F94E}', label: 'Play catch' },
+  tag: { icon: '\u{1F3C3}', label: 'Play tag' },
+  ducks: { icon: '\u{1F986}', label: 'Feed ducks' },
+  pet: { icon: '\u{1F436}', label: 'Pet Baxter' },
+  lights: { icon: '\u{1F4A1}', label: 'Lights on!' },
 };
 
 export interface Spot { x: number; z: number; yaw: number }

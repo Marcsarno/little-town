@@ -15,13 +15,17 @@
 // d: the whole lesson again at 600x800 with real swipes (same checks, fewer pictures)
 // e: skipStep walks every step to the end card; swipes before the ball, taps and sideways swipes still hit
 // f: smoke at 844x390 (a phone held sideways): the centred column, a swipe hits
+// g: the match against Gregory (quest 21) on the club's own match machinery (__tennis.matchStart / matchPoint, no
+//    quest beats): a whole match with REAL touch swipes reaches 5; through every rally the ball (while over the court),
+//    Arianna and Gregory are on the 390x844 screen and Gregory is 50 px tall or more (posed mesh, 60 px+ on average);
+//    his strokes meet the ball; then a match with no touch at all still ends (5 to someone, every point decided)
 import fs from 'node:fs';
 import { launch, openGame, realErrors, serveDist } from '../lib.mjs';
 import { PHONE, WIDE, SIDEWAYS, assertReachable, layout as colLayout, toClient } from '../layout.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const only = opt('--only', 'a,b,c,d,e,f').split(',');
+const only = opt('--only', 'a,b,c,d,e,f,g').split(',');
 const dist = opt('--dist', null);
 const shots = opt('--shots', null);
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -353,6 +357,86 @@ if (only.includes('f')) {
   for (let i = 0; i < 200; i++) { s = await step(page, 2); if (s.hits > h || s.ballPhase === 'dead') break; }
   check('(f) a swipe hits the ball', s.hits === h + 1, `hits ${h} -> ${s.hits}`);
   if (shots) await shot(page, 'sideways');
+  await page.close();
+}
+
+// ------------------------------------------------------------------ (g) the match against Gregory
+if (only.includes('g')) {
+  const g = await open(PHONE);
+  const { page } = g;
+  await tick(page, 2.5);
+  /** One match to 5: points one after another (2 s between them, Gregory up from a flop); `swipes`: a good player. */
+  async function match(label, swipes) {
+    await page.evaluate(() => { window.__mb = __tennis.matchStart(); });
+    const view = { n: 0, ballOut: 0, herOut: 0, gregOut: 0, gMin: 1e9, gSum: 0, gN: 0, worst: '' };
+    let t = 0, points = 0, served = false, armed = null, stuck = null;
+    while (t < 420) {
+      const r = await page.evaluate(() => { if (!window.__mb.over) { window.__pt = null; __tennis.matchPoint(window.__mb).then((x) => (window.__pt = x)); } return window.__mb.over; });
+      if (r) break;
+      for (let k = 0; k < 6000; k++) {
+        const s = await page.evaluate(() => {
+          for (let i = 0; i < 2; i++) __lt.tick(1 / 60, false);
+          const sc = __tennis.scene;
+          const live = !!sc.mt && sc.bp !== 'dead' && sc.bp !== 'wait';
+          const b = live ? __tennis.boxes() : null, z = live ? __tennis.sizes() : null;
+          const at = sc.ball.at;
+          return { done: window.__pt, flop: /flop/.test(sc.greg.actor.current), bp: sc.bp, live, dt: sc.plan ? sc.plan.tStar - sc.time : null, plan: sc.plan ? sc.plan.tStar : null, swinging: !!sc.swing, b, g: z?.gregory ?? null, onCourt: sc.ball.visible && Math.abs(at.x) <= 3.6 && Math.abs(at.z) <= 6.6 };
+        });
+        t += 2 / 60;
+        if (s.done) break;
+        if (s.live) {
+          const out = (q) => !q || q.x + q.w < 0 || q.x > 390 || q.y + q.h < 0 || q.y > 844;
+          view.n++;
+          if (s.onCourt && s.b.ball && out(s.b.ball)) { view.ballOut++; view.worst = `ball ${fmt(s.b.ball)} ${s.bp}`; }
+          if (out(s.b.arianna)) view.herOut++;
+          if (out(s.b.gregory)) view.gregOut++;
+          if (s.g && !s.flop) { view.gMin = Math.min(view.gMin, s.g.h); view.gSum += s.g.h; view.gN++; }
+        }
+        if (!swipes) continue;
+        if (s.bp === 'ready' && !served) { served = true; await swipe(g, 0); }
+        if (s.bp !== 'ready') served = false;
+        if (s.bp === 'incoming' && s.plan != null && s.plan !== armed && s.dt < 0.15 && !s.swinging) { armed = s.plan; await swipe(g, (Math.random() - 0.5) * 1.2); }
+      }
+      const ended = await page.evaluate(() => !!window.__pt);
+      if (!ended) {
+        // a point that never ends: say where it hung
+        stuck = await page.evaluate(() => {
+          const sc = __tennis.scene, m = sc.mt, gs = sc.gregSwing, sw = sc.swing;
+          return JSON.stringify({ bp: sc.bp, bpT: +sc.bpT.toFixed(2), phase: sc.phase, held: sc.held, time: +sc.time.toFixed(2), end: m?.end ?? null, answer: m?.answer ?? null, hisError: m?.hisError ?? null,
+            gs: gs && { stroke: gs.stroke, started: gs.started, tossed: gs.tossed, done: gs.done, miss: gs.miss, startAt: +gs.startAt.toFixed(2), contactAt: +gs.contactAt.toFixed(2) },
+            sw: sw && { stroke: sw.stroke, ball: !!sw.ball, started: sw.started, done: sw.done, contactAt: +sw.contactAt.toFixed(2) }, plan: !!sc.plan, her: sc.her.actor.current, greg: sc.greg.actor.current, log: m?.brain.log.slice(-3) });
+        });
+        break;
+      }
+      await page.evaluate(() => {
+        __lt.state();
+        window.__mb.point(window.__pt.winner);
+        const a = __tennis.scene.greg.actor;
+        if (a.current === 'flop') void a.playOnce('flop_up');
+        for (let i = 0; i < 120; i++) __lt.tick(1 / 60, false);
+      });
+      t += 2;
+      points++;
+    }
+    const m = await page.evaluate(() => ({ score: [...window.__mb.score], over: window.__mb.over, log: window.__mb.log.slice(-4) }));
+    const contacts = await page.evaluate(() => __tennis.contacts().filter((c) => c.step === 'match'));
+    await page.evaluate(() => __tennis.matchEnd());
+    return { m, view, points, t, contacts, stuck };
+  }
+  const a = await match('swipes', true);
+  check('(g) every point of the match ends (none hangs)', !a.stuck, a.stuck ?? '');
+  check('(g) a match with real swipes reaches 5', a.m.over && Math.max(...a.m.score) === 5, `${a.m.score.join('-')} after ${a.points} points, ${a.t.toFixed(0)} s`);
+  check('(g) through every rally the ball (over the court), Arianna and Gregory are on screen', a.view.n > 100 && a.view.ballOut === 0 && a.view.herOut === 0 && a.view.gregOut === 0, `${a.view.n} frames: ball out ${a.view.ballOut} (${a.view.worst}), her out ${a.view.herOut}, Gregory out ${a.view.gregOut}`);
+  const avg = a.view.gSum / Math.max(1, a.view.gN);
+  check('(g) Gregory (up, not in a flop) is 50 px tall or more from the match camera, 60 px or more on average', a.view.gMin >= 50 && avg >= 60, `min ${a.view.gMin.toFixed(0)} px, average ${avg.toFixed(0)} px`);
+  const his = a.contacts.filter((c) => c.who === 'gregory'), hers = a.contacts.filter((c) => c.who === 'arianna');
+  check('(g) both of them hit the ball (her swipes, his strokes on their contact events)', hers.length >= 3 && his.length >= 2, `hers ${hers.length}, his ${his.length}`);
+  const b = await match('no input', false);
+  check('(g) every point ends with no touch at all', !b.stuck, b.stuck ?? '');
+  check('(g) with no touch at all the match still ends (5 to someone)', b.m.over && Math.max(...b.m.score) === 5 && b.points <= 9, `${b.m.score.join('-')} after ${b.points} points, ${b.t.toFixed(0)} s`);
+  if (shots) await shot(page, 'match');
+  const errs = errorsOf(g.log);
+  check('(g) no console errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await page.close();
 }
 

@@ -48,13 +48,15 @@ export interface ViewDeps {
 export interface Spot { id: 'wardrobe' | 'decorate'; pos: [number, number]; yaw: number; radius: number; icon: string; label: string; focus: THREE.Vector3 }
 
 const EASE = 0.6;
-const BTN = 60;       // px: every button in the panels (the rule is 56)
-const GAP = 12;       // px between buttons
-const ROWS = 3;
+const BTN = 64;       // px: every button in the panels (the button map's rule is 64)
+const GAP = 10;       // px between buttons
+const ROWS = 2;
+/** The bottom row of the thumb zone is the button map's (docs/INTERACTION.md 0): "✕ Stop" and the tabs beside it. */
+const DOCK_B = 122;
 
-/** Shared by both views: the panel sits at the bottom of the thumb zone, three rows of buttons. */
+/** Shared by both views: two rows of buttons above the thumb zone's bottom row (the way out and the tabs). */
 export function panelTop(stage: Stage) {
-  return stage.height - stage.safe.bottom - 8 - ROWS * BTN - (ROWS - 1) * GAP;
+  return stage.height - stage.safe.bottom - DOCK_B - ROWS * BTN - (ROWS - 1) * GAP;
 }
 
 /** A view the room can open (the dress-up view, the decorate view). */
@@ -327,7 +329,8 @@ export class Panel {
     el.innerHTML = `<div class="wr-stars"><i class="emo">⭐</i><b>${totalStars()}</b></div>
       <div class="wr-bubble" hidden></div>
       <div class="wr-dock"><div class="wr-row wr-r3"></div><div class="wr-row wr-r2"></div>
-      <div class="wr-row wr-r1"><button class="wr-btn wr-back" data-id="back" aria-label="Back"><i class="emo">↩️</i></button></div></div>`;
+      <div class="wr-row wr-r1"></div></div>
+      <button class="wr-btn wr-back lt-exit" data-id="back" aria-label="Stop"><i class="x">✕</i><span>Stop</span></button>`;
     stage.container.appendChild(el);
     this.bubble = el.querySelector('.wr-bubble')!;
     this.starPill = el.querySelector('.wr-stars')!;

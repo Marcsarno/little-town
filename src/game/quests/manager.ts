@@ -186,9 +186,11 @@ export class QuestManager {
     const q = save.quests;
     const replay = !!q.active?.replay;
     const fresh = !replay && !q.done.includes(def.id);
-    const r: Reward = fresh
+    let r: Reward = fresh
       ? { stars: def.stars, bubbles: def.bubbles, keepsake: q.keepsakes.includes(def.keepsake) ? null : def.keepsake, replay: false }
       : { stars: REPLAY.stars, bubbles: REPLAY.bubbles, keepsake: null, replay: true };
+    // (quest 21: the match's reward depends on who won)
+    if (def.reward) r = def.reward(r, { fresh, owned: q.keepsakes.includes(def.keepsake) });
     save.stars += r.stars;
     save.squishies += r.bubbles;   // bubbles are save.squishies: the shop spends them (squishy_shop/state.ts spendBubbles)
     if (r.keepsake) q.keepsakes.push(r.keepsake);

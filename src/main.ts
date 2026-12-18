@@ -5,6 +5,7 @@ import { Input } from './core/input';
 import { loading } from './core/loading';
 import { forgetUnused } from './core/models';
 import { params } from './core/params';
+import { save } from './core/save';
 import { collect, releaseScene, type Resources } from './core/release';
 import { Stage } from './core/stage';
 import { clock } from './core/tween';
@@ -101,6 +102,7 @@ function step(dt: number) {
   while (left > 1e-6) {
     const h = Math.min(left, MAX_STEP);
     if (!ipad.holding) {
+      save.playT += h;   // game time played (a chore's "done for now" clock)
       clock.step(h);
       manager.update(h);
       hud.update(h);

@@ -14,12 +14,15 @@ import { QUESTS } from './defs';
 const FILE = 'quest_props';
 /** Quests 11 to 20's props (docs/QUESTS.md "New props"): a second file so the first stays small. */
 const FILE2 = 'quest_props_2';
+/** Quest 21's props (the match against Gregory): the umpire's chair and the trophy (docs/CLIPS_HANDOFF.md 8.5). */
+const FILE3 = 'match_props';
 
 /** Contract sizes (m): the longest side of each prop (the stand-ins are drawn to it). */
 export const PROP_SIZE: Record<string, number> = {
   crumb: 0.06, cookie: 0.12, cookie_plate: 0.26, sock: 0.22, sock_pile: 0.3, pierogi_plate: 0.28,
   keep_shoe: 0.14, keep_cookie: 0.12, keep_sock: 0.16, keep_pierogi: 0.13, keep_frame: 0.15, keep_duck: 0.12,
   keep_ball: 0.1, keep_soap: 0.12, keep_hamster: 0.11, keep_hat: 0.14,
+  keep_trophy: 0.16, umpire_chair: 2.8,
   marker: 0.18, drawing: 0.3, frame_empty: 0.4, present: 0.28, cake: 0.34, balloon: 0.6, balloon_0: 0.6, balloon_1: 0.6, balloon_2: 0.6, party_hat: 0.24,
 };
 
@@ -42,9 +45,12 @@ let asset2: Promise<ModelAsset | null> | null = null;
 let second: ModelAsset | null = null;
 /** Is the second file a resident now (propsNeeded(true) came while it was wanted)? */
 let resident = false;
+let asset3: Promise<ModelAsset | null> | null = null;
+/** The match props, once read (makeProp looks there too). */
+let third: ModelAsset | null = null;
 
 /** Quests 11 to 20 and their keepsakes: what needs the second file. */
-const LATER = QUESTS.filter((q) => q.n >= 11);
+const LATER = QUESTS.filter((q) => q.n >= 11 && q.n <= 20);
 const LATER_IDS = new Set(LATER.map((q) => q.id));
 const LATER_KEEPS = new Set(LATER.map((q) => q.keepsake));
 
@@ -68,9 +74,22 @@ export const usesSecond = (id: string) => LATER_IDS.has(id);
  */
 export function loadQuestProps(forQuest?: string): Promise<ModelAsset | null> {
   if (!asset) asset = listed() === false ? Promise.resolve(null) : loadModel(FILE);
-  if (!asset2 && !secondWanted() && !(forQuest && usesSecond(forQuest))) return asset;
+  // the trophy on the shelf, or the match itself: the small third file too
+  const three = asset3 || thirdWanted() || forQuest === 'match' ? loadMatchProps() : null;
+  if (!asset2 && !secondWanted() && !(forQuest && usesSecond(forQuest))) return three ? Promise.all([asset, three]).then(([a, c]) => a ?? c) : asset;
   const two = loadSecondProps();
-  return Promise.all([asset, two]).then(([a, b]) => a ?? b);
+  return Promise.all([asset, two, three]).then(([a, b, c]) => a ?? b ?? c);
+}
+
+/** Quest 21's trophy is on the shelf, or the match is on. */
+export function thirdWanted() {
+  return save.quests.active?.id === 'match' || save.quests.keepsakes.includes('keep_trophy');
+}
+
+/** The match props (the umpire's chair, the trophy), once; makeProp finds them as soon as they are read. */
+export function loadMatchProps(): Promise<ModelAsset | null> {
+  if (!asset3) asset3 = (listed(FILE3) === false ? Promise.resolve(null) : loadModel(FILE3)).then((c) => { third = c; return c; });
+  return asset3;
 }
 
 /** The second file (quests 11 to 20), once; makeProp finds its props as soon as it is read. */
@@ -87,13 +106,16 @@ export function propsNeeded(on: boolean, scene: THREE.Object3D | null = null) {
   resident = on;
   setResident(FILE, on);
   setResident(FILE2, on && !!asset2);
-  if (!on && (asset || asset2)) {
+  if (!on && (asset || asset2 || asset3)) {
     const keep = scene ? collect(scene) : null;
     forgetModel(FILE, keep);
     forgetModel(FILE2, keep);
+    forgetModel(FILE3, keep);
     asset = null;
     asset2 = null;
     second = null;
+    asset3 = null;
+    third = null;
   }
 }
 
@@ -106,6 +128,10 @@ export function makeProp(a: ModelAsset | null, name: string, own = false): THREE
   if (!real && second && second !== a) {
     real = second.scene.getObjectByName(name);
     if (real) a = second;
+  }
+  if (!real && third && third !== a) {
+    real = third.scene.getObjectByName(name);
+    if (real) a = third;
   }
   let o: THREE.Object3D;
   if (!real && name === 'sock_pile' && a?.scene.getObjectByName('sock_0')) {
@@ -253,6 +279,22 @@ function standIn(name: string): THREE.Object3D {
     case 'keep_ball': return mesh(new THREE.SphereGeometry(0.045, 16, 12).translate(0, 0.045, 0), 0xd8f05a);
     case 'keep_soap': return mesh(new THREE.BoxGeometry(0.1, 0.04, 0.06).translate(0, 0.02, 0), 0xa8e0ff);
     case 'keep_hamster': return grp(mesh(new THREE.SphereGeometry(0.045, 14, 10).scale(1.2, 0.9, 1), 0xf2b880, 0, 0.04, 0), mesh(new THREE.SphereGeometry(0.012, 8, 6), 0xffc0cb, -0.035, 0.08, 0), mesh(new THREE.SphereGeometry(0.012, 8, 6), 0xffc0cb, 0.035, 0.08, 0));
+    case 'keep_trophy': {
+      // a gold cup with two handles on a navy base, 0.145 x 0.16 m (the real one is in match_props.glb)
+      const gold = 0xffc93c;
+      const cup = mesh(new THREE.CylinderGeometry(0.05, 0.025, 0.07, 18).translate(0, 0.115, 0), gold);
+      const h1 = mesh(new THREE.TorusGeometry(0.02, 0.006, 6, 12), gold, -0.055, 0.12, 0);
+      const h2 = mesh(new THREE.TorusGeometry(0.02, 0.006, 6, 12), gold, 0.055, 0.12, 0);
+      return grp(mesh(new THREE.BoxGeometry(0.09, 0.03, 0.07).translate(0, 0.015, 0), 0x2a3a6a), mesh(new THREE.CylinderGeometry(0.01, 0.014, 0.05, 10).translate(0, 0.055, 0), gold), cup, h1, h2);
+    }
+    case 'umpire_chair': {
+      // a tall wooden chair: four legs, the seat at 1.5 m, a foot rest at 1.146 m, a shade on top
+      const wood = 0xc8945c;
+      const g = grp(mesh(new THREE.BoxGeometry(0.7, 0.08, 0.6).translate(0, 1.46, 0), wood), mesh(new THREE.BoxGeometry(0.7, 0.05, 0.3).translate(0, 1.12, 0.45), wood), mesh(new THREE.BoxGeometry(0.7, 0.5, 0.06).translate(0, 1.75, -0.3), wood));
+      for (const x of [-0.45, 0.45]) for (const z of [-0.5, 0.5]) g.add(mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.5, 8).translate(x, 0.75, z), wood));
+      g.add(mesh(new THREE.ConeGeometry(0.6, 0.25, 4).rotateY(Math.PI / 4).translate(0, 2.75, 0), 0xff8a7a));
+      return g;
+    }
     case 'keep_hat': return grp(mesh(new THREE.ConeGeometry(0.05, 0.13, 16).translate(0, 0.065, 0), 0xff7aa8), mesh(new THREE.SphereGeometry(0.014, 8, 6), 0xfff2a8, 0, 0.135, 0));
     case 'party_hat': return grp(mesh(new THREE.ConeGeometry(0.08, 0.22, 18).translate(0, 0.11, 0), 0x7cc8ff), mesh(new THREE.SphereGeometry(0.025, 10, 8), 0xffd34d, 0, 0.225, 0));
     case 'marker': return grp(mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.15, 12), 0xffffff), mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.05, 12).translate(0, 0.07, 0), 0xe0405a));

@@ -19,8 +19,11 @@ const ICON = {
 
 export type ActionId = 'found' | 'goodnight';
 
-/** What the context button shows: an svg or an emoji picture, a short verb, an optional colour class. */
-export interface ActionLook { icon: string; label: string; kind?: string }
+/**
+ * What the context button shows: an svg or an emoji picture, a short verb, an optional kind ('done': done for now,
+ * grey with a clock; `pie` 0..1 is how far the wait has run).
+ */
+export interface ActionLook { icon: string; label: string; kind?: string; pie?: number }
 
 export const ACTIONS: Record<ActionId, ActionLook> = {
   found: { icon: ICON.elf, label: 'Found him!' },
@@ -38,8 +41,11 @@ export const RESET_HOLD = 2;
 
 export type HandKind = 'tap' | 'rub' | 'hold' | 'swipe';
 
-/** A finger landing on a label younger than this (game s) walks instead (the label changed under her thumb). */
-const ARM_S = 0.2;
+/**
+ * A finger landing on a label younger than this (game s) walks instead (the label changed under her thumb). The
+ * owner (Dec 19): "you can get easily locked into a task by accident"; 0.2 s let a walking thumb start a chore.
+ */
+export const ARM_S = 0.4;
 /** A finger that slides this far (column px) on the action button becomes the joystick. */
 const SLIDE_PX = 14;
 
@@ -69,6 +75,11 @@ export class Hud {
   private resetHold: { t0: number; raf: number } | null = null;
   /** Set when the save was wiped (the page reloads). */
   wiped = false;
+  /**
+   * Is she standing still (or nearly)? The scene sets it; a finger that lands on the action button while she walks
+   * becomes the joystick, and a release while she walks does nothing (a walking thumb never starts anything).
+   */
+  still: (() => boolean) | null = null;
   /** Hand a finger to the joystick (main.ts wires it to Input.adopt). */
   toStick: ((pointerId: number, x: number, y: number) => void) | null = null;
   private note: HTMLDivElement;
@@ -98,9 +109,10 @@ export class Hud {
       <button class="jobs-btn" data-id="jobs" hidden><i class="emo">📋</i><span>0/3</span></button>
       <div class="card" hidden><b>Today's little jobs</b><ul></ul><div class="quests" hidden><b>Quests</b><div class="qgrid"></div></div></div>
       <div class="task" hidden></div>
+      <div class="say" hidden></div>
       <div class="hand" hidden><i class="emo">👆</i></div>
-      <button class="back" data-id="back" hidden><i class="emo">↩️</i><span>Back</span></button>
-      <button class="action" data-id="" hidden></button>
+      <button class="back lt-exit" data-id="back" hidden><i class="x">✕</i><span>Stop</span></button>
+      <button class="action lt-do" data-id="" hidden></button>
       <div class="note" hidden><div class="note-title">${ICON.elf}<b>Gumdrop's note</b></div><p></p></div>
       <div class="curtain"></div>
       <div class="title">
@@ -183,7 +195,7 @@ export class Hud {
         else this.press(b.dataset.id ?? '');
         return;
       }
-      if (this.armT < ARM_S) { handOff(e, p.x, p.y); return; }
+      if (this.armT < ARM_S || (this.still && !this.still())) { handOff(e, p.x, p.y); return; }
       this.held = { id: e.pointerId, x: p.x, y: p.y, key: this.actionKey };
       b.classList.add('pressed');
       try { b.setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
@@ -201,6 +213,7 @@ export class Hud {
       b.classList.remove('pressed');
       if (h.step) { if (h.hold) this.onHold?.(false); return; }
       if (e.type !== 'pointerup' || h.key !== this.actionKey) return;
+      if (this.still && !this.still()) return;
       this.press(b.dataset.id ?? '');
     };
     b.addEventListener('pointerup', up);
@@ -304,7 +317,8 @@ export class Hud {
 
   /** Show the one action button (or hide it with null). Its place never changes; only its picture and word do. */
   setAction(id: string | null, look?: ActionLook) {
-    const key = id === null ? '' : `${id}|${look?.label ?? ''}|${look?.kind ?? ''}`;
+    const key = id === null ? '' : `${id}|${look?.icon ?? ''}|${look?.label ?? ''}|${look?.kind ?? ''}`;
+    if (look?.pie !== undefined) this.action.style.setProperty('--pie', look.pie.toFixed(3));
     if (key === this.actionKey) return;
     this.actionKey = key;
     this.actionId = id;
@@ -314,7 +328,7 @@ export class Hud {
       const l = look ?? ACTIONS[id as ActionId];
       this.action.dataset.id = id;
       this.action.dataset.kind = l.kind ?? '';
-      this.action.innerHTML = `${pic(l.icon)}<span>${l.label}</span>`;
+      this.action.innerHTML = `${pic(l.icon)}<span>${l.label}</span>${l.kind === 'done' ? '<b class="clock"></b>' : ''}`;
       this.fitLabel();
       this.bump(this.action);
     }
@@ -338,9 +352,31 @@ export class Hud {
     }
   }
 
-  /** The big friendly "back" button of an activity. */
-  showBack(on: boolean) {
+  /** The way out of a task (bottom left, a red cross and a word: docs/INTERACTION.md 0). */
+  showBack(on: boolean, word = 'Stop') {
     this.back.hidden = !on;
+    const s = this.back.querySelector('span')!;
+    if (s.textContent !== word) s.textContent = word;
+  }
+
+  /** One short line in the speech band under the quest strip (never over a button); it goes by itself. */
+  say(text: string, seconds = 1.8) {
+    const el = this.root.querySelector('.say') as HTMLDivElement;
+    el.textContent = text;
+    el.hidden = false;
+    this.sayT = seconds;
+  }
+  private sayT = 0;
+  get sayText() {
+    const el = this.root.querySelector('.say') as HTMLDivElement;
+    return el.hidden ? null : el.textContent;
+  }
+
+  /** "Not now": the action button wobbles (a press on a chore that is done for now). */
+  wobble() {
+    this.action.classList.remove('wobble');
+    void this.action.offsetWidth;
+    this.action.classList.add('wobble');
   }
 
   /** The activity's name at the top while it runs (null hides it). */
@@ -562,6 +598,10 @@ export class Hud {
 
   update(dt: number) {
     this.armT += dt;
+    if (this.sayT > 0) {
+      this.sayT -= dt;
+      if (this.sayT <= 0) (this.root.querySelector('.say') as HTMLDivElement).hidden = true;
+    }
     if (this.coachT > 0) {
       this.coachT -= dt;
       if (this.coachT <= 0 || this.action.hidden) { this.coachT = 0; this.action.classList.remove('coach'); this.hand(null); }

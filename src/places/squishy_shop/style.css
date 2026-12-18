@@ -17,11 +17,9 @@
   box-shadow: 0 6px 0 #d9801a, 0 11px 16px rgba(74, 47, 60, 0.3);
 }
 .pl-squishy_shop-go svg { width: 1.1em; height: 1.1em; }
-.pl-squishy_shop-go.price { background: linear-gradient(#9fe0ff, #52b8e8); box-shadow: 0 6px 0 #2f8fbd, 0 11px 16px rgba(74, 47, 60, 0.3); text-shadow: 0 2px 0 rgba(20, 90, 120, 0.4); }
-.pl-squishy_shop-go.no { filter: grayscale(0.7); opacity: 0.75; }
-.pl-squishy_shop-go.free { animation: pl-squishy_shop-pulse 1.3s ease-in-out infinite; }
-.pl-squishy_shop-go.shake { animation: pl-squishy_shop-shake 0.35s; }
-.pl-squishy_shop-go.busy { opacity: 0; pointer-events: none; }
+#game .pl-squishy_shop-go.no { background: linear-gradient(#e4e7ea, #cfd3d8); color: #3d434a; text-shadow: none; animation: none; }
+#game .pl-squishy_shop-go.shake { animation: pl-squishy_shop-shake 0.35s; }
+#game .pl-squishy_shop-go.busy { opacity: 0; pointer-events: none; }
 @keyframes pl-squishy_shop-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
 @keyframes pl-squishy_shop-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6%); } 75% { transform: translateX(6%); } }
 

@@ -33,6 +33,7 @@ export const UI = {
 export const FACE: Record<Who, string> = {
   mom: '👩', dad: '👨', lilah: '👧', djadju: '👴', babcia: '👵', gumdrop: '🧝', baxter: '🐶', arianna: '😊',
   kayla: '👩‍🦰', harper: '🧒', theo: '🧢', clerk: '🙋', nora: '👩‍🏫', rafa: '🥋', pippa: '🧸', maya: '👧', jo: '👦',
+  gregory: '👦🏼',
 };
 
 /**
@@ -711,6 +712,40 @@ export const TEXT = {
       after: [['nora', 'A gold star for Ari!'], ['arianna', 'I did it!']] as Line[],
     },
   },
+  // ---------------------------------------------------------------- 21 the match against Gregory (src/places/tennis/match.ts)
+  match: {
+    title: 'The Big Match',
+    keepsake: 'A shiny gold trophy',
+    call: 'Go to the tennis club',
+    /** On offer at the club. */
+    help: 'Gregory wants to play!',
+    intro: [['gregory', 'Want to play a REAL match?'], ['gregory', 'I will win!! I am SO fast!'], ['arianna', 'You are on!']] as Line[],
+    play: {
+      strip: 'Win the match!',
+      say: [['theo', 'A match? Okay! First to five.'], ['theo', 'I am the umpire. Be nice!'], ['gregory', 'I am ALWAYS nice! And FAST!']] as Line[],
+      /** A rematch starts with these instead. */
+      again: [['theo', 'Rematch! First to five!'], ['gregory', 'This time I win! Maybe!']] as Line[],
+    },
+    vs: 'VS',
+    you: 'Arianna',
+    him: 'Gregory',
+    /** Her serve, after a few seconds without a swipe. */
+    serve: 'Your serve! Swipe up!',
+    /** Gregory after a point he won (the fist pump). */
+    won: ['YES! Gregory power!', 'Boom! Too fast!', 'Did you see that?!', 'I am a tennis rocket!', 'Whoo-hoo!'],
+    /** Gregory after a point he lost (the big flop), and by what went wrong. */
+    lost: ['I had it! I TOTALLY had it!', 'The sun was in my eyes!', 'Best of nine?', 'My racket has a hole!', 'Nooo! Good one!'],
+    net: ['The net jumped!', 'Silly net!'],
+    out: ['Oops! Too much power!', 'Byeee, ball!'],
+    whiff: ['Where did it go?!', 'Swing and a... whoosh!'],
+    fence: ['Over the fence! Wheee!', 'Oops! Bye bye, ball!'],
+    /** Coach Theo after each point: "2 - 1, Arianna!" (the leader's name), "2 - 2!", then "Match point!". */
+    matchPoint: 'Match point!',
+    /** The end. */
+    win: { big: 'You won!', theo: 'Match to Arianna!', greg: ['You are SO good!', 'My legs are jelly!'] },
+    lose: { big: 'So close!', theo: 'Match to Gregory! Great game!', greg: ['That was SO fun!', 'You almost got me! Rematch?'] },
+    card: { win: 'You won!', lose: 'So close!', rematch: 'Rematch!', done: 'Done' },
+  },
 };
 
 /** Lines a replay starts with instead of the intro (the first time's intro would not make sense twice). */
@@ -735,6 +770,7 @@ export const REPLAY_INTRO: Partial<Record<string, Line[]>> = {
   stripe: [['rafa', 'Ready for another board?'], ['arianna', 'Hi-YA!']],
   bigsquish: [['pippa', 'Oh no! It is stuck AGAIN!'], ['arianna', 'Push time!']],
   showtell: [['nora', 'Show and tell again tomorrow!'], ['arianna', 'Yay! I know what to bring!']],
+  match: [['gregory', 'Rematch! Rematch!'], ['arianna', 'You are on!']],
 };
 
 /**
@@ -798,4 +834,6 @@ export const MSG: Record<string, { msg: string; reply: string; from?: Who; again
   stripe: { msg: 'Ready for a new stripe? Come to the gym!', reply: 'Hi-ya! Coming!' },
   bigsquish: { msg: 'A GIANT squishy is stuck in my door!', reply: 'Squish! Coming!' },
   showtell: { msg: 'Show and Tell is soon! Pick something!', reply: 'I know what!' },
+  // (`again`: the message when it comes back as a replay)
+  match: { msg: 'Want to play a REAL match? I will win!!', reply: 'You are on!', again: { msg: 'Rematch?', reply: 'You are on!' } },
 };

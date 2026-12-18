@@ -267,7 +267,7 @@ async function endCard(g, label, s, { stars, title, tag = '' }) {
   const bad = await checkUi(page, `${label} end`);
   const b = await page.evaluate(() => __dojo.boxes());
   const btn = b.buttons[0];
-  const reach = btn ? await assertReachable(page, [{ ...btn, name: 'Back to town' }], `${label} end`, { button: true, el: '.pl-dojo-end', throws: false }) : { problems: ['no button'] };
+  const reach = btn ? await assertReachable(page, [{ ...btn, name: 'Back to town' }], `${label} end`, { button: true, el: '.pl-dojo-end, .pl-dojo-exit', throws: false }) : { problems: ['no button'] };
   check(`${label} the end card: one big button (64 px+) in the thumb zone, reachable`, b.buttons.length === 1 && btn.h >= 64 && reach.problems.length === 0 && bad.length === 0, [...reach.problems, ...bad].slice(0, 3).join(' | '));
   const text = await page.evaluate(() => document.querySelector('.pl-dojo-card')?.textContent ?? '');
   check(`${label} the card says "${title}" and +${stars} stars`, text.includes(title) && text.includes(`+${stars}`), text);
@@ -277,7 +277,10 @@ async function endCard(g, label, s, { stars, title, tag = '' }) {
   await tick(page, 0.2);
   if (btn) await tapAt(g, btn.x + btn.w / 2, btn.y + btn.h / 2);   // a second tap does nothing
   const left = await page.evaluate(() => window.__placeLeft ?? []);
-  check(`${label} a real tap on "Back to town" leaves once with ${stars} stars and next 'town'`, n0 === 0 && left.length === 1 && left[0].stars === stars && left[0].next === 'town', JSON.stringify(left));
+  // Dec 19 button map: the way out is the ✕ (bottom left), there from the first frame; a place opened on its own
+  // (?place=dojo) opens again after leaving, so the second tap may leave that fresh class (0 stars): only one paid leave
+  const paid = left.filter((l) => l.stars > 0);
+  check(`${label} a real tap on "Back to town" leaves once with ${stars} stars and next 'town'`, n0 === 0 && paid.length === 1 && left[0].stars === stars && left[0].next === 'town', JSON.stringify(left));
 }
 
 // ------------------------------------------------------------------ (a) arriving

@@ -384,7 +384,7 @@ async function fingerRun(page, id, size) {
   const s0 = await st(page);
   const spot = await page.evaluate((id) => { const s = __lt.stations().find((x) => x.id === id); return s.pos; }, id);
   await page.evaluate(([x, z]) => __lt.teleport(x, z), spot);
-  await play(page, 0.3);
+  await play(page, 0.5);
   // the station's own button, tapped for real. There is only ever one button (docs/INTERACTION.md):
   // when Gumdrop hides at the spot (the toy box) her Found comes first; it is tapped for real too, and
   // then the one button must turn into the station's
@@ -1045,7 +1045,7 @@ if (only.includes('n')) {
       for (let n = 0; n < 4 && !(await famBtn(page)); n++) {
         const mm = (await fam(page)).find((x) => x.id === id);
         await page.evaluate(([x, z]) => __lt.teleport(x, z), [mm.x + ax, mm.z + az]);
-        await play(page, 0.3);
+        await play(page, 0.5);
       }
       if (sel && (await famBtn(page))) {
         const real = id === ids[0];
@@ -1245,7 +1245,9 @@ if (only.includes('w')) {
     await play(page, 0.1);
   };
   const find = (v, id, tab) => v.buttons.find((b) => b.id === id && (!tab || b.tab === tab));
-  const reach = async (bs, label) => (await assertReachable(page, bs.map((b) => ({ ...b, name: `${b.tab}/${b.id}` })), label, { button: true, el: '.wr-panel', min: 56, throws: false })).problems;
+  // Dec 19 button map (docs/INTERACTION.md section 0): the swatch rows sit above the slot row (the ✕ and the action
+  // button own the bottom 30 %), so they must be inside the play rect + thumb zone, not only the thumb zone
+  const reach = async (bs, label) => (await assertReachable(page, bs.map((b) => ({ ...b, name: `${b.tab}/${b.id}` })), label, { above: true, el: '.wr-panel', min: 56, throws: false })).problems;
   const calm = () => page.evaluate(() => document.querySelector('.hud').classList.contains('calm'));
   const reload = async () => {
     await page.reload();
@@ -1260,7 +1262,7 @@ if (only.includes('w')) {
     const spot = v.spots.find((s) => s.id === id);
     if (!spot) return [`no ${id} spot`];
     await page.evaluate(([x, z]) => __lt.teleport(x, z), spot.pos);
-    await play(page, 0.4);
+    await play(page, 0.6);
     const s = await st(page);
     const sel = s.action === 'station' ? '.action:not(.station2)' : s.action2 === 'station' ? '.station2' : null;
     if (!sel) return [`at the ${id} spot the buttons are ${s.action} + ${s.action2}, no station button`];
@@ -1314,7 +1316,7 @@ if (only.includes('w')) {
     count += v.buttons.length;
     await pic(page, `w-wardrobe-${tab}`);
   }
-  check('(w) every wardrobe tab and swatch is in the thumb zone, not covered, 56 px or more', opened && !problems.length, problems.slice(0, 4).join(' | ') || `${count} buttons over 3 tabs`);
+  check('(w) every wardrobe tab and swatch is above the slot row, not covered, 56 px or more', opened && !problems.length, problems.slice(0, 4).join(' | ') || `${count} buttons over 3 tabs`);
 
   // ---- a free item goes on (and an outfit), and they stay on after a reload
   problems = [];
