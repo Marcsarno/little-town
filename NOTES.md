@@ -714,11 +714,11 @@ realistic and animated, with different camera angles and the dough going through
 little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says what was built and what differs).
 
 - `4842c71`: the snore quest's step `cook` is now the quest-only station **`pierogi`** (`src/game/quests/pierogi/`),
-  55 steps in seven chapters at the kitchen island, then the stove: potatoes from Babcia's pot, mash, twaróg, salt
+  53 steps in seven chapters at the kitchen island, then the stove: potatoes from Babcia's pot, mash, twaróg, salt
   and pepper (Babcia sneezes, "Na zdrowie!"), stir; flour from the MĄKA sack, a well, crack the egg, Babcia's
   water, fork, knead x5 (Babcia counts Raz..Pięć), rest under the bowl (clock time-lapse); rolling pin; Babcia's
   roller (clamped beside her, Babcia feeds the top, Arianna cranks, a click thinner between three passes, the sheet
-  runs out along the worktop, Babcia lays it on the board); six rounds cut with the glass; three filled, folded and
+  runs out along the worktop, Babcia lays it on the board); four rounds cut with the glass; three filled, folded and
   pinched by her, Babcia's rope edge (falbanka) on one, "Babcia speed!" fills the tray; at the stove: plop, stir,
   they float, scoop into the butter, golden, the plate, sour cream, dill; they turn round with the plate,
   "Smacznego!". Same step id, so saves and the quest's step count are unchanged.
@@ -735,5 +735,8 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
 - Test: `tools/tests/pierogi.mjs` (start, every target on screen, runs to its end, quest moves on, no errors;
   `--shots DIR --every` takes a picture at each step's start and middle). 7/7. `quests.mjs` (a) and (d) now go to
   the island for that step.
-- Next: run the full suites on a clean copy, deploy, diary entry; then a reel review of the fold / pinch close-ups,
-  apron and hand-wash opening, replay from Babcia after the quest, the filling choice (docs/PIEROGI.md phase 2).
+- Fold and pinch close-ups, second pass: the pierogi, rounds and glass are 1.4 times real size (`PG_S`; at real size
+  her cartoon hand hid the round), four rounds instead of six, she folds the near half away from her with her hands
+  at the round's sides, new cameras for the fold (low, in front) and the pinch (front right).
+  `pierogi.mjs --from N --to M` takes pictures of steps N..M only and stops there (about 25 s): use it to try cameras.
+- Next: apron and hand-wash opening, replay from Babcia after the quest, the filling choice (docs/PIEROGI.md phase 2).

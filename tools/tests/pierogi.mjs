@@ -4,6 +4,7 @@
 // step's target is on screen, it runs to its end, the quest moves on to "give", no errors.
 //   npx vite build --outDir <dir> --emptyOutDir && node tools/tests/pierogi.mjs --dist <dir> [--shots <dir>] [--every]
 // --every: a picture at the start and the middle of every step (else every third step and the chapter starts).
+// --from N --to M: pictures only for steps N..M, and the run stops after step M (for a quick look at a few steps).
 import fs from 'node:fs';
 import { launch, serveDist } from '../lib.mjs';
 import { PHONE, layout, toClient } from '../layout.mjs';
@@ -14,6 +15,8 @@ const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const dist = opt('--dist', null);
 const shots = opt('--shots', null);
 const every = args.includes('--every');
+// --from N --to M (a look at a few steps): pictures only for steps N..M, and the run stops after step M
+const from = +opt('--from', 0), to = +opt('--to', 1e9);
 if (shots) fs.mkdirSync(shots, { recursive: true });
 
 const results = [];
@@ -84,7 +87,7 @@ while (a && (a.phase === 'steps' || a.phase === 'react') && guard++ < 600) {
   const i = a.step;
   if (a.phase === 'steps' && i !== last) {
     last = i;
-    await tick(0.7);
+    await tick(i >= from ? 0.7 : 0.1);
     const hint = await page.evaluate(() => __lt.hint());
     const cap = (hint?.caption ?? '').replace(/[^a-z0-9]+/gi, '_').toLowerCase();
     const t = await page.evaluate(() => __lt.stationTarget());
@@ -95,7 +98,8 @@ while (a && (a.phase === 'steps' || a.phase === 'react') && guard++ < 600) {
       const inside = cx >= pr.x && cx <= pr.x + pr.w && cy >= pr.y && cy <= pr.y + pr.h;
       if (!inside) off.push(`${i} ${hint?.caption}`);
     }
-    if (every || i % 3 === 0) await shot(`s${String(i).padStart(2, '0')}-${cap}`);
+    const pics = i >= from && i <= to;
+    if (pics && (every || i % 3 === 0)) await shot(`s${String(i).padStart(2, '0')}-${cap}`);
     if (t && t.kind === 'tap' && box) {
       const c = toClient(lay, box.x + box.w / 2, box.y + box.h / 2);
       await page.mouse.click(c.x, c.y);
@@ -104,13 +108,15 @@ while (a && (a.phase === 'steps' || a.phase === 'react') && guard++ < 600) {
       if (a2?.step === i && a2.phase === 'steps') await page.evaluate(() => __lt.stationStep());
     } else await page.evaluate(() => __lt.stationStep());
     await tick(0.45);
-    if (every) await shot(`s${String(i).padStart(2, '0')}-mid`);
+    if (pics && every) await shot(`s${String(i).padStart(2, '0')}-mid`);
+    if (i >= to) break;
     if (i === steps - 1) { await tick(2.4); await shot('finale'); }
   }
   await tick(0.3);
   a = (await st()).stations.active;
 }
 check('every step\'s target is on screen', !off.length, off.slice(0, 6).join(' | '));
+if (to < 1e9) { await browser.close(); srv.close?.(); process.exit(off.length ? 1 : 0); }
 for (let t = 0; t < 12 && (await st()).stations.active; t += 0.5) {
   const b = (await st()).stations.active;
   if (b?.phase === 'free') { await shot('done'); await page.evaluate(() => __lt.press('back')); }

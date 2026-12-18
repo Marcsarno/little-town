@@ -49,10 +49,20 @@ const rollerFrame = (r: { top: number }) => [V(5.86, r.top, -0.75), V(6.06, r.to
 const STOVE = { pot: V(6.86, 0.79, -5.505), pan: V(6.54, 0.79, -5.505), ari: V(6.34, 0, -5.0), bab: { x: 7.14, z: -5.0, yaw: Math.PI + 0.45 }, tray: V(7.36, 0.86, -5.45), plate: V(6.1, 0.86, -5.45) };
 /** The stove from behind the two of them, high: the pot and the pan between their heads. */
 const stoveFrame = (more: (THREE.Object3D | THREE.Vector3)[] = []) => [V(6.0, 0.86, -5.5), V(7.0, 0.86, -5.75), V(STOVE.ari.x, 1.42, STOVE.ari.z), V(STOVE.bab.x, 1.6, STOVE.bab.z), ...more];
-const PG_R = 0.0375;
+/**
+ * The pierogi are 1.4 times real size (the rounds 10.5 cm across, the glass too): her hands are a cartoon's, and at
+ * real size a hand hid the whole round in the close-ups. The models and the dough parts are made at real size.
+ */
+const PG_S = 1.4;
+const PG_R = 0.0375 * PG_S;
 /** The rounds on the sheet: how many, where along it (m from its start), and across. */
-const ROUNDS = 6;
-const roundU = (i: number) => 0.05 + i * 0.08;
+const ROUNDS = 4;
+const roundU = (i: number) => 0.065 + i * 0.123;
+/**
+ * Where her hands take a round's near half to fold it: at its two sides, just outside the round (a cartoon hand is
+ * as big as the round, and on it, it hid the fold), a little toward her.
+ */
+const EDGE_X = PG_R + 0.022, EDGE_Z = PG_R * 0.55;
 /** Where the flat sheet starts on the board (its far end is 0.5 m on, by the bowl). */
 const SHEET_X0 = BOARD.x - 0.245;
 
@@ -94,6 +104,7 @@ function pg(r: Run, name: string): THREE.Object3D {
     o = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06).translate(0, 0.03, 0), new THREE.MeshStandardMaterial({ color: 0xdddddd }));
   }
   o.name = name;
+  if (name.startsWith('pg_pierogi')) o.scale.setScalar(PG_S);
   o.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
   return o;
 }
@@ -164,7 +175,8 @@ export function pierogiStation(h: PierogiHooks): Activity {
       add('pg_pepper', SHELF.pepper);
       add('pg_egg', SHELF.egg.clone().setY(TOP + 0.0285)).rotation.z = Math.PI / 2;
       add('pg_glass', SHELF.glass).rotation.x = Math.PI;   // stands upright on the island (the model is rim-down for cutting)
-      r.o.pg_glass.position.y = T + 0.092;
+      r.o.pg_glass.scale.setScalar(PG_S);
+      r.o.pg_glass.position.y = T + 0.092 * PG_S;
       add('pg_rolling_pin', SHELF.pin.clone().setY(TOP + 0.027));
       add('pg_pot', SHELF.pot, 0, false);
       add('pg_tray', SHELF.tray, 0.2);
@@ -536,7 +548,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
           await c.tween(0.3, (k) => { glass.rotation.z = -1.6 * (1 - k); });
           ungrip(r, 'glass', r.bab, 'R');
           if (r.bab) r.bab.leanTo = 0;
-          glass.position.copy(SHELF.glass).setY(r.top + 0.092);
+          glass.position.copy(SHELF.glass).setY(r.top + 0.092 * PG_S);
         },
       },
       {
@@ -894,14 +906,16 @@ export function pierogiStation(h: PierogiHooks): Activity {
             ungrip(r, 'glass', r.ari, 'R');
             r.ari.leanTo = 0;
             glass.rotation.set(Math.PI, 0, 0);
-            glass.position.copy(SHELF.glass).setY(r.top + 0.092);
+            glass.position.copy(SHELF.glass).setY(r.top + 0.092 * PG_S);
             // Babcia lifts the rounds out: holes in the sheet, the rounds in a row nearer her
             sayB('Now lift them out.', 1.8);
             for (let j = 0; j < ROUNDS; j++) {
               sheet.cut(roundU(j), 0, PG_R);
               const f = new FoldRound();
               f.group.position.copy(spot(j));
-              f.group.rotation.y = Math.PI;   // its far half (local +z) away from her
+              f.group.scale.setScalar(PG_S);
+              // unturned: its folding half (local +z) is the half nearest her, so she folds it away from her onto the
+              // filling, her hands never cross the round, and the pinched edge ends on the far side, toward the camera
               c.scene.add(f.group);
               r.folds.push(f);
               audio.pop(1.2 + j * 0.05, 0.12);
@@ -930,15 +944,15 @@ export function pierogiStation(h: PierogiHooks): Activity {
     const spoon = r.o.pg_spoon;
     const steps: Step[] = [];
     const bowlTop = () => worldPos(r.o.pg_bowl).add(V(0, 0.09, 0));
-    /** Arianna does the three rounds nearest her (the right end). */
-    const mine = [5, 4, 3];
+    /** Arianna does the three rounds at the right end, nearest her; Babcia shows hers on the first. */
+    const mine = [3, 2, 1];
     for (let n = 0; n < mine.length; n++) {
       const fi = () => r.folds[mine[n]];
       steps.push({
         gesture: { kind: 'tap' }, target: r.o.pg_bowl, caption: 'Spoon the filling!', icon: '🥄',
         begin() {
           // the bowl and this round
-          c.reframe({ side: 172, pitch: 50, fov: 42, frame: [r.o.pg_bowl, ...r.folds.slice(2).map((f) => f.group), V(5.62, r.top + 0.2, -0.78)] });
+          c.reframe({ side: 172, pitch: 50, fov: 42, frame: [r.o.pg_bowl, ...r.folds.slice(1).map((f) => f.group), V(5.62, r.top + 0.2, -0.78)] });
         },
         async react() {
           const f = fi();
@@ -966,10 +980,11 @@ export function pierogiStation(h: PierogiHooks): Activity {
         begin() {
           const f = fi();
           const p = worldPos(f.group);
-          // close on the round: the fold and the pinches are small
-          c.reframe({ side: 178, pitch: 58, fov: 40, frame: [p.clone().add(V(-0.15, 0, -0.1)), p.clone().add(V(0.15, 0, 0.1)), p.clone().add(V(0, 0.12, 0))] });
-          r.ari.hand('L', p.clone().add(V(-0.025, 0.01, -PG_R)), { flat: 0.5 });
-          r.ari.hand('R', p.clone().add(V(0.025, 0.01, -PG_R)), { flat: 0.5 });
+          // close on the round from in front: she is behind it, her face above it, her hands on her side of it
+          c.reframe({ side: 180, pitch: 34, fov: 26, frame: [p.clone().add(V(-0.1, 0, -0.06)), p.clone().add(V(0.1, 0, 0.06)), p.clone().add(V(0, 0.06, 0))] });
+          // her fingertips take the near edge at its two sides
+          r.ari.hand('L', p.clone().add(V(-EDGE_X, 0.01, EDGE_Z)), { flat: 0.5 });
+          r.ari.hand('R', p.clone().add(V(EDGE_X, 0.01, EDGE_Z)), { flat: 0.5 });
           r.ari.leanTo = 0.2;
           r.ari.look = p;
         },
@@ -979,10 +994,10 @@ export function pierogiStation(h: PierogiHooks): Activity {
           await c.tween(0.5, (k) => {
             f.set(k);
             const a = Math.PI * k;
-            // the far edge goes up and over toward her: the fingertips follow it
-            const tip = V(0, 0.01 + Math.sin(a) * PG_R, -Math.cos(a) * PG_R);
-            r.ari.hand('L', p.clone().add(V(-0.025, 0, 0)).add(tip));
-            r.ari.hand('R', p.clone().add(V(0.025, 0, 0)).add(tip));
+            // the near edge goes up and over, away from her: the fingertips follow it
+            const tip = V(0, 0.01 + Math.sin(a) * EDGE_Z, Math.cos(a) * EDGE_Z);
+            r.ari.hand('L', p.clone().add(V(-EDGE_X, 0, 0)).add(tip));
+            r.ari.hand('R', p.clone().add(V(EDGE_X, 0, 0)).add(tip));
           });
           audio.pop(0.9, 0.15);
         },
@@ -994,17 +1009,22 @@ export function pierogiStation(h: PierogiHooks): Activity {
           const f = fi();
           const pn = new Pinches();
           pn.group.position.copy(f.group.position);
-          pn.group.rotation.y = Math.PI;
+          pn.group.scale.setScalar(PG_S);
           c.scene.add(pn.group);
           r.done.push(pn.group);
           r.pinches[n] = pn;
           r.ari.free('L');
+          // a little round from her right, low: the edge and its pinches face the camera
+          const p = worldPos(f.group);
+          c.reframe({ side: 140, pitch: 36, fov: 26, frame: [p.clone().add(V(-0.09, 0, -0.06)), p.clone().add(V(0.09, 0, 0.06)), p.clone().add(V(0, 0.04, 0))] });
         },
         progress(k) {
           const pn = r.pinches[n], f = fi();
           const shown = pn.set(k);
-          const at = f.group.localToWorld(pn.at(Math.max(0, shown - 1)));
-          r.ari.hand('R', at.add(V(0, 0.01, 0)), { flat: 0 });
+          // the hand sits just outside the edge, the fingertips on it: the pierogi stays in sight
+          const loc = pn.at(Math.max(0, shown - 1));
+          loc.add(loc.clone().setY(0).normalize().multiplyScalar(0.022));
+          r.ari.hand('R', f.group.localToWorld(loc).add(V(0, 0.01, 0)), { flat: 0 });
           if (shown > (pn.group.userData.last ?? 0)) { pn.group.userData.last = shown; audio.pop(1.6 + shown * 0.03, 0.08); }
         },
         async react() {
@@ -1014,7 +1034,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
           // the folded round becomes a real pierogi
           const real = pg(r, 'pg_pierogi');
           real.position.copy(f.group.position);
-          real.rotation.y = Math.PI;   // the round edge toward her
+          // (unturned: the round, pinched edge away from her, like the folds)
           c.scene.add(real);
           r.done.push(real);
           f.group.visible = false;
@@ -1043,8 +1063,8 @@ export function pierogiStation(h: PierogiHooks): Activity {
               r.bab.look = p;
               await c.tween(1.6, (k) => {
                 const a = Math.PI * k;
-                r.bab!.hand('R', p.clone().add(V(Math.cos(Math.PI - a) * PG_R, 0.012, Math.sin(a) * PG_R * 0.95)), { flat: 0 });
-                r.bab!.hand('L', p.clone().add(V(-0.03, 0.01, 0.01)), { flat: 0.5 });
+                r.bab!.hand('R', p.clone().add(V(Math.cos(Math.PI - a) * PG_R, 0.012, -Math.sin(a) * PG_R * 0.95)), { flat: 0 });
+                r.bab!.hand('L', p.clone().add(V(-0.03, 0.01, -0.01)), { flat: 0.5 });
               });
               r.bab.free('R');
               r.bab.free('L');
@@ -1052,7 +1072,6 @@ export function pierogiStation(h: PierogiHooks): Activity {
             }
             const real = pg(r, 'pg_pierogi_frill');
             real.position.copy(f.group.position);
-            real.rotation.y = Math.PI;
             c.scene.add(real);
             r.done.push(real);
             f.group.visible = false;
@@ -1075,7 +1094,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
         for (const f of r.folds) if (f.group.visible) { f.group.visible = false; }
         const all = r.done.filter((o) => o.name === 'pg_pierogi' || o.name === 'pg_pierogi_frill');
         const spots: THREE.Vector3[] = [];
-        for (let j = 0; j < 12; j++) spots.push(worldPos(tray).add(V(-0.15 + (j % 4) * 0.1, 0.012, -0.09 + Math.floor(j / 4) * 0.09)));
+        for (let j = 0; j < 12; j++) spots.push(worldPos(tray).add(V(-0.125 + (j % 3) * 0.125, 0.012, -0.0975 + Math.floor(j / 3) * 0.065)));
         for (let j = 0; j < 12; j++) {
           let o = all[j];
           if (!o) {
@@ -1085,7 +1104,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
             r.done.push(o);
           }
           const from = o.position.clone();
-          o.rotation.y = 0.2;
+          o.rotation.y = 0;
           void c.tween(0.3, (k) => o.position.copy(arcPoint(from, spots[j], 0.12, k)));
           audio.pop(1 + j * 0.04, 0.1);
           if (r.bab) r.bab.hand(j % 2 ? 'R' : 'L', from.clone().add(V(0, 0.02, 0)));
@@ -1216,7 +1235,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
           const sp = r.o.pg_slotted;
           const from = o.position.clone();
           await c.tween(0.25, (k) => setWorldPos(sp, from.clone().add(V(0, 0.03 - 0.03 * k, 0))));
-          const to = worldPos(pan!).add(V(-0.05 + (i % 2) * 0.1, 0.03, -0.04 + Math.floor(i / 2) * 0.08));
+          const to = worldPos(pan!).add(V(-0.055 + (i % 2) * 0.11, 0.03, -0.045 + Math.floor(i / 2) * 0.09));
           await c.tween(0.45, (k) => { const p = arcPoint(from, to, 0.12, k); o.position.copy(p); setWorldPos(sp, p.clone().add(V(0, -0.01, 0))); });
           audio.sizzle(0.5);
           if (i === 3) {

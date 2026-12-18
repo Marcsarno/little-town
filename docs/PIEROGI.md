@@ -11,7 +11,7 @@ This plan replaces that step with a session of its own at the kitchen's baking i
 ## 0. What was built (Dec 20, 2026, `4842c71`)
 
 The session is the quest-only station `pierogi` (`src/game/quests/pierogi/station.ts`), the snore quest's `cook`
-step. Seven chapters, 55 steps, each chapter with its own camera (`ctx.reframe`). Differences from the plan below,
+step. Seven chapters, 53 steps, each chapter with its own camera (`ctx.reframe`). Differences from the plan below,
 kept simple for this first version:
 
 - No apron or hand wash at the start; it opens with Babcia's line at the island ("Pierogi from scratch, like my
@@ -21,8 +21,11 @@ kept simple for this first version:
 - The roller sits on the island at Arianna's right with its mouth away from her (no clamp on an edge: Babcia presses
   it down). Babcia feeds the top, Arianna cranks (rub) with a click thinner (tap) between three passes; the sheet runs
   out along the worktop and Babcia lays it on the board.
-- Six rounds with the glass (tap each: press, twist, lift; then the holes and the rounds). She fills, folds and pinches
-  three; Babcia shows the rope edge on one; "Babcia speed!" makes twelve on the tray.
+- Four rounds with the glass (tap each: press, twist, lift; then the holes and the rounds). She fills, folds and
+  pinches three; Babcia shows the rope edge on one; "Babcia speed!" makes twelve on the tray.
+- The pierogi, the rounds and the glass are 1.4 times real size (rounds 10.5 cm): a cartoon hand is as big as a real
+  round and hid it in every close-up. She folds the half nearest her away from her (her hands at the round's sides),
+  so the pinched edge faces the camera; the fold is filmed low from in front, the pinch from her front right.
 - At the stove the camera is behind the two of them (the stove is on the north wall); Babcia plops, stirs, scoops.
   The plate is on the counter at Arianna's side. Finale: they turn round to the camera with the plate, "Smacznego!".
 - The ✕ leaves as in every station (no chapter save yet). No replay offer yet, no filling choice (phase 2).

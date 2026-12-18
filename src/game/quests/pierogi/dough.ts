@@ -320,9 +320,9 @@ export class Sheet {
 
 // ------------------------------------------------------------------ a round folding over its filling
 /**
- * One round of dough (r 0.0375) with a spoon of filling: `fold` 0..1 lifts the far half over onto the near half
- * (the fold line runs across, along local x), the edges meet. The origin is the round's middle on the board; its
- * local +z is the far half (away from her).
+ * One round of dough (r 0.0375) with a spoon of filling: `fold` 0..1 lifts the local +z half over onto the local -z
+ * half, where the filling sits (the fold line runs across, along local x), the edges meet. The origin is the round's
+ * middle on the board. The station leaves it unturned, so the +z half is the one nearest her and folds away from her.
  */
 export class FoldRound {
   readonly group = new THREE.Group();
@@ -377,7 +377,7 @@ export class Pinches {
       const a = Math.PI * (i + 0.5) / n;
       const b = new THREE.Mesh(g, m);
       b.scale.set(0.0048, 0.0022, 0.0028);
-      // the round edge toward her: local -z (the far half folded onto the near half)
+      // the round edge: local -z (the +z half folded onto the -z half)
       b.position.set(Math.cos(a) * R * 1.01, 0.0045, -Math.sin(a) * R * 0.97);
       b.rotation.y = a - Math.PI / 2;
       b.visible = false;
