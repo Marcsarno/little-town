@@ -7,8 +7,8 @@ vertical field of view in a 390 x 844 frame the case is 88% of the frame's width
 frame's. Inside it one moving node, `fp_hold`, carries everything:
   ipad          the same case as ipad.glb (build_ipad.make_ipad), upright, the screen square to the camera
   ipad_screen   the glass alone: material `ipad_screen`, UV 0..1, the top of the picture at the top
-  hand_L hand_R her mitten hands on the two lower corners (the palm on the side edge, the thumb over the front
-                bezel) and her bare forearms going off through the bottom corners of the frame
+  hand_L hand_R her hands on the two sides, a third of the way up (the thumb lying on the front bezel, the fingers
+                behind the case) and her slim bare forearms going off through the bottom corners of the frame
 Clips (on `fp_hold`, 30 a second): `raise` 0.5 s (up from under the frame, a little too far, settles), `hold` 4 s
 loop (a millimetre of sway), `lower` 0.4 s (down and out). `raise` ends and `lower` starts in the first pose of
 `hold`, which is the rest pose the json's screen corners are given for."""
@@ -33,19 +33,32 @@ SKIN = "#FFC98B"                               # Arianna's (blender/people/cast:
 FPS = 30
 
 
+NAIL = "#FFE6CC"
+THUMB_Z = -0.052                               # a third of the way up the case's side
+THUMB_UP = 28.0                                # the thumb points inward and this much up
+
+
 def hand(sign):
-    """One mitten hand and forearm in the iPad's own frame (Blender: x right, z up, the camera at -y)."""
+    """One hand and forearm in the iPad's own frame (Blender: x right, z up, the camera at -y). From the front: the
+    thumb lying on the bezel (its tip stops at the glass), the ball of the thumb coming round the side edge, a strip
+    of the hand beside the case, a slim bare forearm down to the frame's bottom corner. The fingers are behind."""
     s = sign
     pcs = []
     ry = lambda d: Matrix.Rotation(math.radians(d), 3, "Y")
-    # the mitten: beside and behind the lower corner, the palm on the side edge
-    pcs.append(mk.ball(1.0, "mitten", SKIN, at=(s * 0.1235, 0.020, -0.093), scale=(0.035, 0.047, 0.060), u=20, v=14, rot=ry(-14 * s)))
-    # the heel of the hand coming round the edge to the front, and the thumb lying on the bezel
-    pcs.append(mk.ball(1.0, "heel", SKIN, at=(s * 0.1090, -0.008, -0.108), scale=(0.024, 0.020, 0.030), u=16, v=10, rot=ry(20 * s)))
-    pcs.append(mk.ball(1.0, "thumb", SKIN, at=(s * 0.0955, -0.0180, -0.080), scale=(0.0125, 0.0120, 0.031), u=16, v=10, rot=ry(20 * s)))
-    # the wrist and the bare forearm, down and out toward her elbow (past the camera's lower corner)
-    pcs.append(mk.tube([(s * 0.126, 0.012, -0.128), (s * 0.136, -0.030, -0.180), (s * 0.160, -0.140, -0.255), (s * 0.200, -0.300, -0.330)],
-                       [0.030, 0.031, 0.034, 0.037], "forearm", SKIN, segs=16))
+    a = math.radians(THUMB_UP)
+    inward = Vector((-s * math.cos(a), 0.0, math.sin(a)))
+    # the thumb on the front bezel, with its nail
+    tc = Vector((s * 0.0962, -0.0166, THUMB_Z))
+    pcs.append(mk.ball(1.0, "thumb", SKIN, at=tc, scale=(0.0200, 0.0078, 0.0090), u=20, v=12, rot=ry(THUMB_UP * s)))
+    pcs.append(mk.ball(1.0, "nail", NAIL, at=tc + inward * 0.0118 + Vector((0, -0.0066, 0)), scale=(0.0064, 0.0018, 0.0058), u=12, v=8,
+                       rot=ry(THUMB_UP * s)))
+    # the ball of the thumb round the side edge, the hand beside and behind the case, the fingers on the back
+    pcs.append(mk.ball(1.0, "thenar", SKIN, at=(s * 0.1085, -0.0075, THUMB_Z - 0.019), scale=(0.0135, 0.0125, 0.0230), u=16, v=10, rot=ry(14 * s)))
+    pcs.append(mk.ball(1.0, "palm", SKIN, at=(s * 0.1090, 0.0080, THUMB_Z - 0.026), scale=(0.0165, 0.0260, 0.0370), u=18, v=12, rot=ry(6 * s)))
+    pcs.append(mk.ball(1.0, "fingers", SKIN, at=(s * 0.0780, 0.0215, THUMB_Z - 0.006), scale=(0.0360, 0.0115, 0.0330), u=16, v=10))
+    # the wrist and the bare forearm, down to the camera's lower corner (toward her elbow)
+    pcs.append(mk.tube([(s * 0.1085, 0.0050, THUMB_Z - 0.050), (s * 0.1045, -0.0200, THUMB_Z - 0.096), (s * 0.0985, -0.0900, THUMB_Z - 0.162),
+                        (s * 0.1050, -0.2200, THUMB_Z - 0.250)], [0.0205, 0.0200, 0.0215, 0.0245], "forearm", SKIN, segs=16))
     ob = mk.join(pcs, "hand_R" if s > 0 else "hand_L")
     for p in ob.data.polygons:
         p.use_smooth = True

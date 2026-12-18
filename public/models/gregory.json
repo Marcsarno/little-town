@@ -8,12 +8,12 @@
   "walk": {
    "loop": true,
    "length": 0.7333,
-   "speed": 0.885
+   "speed": 0.886
   },
   "run": {
    "loop": true,
    "length": 0.4667,
-   "speed": 2.19
+   "speed": 2.191
   },
   "cheer": {
    "loop": false,
@@ -51,5 +51,5 @@
   "socket_hand_R",
   "socket_head"
  ],
- "seat_height": 0.223
+ "seat_height": 0.224
 }

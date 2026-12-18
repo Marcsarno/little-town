@@ -111,6 +111,25 @@ def swing2(keys, t, sides="R", loop=False, T=None):
 
 # ================================================================== Gregory
 
+def _pin_toes(g, p, fade=False):
+    """The solver lifts the ankle as a foot rolls up on its toes but leaves it over the same spot, so the toe tip slid
+    back (2 to 5 cm in a bounce). Here the ankle also goes forward round the toe tip: the tip stays where it stood,
+    on the floor and through take-off and landing. fade: let go of it once the foot is well off the floor (a high
+    jump with the toes pointed: the leg could not reach that far forward and the knee flicked)."""
+    ankle = g.J["foot.R"].z
+    for s in "RL":
+        fr = p["fr" + s]
+        if fr[1] <= 0:
+            continue
+        a, turn = math.radians(fr[1]), math.radians(fr[0])
+        d = (g.toe * (1 - math.cos(a)) + ankle * math.sin(a)) / g.L
+        r, f, u = p["ft" + s]
+        if fade:
+            d *= 1.0 - _ss(0.04, 0.16, p.get("root", (0, 0, 0))[2] + u)
+        p["ft" + s] = (r + d * math.sin(turn), f + d * math.cos(turn), u)
+    return p
+
+
 def _bouncy(g):
     """His standing base: knees soft, elbows bent, forearms forward (the racket points forward and up)."""
     p = stand(g, 0.135)
@@ -136,7 +155,7 @@ def hyper_idle(g, t):
                       armR=(22 + 5 * sd, 4, 18, 96 - 8 * sd), armL=(22 - 5 * sd, 4, 16, 98 + 8 * sd),
                       handR=(10 + 12 * sd, 0), handL=(10, 0))
         # pushing off: up on the toes, the toe tips still on the floor
-        push = over(base, drop=0.04, hip=(0.035 * sd, 0.0, 0), hips=(0, 4, 1.5 * sd), spine=(0, 2, -1 * sd), head=(2 * sd, -5, 0),
+        push = over(base, drop=0.04, hip=(0.035 * sd, 0.03, 0), hips=(0, 4, 1.5 * sd), spine=(0, 2, -1 * sd), head=(2 * sd, -5, 0),
                     armR=(26, 14, 24, 70), armL=(26, 14, 22, 74), handR=(0, 0), handL=(4, 0))
         tiptoe(g, push, 16, 0.135)
         h = 0.17 if big else 0.075
@@ -153,7 +172,7 @@ def hyper_idle(g, t):
         tiptoe(g, touch, 12, 0.135)
         keys += [(t0, crouch), (t0 + 0.12, push), (t0 + (0.27 if big else 0.25), air), (t0 + 0.41, touch)]
     keys.append((T, keys[0][1]))
-    return with_blink(curve(keys, t, loop=True, T=T), t, (0.55, 1.7))
+    return with_blink(_pin_toes(g, curve(keys, t, loop=True, T=T)), t, (0.55, 1.7))
 
 
 def fist_pump(g, t):
@@ -165,7 +184,7 @@ def fist_pump(g, t):
     a = hang(g)
     crouch = over(st, drop=0.25, hip=(0, -0.04, 0), hips=(0, 20, 0), spine=(0, 10, 0), chest=(0, 4, 0), head=(0, -14, 0),
                   armR=(30, -34, 26, 20), armL=(30, -34, 26, 20), handR=(0, 0), handL=(0, 0))
-    push = over(st, drop=0.0, hips=(0, 4, 0), spine=(0, -2, 0), chest=(0, -4, 0), head=(0, -12, 0),
+    push = over(st, drop=0.0, hip=(0, 0.05, 0), hips=(0, 4, 0), spine=(0, -2, 0), chest=(0, -4, 0), head=(0, -12, 0),
                 armR=(70, 40, 118, 50), armL=(70, 40, 118, 50), handR=(10, 0), handL=(10, 0))
     tiptoe(g, push, 30, 0.135)
     air = over(st, root=(0, 0, 0.44), drop=-0.02, hips=(0, -2, 0), spine=(0, -8, 0), chest=(0, -8, 0), head=(0, -16, 0),
@@ -176,13 +195,14 @@ def fist_pump(g, t):
                armR=(150, 6, 166, 2), armL=(150, 6, 166, 2))
     fall = over(air, root=(0, 0, 0.30), armR=(110, 24, 150, 20), armL=(110, 24, 150, 20), head=(0, -8, 0))
     # the second pump: elbows yanked down and in front, fists up by the shoulders, knees deep
-    yes = over(st, drop=0.26, hip=(0, -0.03, 0), hips=(0, 16, 0), spine=(0, 8, 0), chest=(0, 2, 0), head=(0, -16, 0),
+    # (not so deep, the hips back over the heels: a shin tipped far over a flat shoe folded the ankle to 50 degrees)
+    yes = over(st, drop=0.20, hip=(0, -0.06, 0), hips=(0, 19, 0), spine=(0, 8, 0), chest=(0, 2, 0), head=(0, -16, 0),
                armR=(42, 26, 152, 30), armL=(42, 26, 152, 30), handR=(24, 0), handL=(24, 0), blink=1.0)
     up = over(st, drop=0.06, hips=(0, 4, 0), spine=(0, 0, 0), head=(0, -8, 0), armR=(40, 22, 128, 38), armL=(40, 22, 128, 38),
               handR=(12, 0), handL=(12, 0))
     down = over(st, drop=0.03, armR=(a[0] + 8, 12, a[2] + 6, 44), armL=(a[0] + 8, 12, a[2] + 6, 44))
     keys = [(0.0, st), (0.24, crouch), (0.37, push), (0.47, air), (0.56, top), (0.65, fall), (0.76, yes), (0.92, up), (1.08, down), (1.2, st)]
-    return curve(keys, t)
+    return _pin_toes(g, curve(keys, t), fade=True)
 
 
 FLOP_AT = -0.33          # where his hips come down: this far behind where he stood (metres, Arianna)
@@ -289,7 +309,13 @@ def zoomies(g, t):
         keys += [(t0 + hopT * k + 0.14, air), (t0 + hopT * (k + 1), down)]
     end = over(st, root_rot=(360, 0, 0))
     keys.append((ZOOM_T, end))
-    p = curve(keys, t)
+    p = _pin_toes(g, curve(keys, t))
+    # he turns in the air only: a quarter turn in the middle of each hop, none while his toes are down
+    yaw = 0.0
+    for k in range(4):
+        ta = t0 + hopT * k + 0.14
+        yaw += 90.0 * _ss(ta - 0.080, ta + 0.080, t)
+    p["root_rot"] = (yaw,) + tuple(p["root_rot"][1:])
     # the racket carries on along his arm like a wing tip while the arms are out (hanging from his hand
     # it swung through his legs), its face level
     w = _ss(0.08, 0.30, t) * (1.0 - _ss(1.12, 1.32, t))
@@ -383,15 +409,16 @@ def _hand_set(g, p, s, wrist, fingers, palm, el=None):
     return p
 
 
-def _ipad_hands(g, p, R, c, sides="RL", el=None):
-    """Both hands on the iPad whose frame is (R, c): wrist places, elbow poles and the hands' turn."""
+def _ipad_hands(g, p, R, c, sides="RL", el=None, pinch=0.0):
+    """Both hands on the iPad whose frame is (R, c): wrist places, elbow poles and the hands' turn. pinch: the left
+    hand this much (m) further in than its edge."""
     for s in sides:
         sign = 1.0 if s == "R" else -1.0
         u, n, th = _hand_axes(g, s)
         H = R @ _grip(sign)
         q = Matrix((H.col[1], H.col[2], H.col[0])).transposed() @ Matrix((u, n, th)).transposed().inverted()
         p["aim" + s], p["face" + s] = _fl(q @ S.AXIS), _fl(q @ S.FACE)
-        mid = c + R @ Vector((sign * IPAD_HAND[0], IPAD_HAND[1], IPAD_HAND[2]))
+        mid = c + R @ Vector((sign * (IPAD_HAND[0] - (pinch if s == "L" else 0.0)), IPAD_HAND[1], IPAD_HAND[2]))
         p["w%sw" % s] = _fl(mid - H.col[1] * SOCKET)
         p["el" + s] = el or IPAD_ELBOW
     return p
@@ -421,16 +448,20 @@ def _ipad_body(g, t):
     return p, br, sw, up
 
 
-def ipad_hold(g, t):
+def ipad_hold(g, t, pinch=0.0):
     """Holding the iPad in both hands at chest height (3 s loop), tipped back toward her face; a small
     breathing sway and a glance up now and then."""
     p, br, sw, up = _ipad_body(g, t)
     R, c = _ipad_frame(g, p, c=(IPAD_C[0] + 0.003 * sw, IPAD_C[1] + 0.002 * br, IPAD_C[2] + 0.003 * br), tilt=IPAD_TILT + 1.5 * br, roll=1.2 * sw)
-    _ipad_hands(g, p, R, c)
+    _ipad_hands(g, p, R, c, pinch=pinch)
     return with_blink(p, t, (0.7, 1.72, 2.6))
 
 
 IPAD_SHOW = 0.22
+# As `ipad_out` ends the game's arm guard still carries a push from the way in (most on a gi: its jacket is in the way of
+# both forearms), which leaves the hands a little further apart than in `ipad_hold`: 1.9 cm on arianna_gi. The clip's
+# last two keys take the left hand this much further in, so it ends on its edge on both bodies.
+IPAD_PINCH = 0.008
 
 
 def _ipad_out_keys(g):
@@ -459,11 +490,11 @@ def _ipad_out_keys(g):
     meet = over(st, drop=0.035, spine=(0, 3, 0), chest=(0, 4, 0), neck=(0, 7, 0), head=(0, 13, 0))
     R, c = _ipad_frame(g, meet, c=(0.018, 0.227, 0.054), tilt=IPAD_TILT - 6.0, roll=12.0)
     _ipad_hands(g, meet, R, c)
-    hold = ipad_hold(g, 0.0)
+    hold = ipad_hold(g, 0.0, pinch=IPAD_PINCH)
     hold.setdefault("root", (0, 0, 0))
     over_ = dict(hold)
     R, c = _ipad_frame(g, over_, c=(IPAD_C[0], IPAD_C[1], IPAD_C[2] + 0.012), tilt=IPAD_TILT + 4.0, roll=-3.0)
-    _ipad_hands(g, over_, R, c)
+    _ipad_hands(g, over_, R, c, pinch=IPAD_PINCH)
     for p in (st, back, side, front, meet, hold, over_):
         for k, v in st.items():
             p.setdefault(k, v)

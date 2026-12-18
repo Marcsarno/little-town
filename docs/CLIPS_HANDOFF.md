@@ -400,7 +400,7 @@ For the game builders (docs/IPAD_AND_MATCH.md). The pack has 92 clips (was 83; 1
 Nothing in `src/` was touched. Sources: `blender/people/cast/gregory.py`,
 `blender/people/anim/match_moves.py`, `blender/props/match/`.
 
-### 8.1 Gregory (`gregory.glb`, 2,141,040 bytes, 40,793 triangles, 1.10 m)
+### 8.1 Gregory (`gregory.glb`, 2,207,700 bytes, 42,742 triangles, 1.10 m)
 
 - Own clips like every cast child (`idle`, `walk` 0.885 m/s, `run` 2.19 m/s in a 0.467 s cycle with
   a big bounce and pumping arms: `RUN_MANNER` in `blender/people/lib/clips.py`, his only).
@@ -438,9 +438,10 @@ front of her, his 0.646 m up and 0.262 m in front of him.
 - In `ipad_hold` the iPad stands 0.24 m in front of her chest, tipped back 25 degrees, top edge
   just under her chin; she looks down at it and glances up once per loop.
 
-### 8.4 First-person hands (`ipad_fp.glb`, 116,168 bytes)
+### 8.4 First-person hands (`ipad_fp.glb`, 139,844 bytes)
 
-Root `ipad_fp` is the camera (put it on the camera, which looks down its -Z); child `fp_hold`
+Each hand shows a thumb with its nail lying on the front bezel a third of the way up (pointing in and 28 degrees
+up, the tip stops at the glass), the fingers are behind the case, the forearms are slim. Root `ipad_fp` is the camera (put it on the camera, which looks down its -Z); child `fp_hold`
 carries `ipad`, `ipad_screen`, `hand_L`, `hand_R`. Built for 50 degrees vertical in 390 x 844: the
 case is 88% of the frame width, 3 cm below the middle, 0.527 m away. Clips `raise` (0.5 s, comes up
 from below, overshoots, settles), `hold` (4.0 s loop, millimetres of sway), `lower` (0.4 s). The
@@ -463,8 +464,11 @@ four screen corners at rest, in the root's frame: (±0.078, 0.078, -0.5198) top,
 - `noclip` (5 mm line): every new clip is under the line on `gregory`, `arianna` and `arianna_gi`
   (worst 4 mm). The old `tennis_serve` puts Gregory's right upper arm 36 mm into his chest at
   1.25 s, as on the other cast children (28 to 40 mm).
-- Anatomy audit, still listed: `hyper_idle` and `zoomies` shoes skate 6 to 8 cm (hops and the turn),
-  `fist_pump` ankles 50 degrees at the landing (limit 52), shoes 7 cm at the first frame.
-- On `arianna_gi` the left hand is up to 3 cm off the iPad's edge in the last frames of `ipad_out`
-  (the guard keeps a push); it closes when `ipad_hold` starts. In `ipad_hold` both hands are within
+- Anatomy audit on Gregory: all five of his moves are clean. (Fix round: the toe tips are pinned while he is up on
+  his toes, `_pin_toes` in `match_moves.py`; in `zoomies` he turns only while he is in the air; `fist_pump` lands
+  less deep.)
+- On `arianna_gi` the left hand ends `ipad_out` 1.4 cm off the iPad's edge (0.7 on `arianna`), and moves 0.9 cm
+  going into `ipad_hold`. The game's arm guard carries a push from the way in and spreads the hands on a gi;
+  the clip's last two keys take the left hand 8 mm further in for it (`IPAD_PINCH`). A wide two-handed hold
+  is not kept together by the guard (its `together` rule is for hands closer than 6 cm plus their width). In `ipad_hold` both hands are within
   0.8 cm (`arianna`) and 0.3 cm (`arianna_gi`) of the case edges.

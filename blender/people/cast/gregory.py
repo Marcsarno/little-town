@@ -2,7 +2,8 @@
 trains with. Described by her father: a bit shorter than her, light skin, short light-brown hair,
 very high energy.
 
-A tidy short boy's cut with a little tousle standing up at the front over a white sweatband, a big
+A short tousled boy's cut: a messy fringe of flat locks swept to his left that flops over the top of a white
+sweatband, sideburns in front of the ears, short layered locks at the sides and back; a big
 open grin (teeth and tongue), raised lively brows; tennis clothes: a bright orange tee, navy shorts
 with a lighter hem band, short white socks, white sneakers, a white wristband on his left wrist (the
 racket is in his right hand). Built on the kid body with a slightly bigger head for his size, so
@@ -28,7 +29,7 @@ class Gregory(KB.Kid):
     SLEEVE = 0.36
     BOTTOMS = "shorts"
     HEAD_S = 1.045
-    HAIR_TRIS = 7400
+    HAIR_TRIS = 9600
     COLORS = {
         "skin": bl.lin("#F5D2B6"), "blush": bl.lin("#F29A88"), "hair": bl.lin("#7C5636"), "hair_light": bl.lin("#9C7248"),
         "brow": bl.lin("#7C5330"), "mouth": bl.lin("#7A2630"), "teeth": bl.lin("#FFFDF6"), "tongue": bl.lin("#EE7C86"),
@@ -41,10 +42,12 @@ class Gregory(KB.Kid):
     CHEEKS = ((0.083, -0.080, 0.888), (0.071, 0.096, 0.074))
     NOSE = ((0, -0.1925, 0.895), (0.0150, 0.0142, 0.0118))
     BROW = ([(0.040, 1.052), (0.054, 1.059), (0.069, 1.062), (0.084, 1.058), (0.097, 1.048)], [0.0040, 0.0050, 0.0050, 0.0042, 0.0028])
-    # short at the sides and back, a soft uneven edge over the forehead (the band sits on it)
-    HAIRLINE = [(-180, -40), (-155, -36), (-130, -22), (-112, -6), (-98, 4), (-84, 12), (-68, 24), (-52, 31), (-38, 35),
-                (-24, 33), (-10, 37), (4, 34), (18, 38), (32, 34), (46, 33), (60, 28), (74, 20), (86, 12), (98, 4),
-                (112, -6), (130, -22), (155, -36)]
+    # a short boy's cut: straight across the forehead (the band sits on it), a temple corner, a sideburn in front of
+    # each ear, round over the ear, a neat nape
+    HAIRLINE = [(-180, -40), (-155, -37), (-135, -28), (-122, -16), (-112, -8), (-100, -6), (-93, -8), (-88, -12), (-83, -16),
+                (-76, -17), (-70, -12), (-66, -3), (-63, 8), (-61, 19), (-57, 29), (-46, 33), (-30, 34), (-14, 35), (0, 35),
+                (14, 35), (30, 34), (46, 33), (57, 29), (61, 19), (63, 8), (66, -3), (70, -12), (76, -17), (83, -16), (88, -12),
+                (93, -8), (100, -6), (112, -8), (122, -16), (135, -28), (155, -37)]
     CAP = 0.0135
     BAND_Z0, BAND_TILT, BAND_HW = 1.089, -0.07, 0.0165
 
@@ -58,23 +61,38 @@ class Gregory(KB.Kid):
         line = B.hairline(self.HAIRLINE, self.HC)
         return cap, (lambda P: smax(cap(P), line(P), 0.009))
 
+    def _on(self, cap, az, el, lift=0.0):
+        return B.on_shape(cap, self.HC, az, el) + B.head_dir(az, el) * lift
+
+    def _lock(self, cap, path, w, th=0.0068):
+        """A flat lock lying on the head: path = [(azimuth, elevation, lift off the cap, width share, thickness share)]."""
+        hc = np.asarray(self.HC, np.float64)
+        away = lambda q: sdf.norm(np.asarray(q, np.float64) - hc)
+        keys = [(self._on(cap, az, el, lift), w * ws, th * ts) for az, el, lift, ws, ts in path]
+        return sweep(keys, up=away, m=6, cap=0.8, power=2.0)
+
     def hair(self):
         cap, f = self.hair_base()
-        f = self.comb(f, (-166, -142, -118, -94, -64, -40, 40, 64, 94, 118, 142, 166), els=(62, -26), r=0.0066, lift=0.0038)
-        # the tousle: short locks at the front that stand up over the sweatband and lean to his left
-        up = np.array([0.0, 0.0, 1.0])
-        fwd = np.array([0.0, -1.0, 0.0])
-        left = np.array([1.0, 0.0, 0.0])
-        for az, el, h, lean, r in ((-22, 51, 0.028, 0.012, 0.024), (-2, 55, 0.036, 0.018, 0.026), (20, 54, 0.034, 0.022, 0.025),
-                                   (40, 49, 0.024, 0.020, 0.021)):
-            d = B.head_dir(az, el)
-            p0 = B.on_shape(cap, self.HC, az, el) - d * 0.008
-            p1 = p0 + up * h * 0.62 + fwd * 0.014 + left * lean * 0.4
-            p2 = p0 + up * h + fwd * 0.030 + left * lean
-            p3 = p2 + up * -0.004 + fwd * 0.014 + left * lean * 0.5
-            lock = sweep([(p0, r * 1.25, r * 0.80), (p1, r * 1.05, r * 0.62), (p2, r * 0.70, r * 0.42), (p3, 0.0075, 0.0045)],
-                         up=(0, -1.0, 0.2), m=6, cap=0.7, power=2.0)
-            f = union(f, lock, k=0.013)
+        # the top: soft strand grooves from the crown out to the band
+        f = self.comb(f, (-152, -112, -74, 74, 112, 152, 180), els=(80, 50), r=0.0072, lift=0.0034)
+        # the top: flat locks out from the crown (they stop above the band)
+        for az, sw in ((66, 10), (104, -8), (140, 10), (178, -9), (214, 9), (250, -10), (292, 8)):
+            path = [(az, 84, -0.005, 0.6, 0.9), (az + sw * 0.4, 74, 0.0015, 1.0, 1.0), (az + sw * 0.8, 64, 0.0030, 0.9, 0.95),
+                    (az + sw, 57, 0.0035, 0.45, 0.6)]
+            f = union(f, self._lock(cap, path, 0.026), k=0.006)
+        # under the band, sides and back: short layered locks whose ends lift a little (so it is not a helmet)
+        for az, e0, e1, w, sw in ((76, 26, -11, 0.016, 2), (97, 24, 1, 0.024, 5), (117, 22, -6, 0.025, 6), (139, 20, -20, 0.026, 5),
+                                  (161, 18, -30, 0.026, 3), (181, 18, -33, 0.025, -4), (203, 18, -30, 0.026, -5), (222, 20, -20, 0.026, -5),
+                                  (243, 22, -6, 0.025, -6), (263, 24, 1, 0.024, -5), (284, 26, -11, 0.016, -2)):
+            path = [(az + sw * t, e0 + (e1 - e0) * t, lift, ws, ts)
+                    for t, lift, ws, ts in ((0.0, -0.006, 0.75, 0.9), (0.35, 0.0005, 1.0, 1.0), (0.75, 0.0030, 0.92, 0.95), (1.0, 0.0050, 0.50, 0.60))]
+            f = union(f, self._lock(cap, path, w), k=0.006)
+        # the fringe: flat locks from the top of his head, swept to his left, that flop over the top of the sweatband
+        for az, sw, tip, w, up in ((-36, 9, 36, 0.022, 0.000), (-20, 13, 31, 0.025, 0.003), (-4, 16, 35, 0.026, 0.000),
+                                   (12, 17, 30, 0.025, 0.003), (29, 14, 36, 0.023, 0.000), (45, 9, 39, 0.019, 0.002)):
+            path = [(az, 68, -0.004, 0.80, 0.90), (az + sw * 0.25, 58, 0.004 + up, 1.0, 1.0), (az + sw * 0.6, 49, 0.012 + up, 0.98, 0.95),
+                    (az + sw * 0.9, (47 + tip) / 2, 0.0155 + up, 0.88, 0.85), (az + sw * 1.1, tip, 0.0140 + up, 0.55, 0.60)]
+            f = union(f, self._lock(cap, path, w), k=0.004)
         return f
 
     def band_z(self, y):
