@@ -599,7 +599,7 @@ def pose_photo(g, t):
     fin = over(pose, blink=0.3)
     body = curve([(0.0, st), (0.3, dip), (0.62, big), (0.78, pose), (0.95, big), (1.2, fin)], t)
     w = _ss(0.12, 0.55, t)
-    _hh(g, body, "R", PEACE_HAND, (0.5, -0.3, -1.0), w)
+    _hh(g, body, "R", PEACE_HAND, (0.9, 0.1, -0.6), w)
     del a
     return body
 
@@ -749,7 +749,10 @@ QUEST_CLIPS = {
                         "from the socket, Arianna), `face` is the way the open side of the pan looks (up). The pancake leaves the pan at `flip` "
                         "and is back in it at `catch`. Starts and ends in the same pose (the pan held out), so flips chain"),
     "look_up": _c(2.0, look_up, True, ik=HEAD_R, chin=False, note="looking up at the ceiling, the right hand at her temple like a visor"),
-    "eat_sit": _c(2.0, eat_sit, True, ik=HEAD_R, chin=False, events={"bite": 0.5}, seat=0.244, props={"R": "fork"},
+    # (seat: the underside of her seated thighs, 0.211, not her knee joint's 0.244: the game stands a body at the
+    #  chair's height less this x its leg length, and by the knee Dad's boots were 5 cm under the kitchen floor
+    #  and everyone's thighs inside the chair's pad)
+    "eat_sit": _c(2.0, eat_sit, True, ik=HEAD_R, chin=False, events={"bite": 0.5}, seat=0.211, props={"R": "fork"},
                   note="seated at a table: the right hand brings a bite to her mouth (`bite`), then she chews with a wiggle"),
     "poke_up": _c(1.6, poke_up, True, ik={"R": "chest"}, roll=True, events={"poke": 0.27, "poke2": 1.07}, props={"R": "broom"}, pivot=UP_TOES(0.0, 1.6),
                   hold={"side": "R", "dir": (0.07, -0.02, 1), "face": (0, 1, 0), "reach": 0.0, "at": 0.27},

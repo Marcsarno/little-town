@@ -224,6 +224,12 @@ for who in people:
                 new = quats[bone]
             elif path == "translation":
                 new = np.repeat(old[:1], n + 1, 0) if bone != "root" else rootp
+                if bone == "root" and clip in clips.GROUNDED and old.shape == rootp.shape:
+                    # a lying clip is set down on the floor by the build (pipeline.ground measures the mesh,
+                    # which is not here): the lift the file has is kept
+                    lift = old[0] - rootp[0]
+                    print("  %s %s keeps its lift %s" % (who, clip, np.round(lift, 4)))
+                    new = rootp + lift
             else:
                 new = np.repeat(old[:1], n + 1, 0)
                 if bone.startswith("eye."):
@@ -240,8 +246,12 @@ for who in people:
             # the new samples take the place of the old ones (same accessors, nothing left behind)
             if not t_done:
                 users = [x["name"] for x in j["animations"] for s2 in x["samplers"] if s2["input"] == sm["input"] and x["name"] != clip]
-                assert not users, "the time accessor of %s is shared with %s" % (clip, users)
-                repl[sm["input"]] = np.asarray(times.reshape(-1, 1), "<f4")
+                # (two clips of one length share their times, idle and sit: left as they are when the
+                # clip keeps its length, which is the only case a shared one can be re-baked)
+                same = j["accessors"][sm["input"]]["count"] == n + 1
+                assert same or not users, "the time accessor of %s is shared with %s" % (clip, sorted(set(users)))
+                if not same:
+                    repl[sm["input"]] = np.asarray(times.reshape(-1, 1), "<f4")
                 t_done = True
             assert sm["output"] not in repl
             repl[sm["output"]] = np.asarray(new, "<f4")
@@ -252,6 +262,10 @@ for who in people:
                 c["speed"] = round(clips.gait_speed(g, clips.WALK), 3)
             if clip == "run":
                 c["speed"] = round(clips.gait_speed(g, clips.RUN), 3)
+            if clip == "sit":
+                side["seat_height"] = round(clips.seat_height(g), 3)       # (what the game seats the body by)
+                if who in clips.SIT_ON_SOFA:
+                    c["seat"] = clips.SIT_ON_SOFA[who]
     if verify:
         print("VERIFY", who, worst)
     else:

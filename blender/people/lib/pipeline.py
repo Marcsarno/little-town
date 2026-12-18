@@ -217,7 +217,9 @@ def make_person(build, name, height, out_dir=DEFAULT_OUT, review_dir=DEFAULT_REV
     if "pose_sit" in side["clips"]:
         side["clips"]["pose_sit"]["note"] = "origin = the shelf edge he sits on; legs dangle below it"
     side["sockets"] = sorted(sockets)
-    side["seat_height"] = round(g.seat, 3)
+    side["seat_height"] = round(clips.seat_height(g), 3)
+    if name in clips.SIT_ON_SOFA:
+        side["clips"]["sit"]["seat"] = clips.SIT_ON_SOFA[name]
     json.dump(side, open(os.path.join(out_dir, name + ".json"), "w"), indent=1)
     pics = []
     if preview:

@@ -281,7 +281,7 @@ def tennis_forehand(g, t):
     hit.update(feet(g, 0.17, tR=24, tL=-8))
     follow = over(ready, drop=0.12, hip=(-0.05, 0.05, 0), hips=(-24, 8, 0), spine=(-14, 4, 0), chest=(-22, 2, 0),
                   neck=(12, 0, 0), head=(26, -6, 0),
-                  wR=(-0.03, 0.13, 0.14), wL=(-0.17, 0.0, -0.06), gripL=(0.04, 0.0), handL=(0, 0),
+                  wR=(-0.03, 0.13, 0.14), wL=(-0.19, 0.03, -0.06), gripL=(0.04, 0.0), handL=(0, 0),
                   elR=(1, -0.2, -0.1), elL=(1, -0.4, -0.5), aimR=(-0.4, -0.35, 0.85), faceR=(-0.7, 0.6, 0.0))
     follow.update(feet(g, 0.17, tR=-10, tL=-10, toesR=30))
     # (the hand ends within the arm's reach: a wrist that runs out of arm stops dead, mid-swing)
@@ -302,17 +302,17 @@ def tennis_backhand(g, t):
     hands = dict(elR=(1, -0.2, -0.6), elL=(1, -0.2, -0.6))
     back = over(ready, drop=0.18, hip=(-0.07, 0, 0), hips=(-24, 10, 0), spine=(-16, 6, 0), chest=(-34, 4, 0),
                 neck=(22, 0, 0), head=(36, -8, 0),
-                wR=(0.0, 0.13, -0.08), aimR=(-0.45, -0.7, 0.55), faceR=(0.2, 0.9, 0.3), **hands)
+                wR=(-0.03, 0.18, -0.07), aimR=(-0.45, -0.7, 0.55), faceR=(0.2, 0.9, 0.3), elR=(1, -0.2, -0.6), elL=(1, 0.1, -0.3))
     back.update(feet(g, 0.17, tR=8, tL=-30))
     load = over(back, drop=0.2, hips=(-28, 12, 0), chest=(-38, 4, 0), head=(40, -8, 0),
-                wR=(0.0, 0.12, -0.11), aimR=(-0.6, -0.7, 0.15), faceR=(0.1, 0.3, -0.9))
+                wR=(-0.035, 0.18, -0.095), aimR=(-0.6, -0.7, 0.15), faceR=(0.1, 0.3, -0.9))
     hit = over(ready, drop=0.15, hip=(0.0, 0.04, 0), hips=(-4, 10, 0), spine=(0, 6, 0), chest=(-4, 4, 0),
                neck=(0, 0, 0), head=(-12, -10, 0),
-               wR=(0.0, 0.15, -0.07), aimR=(-0.9, 0.35, 0.15), faceR=(0.3, 0.95, 0.0), **hands)
+               wR=(0.0, 0.185, -0.07), aimR=(-0.9, 0.35, 0.15), faceR=(0.3, 0.95, 0.0), elR=(1, -0.2, -0.6), elL=(1, 0.0, -0.4))
     hit.update(feet(g, 0.17, tR=10, tL=-20))
     follow = over(ready, drop=0.12, hip=(0.05, 0.05, 0), hips=(24, 8, 0), spine=(16, 4, 0), chest=(28, 2, 0),
                   neck=(-12, 0, 0), head=(-28, -6, 0),
-                  wR=(0.02, 0.13, 0.05), aimR=(0.5, -0.3, 0.8), faceR=(0.6, 0.7, 0.0), **hands)
+                  wR=(0.018, 0.20, 0.05), aimR=(0.5, -0.3, 0.8), faceR=(0.6, 0.7, 0.0), elR=(1, -0.2, -0.6), elL=(1, 0.0, -0.35))
     follow.update(feet(g, 0.17, tR=10, tL=10, toesL=30))
     finish = over(follow, hips=(26, 6, 0), chest=(32, 2, 0), aimR=(0.55, -0.45, 0.7))
     for p in (back, load, hit, follow, finish):
@@ -324,11 +324,11 @@ def tennis_backhand(g, t):
 def tennis_serve(g, t):
     ready = _t_ready(g)
     side = over(ready, drop=0.05, hips=(40, 2, 0), spine=(10, 2, 0), chest=(10, 0, 0), neck=(-20, 0, 0), head=(-36, 0, 0),
-                wR=(0.06, 0.16, -0.12), wL=(0.0, 0.19, -0.10), gripL=(0.04, 1.0), handL=(-10, 0),
-                aimR=(0.1, 0.9, 0.1), faceR=(0, 0, 1))
+                wR=(0.06, 0.18, -0.12), wL=(0.0, 0.21, -0.10), gripL=(0.04, 1.0), handL=(-10, 0),
+                elL=(1, -0.15, -0.45), aimR=(0.1, 0.9, 0.1), faceR=(0, 0, 1))
     side.update(feet(g, 0.13, fR=-0.04, fL=0.06, tR=60, tL=10))
     toss = over(side, drop=0.08, chest=(14, -6, 0), head=(-36, -8, 0),
-                wR=(0.27, -0.06, 0.0), wL=(-0.22, 0.08, 0.26), gripL=(0.04, 0.0), handL=(30, 0),
+                wR=(0.25, -0.05, 0.0), wL=(-0.22, 0.08, 0.26), gripL=(0.04, 0.0), handL=(30, 0),
                 elR=(0.4, -0.6, -0.6), elL=(1, 0, -0.3), aimR=(0.5, -0.7, -0.2), faceR=(0, 0.3, 0.9))
     trophy = over(toss, drop=0.2, hip=(0.03, -0.04, 0), hips=(42, 6, 0), chest=(18, -10, 0), head=(-40, -8, 0),
                   wR=(0.22, -0.08, 0.19), wL=(-0.20, 0.06, 0.27), elR=(0.2, -0.3, -1.0),
@@ -342,7 +342,7 @@ def tennis_serve(g, t):
     reach.update(foot(g, "R", 0.13, 0.05, g.J["foot.R"].z + 0.065, 30, 30))
     follow = over(side, drop=0.12, hip=(-0.03, 0.08, 0), hips=(-14, 16, 0), spine=(-10, 8, 0), chest=(-20, 6, 0),
                   neck=(8, 0, 0), head=(16, -8, 0),
-                  wR=(-0.10, 0.14, -0.14), wL=(-0.16, -0.02, -0.08), gripL=(0.04, 0.0), handL=(0, 0),
+                  wR=(-0.045, 0.20, -0.13), wL=(-0.19, 0.02, -0.08), gripL=(0.04, 0.0), handL=(0, 0),
                   elR=(1, -0.2, -0.4), elL=(1, -0.4, -0.5), aimR=(-0.5, 0.2, -0.8), faceR=(-0.6, -0.2, 0.3))
     follow.update(feet(g, 0.13, fR=0.10, fL=0.06, tR=0, tL=10))
     for p in (side, toss, trophy, reach, follow):
@@ -351,7 +351,7 @@ def tennis_serve(g, t):
     # arm lifts the ball long in front of her and comes down in front of her chest, and the right
     # arm goes over the top long, down the court)
     # (the racket swings back low round her right side, its head well clear of the court)
-    lift = over(curve([(0.0, side), (1.0, toss)], 0.5), wL=(-0.10, 0.21, 0.03), gripL=(0.04, 0.15), aimR=(0.8, 0.15, -0.4))
+    lift = over(curve([(0.0, side), (1.0, toss)], 0.5), wL=(-0.10, 0.21, 0.03), gripL=(0.04, 0.15), aimR=(0.8, 0.15, -0.4), wR=(0.19, 0.10, -0.06))
     fall = over(swing([(0.0, trophy), (1.0, reach)], 0.5), wL=(-0.17, 0.16, 0.14))
     smash = over(curve([(0.0, reach), (1.0, follow)], 0.5), wR=(0.03, 0.22, 0.10), aimR=(-0.15, 0.95, 0.05))
     for p in (lift, smash):
@@ -359,7 +359,7 @@ def tennis_serve(g, t):
     # (she gets into the side-on stance, and back out of it, with a little hop: no foot is dragged)
     hop = curve([(0.0, ready), (1.0, side)], 0.5)
     hop["root"] = (0, 0, 0.09)
-    home = curve([(0.0, follow), (1.0, ready)], 0.5)
+    home = over(curve([(0.0, follow), (1.0, ready)], 0.5), wR=(0.035, 0.195, -0.05), wL=(-0.17, 0.13, -0.03))
     home["root"] = (0, 0, 0.09)
     keys = [(0.0, ready), (0.12, hop), (0.25, side), (0.38, lift), (0.5, toss), (0.78, trophy, "hold"), (0.88, fall), (0.98, reach),
             (1.11, smash), (1.25, follow),
@@ -778,7 +778,7 @@ def cross(g, t):
                wRw=(0.015, PUNCH, HI), pwR=1.0, elR=(0.5, 0.0, -1), handR=(0, -70),
                wL=(-0.070, 0.150, 0.18))
     out.update(PV(g, "R", tr, 10, 32))
-    back = over(G, pelvis=(-0.018, 0.012, 0.412), hips=(18, 8, 0), wR=_g(GR, -0.02, 0.02, 0.02))
+    back = over(G, pelvis=(-0.018, 0.012, 0.412), hips=(18, 8, 0), wR=_g(GR, 0.02, 0.04, 0.0), elR=(0.2, 0.2, -1))
     back.update(PV(g, "R", tr, 36, 20))
     keys = [(0.0, G), (0.0667, load), (0.15, drive), (0.2333, out, "hold"), (0.2667, out, "hold"), (0.4333, back), (0.6, G)]
     return curve(keys, t)
@@ -1186,7 +1186,7 @@ def stir(g, t):
     c, s = math.cos(w), math.sin(w)
     p = stand(g)
     p.update(hips=(0, 4, 0), spine=(0, 6, 0), chest=(4 * s, 4, 0), head=(0, 12, 0), hip=(0.015 * c, 0.02, 0),
-             wL=(-0.06, 0.17, -0.04), wR=(0.03 + 0.03 * c, 0.19 + 0.03 * s, 0.07), elR=(1, -0.3, -0.6),
+             wL=(-0.04 + 0.004 * c, 0.18 + 0.004 * s, -0.04), wR=(0.07 + 0.03 * c, 0.205 + 0.03 * s, 0.045), elR=(1, -0.5, -0.8),
              elL=(1, -0.3, -0.6), handL=(-30, 70), handR=(-40, 0))
     return with_blink(p, t, (0.45,))
 
@@ -1200,7 +1200,7 @@ def sweep_mop(g, t):
     k = 0.5 + 0.5 * s
     p.update(drop=0.08 + 0.05 * k, hip=(0, -0.03 + 0.07 * k, 0), hips=(-8, 10 + 10 * k, 0), spine=(0, 6 + 6 * k, 0),
              chest=(-4, 2 + 2 * k, 0), head=(4, 8, 0),
-             wL=(-0.02, 0.12 + 0.07 * k, 0.04 - 0.03 * k), wR=(0.06, 0.16 + 0.08 * k, -0.08 - 0.03 * k),
+             wL=(-0.035, 0.13 + 0.07 * k, 0.04 - 0.03 * k), wR=(0.06, 0.16 + 0.08 * k, -0.08 - 0.03 * k),
              elR=(1, -0.3, -0.6), elL=(1, -0.3, -0.6), handL=(-20, 60), handR=(-20, 60))
     return with_blink(p, t, (1.1,))
 

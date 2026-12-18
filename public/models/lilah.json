@@ -13,7 +13,7 @@
   "run": {
    "loop": true,
    "length": 0.4,
-   "speed": 1.131
+   "speed": 0.517
   },
   "cheer": {
    "loop": false,
@@ -51,5 +51,5 @@
   "socket_hand_R",
   "socket_head"
  ],
- "seat_height": 0.127
+ "seat_height": 0.06
 }

@@ -61,16 +61,20 @@ export interface Spot { x: number; z: number; yaw: number; seat?: number }
  *  - dad: the yellow armchair in the living room. The chair is turned 335 degrees in blender (rooms_north.py), so its seat
  *    faces south-south-west, toward the camera and the middle of the room (yaw -0.436): he sits on the cushion facing the
  *    way it faces, with his back to the chair back, and his face shows. (The chair used to be turned 205 degrees, facing
- *    the fire with its back to the camera, and he sat at yaw -2.705.)
- *  - lilah: the playroom: two beanbags and the floor between them. On a beanbag she sits on its front edge, 0.26 m in
- *    front of its middle (the beanbags are at (0.05, 4.75) and (2.45, 4.85), 0.84 m wide and 0.41 m high in the middle):
- *    her sit clip is a chair sit with the shins hanging down, so in the middle of the beanbag her legs were inside it
- *    up to the waist; at the edge the beanbag's top is 0.36 m high and her shins hang down in front of it
+ *    the fire with its back to the camera, and he sat at yaw -2.705.) Measured in the running game: the cushion's top is
+ *    0.485 m up and the back pillow's face is 4 cm behind (1.54, -2.28), where he used to sit with his back 5 cm inside
+ *    the pillow and his boots 5 cm over the rug; he now sits 4.5 cm further out on the cushion, 4 cm lower (his `read_sit`
+ *    is made for a seat 0.41 high: the plush gives 4 cm under him and his boots are a centimetre over the rug).
+ *  - lilah: the playroom: two beanbags and the floor between them. She walks to a beanbag's front edge, 0.26 m in
+ *    front of its middle (the beanbags are at (0.05, 4.75) and (2.45, 4.85), 0.84 m wide and 0.41 m high in the middle),
+ *    and her own `sit` (blender/people/lib/clips.py SIT) sits her 0.14 m back from there, on top of it with her legs
+ *    straight out in front, a toddler's sit. The clip's sidecar `seat_height` is the number that puts her bottom on the
+ *    beanbag's real top (0.40 where she sits) when the seat is given as 0.37, as here and in the tooth quest.
  *  - djadju, babcia: standing on the living-room floor north of the coffee table, talking
  */
 export const SPOTS = {
   mom: { x: 7.5, z: -4.95, yaw: Math.PI },
-  dad: { x: 1.54, z: -2.28, yaw: -0.436, seat: 0.45 } as Spot,
+  dad: { x: 1.521, z: -2.239, yaw: -0.436, seat: 0.48 } as Spot,
   lilah: [
     { x: 0.14, z: 4.99, yaw: 0.35, seat: 0.37 },
     { x: 1.0, z: 4.2, yaw: 0 },
@@ -97,8 +101,12 @@ export const DAD_STEP_TO = { x: 1.45, z: -0.95 };
  * on the model itself (lowest skinned vertex under the hips, soles at 0). The clip pack's own `seat` (leg length x
  * Arianna's) is 0.52 for Dad's new, taller body, which sank him 7 cm into the cushion with his feet through the
  * floor; this is where his body really sits. `SPOTS.dad.seat` is then the height of the top of the cushion's plush.
+ * (0.381 was measured on the thighs; the lowest of his bottom is 0.406 in `read_sit` and `hand_up`. The quests give the
+ * sofa and the armchair as 0.45 and the kitchen chairs as 0.47, and their real tops are 0.49 and 0.43: 0.45 is the
+ * number that stands his boots on the floor by the sofa and 2 cm over it at the kitchen table, and his own `sit` is
+ * built to it, clips.py SIT `says`.)
  */
-export const SEAT_UNDER: Partial<Record<FamilyId, number>> = { dad: 0.381 };
+export const SEAT_UNDER: Partial<Record<FamilyId, number>> = { dad: 0.45 };
 
 /** How far down to her hand Dad bends for the high five: 1 = hands at one height (a deep bow), less looks softer.
  *  (0.65 left the hands 0.30 m apart at the slap, his 0.27 m above hers; 0.85 brings them together.) */

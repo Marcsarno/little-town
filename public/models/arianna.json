@@ -25,7 +25,8 @@
   },
   "sit": {
    "loop": true,
-   "length": 3.0
+   "length": 3.0,
+   "seat": 0.152
   },
   "look_around": {
    "loop": true,

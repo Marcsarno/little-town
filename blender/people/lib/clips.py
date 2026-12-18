@@ -189,8 +189,17 @@ def keyed(keys, t):
     return keys[-1][1]
 
 
+# Bodies whose arms cannot hang closer in than the rest pose has them: the toddler's trunk is round and
+# her forearm lies against it already (at 0.82 of the rest angle it was 10 to 12 mm inside her belly in
+# idle, walk and every clip that starts from hanging arms).
+HANG_WIDE = {"lilah": 1.0}
+
+
 def hang(g, out=0.82, fwd=4, bend=10):
     """Arms relaxed at the sides: a little closer in than the rest A-pose."""
+    if g.name in HANG_WIDE:
+        k = max(out, HANG_WIDE[g.name])
+        return (g.a0 * k, fwd, g.f0 * k, fwd + bend)
     a = g.a0 * out
     return (a, fwd, g.f0 * out * 0.9, fwd + bend)
 
@@ -832,10 +841,88 @@ def _run_pose(g, c, ph):
              armR=arm(-sw, -lag), armL=arm(sw, lag), handR=(10, 0), handL=(10, 0))
 
 
-# Bodies the new run does not fit yet, left on the run they had. The toddler's shoes are nearly as long
-# as her whole leg: lifting them clear of the floor folds her ankle past its limit for a frame and the
-# toe still dips 7 mm between frames.
-RUN_KEEPS_OLD = {"lilah"}
+# Bodies the new run does not fit, left on the old gait table (none now: the toddler has her own below).
+RUN_KEEPS_OLD = set()
+
+
+# ---- the toddler's run
+# Lilah (0.82 m, a leg of 0.15 m in shoes 0.20 m long) cannot run like the others: lifting those shoes
+# clear of the floor behind her folds the ankle past its limit. Hers is a toddler's hurry, built on the
+# walk's feet (the planted foot rolls over its real heel, sole and toe tip and does not slide):
+#   * short quick steps, 12 frames a cycle (0.4 s, as her run always was), each foot down for five of
+#     its six frames and set down nearly flat (a patter, not a heel strike and push-off); the knee lifts
+#     the whole shoe, sole level;
+#   * a waddle: feet wide and turned out, the hips carried over the standing foot and the trunk tipped
+#     toward it, the head held level on top;
+#   * the arms out to the sides and up, elbows bent, hands at shoulder height, for balance: they rock
+#     against the tip of the trunk and bounce with each step instead of pumping;
+#   * the trunk and the head lean well forward, as if the feet were hurrying to stay under her;
+#   * the sidecar's `speed` is the planted foot's travel (2 x step / cycle).
+RUN_TODDLER = {"lilah"}
+
+
+def todrun_cfg(g):
+    c = getattr(g, "_todrun", None)
+    if c:
+        return c
+    n = 12
+    T = n / FPS
+    st = 5.0 / 12.0 + 0.02            # (on the floor for 5 of 12 frames and a little: a hop of a frame between steps)
+    toe, heel = WALK_SHOE.get(g.name, (g.toe, g.heel))
+    # her shoe is as long as her leg, so a foot may trail only a few centimetres behind the hip before a
+    # flat sole folds the ankle too far, and any toes-down angle lifts the ankle by half a leg: the step
+    # is the walk's (0.68 L), quicker, its planted stretch is in front of the hips (`bias`), the heel
+    # peels late and little, and the swinging foot stays low
+    step = 0.68 * g.L
+    c = dict(T=T, frames=n, st=st, step=step, speed=2 * step / T, S=step * st,
+             flat=0.10 * st, heel_off=0.60 * st, toe=toe, heel=heel, off=12.0, strike=4.0, kick=8.0,
+             hold=0.04, land=0.90, touch=0.5, clear=0.14 * g.L, bias=0.18,
+             bob=0.035, sway=0.10, yaw=5.0, counter=4.0, list=3.0, tip=7.0, lean=17.0, narrow=-0.05, toe_out=13.0,
+             # the arms: (out, forward) of the upper arm and of the forearm, how far they rock with the
+             # waddle and bounce with the step, and the small swing against the legs
+             ua=(66.0, 16.0), fa=(130.0, 32.0), rock=8.0, bounce=5.0, swing=7.0)
+    # the hips ride just low enough for the longest reach of the cycle
+    d0 = c["bob"] + 0.015
+    for k in range(48):
+        p = _todrun_pose(g, c, k / 48, 0.0, c["bias"])
+        d0 = max(d0, _walk_need(g, p) - p["drop"])
+    best = (d0, c["bias"])
+    c["drop"], c["bias"] = best
+    g._todrun = c
+    return c
+
+
+def _todrun_pose(g, c, ph, drop0, bias):
+    L, st = g.L, c["st"]
+    xR, zR, aR = _walk_foot(g, c, ph)
+    xL, zL, aL = _walk_foot(g, c, (ph + 0.5) % 1.0)
+    w = 2 * math.pi * ph
+    mid = 2 * math.pi * st / 2                    # the right foot is under the hips
+    over = math.cos(w - mid - 0.1)                # +1: the weight is over the right foot, -1: over the left
+    lead = math.cos(w)                            # +1: the right leg forward (it lands)
+    late = math.cos(w - 0.6)                      # the shoulders and arms a moment after the legs
+    low = math.cos(2 * (w - mid) - 0.2)           # +1: the hips at their lowest, over the standing leg
+    jig = math.cos(2 * (w - mid) - 1.3)           # the arms and head settle a moment after each landing
+    yaw, lst, tip, lean = c["yaw"], c["list"], c["tip"], c["lean"]
+    turn = c["counter"] * late
+
+    def arm(sgn):
+        # sgn +1: the right arm. It rides up as the trunk tips to its side (the hands stay level), both
+        # dip as she lands, and it goes a little back as its own leg comes forward
+        o = c["rock"] * over * sgn - c["bounce"] * jig
+        f = -c["swing"] * late * sgn
+        return (c["ua"][0] + o, c["ua"][1] + f, c["fa"][0] + 1.3 * o, c["fa"][1] + 1.4 * f)
+    return P(drop=drop0 + c["bob"] * low, hip=(c["sway"] * over, 0, 0),
+             hips=(-yaw * lead, lean * 0.35, -lst * over),
+             spine=(0.5 * (turn + yaw * lead), lean * 0.4, (lst + 0.6 * tip) * over),
+             chest=(0.5 * (turn + yaw * lead), lean * 0.25, 0.4 * tip * over),
+             neck=(-0.5 * turn, -lean * 0.25, -0.45 * tip * over),
+             head=(-0.5 * turn, -lean * 0.3 + 1.5 * jig, -0.45 * tip * over),
+             ftR=(-c["narrow"], xR / L + bias, zR / L), ftL=(c["narrow"], xL / L + bias, zL / L),
+             frR=(c["toe_out"], aR), frL=(-c["toe_out"], aL),
+             armR=arm(1.0), armL=arm(-1.0), handR=(12, 0), handL=(12, 0))
+
+
 # The run is played as it is drawn: the game's guard does not touch it (src/game/clip-pack.ts,
 # CLEAN_OWN_CLIPS), so no arm may be in the body here. Degrees the arms of one body are held further out
 # than the rule in run_cfg gives: the smallest of 4, 8, 12, 16 at which `node tools/tests/noclip.mjs
@@ -851,6 +938,9 @@ RUN_MANNER = {"gregory": dict(frames=14, dip=0.045, rise=0.042, apex=0.032, lean
 
 
 def run(g, t):
+    if g.name in RUN_TODDLER:
+        c = todrun_cfg(g)
+        return _todrun_pose(g, c, (t / c["T"]) % 1.0, c["drop"], c["bias"])
     if g.name in RUN_KEEPS_OLD:
         return _gait(g, t, RUN, lean=13, pump=1.0, bounce=0.03, base_drop=0.02, flight=True)
     c = run_cfg(g)
@@ -858,6 +948,8 @@ def run(g, t):
 
 
 def run_secs(g):
+    if g.name in RUN_TODDLER:
+        return todrun_cfg(g)["T"]
     return RUN["T"] if g.name in RUN_KEEPS_OLD else run_cfg(g)["T"]
 
 
@@ -866,11 +958,20 @@ def gait_speed(g, C):
     if C is WALK:
         return walk_cfg(g)["speed"]
     if C is RUN:
-        return run_cfg(g)["speed"]
+        return todrun_cfg(g)["speed"] if g.name in RUN_TODDLER else run_cfg(g)["speed"]
     return 2 * _stride(g, C) * g.L / (C["stance"] * C["T"])
 
 
+# A toddler's arms do not reach over her head (Lilah's whole arm is 0.11 m beside a head 0.30 m wide):
+# "arms up" on her is a wide V, the hands beside her cheeks and clear of the hair; straight up they
+# went 69 mm into her head and pulled the sleeves into long tubes.
+ARMS_UP = {"lilah": (112.0, 14.0, 126.0, 18.0)}
+
+
 def _arms_up(g, wave=0.0):
+    if g.name in ARMS_UP:
+        o, f, o2, f2 = ARMS_UP[g.name]
+        return dict(armR=(o + 0.6 * wave, f, o2 + 0.9 * wave, f2), armL=(o - 0.6 * wave, f, o2 - 0.9 * wave, f2))
     return dict(armR=(148 + wave, 10, 160 + wave * 1.5, 14), armL=(148 - wave, 10, 160 - wave * 1.5, 14))
 
 
@@ -898,8 +999,10 @@ def wave(g, t):
     w = 2 * math.pi * t / T
     s = math.sin(w)
     a = hang(g)
+    # (the toddler waves beside her cheek: see ARMS_UP)
+    up = (100, 28, 116 + 18 * s, 24) if g.name in ARMS_UP else (128, 18, 150 + 24 * s, 12)
     return P(hips=(0, 0, 2), spine=(0, 0, -3), chest=(-6, 0, -3), head=(-6, -4, 7 + 2 * s),
-             armR=(128, 18, 150 + 24 * s, 12), handR=(-10 * s, 0), armL=a,
+             armR=up, handR=(-10 * s, 0), armL=a,
              ftR=(0.03, 0, 0), ftL=(-0.03, 0, 0), frR=(6, 0), frL=(-6, 0), blink=_blink(t, (0.75,)))
 
 
@@ -912,7 +1015,100 @@ def _seated(g):
     return drop, fwd
 
 
+# ---- sitting on the house's seats
+# The home's seats are real-size (kitchen chair pad 0.43 m, sofa and armchair cushions 0.49) and the
+# grown-ups' legs are toy-size (knee joint 0.33 to 0.43 m up), so "thighs level, shins down, feet flat"
+# (`_seated`) cannot be had on them: the game either sank the thighs into the cushion or left the shoes
+# hanging flat a hand above the floor, and a body sitting upright at its origin had a gap behind its back.
+# A body in SIT sits the way a short person does on a tall seat instead:
+#   * the bottom ON the seat: its underside `seat` - 0.015 above the clip's floor, and the sidecar's
+#     `seat_height` says `seat` (the game stands the actor at the seat's height less that), so on a seat
+#     of that height the soles' floor is the room's floor;
+#   * the thighs slope down to the knees (`slope` degrees), the shins hang a little back or forward
+#     (`shin`), and the heels come up until the toe tips rest on the floor (never a flat shoe in the air);
+#     `dangle`: legs too short for even that (Djadju: his hip joint would be 0.28 m over his knee, more
+#     than his thigh is long) sit back like a child on a big chair, thighs on the cushion, the feet
+#     hanging loose with the toes that many degrees down;
+#   * the trunk leans back (`lean`) onto the back rest, the head stays level;
+#   * `fwd`: how far in front of the actor's origin the hips are (m), so the back meets the back rest
+#     of the seats the game puts this person on (Lilah: back from the beanbag's edge, where she walks to);
+#   * `says`: what the sidecar's `seat_height` tells the game. The game's own numbers for these seats
+#     are not the seats' real tops (sofa and armchair 0.45 for 0.49, kitchen chair 0.47 for 0.43, the
+#     beanbag 0.37 for 0.40), so the clip is built for the real seat and `says` is the number that
+#     stands the body's floor on the room's floor when the game uses its own;
+#   * `arm`: upper arm forward and elbow bend (degrees) for hands that rest on the thighs.
+# `hips`: the height of the hips bone over the underside of the seated bottom, measured on the skin.
+# Lilah's is a toddler's sit (`legs_out`): her legs straight out in front on whatever she sits on.
+SIT = {
+    "dad": dict(seat=0.422, says=0.45, hips=0.150, slope=8.0, shin=4.0, lean=7.0, fwd=0.0),
+    "mom": dict(seat=0.458, says=0.44, hips=0.128, slope=20.0, shin=-4.0, lean=9.0, fwd=-0.06),
+    "djadju": dict(seat=0.44, says=0.44, hips=0.165, slope=6.0, shin=12.0, dangle=18.0, lean=12.0, fwd=0.12, arm=(10.0, 44.0)),
+    "lilah": dict(seat=0.10, says=0.06, hips=0.085, legs_out=14.0, lean=-3.0, fwd=-0.14),
+}
+
+
+# The sofa the family sits on for the photo is given to the quest as 0.45 high and is 0.49, and the
+# underside of Arianna's seated bottom is 0.176 over her soles' floor, not her knee joint's 0.244 (which
+# sat her 10 cm inside the cushion): the `seat` of her `sit` in the sidecar is the number the photo
+# quest stands her by (src/game/quests/home2.ts sitHer), so that her bottom rests on the cushion.
+SIT_ON_SOFA = {"arianna": 0.152, "arianna_gi": 0.152}
+
+
+def seat_height(g):
+    """What the sidecar says a seated body's `sit` is made for (m above the clip's floor)."""
+    return SIT[g.name]["says"] if g.name in SIT else g.seat
+
+
+def _sit_tall(g, c, t):
+    T = 3.0
+    w = 2 * math.pi * t / T
+    s = math.sin(w)
+    J, L = g.J, g.L
+    lean = c["lean"]
+    hz = c["seat"] - 0.015 + c["hips"]
+    drop = (J["hips"].z - hz) / L
+    hip = (0, c["fwd"] / L, 0)
+    hips = (0, -0.55 * lean, 0)
+    Rh = E(hips)
+    toe = WALK_SHOE.get(g.name, (g.toe, g.heel))[0]
+    out = {}
+    for sd, sx in (("R", 1.0), ("L", -1.0)):
+        H = J["hips"] + V(hip) * L + Vector((0, 0, -drop * L)) + Rh @ (J["thigh." + sd] - J["hips"])
+        if "legs_out" in c:
+            # the toddler: both legs straight out in front, sloping down a little, toes up and out
+            th = math.radians(c["legs_out"])
+            reach = 0.985 * (g.thigh + g.shin)
+            A = H + Vector((-sx * 0.012, -reach * math.cos(th), -reach * math.sin(th)))
+            a = -(90.0 - c["legs_out"]) + 22.0
+        else:
+            th, ph = math.radians(c["slope"]), math.radians(c["shin"])
+            K = H + g.thigh * Vector((-sx * 0.05, -math.cos(th), -math.sin(th))).normalized()
+            A = K + g.shin * Vector((-sx * 0.02, -math.sin(ph), -math.cos(ph))).normalized()
+            # the heel comes up until the toe tip is on the floor
+            lo, hi = (c["dangle"], c["dangle"]) if "dangle" in c else (0.0, 70.0)
+            for _ in range(30):
+                a = 0.5 * (lo + hi)
+                r = math.radians(a)
+                if A.z - g.ank * math.cos(r) - toe * math.sin(r) > 0.004:
+                    lo = a
+                else:
+                    hi = a
+            a = lo
+        lift = math.sin(math.radians(abs(a))) * (g.toe if a > 0 else g.heel)
+        d = A - J["foot." + sd] - Vector((0, 0, lift))
+        out["ft" + sd] = (-d.x / L, -d.y / L, d.z / L)
+        out["fr" + sd] = (sx * 7.0, a)
+    ko, kf = (0.95, 0.8) if g.name in HANG_WIDE else (0.55, 0.3)
+    af, ab = c.get("arm", (32 + 0.6 * lean, 62 + 0.3 * lean))
+    return P(drop=drop, hip=hip, hips=hips, spine=(0, -0.30 * lean + 1.2 * s, 0), chest=(0, -0.15 * lean - 1.5 * math.sin(2 * w), 0),
+             neck=(0, 0.4 * lean, 0), head=(6 * math.sin(w + 1), 0.6 * lean - 2, 3 * s),
+             armR=(g.a0 * ko, af, g.f0 * kf, ab), armL=(g.a0 * ko, af, g.f0 * kf, ab),
+             handR=(-10, 0), handL=(-10, 0), blink=_blink(t, (1.4,)), **out)
+
+
 def sit(g, t):
+    if g.name in SIT:
+        return _sit_tall(g, SIT[g.name], t)
     T = 3.0
     w = 2 * math.pi * t / T
     s = math.sin(w)
@@ -948,12 +1144,15 @@ def pickup(g, t):
     reach = g.arm_len
     # long-armed people (the elf doll) reach more forward so the hand stops at the floor
     extra = 45 * min(1.0, max(0.0, (reach / g.L - 0.8) / 0.7))
+    wide = 14.0 if g.name in HANG_WIDE else 0.0       # (degrees further out: the toddler's round trunk)
     low = P(drop=0.42, hip=(0, -0.10, 0), hips=(0, 30, 0), spine=(0, 22, 0), chest=(0, 12, 0), neck=(0, 4, 0),
             head=(0, -18, 0),
-            armR=(18, 70 + extra, 12, 82 + extra), armL=(28, 50 + extra, 20, 70 + extra), handR=(-20, 0),
+            armR=(18 + wide, 70 + extra, 12 + 1.3 * wide, 82 + extra), armL=(28 + 0.5 * wide, 50 + extra, 20 + wide, 70 + extra), handR=(-20, 0),
             ftR=(0.07, 0.02, 0), ftL=(-0.07, -0.02, 0), frR=(12, 0), frL=(-12, 0))
+    # (carried in front of the chest; the toddler's elbows stay out beside her round trunk)
+    ho, hf = (g.a0 * 0.95, g.f0 * 0.75) if g.name in HANG_WIDE else (14, 6)
     hold = P(drop=0.02, spine=(0, -2, 0), head=(0, 8, 0),
-             armR=(14, 30, 6, 95), armL=(14, 30, 6, 95), handR=(-20, 0), handL=(-20, 0),
+             armR=(ho, 30, hf, 95), armL=(ho, 30, hf, 95), handR=(-20, 0), handL=(-20, 0),
              ftR=(0.04, 0, 0), ftL=(-0.04, 0, 0), frR=(6, 0), frL=(-6, 0))
     keys = [(0.0, rest), (0.55, low), (0.85, low), (1.35, hold), (1.65, hold), (2.0, rest)]
     del reach
@@ -965,9 +1164,10 @@ def sleep(g, t):
     w = 2 * math.pi * t / T
     s = math.sin(w)
     hz = g.J["hips"].z
+    ko, kf = (1.0, 1.0) if g.name in HANG_WIDE else (0.8, 0.7)
     return P(root_rot=(0, -90, 0), root_abs=(0, hz, g.back),
              spine=(0, 0, 0), chest=(0, -2.5 * s, 0), neck=(0, 18, 0), head=(16, 10, 0),
-             armR=(g.a0 * 0.8, 2, g.f0 * 0.7, 8), armL=(g.a0 * 0.8, 2, g.f0 * 0.7, 8),
+             armR=(g.a0 * ko, 2, g.f0 * kf, 8), armL=(g.a0 * ko, 2, g.f0 * kf, 8),
              ftR=(0.06, 0, 0), ftL=(-0.06, 0, 0), frR=(14, -30), frL=(-14, -30), blink=1.0)
 
 
@@ -977,9 +1177,10 @@ def drive(g, t):
     s = math.sin(w)
     drop, fwd = _seated(g)
     steer = 12 * s
+    wd = 10.0 if g.name in HANG_WIDE else 0.0         # (the toddler's elbows out beside her round trunk)
     return P(drop=drop, hips=(0, -6, 0), spine=(0, 8, 0), chest=(3 * s, 4, -1.5 * s), head=(-2 * s, -4, -2 * s),
              ftR=(0.05, fwd + 0.12, 0.0), ftL=(-0.05, fwd + 0.12, 0), frR=(4, -15), frL=(-4, -15),
-             armR=(28 - steer * 0.6, 48 + steer * 0.4, 14 - steer, 78), armL=(28 + steer * 0.6, 48 - steer * 0.4, 14 + steer, 78),
+             armR=(28 + wd - steer * 0.6, 48 + steer * 0.4, 14 + 1.6 * wd - steer, 78), armL=(28 + wd + steer * 0.6, 48 - steer * 0.4, 14 + 1.6 * wd + steer, 78),
              handR=(-15, 0), handL=(-15, 0), blink=_blink(t, (1.1,)))
 
 
