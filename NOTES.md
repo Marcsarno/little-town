@@ -664,3 +664,41 @@ load and sound pass, school 98/99 (the stale (j) recess check).
 - Next: the match (Opus, after the iPad is accepted), then a leftover packet (recess opening shot and stale school
   (j), tennis camera, home arrival roof, duck hint, `CHRIS_HOME`, the items above), the diary viewer rebuild (92
   clips, Gregory), music when the user's Suno tracks arrive.
+
+## State on Dec 19, 2026 (evening): iPad live; Gregory's match and the interface overhaul done
+
+How work runs now (the user, Dec 19): out of Fable credits, "drop the orchestrator skill for now, and just use the
+classic way". The main Opus session does the work itself, with no helper agents. Test suites still run as cheap
+background scripts on a clean copy (`git archive` of the commit), and changes are still checked from pictures
+before they ship.
+
+- Live: `c878cc0` (deployment `dpl_3TYL9uEtC3tva7VCHStxLnuEsznX`, live check 0 errors). The iPad menu without hands
+  (the user: "Remove the fingers"); its button moves aside from any tap target it would cover (`02c9da6`, it hid
+  Theo's "!"); Lilah's run and the family's own sits. The clean build of `02c9da6` had failed: the iPad read a
+  message field (`again`) whose type was only in the match's unfinished `text.ts`; `c878cc0` adds that one line.
+- `1dfa07a`: **the match against Gregory** (quest 21; `src/places/tennis/match.ts`, the match half of
+  `src/places/tennis/quest.ts`; `docs/places/tennis.md`). Ending reviewed frame by frame and reworked: the quest
+  camera (`src/game/quests/camkit.ts`) can hold a shot (`stay`) and cut (`cut`), so the end goes her winning shot ->
+  cut to both at the net post (side-on high five, from his end) -> cut to the trophy just over her head (the trophy
+  is re-centred on its own axis, it used to circle round her) -> the card over that picture -> back to the court
+  view when the card goes. No more sweeps across an empty court. The lose card's Rematch sits in the action slot and
+  Done is the way-out ✕. After the match, Theo's lesson starts (unchanged).
+- `1dfa07a`: **interface overhaul part 1** (the user, Dec 19: clunky interface, buttons in different spots, locked into
+  tasks by accident, chores repeatable, chores crowding quest targets, instructions that don't read). Audit with
+  before/after pictures in the session scratch (`w19/AUDIT.md`); the rules are in `docs/INTERACTION.md` section 0.
+  One action button bottom right (`.lt-do`), one way out bottom left (`.lt-exit`, a round ✕ with a word) in every
+  screen. The button arms only after its label has been steady 0.4 s and she is nearly still, so a thumb landing
+  to walk no longer starts things (accidental starts 22 -> 10 in a 3-minute careless-child run, repeats 0). A
+  finished chore rests 6 min of play (or until she sleeps) and its button turns grey with a stopwatch whose ring
+  fills (`REST_S`, `CHORES` in `src/game/stations/system.ts`); toys have no rest; a quest step always wins. Within
+  2.5 m of a quest's thing other offers stay quiet. 47 kid-word changes.
+- `5d9de56`: **swipe and scrub feel** (part 2, first round): `src/ui/trail.ts`, a glowing trail under her finger on
+  every swipe / scrub / wipe step, sparkles while scrubbing counts, a star burst when a step is done; the scrub
+  squeak climbs in pitch as the thing gets cleaner (`audio.rubTick`). The stopwatch is now the button's whole
+  picture. Pictures: session scratch `w20/`.
+- Not changed, noted: station stand spots that sit under 2 m from a quest thing (fetch stand / quest bin 0.69 m,
+  cook stand / Mom 0.82 m, swing / water 1.32 m) need the house file (Blender) to move; the quiet rule covers them.
+- Still to do: a clean full run and deploy of `5d9de56`; the leftover packet (bigsquish empty street and the
+  squishy under the sound button, show-and-tell's ending, quest seat heights, Lilah's arms in pack clips, recess
+  opening and the stale school (j) check); the flaky flow (g)/(h) star count; the diary entry and viewer rebuild (92
+  clips, Gregory); music when the user's Suno tracks arrive.
