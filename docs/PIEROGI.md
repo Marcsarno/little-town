@@ -1,0 +1,126 @@
+# Pierogi with Babcia (plan, Dec 19, 2026)
+
+The user, after seeing "Cook pierogi" in Djadju's Snore quest: Babcia should make the pierogi with Arianna, and it
+should be the real thing from scratch (flour, rolling, the machine that flattens the dough, cutting, pressing the
+edges with fingers, the filling, cooking), with different camera angles, the dough going through the machines,
+realistic, animated and good looking. "Not just this cheap little ... flipping a pancake."
+
+Today the step is the pancake station with the pancakes swapped for pierogi (`stations/kitchen.ts` `VARIANTS.pierogi`).
+This plan replaces that step with a session of its own at the kitchen's baking island.
+
+## 1. How pierogi are really made (what the game follows)
+
+Pierogi ruskie (potato and farmer's cheese), the classic Babcia pierogi:
+
+1. **Filling first** (it must be cool before it goes in): boiled potatoes mashed, twaróg (farmer's cheese) crumbled
+   in, onion fried golden in butter, salt and pepper, all mixed.
+2. **Dough**: a mound of flour with a well in the middle, an egg, warm water and a little oil or butter, mixed with a
+   fork from the middle out, then kneaded 5-7 minutes until smooth and soft, then rested about 30 minutes under a bowl.
+3. **Rolling**: flattened with a rolling pin, then (Babcia's way) put through a hand-crank dough roller clamped to the
+   table, starting at the widest setting and narrowing it step by step to about 2-3 mm, folding it once to knead it.
+   The machine gives long strips of dough.
+4. **Cutting**: rounds cut from the strips with a drinking glass (about 7.5 cm); the scraps pressed back into a ball
+   (re-rolled only once, or they get tough).
+5. **Filling and sealing**: a spoonful of filling in the middle of each round, folded into a half moon, pressed shut;
+   the edge pinched with the fingers, or folded over itself in little pinches into the rope-like frill Polish
+   grandmothers make (falbanka), or crimped with a fork. A floured finger helps if it will not stick.
+6. **Cooking**: into a big pot of salted boiling water a few at a time with room to move, a gentle stir so they do
+   not stick; they sink, then float up when they are nearly done; out with a slotted spoon.
+7. **Serving**: fried golden in butter with the onions, a spoon of sour cream, a little dill. "Smacznego!"
+
+Sources: RecipeTin Eats (pierogi ruskie), MasterClass (homemade Polish pierogi), the pierogi.readthedocs.io
+making guide, Immigrant's Table. Floating as the "ready" cue is the common dumpling rule; recipes give it as boil a few
+minutes after they rise.
+
+## 2. Where it lives in the game
+
+- **Quest**: the step "Cook pierogi with Babcia" in Djadju's Snore (quest 4) becomes this session. The story stays:
+  the smell of the finished pierogi wakes Djadju ("PIEROGI?!"). The quest's step count, strip and rewards stay.
+- **Replay**: once the quest is done, Babcia at the baking island offers "Pierogi with Babcia" again as a play thing
+  (no chore rest). Later (phase 2): a filling choice on replay, picture cards: potato and cheese, strawberry
+  (summer, sweet, kids love them), sauerkraut and mushroom (Christmas Eve, Wigilia, ties into the Christmas content).
+- **Stage**: the baking island (`kitchen_island`, 5.55 / 1.05, top 0.78 m, 1.5 x 0.62) and the stove. Arianna is 1.2
+  m, Babcia 1.5 m: Arianna stands on a little step stool (a new prop, she hops up) on the south side, Babcia beside
+  her on her right. The gingerbread house and cookie tray are put away for the session (like the match puts the near
+  fence away) and come back after.
+- **Safety, in the story**: Babcia does everything hot (the pan, the boiling water, draining); Arianna drops the
+  pierogi in with Babcia's big spoon "carefully, from low down", and stays back from the stove otherwise.
+
+## 3. The session, beat by beat (about 6-7 minutes)
+
+Each chapter has one or two hands-on parts that she does with her finger, Babcia doing her half alongside, and a
+quick "Babcia speed!" time-lapse for repeats so nothing drags. Counts show in the quest strip (like 0/6).
+The ✕ (bottom left) leaves at any time: the session keeps its place by chapter ("Babcia kept your dough!") and starts
+there next time. The action button (bottom right) is only used for "Ready!" between chapters.
+
+| # | Chapter | What she does (gesture) | What Babcia does | Camera |
+|---|---------|-------------------------|------------------|--------|
+| 0 | Aprons on | Tap: Babcia hands her an apron, it appears on her; she hops onto the step stool. Then wash hands at the sink (the existing `wash_hands` hold) | Ties her own apron, "First, clean hands!" | Wide two-shot at the island, then a cut to the sink |
+| 1 | The filling | **Mash**: tap-tap-tap on the bowl, the masher squashes the potatoes, the lumps flatten tap by tap (about 8 taps). **Cheese**: drag the twaróg block over the bowl, it crumbles in. **Salt and pepper**: tap the shakers (pepper: Babcia sneezes, a little joke). **Stir**: circles in the bowl until it is smooth and yellow-white | Fries the onions in a pan (sizzle, golden), tips them in when she has mashed | Top-down on the bowl (fills the phone), cut to a low side shot of the onion pan, back to top-down |
+| 2 | The dough | **Flour volcano**: tilt the flour bag (drag down), a mound grows on the board in a puff. **The well**: poke the middle, a crater. **Egg**: tap the egg, it cracks on the bowl's rim and drops in the well. **Water**: hold, a little warm water. **Mix**: circles with the fork, the crater fills and goes shaggy. **Knead**: swipe forward to push, the dough stretches and folds back (Babcia turns it a quarter each time), it goes from shaggy and lumpy to smooth and round in about 6 pushes, flour dust puffs | Shows the first knead, then turns the dough; "Now it naps!" puts a bowl over it: a 3-second clock time-lapse | Top-down on the board; a close low angle on the knead (the push from the side); the clock time-lapse |
+| 3 | Rolling | **Rolling pin**: swipe up and down along the dough, it spreads into a thick oval in about 4 strokes. **The machine**: Babcia clamps the hand-crank roller to the island. She feeds the dough in; Arianna **turns the crank** (finger circles on the handle, clicks with each turn); the sheet comes out the other side longer and thinner, Babcia catches it over her hands. Three passes; between passes Babcia clicks the dial a notch thinner (1, 3, 5) and they fold it once | Feeds, catches, sets the dial, drapes the long strip on the floured board | Side-on close at roller height: the dough going into the rollers and coming out toward the camera; overhead as the long strip lies down; a short cut to the dial clicking |
+| 4 | Cutting | **The glass**: tap a spot on the strip, the glass comes down, twists, lifts a round out (a hole is left in the strip); 8 rounds over two strips, the rounds go on the floured tray | Gathers the scraps into a ball ("Only once more, or they get tough!") | Top-down on the strip; each press a small push-in |
+| 5 | Filling and pinching | For each of 6 rounds: **spoon**: drag from the filling bowl to the round, a ball lands in the middle. **Fold**: swipe across, the round folds over into a half moon. **Pinch**: drag along the edge, the edge presses shut under the finger and little pinches appear where the finger went (the falbanka frill for Babcia's, a neat pinched edge for Arianna's) | Shows the frill on the first one, close up; then "Babcia speed!" makes the other 18 in a time-lapse while Arianna does her 6 | Macro tilt on the round (fills the phone), the pinch a slow move along the edge; a pull back to the full tray (24 pierogi, hers marked by a slightly wobbly edge, on purpose) |
+| 6 | Cooking | At the stove: **plop**: tap each pierogi, Babcia lowers it into the pot with the slotted spoon on Arianna's tap, splash and steam. **Stir** gently (one circle). **Watch them float**: they sink, then rise one by one; tap each floater to lift it out with the spoon onto the plate (a little catching game, 6 floaters, missed ones bob around and wait) | Does the hot pot, lifts the lid, the steam | Above the pot looking down into the bubbling water (steam softening the edges); a cut to the plate filling up |
+| 7 | Golden and served | Babcia fries them in butter with the onions (sizzle, golden). **Sour cream**: tap each, a dollop lands; **dill**: a pinch sprinkle | Fries, flips with the pan (her own `flip_pan`) | Side-on at the pan, then a slow orbit round the plate as the steam curls |
+| 8 | The smell | The plate goes in Arianna's hands; the wavy smell lines drift to the living room; the quest's give step goes on as now ("PIEROGI?!") | "Smacznego!" | The smell lines lead the camera (the existing quest beat) |
+
+Babcia talks in short lines with a few Polish words she teaches as she goes (shown once with the English beside):
+"Mąka, flour!", "Jajko, egg!", "Smacznego!" (enjoy your meal). The words are a suggestion for the user to confirm.
+
+## 4. How it looks and feels (the bar)
+
+- **Everything answers the finger** (`docs/INTERACTION.md` 0): the finger trail, a sound per touch (thud of the knead,
+  ratchet clicks of the crank, the plop, the bubbling, the sizzle), flour dust puffs on every board touch, the dough
+  changing shape under the finger, never a step that only plays a canned animation after a tap.
+- **Real materials**: dough is matte creamy-white with a light flour dusting (a dust texture that thins where it is
+  touched), the boiled pierogi turn slightly glossy and translucent at the edges, the fried ones golden with brown
+  spots; steam (soft sprites) over the pot and the plate; flour on Babcia's and Arianna's hands and aprons by the end.
+- **Machines that move**: the roller's two steel rollers turn with the crank, the dial clicks, the clamp tightens; the
+  glass presses and twists; the slotted spoon dips.
+- **Cameras**: every chapter opens on a two-shot (who is doing what), cuts to the working close-up that fills the
+  portrait screen for the hands-on part, and ends on a small reaction (a nod, a high five, a laugh). Uses the quest
+  camera kit (`src/game/quests/camkit.ts`: dolly, orbit, crane, pullback, slowmo, the new `stay` and `cut`).
+
+## 5. What has to be made
+
+**Props** (headless Blender 4.2, new `blender/props/pierogi/`, one GLB `pierogi_props.glb`):
+hand-crank dough roller (clamp, two rollers, dial, crank handle, separate moving parts), wooden board, flour bag,
+egg and two shell halves, mixing bowl, potato masher, twaróg block, salt and pepper shakers, a drinking glass, fork,
+wooden spoon, slotted spoon, big pot with lid, frying pan, small onion pan, sour cream bowl and spoon, dill sprig,
+floured tray, step stool, two aprons (one child size), the pierogi themselves: raw, boiled, fried, each with a real
+pinched edge (and a frill version for Babcia's).
+
+**Deforming things, in code** (three.js, so they react to the finger frame by frame): the flour mound with its well,
+the dough ball (shaggy to smooth, stretched by the knead), the rolled sheet (thick oval to long thin strip, sagging
+over Babcia's hands as it comes out), the strip with round holes where the glass cut (an alpha mask, like the dish
+scrub's wipe layer), the folding round (a hinge across its middle), the edge pinches appearing along the finger's
+path, the mash surface going from lumpy to smooth.
+
+**New animation clips** for the shared skeleton (`blender/people/lib/clips.py`), each for both bodies (Babcia adult,
+Arianna child): `knead` (push with the heels of the hands, fold back), `roll_pin` (both hands on a rolling pin, back
+and forth), `crank` (one hand circling at the side), `press_glass`, `pinch_edge` (both hands at the edge, fingers
+pinching), `mash`, `crack_egg`, `sprinkle`, `catch_sheet` (Babcia, hands out flat under the strip), `apron_on`,
+`taste` (a bite and a happy wiggle). Existing ones reused: `stir`, `pour_bag`, `wash_hands`, `sneeze`, `flip_pan`,
+`clap`, `nod`, `talk`, `point`, `high_five`, `hug_low`, `cheer`. Every new clip is checked the way the user asked
+after the dojo: mid-motion frames from two angles on both bodies, and the joint check (no knee or elbow bending the
+wrong way) before it is used.
+
+**Game code**: `src/game/quests/pierogi/` (the session: chapters, gestures, cameras, save of the chapter reached,
+the "Babcia speed" time-lapses), hooked into Djadju's Snore as its cook step and as a replay offer at the island;
+sounds in `src/core/audio.ts` (crank ratchet, knead thud, plop, boil, egg crack); a test suite
+`tools/tests/pierogi.mjs` (every chapter can be finished with real taps and swipes at phone size, every target on
+screen and reachable, the ✕ leaves and the session resumes at its chapter, no errors) and play reels of every chapter
+that I look at before anything ships.
+
+## 6. Build order (each phase ends with pictures before the next)
+
+1. **Props**: the roller machine first (it is the centrepiece), then the rest; turntable pictures.
+2. **Clips**: the eleven new clips on both bodies; contact sheets of mid-motion frames, joint check.
+3. **Session code, chapters 0-3** (aprons to the machine) with the deforming dough; a play reel.
+4. **Chapters 4-8** (cutting to serving); a play reel.
+5. **Polish**: materials, steam, flour, sounds, cameras, Babcia's lines; the test suite; a full reel; wire into the
+   quest and the replay; docs; deploy.
+
+Phase 2 (after the user has played it): the filling choice on replay (strawberry, Christmas Eve sauerkraut and
+mushroom), a family meal at the table after Djadju wakes.
