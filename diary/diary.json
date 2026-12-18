@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-18T04:39:33Z",
+ "updated": "2026-12-18T16:11:26Z",
  "streams": [
   {
    "id": "plan",
@@ -2660,6 +2660,48 @@
      "w": 390,
      "h": 844,
      "caption": "The family photo"
+    }
+   ]
+  },
+  {
+   "n": 84,
+   "at": "2026-12-18T16:11:26Z",
+   "stream": "town",
+   "kind": "milestone",
+   "title": "The big match against Gregory",
+   "text": [
+    "Quest 21: Gregory (6, hyper, a little shorter) challenges her by message, first to 5. The ending was redone four times from pictures: a cut to the high five at the net, a cut to the trophy over her head, then the card on top of that picture. No more camera sweeps over an empty court."
+   ],
+   "images": [
+    {
+     "src": "img/084-the-big-match-against-gregory-1.jpg",
+     "w": 956,
+     "h": 675,
+     "caption": "High five, trophy, card"
+    }
+   ]
+  },
+  {
+   "n": 85,
+   "at": "2026-12-18T16:11:26Z",
+   "stream": "engine",
+   "kind": "milestone",
+   "title": "Easier buttons, and scrubbing that feels good",
+   "text": [
+    "One action button bottom right, one way out bottom left, in every screen. The button waits until she has stopped walking, so a tap to walk can't start a task by accident. A finished chore turns grey with a stopwatch for 6 minutes. Scrubbing leaves a glowing trail under the finger, sparkles, and a squeak that rises as the plate gets cleaner."
+   ],
+   "images": [
+    {
+     "src": "img/085-easier-buttons-and-scrubbing-tha-1.jpg",
+     "w": 1560,
+     "h": 800,
+     "caption": "Scrubbing a plate: trail, bubbles, sparkle finish"
+    },
+    {
+     "src": "img/085-easier-buttons-and-scrubbing-tha-2.jpg",
+     "w": 390,
+     "h": 379,
+     "caption": "A chore she just did: grey with a stopwatch"
     }
    ]
   }
