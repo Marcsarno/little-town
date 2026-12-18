@@ -759,5 +759,6 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   keepsake as the opening quest (now his pillow), and the stove version flew the camera over to the tray as the first
   tap was asked (it now opens on the tray). Results: quests 808/808, home 116/116, town 123/123, school 99/99, ipad
   42/42, squishy shop 43/43, dojo 73/73, load 55/55, pierogi 7/7 and stove 7/7, flow 177/180 (the 3 known flaky
-  star-count checks), tennis 58/60 (the ball 1 to 2 frames past the left edge as it comes in; tennis code unchanged).
+  star-count checks), tennis 58/60 then 60/60 on a re-run (the ball 1 to 2 frames past the left edge as it comes in: timing, a
+  flaky check).
 - Next: apron and hand-wash opening, replay from Babcia after the quest, the filling choice (docs/PIEROGI.md phase 2).
