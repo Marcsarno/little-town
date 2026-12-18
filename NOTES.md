@@ -626,3 +626,41 @@ Production is `6486cc4` (deployment `dpl_2xA3YVZZuFxXaXtjfResk79YQYjC`), live ch
   tennis camera and coach size, home arrival roof, duck hint, dojo bow-out re-check, `CHRIS_HOME`, Dad's seat spot,
   Djadju back gap; Fable packet: Lilah's run and arms, walk-to-run phase match, the noclip / spin overages; diary
   viewer rebuild (83 clips); music when the user's Suno tracks arrive (`docs/AUDIO_PLAN.md`).
+
+## State on Dec 19, 2026: all ten new quests online (`0cbaa3a`); Gregory and the iPad in progress
+
+Production is `0cbaa3a` (deployment `dpl_GFDAXEbNghnVX9kZpp3xNdqiQB6P`), live check 0 errors. Clean-copy run on it:
+quests 794/794, home 116/116, flow 186/186, town 123/123, tennis 52/52, dojo 73/73, squishy 43/43, clips 19/19,
+load and sound pass, school 98/99 (the stale (j) recess check).
+
+- Quests 11-20 are all built and live. Place quests: `7bb96cb` (kite, ballbot, stripe after a finishing round: the
+  park test hook was measuring undrawn bodies, quest props now wait for the person who needs them so the load budget
+  holds, school clue card hides on game time), `0cbaa3a` (bigsquish, showtell). The giant squishy is drawn in code
+  (no model). Weak, for the leftover packet: about 1 s of empty street after the squishy pops; the squishy rides
+  half under the sound button on the cross-town road; show-and-tell's squish ending is a wide shot and its pullback
+  starts too close on her face.
+- New on Dec 18 from the user (plan: `docs/IPAD_AND_MATCH.md`):
+  1. A real tennis match against **Gregory**, Arianna's real tennis friend (a boy, 6, very hyper, a bit shorter than
+     her, short light-brown hair, light skin). Quest 21 `match`, first to 5, same swipe as the lesson.
+  2. **Her iPad** as the game's menu, in first person (she holds it up in two hands; Messages from the quest givers,
+     To do, Map with auto-drive, Squishies, Shelf). Not a phone. "Bigger", because the game is already on a phone.
+- `1e54508` + `4f16b0e` (Fable): `gregory.glb` (1.10 m; `hyper_idle`, `fist_pump`, `flop`, `flop_up`, `zoomies`),
+  `high_five_down` for the taller child, `ipad.glb`, `ipad_fp.glb` (first-person hands), Arianna's `ipad_out` /
+  `ipad_hold` / `ipad_away`, `match_props.glb` (`keep_trophy`, `umpire_chair`). The pack has 92 clips. Numbers in
+  `docs/CLIPS_HANDOFF.md` section 8. Pictures were sent to the user; no word yet on Gregory's likeness.
+- `f5ea4c0` (Fable, animation leftovers): Lilah's own toddler run; own `sit` for Dad, Mom, Djadju, Lilah on their
+  real seats and `SPOTS.dad` corrected; lead noclip 0 of 408 pairs over 5 mm; spin hits 0; Babcia `pose_photo`.
+  Not yet in a deployed build (goes out with the iPad). Left: Lilah's arms in shared pack clips (the guard is off for
+  her: `GUARD_MIN_ARM` 0.07 vs her 0.054 m arm, needs `clip-pack.ts`); quest seat heights in `quests/home.ts` /
+  `home2.ts` (sofa and armchair 0.45 should be 0.49, kitchen 0.47 should be 0.43); Mom on tiptoe on the sofa; Djadju's
+  feet dangle; Dad's `read_sit` 5 cm into the armchair; Babcia's left sleeve trim.
+- `acbb407` (Opus, work in progress, NOT deployed): the iPad menu, `src/game/ipad/`, code map `docs/IPAD.md`, suite
+  `tools/tests/ipad.mjs`. First pass works in every scene. Director's review sent back one round: the screen must be
+  much bigger (screen rect ~94% of the page width after a push-in), content laid out for it (map pins 64 px+ with
+  names), first-person arms render like sausage rings in the game, the lowering shows a placeholder, markers fill
+  the view when opened next to a person.
+- Flaky under CPU load (not regressions): flow (g)/(h) star count-up (the reward card flies its stars on real-time
+  timers), town (p) tag, tennis (b) one ball frame / coach 74 px.
+- Next: the match (Opus, after the iPad is accepted), then a leftover packet (recess opening shot and stale school
+  (j), tennis camera, home arrival roof, duck hint, `CHRIS_HOME`, the items above), the diary viewer rebuild (92
+  clips, Gregory), music when the user's Suno tracks arrive.
