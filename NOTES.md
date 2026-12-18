@@ -706,3 +706,34 @@ before they ship.
   squishy under the sound button, show-and-tell's ending, quest seat heights, Lilah's arms in pack clips, recess
   opening and the stale school (j) check); the flaky flow (g)/(h) star count; the diary entry and viewer rebuild (92
   clips, Gregory); music when the user's Suno tracks arrive.
+
+## State on Dec 20, 2026: Pierogi with Babcia (built, not yet online)
+
+The user (Dec 19) on Djadju's Snore: the cook step must be Babcia and Arianna making pierogi together, from scratch,
+realistic and animated, with different camera angles and the dough going through the machines; "Not just this cheap
+little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says what was built and what differs).
+
+- `4842c71`: the snore quest's step `cook` is now the quest-only station **`pierogi`** (`src/game/quests/pierogi/`),
+  55 steps in seven chapters at the kitchen island, then the stove: potatoes from Babcia's pot, mash, twaróg, salt
+  and pepper (Babcia sneezes, "Na zdrowie!"), stir; flour from the MĄKA sack, a well, crack the egg, Babcia's
+  water, fork, knead x5 (Babcia counts Raz..Pięć), rest under the bowl (clock time-lapse); rolling pin; Babcia's
+  roller (clamped beside her, Babcia feeds the top, Arianna cranks, a click thinner between three passes, the sheet
+  runs out along the worktop, Babcia lays it on the board); six rounds cut with the glass; three filled, folded and
+  pinched by her, Babcia's rope edge (falbanka) on one, "Babcia speed!" fills the tray; at the stove: plop, stir,
+  they float, scoop into the butter, golden, the plate, sour cream, dill; they turn round with the plate,
+  "Smacznego!". Same step id, so saves and the quest's step count are unchanged.
+- How it moves: the props are code-animated, the hands follow them after the clip has posed the body
+  (`reach.ts`: two-bone IK on each arm, a bend and twist at the spine, head look; `Actor.afterPose`). Dough shapes
+  in code (`dough.ts`: flour heap, dough ball shaggy to smooth, rolled round, the sheet as a ribbon with a canvas
+  texture where the glass cuts holes, fold-over rounds, pinches, the filling bowl, steam).
+- Props: `blender/props/pierogi/build_pierogi_props.py` -> `public/models/pierogi_props.glb` (24k tris: the roller
+  with turning rollers, crank, dial and the BABCIA plate, board, MĄKA sack, egg, bowl, masher, twaróg, shakers,
+  glass, fork, spoons, pin, pot, lid, pan, sour cream, dill, tray, step stool, two crimped pierogi).
+- Engine bits: `ctx.reframe()` for a new camera mid-activity (cut or swing, any facing; the run's `focus` follows it,
+  so family members near the new picture step aside); `QuestPose.inShot` keeps Babcia in a close-up; a house thing
+  with `userData.keepSolid` is never faded (the island, filmed from across it).
+- Test: `tools/tests/pierogi.mjs` (start, every target on screen, runs to its end, quest moves on, no errors;
+  `--shots DIR --every` takes a picture at each step's start and middle). 7/7. `quests.mjs` (a) and (d) now go to
+  the island for that step.
+- Next: run the full suites on a clean copy, deploy, diary entry; then a reel review of the fold / pinch close-ups,
+  apron and hand-wash opening, replay from Babcia after the quest, the filling choice (docs/PIEROGI.md phase 2).

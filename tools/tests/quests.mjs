@@ -7,7 +7,7 @@
 //    on the shelf, and a tap on it wobbles it.
 // b: reload mid-quest (socks, 2 of 5 found) resumes at the same step with the same socks found
 // c: bedtime with a quest on: still on (same step) the next day
-// d: daily jobs card and bonus work with a quest on, and after the quest ran a station (the cook)
+// d: daily jobs card and bonus work with a quest on, and after the quest ran its own station (the pierogi)
 // e: an old save without the quests part loads as before (cookies offered, nothing else changed)
 // f: replays: once all built quests are done one comes back a day (seeded), 1 star + 2 bubbles, no keepsake
 // g: 600x800: the three quests once more, layout checks only
@@ -529,11 +529,12 @@ async function snore(g, opts = {}) {
   // 3 cook
   await g.stripIs('snore 3', T.snore.strips[2]);
   const l3a = await g.talk('snore 3 say', { first: 2 });
-  await g.way('snore 3', 'station:cook', [-1.5, 3.0]);
-  await g.walkTo(6.7, -3.9);
-  if (await g.pressButton('station', 'snore 3 cook')) {
+  // the pierogi with Babcia (a quest-only station at the island, src/game/quests/pierogi; its own test: pierogi.mjs)
+  await g.way('snore 3', 'station:pierogi', [-1.5, 3.0]);
+  await g.walkTo(5.62, -0.25);
+  if (await g.pressButton('station', 'snore 3 pierogi')) {
     await g.tick(3);
-    await g.runStation('snore 3 cook', opts.pics ? 'cooking-pierogi' : null);
+    await g.runStation('snore 3 pierogi', opts.pics ? 'cooking-pierogi' : null);
   }
   void l3a;
   // 4 give
@@ -1657,16 +1658,15 @@ try {
     await g.talk('d snore say', { first: 3 });
     const j0 = await g.page.evaluate(() => __lt.jobs());
     const stars0 = (await g.st()).stars;
-    // the quest's cook step: started by the station button, the cook counts for the quest and as a station
-    await g.walkTo(6.7, -3.9);
-    await g.pressButton('station', 'd cook (quest)');
+    // the quest's cooking step: its own station at the island (pierogi with Babcia); it is not a daily job
+    await g.walkTo(5.62, -0.25);
+    await g.pressButton('station', 'd pierogi (quest)');
     await g.tick(2);
     const label = await g.page.evaluate(() => document.querySelector('.hud .task')?.textContent ?? '');
-    await g.runStation('d cook');
+    await g.runStation('d pierogi');
     await g.tick(1);
     const s1 = await g.st(), q1 = await g.q();
-    const cookJob = j0.jobs.some((j) => j.id === 'cook');
-    check('d: the quest ran the cook station: the quest moved on, the station counts today (its star once)', q1.active?.stepId === 'give' && s1.stations.jobs !== undefined && (await savedGame(g.page)).stationsToday.includes('cook') && s1.stars === stars0 + 1 + (cookJob && j0.jobs.length === 1 ? 2 : 0),
+    check('d: the quest ran the pierogi station: the quest moved on, no daily star for it', q1.active?.stepId === 'give' && s1.stations.jobs !== undefined && s1.stars === stars0,
       `active ${JSON.stringify(q1.active)} stars ${stars0} -> ${s1.stars} task "${label}"`);
     // today's jobs, with the quest still on: each runs, the bonus comes once all are done
     for (const j of j0.jobs) {
@@ -1681,8 +1681,8 @@ try {
     const chip = await g.page.evaluate(() => document.querySelector('.hud .jobs-btn span')?.textContent ?? null);
     check('d: with a quest on, the jobs card fills and the bonus is given', sv.jobsBonusToday === true && j1.jobs.every((j) => j.done) && chip === `${j1.jobs.length}/${j1.jobs.length}`, `bonus ${sv.jobsBonusToday}, chip ${chip}, jobs ${JSON.stringify(j1.jobs.map((j) => [j.id, j.done]))}`);
     check('d: the quest is still on at the same step after the jobs', (await g.q()).active?.stepId === 'give', JSON.stringify((await g.q()).active));
-    const n = j0.jobs.filter((j) => j.id !== 'cook').length;
-    check('d: stars: one per station the first time today, 2 for the bonus, nothing extra from the quest step', sv.stars === stars0 + 1 + n + 2, `stars ${stars0} -> ${sv.stars} (${n} other jobs)`);
+    const n = j0.jobs.length;
+    check('d: stars: one per station the first time today, 2 for the bonus, nothing extra from the quest step', sv.stars === stars0 + n + 2, `stars ${stars0} -> ${sv.stars} (${n} jobs)`);
     await finishAll(g);
     await g.close();
   }
@@ -1858,7 +1858,9 @@ try {
       await g.tick(1);
       for (let t = 0; t < 16 && (await g.h()).arriving; t += 0.5) await g.tick(0.5);
       await g.talk(`k ${id} say`, { first: 2 });
-      await g.walkTo(6.7, -3.9);
+      // (the snore quest's pierogi are made at the island with Babcia, its own station)
+      if (id === 'snore') await g.walkTo(5.62, -0.25);
+      else await g.walkTo(6.7, -3.9);
       // the cake step: Mom gets curious 3 s in ("Quick! Distract Mom!"); with ONE button the distraction holds
       // the button until it is pressed (docs/INTERACTION.md), so it is pressed first, as in surprise 2
       if (id === 'surprise') {
