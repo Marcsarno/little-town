@@ -40,6 +40,10 @@ const DAD_WAIT: P = { x: 11.6, z: -4.2 };
 const RUN0: P = { x: 8.5, z: -10.9 };
 const RUN1: P = { x: 12.9, z: -10.9 };
 const DAD_RUN: P = { x: 8.0, z: -12.2 };
+/** The cloud game starts on the west of the lawn, 4 m clear of the tree's side: the kite flies north of her and the
+ *  camera goes up behind it without the tree ever between them (east of here it would be). */
+const SKY_SPOT: P = RUN0;
+const DAD_SKY: P = { x: RUN0.x + 1.7, z: RUN0.z + 0.5 };
 /** The kite drawn a little big (1.5x: a 0.75 x 1 m sail) so it reads from the park camera and in the sky. */
 const KITE_SIZE = 1.5;
 const DAD_H = 1.78;
@@ -52,6 +56,8 @@ const RING_V = 6;         // m/s toward the kite
 const RING_HIT = 0.95;    // m sideways from the ring's middle that still goes through (the hole is 0.9)
 const SKY_Y = 12;         // the kite's height in the cloud game
 const SKY_AHEAD = 9;      // m north of her
+/** The shake shot's camera: from 30 degrees east of south (the tree's front, she and Dad on its west side). */
+const SHAKE_AZ = 30;
 
 export interface KiteHost {
   town: TownScene;
@@ -109,6 +115,14 @@ export class KiteDay {
   /** What the park camera frames while a step runs (TownScene.questFocus from Park.view), and her smallest size. */
   private focus: (() => THREE.Vector3[]) | null = null;
   private focusPx = 92;
+  /** A held shot over the park view (the tree shake: low and from the side, so she, Dad and the kite are big). */
+  private shot: CamPose | null = null;
+  private shotK = 0;
+  private fitCam = new THREE.PerspectiveCamera();
+  /** The tree wobble (the town's block mesh that has the tree, on a copy of its material while the shake is on). */
+  private wob: { mesh: THREE.Mesh; was: THREE.Material | THREE.Material[] }[] = [];
+  private wobU = { value: new THREE.Vector3() };
+  private wobT = 9;
   readonly log: string[] = [];
 
   constructor(private h: KiteHost) {
@@ -249,6 +263,8 @@ export class KiteDay {
     t.questFoot = false;
     t.questFocus = null;
     this.focus = null;
+    this.shot = null;
+    this.wobbleOn(false);
     this.setButton(null);
     if (t.mode === 'foot') this.h.kit.ui.setAction('backcar', '🚗', 'Get in');
   }
@@ -441,19 +457,146 @@ export class KiteDay {
     d?.play('idle', 1, 0.3);
   }
 
-  /** Where the kite hangs in the tree: on its front (the side the camera sees), a little west of the middle. */
+  /** Where the kite hangs in the tree: on its front (the side the camera sees), a little west of the middle, low
+   *  enough (about 2.9 m up on the real tree) that the shake shot has her, Dad and the kite big in one picture. */
   private treeSpot() {
-    const tr = this.tree, y = Math.min(tr.top - 2.5, tr.y0 + (tr.top - tr.y0) * 0.42);
+    const tr = this.tree, y = Math.min(tr.top - 2.5, tr.y0 + (tr.top - tr.y0) * 0.3);
     return new THREE.Vector3(tr.x - 0.5, y, tr.z + this.treeR(y) * 0.92 + 0.15);
   }
 
-  /** Where she shakes the tree (south-east of it, facing it) and where Dad stands (south-west, looking up). */
+  /**
+   * Where she shakes the tree (south-west of it, facing it: side-on to the shake shot's camera, so the push reads)
+   * and where Dad stands (west of the tree, looking up at the kite: his face toward the camera).
+   */
   private shakeSpots() {
-    const tr = this.tree, a = THREE.MathUtils.degToRad(22), r = tr.collider + 0.3;
+    const tr = this.tree, a = THREE.MathUtils.degToRad(-50), r = tr.collider + 0.12;   // her hands on the lowest tier
     const her = { x: tr.x + Math.sin(a) * r, z: tr.z + Math.cos(a) * r };
-    const b = THREE.MathUtils.degToRad(-30), rd = tr.collider + 1.2;
+    const b = THREE.MathUtils.degToRad(-80), rd = tr.collider + 1.2;
     const dad = { x: tr.x + Math.sin(b) * rd, z: tr.z + Math.cos(b) * rd };
     return { her, dad };
+  }
+
+  /** Where the things shaken out land: a step in front of her, on the camera's side (clear of the bench). */
+  private landSpot(i: number) {
+    const { her } = this.shakeSpots();
+    const az = THREE.MathUtils.degToRad(SHAKE_AZ);
+    const side = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az));
+    return new THREE.Vector3(her.x + Math.sin(az) * 1.0, 0, her.z + Math.cos(az) * 1.0).addScaledVector(side, (i - 1.5) * 0.3);
+  }
+
+  /**
+   * The shake shot: from the south-south-east, low (16 degrees down), as close as fits her and Dad (feet to over the
+   * head), the kite in the tree and where things land, between the quest strip and the big button.
+   */
+  private shakeShot(): CamPose {
+    const { her, dad } = this.shakeSpots(), k = this.treeSpot();
+    const az = THREE.MathUtils.degToRad(SHAKE_AZ), side = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az));
+    const pts: THREE.Vector3[] = [
+      new THREE.Vector3(her.x, 0, her.z), new THREE.Vector3(her.x, 1.5, her.z),
+      new THREE.Vector3(dad.x, 0, dad.z), new THREE.Vector3(dad.x, DAD_H + 0.2, dad.z),
+      // his body and arms, not only his middle, so he is not cut by the edge
+      new THREE.Vector3(dad.x, 1.0, dad.z).addScaledVector(side, -0.5), new THREE.Vector3(dad.x, 1.0, dad.z).addScaledVector(side, 0.5),
+      k.clone().add(new THREE.Vector3(-0.45, 0.6, 0)), k.clone().add(new THREE.Vector3(0.45, -0.5, 0)),
+      this.landSpot(0), this.landSpot(3),
+    ];
+    return this.fit(pts, SHAKE_AZ, 16, 40);
+  }
+
+  /**
+   * A pose that looks at `pts` from azimuth `azDeg` (0: from the south), `pitchDeg` down, as close as fits them all in
+   * the picture between the quest strip (and a line said over a head) and the big button.
+   */
+  private fit(pts: THREE.Vector3[], azDeg: number, pitchDeg: number, fov: number): CamPose {
+    const st = this.h.stage, play = st.playRect(), W = st.width, H = st.height;
+    const top = play.y + 96, bottom = Math.max(play.y + play.h, H * 0.8), M = 24;
+    const cam = this.fitCam;
+    cam.fov = fov;
+    cam.aspect = W / Math.max(1, H);
+    cam.near = 0.1;
+    cam.far = 200;
+    cam.updateProjectionMatrix();
+    const az = THREE.MathUtils.degToRad(azDeg), pitch = THREE.MathUtils.degToRad(pitchDeg);
+    const back = new THREE.Vector3(Math.sin(az) * Math.cos(pitch), Math.sin(pitch), Math.cos(az) * Math.cos(pitch));
+    const look = new THREE.Vector3();
+    for (const p of pts) look.add(p);
+    look.divideScalar(Math.max(1, pts.length));
+    const v = new THREE.Vector3();
+    const box = (d: number) => {
+      cam.position.copy(look).addScaledVector(back, d);
+      cam.lookAt(look);
+      cam.updateMatrixWorld();
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const p of pts) {
+        v.copy(p).project(cam);
+        const x = ((v.x + 1) / 2) * W, y = ((1 - v.y) / 2) * H;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+      return { x0, x1, y0, y1 };
+    };
+    let d = 8;
+    for (let it = 0; it < 4; it++) {
+      // as close as fits (the box's size), then move the look so the box sits in the middle of the room
+      let lo = 2, hi = 40;
+      for (let i = 0; i < 24; i++) {
+        const m = (lo + hi) / 2, b = box(m);
+        if (b.x1 - b.x0 <= W - 2 * M && b.y1 - b.y0 <= bottom - top) hi = m; else lo = m;
+      }
+      d = hi;
+      const b = box(d);
+      const pxPerM = H / (2 * d * Math.tan(THREE.MathUtils.degToRad(fov) / 2));
+      const dx = ((b.x0 + b.x1) / 2 - W / 2) / pxPerM, dy = ((b.y0 + b.y1) / 2 - (top + bottom) / 2) / pxPerM;
+      const right = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)), up = new THREE.Vector3().crossVectors(right, back.clone().negate()).normalize();
+      look.addScaledVector(right, dx).addScaledVector(up, -dy);
+    }
+    return { pos: look.clone().addScaledVector(back, d), look: look.clone(), fov, shift: 0 };
+  }
+
+  /** The tree wobbles (its tiers sway, the top most): on a copy of the town block's material while the shake is on. */
+  private wobbleOn(on: boolean) {
+    if (!on) {
+      for (const w of this.wob) w.mesh.material = w.was;
+      this.wob = [];
+      return;
+    }
+    if (this.wob.length || !this.h.town.usingModel) return;
+    const tr = this.tree, block = this.h.town.scene.getObjectByName('block_ne');
+    if (!block) return;
+    const tree = new THREE.Vector4(tr.x, tr.z, tr.y0, tr.top);
+    block.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || Array.isArray(m.material) || !(m.material as THREE.MeshStandardMaterial).isMeshStandardMaterial) return;
+      m.updateMatrixWorld(true);
+      if (!m.matrixWorld.equals(new THREE.Matrix4())) return;   // the town's blocks are in world space
+      const mat = (m.material as THREE.MeshStandardMaterial).clone();
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uWob = this.wobU;
+        sh.uniforms.uTree = { value: tree };
+        sh.vertexShader = 'uniform vec3 uWob;\nuniform vec4 uTree;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+          {
+            float hh = (transformed.y - uTree.z) / max(0.1, uTree.w - uTree.z);
+            vec2 dq = transformed.xz - uTree.xy;
+            float rr = max(0.5, ${tr.R0.toFixed(3)} * (1.0 - clamp(hh, 0.0, 1.0))) + 0.6;
+            if (hh > -0.04 && hh < 1.25 && dot(dq, dq) < rr * rr) { float k = clamp(hh, 0.0, 1.25); transformed.xz += uWob.xy * (k * k); }
+          }`);
+      };
+      mat.customProgramCacheKey = () => 'kite-tree-wobble';
+      this.wob.push({ mesh: m, was: m.material });
+      m.material = mat;
+    });
+    this.log.push('wobble:' + this.wob.length);
+  }
+
+  /** A push: the tree sways away from her and back a few times. */
+  private wobble() {
+    this.wobT = 0;
+  }
+
+  private updateWobble(dt: number) {
+    this.wobT += dt;
+    const { her } = this.shakeSpots(), tr = this.tree;
+    const away = new THREE.Vector2(tr.x - her.x, tr.z - her.z).normalize();
+    const a = this.wobT < 1.6 ? 0.22 * Math.exp(-this.wobT * 2.6) * Math.sin(this.wobT * 15) : 0;
+    this.wobU.value.set(away.x * a, away.y * a, 0);
   }
 
   async shake(index: number) {
@@ -465,10 +608,13 @@ export class KiteDay {
     if (this.mode !== 'tree' && this.mode !== 'gust') { this.setMode('tree'); if (this.kite) this.kite.position.copy(spot); }
     const { her: hs, dad: ds } = this.shakeSpots();
     this.frameOn(() => [...this.body(her), ...this.body(d), spot.clone().setY(spot.y + 0.6)], 60);
+    this.wobbleOn(true);
     await Promise.all([this.walk(her, hs, 2.8), d ? this.walk(d, ds, 2.6) : null]);
     if (!this.h.live()) return;
     this.face(her, this.tree.x, this.tree.z);
     if (d) { this.face(d, spot.x, spot.z); d.play('look_up', 1, 0.3); }
+    // the camera comes down low and to the side: her push, Dad, the kite and what falls out all big in one picture
+    this.shot = this.shakeShot();
     const n = TEXT.kite.tree.fall.length;
     for (let i = 0; i <= n; i++) {
       await this.button('q:kite_shake', '🌳', TEXT.kite.tree.button);
@@ -480,9 +626,11 @@ export class KiteDay {
       const push = packEvent('shake_tree', 'push') ?? 0.27, push2 = packEvent('shake_tree', 'push2') ?? 0.87;
       await this.h.wait(push);
       this.rustle(0.8);
+      this.wobble();
       await this.h.wait(Math.max(0.05, push2 - push));
       if (!this.h.live()) return;
       this.rustle(1);
+      this.wobble();
       if (i < n) this.drop(i);
       else { this.setMode('fall', undefined, 1.4); audio.whoosh(1.3); }
       await this.h.wait(0.3);
@@ -499,6 +647,8 @@ export class KiteDay {
     d?.play('clap', 1, 0.3);
     await this.h.wait(1.6);
     if (!this.h.live()) return;
+    this.shot = null;
+    this.wobbleOn(false);
     this.h.done(index);
     her.play('idle', 1, 0.3);
     d?.play('idle', 1, 0.3);
@@ -534,7 +684,7 @@ export class KiteDay {
     o.rotation.set(0, 0, 0);
     o.scale.setScalar(size);
     o.traverse((m) => { if ((m as THREE.Mesh).isMesh) { m.castShadow = true; m.receiveShadow = true; } });
-    const tr = this.tree, d = this.dad, her = this.her.object.position;
+    const tr = this.tree, d = this.dad;
     let start: THREE.Vector3, v: THREE.Vector3;
     if (kind === 'acorn' && d) {
       // from the branches right above Dad's head
@@ -545,7 +695,7 @@ export class KiteDay {
       // out of the tree's front onto the lawn between her and Dad
       const y = tr.y0 + 1.4 + i * 0.4, a = i % 2 ? -0.25 : 0.2;
       start = new THREE.Vector3(tr.x + Math.sin(a) * this.treeR(y), y, tr.z + Math.cos(a) * this.treeR(y));
-      const land = new THREE.Vector3((her.x + (d?.object.position.x ?? her.x)) / 2 + (i - 1.5) * 0.4, 0, Math.max(her.z, d?.object.position.z ?? her.z) + 0.4);
+      const land = this.landSpot(i);
       const T = 0.85;
       v = new THREE.Vector3((land.x - start.x) / T, (0 - start.y + 0.5 * 9.8 * T * T) / T, (land.z - start.z) / T);
     }
@@ -586,7 +736,7 @@ export class KiteDay {
     if (this.spool) this.spool.visible = true;
     // back onto the lawn; the kite up into the sky
     this.frameOn(() => [...this.body(her), ...this.body(d)]);
-    await Promise.all([this.walk(her, RUN1, 2.8), d ? this.walk(d, { x: RUN1.x - 1.7, z: RUN1.z + 0.5 }, 2.6) : null]);
+    await Promise.all([this.walk(her, SKY_SPOT, 2.8), d ? this.walk(d, DAD_SKY, 2.6) : null]);
     if (!this.h.live()) return;
     const hp = her.object.position;
     const K = new THREE.Vector3(hp.x, SKY_Y, hp.z - SKY_AHEAD);
@@ -741,13 +891,27 @@ export class KiteDay {
     this.sky += (this.skyWant > this.sky ? 1 : -1) * dt / 1.3;
     this.sky = THREE.MathUtils.clamp(this.sky, Math.min(before, this.skyWant), Math.max(before, this.skyWant));
     this.skyX += (this.kx - this.skyX) * damp(3, dt);
+    this.shotK = THREE.MathUtils.clamp(this.shotK + (this.shot ? 1 : -1) * dt / 0.9, 0, 1);
+    if (this.wob.length) this.updateWobble(dt);
     const t = this.h.town;
     if (this.onFoot && this.focus && t.park) t.questFocus = t.park.view(this.focus(), this.focusPx);
     if (this.beatView) t.questView = this.beatView;
     else if (this.sky > 0.001) t.questView = this.skyPose();
+    else if (this.shotK > 0.001) t.questView = this.shotPose();
     else t.questView = null;
     this.hint.update(dt);
   }
+
+  /** The held shot, eased in from the park view (and back out when it is let go). */
+  private shotPose(): CamPose {
+    const b = this.h.town.questBase, k = this.shotK * this.shotK * (3 - 2 * this.shotK);
+    if (this.shot) this.shotLast = this.shot;
+    const s = this.shotLast!;
+    const pos = b.pos.clone().lerp(s.pos, k);
+    this.clearTree(pos);
+    return { pos, look: b.look.clone().lerp(s.look, k), fov: b.fov + (s.fov - b.fov) * k, shift: b.shift * (1 - k) };
+  }
+  private shotLast: CamPose | null = null;
 
   private skyPose(): CamPose {
     const b = this.h.town.questBase;
@@ -940,6 +1104,7 @@ export class KiteDay {
     t.questView = null;
     t.questFoot = false;
     t.questFocus = null;
+    this.wobbleOn(false);
     this.hint.set(null);
     this.hint.root.remove();
     for (const o of this.things) o.removeFromParent();

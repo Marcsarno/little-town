@@ -81,6 +81,8 @@ export class SchoolQuests extends AwayQuests {
   private btnPress: (() => void) | null = null;
   private card: HTMLDivElement;
   private answers: HTMLDivElement;
+  /** Clue cards shown so far (a right answer hides only its own card). */
+  private clueN = 0;
   private clue: { c: Clue; res: () => void; wrong: number[] } | null = null;
   private log: string[] = [];
   /** An establishing shot for now (everything in focus fits; she may be small). */
@@ -420,6 +422,7 @@ export class SchoolQuests extends AwayQuests {
     this.answers.hidden = false;
     audio.pop(1.2, 0.12);
     this.clue = { c, res, wrong: [] };
+    this.clueN++;
   }
 
   private answer(k: number) {
@@ -433,7 +436,9 @@ export class SchoolQuests extends AwayQuests {
       audio.ding(1.3);
       this.log.push(`right_${ch.spot}`);
       this.clue = null;
-      setTimeout(() => { this.card.hidden = true; this.answers.hidden = true; }, 250);
+      // the card goes a moment later (game time), unless the next clue's card is already up by then
+      const n = this.clueN;
+      void this.wait(0.25).then(() => { if (this.clueN === n) { this.card.hidden = true; this.answers.hidden = true; } });
       q.res();
       return;
     }

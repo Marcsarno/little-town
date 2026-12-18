@@ -245,6 +245,8 @@ export class HomeQuests implements QuestScene {
   private gi: GiWorld | null = null;
   private giHold = true;
   private giBag: THREE.Object3D | null = null;
+  /** The quest on offer shows a prop on this giver: the props file is fetched once she is loaded. */
+  private propsFor: FamilyId | null = null;
   private giFly: { o: THREE.Object3D; a: number } | null = null;
   private chase: { n: number; running: boolean; flopped: boolean; grabbed: boolean } | null = null;
   private stinkTex = glyphTexture((g) => {
@@ -389,8 +391,10 @@ export class HomeQuests implements QuestScene {
   }
 
   offer(def: QuestDef | null): Promise<void> | null {
-    if (!def) { this.offering = null; return null; }
-    if (def.id === 'shoe' || def.id === 'gi') void this.ready();   // Babcia holds her shoe out, Mom's gi bag stinks by her feet
+    if (!def) { this.offering = null; this.propsFor = null; return null; }
+    // Babcia holds her shoe out, Mom's gi bag stinks by her feet: the props file comes once the giver is in (a new
+    // game's first frame does not wait for it, and it is not among what loads in the first seconds; update())
+    this.propsFor = def.id === 'shoe' ? 'babcia' : def.id === 'gi' ? 'mom' : null;
     return new Promise<void>((res) => (this.offering = { def, res, walking: false }));
   }
 
@@ -2252,6 +2256,7 @@ export class HomeQuests implements QuestScene {
     // the surprise: Mom gets curious a few seconds into the cake step (and again when a balloon is up)
     if (act?.id === 'surprise' && step?.id === 'cake' && !this.distracted.has('cake') && !this.alarm && !d.busy() && !this.talking && this.t - this.stepT > 3) void this.distract();
     this.updateBalloons();
+    if (this.propsFor && d.family?.actorOf(this.propsFor)) { this.propsFor = null; void this.ready(); }
     this.updateShoe(dt);
     this.updateGi(dt);
     this.q2.update(dt);

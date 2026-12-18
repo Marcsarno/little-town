@@ -1087,6 +1087,13 @@ export class Park {
   // ------------------------------------------------------------------ test hooks
   private screenBox(o: THREE.Object3D | null) {
     if (!o) return null;
+    // a skinned body's precise box reads its bind inverse (an "attached" skin's is set in updateMatrixWorld, not in
+    // updateWorldMatrix) and the bone matrices, which only a render brings up to date: the hook-driven tests tick
+    // without rendering, so bring them up to date here (else the box is offset by where she was at the last drawn
+    // frame, e.g. by the car, or thousands of px off)
+    o.updateWorldMatrix(true, false);
+    o.updateMatrixWorld(true);
+    o.traverse((m) => { if ((m as THREE.SkinnedMesh).isSkinnedMesh) (m as THREE.SkinnedMesh).skeleton.update(); });
     const box = new THREE.Box3().setFromObject(o, true);
     if (box.isEmpty()) return null;
     const st = this.d.stage, cam = this.d.camera();

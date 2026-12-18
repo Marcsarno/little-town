@@ -401,12 +401,13 @@ export class DojoQuests extends AwayQuests {
     her.play('kick_front', 1, 0.08);
     const ct = packEvent('kick_front', 'contact') ?? 0.47;
     const centre = this.board ? this.board.position.clone().add(new THREE.Vector3(0, BOARD / 2, 0)) : hit.clone();
-    // a slow drift on her side of the open south (from 30 to 55 degrees off the kick line's side): the board's face,
-    // her kicking leg and Coach Rafa all in view, nobody in front of the board; looking at the middle of the pair
+    // side-on from the open south, square to the kick line (10 degrees round to Coach Rafa's side, so a little of the
+    // board's face shows between his hands; a slow drift of 10 degrees): the two of them in profile, the board between
+    // them, her kicking leg reaching out past her body, nobody in front of the board
     const pair = centre.clone().setX((coach.pos.x + her.pos.x) / 2);
     const cur = g.glide.cur.pos;
     const baseDeg = THREE.MathUtils.radToDeg(Math.atan2(cur.x - pair.x, cur.z - pair.z));
-    const camDone = this.cam!.orbit(pair, { deg: 25, dist: 3.0, height: 1.1 - (pair.y - y), startDeg: 42.5 - baseDeg, lookY: y + 0.78, fov: 46, secs: 1.7, hold: 0.45 });
+    const camDone = this.cam!.orbit(pair, { deg: 10, dist: 5.0, height: 0.95 - (pair.y - y), startDeg: -10 - baseDeg, lookY: y + 0.8, fov: 40, secs: 1.7, hold: 0.45 });
     await this.wait(Math.max(0, ct - 0.12));
     if (!this.live) return;
     void this.cam!.slowmo(0.9, 0.25);
@@ -454,6 +455,9 @@ export class DojoQuests extends AwayQuests {
     this.kicked = { good, at: g.time };
     const asset = b;   // the halves share the board's origin: put them where it is
     const centre = b.position.clone().add(new THREE.Vector3(0, BOARD / 2, 0));
+    // (the tests and the reels: how far her kicking foot is from the board's middle as it snaps)
+    const foot = g.her.actor.model.getObjectByName('footR');
+    if (foot) { g.her.actor.model.updateMatrixWorld(true); this.log.push(`board:foot ${foot.getWorldPosition(new THREE.Vector3()).distanceTo(centre).toFixed(2)}`); }
     b.removeFromParent();
     this.board = null;
     void loadQuestProps().then((a) => {

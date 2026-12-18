@@ -239,7 +239,7 @@ export class TennisQuests extends AwayQuests {
   private botAt(stage: number, offer = false): Promise<BotWorld | null> {
     if (!this.botP) {
       this.botP = (async () => {
-        const asset = await loadQuestProps();
+        const asset = await loadQuestProps('ballbot');
         if (!this.live) return null;
         const coach = this.kit.coach;
         await addPackClips(coach.actor, ['duck_cover', 'high_five_low', 'look_around', 'look_up']).catch(() => []);

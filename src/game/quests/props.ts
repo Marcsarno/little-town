@@ -63,11 +63,12 @@ export const usesSecond = (id: string) => LATER_IDS.has(id);
 /**
  * Load the props files if this build has them (once each). A build without one never asks for it (no 404). The
  * second file only while secondWanted() (or once something asked for it); calling again later, when a quest 11 to
- * 20 has begun, loads it then.
+ * 20 has begun, loads it then. `forQuest`: a place staging a quest 11 to 20 that is only on offer (Coach Theo's
+ * robot spraying balls before she says yes) asks with the quest's id, so its props are the real ones from the start.
  */
-export function loadQuestProps(): Promise<ModelAsset | null> {
+export function loadQuestProps(forQuest?: string): Promise<ModelAsset | null> {
   if (!asset) asset = listed() === false ? Promise.resolve(null) : loadModel(FILE);
-  if (!asset2 && !secondWanted()) return asset;
+  if (!asset2 && !secondWanted() && !(forQuest && usesSecond(forQuest))) return asset;
   const two = loadSecondProps();
   return Promise.all([asset, two]).then(([a, b]) => a ?? b);
 }

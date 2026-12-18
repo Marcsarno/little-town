@@ -1643,6 +1643,7 @@ if (only.includes('y')) {
     await page.evaluate(() => { __lt.setManual(true); __lt.press('play'); });
     await tick(page, 2);
     await page.evaluate(() => __lt.press('jobs'));
+    await page.waitForTimeout(450);   // the card's 0.4 s "drop" entrance (real time): measure the button where it ends up
     const tapped = await tapSel('.qgrid [data-quest="cookies"][data-what="again"]');
     await tick(page, 1);
     const q = await page.evaluate(() => __lt.quests());

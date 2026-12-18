@@ -887,8 +887,12 @@ async function tryPair(g, name, opts) {
 async function shoe(g, opts = {}) {
   const id = 'shoe';
   let fam = await g.page.evaluate(() => __lt.family(false));
-  const ba = fam.find((m) => m.id === 'babcia');
   let h = await g.h();
+  // the shoe's props file comes once Babcia is in (a new game does not wait for it before its first frame); then
+  // she stands at her shoe spot
+  for (let t = 0; t < 10 && !h.shoe.babcia; t += 0.5) { await g.tick(0.5); h = await g.h(); }
+  fam = await g.page.evaluate(() => __lt.family(false));
+  const ba = fam.find((m) => m.id === 'babcia');
   check(`${g.tag} shoe: Babcia holds the stinky shoe out, Baxter sits looking guilty`, h.shoe.babcia && h.shoe.guilty, JSON.stringify(h.shoe));
   await g.teleport((ba?.x ?? 0.15) + 0.2, (ba?.z ?? 0.15) + 1.6);
   await g.tick(3);
@@ -1694,8 +1698,8 @@ try {
   // ------------------------------------------------------------------ f: replays
   if (run('f')) {
     const g = await Game.open('f');
-    const ALL = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'gi', 'hamster', 'surprise', 'bathrun', 'pancake', 'tooth', 'snack', 'photo'];
-    const KEEPS = ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_frame', 'keep_duck', 'keep_ball', 'keep_soap', 'keep_hamster', 'keep_hat', 'keep_duckie', 'keep_pancake', 'keep_tooth', 'keep_spoon', 'keep_photo'];
+    const ALL = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'gi', 'hamster', 'surprise', 'bathrun', 'pancake', 'tooth', 'snack', 'photo', 'kite', 'ballbot', 'stripe'];
+    const KEEPS = ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_frame', 'keep_duck', 'keep_ball', 'keep_soap', 'keep_hamster', 'keep_hat', 'keep_duckie', 'keep_pancake', 'keep_tooth', 'keep_spoon', 'keep_photo', 'keep_kite', 'keep_robot', 'keep_board'];
     await g.page.evaluate(([d, k]) => __lt.setQuests({ done: d, keepsakes: k, times: Object.fromEntries(d.map((x) => [x, 1])) }), [ALL, KEEPS]);
     await g.reload();
     await g.tick(1);
@@ -1707,9 +1711,10 @@ try {
     const id = q.offered.id;
     if (['ducks', 'balls', 'hamster'].includes(id)) {
       check(`f: the replay (${id}) waits out of the house: the home strip calls her there`, ((await g.h()).strip ?? '').length > 0, (await g.h()).strip);
-    } else if (['bathrun', 'pancake', 'tooth', 'snack', 'photo'].includes(id)) {
-      // (quests 11-20 are played start to card in r; here only that the replay is on offer at home)
-      check(`f: the replay (${id}) is offered at home`, q.offered.giverAt === 'home', JSON.stringify(q.offered));
+    } else if (['bathrun', 'pancake', 'tooth', 'snack', 'photo', 'kite', 'ballbot', 'stripe'].includes(id)) {
+      // (quests 11-20 are played start to card in r and the place sections; here only where the replay is on offer)
+      const at = { ballbot: 'tennis', stripe: 'dojo' }[id] ?? 'home';
+      check(`f: the replay (${id}) is offered at ${at}`, q.offered.giverAt === at, JSON.stringify(q.offered));
     } else if (id === 'gi') {
       // the gi's last step is at the gym (played in p): set on there, the home strip sends her to drive
       await g.page.evaluate(() => __lt.setQuests({ active: { id: 'gi', step: 3, got: [], replay: true, day: 1 } }));

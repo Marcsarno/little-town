@@ -248,3 +248,21 @@ Each is an `AwayQuests` adapter's custom steps; the camera kit runs on the place
 - Props: quest 11-20 props are in `quest_props_2.glb`, fetched only once such a quest is on (`props.ts
   secondWanted/usesSecond`; the manager waits for it before the first step) or a keepsake from it must be drawn.
 - Tests: `tools/tests/quests.mjs --only s` runs each from the "!" to the card (real taps, swipes, pads).
+
+### Fixes after the first build of 14, 15, 18 (Dec 18)
+
+- Park `screenBox` test hook: updates world matrices and each skinned body's skeleton before measuring, as a frame
+  that is ticked but not rendered leaves them stale (why town.mjs (p) 10 failed, on the old build too). Hook only.
+- Props: `loadQuestProps(forQuest)` also fetches `quest_props_2.glb` for an offered quest that uses it (Theo stages
+  the robot before the quest starts). At home, the shoe and gi offers stage their props only once Babcia / Mom is
+  loaded (`propsFor`), so a new game fetches no quest file before its first frame (load budget).
+- School quest: a clue's card and answers hide 0.25 s of game time after an answer only if no newer clue came.
+- kite: the sky game starts and ends on the open lawn (`SKY_SPOT`, `DAD_SKY`), so the camera never crosses the tree.
+  Shake: her hands on the lowest tier, Dad west of the tree, a low shot from the south-south-east fitted to both of
+  them (Dad's arms included), the kite and where things land (`shakeShot`, `fit`); each push wobbles the tree (a
+  vertex sway on a copy of the park block's material, only while the step is on; `wobbleOn`). Things land a step in
+  front of her (`landSpot`).
+- stripe: the board camera is side-on to the kick line (10 degrees toward Rafa's side), both in profile, the board
+  between them; `board:foot` in the log is the ankle-to-board distance at the snap (0.20 m; the clip's foot is ~0.12
+  m past the ankle). The kick clip is never straight-legged (knee ~40 degrees at its reach).
+- Tests: quests.mjs (f) knows kite/ballbot/stripe; test.mjs (y) waits out the job card's 0.4 s entrance before tapping.
