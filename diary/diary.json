@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-18T16:11:26Z",
+ "updated": "2026-12-18T22:19:34Z",
  "streams": [
   {
    "id": "plan",
@@ -2702,6 +2702,46 @@
      "w": 390,
      "h": 379,
      "caption": "A chore she just did: grey with a stopwatch"
+    }
+   ]
+  },
+  {
+   "n": 86,
+   "at": "2026-12-18T22:19:34Z",
+   "stream": "engine",
+   "kind": "milestone",
+   "title": "Pierogi with Babcia, from scratch",
+   "text": [
+    "Djadju's Snore now has a real cooking session with Babcia at the kitchen island, then the stove: 53 steps in seven chapters, each with its own camera. Filling (potatoes, twarog, salt and pepper), dough (a flour well, the egg, water, the fork, knead five times, rest), the rolling pin and Babcia's hand-crank roller, cutting circles with a glass, filling, folding and pinching, Babcia's rope edge, then boil, fry golden, sour cream, dill, and Smacznego! The pierogi are a little bigger than real so her hands don't hide them."
+   ],
+   "images": [
+    {
+     "src": "img/086-pierogi-with-babcia-from-scratch-1.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Babcia feeds the roller, Arianna cranks",
+     "lapse": "pierogi"
+    },
+    {
+     "src": "img/086-pierogi-with-babcia-from-scratch-2.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Four circles cut with the glass",
+     "lapse": "pierogi"
+    },
+    {
+     "src": "img/086-pierogi-with-babcia-from-scratch-3.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Folding the half-moon over the filling",
+     "lapse": "pierogi"
+    },
+    {
+     "src": "img/086-pierogi-with-babcia-from-scratch-4.jpg",
+     "w": 780,
+     "h": 1688,
+     "caption": "Smacznego!",
+     "lapse": "pierogi"
     }
    ]
   }
