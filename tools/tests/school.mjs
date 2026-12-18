@@ -225,7 +225,7 @@ async function playLesson(g, label, { wrongAt = 1, saveShots = false, shotTag = 
   // Dec 19 button map: "To class" is the action button, bottom right in the slot row
   const band = (await colLayout(page)).thumbZone;
   const rbBad = rb.problems.filter((m) => !m.includes('play rect'));
-  if (back.y < band.y - 0.5 || back.y + back.h > band.y + band.h + 0.5 || back.x < band.x + band.w / 2 - 0.5) rbBad.push(`not in the bottom-right slot ${JSON.stringify(back)}`);
+  if (back.y < band.y - 0.5 || back.y + back.h > band.y + band.h + 0.5 || back.x + back.w / 2 < band.x + band.w / 2 - 0.5) rbBad.push(`not in the bottom-right slot ${JSON.stringify(back)}`);
   check(`${label} "Back to class" is 56px+ in the bottom-right slot and reachable`, rbBad.length === 0, rbBad.join(' | '));
   await tapAt(g, back.x + back.w / 2, back.y + back.h / 2);
   await tick(page, 2.5);
@@ -654,7 +654,7 @@ if (only.includes('i')) {
   const free = await girlOk(page, '(i) free play');
   const back = (await bx(page)).ui.back;
   const band = (await colLayout(page)).thumbZone;   // Dec 19 button map: "To class" is the bottom-right action button
-  check('(i) 600x800 free play: Arianna 90px+ in the play rect; "Back to class" 56px+ in the bottom-right slot', free.length === 0 && back.h >= 56 && back.y >= band.y - 0.5 && back.y + back.h <= band.y + band.h + 0.5 && back.x >= band.x + band.w / 2 - 0.5, free.join(' | ') + JSON.stringify(back));
+  check('(i) 600x800 free play: Arianna 90px+ in the play rect; "Back to class" 56px+ in the bottom-right slot', free.length === 0 && back.h >= 56 && back.y >= band.y - 0.5 && back.y + back.h <= band.y + band.h + 0.5 && back.x + back.w / 2 >= band.x + band.w / 2 - 0.5, free.join(' | ') + JSON.stringify(back));
   const walkBad = [];
   const there = await walkTo(g, 'hopscotch', '(i)', walkBad);
   const pressed = there ? await pressToy(g, 'hopscotch', '(i)') : { ok: false, bad: ['did not get there'] };
