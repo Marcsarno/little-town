@@ -1246,6 +1246,7 @@ export class TownScene implements GameScene {
         return false;
       },
       body: () => ({ actor: this.girl, stands: this.mode === 'foot' }),
+      keep: () => (this.mode === 'foot' ? null : this.car?.root ?? null),
       here: () => (this.mode === 'foot' || this.mode === 'board' ? 'park' : 'town'),
       spot: () => (this.mode === 'foot' || this.mode === 'board'
         ? { x: this.girl.object.position.x, z: this.girl.object.position.z }

@@ -20,6 +20,8 @@ export interface IpadHost {
   body(): IpadBody | null;
   /** Where her eyes are and the way she looks (world, metres; yaw 0 = +Z), when there is no body to read them from. */
   eye?(): { pos: THREE.Vector3; yaw: number };
+  /** What she sits in (the car): never put out of sight at her eyes, however near (the iPad hides near things). */
+  keep?(): THREE.Object3D | null;
   /** Where she is, for the map: 'home', 'town' (driving), 'park', or a place id. */
   here(): string;
   /** In town: the car's (or her) floor position, for the map's "You are here". */

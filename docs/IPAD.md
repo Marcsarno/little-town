@@ -1,16 +1,21 @@
 # Arianna's iPad (the game's menu, in first person)
 
 A round button in every scene's HUD lifts her iPad: she takes it out with both hands (`ipad_out`), the camera glides
-over her shoulder into her eyes, her first-person hands raise it (`ipad_fp.glb`, clip `raise`) and the menu is on its
-screen. A tap outside the screen puts it away (the same, backwards: `lower`, the camera pulls back, `ipad_away`).
-While it is out, game time stands still: the scene is not updated, no timer runs, no message arrives.
+over her shoulder into her eyes, her first-person hands raise it (`ipad_fp.glb`, clip `raise`), then the camera eases
+in until the screen is 94% of the page's width (the case's sides may run off; its top and bottom, her thumbs on the
+lower corners and a band of soft world stay in view; on a short, wide page it fits by height) and the menu is on its
+screen. A tap outside the screen puts it away (the same, backwards: the camera eases out, `lower`, the camera pulls
+back, `ipad_away`). Open about 1.3 s, close under 1 s. While it is out, game time stands still: the scene is not
+updated, no timer runs, no message arrives. At her eyes the scene's markers, hints, sparkles and anything right in
+front of her face are out of sight; she looks away from a wall or a person right in front of her, and the glide comes
+down from above her when a wall is in its way.
 
 ## Files
 
 | File | What |
 | --- | --- |
 | `src/game/ipad/ipad.ts` | `Ipad`: the button (place, badge, wiggle, first-time hint), the lift and the put-away timelines, the glide camera, the prop in her hand, the first-person rig, drawing while it is out, trips from the map, the test hooks. |
-| `src/game/ipad/apps.ts` | `IpadScreen`: the screen as page elements at one design size (272 x 362, the screen on a 390 x 844 phone), laid over the 3D screen by a transform; the home screen and the five apps; `paint()` draws the same home screen on a canvas for the 3D screen while it moves. |
+| `src/game/ipad/apps.ts` | `IpadScreen`: the screen as page elements at one design size (360 x 480, about its real size on a 390 x 844 phone up close), mapped onto the 3D screen by a CSS `matrix3d` every frame, also while it comes up and goes down; the home screen and the five apps, each with a fixed bottom bar and its Home dot; `paint()` draws the home screen on a canvas for the little iPad in her hand (third person). |
 | `src/game/ipad/data.ts` | What the apps show, read from the game: messages (over the quests), the to-do list, the keepsakes, the map's pins; the iPad's save slice (`placeSave('ipad')`: delivered, read, hinted). |
 | `src/game/ipad/soft.ts` | `SoftWorld`: the world behind the iPad at half size, blurred, darker at the edges; drawn once while nothing moves. |
 | `src/game/ipad/host.ts` | `IpadHost`: what a scene tells the iPad. |
@@ -19,6 +24,9 @@ While it is out, game time stands still: the scene is not updated, no timer runs
 `main.ts` makes one `Ipad`; while it is out (`ipad.holding`) `step()` skips `clock`, the scene and the HUD and calls
 `ipad.update(h)`; `draw()` lets `ipad.render()` draw. `ipad.glb` and `ipad_fp.glb` are fetched 3.5 s after the game is
 playable (outside the start budget of `tools/tests/load.mjs`); the button shows once they are in (both are resident).
+Four seconds (game time) later the squishy album's pictures are made, three a frame. The first-person hands are moved
+(in code) from a third of the way up the case's sides to its lower corners, so the page screen up close never covers
+the thumbs.
 
 ## How a scene joins
 
@@ -28,7 +36,7 @@ Give the scene a method `ipadHost(): IpadHost` (make the object once). The iPad 
   stands). Use `awayBusy()` from `data.ts` for the quest line / card out of the house.
 - `body()`: `{ actor, stands }`. Standing (and in an idle clip) she plays `ipad_out` / `ipad_away` and holds the prop;
   otherwise (seated in the car, at a desk) the camera only glides to her eyes. `null` with `eye()`: no body (the
-  squishy shop).
+  squishy shop). `keep()` (optional): what she sits in (the car), never put out of sight at her eyes.
 - `here()`: `'home'`, `'town'`, `'park'` (on foot) or the place id: the map's "You are here", and the end of a trip.
 - `go(to)`: the next leg of a trip by the scene's own way: the home leaves by the garage door, the town auto-drives
   (`goTo`) and goes in when it has parked (`ipadTrip`), the park walks back to the car first (`backToCar`), a place

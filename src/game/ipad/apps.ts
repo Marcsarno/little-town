@@ -1,25 +1,39 @@
-// The iPad's screen (docs/IPAD.md): real page UI laid over the 3D screen, at one design size (W0 x H0, the screen as
-// it is on a 390 x 844 phone) and scaled onto it. The home screen has five big tiles; every app has a top bar, a
-// body that may scroll and the big round Home dot. `paint()` draws the same home screen (or an app's top bar) on a
-// canvas for the 3D screen while the iPad comes up and goes down, so the screen is never a black slab.
+// The iPad's screen (docs/IPAD.md): real page UI laid over the 3D screen, at one design size (W0 x H0, about the
+// screen's real size on a 390 x 844 phone once it is up close) and mapped onto it by a perspective transform, also
+// while it comes up and goes down. The home screen has five big tiles; every app has a top bar, a body and a fixed
+// bottom bar with the big round Home dot always in the same place. `paint()` draws the home screen (or an app's bar)
+// on a canvas for the little iPad in her hand (third person).
 import { save } from '../../core/save';
 import { questById } from '../quests/defs';
 import { ipadSave, keepsakes, markRead, offerPin, PINS, threads, todo, unread, mapPoint, type Msg, type Thread } from './data';
 
-export const W0 = 272;
-export const H0 = 362;
+export const W0 = 360;
+export const H0 = 480;
+/** The fixed bottom bar (with the Home dot) and the top bar of an app. */
+const FOOT = 76, BAR = 56;
 
 export type AppId = 'home' | 'messages' | 'todo' | 'map' | 'squishies' | 'shelf';
 
 interface Tile { id: Exclude<AppId, 'home'>; name: string; icon: string; color: string; x: number; y: number; w: number; h: number; wide?: boolean }
 /** The home screen: 2 + 1 wide + 2 tiles, each at least 100 px. */
 const TILES: Tile[] = [
-  { id: 'messages', name: 'Messages', icon: '💬', color: '#4cc98a', x: 10, y: 40, w: 122, h: 100 },
-  { id: 'todo', name: 'To do', icon: '📋', color: '#ffad3b', x: 140, y: 40, w: 122, h: 100 },
-  { id: 'map', name: 'Map', icon: '🗺️', color: '#4aa8ff', x: 10, y: 148, w: 252, h: 100, wide: true },
-  { id: 'squishies', name: 'Squishies', icon: '🧸', color: '#ff7fa8', x: 10, y: 256, w: 122, h: 100 },
-  { id: 'shelf', name: 'Shelf', icon: '🏆', color: '#a87bff', x: 140, y: 256, w: 122, h: 100 },
+  { id: 'messages', name: 'Messages', icon: '💬', color: '#4cc98a', x: 12, y: 48, w: 163, h: 112 },
+  { id: 'todo', name: 'To do', icon: '📋', color: '#ffad3b', x: 185, y: 48, w: 163, h: 112 },
+  { id: 'map', name: 'Map', icon: '🗺️', color: '#4aa8ff', x: 12, y: 170, w: 336, h: 112, wide: true },
+  { id: 'squishies', name: 'Squishies', icon: '🧸', color: '#ff7fa8', x: 12, y: 292, w: 163, h: 112 },
+  { id: 'shelf', name: 'Shelf', icon: '🏆', color: '#a87bff', x: 185, y: 292, w: 163, h: 112 },
 ];
+/** The map (design px): its size, each place's pin (middle) and the short name written under it. */
+const MAP_W = 340, MAP_H = 256;
+const MAP_AT: Record<string, { x: number; y: number; short: string }> = {
+  home: { x: 58, y: 62, short: 'Home' },
+  park: { x: 170, y: 62, short: 'Park' },
+  tennis: { x: 282, y: 62, short: 'Tennis' },
+  shoe_store: { x: 44, y: 188, short: 'Shoes' },
+  dojo: { x: 128, y: 188, short: 'Jiu-Jitsu' },
+  squishy_shop: { x: 212, y: 188, short: 'Squishy' },
+  school: { x: 296, y: 188, short: 'School' },
+};
 const APP: Record<Exclude<AppId, 'home'>, { name: string; icon: string; color: string }> = Object.fromEntries(TILES.map((t) => [t.id, t])) as never;
 
 const HOUSE = '<svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10.5V20h12v-9.5" fill="#fff"/><rect x="10" y="14" width="4" height="6" rx="1" fill="#ff8fb1"/></svg>';
@@ -137,20 +151,20 @@ export class IpadScreen {
     const title = this.app === 'messages' && this.who ? threads().find((t) => t.who === this.who)?.name ?? a.name : a.name;
     let body = '';
     let fixed = false;
-    if (this.app === 'messages') body = this.who ? this.threadHtml() : this.listHtml();
+    if (this.app === 'messages' && this.who) { body = this.threadHtml(); fixed = true; } else if (this.app === 'messages') body = this.listHtml();
     else if (this.app === 'todo') body = this.todoHtml();
     else if (this.app === 'map') { body = this.mapHtml(); fixed = true; }
     else if (this.app === 'squishies') body = this.squishyHtml();
     else body = this.shelfHtml();
     return `<div class="ipd-app" data-app="${this.app}"><div class="ipd-bar" style="background:${a.color}">${back}<i>${a.icon}</i><span>${esc(title)}</span></div>`
-      + `<div class="ipd-body${fixed ? ' fixed' : ''}">${body}</div><button class="ipd-home" data-act="home" aria-label="Home">${HOUSE}</button></div>`;
+      + `<div class="ipd-body${fixed ? ' fixed' : ''}">${body}</div>${FOOT_HTML}</div>`;
   }
 
   private homeHtml() {
     const n = unread();
     const tiles = TILES.map((t) => `<button class="ipd-tile${t.wide ? ' wide' : ''}" data-act="app:${t.id}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px;background:${t.color}">`
       + `<i>${t.icon}</i><span>${t.name}</span>${t.id === 'messages' && n ? `<b>${n}</b>` : ''}</button>`).join('');
-    return `<div class="ipd-app" data-app="home"><div class="ipd-top"><span>Arianna</span><small>☀️ Day ${save.day}</small></div>${tiles}</div>`;
+    return `<div class="ipd-app" data-app="home"><div class="ipd-top"><span>Arianna</span><small>☀️ Day ${save.day}</small></div>${tiles}${FOOT_HTML}</div>`;
   }
 
   private listHtml() {
@@ -167,14 +181,16 @@ export class IpadScreen {
     const t: Thread | undefined = threads().find((x) => x.who === this.who);
     if (!t) return '<p class="ipd-empty">No messages yet!</p>';
     const parts: string[] = [];
+    let reply = '';
     for (const m of t.msgs) {
       const old = m.state === 'done' ? ' old' : '';
-      parts.push(`<div class="ipd-say them${old}">${esc(m.text)}</div>`);
+      parts.push(`<div class="ipd-them${old}"><i class="face">${t.face}</i><div class="ipd-say them">${esc(m.text)}</div></div>`);
       if (m.state === 'done') parts.push(`<div class="ipd-say me old">${esc(m.reply)}</div><div class="ipd-chip done">${esc(questById(m.id)?.title ?? '')} ✓</div>`);
       else if (m.state === 'now') parts.push(`<div class="ipd-say me">${esc(m.reply)}</div><div class="ipd-chip">You are doing this now</div>`);
-      else parts.push(`<button class="ipd-big" data-act="reply:${m.id}">${esc(m.reply)}</button>`);
+      else reply = `<button class="ipd-big" data-act="reply:${m.id}">${esc(m.reply)}</button>`;
     }
-    return `<div class="ipd-chat">${parts.join('')}</div>`;
+    // her answer: the big button under the conversation, always in the same place
+    return `<div class="ipd-chat">${parts.join('')}</div>${reply ? `<div class="ipd-reply">${reply}</div>` : ''}`;
   }
 
   private todoHtml() {
@@ -198,31 +214,33 @@ export class IpadScreen {
   }
 
   private mapHtml() {
-    const W = 252, H = 170;
+    const W = MAP_W, H = MAP_H;
     const here = this.d.here();
     const bang = offerPin();
-    const X = (f: number) => (f * W).toFixed(1), Y = (f: number) => (f * H).toFixed(1);
-    // the road loop (three across, three down), the park and its pond, a little river of houses
-    const road = (x1: number, y1: number, x2: number, y2: number) => `<line x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}"/>`;
+    // the roads (a loop round the town and a cross through it), the park's green and its pond
+    const road = (x1: number, y1: number, x2: number, y2: number) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
     const svg = `<svg viewBox="0 0 ${W} ${H}"><rect x="0" y="0" width="${W}" height="${H}" fill="#bfe8a8"/>`
-      + `<rect x="${X(0.43)}" y="${Y(0.12)}" width="${X(0.2)}" height="${Y(0.36)}" rx="10" fill="#8fd47a"/>`
-      + `<ellipse cx="${X(0.6)}" cy="${Y(0.2)}" rx="15" ry="9" fill="#6cc4ff" stroke="#fff" stroke-width="2"/>`
-      + `<g stroke="#9aa3b5" stroke-width="13" stroke-linecap="round">${road(0.06, 0.08, 0.94, 0.08)}${road(0.06, 0.55, 0.94, 0.55)}${road(0.06, 0.94, 0.94, 0.94)}${road(0.06, 0.08, 0.06, 0.94)}${road(0.5, 0.08, 0.5, 0.94)}${road(0.94, 0.08, 0.94, 0.94)}</g>`
-      + `<g stroke="#fff" stroke-width="2" stroke-dasharray="6 6">${road(0.06, 0.55, 0.94, 0.55)}${road(0.5, 0.08, 0.5, 0.94)}</g></svg>`;
-    const pins = PINS.map((p) => `<button class="ipd-pin${p.id === this.pin ? ' sel' : ''}" data-act="pin:${p.id}" style="--c:${p.color};left:${X(p.x)}px;top:${Y(p.y)}px" aria-label="${esc(p.name)}">${p.icon}${p.id === bang ? '<b class="bang">!</b>' : ''}</button>`).join('');
-    // "You are here": her place's pin, or the car on the road while she drives
+      + `<rect x="120" y="14" width="104" height="104" rx="18" fill="#8fd47a"/><ellipse cx="214" cy="30" rx="22" ry="12" fill="#6cc4ff" stroke="#fff" stroke-width="2"/>`
+      + `<g stroke="#a7aebd" stroke-width="14" stroke-linecap="round">${road(10, 10, W - 10, 10)}${road(10, 126, W - 10, 126)}${road(10, H - 8, W - 10, H - 8)}${road(10, 10, 10, H - 8)}${road(W - 10, 10, W - 10, H - 8)}</g>`
+      + `<g stroke="#fff" stroke-width="2" stroke-dasharray="7 7">${road(10, 126, W - 10, 126)}</g></svg>`;
+    const pins = PINS.map((p) => {
+      const at = MAP_AT[p.id] ?? { x: p.x * W, y: p.y * H, short: p.name };
+      return `<button class="ipd-pin${p.id === this.pin ? ' sel' : ''}" data-act="pin:${p.id}" style="--c:${p.color};left:${at.x}px;top:${at.y}px" aria-label="${esc(p.name)}">`
+        + `<i>${p.icon}</i>${p.id === bang ? '<b class="bang">!</b>' : ''}<span class="nm">${esc(at.short)}</span></button>`;
+    }).join('');
+    // "You are here": over her place's pin (her face on its left side, the "!" is on its right), or the car on the road while she drives
     let me = '';
-    const at = PINS.find((p) => p.id === here);
-    const s = here === 'town' ? this.d.spot() : null;
-    const mp = at ? { x: at.x, y: at.y } : s ? mapPoint(s.x, s.z) : null;
-    // (her face sits at the pin's lower left: the "!" is at its upper right)
-    if (mp) me = `<i class="ipd-here" style="left:${X(mp.x)}px;top:${Y(mp.y)}px"></i><i class="ipd-me" style="left:${(mp.x * W - (at ? 20 : 0)).toFixed(1)}px;top:${(mp.y * H + (at ? 18 : 0)).toFixed(1)}px">😊</i>`;
+    const at = MAP_AT[here];
+    const s = !at && here === 'town' ? this.d.spot() : null;
+    const mp = at ? { x: at.x, y: at.y } : s ? { x: mapPoint(s.x, s.z).x * W, y: mapPoint(s.x, s.z).y * H } : null;
+    if (mp) {
+      me = `<i class="ipd-here${at ? '' : ' car'}" style="left:${mp.x.toFixed(1)}px;top:${mp.y.toFixed(1)}px"></i>`
+        + `<i class="ipd-me" style="left:${(mp.x - (at ? 30 : 0)).toFixed(1)}px;top:${(mp.y + (at ? 14 : 0)).toFixed(1)}px">😊</i>`
+        + `<b class="ipd-youre" style="left:${Math.min(W - 64, Math.max(64, mp.x)).toFixed(1)}px;top:${(mp.y - (at ? 60 : 50)).toFixed(1)}px">You are here</b>`;
+    }
     let go = '<div class="ipd-go">Tap a place!</div>';
     const sel = PINS.find((p) => p.id === this.pin);
     if (sel) {
-      const left = Math.min(W - 50, Math.max(50, sel.x * W));
-      const ty = sel.y * H + (sel.y > 0.6 ? -50 : 26);
-      me += `<b class="ipd-tag" style="left:${left.toFixed(1)}px;top:${ty.toFixed(1)}px">${esc(sel.name)}</b>`;
       if (sel.id === here) go = `<div class="ipd-go">${sel.icon} You are here!</div>`;
       else if (!this.d.canLeave()) go = `<div class="ipd-go"><button class="ipd-big off" data-act="go:${sel.id}">${sel.icon} After the lesson</button></div>`;
       else go = `<div class="ipd-go"><button class="ipd-big" data-act="go:${sel.id}">${sel.icon} Go here!</button></div>`;
@@ -232,7 +250,7 @@ export class IpadScreen {
 
   private squishyHtml() {
     const s = this.d.squishies();
-    if (!s) return '<p class="ipd-empty">Loading... 🧸</p>';
+    if (!s) return `<p class="ipd-count">My squishies</p><div class="ipd-grid three">${'<div class="ipd-cell off"></div>'.repeat(12)}</div>`;
     const cells = s.list.map((q) => {
       const pic = s.pics.get(q.id);
       const own = s.owned.has(q.id);
@@ -249,7 +267,7 @@ export class IpadScreen {
     const cells = list.map((k) => k.got
       ? `<div class="ipd-keep">${k.id === 'keep_photo' && photo ? `<img src="${photo}" alt="">` : `<i>${k.icon}</i>`}<span>${esc(k.name)}</span></div>`
       : '<div class="ipd-keep off"><i>?</i></div>').join('');
-    return `<p class="ipd-count">${got} / ${list.length}</p><div class="ipd-grid two">${cells}</div>`;
+    return `<p class="ipd-count">${got} / ${list.length}</p><div class="ipd-grid three">${cells}</div>`;
   }
 
   /** Test view: the app, the thread, the pin, every tap target's name and box (design px). */
@@ -275,13 +293,13 @@ export class IpadScreen {
       g.fillStyle = '#4a2f3c';
       g.font = `900 18px ${font}`;
       g.textAlign = 'left';
-      g.fillText('Arianna', 12, 20);
+      g.fillText('Arianna', 14, 24);
       g.textAlign = 'right';
       g.font = `800 17px ${font}`;
-      g.fillText(`Day ${save.day}`, W0 - 12, 20);
+      g.fillText(`Day ${save.day}`, W0 - 14, 24);
       const dw = g.measureText(`Day ${save.day}`).width;
       g.font = `15px ${emoji}`;
-      g.fillText('☀️', W0 - 16 - dw, 20);
+      g.fillText('☀️', W0 - 18 - dw, 24);
       for (const t of TILES) {
         g.fillStyle = 'rgba(0,0,0,0.14)';
         rr(g, t.x, t.y + 4, t.w, t.h, 22); g.fill();
@@ -293,8 +311,8 @@ export class IpadScreen {
           g.font = `50px ${emoji}`; g.fillText(t.icon, t.x + t.w / 2 - 50, t.y + t.h / 2 + 2);
           g.font = `900 22px ${font}`; g.fillText(t.name, t.x + t.w / 2 + 30, t.y + t.h / 2 + 1);
         } else {
-          g.font = `42px ${emoji}`; g.fillText(t.icon, t.x + t.w / 2, t.y + 38);
-          g.font = `900 19px ${font}`; g.fillText(t.name, t.x + t.w / 2, t.y + 78);
+          g.font = `46px ${emoji}`; g.fillText(t.icon, t.x + t.w / 2, t.y + 42);
+          g.font = `900 21px ${font}`; g.fillText(t.name, t.x + t.w / 2, t.y + 86);
         }
         if (t.id === 'messages' && unread()) {
           g.fillStyle = '#fff'; g.beginPath(); g.arc(t.x + t.w - 23, t.y + 23, 15, 0, Math.PI * 2); g.fill();
@@ -305,21 +323,27 @@ export class IpadScreen {
     } else {
       const a = APP[this.app];
       g.fillStyle = a.color;
-      g.fillRect(0, 0, W0, 46);
+      g.fillRect(0, 0, W0, BAR);
       g.textAlign = 'center';
       g.fillStyle = '#fff';
-      g.font = `900 21px ${font}`;
-      g.fillText(`${a.name}`, W0 / 2 + 14, 24);
-      g.font = `24px ${emoji}`;
-      g.fillText(a.icon, W0 / 2 - 14 - g.measureText(a.name).width * 0.0 - 50, 24);
+      g.font = `900 24px ${font}`;
+      g.fillText(`${a.name}`, W0 / 2 + 16, BAR / 2);
+      g.font = `28px ${emoji}`;
+      g.fillText(a.icon, W0 / 2 - 50, BAR / 2);
       g.fillStyle = 'rgba(255,255,255,0.75)';
-      for (let i = 0; i < 3; i++) { rr(g, 10, 56 + i * 72, W0 - 20, 64, 18); g.fill(); }
-      g.fillStyle = '#ff8fb1';
-      g.beginPath(); g.arc(W0 / 2, H0 - 35, 29, 0, Math.PI * 2); g.fill();
+      for (let i = 0; i < 3; i++) { rr(g, 10, BAR + 10 + i * 90, W0 - 20, 80, 18); g.fill(); }
     }
+    // the bottom bar and its Home dot
+    g.fillStyle = 'rgba(255,255,255,0.55)';
+    g.fillRect(0, H0 - FOOT, W0, FOOT);
+    g.fillStyle = '#ff8fb1';
+    g.beginPath(); g.arc(W0 / 2, H0 - FOOT / 2, 32, 0, Math.PI * 2); g.fill();
     g.restore();
   }
 }
+
+/** The fixed bottom bar: the round Home dot, always in the same place. */
+const FOOT_HTML = `<div class="ipd-foot"><button class="ipd-home" data-act="home" aria-label="Home">${HOUSE}</button></div>`;
 
 function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   g.beginPath();

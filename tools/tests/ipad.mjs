@@ -150,12 +150,12 @@ async function trip(page, to, maxS = 260) {
   }
   await tick(page, 0.1, true);
   const s2 = await S(page);
-  check('(a) up in under 1.2 s; the iPad showed in her hand on the way; her body is hidden at her eyes', s2.state === 'up' && tUp > 0 && tUp < 1.21 && propSeen && s2.bodyHidden === true, `up after ${tUp.toFixed(2)} s, prop ${propSeen}, body hidden ${s2.bodyHidden}`);
+  check('(a) up in under 1.45 s (with the ease in up close); the iPad showed in her hand on the way; her body is hidden at her eyes', s2.state === 'up' && tUp > 0 && tUp < 1.45 && propSeen && s2.bodyHidden === true, `up after ${tUp.toFixed(2)} s, prop ${propSeen}, body hidden ${s2.bodyHidden}`);
   const r = await page.evaluate(() => __lt.ipad.rects());
-  check('(a) the page screen lies on the 3D screen (within 2 px) and the whole case is inside the page',
+  check('(a) the page screen lies on the 3D screen (within 2 px), all of it inside the page; the case\'s top and bottom in view with the world above and below',
     !!r.screen && !!r.dom && Math.abs(r.dom.x - r.screen.x) < 2 && Math.abs(r.dom.y - r.screen.y) < 2 && Math.abs(r.dom.w - r.screen.w) < 2 && Math.abs(r.dom.h - r.screen.h) < 2
-    && inside(r.case, { x: 0, y: 0, w: lay.width, h: lay.height }), `screen ${px(r.screen)}, dom ${px(r.dom)}, case ${px(r.case)}`);
-  check('(a) the case fills about 88% of the width', !!r.case && r.case.w / lay.width > 0.8 && r.case.w / lay.width < 0.97, `${(r.case?.w / lay.width * 100).toFixed(0)}%`);
+    && inside(r.screen, { x: 0, y: 0, w: lay.width, h: lay.height }) && r.case.y > 20 && r.case.y + r.case.h < lay.height - 20, `screen ${px(r.screen)}, dom ${px(r.dom)}, case ${px(r.case)}`);
+  check('(a) up close the screen is about 94% of the page width', !!r.screen && r.screen.w / lay.width > 0.91 && r.screen.w / lay.width < 0.97, `${(r.screen?.w / lay.width * 100).toFixed(1)}%`);
   const home = await page.evaluate(() => __lt.ipad.describe());
   const tiles = home.acts.filter((a) => a.act.startsWith('app:'));
   check('(a) home screen: five tiles, each >= 100 px, no scrolling', tiles.length === 5 && tiles.every((t) => Math.min(t.w, t.h) >= 100), tiles.map((t) => `${t.act} ${t.w}x${t.h}`).join(', '));
@@ -197,7 +197,21 @@ async function trip(page, to, maxS = 260) {
   const mp = await page.evaluate(() => __lt.ipad.describe());
   const pins = mp.acts.filter((a) => a.act.startsWith('pin:'));
   const bang = await page.evaluate(() => !!document.querySelector('.ipd-pin .bang'));
-  check('(a) Map: seven big pins (>= 44 px), "You are here", the "!" where Babcia waits', pins.length === 7 && pins.every((p) => p.w >= 44) && bang && (await page.evaluate(() => !!document.querySelector('.ipd-here'))), pins.map((p) => p.act).join(' '));
+  const names = await page.evaluate(() => [...document.querySelectorAll('.ipd-pin .nm')].map((e) => e.textContent));
+  check('(a) Map: seven big pins (>= 64 px) with their names under them, "You are here", the "!" where Babcia waits', pins.length === 7 && pins.every((p) => p.w >= 64) && names.length === 7 && names.every((n) => n.length > 1) && bang && (await page.evaluate(() => !!document.querySelector('.ipd-youre') && !!document.querySelector('.ipd-here'))), pins.map((p) => `${p.act} ${p.w}`).join(' ') + ' | ' + names.join(','));
+  // put away from the map: the screen shows the map all the way down
+  await page.evaluate(() => __lt.ipad.close());
+  let mapDown = 0, mapGone = false;
+  for (let i = 0; i < 30; i++) {
+    await tick(page, 1 / 30);
+    const v = await page.evaluate(() => ({ st: __lt.ipad.state().state, fp: __lt.ipad.state().fp, map: !!document.querySelector('.ipad-screen:not([hidden]) .ipd-map'), dom: __lt.ipad.rects().dom }));
+    if (v.st !== 'closing') break;
+    if (v.fp) { if (v.map && v.dom) mapDown++; else mapGone = true; }
+  }
+  check('(a) put away from the Map: while it goes down the screen still shows the map (no blank picture)', mapDown >= 5 && !mapGone, `${mapDown} frames with the map, gone ${mapGone}`);
+  await tick(page, 1.0, true);
+  await lift(page);
+  await tick(page, 0.1, true);
   await page.evaluate(() => __lt.ipad.tap('home'));
 
   // ---- put away by a real tap outside the iPad
@@ -285,7 +299,7 @@ async function trip(page, to, maxS = 260) {
   const cs = await S(page);
   await shot(page, 'car-up');
   const c2 = await lower(page);
-  check('(b) town, in the car: the button shows while it stands; first person only (no lift), up and away again', carFree && c1.ok && cs.stands === false && cs.bodyHidden === true && c2.ok && c1.t < 1.21 && c2.t <= 1.0, `free ${carFree}, up ${c1.t.toFixed(2)} s, away ${c2.t.toFixed(2)} s, ${JSON.stringify(cs).slice(0, 120)}`);
+  check('(b) town, in the car: the button shows while it stands; first person only (no lift), up and away again', carFree && c1.ok && cs.stands === false && cs.bodyHidden === true && c2.ok && c1.t < 1.45 && c2.t <= 1.0, `free ${carFree}, up ${c1.t.toFixed(2)} s, away ${c2.t.toFixed(2)} s, ${JSON.stringify(cs).slice(0, 120)}`);
   // a moving car hides it
   await page.evaluate(() => __lt.stick(0, 1));
   await tick(page, 1.0);
@@ -343,8 +357,8 @@ for (const [tag, vp] of [['600x800', WIDE], ['844x390', SIDEWAYS]]) {
   const r = await page.evaluate(() => __lt.ipad.rects());
   const col = { x: 0, y: 0, w: lay.width, h: lay.height };
   await shot(page, 'size-' + tag);
-  check(`(c) ${tag}: the button above the lower 45%, the whole case and the screen inside the page, the page screen on the 3D screen`,
-    !!s.button && s.button.y + s.button.h <= lay.height * 0.55 + 0.5 && o.ok && inside(r.case, col) && inside(r.dom, col)
+  check(`(c) ${tag}: the button above the lower 45%, the case's top and bottom and the whole screen inside the page, the page screen on the 3D screen`,
+    !!s.button && s.button.y + s.button.h <= lay.height * 0.55 + 0.5 && o.ok && r.case.y >= 0 && r.case.y + r.case.h <= lay.height && inside(r.screen, col) && inside(r.dom, col)
     && Math.abs(r.dom.x - r.screen.x) < 2 && Math.abs(r.dom.y - r.screen.y) < 2 && Math.abs(r.dom.w - r.screen.w) < 2,
     `lift ${JSON.stringify(o)}, button ${px(s.button)}, case ${px(r.case)}, screen ${px(r.screen)}, dom ${px(r.dom)} in ${lay.width}x${lay.height}`);
   const tiles = (await page.evaluate(() => __lt.ipad.describe())).acts.filter((a) => a.act.startsWith('app:'));

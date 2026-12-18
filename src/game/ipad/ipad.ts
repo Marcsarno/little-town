@@ -51,15 +51,26 @@ const FIT_H = 0.37;
 const EYE_UP = 0.06, EYE_FWD = 0.07, EYE_PITCH = -0.1;
 /** She turns at most this far from the camera's way so the camera never swings round more. */
 const TURN_MAX = (55 * Math.PI) / 180;
-/** The camera this near her eyes: her body is hidden (it would fill the screen from inside). */
-const HIDE_NEAR = 0.9;
+/**
+ * The camera this near her hair (the middle of her head, 10 cm above the head bone): her body is hidden (it would
+ * fill the screen from inside; nearer than this the glide would brush her hair).
+ */
+const HIDE_NEAR = 1.3, HAIR_UP = 0.1;
+/** Up close (after the raise): the screen's share of the page width, and the most of the page height the case may take. */
+const ZOOM_W = 0.94, ZOOM_CASE_H = 0.9;
+/** Things nearer her eyes than this (in front) are put out of sight while the iPad is up; she turns from big ones. */
+const NEAR_CLEAR = 0.75;
+/** The first-person hands sit at the case's lower corners (moved from a third of the way up; metres, in the case's frame). */
+const HAND_IN = 0.021, HAND_DOWN = 0.072;
 
-// timelines (seconds): standing (she takes it out) and seated (the camera only)
-const OPEN_STAND = { glide0: 0.16, glide1: 0.8, raise: 0.68 };
-const OPEN_SEAT = { glide0: 0, glide1: 0.5, raise: 0.38 };
-const RAISE = 0.5, LOWER = 0.4;
-const CLOSE_STAND = { away: 0.12, glide0: 0.2, glide1: 0.8, end: 0.92 };
-const CLOSE_SEAT = { glide0: 0.2, glide1: 0.7, end: 0.7 };
+// timelines (seconds): standing (she takes it out) and seated (the camera only); ZOOM: the camera eases in after the raise
+const OPEN_STAND = { glide0: 0.16, glide1: 0.8, raise: 0.64 };
+const OPEN_SEAT = { glide0: 0, glide1: 0.5, raise: 0.36 };
+const RAISE = 0.5, LOWER = 0.4, ZOOM = 0.25, ZOOM_LEAD = 0.1;
+const CLOSE_STAND = { lower: 0.14, away: 0.26, glide0: 0.34, glide1: 0.92, end: 0.96 };
+const CLOSE_SEAT = { lower: 0.14, glide0: 0.3, glide1: 0.78, end: 0.78 };
+/** Names of the places' markers, hints and pointers that are put away while the iPad is up. */
+const MARKER = /beacon|paw_prints|quest_arrow|shimmer|marker|hint|sparkle|^ring_/i;
 
 const BUTTON_SVG = '<svg viewBox="0 0 40 48"><rect x="3" y="3" width="34" height="42" rx="7" fill="#ff8fb1" stroke="#fff" stroke-width="3"/><rect x="8" y="8" width="24" height="29" rx="2.5" fill="#e9f4ff"/>'
   + '<rect x="11" y="11" width="8" height="7" rx="2" fill="#4cc98a"/><rect x="21" y="11" width="8" height="7" rx="2" fill="#ffad3b"/><rect x="11" y="20" width="18" height="6" rx="2" fill="#4aa8ff"/>'
@@ -92,8 +103,15 @@ interface Run {
   closeAsked: boolean;
   after: (() => void) | null;
   awayPlayed: boolean;
+  /** The first-person hands have started lowering it (closing). */
+  lowered?: boolean;
   /** Where the glide camera is now (0 = the scene's camera, 1 = her eyes). */
   u: number;
+  /** How far the camera has eased in to the screen (0..1). */
+  zoom: number;
+  /** Things put out of sight while the camera is at her eyes (markers, near things), with how they were. */
+  hidden: THREE.Object3D[] | null;
+  near: THREE.Object3D[];
 }
 
 export class Ipad {
@@ -136,6 +154,14 @@ export class Ipad {
   private thumbsLoading = false;
   private sizeKey = '';
   private tmp = new THREE.Vector3();
+  /** In the rest pose, in the first-person camera's frame: the case's box corners and the screen's corners. */
+  private restCase: THREE.Vector3[] = [];
+  private restScreen: THREE.Vector3[] = [];
+  /** Up close: how much the camera zooms in and how far the case's middle is below the frame's (NDC). */
+  private zoomTo = { s: 1, c: 0 };
+  /** Game seconds since the iPad was ready (the album pictures are made a while after). */
+  private idleT = 0;
+  private thumbNext = 0;
 
   constructor(private d: IpadDeps) {
     const layer = (this.layer = document.createElement('div'));
@@ -166,7 +192,7 @@ export class Ipad {
       reply: (m) => this.reply(m),
       go: (to) => this.goTo(to),
       again: (id) => this.again(id),
-      squishies: () => { this.wantThumbs(); return this.thumbs; },
+      squishies: () => { this.wantThumbs(); return this.thumbsWanted ? null : this.thumbs; },   // (all made, or none shown yet)
       click: () => audio.pop(1.5, 0.14),
     });
 
@@ -179,10 +205,18 @@ export class Ipad {
     this.screenMat = new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false });
     this.paint();
 
-    this.fpScene.add(new THREE.HemisphereLight(0xfff6ee, 0x9a8f88, 2.2));
-    const key = new THREE.DirectionalLight(0xffffff, 1.6);
-    key.position.set(-0.6, 1.2, 0.9);
-    this.fpScene.add(key);
+    this.fpScene.add(new THREE.HemisphereLight(0xfff6ee, 0x8a7f78, 1.7));
+    // the key light from up left and in front: it gives her hands their roundness and the thumbs a shadow on the bezel
+    const key = new THREE.DirectionalLight(0xffffff, 2.1);
+    key.position.set(-0.32, 0.42, 0.25);
+    key.target.position.set(0, -0.03, -0.53);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    const sc = key.shadow.camera;
+    sc.left = -0.26; sc.right = 0.26; sc.top = 0.26; sc.bottom = -0.26; sc.near = 0.1; sc.far = 1.6;
+    key.shadow.bias = -0.0008;
+    key.shadow.normalBias = 0.002;
+    this.fpScene.add(key, key.target);
   }
 
   // ------------------------------------------------------------------ loading (after the first playable frame)
@@ -210,6 +244,18 @@ export class Ipad {
       if (m.name === 'ipad') this.fpCase = m;
     });
     if (this.fpScreen) this.corners = screenCorners(this.fpScreen.geometry);
+    // her hands hold the case by its lower corners (the thumbs on the bottom bezel, under the glass): moved there from
+    // a third of the way up the sides, where the page screen, now up close, would cover them and the sides run off
+    for (const n of ['hand_L', 'hand_R']) {
+      const hnd = root.getObjectByName(n) as THREE.Mesh | undefined;
+      if (!hnd?.isMesh) continue;
+      hnd.geometry.computeBoundingBox();
+      const side = Math.sign(hnd.geometry.boundingBox!.getCenter(this.tmp).x + hnd.position.x) || (n === 'hand_L' ? -1 : 1);
+      hnd.position.x -= side * HAND_IN;
+      hnd.position.y -= HAND_DOWN;
+    }
+    // the thumbs' shadows on the bezel
+    root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = m.name !== 'ipad_screen'; m.receiveShadow = true; } });
     this.fpMixer = new THREE.AnimationMixer(root);
     for (const c of fp.animations) {
       const a = this.fpMixer.clipAction(c);
@@ -217,6 +263,18 @@ export class Ipad {
       this.fpActs[c.name] = a;
     }
     this.fpPose('hold', 0);
+    // the rest pose's case and screen, in the camera's frame (for the zoom up close)
+    root.updateMatrixWorld(true);
+    const inv = this.fpCam.matrixWorldInverse.copy(this.fpCam.matrixWorld).invert();
+    if (this.fpCase) {
+      const g = this.fpCase.geometry;
+      g.computeBoundingBox();
+      const bb = g.boundingBox!;
+      for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) {
+        this.restCase.push(new THREE.Vector3(x, y, z).applyMatrix4(this.fpCase.matrixWorld).applyMatrix4(inv));
+      }
+    }
+    if (this.fpScreen) this.restScreen = this.corners.map((c) => c.clone().applyMatrix4(this.fpScreen!.matrixWorld).applyMatrix4(inv));
     this.ready = true;
   }
 
@@ -264,6 +322,11 @@ export class Ipad {
     }
     if (show) this.arrive();
     this.hintStep(h, show);
+    // a while after it is ready (game time), the squishy album's pictures are made, one a frame (render())
+    if (this.ready && !this.thumbs && !this.thumbsLoading) {
+      this.idleT += h;
+      if (this.idleT > 4) this.wantThumbs();
+    }
     if (this.wiggleT > 0) this.wiggleT -= h;
     this.tripStep(h);
   }
@@ -395,23 +458,37 @@ export class Ipad {
       headPos = from.pos.clone().addScaledVector(camFwd, 1);
       yaw0 = yaw1 = Math.atan2(camFwd.x, camFwd.z);
     }
+    // nothing big right in front of her eyes (a wall, a cupboard): she looks the clearest way
+    const scene3 = s.scene;
+    const near = nearThings(scene3, headPos, [actor?.object ?? null, host.keep?.() ?? null]);
+    const yawFree = clearestYaw(near.big, near.folk, headPos, yaw1);
+    if (yawFree !== yaw1) yaw1 = yawFree;
     const fwd = new THREE.Vector3(Math.sin(yaw1), 0, Math.cos(yaw1));
     const eyePos = headPos.clone().addScaledVector(fwd, EYE_FWD);
     eyePos.y += EYE_UP;
     const eyeQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(EYE_PITCH, yaw1 + Math.PI, 0, 'YXZ'));
     // the glide bends through a point behind and above her eyes (it comes down over her shoulder, not through her)
     const back = Math.min(1.3, from.pos.distanceTo(eyePos) * 0.32);
-    const ctrl = eyePos.clone().addScaledVector(fwd, -back);
+    let ctrl = eyePos.clone().addScaledVector(fwd, -back);
     ctrl.y += clamp((from.pos.y - eyePos.y) * 0.2, 0.15, 0.6);
+    // a wall in the way of that curve: come down from straight above her instead
+    if (!glideClear(from.pos, ctrl, eyePos, near.big)) {
+      const up = eyePos.clone();
+      up.y += clamp(from.pos.y - eyePos.y, 0.8, 2.5);
+      const over = up.clone().lerp(new THREE.Vector3(from.pos.x, up.y, from.pos.z), 0.25);
+      ctrl = glideClear(from.pos, over, eyePos, near.big) ? over : up;
+    }
 
     this.run = {
       scene: s, host, actor, stands, t: 0, from, eye: { pos: eyePos, quat: eyeQuat, fwd }, ctrl, yaw0, yaw1,
       bodyHidden: false, k: 0, moved: true, fpOn: false, raised: false, closeAsked: false, after: null, awayPlayed: false, u: 0,
+      zoom: 0, hidden: null, near: near.small.filter((o) => inFront(o, eyePos, fwd)),
     };
     this.state = 'opening';
     this.screen.show('home');
     this.paint();
     this.fitCamera();
+    this.applyZoom(0);
     this.placeCam(0);
     this.d.container.classList.add('ipad-on');
     this.layer.classList.add('on');
@@ -441,8 +518,11 @@ export class Ipad {
     if (r.t >= T.raise && !r.fpOn) {
       r.fpOn = true;
       this.fitCamera();
+      this.applyZoom(0);
       this.fpRoot!.visible = true;
       this.fpPose('raise', 0);
+      // the page screen rides on the 3D screen from now on (render() places it every frame), not tappable yet
+      this.screen.el.hidden = false;
     }
     if (r.fpOn && !r.raised && r.t >= T.raise + RAISE) {
       r.raised = true;
@@ -453,13 +533,15 @@ export class Ipad {
       }
     }
     r.k = smooth(T.raise, T.raise + RAISE * 0.9, r.t);
-    if (r.t >= T.raise + RAISE) {
+    // then the camera eases in until the screen is nearly the page's width
+    const z0 = T.raise + RAISE - ZOOM_LEAD;
+    this.applyZoom(ease((r.t - z0) / ZOOM));
+    if (r.t >= z0 + ZOOM) {
       this.state = 'up';
       r.k = 1;
-      this.screen.el.hidden = false;
+      this.applyZoom(1);
       this.screen.render(true);
       this.placeScreen();
-      void this.screen.el.offsetWidth;
       this.screen.el.classList.add('shown');
       if (r.closeAsked) this.close();
     }
@@ -476,17 +558,19 @@ export class Ipad {
     this.state = 'closing';
     r.t = 0;
     r.closeAsked = false;
+    r.lowered = false;
     this.screen.el.classList.remove('shown');
     this.paint();
-    this.fpPose('lower', 0);
     this.catcher.hidden = true;
     audio.whoosh(0.9);
     return true;
   }
 
   private closing(r: Run, _h: number) {
-    if (r.t > 0.12) this.screen.el.hidden = true;
     const T = r.stands ? CLOSE_STAND : CLOSE_SEAT;
+    // the camera eases back out, then her hands lower it (the screen still shows what she was looking at)
+    this.applyZoom(1 - ease(r.t / (T.lower + 0.06)));
+    if (!r.lowered && r.t >= T.lower) { r.lowered = true; this.fpPose('lower', 0); }
     if (r.stands && r.actor && !r.awayPlayed && r.t >= CLOSE_STAND.away) {
       r.awayPlayed = true;
       void r.actor.playOnce('ipad_away');
@@ -496,9 +580,11 @@ export class Ipad {
     const g = clamp((r.t - T.glide0) / (T.glide1 - T.glide0));
     this.placeCam(1 - ease(g));
     r.moved = true;
-    r.k = 1 - smooth(0, LOWER * 0.9, r.t);
-    if (r.t >= LOWER || r.bodyHidden === false) {
-      if (r.fpOn) { r.fpOn = false; this.fpRoot!.visible = false; }
+    r.k = 1 - smooth(T.lower, T.lower + LOWER * 0.9, r.t);
+    if (r.fpOn && r.t >= T.lower + LOWER) {
+      r.fpOn = false;
+      this.fpRoot!.visible = false;
+      this.screen.el.hidden = true;
     }
     if (r.t >= T.end) this.finish();
   }
@@ -512,8 +598,10 @@ export class Ipad {
       r.actor.object.visible = true;
       if (r.stands) { this.prop(r.actor, false); r.host.hold?.(false); }
     }
+    if (r) this.showThings(r, true);
     if (this.fpRoot) this.fpRoot.visible = false;
     this.fpPose('hold', 0);
+    this.applyZoom(0);
     this.screen.el.hidden = true;
     this.screen.el.classList.remove('shown');
     this.catcher.hidden = true;
@@ -554,9 +642,35 @@ export class Ipad {
 
   private fitCamera() {
     const st = this.d.stage;
-    this.fpCam.fov = this.eyeFov();
-    this.fpCam.aspect = st.width / st.height;
-    this.fpCam.updateProjectionMatrix();
+    const c = this.fpCam;
+    c.fov = this.eyeFov();
+    c.aspect = st.width / st.height;
+    c.zoom = 1;
+    c.clearViewOffset();
+    c.updateProjectionMatrix();
+    // up close: the screen ZOOM_W of the page's width, unless the case would then be taller than ZOOM_CASE_H of the
+    // page (a short, wide page: then it fits by height); the case's middle comes to the frame's middle
+    const ndc = (p: THREE.Vector3) => p.clone().applyMatrix4(c.projectionMatrix);
+    const sx = this.restScreen.map((p) => ndc(p).x);
+    const cy = this.restCase.map((p) => ndc(p).y);
+    if (!sx.length || !cy.length) { this.zoomTo = { s: 1, c: 0 }; return; }
+    const fw = (Math.max(...sx) - Math.min(...sx)) / 2;
+    const top = Math.max(...cy), bot = Math.min(...cy);
+    const s = Math.max(1, Math.min(ZOOM_W / fw, (ZOOM_CASE_H * 2) / (top - bot)));
+    this.zoomTo = { s, c: (top + bot) / 2 };
+  }
+
+  /** The first-person camera eased in by z (0 = as built, 1 = up close): a narrower lens and a lens shift. */
+  private applyZoom(z: number) {
+    const c = this.fpCam, st = this.d.stage;
+    z = clamp(z);
+    if (this.run) this.run.zoom = z;
+    const k = 1 + (this.zoomTo.s - 1) * z;
+    c.zoom = k;
+    const off = -z * k * this.zoomTo.c * st.height / 2;
+    if (Math.abs(off) > 0.01) c.setViewOffset(st.width, st.height, 0, off, st.width, st.height);
+    else c.clearViewOffset();
+    c.updateProjectionMatrix();
   }
 
   /** The glide camera at u (0 = the scene's camera, 1 = her eyes). Hides her body as it gets close. */
@@ -578,7 +692,8 @@ export class Ipad {
     const q = f.quat.clone().slerp(atHead, smooth(0, 0.4, u) * (c.position.distanceTo(head) > 0.3 ? 1 : 0.6));
     q.slerp(e.quat, smooth(0.5, 1, u));
     c.quaternion.copy(q);
-    c.fov = f.fov + (this.eyeFov() - f.fov) * smooth(0.2, 1, u);
+    // the lens widens early, so her head never fills the picture on the way in
+    c.fov = f.fov + (this.eyeFov() - f.fov) * smooth(0.05, 0.7, u);
     c.near = Math.max(0.03, Math.min(f.near, 0.05 + 0.5 * (1 - u)));
     c.far = Math.max(60, f.far);
     c.aspect = st.width / st.height;
@@ -587,12 +702,37 @@ export class Ipad {
     else c.clearViewOffset();
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
-    // her body goes as the camera reaches her (and comes back as it leaves)
-    const near = c.position.distanceTo(head) < HIDE_NEAR && u > 0.3;
+    // her body goes as the camera reaches her (and comes back as it leaves); measured to her hair, so the glide
+    // never brushes it
+    const hair = head.clone();
+    hair.y += HAIR_UP - EYE_UP;
+    const near = c.position.distanceTo(hair) < HIDE_NEAR && u > 0.3;
     if (r.actor && near !== r.bodyHidden) {
       r.bodyHidden = near;
       r.actor.object.visible = !near;
     }
+    // at her eyes the markers, hints and anything right in front of her face are out of sight
+    this.showThings(r, !(near || u > 0.6));
+  }
+
+  /** Put the markers and near things out of sight (false) or back as they were (true). */
+  private showThings(r: Run, on: boolean) {
+    if (on) {
+      if (!r.hidden) return;
+      for (const o of r.hidden) o.visible = true;
+      r.hidden = null;
+      return;
+    }
+    if (r.hidden) return;
+    const list: THREE.Object3D[] = [];
+    r.scene.scene.traverseVisible((o) => {
+      if (r.actor && o === r.actor.object) return;
+      if ((o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite || (o.name && MARKER.test(o.name))) list.push(o);
+    });
+    for (const o of r.near) if (o.visible) list.push(o);
+    const out = [...new Set(list)].filter((o) => o.visible);
+    for (const o of out) o.visible = false;
+    r.hidden = out;
   }
 
   // ------------------------------------------------------------------ the prop in her hand
@@ -623,12 +763,12 @@ export class Ipad {
   // ------------------------------------------------------------------ drawing
   /** Draw the frame while the iPad is out (true), or leave it to the scene (false). */
   render(): boolean {
-    const r = this.run;
-    if (!r || this.state === 'closed') return false;
     const rd = this.d.stage.renderer;
     this.makeThumbs(rd);
+    const r = this.run;
+    if (!r || this.state === 'closed') return false;
     const st = this.d.stage;
-    if (this.cam.aspect !== st.width / st.height) { this.placeCam(r.u); this.fitCamera(); this.soft.fresh = false; }
+    if (this.cam.aspect !== st.width / st.height) { this.placeCam(r.u); this.fitCamera(); this.applyZoom(r.zoom); this.soft.fresh = false; }
     if (r.k <= 0.002) {
       rd.render(r.scene.scene, this.cam);
       this.soft.fresh = false;
@@ -647,20 +787,28 @@ export class Ipad {
     return true;
   }
 
-  /** The page screen over the 3D screen: its four corners through the first-person camera. */
+  /**
+   * The page screen on the 3D screen: its four corners through the first-person camera, and the perspective map
+   * (a CSS matrix3d) from the page screen's rectangle onto them; every frame, also while it comes up and goes down.
+   */
   private placeScreen() {
+    const el = this.screen.el;
     if (!this.fpScreen || !this.corners.length || !this.run?.fpOn) { this.rect = null; return; }
     const st = this.d.stage;
     this.fpScene.updateMatrixWorld();
+    this.fpCam.updateMatrixWorld();
+    let behind = false;
     const pts = this.corners.map((c) => {
       const v = c.clone().applyMatrix4(this.fpScreen!.matrixWorld).project(this.fpCam);
+      if (v.z > 1 || v.z < -1) behind = true;
       return { x: ((v.x + 1) / 2) * st.width, y: ((1 - v.y) / 2) * st.height };
     });
-    const [tl, tr, bl] = pts;
-    const a = (tr.x - tl.x) / W0, b = (tr.y - tl.y) / W0, c = (bl.x - tl.x) / H0, d = (bl.y - tl.y) / H0;
     const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
-    this.rect = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), a: [a, b, c, d, tl.x, tl.y] };
-    if (!this.screen.el.hidden) this.screen.el.style.transform = `matrix(${a.toFixed(5)},${b.toFixed(5)},${c.toFixed(5)},${d.toFixed(5)},${tl.x.toFixed(2)},${tl.y.toFixed(2)})`;
+    const m = behind ? null : quadMatrix(pts[0], pts[1], pts[2], pts[3], W0, H0);
+    this.rect = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), a: m ?? [] };
+    if (!m) { el.style.visibility = 'hidden'; return; }
+    el.style.visibility = '';
+    el.style.transform = `matrix3d(${m.map((x) => +x.toFixed(7)).join(',')})`;
   }
 
   /** The picture on the 3D screen (the home screen, or the app she was in). */
@@ -683,6 +831,7 @@ export class Ipad {
       this.thumbMesh = mesh.makeSquishyMesh;
       this.thumbList = list.map((q) => ({ id: q.id, name: q.name }));
       this.thumbOwned = new Set(Object.keys(shopSave().owned));
+      this.thumbNext = 0;
       this.thumbsWanted = true;
     })().catch(() => { this.thumbsLoading = false; });
   }
@@ -691,40 +840,55 @@ export class Ipad {
   private thumbList: { id: string; name: string }[] = [];
   private thumbOwned = new Set<string>();
 
-  /** Draw each squishy once into a small picture (on the game canvas, just before the frame is drawn over it). */
+  /**
+   * Draw the squishies into small pictures, one a frame (on the game canvas, just before the frame is drawn over it),
+   * a while after the start: the album is ready before she first opens it.
+   */
   private makeThumbs(r: THREE.WebGLRenderer) {
     if (!this.thumbsWanted || !this.thumbMesh) return;
-    this.thumbsWanted = false;
-    const pics = new Map<string, string>();
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xffffff);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xc0b0b0, 2.4));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.8);
-    sun.position.set(1.5, 3, 3);
-    scene.add(sun);
+    if (!this.thumbs) this.thumbs = { list: this.thumbList, owned: this.thumbOwned, pics: new Map() };
+    // three a frame; all that are left at once if the album is on screen
+    const open = this.screen.app === 'squishies' && !this.screen.el.hidden;
+    for (let n = open ? this.thumbList.length : 3; n > 0 && this.thumbsWanted; n--) this.makeThumb(r);
+  }
+
+  private makeThumb(r: THREE.WebGLRenderer) {
+    const q = this.thumbList[this.thumbNext++];
+    if (!q || !this.thumbs || !this.thumbMesh) {
+      this.thumbsWanted = false;
+      if (this.screen.app === 'squishies' && !this.screen.el.hidden) this.screen.render(true);
+      return;
+    }
+    const scene = (this.thumbScene ??= (() => {
+      const sc = new THREE.Scene();
+      sc.background = new THREE.Color(0xffffff);
+      sc.add(new THREE.HemisphereLight(0xffffff, 0xc0b0b0, 2.4));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+      sun.position.set(1.5, 3, 3);
+      sc.add(sun);
+      return sc;
+    })());
     const cam = new THREE.PerspectiveCamera(24, 1, 0.1, 20);
     cam.position.set(0, 1.0, 3.2);
     cam.lookAt(0, 0.48, 0);
     const W = r.domElement.width, H = r.domElement.height, pr = r.getPixelRatio();
     const side = Math.min(W, 192) / pr;
-    for (const q of this.thumbList) {
-      const m = this.thumbMesh(q.id, 1);
-      m.rotation.y = -0.35;
-      scene.add(m);
-      try {
-        r.setViewport(0, 0, side, side);
-        r.render(scene, cam);
-        const c = document.createElement('canvas');
-        c.width = c.height = 96;
-        c.getContext('2d')!.drawImage(r.domElement, 0, H - side * pr, side * pr, side * pr, 0, 0, 96, 96);
-        pics.set(q.id, c.toDataURL('image/png'));
-      } catch { /* no picture: the cell shows a bear */ }
-      scene.remove(m);
-    }
+    const mesh = this.thumbMesh(q.id, 1);
+    mesh.rotation.y = -0.35;
+    scene.add(mesh);
+    try {
+      r.setViewport(0, 0, side, side);
+      r.render(scene, cam);
+      const c = document.createElement('canvas');
+      c.width = c.height = 96;
+      c.getContext('2d')!.drawImage(r.domElement, 0, H - side * pr, side * pr, side * pr, 0, 0, 96, 96);
+      this.thumbs.pics.set(q.id, c.toDataURL('image/png'));
+    } catch { /* no picture: the cell shows a bear */ }
+    scene.remove(mesh);
     r.setViewport(0, 0, W / pr, H / pr);
-    this.thumbs = { list: this.thumbList, owned: this.thumbOwned, pics };
-    if (this.screen.app === 'squishies') this.screen.render(true);
   }
+
+  private thumbScene: THREE.Scene | null = null;
 
   // ------------------------------------------------------------------ test hooks (window.__lt.ipad)
   hooks() {
@@ -811,4 +975,114 @@ function screenCorners(g: THREE.BufferGeometry): THREE.Vector3[] {
     for (let j = 1; j < 4; j++) if (score[j] > best[j]) { best[j] = score[j]; out[j] = i; }
   }
   return out.map((i) => new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)));
+}
+
+/**
+ * The perspective map (CSS matrix3d, column-major) from a w x h rectangle at the origin onto a quad: top left, top
+ * right, bottom left, bottom right (Heckbert's square-to-quad).
+ */
+function quadMatrix(tl: P2, tr: P2, bl: P2, br: P2, w: number, h: number): number[] | null {
+  const dx1 = tr.x - br.x, dx2 = bl.x - br.x, dx3 = tl.x - tr.x + br.x - bl.x;
+  const dy1 = tr.y - br.y, dy2 = bl.y - br.y, dy3 = tl.y - tr.y + br.y - bl.y;
+  const den = dx1 * dy2 - dx2 * dy1;
+  if (Math.abs(den) < 1e-9) return null;
+  const g = (dx3 * dy2 - dx2 * dy3) / den, hh = (dx1 * dy3 - dx3 * dy1) / den;
+  const a = tr.x - tl.x + g * tr.x, b = bl.x - tl.x + hh * bl.x, c = tl.x;
+  const d = tr.y - tl.y + g * tr.y, e = bl.y - tl.y + hh * bl.y, f = tl.y;
+  return [a / w, d / w, 0, g / w, b / h, e / h, 0, hh / h, 0, 0, 1, 0, c, f, 0, 1];
+}
+type P2 = { x: number; y: number };
+
+/**
+ * What is near her head: small things (a person, a shoe and its smell, a plant) that can be put out of sight, and big
+ * ones (walls, cupboards) she should rather not look into. Her own body (and the car she sits in) is left out.
+ */
+function nearThings(scene: THREE.Scene, head: THREE.Vector3, keep: (THREE.Object3D | null)[]) {
+  const small: THREE.Object3D[] = [], big: THREE.Mesh[] = [], folk = new Set<THREE.Object3D>();
+  const sph = new THREE.Sphere();
+  const skip = new Set<THREE.Object3D>();
+  for (const k of keep) k?.traverse((o) => skip.add(o));
+  scene.traverseVisible((o) => {
+    const m = o as THREE.Mesh;
+    if (skip.has(o) || !(m.isMesh || (o as THREE.Points).isPoints) || !m.geometry) return;
+    if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+    const bs = m.geometry.boundingSphere;
+    if (!bs) return;
+    sph.copy(bs).applyMatrix4(m.matrixWorld);
+    const gap = sph.center.distanceTo(head) - sph.radius;
+    if (gap > 1.6) return;
+    if ((m as unknown as THREE.SkinnedMesh).isSkinnedMesh && gap < 1.2) folk.add(people(o));
+    if (sph.radius < 1.1) { if (gap < NEAR_CLEAR + 0.25) small.push(people(o)); } else if (m.isMesh) big.push(m);
+  });
+  return { small: [...new Set(small)], big, folk: [...folk].map((f) => new THREE.Box3().setFromObject(f)) };
+}
+
+/** A part of a person (or of a thing made of parts): the whole of it, so all of it goes out of sight together. */
+function people(o: THREE.Object3D): THREE.Object3D {
+  let p = o;
+  while (p.parent && !(p.parent as THREE.Scene).isScene) {
+    if ((p as THREE.SkinnedMesh).isSkinnedMesh || p.name === 'model') return p.parent!;
+    p = p.parent;
+  }
+  return o;
+}
+
+/** Is it in front of her eyes (or right beside them) and near? */
+function inFront(o: THREE.Object3D, eye: THREE.Vector3, fwd: THREE.Vector3) {
+  const box = new THREE.Box3().setFromObject(o);
+  if (box.isEmpty()) return false;
+  const p = box.clampPoint(eye, new THREE.Vector3());
+  const d = p.distanceTo(eye);
+  if (d > NEAR_CLEAR) return false;
+  return d < 0.2 || p.sub(eye).normalize().dot(fwd) > -0.2;
+}
+
+/**
+ * The way to look nearest to `yaw` with nothing big within NEAR_CLEAR in front and no person within about a metre
+ * (a person right behind the iPad fills the soft world), or the clearest there is.
+ */
+function clearestYaw(big: THREE.Mesh[], folk: THREE.Box3[], head: THREE.Vector3, yaw: number) {
+  if (!big.length && !folk.length) return yaw;
+  const ray = new THREE.Raycaster();
+  ray.far = 2;
+  const hitAt = new THREE.Vector3();
+  const clear = (y: number) => {
+    let best = Infinity;
+    for (const dy of [0, -0.3, 0.3]) {
+      const dir = new THREE.Vector3(Math.sin(y + dy), Math.sin(EYE_PITCH), Math.cos(y + dy)).normalize();
+      ray.set(head, dir);
+      const hit = big.length ? ray.intersectObjects(big, false)[0] : undefined;
+      if (hit) best = Math.min(best, hit.distance);
+      // a person counts as nearer than they are: she should not look at someone a metre away
+      for (const b of folk) if (ray.ray.intersectBox(b, hitAt)) best = Math.min(best, hitAt.distanceTo(head) - 0.45);
+    }
+    return best;
+  };
+  let bestYaw = yaw, bestD = -1;
+  for (const dy of [0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, Math.PI]) {
+    const d = clear(yaw + dy);
+    if (d >= NEAR_CLEAR + EYE_FWD) return yaw + dy;
+    if (d > bestD) { bestD = d; bestYaw = yaw + dy; }
+  }
+  return bestYaw;
+}
+
+/** Does the glide (a quadratic curve from the scene camera through ctrl to her eyes) keep out of the walls near her? */
+function glideClear(a: THREE.Vector3, ctrl: THREE.Vector3, b: THREE.Vector3, big: THREE.Mesh[]) {
+  if (!big.length) return true;
+  const ray = new THREE.Raycaster();
+  const at = (u: number) => new THREE.Vector3().addScaledVector(a, (1 - u) * (1 - u)).addScaledVector(ctrl, 2 * u * (1 - u)).addScaledVector(b, u * u);
+  let p = at(0);
+  for (let i = 1; i <= 10; i++) {
+    const q = at(i / 10 * 0.92);
+    const d = q.clone().sub(p);
+    const len = d.length();
+    if (len > 1e-4) {
+      ray.set(p, d.normalize());
+      ray.far = len;
+      if (ray.intersectObjects(big, false).length) return false;
+    }
+    p = q;
+  }
+  return true;
 }
