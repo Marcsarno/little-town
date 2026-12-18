@@ -543,8 +543,8 @@ if (only.includes('h')) {
     check(`(h ${name}) the "where to?" pin is in the top band on the right, 56 px+, far above the joystick's half of the screen, clear of the HUD pills`,
       !!pin && pin.x + pin.w / 2 > lay.column.w * 0.7 && pin.y >= lay.topBand.y - 0.5 && pin.y + pin.h <= lay.topBand.y + lay.topBand.h + 0.5 && Math.min(pin.w, pin.h) >= 56 && pin.y + pin.h < stickTop - 200 && !hud.some((h) => overlap(h, pin)),
       `pin ${JSON.stringify(pin)}, band ${JSON.stringify(lay.topBand)}, joystick starts at y ${stickTop}`);
-    check(`(h ${name}) the horn is 56 px+, inside the play rect on the right edge, above the half-way line (not where a steering thumb lands)`,
-      !!horn && Math.min(horn.w, horn.h) >= 56 && rectIn(horn, lay.playRect) && horn.y + horn.h <= stickTop && horn.x + horn.w / 2 > lay.column.w * 0.7,
+    check(`(h ${name}) the horn is 56 px+, inside the play rect on the left edge, above the half-way line (not where a steering thumb lands; the iPad holds the right edge)`,
+      !!horn && Math.min(horn.w, horn.h) >= 56 && rectIn(horn, lay.playRect) && horn.y + horn.h <= stickTop && horn.x + horn.w / 2 < lay.column.w * 0.3,
       `horn ${JSON.stringify(horn)}, play ${JSON.stringify(lay.playRect)}, joystick starts at y ${stickTop}`);
     // real drags that start where the pin and the horn used to be (the two bottom corners): they steer, nothing opens or honks
     const rows = [];
@@ -740,7 +740,7 @@ if (only.includes('p')) {
     const b2 = await buttonsOk(page, `(p) fetch spot ${name}`);
     const bigEnough = p.buttons.every((b) => b.h >= 56 && b.w >= 56);
     check(`(p ${name}) at the ball: Fetch alone beside Car (no Pet), 56 px+, reachable in the thumb zone, 12 px apart`, p.buttons.length === 1 && p.near.length === 1 && p.near[0] === 'fetch' && !p.near.includes('pet') && b2.n === 2 && b2.problems.length === 0 && bigEnough && b2.names.includes('action'),
-      `near ${p.near}, buttons ${JSON.stringify(p.buttons.map((b) => [b.name, Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h)]))} ${b2.problems.join('; ')}`);
+      `near ${p.near}, buttons ${JSON.stringify(p.buttons.map((b) => [b.name, Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h)]))}, town ${b2.n} ${b2.names} ${b2.problems.join('; ')}`);
     await tapButton(page, lay, 'fetch');
     p = await until(page, (q) => q.activity?.phase === 'ready', 6);
     const done1 = p.buttons.find((b) => b.name === 'done');
@@ -940,12 +940,16 @@ if (only.includes('p')) {
     const noteCar = tapNote;
     p = await until(page, (q) => q.activity?.phase === 'ready', 6);
     const mid = p.activity?.id;
+    // Dec 19 button map: the ✕ bottom left stops the thing to do first, then (as "Leave") takes her to the car
     const at0 = await page.evaluate(() => __town.actionAt());
     await touchTap(page, lay, at0.x, at0.y);
+    await tick(page, 1);
+    const at1 = await page.evaluate(() => __town.actionAt());
+    if ((await st(page)).mode === 'foot' && at1) await touchTap(page, lay, at1.x, at1.y);
     await tick(page, 6);
     const s9 = await st(page);
     const gone = await page.evaluate(() => __town.parkGone());
-    check(`(p ${name}) "Car" works in the middle of a thing to do; driving away frees all three people and the props`,
+    check(`(p ${name}) the ✕ in the middle of a thing to do: Stop, then Leave; driving away frees all three people and the props`,
       mid === 'fetch' && s9.mode === 'drive' && s9.girl.inCar && (await pk(page)) === null && gone.freed?.people === 3 && gone.freed?.props >= 4 && gone.loaded?.length === 0,
       `mid ${mid}, mode ${s9.mode}, gone ${JSON.stringify(gone)} ${noteCar}`);
     const starsGot = (await page.evaluate(() => __town.data().pickupsUsed)).filter((q) => q.got && q.kind !== 'squishy').length;

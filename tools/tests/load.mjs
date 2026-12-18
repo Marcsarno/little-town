@@ -356,6 +356,9 @@ if (only.includes('j')) {
     const act = await until(() => { const h = __lt.layout().hud; return h && h.action ? h.action : null; });
     check(`${tag}: at the garage door the "Drive out" button shows`, !!act, 'no action button');
     if (act) {
+      // Dec 19 button map: a press within 0.4 s of the button's label appearing is taken as a walk (ARM_S); a person
+      // reacts in about that time, so the real tap comes a moment after it shows
+      await page.waitForTimeout(900);
       const u1 = await tapColumn(act);
       check(`${tag}: the real tap on "Drive out" is not under the loading cover`, !u1.cover, `under the finger: ${u1.tag}`);
     }
