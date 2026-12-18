@@ -707,7 +707,7 @@ before they ship.
   opening and the stale school (j) check); the flaky flow (g)/(h) star count; the diary entry and viewer rebuild (92
   clips, Gregory); music when the user's Suno tracks arrive.
 
-## State on Dec 20, 2026: Pierogi with Babcia (built, not yet online)
+## State on Dec 20, 2026: Pierogi with Babcia (online)
 
 The user (Dec 19) on Djadju's Snore: the cook step must be Babcia and Arianna making pierogi together, from scratch,
 realistic and animated, with different camera angles and the dough going through the machines; "Not just this cheap
@@ -739,4 +739,8 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   her cartoon hand hid the round), four rounds instead of six, she folds the near half away from her with her hands
   at the round's sides, new cameras for the fold (low, in front) and the pinch (front right).
   `pierogi.mjs --from N --to M` takes pictures of steps N..M only and stops there (about 25 s): use it to try cameras.
+  `--url https://little-town-arianna.vercel.app/` plays the live build (a quick live check with `--from/--to`).
+- Online: `5222b32` on https://little-town-arianna.vercel.app/ (live check: Babcia home, 53 steps, every target on
+  screen). Suites on that build: home `tools/test.mjs` 116/116, pierogi 7/7, quests (a, d, j, k) clean; flow 177
+  passed with the 3 known flaky star-count checks in tennis and the dojo ((g) and (m) after them).
 - Next: apron and hand-wash opening, replay from Babcia after the quest, the filling choice (docs/PIEROGI.md phase 2).

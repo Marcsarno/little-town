@@ -5,6 +5,7 @@
 //   npx vite build --outDir <dir> --emptyOutDir && node tools/tests/pierogi.mjs --dist <dir> [--shots <dir>] [--every]
 // --every: a picture at the start and the middle of every step (else every third step and the chapter starts).
 // --from N --to M: pictures only for steps N..M, and the run stops after step M (for a quick look at a few steps).
+// --url URL: play the live build at that link (with --from/--to, a quick live check).
 import fs from 'node:fs';
 import { launch, serveDist } from '../lib.mjs';
 import { PHONE, layout, toClient } from '../layout.mjs';
@@ -26,7 +27,9 @@ const check = (name, ok, detail = '') => {
   return ok;
 };
 
-const srv = await serveDist({ art: true, dir: dist });
+// --url: play a live build (the link) in place of a local one
+const liveUrl = opt('--url', null);
+const srv = liveUrl ? { url: liveUrl, close() {} } : await serveDist({ art: true, dir: dist });
 const browser = await launch();
 const { page, log } = await openFlowGame(browser, srv.url, { width: PHONE.width, height: PHONE.height, scale: 2 });
 await page.evaluate(() => { __lt.setManual(true); __lt.press('play'); });
