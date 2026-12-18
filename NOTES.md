@@ -698,7 +698,11 @@ before they ship.
   picture. Pictures: session scratch `w20/`.
 - Not changed, noted: station stand spots that sit under 2 m from a quest thing (fetch stand / quest bin 0.69 m,
   cook stand / Mom 0.82 m, swing / water 1.32 m) need the house file (Blender) to move; the quiet rule covers them.
-- Still to do: a clean full run and deploy of `5d9de56`; the leftover packet (bigsquish empty street and the
+- **Live: `13d81a9`** (deployment `dpl_3CFf6PQezpJmFSK8vmiYMV2cDcX5`, live check 0 errors): all of the above. Clean run on
+  `9497ec5`/`13d81a9`: tennis 60, quests 807, home 116, flow 180, school 99 (re-run of (j)), dojo 73, town 123, squishy
+  43, ipad 42, load all pass. Stale checks brought to the button map: horn on the left edge, the park's ✕ stops then
+  leaves, real taps wait for the button to arm (`data-armed` on `.lt-do`), recess's opening shot is the close one.
+- Still to do: the leftover packet (bigsquish empty street and the
   squishy under the sound button, show-and-tell's ending, quest seat heights, Lilah's arms in pack clips, recess
   opening and the stale school (j) check); the flaky flow (g)/(h) star count; the diary entry and viewer rebuild (92
   clips, Gregory); music when the user's Suno tracks arrive.
