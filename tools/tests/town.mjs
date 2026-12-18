@@ -739,7 +739,7 @@ if (only.includes('p')) {
     await shot(page, `two-buttons-${name}`);
     const b2 = await buttonsOk(page, `(p) fetch spot ${name}`);
     const bigEnough = p.buttons.every((b) => b.h >= 56 && b.w >= 56);
-    check(`(p ${name}) at the ball: Fetch alone beside Car (no Pet), 56 px+, reachable in the thumb zone, 12 px apart`, p.buttons.length === 1 && p.near.length === 1 && p.near[0] === 'fetch' && !p.near.includes('pet') && b2.n === 2 && b2.problems.length === 0 && bigEnough && b2.names.includes('action'),
+    check(`(p ${name}) at the ball: Fetch alone beside Car (no Pet), 56 px+, reachable in the thumb zone, 12 px apart`, p.buttons.length === 1 && p.near.length === 1 && p.near[0] === 'fetch' && !p.near.includes('pet') && b2.n === 2 && b2.problems.length === 0 && bigEnough && b2.names.includes('exit') && (b2.names.includes('action') || b2.names.includes('park-toy')),
       `near ${p.near}, buttons ${JSON.stringify(p.buttons.map((b) => [b.name, Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h)]))}, town ${b2.n} ${b2.names} ${b2.problems.join('; ')}`);
     await tapButton(page, lay, 'fetch');
     p = await until(page, (q) => q.activity?.phase === 'ready', 6);

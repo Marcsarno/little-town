@@ -599,6 +599,9 @@ export class Hud {
 
   update(dt: number) {
     this.armT += dt;
+    // for tests and real-tap checks: the button takes a press now (data-armed), else a press walks
+    const armed = this.armT >= ARM_S && (!this.still || this.still());
+    if ((this.action.dataset.armed === '1') !== armed) this.action.dataset.armed = armed ? '1' : '0';
     if (this.sayT > 0) {
       this.sayT -= dt;
       if (this.sayT <= 0) (this.root.querySelector('.say') as HTMLDivElement).hidden = true;

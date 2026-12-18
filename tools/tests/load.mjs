@@ -358,7 +358,8 @@ if (only.includes('j')) {
     if (act) {
       // Dec 19 button map: a press within 0.4 s of the button's label appearing is taken as a walk (ARM_S); a person
       // reacts in about that time, so the real tap comes a moment after it shows
-      await page.waitForTimeout(900);
+      await page.waitForTimeout(500);
+      await until(() => document.querySelector('#game .lt-do[data-armed="1"]') ? true : null);
       const u1 = await tapColumn(act);
       check(`${tag}: the real tap on "Drive out" is not under the loading cover`, !u1.cover, `under the finger: ${u1.tag}`);
     }
