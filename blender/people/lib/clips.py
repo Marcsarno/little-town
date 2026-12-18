@@ -703,6 +703,8 @@ def run_cfg(g):
     kid = 1.0 - ease((hip - 0.42) / 0.16)         # 1: a child, 0: a grown-up
     old = 1.0 if g.name in ELDERS else 0.0
     n = 2 * int(round(min(max(RUN_FRAMES / FPS * math.sqrt(hip / HIP_REF), 0.4), 0.8) * FPS / 2))
+    manner = RUN_MANNER.get(g.name, {})
+    n = manner.get("frames", n)
     T = n / FPS
     speed = 2 * _stride(g, RUN) * g.L / (RUN["stance"] * RUN["T"])      # the ground speed the old run had
     st = round(0.26 * n) / n                      # (whole frames on the floor: a key as it lands and as it leaves)
@@ -736,6 +738,7 @@ def run_cfg(g):
              # the hips are wider than the elbows, the hand passes beside them, not through them)
              out_back=out + 17 * gi + more, out_fwd=out + 13 * gi + 0.6 * more, out_mid=8.0,
              in_back=lerp(-15.0, -25.0, wide) - 0.6 * more, in_fwd=-8.0 * gi)
+    c.update({k: v for k, v in manner.items() if k != "frames"})
     # how low the hips are as a foot lands: its knee bent k_land, the foot `land` in front of the hip
     hr, hf, hu = _run_hip(g, c, 0.0, "R")
     ar, _f0, h0 = _run_side(g, c, "R")
@@ -839,7 +842,12 @@ RUN_KEEPS_OLD = {"lilah"}
 # --only run --all` (the real skin) finds nothing over its 5 mm line on that body. A new body, new
 # clothes or a change to the arms below: run that check again and add to this table.
 RUN_ARMS = {"coach_dojo": 4.0, "djadju": 4.0, "mom": 4.0, "maya_gi": 8.0, "sam_gi": 8.0, "zoe_gi": 8.0,
-            "babcia": 12.0, "classmate_jo": 12.0, "classmate_maya": 12.0, "leo_gi": 12.0, "chris": 16.0}
+            "babcia": 12.0, "classmate_jo": 12.0, "classmate_maya": 12.0, "leo_gi": 12.0, "chris": 16.0, "gregory": 16.0}
+
+
+# One body's own manner of running, on top of the rule in run_cfg (any of its keys; `frames`: the cycle).
+# Gregory, six and never still: a quicker cadence at the same ground speed, more spring and more lean.
+RUN_MANNER = {"gregory": dict(frames=14, dip=0.045, rise=0.042, apex=0.032, lean=15.0, yaw=9.0, arm_back=-42.0, arm_fwd=28.0)}
 
 
 def run(g, t):

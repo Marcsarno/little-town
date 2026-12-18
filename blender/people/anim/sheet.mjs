@@ -13,6 +13,9 @@
 // height, 40 degrees off her front).
 // A pair clip (json `pair`) shows the person with a partner (--partner, default the same model) doing the
 // partner clip. --per-person writes <clip>_<person>.png instead of one sheet with every person.
+// --props also puts the tennis place's racket in the right hand for clips whose json says `props: {R: racket}` (--racket: for
+// every clip, a person's own run too), and the real model of a clip's `attach` (the iPad: models/<model>.glb of the build,
+// in the socket at the json's position and quaternion, from the `show` event on / until `hide`).
 // --props draws a plain stand-in for the prop of a clip whose json has `hold` (a pan, a broom, a board, a
 // spoon, a small thing: grey sticks and plates, placed from `hold` the way the game should place the real one).
 // --stage draws plain stand-ins for what a clip is done AT (STAGE below: the tub's rim and a dog-sized lump for
@@ -45,7 +48,8 @@ const perPerson = args.includes('--per-person');
 const showProps = args.includes('--props');
 const showStage = args.includes('--stage');
 const stageAll = args.includes('--stage-all');     // the stage for every person (default: only for Arianna, whose sizes it has)
-const withOpt = opt('--with', null)?.split(':') ?? null;      // [model, clip, metres]
+const withOpt = opt('--with', null)?.split(':') ?? null;      // [model, clip, metres, 'beside'?]
+const racketAll = args.includes('--racket');     // the tennis racket in the right hand for every clip (default with --props: clips whose json props say racket)
 /** What a clip is done at, as plain shapes in the first person's frame (three.js: x = her left, y up, z = her front),
  *  metres: box [cx, cy, cz, sx, sy, sz], ball [cx, cy, cz, rx, ry, rz], cyl [cx, cy, cz, radius, height]. */
 const TUB = [{ box: [0, 0.28, 0.165, 1.0, 0.56, 0.07], color: 0xffffff, opacity: 0.55 }, { box: [0, 0.25, 0.52, 1.0, 0.5, 0.62], color: 0x9fd6f0, opacity: 0.25 },
@@ -80,9 +84,68 @@ const info = await page.evaluate(async () => (await __pack.load()).json.clips);
 const clips = opt('--clips', 'all') === 'all' ? Object.keys(info) : opt('--clips').split(',');
 
 /** In the page: pose `model` (and a partner) at time t of a clip, frame the whole clip for a view, draw. */
-async function draw([model, partner, clip, t, view, first, showProps, stageDef, withOpt]) {
+async function draw([model, partner, clip, t, view, first, showProps, stageDef, withOpt, racketAll]) {
   const P = window.__pack, T = P.THREE, sc = window.__clips.scene;
-  const S = (window.__sheet ??= { actors: {}, frames: {} });
+  const S = (window.__sheet ??= { actors: {}, frames: {}, glb: {} });
+  /** A plain GLB (static meshes, vertex colours or flat materials) as a Group: enough for a prop of ours. */
+  const loadGlb = async (url) => {
+    const buf = await (await fetch(url)).arrayBuffer();
+    const dv = new DataView(buf);
+    const jl = dv.getUint32(12, true);
+    const j = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl)));
+    const bin = buf.slice(20 + jl + 8);
+    const N = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+    const acc = (i) => {
+      const a = j.accessors[i], bv = j.bufferViews[a.bufferView];
+      const C = { 5126: Float32Array, 5123: Uint16Array, 5125: Uint32Array, 5121: Uint8Array }[a.componentType];
+      const n = N[a.type], off = (bv.byteOffset ?? 0) + (a.byteOffset ?? 0);
+      if (bv.byteStride && bv.byteStride !== n * C.BYTES_PER_ELEMENT) throw new Error('interleaved glb');
+      return { arr: new C(bin.slice(off, off + a.count * n * C.BYTES_PER_ELEMENT)), n, norm: !!a.normalized };
+    };
+    const node = (i) => {
+      const nd = j.nodes[i];
+      const g = new T.Group();
+      g.name = nd.name ?? '';
+      if (nd.translation) g.position.fromArray(nd.translation);
+      if (nd.rotation) g.quaternion.fromArray(nd.rotation);
+      if (nd.scale) g.scale.fromArray(nd.scale);
+      if (nd.mesh !== undefined) for (const pr of j.meshes[nd.mesh].primitives) {
+        const geo = new T.BufferGeometry();
+        for (const [k, name] of [['POSITION', 'position'], ['NORMAL', 'normal'], ['TEXCOORD_0', 'uv'], ['COLOR_0', 'color']]) {
+          if (pr.attributes[k] === undefined) continue;
+          const a = acc(pr.attributes[k]);
+          geo.setAttribute(name, new T.BufferAttribute(a.arr, a.n, a.norm));
+        }
+        if (pr.indices !== undefined) geo.setIndex(new T.BufferAttribute(acc(pr.indices).arr, 1));
+        const pm = j.materials?.[pr.material]?.pbrMetallicRoughness ?? {};
+        const mat = new T.MeshStandardMaterial({ roughness: pm.roughnessFactor ?? 0.6, metalness: 0, vertexColors: !!geo.getAttribute('color') });
+        if (pm.baseColorFactor) mat.color.setRGB(pm.baseColorFactor[0], pm.baseColorFactor[1], pm.baseColorFactor[2]);
+        const m = new T.Mesh(geo, mat);
+        m.castShadow = true;
+        g.add(m);
+      }
+      for (const c of nd.children ?? []) g.add(node(c));
+      return g;
+    };
+    const root = new T.Group();
+    for (const i of j.scenes[j.scene ?? 0].nodes) root.add(node(i));
+    return root;
+  };
+  const makeRacket = (scale) => {
+    // src/places/tennis/strokes.ts makeRacket, shape for shape
+    const g = new T.Group();
+    const mat = (c, extra = {}) => new T.MeshStandardMaterial({ color: c, roughness: 0.6, ...extra });
+    const handle = new T.Mesh(new T.CylinderGeometry(0.017, 0.015, 0.17, 10), mat(0x3d3a66)); handle.position.y = -0.085;
+    const tl = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, 0.09, 6), mat(0xff6f91)); tl.position.set(-0.03, -0.205, 0); tl.rotation.z = -0.4;
+    const tr = tl.clone(); tr.position.x = 0.03; tr.rotation.z = 0.4;
+    const rim = new T.Mesh(new T.TorusGeometry(1, 0.11, 8, 28), mat(0xff6f91)); rim.scale.set(0.1, 0.13, 0.1); rim.position.y = -0.37;
+    const strings = new T.Mesh(new T.CircleGeometry(1, 24), mat(0xfff8ee, { transparent: true, opacity: 0.55, side: T.DoubleSide }));
+    strings.scale.set(0.095, 0.125, 1); strings.position.y = -0.37;
+    g.add(handle, tl, tr, rim, strings);
+    g.scale.setScalar(scale);
+    g.rotation.x = -0.6;
+    return g;
+  };
   const get = async (m, slot) => (S.actors[m + slot] ??= await P.actor(m));
   const a = await get(model, 'a');
   // (a person's own clip, walk or run, is not in the pack: its length is in the person's sidecar)
@@ -107,8 +170,9 @@ async function draw([model, partner, clip, t, view, first, showProps, stageDef, 
   if (b && !inf.pair) {
     // --with: a second person in front of the first, facing them
     bc = withOpt[1];
-    b.object.position.set(0, 0, Number(withOpt[2]));
-    b.yaw = Math.PI;
+    // (a fourth field `beside`: beside the first instead, facing the same way, for comparing sizes)
+    if (withOpt[3] === 'beside') { b.object.position.set(Number(withOpt[2]), 0, 0); b.yaw = 0; }
+    else { b.object.position.set(0, 0, Number(withOpt[2])); b.yaw = Math.PI; }
     sc.scene.add(b.object);
   }
   if (stageDef) {
@@ -132,9 +196,34 @@ async function draw([model, partner, clip, t, view, first, showProps, stageDef, 
     }
   };
   // a stand-in for the held prop, from the json's `hold` (axis and face in the socket's own axes)
+  const att = showProps ? inf.attach : null;
+  if (att && !S.glb[att.model]) S.glb[att.model] = await loadGlb(`models/${att.model}.glb`);
   const prop = () => {
     for (const o of [...sc.scene.children]) if (o.name === 'actor_prop') o.removeFromParent();
     const h = inf.hold;
+    const hgt = a.sidecar?.height ?? 1.2;
+    // the racket, as the tennis place puts it in the hand (holdRacket: socket_hand_R, tipped 0.6 rad)
+    for (const x of [a, b]) {
+      if (!x) continue;
+      x.model.getObjectByName('sheet_racket')?.removeFromParent();
+      if (racketAll || (showProps && inf.props?.R === 'racket')) {
+        const sockR = x.model.getObjectByName('socket_hand_R');
+        if (sockR) { const r = makeRacket(Math.max(0.8, Math.min(1.25, (x.sidecar?.height ?? 1.2) / 1.2))); r.name = 'sheet_racket'; sockR.add(r); x.object.updateMatrixWorld(true); }
+      }
+    }
+    // a thing rigid in a socket (the json's `attach`): the real model, there from `show` on and until `hide`
+    a.model.getObjectByName('sheet_attach')?.removeFromParent();
+    if (att && (inf.events?.show === undefined || t >= inf.events.show - 1e-6) && (inf.events?.hide === undefined || t <= inf.events.hide + 1e-6)) {
+      const so = a.model.getObjectByName(att.socket);
+      if (so) {
+        const g = S.glb[att.model].clone(true);
+        g.name = 'sheet_attach';
+        g.position.fromArray(att.position).multiplyScalar(hgt / 1.2);
+        g.quaternion.fromArray(att.quaternion);
+        so.add(g);
+        a.object.updateMatrixWorld(true);
+      }
+    }
     // the book of read_sit: the game's own book (src/places/clips/props.ts), in the left hand's socket as the game puts it
     a.model.getObjectByName('sheet_book')?.removeFromParent();
     if (showProps && Object.values(inf.props ?? {})[0] === 'book') {
@@ -284,7 +373,7 @@ for (const clip of clips) {
       for (const [j, t0] of ts.entries()) {
         const t = t0 * k;
         const f = `${tmp}/${clip}_${person}_${view}_${j}.png`;
-        const size = await page.evaluate(draw, [person, partnerOpt, clip, t, view, j === 0, showProps, showStage && (stageAll || person.startsWith('arianna')) ? STAGE[clip] ?? null : null, withOpt]);
+        const size = await page.evaluate(draw, [person, partnerOpt, clip, t, view, j === 0, showProps, showStage && (stageAll || person.startsWith('arianna')) ? STAGE[clip] ?? null : null, withOpt, racketAll]);
         const col = await page.evaluate(() => { const r = __lt.layout().column; return { x: r.x, y: r.y }; });
         await page.screenshot({ path: f, clip: { x: col.x, y: col.y + (size.h - size.w) / 2, width: size.w, height: size.w } });
         row.push(`${t.toFixed(2)}s${marks[j] ? ' ' + marks[j] : ''}`, f);

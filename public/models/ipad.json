@@ -1,0 +1,64 @@
+{
+ "_note": "Arianna's iPad in its kid case (blender/props/match/build_ipad.py). Origin at its middle; +Y the top, +Z out of the screen, +X its right as she reads it. Held in her right hand socket: the `attach` of the ipad_* clips in anim_people.json.",
+ "objects": {
+  "ipad": "case, bezel, home dot, camera dot, back with a star sticker (vertex colours)",
+  "ipad_screen": "the glass rectangle only, material `ipad_screen`, UV 0..1"
+ },
+ "size": [
+  0.2,
+  0.27,
+  0.018
+ ],
+ "screen": {
+  "size": [
+   0.156,
+   0.208
+  ],
+  "centre": [
+   0.0,
+   0.004,
+   0.0079
+  ],
+  "normal": [
+   0,
+   0,
+   1
+  ],
+  "corners": {
+   "top_left": [
+    -0.078,
+    0.108,
+    0.0079
+   ],
+   "top_right": [
+    0.078,
+    0.108,
+    0.0079
+   ],
+   "bottom_left": [
+    -0.078,
+    -0.1,
+    0.0079
+   ],
+   "bottom_right": [
+    0.078,
+    -0.1,
+    0.0079
+   ]
+  },
+  "uv": "TEXCOORD_0 runs 0..1 over the whole rectangle, (0, 0) at the top left as in every glTF (texture.flipY = false)"
+ },
+ "home_dot": {
+  "centre": [
+   0.0,
+   -0.11275,
+   0.0079
+  ],
+  "radius": 0.0074
+ },
+ "triangles": {
+  "ipad": 1202,
+  "ipad_screen": 2
+ },
+ "bytes": 46204
+}

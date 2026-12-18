@@ -1839,6 +1839,11 @@ import quest_moves  # noqa: E402
 
 CLIPS.update(quest_moves.QUEST_CLIPS)
 
+# Gregory's moves and Arianna's iPad clips (match_moves.py)
+import match_moves  # noqa: E402
+
+CLIPS.update(match_moves.MATCH_CLIPS)
+
 # a scratch pack for looking at the gaits of lib/clips.py without rebuilding a person (LT_GAIT_TEST=1)
 if os.environ.get("LT_GAIT_TEST"):
     CLIPS["zz_walk"] = _c(C.WALK["T"], C.walk, True, speed="walk")

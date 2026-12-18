@@ -1,0 +1,106 @@
+{
+ "_note": "First-person iPad (blender/props/match/build_ipad_fp.py). The root `ipad_fp` is the camera: at her eyes, looking down -Z, +Y up. Everything moves on the node `fp_hold`. Numbers are for the rest pose (the first frame of `hold`).",
+ "camera": {
+  "fov_vertical_deg": 50.0,
+  "frame": [
+   390,
+   844
+  ],
+  "looks": [
+   0,
+   0,
+   -1
+  ],
+  "up": [
+   0,
+   1,
+   0
+  ]
+ },
+ "ipad": {
+  "centre": [
+   0.0,
+   -0.03,
+   -0.52772
+  ],
+  "size": [
+   0.2,
+   0.27,
+   0.018
+  ],
+  "distance": 0.52738,
+  "share_of_frame_width": 0.88,
+  "below_frame_middle": 0.03
+ },
+ "screen": {
+  "size": [
+   0.156,
+   0.208
+  ],
+  "centre": [
+   0.0,
+   -0.026,
+   -0.51982
+  ],
+  "normal": [
+   0,
+   0,
+   1
+  ],
+  "corners": {
+   "top_left": [
+    -0.078,
+    0.078,
+    -0.51982
+   ],
+   "top_right": [
+    0.078,
+    0.078,
+    -0.51982
+   ],
+   "bottom_left": [
+    -0.078,
+    -0.13,
+    -0.51982
+   ],
+   "bottom_right": [
+    0.078,
+    -0.13,
+    -0.51982
+   ]
+  },
+  "uv": "TEXCOORD_0 runs 0..1 over the whole rectangle, (0, 0) at the top left as in every glTF (texture.flipY = false)",
+  "object": "ipad_screen",
+  "material": "ipad_screen"
+ },
+ "objects": [
+  "ipad_fp",
+  "fp_hold",
+  "ipad",
+  "ipad_screen",
+  "hand_L",
+  "hand_R"
+ ],
+ "clips": {
+  "raise": {
+   "length": 0.5,
+   "loop": false
+  },
+  "hold": {
+   "length": 4.0,
+   "loop": true
+  },
+  "lower": {
+   "length": 0.4,
+   "loop": false
+  }
+ },
+ "skin": "#FFC98B",
+ "triangles": {
+  "ipad": 1202,
+  "ipad_screen": 2,
+  "hand_L": 1220,
+  "hand_R": 1220
+ },
+ "bytes": 116168
+}

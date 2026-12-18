@@ -392,3 +392,79 @@ to scratch first with `blender/baxter/build.py -- --out <scratch>`).
   clip: `--clips hug_low --people dad --with arianna:hug:0.5`).
 - `tools/tests/clips.mjs` expects 83 clips; `tools/tests/anatomy.mjs` has the new clips in its
   lists (`Q_TASKS`, `LOW`, the quest moves).
+
+## 8. Gregory, the iPad, the match props
+
+For the game builders (docs/IPAD_AND_MATCH.md). The pack has 92 clips (was 83; 1,141,268 to
+1,266,096 bytes); the 83 old clips are the same key for key and their sidecar entries the same.
+Nothing in `src/` was touched. Sources: `blender/people/cast/gregory.py`,
+`blender/people/anim/match_moves.py`, `blender/props/match/`.
+
+### 8.1 Gregory (`gregory.glb`, 2,141,040 bytes, 40,793 triangles, 1.10 m)
+
+- Own clips like every cast child (`idle`, `walk` 0.885 m/s, `run` 2.19 m/s in a 0.467 s cycle with
+  a big bounce and pumping arms: `RUN_MANNER` in `blender/people/lib/clips.py`, his only).
+- His racket goes in `socket_hand_R` (the pack's `props: {R: racket}`), as for Arianna.
+- Pack clips made for him (they play on anyone, but are tuned and checked on his body):
+
+| clip | seconds | plays | events | notes |
+|---|---|---|---|---|
+| `hyper_idle` | 2.0 | loop | `land` 0.41, `land2` 0.91, `land3` 1.41, `land4` 1.91 | four quick bounces on his toes, weight from side to side, the fourth a bigger hop with both arms up; the feet come down where they left |
+| `fist_pump` | 1.2 | once | `jump` 0.4, `top` 0.56, `land` 0.72 | winds down, jumps with both fists (and the racket) punched up, lands pulling both elbows down; lands where he stood |
+| `flop` | 1.3 | once, the last pose holds | `splat` 0.82 | over backwards onto the court, starfish; `lying`, `root: hip`; his hips end 0.31 m behind where he stood, head away from the net; the racket lies flat by his right hand |
+| `flop_up` | 0.9 | once | `up` 0.66 | from the last pose of `flop` back to standing on the same spot |
+| `zoomies` | 1.4 | once | none | one whole turn to his right on the spot, arms out like a plane, in four hops; ends facing the way he started (the turn is inside the clip, the actor's yaw does not change) |
+
+### 8.2 The high five between two children of different heights
+
+`high_five_down` (1.2 s, `slap` 0.58, the same timing as `high_five`) is `high_five` with the slap
+lower, for the TALLER child. Arianna plays `high_five_down`, Gregory plays `high_five`, facing each
+other 0.60 m apart (0.62 keeps their heads further apart), Gregory 0.07 m toward his own left so
+the two right hands line up. Measured hand middles at the slap: hers 0.656 m up and 0.304 m in
+front of her, his 0.646 m up and 0.262 m in front of him.
+
+### 8.3 The iPad (`ipad.glb`, 46,204 bytes) and her three clips
+
+- Objects `ipad` (case 0.200 x 0.270 x 0.018, vertex colours) and `ipad_screen` (material
+  `ipad_screen`, UV 0..1 over the glass, 0.156 x 0.208). Origin at the middle, +Y its top, +Z out of
+  the screen. Screen corners and the home dot are in `ipad.json`.
+- `ipad_out` (0.9 s; `show` 0.22, `both` 0.70, `up` 0.87), `ipad_hold` (3.0 s loop), `ipad_away`
+  (0.8 s; `down` 0.03, `hide` 0.604). All three: `ik` both hands from the chest, `roll`,
+  `chinUp: false`, `props: {R: ipad}` and an `attach` entry in the sidecar: parent the model to
+  `socket_hand_R` at position (0.1262, -0.0663, 0.0077) x her height / 1.2, quaternion
+  (0.14505, 0.36485, 0.89161, 0.22554). Show it at `show`, hide it at `hide` (it comes from and goes
+  to behind her right hip). `hand_L` / `hand_R` in `attach` are the hand middles in the iPad's own
+  frame (±0.141, -0.010, -0.020).
+- In `ipad_hold` the iPad stands 0.24 m in front of her chest, tipped back 25 degrees, top edge
+  just under her chin; she looks down at it and glances up once per loop.
+
+### 8.4 First-person hands (`ipad_fp.glb`, 116,168 bytes)
+
+Root `ipad_fp` is the camera (put it on the camera, which looks down its -Z); child `fp_hold`
+carries `ipad`, `ipad_screen`, `hand_L`, `hand_R`. Built for 50 degrees vertical in 390 x 844: the
+case is 88% of the frame width, 3 cm below the middle, 0.527 m away. Clips `raise` (0.5 s, comes up
+from below, overshoots, settles), `hold` (4.0 s loop, millimetres of sway), `lower` (0.4 s). The
+four screen corners at rest, in the root's frame: (±0.078, 0.078, -0.5198) top, (±0.078, -0.130,
+-0.5198) bottom (`ipad_fp.json`).
+
+### 8.5 Match props (`match_props.glb`, 271,748 bytes)
+
+- `keep_trophy`: 0.145 wide x 0.160 high x 0.089 deep, origin at the base centre, faces +Z.
+- `umpire_chair`: 1.05 wide x 2.80 high x 1.29 deep, origin on the floor under the middle of the
+  seat, faces +Z; seat top 1.50, foot rest top 1.146, arm rests 1.80, shade underside 2.66. Child
+  node `umpire_seat` at (0, 1.5, 0). To seat Coach Theo (1.74 m) with a seated clip (`seat` 0.244):
+  his actor at (0, 1.146, 0) facing +Z, his hips bone is then at (0, 1.667, 0). Not yet tried
+  with him sitting in it in the game.
+
+### 8.6 Checks and what is still weak
+
+- `tools/tests/clips.mjs` expects 92 clips (19/19). `tools/tests/anatomy.mjs` has `IPAD` (Arianna's
+  two bodies) and `GREGORY` plus the tennis clips for `gregory`; the four bouncing moves are in `AIR`.
+- `noclip` (5 mm line): every new clip is under the line on `gregory`, `arianna` and `arianna_gi`
+  (worst 4 mm). The old `tennis_serve` puts Gregory's right upper arm 36 mm into his chest at
+  1.25 s, as on the other cast children (28 to 40 mm).
+- Anatomy audit, still listed: `hyper_idle` and `zoomies` shoes skate 6 to 8 cm (hops and the turn),
+  `fist_pump` ankles 50 degrees at the landing (limit 52), shoes 7 cm at the first frame.
+- On `arianna_gi` the left hand is up to 3 cm off the iPad's edge in the last frames of `ipad_out`
+  (the guard keeps a push); it closes when `ipad_hold` starts. In `ipad_hold` both hands are within
+  0.8 cm (`arianna`) and 0.3 cm (`arianna_gi`) of the case edges.

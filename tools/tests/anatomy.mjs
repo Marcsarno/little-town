@@ -85,14 +85,18 @@ const Q_HERS = ['drip_wet', 'flip_pan', 'poke_up', 'point', 'yawn', 'hold_up', '
   'nervous', 'deep_breath', 'present_show', 'freeze_step', 'sneeze'];
 const Q_TASKS = ['scrub_pet', 'rinse_pet', 'pour_bag'];                                 // her three task moves (the dog's bath, the food bag)
 const LOW = ['hug_low', 'high_five_low'];                                                // a grown-up's hug and high five for a child of her height
+// the iPad and the match against Gregory (docs/IPAD_AND_MATCH.md): her three iPad moves and her high five with a shorter child;
+// Gregory's own moves between points
+const IPAD = ['ipad_out', 'ipad_hold', 'ipad_away'];
+const GREGORY = ['hyper_idle', 'fist_pump', 'flop', 'flop_up', 'zoomies'];
 const USAGE = {
   // the gym (src/places/dojo/people.ts PACK): the coach shows every warm-up move but the forward roll (Leo
   // shows that one), shows the strikes, and has the noodle
-  arianna_gi: [...DOJO, 'belt_receive'],
+  arianna_gi: [...DOJO, 'belt_receive', ...IPAD],
   maya_gi: DOJO, leo_gi: DOJO, zoe_gi: DOJO, sam_gi: DOJO,
   coach_dojo: [...DOJO_SOLO, ...STRIKES, 'noodle_swing', 'call_combo', 'clap', 'high_five', 'hug', 'talk', 'nod', ...DOJO_OLD, 'belt_tie', 'hold_board', 'high_five_low'],
   // home (src/game/family.ts), tennis, school, the park (park-data.ts), and the gym's family bench
-  arianna: [...new Set(['hug', 'high_five', 'clap', ...TENNIS, ...SCHOOL_KID, 'throw', 'catch', 'kneel_pet', 'jump', 'tag_run', ...Q_FAMILY, ...Q_SNACK, ...Q_HERS, ...Q_TASKS])],
+  arianna: [...new Set(['hug', 'high_five', 'clap', ...TENNIS, ...SCHOOL_KID, 'throw', 'catch', 'kneel_pet', 'jump', 'tag_run', ...Q_FAMILY, ...Q_SNACK, ...Q_HERS, ...Q_TASKS, ...IPAD, 'high_five_down'])],
   mom: ['stir', 'hug', 'clap', 'talk', ...Q_FAMILY, ...Q_SNACK, ...LOW],
   dad: ['read_sit', 'hand_up', 'high_five', 'clap', 'hug', 'talk', ...Q_FAMILY, ...Q_SNACK, 'drip_wet', ...LOW],
   lilah: ['clap', 'jump', 'hand_up', 'hug', 'talk', ...Q_FAMILY, 'yawn', 'hold_up', 'sneeze'],
@@ -103,6 +107,7 @@ const USAGE = {
   teacher: ['talk', 'nod', 'clap'],
   clerk: ['talk', 'nod', 'clap', 'push'],
   harper: ['tag_run', 'jump', 'clap', 'high_five'],
+  gregory: [...TENNIS, ...GREGORY],
   kayla: ['talk', 'nod', 'clap', 'hand_up'],
   chris: ['talk', 'nod', 'throw', 'catch', 'clap'],
 };
@@ -116,7 +121,8 @@ const BELT_PAIR = ['coach_dojo', 'arianna_gi'];
 /** The gym kneels the coach this much further away than the clip's fit (src/places/dojo/scene.ts TIE_WIDEN). */
 const TIE_WIDEN = 0.12;
 /** Clips with a hop, a jump or a flight phase: no "something is always on the mat" rule. */
-const AIR = new Set(['jump', 'jump_rope', 'tag_run', 'run', 'zz_run', 'walk', 'zz_walk', 'carry', 'carry_far', 'tennis_ready', 'tennis_serve', 'catch']);
+const AIR = new Set(['jump', 'jump_rope', 'tag_run', 'run', 'zz_run', 'walk', 'zz_walk', 'carry', 'carry_far', 'tennis_ready', 'tennis_serve', 'catch',
+  'hyper_idle', 'fist_pump', 'flop_up', 'zoomies']);      // (Gregory's: bounces, a jump, the hop up from the flop, four hops round)
 const REF = 'arianna';
 
 const FPS = 30;

@@ -1,0 +1,87 @@
+{
+ "_note": "The match props (blender/props/match/build_match_props.py). glTF axes, metres. Both objects stand at the origin and face +Z.",
+ "keep_trophy": {
+  "min": [
+   -0.0726,
+   0.0,
+   -0.0435
+  ],
+  "max": [
+   0.0726,
+   0.16,
+   0.0451
+  ],
+  "size": [
+   0.1452,
+   0.16,
+   0.0886
+  ],
+  "origin": "base centre",
+  "faces": [
+   0,
+   0,
+   1
+  ],
+  "triangles": 2602,
+  "note": "gold cup, two handles, a tennis ball on the front, navy base; fits a keepsake cubby (0.15 x 0.17 x 0.17)"
+ },
+ "umpire_chair": {
+  "min": [
+   -0.525,
+   0.0,
+   -0.575
+  ],
+  "max": [
+   0.525,
+   2.8003,
+   0.715
+  ],
+  "size": [
+   1.05,
+   2.8003,
+   1.29
+  ],
+  "origin": "on the floor under the middle of the seat",
+  "faces": [
+   0,
+   0,
+   1
+  ],
+  "triangles": 5012,
+  "seat": {
+   "node": "umpire_seat",
+   "position": [
+    0,
+    1.5,
+    0
+   ],
+   "facing": [
+    0,
+    0,
+    1
+   ],
+   "yaw": 0.0,
+   "seat_top": 1.5,
+   "foot_rest_top": 1.146,
+   "arm_rest_top": 1.8,
+   "arm_rest_inner_x": 0.31,
+   "coach_tennis": {
+    "root": [
+     0,
+     1.146,
+     0
+    ],
+    "hips": [
+     0,
+     1.667,
+     0
+    ],
+    "head_top": 2.48,
+    "note": "put Coach Theo's actor at `root` (his soles on the foot rest), facing +Z, in a seated clip (`seat` 0.244 x 1.74 / 1.2 = 0.354 m): his hips bone is then at `hips`, right over `position`. For another height h: root y = seat_top - 0.244 * h / 1.2."
+   }
+  },
+  "shade_underside": 2.66,
+  "note": "wooden high chair: ladder up the front, foot rest, arm rests, coral and cream sun shade; wood and green of the club bench"
+ },
+ "bytes": 271748
+}

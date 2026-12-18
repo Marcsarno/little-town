@@ -171,6 +171,10 @@ def main():
     # the reference skin's extremes per bone (glTF axes -> Blender's): what rests on the mat
     g.body = {blender_name(b): [Vector((p[0], -p[2], p[1])) for p in pts] for b, pts in (body_pts or {}).items()}
     solve.install()
+    only = opt("--only")          # a scratch pack with just these clips (for looking at new ones quickly)
+    if only:
+        for name in [n for n in moves.CLIPS if n not in only.split(",")]:
+            del moves.CLIPS[name]
     clipset = {name: (c["secs"], c["fn"], c["loop"]) for name, c in moves.CLIPS.items()}
     table = clips.bake(arm, g, clipset)
     os.makedirs(out_dir, exist_ok=True)
@@ -200,6 +204,9 @@ def main():
             entry.update(strike_info(g, c))
         if c.get("hold"):
             entry["hold"] = hold_info(g, c)
+        if c.get("attach"):
+            # a thing rigid in a hand socket (the iPad): its place in the socket, from the clips' own module
+            entry["attach"] = c["attach"](g)
         if isinstance(c.get("hands"), dict):
             entry["hands"] = hands_info(g, c)
         sp = c.get("speed")

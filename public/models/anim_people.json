@@ -4711,6 +4711,278 @@
     "other": "socket_hand_L",
     "span": 0.407
    }
+  },
+  "hyper_idle": {
+   "loop": true,
+   "length": 2.0,
+   "events": {
+    "land": 0.41,
+    "land2": 0.91,
+    "land3": 1.41,
+    "land4": 1.91
+   },
+   "props": {
+    "R": "racket"
+   },
+   "note": "Gregory's: the racket is in socket_hand_R as the tennis place holds it. Bouncing on his toes, weight from side to side; the fourth bounce (off the floor 1.62 to 1.9) is the big one"
+  },
+  "fist_pump": {
+   "loop": false,
+   "length": 1.2,
+   "events": {
+    "jump": 0.4,
+    "top": 0.56,
+    "land": 0.72
+   },
+   "props": {
+    "R": "racket"
+   },
+   "note": "Gregory's: the racket is in socket_hand_R as the tennis place holds it. A jump with both fists up, then both elbows pulled down as he lands"
+  },
+  "flop": {
+   "loop": false,
+   "length": 1.3,
+   "events": {
+    "splat": 0.82
+   },
+   "lying": true,
+   "root": "hip",
+   "props": {
+    "R": "racket"
+   },
+   "note": "Gregory's: the racket is in socket_hand_R as the tennis place holds it. Falls flat on his back like a starfish, his hips 0.33 m (Arianna) behind where he stood, head away from where he faced. Ends held on the floor: play it, do not playOnce; then `flop_up`",
+   "rest": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.1,
+    0.24,
+    0.4,
+    0.57,
+    0.73,
+    0.88,
+    0.98,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "flop_up": {
+   "loop": false,
+   "length": 0.9,
+   "events": {
+    "up": 0.66
+   },
+   "lying": true,
+   "root": "hip",
+   "props": {
+    "R": "racket"
+   },
+   "note": "Gregory's: the racket is in socket_hand_R as the tennis place holds it. From the last pose of `flop` back to standing where he stood, with a little hop",
+   "rest": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    0.91,
+    0.66,
+    0.36,
+    0.1,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "zoomies": {
+   "loop": false,
+   "length": 1.4,
+   "events": {},
+   "props": {
+    "R": "racket"
+   },
+   "note": "Gregory's: the racket is in socket_hand_R as the tennis place holds it. One whole turn to his right on the spot, arms out like a plane, the racket out along his arm; the turn is inside the clip and he ends facing the way he started"
+  },
+  "high_five_down": {
+   "loop": false,
+   "length": 1.2,
+   "events": {
+    "slap": 0.58
+   },
+   "ik": {
+    "R": "chest"
+   },
+   "note": "Arianna's side of a high five with Gregory (he plays `high_five`): the same times, her hand 12 cm lower"
+  },
+  "ipad_out": {
+   "loop": false,
+   "length": 0.9,
+   "events": {
+    "show": 0.22,
+    "both": 0.7,
+    "up": 0.87
+   },
+   "ik": {
+    "R": "chest",
+    "L": "chest"
+   },
+   "roll": true,
+   "props": {
+    "R": "ipad"
+   },
+   "note": "the iPad is rigid in socket_hand_R (see `attach`); show it at `show`, when the hand is behind her right hip. Ends in the first pose of `ipad_hold`",
+   "attach": {
+    "model": "ipad",
+    "socket": "socket_hand_R",
+    "position": [
+     0.1262,
+     -0.0663,
+     0.0077
+    ],
+    "quaternion": [
+     0.14505,
+     0.36485,
+     0.89161,
+     0.22554
+    ],
+    "hand_L": [
+     -0.141,
+     -0.01,
+     -0.02
+    ],
+    "hand_R": [
+     0.141,
+     -0.01,
+     -0.02
+    ]
+   },
+   "chinUp": false
+  },
+  "ipad_hold": {
+   "loop": true,
+   "length": 3.0,
+   "events": {},
+   "ik": {
+    "R": "chest",
+    "L": "chest"
+   },
+   "roll": true,
+   "props": {
+    "R": "ipad"
+   },
+   "note": "both hands on the iPad's left and right edges at chest height, the screen tipped up to her face; a glance up at 1.75 to 2.55",
+   "attach": {
+    "model": "ipad",
+    "socket": "socket_hand_R",
+    "position": [
+     0.1262,
+     -0.0663,
+     0.0077
+    ],
+    "quaternion": [
+     0.14505,
+     0.36485,
+     0.89161,
+     0.22554
+    ],
+    "hand_L": [
+     -0.141,
+     -0.01,
+     -0.02
+    ],
+    "hand_R": [
+     0.141,
+     -0.01,
+     -0.02
+    ]
+   },
+   "chinUp": false
+  },
+  "ipad_away": {
+   "loop": false,
+   "length": 0.8,
+   "events": {
+    "down": 0.03,
+    "hide": 0.604
+   },
+   "ik": {
+    "R": "chest",
+    "L": "chest"
+   },
+   "roll": true,
+   "props": {
+    "R": "ipad"
+   },
+   "note": "`ipad_out` backwards: starts in the first pose of `ipad_hold`; hide the iPad at `hide`",
+   "attach": {
+    "model": "ipad",
+    "socket": "socket_hand_R",
+    "position": [
+     0.1262,
+     -0.0663,
+     0.0077
+    ],
+    "quaternion": [
+     0.14505,
+     0.36485,
+     0.89161,
+     0.22554
+    ],
+    "hand_L": [
+     -0.141,
+     -0.01,
+     -0.02
+    ],
+    "hand_R": [
+     0.141,
+     -0.01,
+     -0.02
+    ]
+   },
+   "chinUp": false
   }
  }
 }
