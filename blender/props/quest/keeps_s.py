@@ -1,4 +1,4 @@
-"""The ten keepsakes (docs/QUESTS.md section 3), each small enough for one cubby of the white shelf in Arianna's bedroom:
+"""The eleven keepsakes (docs/QUESTS.md section 3), each small enough for one cubby of the white shelf in Arianna's bedroom:
 a cubby is 0.17 wide x 0.22 high x 0.27 deep inside; every keepsake fits 0.15 x 0.17 x 0.17. Origin at the base centre,
 facing +Z, all stand on a flat base so they sit still in the cubby."""
 import math
@@ -161,6 +161,45 @@ def keep_hat():
     return F.party_hat(h=0.15, r=0.054, cols=('#FF7AA8', '#FFFDF8'), dot='#FFE27A')
 
 
+def keep_pillow():
+    """Djadju's Snore: his sleepy little pillow, propped up, eyes shut, a tiny snoring mouth, a star on its corner.
+    A sphere squared off in its front view (a squircle) keeps the puff: full in the middle, pinched at the corners."""
+    W, D, H = 0.14, 0.064, 0.1
+    N = 4.0
+
+    def fac(u, w):
+        r = math.hypot(u, w)
+        if r < 1e-9:
+            return 1.0
+        return (abs(u / r) ** N + abs(w / r) ** N) ** (-1.0 / N)
+
+    body = sh.uvball(1.0, segs=28, rings=18, col='#BFD8FF')
+    for v in body.bm.verts:
+        f = fac(v.co.x, v.co.z)
+        v.co.x *= f
+        v.co.z *= f
+    body.scale(W / 2, D / 2, H / 2).at(0, 0, H / 2)
+    pcs = [body]
+
+    def front(x, z, out=0.0008):
+        """The point on the pillow's front for (x, z) in metres (z from the base)."""
+        u, w = x / (W / 2), (z - H / 2) / (H / 2)
+        r = min(0.999, math.hypot(u, w) / fac(u, w))
+        return (x, -D / 2 * math.sqrt(1 - r * r) - out, z)
+
+    # shut eyes (two little smiles), blush, a round snoring mouth
+    for s in (-1, 1):
+        pcs.append(sh.tube([front(s * 0.027 + 0.011 * math.cos(math.radians(a)), 0.062 - 0.007 * math.sin(math.radians(a))) for a in range(0, 181, 30)], r=0.0024, segs=5, col='#2B1B24'))
+        bx, by, bz = front(s * 0.045, 0.045, 0.0)
+        pcs.append(sh.ball(0.0105, sub=2, col='#F6A5BF', sz=0.3).rot(90, 0, s * 25).at(bx, by, bz))
+    mx, my, mz = front(0, 0.038)
+    pcs.append(sh.ball(0.0062, sub=2, col='#2B1B24', sz=0.5).rot(90, 0, 0).at(mx, my, mz))
+    sx, sy, sz = front(0.05, 0.088, 0.0)
+    pcs.append(sh.star(0.016, 0.0075, depth=0.005, col='#FFE27A', bevel=0.001).rot(90, 0, 0).at(sx, sy - 0.002, sz))
+    for p in pcs:
+        p.rot(-12, 0, 0).at(0, 0, 0.007)
+    return pcs
+
 def build(L):
     L.add('keep_shoe', keep_shoe())
     L.add('keep_cookie', keep_cookie())
@@ -173,3 +212,4 @@ def build(L):
     L.add('keep_soap', keep_soap())
     L.add('keep_hamster', keep_hamster())
     L.add('keep_hat', keep_hat())
+    L.add('keep_pillow', keep_pillow())

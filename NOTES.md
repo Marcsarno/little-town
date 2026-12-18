@@ -747,8 +747,9 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   a new quest `pierogi` ("Pierogi with Babcia", n 0, first in `defs.ts`, giver Babcia, the grandparents come for
   it): the whole session, then she carries the steaming plate to Djadju ("Just like my mama made!"). First in the
   list, so a new game (after Baxter's tutorial) and an old save alike offer it next (an old save that is in the middle
-  of another quest finishes that one first). Keepsake: the smiling pierogi (Djadju's Snore no longer gives a new one
-  if she has it). Djadju's Snore's cook step is now the station's `stove` variant: the twelve pierogi already on the
+  of another quest finishes that one first). Keepsake: the smiling pierogi; Djadju's Snore now gives his sleepy pillow
+  (`keep_pillow`, cubby 17, a squared-off sphere with shut eyes; an older save that did the snore gets the pillow in
+  place of the pierogi, save.ts readQuests). Djadju's Snore's cook step is now the station's `stove` variant: the twelve pierogi already on the
   tray, only the stove part (14 steps). `pierogi.mjs --stove` plays that one.
 - Polish pass (Dec 20): a darker board (the cream dough stands out), a low knead camera with flour puffs, a high
   camera into the pot for the plops and the floaters, Babcia (and Arianna) cheer at the chapter ends, the counter

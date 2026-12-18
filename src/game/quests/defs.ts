@@ -56,7 +56,7 @@ export const QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'snore', n: 4, title: T.snore.title, giver: 'babcia', stars: 2, bubbles: 5, keepsake: 'keep_pierogi', keepName: T.snore.keepsake, keepIcon: '🥟',
+    id: 'snore', n: 4, title: T.snore.title, giver: 'babcia', stars: 2, bubbles: 5, keepsake: 'keep_pillow', keepName: T.snore.keepsake, keepIcon: '💤',
     cast: ['djadju', 'babcia'],
     intro: T.snore.intro,
     steps: [
@@ -306,6 +306,8 @@ export const REPLAY = { stars: 1, bubbles: 2 };
 export const KEEPSAKE_SLOT: Record<string, number> = {
   keep_shoe: 18, keep_cookie: 19, keep_sock: 20, keep_pierogi: 21, keep_frame: 22, keep_duck: 23,
   keep_ball: 13, keep_soap: 14, keep_hamster: 15, keep_hat: 16,
+  // quest 0 (pierogi) has the smiling pierogi (21); Djadju's Snore (quest 4) has his pillow
+  keep_pillow: 17,
   // quests 11 to 20: the second shelf (shelf.ts), slots 24..47, its top row first
   keep_duckie: 42, keep_pancake: 43, keep_tooth: 44, keep_kite: 45, keep_robot: 46, keep_squish: 47,
   keep_ribbon: 37, keep_board: 38, keep_spoon: 39, keep_photo: 40,

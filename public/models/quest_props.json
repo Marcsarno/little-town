@@ -1,7 +1,7 @@
 {
  "version": 1,
  "note": "Quest props (blender/props/quest/build.py). One object per name, origin at the base centre (hand-held things at the grip), facing +Z, metres. size = [width, height, depth] including child parts; min / max are the local bounds in glTF axes. Objects sit on a grid in the file only so a viewer shows them all: zero the position.",
- "triangles": 89674,
+ "triangles": 91102,
  "objects": {
   "shoe_stinky": {
    "size": [
@@ -982,6 +982,25 @@
     0.064
    ],
    "triangles": 1104,
+   "origin": "base centre"
+  },
+  "keep_pillow": {
+   "size": [
+    0.14,
+    0.106,
+    0.07
+   ],
+   "min": [
+    -0.07,
+    0.007,
+    -0.043
+   ],
+   "max": [
+    0.07,
+    0.112,
+    0.026
+   ],
+   "triangles": 1428,
    "origin": "base centre"
   }
  }

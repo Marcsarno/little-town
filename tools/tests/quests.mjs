@@ -548,7 +548,7 @@ async function snore(g, opts = {}) {
   await g.walkTo(1.3, -1.3);
   const l4 = await g.talk('snore 4 after', { first: 6, shotOn: opts.pics ? 'PIEROGI' : null, shotName: 'djadju-wakes' });
   check(`${g.tag} snore 4: "PIEROGI?!" he wakes up`, l4.some((l) => l.text.includes('PIEROGI')), l4.map((l) => `${l.who}: ${l.text}`).join(' / '));
-  await rewardCard(g, id, { stars: before.stars, squishies: before.squishies }, { stars: 2, bubbles: 5, keepsake: 'keep_pierogi' }, opts);
+  await rewardCard(g, id, { stars: before.stars, squishies: before.squishies }, { stars: 2, bubbles: 5, keepsake: 'keep_pillow' }, opts);
   h = await g.h();
   check(`${g.tag} snore: after the quest Djadju is awake (no snoring)`, !h.snoring, `snoring ${h.snoring}`);
 }
@@ -1587,22 +1587,22 @@ const finishAll = async (g) => {
 try {
   if (run('a')) {
     const g = await Game.open('a');
-    // a fresh save offers the shoe first (part l plays it); here it is done, so cookies come next
-    await g.page.evaluate(() => __lt.setQuests({ done: ['shoe'], keepsakes: ['keep_shoe'], times: { shoe: 1 } }));
+    // a fresh save offers the pierogi first, then the shoe (part l); here both are done, so cookies come next
+    await g.page.evaluate(() => __lt.setQuests({ done: ['pierogi', 'shoe'], keepsakes: ['keep_pierogi', 'keep_shoe'], times: { pierogi: 1, shoe: 1 } }));
     await g.reload();
     const q0 = await g.q();
-    check('a: with the shoe done, nothing on, cookies offered next', !q0.active && q0.offered?.id === 'cookies' && q0.done.length === 1, JSON.stringify(q0.offered));
+    check('a: with the pierogi and the shoe done, nothing on, cookies offered next', !q0.active && q0.offered?.id === 'cookies' && q0.done.length === 2, JSON.stringify(q0.offered));
     await cookies(g, { pics: true });
     await socks(g, { pics: true, order: ['head', 'piano', 'fridge', 'tree', 'plant'] });
     const q1 = await g.q();
     check('a: after socks, snore is offered next', q1.offered?.id === 'snore', JSON.stringify(q1.offered));
     await sleep(g);
     await snore(g, { pics: true });
-    // the shelf: all three keepsakes in their cubbies
+    // the shelf: all five keepsakes in their cubbies
     await g.teleport(-7.0, -4.2);
     await g.tick(1);
     const sh = (await g.h()).shelf;
-    check('a: the shelf holds the four keepsakes (the shoe too), each in its own cubby', sh.length === 4 && new Set(sh.map((x) => x.slot)).size === 4, JSON.stringify(sh.map((x) => [x.id, x.slot])));
+    check('a: the shelf holds the five keepsakes (the pierogi and the shoe too), each in its own cubby', sh.length === 5 && new Set(sh.map((x) => x.slot)).size === 5, JSON.stringify(sh.map((x) => [x.id, x.slot])));
     await g.shot('shelf-three');
     const q2 = await g.q();
     check('a: all three built quests done, times counted once each', ['cookies', 'socks', 'snore'].every((x) => q2.done.includes(x) && q2.times[x] === 1), JSON.stringify(q2.times));
@@ -1613,7 +1613,7 @@ try {
   // ------------------------------------------------------------------ b: reload mid-quest
   if (run('b')) {
     const g = await Game.open('b');
-    await g.page.evaluate(() => __lt.setQuests({ done: ['shoe', 'cookies'], keepsakes: ['keep_cookie'] }));
+    await g.page.evaluate(() => __lt.setQuests({ done: ['pierogi', 'shoe', 'cookies'], keepsakes: ['keep_cookie'] }));
     await g.reload();
     const r = await socks(g, { reloadAfter: 2 });
     const q1 = await g.q();
@@ -1637,7 +1637,7 @@ try {
   if (run('c')) {
     const g = await Game.open('c');
     const day0 = (await g.st()).day;
-    await g.page.evaluate(() => __lt.setQuests({ done: ['shoe', 'cookies'], active: { id: 'socks', step: 0, got: ['piano'], replay: false, day: 1 } }));
+    await g.page.evaluate(() => __lt.setQuests({ done: ['pierogi', 'shoe', 'cookies'], active: { id: 'socks', step: 0, got: ['piano'], replay: false, day: 1 } }));
     await g.reload();
     await g.tick(1);
     const ok = await sleep(g);
@@ -1653,7 +1653,7 @@ try {
   // ------------------------------------------------------------------ d: daily jobs with a quest on
   if (run('d')) {
     const g = await Game.open('d');
-    await g.page.evaluate(() => __lt.setQuests({ done: ['shoe', 'cookies', 'socks'], active: { id: 'snore', step: 2, got: [], replay: false, day: 1 } }));
+    await g.page.evaluate(() => __lt.setQuests({ done: ['pierogi', 'shoe', 'cookies', 'socks'], active: { id: 'snore', step: 2, got: [], replay: false, day: 1 } }));
     await g.reload();
     await g.talk('d snore say', { first: 3 });
     const j0 = await g.page.evaluate(() => __lt.jobs());
@@ -1698,7 +1698,7 @@ try {
     await g.reload();
     await g.tick(1);
     const s = await g.st(), q = await g.q();
-    check('e: an old save without the quests part loads unchanged (day, stars, bubbles kept), the shoe offered first', s.day === 3 && s.stars === 7 && s.squishies === 4 && !q.active && q.offered?.id === 'shoe' && q.done.length === 0, `day ${s.day} stars ${s.stars} bubbles ${s.squishies} ${JSON.stringify(q.offered)}`);
+    check('e: an old save without the quests part loads unchanged (day, stars, bubbles kept), the pierogi offered first', s.day === 3 && s.stars === 7 && s.squishies === 4 && !q.active && q.offered?.id === 'pierogi' && q.done.length === 0, `day ${s.day} stars ${s.stars} bubbles ${s.squishies} ${JSON.stringify(q.offered)}`);
     await finishAll(g);
     await g.close();
   }
@@ -1706,8 +1706,8 @@ try {
   // ------------------------------------------------------------------ f: replays
   if (run('f')) {
     const g = await Game.open('f');
-    const ALL = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'match', 'gi', 'hamster', 'surprise', 'bathrun', 'pancake', 'tooth', 'snack', 'photo', 'kite', 'ballbot', 'stripe', 'bigsquish', 'showtell'];
-    const KEEPS = ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_frame', 'keep_duck', 'keep_ball', 'keep_trophy', 'keep_soap', 'keep_hamster', 'keep_hat', 'keep_duckie', 'keep_pancake', 'keep_tooth', 'keep_spoon', 'keep_photo', 'keep_kite', 'keep_robot', 'keep_board', 'keep_squish', 'keep_ribbon'];
+    const ALL = ['pierogi', 'shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'match', 'gi', 'hamster', 'surprise', 'bathrun', 'pancake', 'tooth', 'snack', 'photo', 'kite', 'ballbot', 'stripe', 'bigsquish', 'showtell'];
+    const KEEPS = ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_pillow', 'keep_frame', 'keep_duck', 'keep_ball', 'keep_trophy', 'keep_soap', 'keep_hamster', 'keep_hat', 'keep_duckie', 'keep_pancake', 'keep_tooth', 'keep_spoon', 'keep_photo', 'keep_kite', 'keep_robot', 'keep_board', 'keep_squish', 'keep_ribbon'];
     await g.page.evaluate(([d, k]) => __lt.setQuests({ done: d, keepsakes: k, times: Object.fromEntries(d.map((x) => [x, 1])) }), [ALL, KEEPS]);
     await g.reload();
     await g.tick(1);
@@ -1730,13 +1730,13 @@ try {
       await g.tick(1);
       check('f: the replay (gi) at its last step: the home strip says drive to the gym', ((await g.h()).strip ?? '').includes('Drive to the jiu-jitsu gym'), (await g.h()).strip);
     } else {
-      const last = { shoe: 4, cookies: 3, socks: 1, snore: 3, art: 3, surprise: 3 }[id];
+      const last = { pierogi: 1, shoe: 4, cookies: 3, socks: 1, snore: 3, art: 3, surprise: 3 }[id];
       await g.page.evaluate(([id, last]) => __lt.setQuests({ active: { id, step: last, got: [], replay: true, day: 1 } }), [id, last]);
       await g.reload();
       await g.tick(1);
       const before = await g.st();
       for (let t = 0; t < 16 && (await g.h()).arriving; t += 0.5) await g.tick(0.5);
-      const who = { shoe: 'babcia', cookies: 'dad', socks: 'mom', snore: 'djadju', art: 'lilah', surprise: 'mom' }[id];
+      const who = { pierogi: 'djadju', shoe: 'babcia', cookies: 'dad', socks: 'mom', snore: 'djadju', art: 'lilah', surprise: 'mom' }[id];
       const m = (await g.page.evaluate(() => __lt.family(false))).find((x) => x.id === who);
       await g.walkTo(m.x - (id === 'surprise' ? 1.0 : 0), m.z + 1.0);
       if (id === 'surprise') await g.pressButton('quest', 'f replay Come in, Mom!');
@@ -1755,7 +1755,7 @@ try {
   // ------------------------------------------------------------------ g: 600x800
   if (run('g')) {
     const g = await Game.open('g', WIDE);
-    await g.page.evaluate(() => __lt.setQuests({ done: ['shoe'], keepsakes: ['keep_shoe'], times: { shoe: 1 } }));
+    await g.page.evaluate(() => __lt.setQuests({ done: ['pierogi', 'shoe'], keepsakes: ['keep_shoe'], times: { shoe: 1 } }));
     await g.reload();
     await cookies(g, {});
     await socks(g, {});
@@ -1770,7 +1770,7 @@ try {
   // ------------------------------------------------------------------ h: quest 5 art (pictures, a reload mid-step)
   if (run('h')) {
     const g = await Game.open('h');
-    await g.page.evaluate(() => __lt.setQuests({ done: ['shoe', 'cookies', 'socks', 'snore'], keepsakes: ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi'], times: { shoe: 1, cookies: 1, socks: 1, snore: 1 } }));
+    await g.page.evaluate(() => __lt.setQuests({ done: ['pierogi', 'shoe', 'cookies', 'socks', 'snore'], keepsakes: ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_pillow'], times: { shoe: 1, cookies: 1, socks: 1, snore: 1 } }));
     await g.reload();
     await g.tick(1);
     const q0 = await g.q();
@@ -1790,8 +1790,8 @@ try {
   // ------------------------------------------------------------------ i: quest 10 surprise (town, shop, reloads, a bedtime detour)
   if (run('i')) {
     const g = await Game.open('i');
-    const all = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'match', 'gi', 'hamster'];
-    await g.page.evaluate((all) => __lt.setQuests({ done: all, keepsakes: ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_frame', 'keep_duck', 'keep_ball', 'keep_soap', 'keep_hamster'], times: Object.fromEntries(all.map((x) => [x, 1])) }), all);
+    const all = ['pierogi', 'shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'match', 'gi', 'hamster'];
+    await g.page.evaluate((all) => __lt.setQuests({ done: all, keepsakes: ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_pillow', 'keep_frame', 'keep_duck', 'keep_ball', 'keep_soap', 'keep_hamster'], times: Object.fromEntries(all.map((x) => [x, 1])) }), all);
     await g.reload();
     await g.tick(1);
     const q0 = await g.q();
@@ -1804,7 +1804,7 @@ try {
   // ------------------------------------------------------------------ j: the cast comes over mid-day (the doorbell)
   if (run('j')) {
     const g = await Game.open('j');
-    await g.page.evaluate(() => __lt.setQuests({ done: ['shoe', 'cookies'], keepsakes: ['keep_shoe', 'keep_cookie'], active: { id: 'socks', step: 1, got: ['head', 'piano', 'fridge', 'tree', 'plant'], replay: false, day: 1 } }));
+    await g.page.evaluate(() => __lt.setQuests({ done: ['pierogi', 'shoe', 'cookies'], keepsakes: ['keep_shoe', 'keep_cookie'], active: { id: 'socks', step: 1, got: ['head', 'piano', 'fridge', 'tree', 'plant'], replay: false, day: 1 } }));
     await g.reload();
     await g.tick(1);
     const s0 = await g.st();
@@ -1852,7 +1852,7 @@ try {
   // ------------------------------------------------------------------ k: the cook station's quest looks, the full shelf
   if (run('k')) {
     const g = await Game.open('k');
-    for (const [id, step, done] of [['cookies', 2, ['shoe']], ['snore', 2, ['shoe', 'cookies', 'socks']], ['surprise', 1, ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'match', 'gi', 'hamster']]]) {
+    for (const [id, step, done] of [['cookies', 2, ['pierogi', 'shoe']], ['snore', 2, ['pierogi', 'shoe', 'cookies', 'socks']], ['surprise', 1, ['pierogi', 'shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'match', 'gi', 'hamster']]]) {
       await g.page.evaluate(([id, step, done]) => __lt.setQuests({ done, active: { id, step, got: [], replay: false, day: 1 } }), [id, step, done]);
       await g.reload();
       await g.tick(1);
@@ -1872,8 +1872,8 @@ try {
         await g.runStation(`k ${id} cook`, `cook-${{ cookies: 'cookies', snore: 'pierogi', surprise: 'cake' }[id]}`);
       }
     }
-    const keeps = ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_frame', 'keep_duck', 'keep_ball', 'keep_soap', 'keep_hamster', 'keep_hat'];
-    await g.page.evaluate((keeps) => __lt.setQuests({ done: ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'match', 'gi', 'hamster', 'surprise'], keepsakes: keeps, active: null }), keeps);
+    const keeps = ['keep_shoe', 'keep_cookie', 'keep_sock', 'keep_pierogi', 'keep_pillow', 'keep_frame', 'keep_duck', 'keep_ball', 'keep_soap', 'keep_hamster', 'keep_hat'];
+    await g.page.evaluate((keeps) => __lt.setQuests({ done: ['pierogi', 'shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'match', 'gi', 'hamster', 'surprise'], keepsakes: keeps, active: null }), keeps);
     await g.reload();
     await g.tick(1);
     await g.teleport(-7.0, -4.2);
@@ -1890,8 +1890,13 @@ try {
   // ------------------------------------------------------------------ l: quest 1 shoe from a fresh save (home, town, the store, reloads)
   if (run('l')) {
     const g = await Game.open('l');
+    const qf = await g.q();
+    check('l: a fresh save offers the pierogi first (Babcia, the opening quest)', !qf.active && qf.offered?.id === 'pierogi' && qf.offered.giver === 'babcia' && qf.done.length === 0, JSON.stringify(qf.offered));
+    // the pierogi itself is played in tools/tests/pierogi.mjs; with it done the shoe comes next
+    await g.page.evaluate(() => __lt.setQuests({ done: ['pierogi'], keepsakes: ['keep_pierogi'], times: { pierogi: 1 } }));
+    await g.reload();
     const q0 = await g.q();
-    check('l: a fresh save offers the shoe first (Babcia)', !q0.active && q0.offered?.id === 'shoe' && q0.offered.giver === 'babcia' && q0.done.length === 0, JSON.stringify(q0.offered));
+    check('l: with the pierogi done, the shoe is offered (Babcia)', !q0.active && q0.offered?.id === 'shoe' && q0.offered.giver === 'babcia' && q0.done.length === 1, JSON.stringify(q0.offered));
     await shoe(g, { pics: true, reload: true });
     const q1 = await g.q();
     check('l: after the shoe, cookies are offered', q1.offered?.id === 'cookies', JSON.stringify(q1.offered));
@@ -1902,7 +1907,7 @@ try {
   // ------------------------------------------------------------------ m: the shoe store with no quest
   if (run('m')) {
     const g = await Game.open('m');
-    await g.page.evaluate(() => __lt.setQuests({ done: ['shoe'], keepsakes: ['keep_shoe'], times: { shoe: 1 } }));
+    await g.page.evaluate(() => __lt.setQuests({ done: ['pierogi', 'shoe'], keepsakes: ['keep_shoe'], times: { shoe: 1 } }));
     await g.reload();
     if (await driveOut(g, 'm')) {
       const ok = await driveIn(g, 'shoe_store', '__shoe_store');
@@ -1938,7 +1943,7 @@ try {
   }
 
   // ------------------------------------------------------------------ n: quest 6 ducks (town), o: quest 7 balls (town, the tennis club)
-  const before6 = ['shoe', 'cookies', 'socks', 'snore', 'art'];
+  const before6 = ['pierogi', 'shoe', 'cookies', 'socks', 'snore', 'art'];
   if (run('n')) {
     const g = await Game.open('n');
     await g.page.evaluate((d) => __lt.setQuests({ done: d, keepsakes: [], times: Object.fromEntries(d.map((x) => [x, 1])) }), before6);
@@ -1987,7 +1992,7 @@ try {
   // A plain auto-player: tap the "!", tap the lines, go where the guide points, press the quest button, do a task's
   // steps; then the reward card (stars, bubbles, keepsake). Camera moves are let run (no taps while one is on).
   if (run('r')) {
-    const ten = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'match', 'gi', 'hamster', 'surprise'];
+    const ten = ['pierogi', 'shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'match', 'gi', 'hamster', 'surprise'];
     const NEW = [['bathrun', 3, 6, 'keep_duckie'], ['pancake', 3, 6, 'keep_pancake'], ['tooth', 3, 6, 'keep_tooth'], ['snack', 2, 5, 'keep_spoon'], ['photo', 4, 8, 'keep_photo']];
     for (const [id, stars, bubbles, keepsake] of NEW) {
       const g = await Game.open(`r-${id}`);
@@ -2023,7 +2028,7 @@ try {
   }
   // ------------------------------------------------------------------ s: quests 14, 15, 18 (away) start, finish, pay
   if (run('s')) {
-    const base = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'match', 'gi', 'hamster', 'surprise', 'bathrun', 'pancake', 'tooth', 'snack', 'photo'];
+    const base = ['pierogi', 'shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'match', 'gi', 'hamster', 'surprise', 'bathrun', 'pancake', 'tooth', 'snack', 'photo'];
     const AWAY = [['kite', 3, 6, 'keep_kite'], ['ballbot', 3, 7, 'keep_robot'], ['stripe', 4, 7, 'keep_board']];
     const swipeUp = async (g, f) => {
       const lay = await g.lay(), a = toClient(lay, f.x, f.y), b = toClient(lay, f.x, f.y - 170);
@@ -2105,7 +2110,7 @@ try {
   }
   // ------------------------------------------------------------------ t: quests 16, 17 (bigsquish, showtell) start, finish, pay
   if (run('t')) {
-    const base = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'match', 'gi', 'hamster', 'surprise', 'bathrun', 'pancake', 'tooth', 'snack', 'photo', 'kite', 'ballbot', 'stripe'];
+    const base = ['pierogi', 'shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'match', 'gi', 'hamster', 'surprise', 'bathrun', 'pancake', 'tooth', 'snack', 'photo', 'kite', 'ballbot', 'stripe'];
     // --- bigsquish: Pippa at the squishy shop's door in the town
     {
       const g = await Game.open('t-bigsquish');
@@ -2231,7 +2236,7 @@ try {
   // ------------------------------------------------------------------ u: quest 21 (match): Gregory's message, the club, a real match
   if (run('u')) {
     const g = await Game.open('u');
-    const d = ['shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls'];
+    const d = ['pierogi', 'shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls'];
     await g.page.evaluate((d) => __lt.setQuests({ done: d, keepsakes: [], times: Object.fromEntries(d.map((x) => [x, 1])), active: null }), d);
     await g.reload();
     await g.tick(3);

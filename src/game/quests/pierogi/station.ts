@@ -264,8 +264,9 @@ export function pierogiStation(h: PierogiHooks): Activity {
       }
       r.ari.look = BOARD.clone();
       if (r.bab) r.bab.look = BOARD.clone();
-      // the opening shot: the two of them from across the island
-      c.reframe({ side: 160, pitch: 28, fov: 44, cut: true, frame: [V(5.0, 0.75, -0.75), V(6.15, 0.75, -0.75), V(5.62, 1.55, -0.58), V(5.13, 1.6, -0.6), V(5.56, 0.8, -1.1)] });
+      // the opening shot: the two of them from across the island (the short version: straight on the full tray)
+      if (variants.get(c) === 'stove') c.reframe({ side: 165, pitch: 34, fov: 44, cut: true, frame: [r.o.pg_board, r.o.pg_tray, V(5.62, 1.42, -0.58), V(5.13, 1.6, -0.6)] });
+      else c.reframe({ side: 160, pitch: 28, fov: 44, cut: true, frame: [V(5.0, 0.75, -0.75), V(6.15, 0.75, -0.75), V(5.62, 1.55, -0.58), V(5.13, 1.6, -0.6), V(5.56, 0.8, -1.1)] });
     },
 
     steps(c) {
@@ -1174,10 +1175,6 @@ export function pierogiStation(h: PierogiHooks): Activity {
     const steps: Step[] = [];
     steps.push({
       gesture: { kind: 'tap' }, target: tray, caption: 'To the stove!', icon: '🔥',
-      begin() {
-        // the short version starts here: the two of them and the full tray
-        if (variants.get(c) === 'stove') c.reframe({ side: 165, pitch: 34, fov: 44, frame: [r.o.pg_board, tray, V(5.62, 1.42, -0.58), V(5.13, 1.6, -0.6)] });
-      },
       async react() {
         // the tray, the stool and the two of them over to the stove; the pot is on, the water boils
         r.ari.freeAll();

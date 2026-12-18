@@ -195,7 +195,7 @@ export const TEXT = {
   // ---------------------------------------------------------------- 4 snore
   snore: {
     title: "Djadju's Snore",
-    keepsake: 'A smiling pierogi',
+    keepsake: "Djadju's sleepy pillow",
     intro: [
       ['djadju', 'SNNNORRRK... zzz...'],
       ['babcia', 'Lunch is soon, Ari.'],

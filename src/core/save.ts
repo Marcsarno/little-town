@@ -114,6 +114,12 @@ function readQuests(q: Record<string, unknown>): QuestSave {
   const a = q.active as Record<string, unknown> | null;
   if (a && typeof a === 'object' && id(a.id) && count(a.step) !== null)
     out.active = { id: a.id as string, step: a.step as number, got: strings(a.got), replay: a.replay === true, day: count(a.day) ?? 0 };
+  // Dec 20: Djadju's Snore gives his pillow (the smiling pierogi is the opening quest's now); a save from before
+  // has the pierogi for the snore: it becomes the pillow, and the pierogi stays only if that quest is done too
+  if (out.done.includes('snore') && !out.keepsakes.includes('keep_pillow')) {
+    if (!out.done.includes('pierogi')) out.keepsakes = out.keepsakes.filter((k) => k !== 'keep_pierogi');
+    out.keepsakes.push('keep_pillow');
+  }
   return out;
 }
 

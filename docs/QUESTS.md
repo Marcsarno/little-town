@@ -44,14 +44,14 @@ Step lines are what the quest strip says. "New" lists what does not exist yet.
 
 Since Dec 20, 2026 the opening quest comes before these: **0 `pierogi`, Pierogi with Babcia** (Babcia, 3 stars,
 6 bubbles, the smiling pierogi): the whole from-scratch session at the island (docs/PIEROGI.md), then the plate to
-Djadju. Quest 4's cook step is now only the stove part of that session.
+Djadju. Quest 4's cook step is now only the stove part of that session, and quest 4's keepsake is Djadju's pillow.
 
 | # | id | giver | stars | bubbles | keepsake |
 |---|---|---|---|---|---|
 | 1 | `shoe` | Babcia | 3 | 6 | `keep_shoe` (a tiny golden shoe) |
 | 2 | `cookies` | Dad | 2 | 5 | `keep_cookie` (a cookie with one bite out) |
 | 3 | `socks` | Mom | 2 | 5 | `keep_sock` (a sock puppet with button eyes) |
-| 4 | `snore` | Babcia | 2 | 5 | `keep_pierogi` (a smiling pierogi) |
+| 4 | `snore` | Babcia | 2 | 5 | `keep_pillow` (Djadju's sleepy pillow; until Dec 20 the smiling pierogi) |
 | 5 | `art` | Lilah | 3 | 5 | `keep_frame` (Lilah's scribble in a frame) |
 | 6 | `ducks` | Kayla (park) | 3 | 6 | `keep_duck` (a rubber duck) |
 | 7 | `balls` | Coach Theo | 3 | 6 | `keep_ball` (a sparkly tennis ball) |

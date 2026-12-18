@@ -133,7 +133,7 @@ async function trip(page, to, maxS = 260) {
   check("(a) Babcia's message arrived: the red badge says 1, the save remembers it", s0.unread === 1
     && (await page.evaluate(() => document.querySelector('.ipad-badge')?.textContent)) === '1');
   const msgs = await page.evaluate(() => __lt.ipad.messages());
-  check('(a) messages are the quests: the offered shoe quest is a new message from Babcia with her face', msgs[0]?.id === 'shoe' && msgs[0]?.who === 'babcia' && msgs[0]?.state === 'new' && !!msgs[0]?.face, JSON.stringify(msgs[0]));
+  check('(a) messages are the quests: the offered pierogi quest (the opening one) is a new message from Babcia with her face', msgs[0]?.id === 'pierogi' && msgs[0]?.who === 'babcia' && msgs[0]?.state === 'new' && !!msgs[0]?.face, JSON.stringify(msgs[0]));
   await shot(page, 'home-button');
 
   // ---- lift (a real tap on the button)
@@ -187,11 +187,11 @@ async function trip(page, to, maxS = 260) {
   check('(a) Messages: one row per person, >= 64 px tall', rows.length >= 1 && rows.every((x) => x.h >= 64), rows.map((x) => `${x.act} ${x.h}`).join(', '));
   await page.evaluate(() => __lt.ipad.tap('thread:babcia'));
   const th = await page.evaluate(() => __lt.ipad.describe());
-  check("(a) Babcia's thread: her message and a big reply button; reading it clears the badge", th.thread === 'babcia' && th.acts.some((a) => a.act === 'reply:shoe' && a.h >= 56) && (await S(page)).unread === 0, JSON.stringify(th.acts.map((a) => a.act)));
+  check("(a) Babcia's thread: her message and a big reply button; reading it clears the badge", th.thread === 'babcia' && th.acts.some((a) => a.act === 'reply:pierogi' && a.h >= 56) && (await S(page)).unread === 0, JSON.stringify(th.acts.map((a) => a.act)));
   await page.evaluate(() => __lt.ipad.tap('home'));
   await page.evaluate(() => __lt.ipad.tap('app:todo'));
   const td = await page.evaluate(() => __lt.ipad.describe());
-  check('(a) To do: "People who need you" holds the shoe offer (tap = reply)', td.acts.some((a) => a.act === 'reply:shoe'), JSON.stringify(td.acts.map((a) => a.act)));
+  check('(a) To do: "People who need you" holds the pierogi offer (tap = reply)', td.acts.some((a) => a.act === 'reply:pierogi'), JSON.stringify(td.acts.map((a) => a.act)));
   await page.evaluate(() => __lt.ipad.tap('home'));
   await page.evaluate(() => __lt.ipad.tap('app:map'));
   const mp = await page.evaluate(() => __lt.ipad.describe());
@@ -267,7 +267,7 @@ async function trip(page, to, maxS = 260) {
   await until(page, () => __lt.ipad.state().state === 'closed', 2, 1 / 60);
   await tick(page, 1.0, true);
   const gd = await page.evaluate(() => __lt.guide());
-  check('(a) "On my way!" puts it away and Baxter leads to Babcia (his way on the floor)', rep === 'reply:shoe' && gd.showing && gd.target?.name === 'babcia', `${rep}; guide ${JSON.stringify({ showing: gd.showing, target: gd.target, mode: gd.mode })}`);
+  check('(a) "On my way!" puts it away and Baxter leads to Babcia (his way on the floor)', rep === 'reply:pierogi' && gd.showing && gd.target?.name === 'babcia', `${rep}; guide ${JSON.stringify({ showing: gd.showing, target: gd.target, mode: gd.mode })}`);
   await shot(page, 'reply-guide');
   await page.evaluate(() => __lt.assist(false));
 

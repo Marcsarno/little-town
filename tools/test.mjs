@@ -899,7 +899,7 @@ if (only.includes('n')) {
     // replay is used up too: no "!" anywhere, the hello and its button are the family's own
     const g = await fresh(`day=${day}`, PHONE);
     await g.page.evaluate((day) => {
-      __lt.setQuests({ done: ['shoe'], keepsakes: ['keep_shoe'], times: { shoe: 1 } });
+      __lt.setQuests({ done: ['pierogi', 'shoe'], keepsakes: ['keep_pierogi', 'keep_shoe'], times: { pierogi: 1, shoe: 1 } });
       for (let i = 0; i < 40; i++) {
         const q = __lt.quests();
         if (!q.offered || q.offered.replay) break;
@@ -1638,7 +1638,7 @@ if (only.includes('y')) {
   {
     const { page, log } = await openGame(browser, base, { query: '' });
     const tapSel = async (sel) => { const b = await page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel); if (b) await page.mouse.click(b.x, b.y); return !!b; };
-    await page.evaluate(() => { __lt.setQuests({ done: ['shoe', 'cookies'], times: { shoe: 1, cookies: 1 }, keepsakes: ['keep_shoe', 'keep_cookie'], active: null }); __lt.setStars(7); });
+    await page.evaluate(() => { __lt.setQuests({ done: ['pierogi', 'shoe', 'cookies'], times: { pierogi: 1, shoe: 1, cookies: 1 }, keepsakes: ['keep_pierogi', 'keep_shoe', 'keep_cookie'], active: null }); __lt.setStars(7); });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.__lt);
     await page.evaluate(() => __lt.ready);

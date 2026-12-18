@@ -21,7 +21,7 @@ const FILE3 = 'match_props';
 export const PROP_SIZE: Record<string, number> = {
   crumb: 0.06, cookie: 0.12, cookie_plate: 0.26, sock: 0.22, sock_pile: 0.3, pierogi_plate: 0.28,
   keep_shoe: 0.14, keep_cookie: 0.12, keep_sock: 0.16, keep_pierogi: 0.13, keep_frame: 0.15, keep_duck: 0.12,
-  keep_ball: 0.1, keep_soap: 0.12, keep_hamster: 0.11, keep_hat: 0.14,
+  keep_ball: 0.1, keep_soap: 0.12, keep_hamster: 0.11, keep_hat: 0.14, keep_pillow: 0.13,
   keep_trophy: 0.16, umpire_chair: 2.8,
   marker: 0.18, drawing: 0.3, frame_empty: 0.4, present: 0.28, cake: 0.34, balloon: 0.6, balloon_0: 0.6, balloon_1: 0.6, balloon_2: 0.6, party_hat: 0.24,
 };
@@ -270,6 +270,7 @@ function standIn(name: string): THREE.Object3D {
       return out;
     }
     case 'keep_pierogi': return wrapUp(pierogi(true), 1.2);
+    case 'keep_pillow': return grp(mesh(new THREE.BoxGeometry(0.13, 0.1, 0.05).translate(0, 0.056, 0), 0xbfd8ff), mesh(new THREE.SphereGeometry(0.006, 8, 6), 0x2b1b24, 0, 0.044, 0.026));
     case 'keep_shoe': {
       const gold = 0xffc93c;
       return grp(mesh(new THREE.CapsuleGeometry(0.032, 0.07, 6, 12).rotateX(Math.PI / 2).scale(1, 0.7, 1), gold, 0, 0.025, 0.01), mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.05, 14), gold, 0, 0.05, -0.035));
