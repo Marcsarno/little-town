@@ -777,7 +777,7 @@ export const HAMSTER_CLUES: Clue[][] = [
  * voice, and she answers with one big reply button. One short `msg` and one `reply` per quest; a quest without an entry
  * here gets a plain "Can you help me?" / "On my way!". `from` overrides who the message is from (her own idea).
  */
-export const MSG: Record<string, { msg: string; reply: string; from?: Who }> = {
+export const MSG: Record<string, { msg: string; reply: string; from?: Who; again?: { msg: string; reply: string } }> = {
   shoe: { msg: 'Come look at my shoe! Baxter did something!', reply: 'On my way!' },
   cookies: { msg: 'My cookies are GONE! Only crumbs!', reply: 'I will find them!' },
   socks: { msg: 'Where do all the socks go?!', reply: 'Sock hunt! Coming!' },
