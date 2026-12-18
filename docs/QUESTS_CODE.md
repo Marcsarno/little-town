@@ -262,7 +262,7 @@ Each is an `AwayQuests` adapter's custom steps; the camera kit runs on the place
   them (Dad's arms included), the kite and where things land (`shakeShot`, `fit`); each push wobbles the tree (a
   vertex sway on a copy of the park block's material, only while the step is on; `wobbleOn`). Things land a step in
   front of her (`landSpot`).
-- stripe: the board camera is side-on to the kick line (10 degrees toward Rafa's side), both in profile, the board
-  between them; `board:foot` in the log is the ankle-to-board distance at the snap (0.20 m; the clip's foot is ~0.12
+- stripe: the board camera is side-on to the kick line, a little wider, both in profile, the board between them,
+  only the wall behind (the watching kids stand two each side, `WATCH`, not behind her white gi); `board:foot` in the log is the ankle-to-board distance at the snap (0.20 m; the clip's foot is ~0.12
   m past the ankle). The kick clip is never straight-legged (knee ~40 degrees at its reach).
 - Tests: quests.mjs (f) knows kite/ballbot/stripe; test.mjs (y) waits out the job card's 0.4 s entrance before tapping.

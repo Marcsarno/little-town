@@ -72,7 +72,9 @@ const COMBOS: MoveId[][] = [['jab', 'cross'], ['jab', 'cross', 'kick'], ['jab', 
 /** The board: she stands on the open mat facing west, Coach Rafa in front of her; the class watches from the north. */
 const BOARD_HER = new THREE.Vector3(0.55, 0, 0.35);
 const WEST = -Math.PI / 2, EAST = Math.PI / 2;
-const WATCH: Record<string, [number, number]> = { leo: [-1.5, -0.95], zoe: [-0.6, -1.15], sam: [0.5, -1.15], maya: [1.4, -0.95] };
+// (two each side of the kick line, clear of what is behind her and Coach Rafa in the side-on board shot: white gis
+// behind her white gi hid her leg and the board)
+const WATCH: Record<string, [number, number]> = { leo: [-2.5, -0.95], zoe: [-1.65, -1.15], sam: [1.8, -1.15], maya: [2.65, -0.95] };
 /** The board prop is 0.3 m square. */
 const BOARD = 0.3;
 /** The ring closes on the Kick button in this long (game s); a tap this close to the glow is a good one. */
@@ -401,13 +403,13 @@ export class DojoQuests extends AwayQuests {
     her.play('kick_front', 1, 0.08);
     const ct = packEvent('kick_front', 'contact') ?? 0.47;
     const centre = this.board ? this.board.position.clone().add(new THREE.Vector3(0, BOARD / 2, 0)) : hit.clone();
-    // side-on from the open south, square to the kick line (10 degrees round to Coach Rafa's side, so a little of the
-    // board's face shows between his hands; a slow drift of 10 degrees): the two of them in profile, the board between
-    // them, her kicking leg reaching out past her body, nobody in front of the board
+    // side-on from the open south, square to the kick line (a slow drift of 8 degrees across it): the two of them in
+    // profile, the board between them, her kicking leg reaching out past her body, nobody in front of the board and
+    // only the wall behind it (the class watches from either side, WATCH)
     const pair = centre.clone().setX((coach.pos.x + her.pos.x) / 2);
     const cur = g.glide.cur.pos;
     const baseDeg = THREE.MathUtils.radToDeg(Math.atan2(cur.x - pair.x, cur.z - pair.z));
-    const camDone = this.cam!.orbit(pair, { deg: 10, dist: 5.0, height: 0.95 - (pair.y - y), startDeg: -10 - baseDeg, lookY: y + 0.8, fov: 40, secs: 1.7, hold: 0.45 });
+    const camDone = this.cam!.orbit(pair, { deg: 8, dist: 5.8, height: 0.95 - (pair.y - y), startDeg: -baseDeg, lookY: y + 0.8, fov: 40, secs: 1.7, hold: 0.45 });
     await this.wait(Math.max(0, ct - 0.12));
     if (!this.live) return;
     void this.cam!.slowmo(0.9, 0.25);
