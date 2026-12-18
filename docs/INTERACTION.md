@@ -45,14 +45,18 @@ the same kinds of button in the same places:
   joystick; a finger that lands within 0.4 s of the label changing (`ARM_S`), or while she is still walking
   (speed ≥ 0.6 m/s, `hud.still`), becomes the joystick too. The town's button follows the same rule.
 - **Done for now** (`stations/system.ts` `CHORES`, `REST_S`): a finished chore rests 6 minutes of play time
-  (`save.playT`, scene time, never a real timer) or until she sleeps. Its button shows the chore's picture in
-  grey, "Done!" and a ⏱ badge whose pie fills as the wait runs out; pressing it wobbles the button and says
+  (`save.playT`, scene time, never a real timer) or until she sleeps. Its button turns grey: a big
+  stopwatch (⏱ on a white disc in a ring that fills as the wait runs out) and "Done!"; pressing it wobbles the button and says
   one short line once ("All clean! Later!"). Its sparkle is off while it rests. A quest step that needs the
   station overrides the wait. Chores: cook, dishes, feed, bed, tidy, teeth, bath, mop, water. Play (never rests):
   piano, tree, swing, fetch, TV, the views, family, the toys and the places' games.
 - **Chores do not crowd the quest's thing** (`home-scene.ts` `QUIET_R`): while a quest step's thing is active,
   any other station, view or person within 2.5 m of it is not offered (no button, no sparkle) unless she is at
   least 1 m nearer to that other thing.
+- **Swipes and scrubs answer the finger** (`src/ui/trail.ts`, `stations/system.ts` `feel`): while a step wants a
+  touch, rub or swipe, a glowing white-and-gold trail follows her finger (fades in 0.34 s, over the game, never
+  catches taps); while a scrub counts, sparkles fall off the finger and a soft squeak climbs in pitch as the thing
+  gets cleaner (`audio.rubTick`, at most 9 a second); a finished step bursts into stars at the finger.
 - **Words**: action + thing in one to three plain words, the same on the button and beside the ring, matching
   the gesture: "Scrub ..." for rub, "Hold ..." for hold, a swipe shows its arrow (⬆ ⬇ ⬅ ➡).
 

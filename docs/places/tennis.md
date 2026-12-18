@@ -252,12 +252,16 @@ ball in the picture across; the frame grows fast and shrinks slowly. The near fe
 during the match. Gregory is about 68 px tall on average (posed mesh; smaller only in a flop or a lob). Beats
 (camkit): the walk-on (VS card, a dolly in front of Gregory as he runs to his end; a tap skips), slow motion (1 s at
 0.3) on match point's last hit (`matchCue`, given when the point's outcome is sure), the winner's orbit from the
-front, the high five just outside the right net post (no net between them; her `high_five_down`, his `high_five`,
-0.60 m apart, him 0.07 m to his left; the camera waits there, court side, as they run in; she walks there in her
-plain `idle`, not the ready crouch that leans her into him; after the slap he bounces to her side, square to the
-camera's line), a win: confetti, "You won!", the trophy (`keep_trophy`, 0.55 m) spinning over her head, from the same
-side, both of them turned to the camera, head to toe. The quest's "Back to town" button stays hidden while a match is on. A loss: "So
-close!", his fist pump and a kind line, the card's Rematch button. With no touch at all the reel run ended 2-5 in
+front, which holds (camkit `stay`: the shot stays on its last picture until the next shot or `release()`, so the next
+one glides from the picture on screen and never through the court view). Then a film cut (camkit `cut`: no blend in)
+to the high five just outside the right net post: the two of them are already there (snapped to `FIVE_HER` /
+`FIVE_HIM`, no run-in on an empty court), side-on from his end (`MATCH_SLAP_CAM`), hands in the picture, her
+`high_five_down`, his `high_five`, 0.60 m apart. A win: confetti, "You won!", a cut to the trophy (`keep_trophy`,
+0.42 m, re-centred in its own holder group so it spins in place over her head), both of them turned to the camera,
+head to toe; the reward card comes up over that picture and `release()` eases back to the court when it goes. The
+quest's "Back to town" button stays hidden while a match is on. A loss: "So close!", his fist pump and a kind line,
+the card's two buttons in the button map's slots: Rematch is the green action button (bottom right, `lt-do`), Done is
+the way-out ✕ (bottom left, `lt-exit`). After the card, Theo's lesson starts as after his own quest. With no touch at all the reel run ended 2-5 in
 114 s of game time.
 
 **Reward**: `QuestDef.reward` (types.ts, used by manager.finish) reads `progress.matchRecord().last`: a win pays 3
