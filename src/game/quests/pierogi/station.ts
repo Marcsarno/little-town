@@ -125,8 +125,23 @@ function topAt(c: ActivityCtx, x: number, z: number, fallback: number) {
 }
 
 // ------------------------------------------------------------------ the station
+/** Twelve places on the tray (3 across, 4 deep), for the pierogi. */
+function traySpots(tray: THREE.Object3D) {
+  const spots: THREE.Vector3[] = [];
+  for (let j = 0; j < 12; j++) spots.push(worldPos(tray).add(V(-0.125 + (j % 3) * 0.125, 0.012, -0.0975 + Math.floor(j / 3) * 0.065)));
+  return spots;
+}
+
+/** A quest's version of the session (`variant`): 'stove' (Djadju's Snore) cooks the pierogi already made. */
+const variants = new WeakMap<ActivityCtx, string>();
+
 export function pierogiStation(h: PierogiHooks): Activity {
   const fam = () => h.family();
+  /** Babcia claps (her hands let go first); `both`: Arianna cheers too. */
+  const cheer = (r: Run, both: boolean) => {
+    if (r.bab) { r.bab.freeAll(); void fam()?.playOnce('babcia', 'cheer'); }
+    if (both) { r.ari.freeAll(); void r.ari.actor.playOnce('cheer'); }
+  };
   const sayB = (t: string, s = 2.4) => h.say('babcia', t, s);
   const sayA = (t: string, s = 2.0) => h.say('arianna', t, s);
 
@@ -137,6 +152,9 @@ export function pierogiStation(h: PierogiHooks): Activity {
     frame: () => [V(5.05, 0.8, -1.05), V(6.1, 0.8, -1.05), V(5.05, 0.8, -0.7), V(6.1, 0.8, -0.7), V(5.62, 1.5, -0.58), V(5.15, 1.6, -0.6)],
     parts: () => [],
     tally: (c) => ({ icon: '🥟', of: 7, done: () => runs.get(c)?.chapter ?? 0 }),
+    variant(c, name) {
+      variants.set(c, name);
+    },
 
     async settle(c) {
       const asset = await loadModel('pierogi_props').catch(() => null);
@@ -167,7 +185,13 @@ export function pierogiStation(h: PierogiHooks): Activity {
         r.o[name] = o;
         return o;
       };
-      add('pg_board', BOARD);
+      add('pg_board', BOARD).traverse((x) => {
+        // a deeper wood than the model's, so the cream dough, the sheet and the rounds stand out on it
+        const m = x as THREE.Mesh;
+        if (!m.isMesh) return;
+        const tint = (mt: THREE.Material) => { const k = mt.clone() as THREE.MeshStandardMaterial; k.color?.multiplyScalar(0.7); return k; };
+        m.material = Array.isArray(m.material) ? m.material.map(tint) : tint(m.material);
+      });
       add('pg_bowl', BOWL);
       add('pg_flour_bag', SHELF.flour, -0.3);
       add('pg_twarog', SHELF.twarog, 0.2);
@@ -246,6 +270,21 @@ export function pierogiStation(h: PierogiHooks): Activity {
 
     steps(c) {
       const r = runs.get(c)!;
+      if (variants.get(c) === 'stove') {
+        // the pierogi made before are on the tray, ready to cook: only the stove part
+        const tray = r.o.pg_tray;
+        traySpots(tray).forEach((at, j) => {
+          const o = pg(r, j % 3 === 0 ? 'pg_pierogi_frill' : 'pg_pierogi');
+          o.position.copy(at);
+          c.scene.add(o);
+          r.done.push(o);
+        });
+        // nothing left to make: the makings go
+        for (const n of ['pg_flour_bag', 'pg_twarog', 'pg_salt', 'pg_pepper', 'pg_egg', 'pg_glass', 'pg_rolling_pin']) if (r.o[n]) r.o[n].visible = false;
+        r.chapter = 5;
+        sayB('Our pierogi! Ready to cook.', 2.2);
+        return chapterStove(c, r);
+      }
       return [...chapterFilling(c, r), ...chapterDough(c, r), ...chapterRoll(c, r), ...chapterCut(c, r), ...chapterFill(c, r), ...chapterStove(c, r)];
     },
 
@@ -432,6 +471,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
           r.chapter = 1;
           audio.sparkle(0.15);
           sayB('The filling is ready. Now, the dough!', 2.4);
+          cheer(r, false);
           await c.wait(0.4);
         },
       },
@@ -588,7 +628,8 @@ export function pierogiStation(h: PierogiHooks): Activity {
       ...[0, 1, 2, 3, 4].map((i): Step => ({
         gesture: { kind: 'swipe', dir: 'up' }, target: dough.mesh, caption: i === 0 ? 'Knead it! Push!' : 'Push again!', icon: '👐',
         begin() {
-          if (i === 0) c.reframe({ side: 155, pitch: 32, fov: 42, frame: [dough.mesh, V(5.62, 1.5, -0.58), V(5.13, 1.6, -0.6), V(5.35, 0.8, -1.0), V(5.85, 0.8, -1.0)] });
+          // low across the island: the dough under her hands shows below her face, Babcia counting beside her
+          if (i === 0) c.reframe({ side: 165, pitch: 20, fov: 36, frame: [dough.mesh, V(5.62, 1.5, -0.58), V(5.13, 1.6, -0.6), V(5.4, 0.8, -1.0), V(5.8, 0.8, -1.0)] });
           const d = dough.mesh.position;
           r.ari.leanTo = 0.22;
           r.ari.hand('L', V(d.x - 0.03, boardY() + 0.07, d.z + 0.03), { flat: 1 });
@@ -605,6 +646,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
             r.ari.hand('R', V(d.x + 0.03, boardY() + 0.06 - 0.02 * k, d.z + 0.02 - 0.08 * k), { flat: 1 });
           });
           audio.squish();
+          c.fx.burst(d.clone().setY(boardY() + 0.05), 0xffffff, 3);
           kneads++;
           sayB(COUNT[i], 1.0);
           await c.tween(0.35, (k) => {
@@ -622,6 +664,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
             r.ari.leanTo = 0;
             void boing(c, dough.mesh);
             audio.sparkle(0.15);
+            cheer(r, true);
           }
         },
       })),
@@ -1093,8 +1136,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
         const tray = r.o.pg_tray;
         for (const f of r.folds) if (f.group.visible) { f.group.visible = false; }
         const all = r.done.filter((o) => o.name === 'pg_pierogi' || o.name === 'pg_pierogi_frill');
-        const spots: THREE.Vector3[] = [];
-        for (let j = 0; j < 12; j++) spots.push(worldPos(tray).add(V(-0.125 + (j % 3) * 0.125, 0.012, -0.0975 + Math.floor(j / 3) * 0.065)));
+        const spots = traySpots(tray);
         for (let j = 0; j < 12; j++) {
           let o = all[j];
           if (!o) {
@@ -1115,6 +1157,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
         await c.wait(0.3);
         r.chapter = 5;
         sayA('Twelve pierogi!', 1.8);
+        cheer(r, true);
       },
     });
     return steps;
@@ -1131,6 +1174,10 @@ export function pierogiStation(h: PierogiHooks): Activity {
     const steps: Step[] = [];
     steps.push({
       gesture: { kind: 'tap' }, target: tray, caption: 'To the stove!', icon: '🔥',
+      begin() {
+        // the short version starts here: the two of them and the full tray
+        if (variants.get(c) === 'stove') c.reframe({ side: 165, pitch: 34, fov: 44, frame: [r.o.pg_board, tray, V(5.62, 1.42, -0.58), V(5.13, 1.6, -0.6)] });
+      },
       async react() {
         // the tray, the stool and the two of them over to the stove; the pot is on, the water boils
         r.ari.freeAll();
@@ -1198,6 +1245,9 @@ export function pierogiStation(h: PierogiHooks): Activity {
     steps.push({
       gesture: { kind: 'rub', amount: 360 }, target: pot, caption: 'Stir gently!', icon: '🥄',
       begin() {
+        // high over the pot, looking in: the pierogi in the water, and soon the ones that float up
+        const p = worldPos(pot);
+        c.reframe({ side: 4, pitch: 72, fov: 34, facing: V(0, 0, -1), frame: [p.clone().add(V(-0.2, 0.15, -0.16)), p.clone().add(V(0.2, 0.15, 0.16)), p.clone().add(V(0, 0.15, 0.3))] });
         const sp = r.o.pg_slotted;
         sp.visible = true;
         sp.rotation.set(-1.1, 0, 0);
@@ -1339,6 +1389,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
         her.yaw = y0 + Math.PI;
         r.ari.look = null;
         if (r.bab) r.bab.look = null;
+        r.chapter = 7;
         c.reframe({ side: 180, pitch: 12, fov: 40, facing: V(0, 0, 1), frame: [pl, V(STOVE.ari.x, 1.45, STOVE.ari.z), V(STOVE.bab.x, 1.62, STOVE.bab.z), V(STOVE.ari.x, 0.6, STOVE.ari.z), V(STOVE.bab.x, 0.6, STOVE.bab.z)] });
         sayB('Smacznego! Enjoy your meal!', 2.4);
         await c.wait(0.6);

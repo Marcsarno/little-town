@@ -66,7 +66,7 @@ export interface StepDef {
 
 export interface QuestDef {
   id: string;
-  /** Order in docs/QUESTS.md section 3 (1..10). */
+  /** Order in docs/QUESTS.md section 3 (1..10; 0 is the opening pierogi quest). */
   n: number;
   title: string;
   giver: Who;

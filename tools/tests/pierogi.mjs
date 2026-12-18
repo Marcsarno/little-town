@@ -1,4 +1,4 @@
-// The pierogi with Babcia session (docs/PIEROGI.md) in headless Chromium: the snore quest at its cook step, the
+// The pierogi with Babcia session (docs/PIEROGI.md) in headless Chromium: the opening quest at its cook step, the
 // quest-only station 'pierogi' started, every step done (a real tap on its target where it is a tap, the step hook
 // otherwise), a picture at each step's start and in the middle of what follows. Checks: the station starts, every
 // step's target is on screen, it runs to its end, the quest moves on to "give", no errors.
@@ -6,6 +6,7 @@
 // --every: a picture at the start and the middle of every step (else every third step and the chapter starts).
 // --from N --to M: pictures only for steps N..M, and the run stops after step M (for a quick look at a few steps).
 // --url URL: play the live build at that link (with --from/--to, a quick live check).
+// --stove: Djadju's Snore's short version (only the stove part), in place of the opening quest's whole session.
 import fs from 'node:fs';
 import { launch, serveDist } from '../lib.mjs';
 import { PHONE, layout, toClient } from '../layout.mjs';
@@ -52,7 +53,11 @@ for (let i = 0; i < 60; i++) {
   const f = await page.evaluate(() => (__lt.state().scene === 'home' ? __lt.family(false) : []));
   if (f.length >= 3 && f.every((m) => m.loaded)) break;
 }
-await page.evaluate(() => __lt.setQuests({ done: ['shoe', 'cookies', 'socks'], keepsakes: [], active: { id: 'snore', step: 2, got: [], replay: false, day: 1 } }));
+// the opening quest's first step (the whole session); --stove: Djadju's Snore's cook step (the stove part only)
+const stove = args.includes('--stove');
+await page.evaluate((stove) => __lt.setQuests(stove
+  ? { done: ['pierogi', 'shoe', 'cookies', 'socks'], keepsakes: [], active: { id: 'snore', step: 2, got: [], replay: false, day: 1 } }
+  : { done: [], keepsakes: [], active: { id: 'pierogi', step: 0, got: [], replay: false, day: 1 } }), stove);
 // the grandparents are in the house on a quest of theirs: a reload with the quest on brings them
 await reloadGame(page);
 await page.evaluate(() => { __lt.setManual(true); __lt.press('play'); });

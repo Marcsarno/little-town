@@ -743,4 +743,14 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
 - Online: `5222b32` on https://little-town-arianna.vercel.app/ (live check: Babcia home, 53 steps, every target on
   screen). Suites on that build: home `tools/test.mjs` 116/116, pierogi 7/7, quests (a, d, j, k) clean; flow 177
   passed with the 3 known flaky star-count checks in tennis and the dojo ((g) and (m) after them).
+- **The opening quest** (the user, Dec 20: "Have this be the opening quest. I want Arianna to see and test it first"):
+  a new quest `pierogi` ("Pierogi with Babcia", n 0, first in `defs.ts`, giver Babcia, the grandparents come for
+  it): the whole session, then she carries the steaming plate to Djadju ("Just like my mama made!"). First in the
+  list, so a new game (after Baxter's tutorial) and an old save alike offer it next (an old save that is in the middle
+  of another quest finishes that one first). Keepsake: the smiling pierogi (Djadju's Snore no longer gives a new one
+  if she has it). Djadju's Snore's cook step is now the station's `stove` variant: the twelve pierogi already on the
+  tray, only the stove part (14 steps). `pierogi.mjs --stove` plays that one.
+- Polish pass (Dec 20): a darker board (the cream dough stands out), a low knead camera with flour puffs, a high
+  camera into the pot for the plops and the floaters, Babcia (and Arianna) cheer at the chapter ends, the counter
+  reaches 7/7 for the finale.
 - Next: apron and hand-wash opening, replay from Babcia after the quest, the filling choice (docs/PIEROGI.md phase 2).

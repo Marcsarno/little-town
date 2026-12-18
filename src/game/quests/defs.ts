@@ -9,6 +9,18 @@ const T = TEXT;
 
 export const QUESTS: QuestDef[] = [
   {
+    // the opening quest (the user, Dec 20: "Have this be the opening quest. I want Arianna to see and test it
+    // first"): the whole from-scratch session with Babcia (docs/PIEROGI.md), then Djadju tastes them. First in
+    // the list, so a new game and an old save alike offer it next.
+    id: 'pierogi', n: 0, title: T.pierogi.title, giver: 'babcia', stars: 3, bubbles: 6, keepsake: 'keep_pierogi', keepName: T.pierogi.keepsake, keepIcon: '🥟',
+    cast: ['djadju', 'babcia'],
+    intro: T.pierogi.intro,
+    steps: [
+      { id: 'cook', kind: 'station', station: 'pierogi', button: T.pierogi.cook.button, icon: '🥟', strip: T.pierogi.cook.strip, say: T.pierogi.cook.say },
+      { id: 'give', kind: 'give', to: { person: 'djadju' }, carry: 'pierogi_plate', icon: '👴', strip: T.pierogi.give.strip, after: T.pierogi.give.after },
+    ],
+  },
+  {
     id: 'shoe', n: 1, title: T.shoe.title, giver: 'babcia', stars: 3, bubbles: 6, keepsake: 'keep_shoe', keepName: T.shoe.keepsake, keepIcon: '👟',
     // Babcia's shoe: the grandparents come over for it
     cast: ['djadju', 'babcia'],
@@ -50,7 +62,8 @@ export const QUESTS: QuestDef[] = [
     steps: [
       { id: 'piano', kind: 'station', station: 'piano', icon: '🎹', strip: T.snore.piano.strip, after: T.snore.piano.after },
       { id: 'baxter', kind: 'act', to: { person: 'djadju' }, radius: 1.9, custom: 'lick', button: T.snore.baxter.button, icon: '🐶', strip: T.snore.baxter.strip, after: T.snore.baxter.after },
-      { id: 'cook', kind: 'station', station: 'pierogi', button: T.snore.cook.button, icon: '🥟', strip: T.snore.cook.strip, say: T.snore.cook.say },
+      // the pierogi from the opening quest, cooked: only the stove part of the session
+      { id: 'cook', kind: 'station', station: 'pierogi', variant: 'stove', button: T.snore.cook.button, icon: '🥟', strip: T.snore.cook.strip, say: T.snore.cook.say },
       { id: 'give', kind: 'give', to: { person: 'djadju' }, carry: 'pierogi_plate', custom: 'wake', icon: '👴', strip: T.snore.give.strip, after: T.snore.give.after },
     ],
   },

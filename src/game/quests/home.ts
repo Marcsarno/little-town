@@ -1787,6 +1787,8 @@ export class HomeQuests implements QuestScene {
       this.stink = step <= 1;
     }
     if (def.id === 'gi') this.showGi();
+    // the opening pierogi quest: the plate she carries to Djadju steams
+    if (def.id === 'pierogi') this.steam = step === 1;
     if (def.id === 'snore') {
       if (step <= 3) {
         f?.questPose('djadju', { ...DJADJU_CHAIR });

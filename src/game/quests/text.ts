@@ -167,6 +167,31 @@ export const TEXT = {
     },
   },
 
+  // ---------------------------------------------------------------- 0 pierogi (the opening quest, Dec 20)
+  pierogi: {
+    title: 'Pierogi with Babcia',
+    keepsake: 'A smiling pierogi',
+    intro: [
+      ['babcia', 'Ari! Today I teach you my pierogi.'],
+      ['babcia', 'From scratch, like my Babcia taught me!'],
+      ['arianna', 'Yes! I love pierogi!'],
+    ] as Line[],
+    cook: {
+      strip: 'Make pierogi with Babcia',
+      button: 'Make pierogi',
+      say: [['babcia', 'Come to the island. Wash your hands!']] as Line[],
+    },
+    give: {
+      strip: 'Bring the pierogi to Djadju',
+      after: [
+        ['djadju', 'Pierogi! Who made these?'],
+        ['arianna', 'Me and Babcia!'],
+        ['djadju', 'Mmm! Just like my mama made!'],
+        ['babcia', 'She is a real pierogi chef!'],
+      ] as Line[],
+    },
+  },
+
   // ---------------------------------------------------------------- 4 snore
   snore: {
     title: "Djadju's Snore",
@@ -194,7 +219,7 @@ export const TEXT = {
     cook: {
       strip: 'Cook pierogi',
       button: 'Cook pierogi',
-      say: [['babcia', 'The smell will wake him!']] as Line[],
+      say: [['babcia', 'Our pierogi! Let us cook some.'], ['babcia', 'The smell will wake him!']] as Line[],
     },
     give: {
       strip: 'Tell Djadju lunch is ready',
@@ -753,6 +778,7 @@ export const REPLAY_INTRO: Partial<Record<string, Line[]>> = {
   shoe: [['babcia', 'Oh no! My shoe AGAIN!'], ['arianna', 'Baxter! Not again!']],
   cookies: [['dad', 'Oh no! My cookies AGAIN!'], ['arianna', 'I know who did it!']],
   socks: [['mom', 'The socks ran away again!'], ['arianna', 'Sock hunt time!']],
+  pierogi: [['babcia', 'Pierogi day again!'], ['arianna', 'I know how! Let us go!']],
   snore: [['djadju', 'SNNNORRRK...'], ['babcia', 'Lunch again! Wake him, Ari!']],
   art: [['lilah', 'I made MORE art!'], ['arianna', 'Oh no! Not the wall again!']],
   ducks: [['kayla', 'The ducks are out again!'], ['arianna', 'Duck parade time!']],
@@ -817,6 +843,7 @@ export const MSG: Record<string, { msg: string; reply: string; from?: Who; again
   shoe: { msg: 'Come look at my shoe! Baxter did something!', reply: 'On my way!' },
   cookies: { msg: 'My cookies are GONE! Only crumbs!', reply: 'I will find them!' },
   socks: { msg: 'Where do all the socks go?!', reply: 'Sock hunt! Coming!' },
+  pierogi: { msg: 'Ari! Come make pierogi with me!', reply: 'Yes! Coming!' },
   snore: { msg: 'Djadju is snoring SO loud. Help!', reply: 'On my way!' },
   art: { msg: 'Ari! I made ART! Come see!', reply: 'Uh oh... coming!' },
   ducks: { msg: 'The ducks walked out! Come to the park!', reply: 'Quack! On my way!' },
