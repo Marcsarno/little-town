@@ -30,6 +30,8 @@ import { Cine } from '../tennis/cine';
 import { PlaceHint } from '../tennis/place-hint';
 import type { PlaceContext } from '../registry';
 import './quest';
+import type { IpadHost } from '../../game/ipad/host';
+import { awayBusy } from '../../game/ipad/data';
 
 type V3 = [number, number, number];
 interface Sidecar { colliders?: Collider[]; spawns?: Record<string, number[]> }
@@ -678,6 +680,22 @@ export class ShoeStoreScene implements GameScene {
     const st = this.ctx.stage;
     const v = p.clone().project(this.camera);
     return { x: ((v.x + 1) / 2) * st.width, y: ((1 - v.y) / 2) * st.height, behind: v.z > 1 };
+  }
+
+  // ------------------------------------------------------------------ her iPad (src/game/ipad, docs/IPAD.md)
+  private ipadH: IpadHost | null = null;
+  /** The shoe store joins the iPad while she looks around the shelves. */
+  ipadHost(): IpadHost {
+    return (this.ipadH ??= {
+      free: () => this.mode === 'shop' && !this.left && !this.cine.busy && !awayBusy(),
+      body: () => ({ actor: this.her, stands: true }),
+      here: () => 'shoe_store',
+      go: () => {
+        if (this.mode === 'box' || this.left) return 'later';
+        this.leave();
+        return 'ok';
+      },
+    });
   }
 
   snapshot() {

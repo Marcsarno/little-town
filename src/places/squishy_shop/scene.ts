@@ -26,6 +26,8 @@ import './quest';
 import { Shimmer } from '../../game/shimmer';
 import { Cine } from '../tennis/cine';
 import { PlaceHint } from '../tennis/place-hint';
+import type { IpadHost } from '../../game/ipad/host';
+import { awayBusy } from '../../game/ipad/data';
 
 type Mode = 'shop' | 'rattle' | 'capsule' | 'in' | 'hero' | 'out' | 'left';
 type Kind = 'new' | 'again' | 'swap';
@@ -474,12 +476,14 @@ export class ShopScene implements GameScene {
     this.camera.updateMatrixWorld();
 
     // --- the shelf: columns = families, rows = the six in each family
-    this.pitchX = Math.min(130, (w - 24) / this.cols);
+    // (a column on the right is kept free for her iPad's button: src/game/ipad, docs/IPAD.md)
+    const ipadCol = (h < 560 ? 64 : 72) + 16 + stage.safe.right;
+    this.pitchX = Math.min(130, (w - 12 - ipadCol) / this.cols);
     this.cellW = this.pitchX - 12 * f;
     this.cellH = CELL_H * f;
     const pitchY = PITCH_Y * f;
     const total = this.pitchX * this.cols;
-    const left = (w - total) / 2;
+    const left = Math.max(12 * f, (w - ipadCol - total) / 2);
     const shelfTop = play.y + 38 * f;
     const shelfH = (this.rows - 1) * pitchY + this.cellH;
     this.slotH = (this.cellH - 2 * f) / k;
@@ -504,7 +508,7 @@ export class ShopScene implements GameScene {
       this.scene.add(this.panel);
     }
     this.panel.geometry = new RoundedBoxGeometry((total - 2) / k, (shelfH + 16 * f) / k, 0.2, 3, 0.16);
-    this.panel.position.set(this.wx(w / 2, -0.2), this.wy(shelfTop + shelfH / 2, -0.2), -0.2);
+    this.panel.position.set(this.wx(left + total / 2, -0.2), this.wy(shelfTop + shelfH / 2, -0.2), -0.2);
 
     // --- the machine: below the shelf, its foot on the floor at the bottom of the screen
     const bottomPx = h - stage.safe.bottom - 4;
@@ -1010,6 +1014,23 @@ export class ShopScene implements GameScene {
   }
 
   // ------------------------------------------------------------------ test hooks + snapshot
+  // ------------------------------------------------------------------ her iPad (src/game/ipad, docs/IPAD.md)
+  private ipadH: IpadHost | null = null;
+  /** The shop joins the iPad while she looks at the shelf (no body here: the camera comes to where she would stand). */
+  ipadHost(): IpadHost {
+    return (this.ipadH ??= {
+      free: () => this.mode === 'shop' && !this.left && !this.cine.busy && !awayBusy(),
+      body: () => null,
+      eye: () => ({ pos: new THREE.Vector3(0, this.wy(this.ctx.stage.height * 0.45, 0), 5.5), yaw: Math.PI }),
+      here: () => 'squishy_shop',
+      go: () => {
+        if (this.left) return 'later';
+        this.leaveShop();
+        return 'ok';
+      },
+    });
+  }
+
   snapshot() {
     const r3 = (v: number) => Math.round(v * 1000) / 1000;
     const h = this.hero;

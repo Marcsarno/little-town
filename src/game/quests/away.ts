@@ -32,6 +32,11 @@ export abstract class AwayQuests extends QuietScene {
   protected count: string | null = null;
   protected said: string[] = [];
 
+  /** A line waits for her tap or the reward card is open (the iPad's button waits: src/game/ipad). */
+  get ipadBusy() {
+    return !!this.talking || this.ui.cardOpen;
+  }
+
   constructor(where: string, protected stage: Stage) {
     super(where);
     this.ui = new QuestUi(stage);

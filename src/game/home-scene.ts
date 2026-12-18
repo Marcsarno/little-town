@@ -43,6 +43,7 @@ import { BaxterGuide } from './quests/guide';
 import { HelpCard, type HelpNext } from './quests/help';
 import { Tutorial } from './tutorial';
 import { REACH } from './family-data';
+import type { IpadHost } from './ipad/host';
 
 const FIND_RADIUS = 1.3;
 const BED_RADIUS = 1.6;
@@ -842,6 +843,33 @@ export class HomeScene implements GameScene {
     }
     this.ray.far = Infinity;
     return seen / n;
+  }
+
+  // ------------------------------------------------------------------ her iPad (src/game/ipad, docs/IPAD.md)
+  private ipadH: IpadHost | null = null;
+  /** The home joins the iPad: she lifts it where she stands; the map's trips leave by the garage (her car). */
+  ipadHost(): IpadHost {
+    return (this.ipadH ??= {
+      free: () => {
+        const hud = this.ctx.hud, q = this.quest;
+        return !hud.titleOpen && !hud.jobsCardOpen && !this.leaving && !this.stations.busy && !this.views.busy && !this.family?.busy
+          && !this.tutorial.blocking && !this.help.isOpen && !this.topRect && !this.player.locked && !this.player.scripted
+          && !(q && (q.lineBusy() || q.quiet || q.offering?.walking));
+      },
+      body: () => ({ actor: this.player.actor, stands: true }),
+      here: () => 'home',
+      go: (to) => {
+        if (to === 'home') return 'no';
+        if (!this.router || !this.townOk) return 'no';
+        if (this.leaving || this.stations.busy || this.views.busy) return 'later';
+        // the way out she already has: the garage door, into her car (the town then drives on)
+        void this.goOut('garage_door');
+        return 'ok';
+      },
+      again: (id) => this.questAgain(id, 'again'),
+      // a reply: the quest strip's whistle, and Baxter leads to whoever sent it (as when she taps the strip)
+      guide: () => { this.guide.whistle(); },
+    });
   }
 
   snapshot() {

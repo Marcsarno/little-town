@@ -35,6 +35,8 @@ import { Cine } from './cine';
 import { PlaceHint } from './place-hint';
 import { quests } from '../../game/quests/manager';
 import './quest';
+import type { IpadHost } from '../../game/ipad/host';
+import { awayBusy } from '../../game/ipad/data';
 
 type StepId = 'warmup' | 'targets' | 'backhand' | 'serve' | 'rally';
 interface StepDef { id: StepId; title: string; icon: string; balls: number; line: string }
@@ -1518,6 +1520,25 @@ export class TennisScene implements GameScene {
     if (!plan || this.bp !== 'incoming' || this.swing) return null;
     const t = timingOf(this.time - plan.tStar, plan.widen);
     return t === 'clean' ? 'clean' : t === 'miss' ? null : 'soft';
+  }
+
+  // ------------------------------------------------------------------ her iPad (src/game/ipad, docs/IPAD.md)
+  private ipadH: IpadHost | null = null;
+  /** The club joins the iPad: before the lesson starts, after it ends, or while a quest has the club (never in a rally). */
+  ipadHost(): IpadHost {
+    return (this.ipadH ??= {
+      free: () => !this.cine.busy && !awayBusy() && (this.held || this.phase === 'end' || (this.phase === 'intro' && !this.introPending)),
+      body: () => ({ actor: this.her.actor, stands: !this.her.actor.moving }),
+      here: () => 'tennis',
+      canLeave: () => this.phase === 'end' || this.held,
+      go: () => {
+        if (this.phase !== 'end' && !this.held) return 'no';
+        this.back();
+        return 'ok';
+      },
+      // the racket goes out of her hand while she holds the iPad
+      hold: (on) => { this.her.racket.visible = !on; },
+    });
   }
 
   snapshot() {

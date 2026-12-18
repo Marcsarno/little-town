@@ -36,6 +36,8 @@ import { dojoQuestHold } from './quest';
 import { MOVES, classPlan, knownBefore, padFits, padsOf, type ClassPlan, type MoveId, type PadId } from './combo';
 import { Pads } from './pads';
 import { Shimmer } from '../../game/shimmer';
+import type { IpadHost } from '../../game/ipad/host';
+import { awayBusy } from '../../game/ipad/data';
 
 type Co = Generator<void, void, number>;
 export type StepId = 'bow_in' | 'warmup' | 'bag' | 'bow_out';
@@ -1736,6 +1738,23 @@ export class DojoScene implements GameScene {
   }
 
   // ------------------------------------------------------------------ state + hooks
+  // ------------------------------------------------------------------ her iPad (src/game/ipad, docs/IPAD.md)
+  private ipadH: IpadHost | null = null;
+  /** The gym joins the iPad once the class is over (never in a combo or a roll). */
+  ipadHost(): IpadHost {
+    return (this.ipadH ??= {
+      free: () => this.ended && !this.left && !this.cine && !awayBusy(),
+      body: () => ({ actor: this.her.actor, stands: true }),
+      here: () => 'dojo',
+      canLeave: () => this.ended,
+      go: () => {
+        if (!this.ended) return 'no';
+        this.back();
+        return 'ok';
+      },
+    });
+  }
+
   snapshot() {
     const s = this.slice;
     const step = this.ended ? 'end' : this.steps[this.stepI];

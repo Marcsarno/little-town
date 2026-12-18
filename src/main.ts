@@ -16,6 +16,7 @@ import { installHooks } from './hooks';
 import { Hud } from './ui/hud';
 import { questSceneFor } from './game/quests/adapters';
 import { quests } from './game/quests/manager';
+import { Ipad } from './game/ipad/ipad';
 
 const MAX_STEP = 0.05;
 
@@ -86,6 +87,8 @@ async function switchTo(next: Parameters<SceneManager['go']>[0]) {
   void loading.finish();
 }
 const ctx: SceneContext = { stage, input, hud, switchTo };
+/** Arianna's iPad, the game's menu (docs/IPAD.md): while it is out the game is held (no scene step, no timers). */
+const ipad = new Ipad({ stage, hud, container, scene: () => manager.current, switching: () => manager.busy || router.pending > 0 });
 
 hud.on('play', () => {
   audio.unlock();
@@ -97,16 +100,19 @@ function step(dt: number) {
   let left = Math.max(0, dt);
   while (left > 1e-6) {
     const h = Math.min(left, MAX_STEP);
-    clock.step(h);
-    manager.update(h);
-    hud.update(h);
+    if (!ipad.holding) {
+      clock.step(h);
+      manager.update(h);
+      hud.update(h);
+    }
+    ipad.update(h);
     left -= h;
   }
 }
 
 function draw() {
   const s = manager.current;
-  if (s) stage.render(s.scene, s.camera);
+  if (s && !ipad.render()) stage.render(s.scene, s.camera);
 }
 
 let manual = false;
@@ -139,6 +145,8 @@ const ready = router.first().then((s) => { coverOffWhenEntered(s); return manage
   void loading.finish();
   // the places' code (about 0.5 MB) was not needed for the first frame: fetch it quietly now, one at a time
   window.setTimeout(() => void prefetchPlaces(), 1500);
+  // the iPad's two models are not needed to play: fetched after the start is over
+  window.setTimeout(() => void ipad.load(), 3500);
 });
 ready.catch((e) => {
   console.error(e);
@@ -172,3 +180,4 @@ installHooks({
     }
   },
 });
+(window as unknown as { __lt: Record<string, unknown> }).__lt.ipad = ipad.hooks();

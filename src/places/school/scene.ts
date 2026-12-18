@@ -27,6 +27,8 @@ import { quests } from '../../game/quests/manager';
 import './quest';
 import { Cine } from '../tennis/cine';
 import { PlaceHint } from '../tennis/place-hint';
+import type { IpadHost } from '../../game/ipad/host';
+import { awayBusy } from '../../game/ipad/data';
 
 interface Slice extends Record<string, unknown> {
   /** lessons finished */
@@ -589,6 +591,23 @@ export class SchoolScene implements GameScene {
       hintAt: r.hintAt,
       handShown: this.rui.handShown,
     };
+  }
+
+  // ------------------------------------------------------------------ her iPad (src/game/ipad, docs/IPAD.md)
+  private ipadH: IpadHost | null = null;
+  /** The school joins the iPad once the day is over (she sits at her desk: the camera only). */
+  ipadHost(): IpadHost {
+    return (this.ipadH ??= {
+      free: () => this.stage === 'end' && this.phase === 'done' && !this.cine.busy && !awayBusy(),
+      body: () => ({ actor: this.girl.actor, stands: false }),
+      here: () => 'school',
+      canLeave: () => this.stage === 'end' && this.phase === 'done',
+      go: () => {
+        if (this.stage !== 'end' || this.phase !== 'done') return 'no';
+        this.done();
+        return 'ok';
+      },
+    });
   }
 
   snapshot() {

@@ -31,6 +31,8 @@ import { readXmas, Xmas, type XmasSave } from './xmas';
 import { XmasUi } from './xmas-ui';
 import { greyTree, REAL_TREE, TreeLights } from './xmas-tree';
 import './quest';
+import type { IpadHost } from '../../game/ipad/host';
+import { awayBusy } from '../../game/ipad/data';
 
 type Mode = 'pick' | 'drive' | 'arrive' | 'hop' | 'out' | 'enter' | 'foot' | 'board' | 'gift';
 
@@ -828,6 +830,7 @@ export class TownScene implements GameScene {
         else if (this.stickFree && this.modeTime > 0.6 && Math.hypot(stick.x, stick.y) > 0.4) this.resumeDrive();
         break;
     }
+    this.ipadTripStep();
 
     // people
     if (this.player && this.mode === 'foot') {
@@ -1216,6 +1219,69 @@ export class TownScene implements GameScene {
   }
 
   // ------------------------------------------------------------------ test hooks + snapshot
+  // ------------------------------------------------------------------ her iPad (src/game/ipad, docs/IPAD.md)
+  /** A place picked on the iPad's map: the car drives itself there (auto-drive) and goes in when it has parked. */
+  private ipadTrip: string | null = null;
+  private ipadH: IpadHost | null = null;
+
+  private ipadTripStep() {
+    const id = this.ipadTrip;
+    if (!id) return;
+    if (this.mode === 'out' && this.atRing) {
+      this.ipadTrip = null;
+      if (this.atRing.place.id === id) void (id === 'park' ? this.getOut() : this.goIn());
+    } else if (this.mode === 'drive' && !this.auto.active) {
+      this.ipadTrip = null;   // she took the wheel (the stick): the trip is hers now
+    }
+  }
+
+  /** The town joins the iPad: up in the car while it stands (or parked), or on foot in the park. */
+  ipadHost(): IpadHost {
+    return (this.ipadH ??= {
+      free: () => {
+        if (this.left || awayBusy() || this.ui.whereOpen || this.ui.pickerOpen || this.xmas.busy || this.questView || this.questHold) return false;
+        if (this.mode === 'drive') return Math.abs(this.driver.v) < 0.3 && !this.auto.active && !this.ipadTrip;
+        if (this.mode === 'out') return true;
+        if (this.mode === 'foot') return !this.questFoot && !this.park?.toy;
+        return false;
+      },
+      body: () => ({ actor: this.girl, stands: this.mode === 'foot' }),
+      here: () => (this.mode === 'foot' || this.mode === 'board' ? 'park' : 'town'),
+      spot: () => (this.mode === 'foot' || this.mode === 'board'
+        ? { x: this.girl.object.position.x, z: this.girl.object.position.z }
+        : { x: this.driver.x, z: this.driver.z }),
+      go: (to) => {
+        if (this.left) return 'later';
+        if (!this.data.places.some((p) => p.id === to)) return 'no';
+        switch (this.mode) {
+          case 'foot':
+            // the park on foot: back to the car the way she always walks (then it drives on)
+            if (!this.questFoot && !this.park?.toy) void this.backToCar();
+            return 'later';
+          case 'out': {
+            const r = this.atRing;
+            if (r && r.place.id === to) { void (to === 'park' ? this.getOut() : this.goIn()); return 'ok'; }
+            this.resumeDrive();
+            return 'later';
+          }
+          case 'drive':
+            if (this.questHold) return 'later';
+            if (this.goTo(to)) { this.ipadTrip = to; return 'ok'; }
+            return 'later';
+          default:
+            return 'later';   // picking a car, hopping in or out, a present: the next leg starts when that is over
+        }
+      },
+      going: () => !!this.ipadTrip || this.mode === 'arrive' || this.mode === 'enter' || this.mode === 'hop',
+      guide: () => {
+        // a reply: Baxter's "Let's go!" to the place the quest is at (the strip says who calls)
+        if (!assist.on || !this.questPlace) return;
+        if (this.mode === 'out' && this.atRing?.place.id !== this.questPlace) this.resumeDrive();
+        if (this.mode === 'drive') this.letsGo();
+      },
+    });
+  }
+
   snapshot() {
     const r3 = (v: number) => Math.round(v * 1000) / 1000;
     const d = this.driver, g = this.girl.object.getWorldPosition(new THREE.Vector3()), b = this.dog.object.getWorldPosition(new THREE.Vector3());

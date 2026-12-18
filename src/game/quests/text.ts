@@ -771,3 +771,31 @@ export const HAMSTER_CLUES: Clue[][] = [
     { q: 'He is by the GOAL. Kick!', spot: 'goal', choices: [C.goal, C.swing, C.tree], hint: 'Where does the ball go in?' },
   ],
 ];
+
+/**
+ * Arianna's iPad (src/game/ipad, docs/IPAD.md): when a quest is offered its giver sends her a message, in their own
+ * voice, and she answers with one big reply button. One short `msg` and one `reply` per quest; a quest without an entry
+ * here gets a plain "Can you help me?" / "On my way!". `from` overrides who the message is from (her own idea).
+ */
+export const MSG: Record<string, { msg: string; reply: string; from?: Who }> = {
+  shoe: { msg: 'Come look at my shoe! Baxter did something!', reply: 'On my way!' },
+  cookies: { msg: 'My cookies are GONE! Only crumbs!', reply: 'I will find them!' },
+  socks: { msg: 'Where do all the socks go?!', reply: 'Sock hunt! Coming!' },
+  snore: { msg: 'Djadju is snoring SO loud. Help!', reply: 'On my way!' },
+  art: { msg: 'Ari! I made ART! Come see!', reply: 'Uh oh... coming!' },
+  ducks: { msg: 'The ducks walked out! Come to the park!', reply: 'Quack! On my way!' },
+  balls: { msg: 'My tennis balls rolled away! Help!', reply: 'I will get them!' },
+  gi: { msg: 'Your gi bag... sniff... come here!', reply: 'Pee-yoo! Coming!' },
+  hamster: { msg: 'Professor Nibbles got out of his cage!', reply: 'I will find him!' },
+  surprise: { msg: "Psst! It is Mom's birthday. Shh!", reply: 'Secret! Coming!' },
+  bathrun: { msg: 'Bath time for Baxter! Where is he?', reply: 'On my way!' },
+  pancake: { msg: 'Want to flip pancakes with me?', reply: 'Yes! Pancakes!' },
+  tooth: { msg: 'My tooth fell out! Help me hide it!', reply: 'Tooth fairy time!' },
+  snack: { msg: 'Psst... ice cream in the freezer...', reply: 'Shh! Sneak time!', from: 'arianna' },
+  photo: { msg: 'Family photo time! Everybody smile!', reply: 'Cheese! Coming!' },
+  kite: { msg: 'Windy day! Let us fly a kite!', reply: 'Yay! Kite time!' },
+  ballbot: { msg: 'My ball robot went silly! Come help!', reply: 'On my way, Coach!' },
+  stripe: { msg: 'Ready for a new stripe? Come to the gym!', reply: 'Hi-ya! Coming!' },
+  bigsquish: { msg: 'A GIANT squishy is stuck in my door!', reply: 'Squish! Coming!' },
+  showtell: { msg: 'Show and Tell is soon! Pick something!', reply: 'I know what!' },
+};

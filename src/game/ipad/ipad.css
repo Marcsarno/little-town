@@ -1,0 +1,220 @@
+/* Arianna's iPad (src/game/ipad, docs/IPAD.md): the round button in the HUD and the menu on the iPad's screen.
+   The screen is laid out at one design size (272 x 362 px, the screen on a 390 x 844 phone) and scaled onto the 3D
+   screen by a transform, so it is the same picture at every size. */
+.ipad-layer { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.ipad-layer.on { z-index: 50; }
+
+/* ---- the button: round, big, right edge, below the quest strip and its bubbles (never in her thumbs' half) */
+.ipad-btn {
+  position: absolute;
+  right: calc(var(--safe-r, 0px) + 10px);
+  top: 260px;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  box-sizing: border-box;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #8fd3ff, #5a8dff);
+  box-shadow: 0 5px 0 #3e63c4, 0 8px 16px rgba(40, 50, 110, 0.3);
+  pointer-events: auto;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ipad-btn[hidden] { display: none; }
+.ipad-btn svg { width: 40px; height: 48px; display: block; pointer-events: none; }
+.ipad-btn:active { transform: translateY(2px); box-shadow: 0 3px 0 #3e63c4, 0 5px 10px rgba(40, 50, 110, 0.3); }
+.ipad-badge {
+  position: absolute;
+  left: -8px;
+  top: -8px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border: 3px solid #fff;
+  border-radius: 14px;
+  background: #ff3b4f;
+  color: #fff;
+  font: 900 16px/22px var(--font);
+  text-align: center;
+  pointer-events: none;
+}
+.ipad-badge[hidden] { display: none; }
+.ipad-btn.wiggle { animation: ipad-wiggle 0.9s ease-in-out 2; }
+@keyframes ipad-wiggle {
+  0%, 100% { transform: rotate(0) scale(1); }
+  15% { transform: rotate(-14deg) scale(1.12); }
+  30% { transform: rotate(12deg) scale(1.12); }
+  45% { transform: rotate(-9deg) scale(1.08); }
+  60% { transform: rotate(6deg) scale(1.04); }
+  75% { transform: rotate(-3deg) scale(1); }
+}
+
+/* ---- while the iPad is up: everything else on the screen fades away (the world stays, behind the iPad) */
+#game.ipad-on > :not(canvas):not(.ipad-layer) { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.18s; }
+#game.ipad-on .stick, #game.ipad-on .stick * { visibility: hidden; }
+.ipad-catch { position: absolute; inset: 0; pointer-events: auto; touch-action: none; background: transparent; }
+.ipad-catch[hidden] { display: none; }
+
+/* ---- the screen (design size 272 x 362; placed by a transform over the 3D screen) */
+.ipad-screen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 272px;
+  height: 362px;
+  transform-origin: 0 0;
+  border-radius: 9px;
+  overflow: hidden;
+  pointer-events: auto;
+  touch-action: none;
+  color: #4a2f3c;
+  font-family: var(--font);
+  background: linear-gradient(170deg, #ffeaf4, #e4efff);
+  opacity: 0;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ipad-screen.shown { opacity: 1; }
+.ipad-screen[hidden] { display: none; }
+.ipd-app { position: absolute; inset: 0; }
+
+/* home screen */
+.ipd-top { position: absolute; left: 12px; right: 12px; top: 6px; height: 28px; display: flex; align-items: center; justify-content: space-between; font: 900 18px/1 var(--font); }
+.ipd-top small { font: 800 17px/1 var(--font); opacity: 0.8; }
+.ipd-tile {
+  position: absolute;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 22px;
+  color: #fff;
+  font: 900 19px/1.05 var(--font);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0;
+}
+.ipd-tile i { font-style: normal; font-size: 42px; line-height: 1; text-shadow: none; }
+.ipd-tile.wide { flex-direction: row; gap: 14px; font-size: 22px; }
+.ipd-tile.wide i { font-size: 50px; }
+.ipd-tile b { position: absolute; right: 8px; top: 8px; min-width: 30px; height: 30px; border-radius: 15px; background: #ff3b4f; border: 3px solid #fff; box-sizing: border-box; font: 900 17px/24px var(--font); text-shadow: none; }
+.ipd-tile:active, .ipd-row:active, .ipd-big:active, .ipd-pin:active { filter: brightness(0.92); }
+
+/* every app: a top bar, a body that may scroll, the big round Home dot at the bottom */
+.ipd-bar { position: absolute; left: 0; right: 0; top: 0; height: 46px; display: flex; align-items: center; justify-content: center; gap: 8px; color: #fff; font: 900 21px/1 var(--font); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.15); }
+.ipd-bar i { font-style: normal; font-size: 24px; text-shadow: none; }
+.ipd-back { position: absolute; left: 4px; top: 3px; width: 64px; height: 40px; border: 0; border-radius: 20px; background: rgba(255, 255, 255, 0.3); color: #fff; font: 900 26px/1 var(--font); }
+.ipd-body { position: absolute; left: 0; right: 0; top: 46px; bottom: 68px; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; overscroll-behavior: contain; padding: 8px 10px; box-sizing: border-box; }
+.ipd-body.fixed { overflow: hidden; touch-action: none; }
+.ipd-home {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: 58px;
+  height: 58px;
+  margin-left: -29px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: #ff8fb1;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.15);
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.ipd-home svg { width: 30px; height: 30px; }
+.ipd-home[hidden] { display: none; }
+
+.ipd-h { margin: 4px 2px 6px; font: 900 17px/1.1 var(--font); color: #7a5466; }
+.ipd-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 64px;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 3px 0 rgba(74, 47, 60, 0.1);
+  color: inherit;
+  text-align: left;
+  font: 800 17px/1.15 var(--font);
+}
+.ipd-row .face { flex: none; width: 48px; height: 48px; border-radius: 50%; background: #fff2d9; display: grid; place-items: center; font-size: 30px; font-style: normal; }
+.ipd-row .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ipd-row .txt b { font: 900 18px/1.1 var(--font); }
+.ipd-row .txt span { font: 700 17px/1.15 var(--font); color: #7a5466; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ipd-row em { flex: none; font-style: normal; font: 900 15px/1 var(--font); padding: 6px 8px; border-radius: 12px; background: #eee; color: #7a5466; }
+.ipd-row em.new { background: #ff3b4f; color: #fff; }
+.ipd-row em.now { background: #ffb648; color: #fff; }
+.ipd-row em.done { background: #c9f0d6; color: #2c7a4a; }
+.ipd-row.off { opacity: 0.45; }
+
+/* a conversation */
+.ipd-chat { display: flex; flex-direction: column; gap: 8px; padding-bottom: 4px; }
+.ipd-say { max-width: 86%; padding: 9px 12px; border-radius: 18px; font: 800 18px/1.2 var(--font); box-sizing: border-box; }
+.ipd-say.them { align-self: flex-start; background: #fff; border-bottom-left-radius: 6px; }
+.ipd-say.me { align-self: flex-end; background: #5eb3ff; color: #fff; border-bottom-right-radius: 6px; }
+.ipd-say.old { opacity: 0.6; }
+.ipd-chip { align-self: center; font: 900 16px/1 var(--font); padding: 6px 10px; border-radius: 12px; background: #ffe2a8; color: #8a5a00; }
+.ipd-chip.done { background: #c9f0d6; color: #2c7a4a; }
+.ipd-big {
+  display: block;
+  width: 100%;
+  min-height: 60px;
+  margin: 6px 0 2px;
+  border: 0;
+  border-radius: 20px;
+  background: linear-gradient(#7fd6a0, #3fb874);
+  box-shadow: 0 4px 0 #2b8a55;
+  color: #fff;
+  font: 900 21px/1.1 var(--font);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+}
+.ipd-big.off { background: #d9d2d6; box-shadow: 0 4px 0 #bdb3b8; color: #7a6a72; text-shadow: none; }
+
+/* to do */
+.ipd-step { display: flex; align-items: center; gap: 10px; min-height: 64px; margin: 0 0 6px; padding: 4px 10px; box-sizing: border-box; border-radius: 16px; background: rgba(255, 255, 255, 0.7); font: 800 17px/1.15 var(--font); }
+.ipd-step i { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font: 900 20px/1 var(--font); font-style: normal; background: #fff; border: 3px solid #d8cfd4; box-sizing: border-box; color: #fff; }
+.ipd-step.done i { background: #3fb874; border-color: #3fb874; }
+.ipd-step.now { background: #fff; box-shadow: 0 0 0 3px #ffb648; }
+.ipd-step.now i { background: #ffb648; border-color: #ffb648; }
+.ipd-step.done span { opacity: 0.6; text-decoration: line-through; }
+.ipd-empty { margin: 30px 8px; text-align: center; font: 800 19px/1.3 var(--font); color: #7a5466; }
+
+/* map */
+.ipd-map { position: relative; width: 252px; height: 170px; border-radius: 16px; overflow: hidden; background: #b8e6a0; }
+.ipd-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ipd-pin { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; padding: 0; box-sizing: border-box; border: 4px solid var(--c); border-radius: 50%; background: #fffaf0; font-size: 24px; line-height: 1; display: grid; place-items: center; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2); }
+.ipd-pin.sel { transform: scale(1.18); box-shadow: 0 0 0 4px #fff, 0 0 14px 6px rgba(255, 230, 120, 0.95); z-index: 2; }
+.ipd-pin .bang { position: absolute; right: -10px; top: -12px; width: 24px; height: 24px; border-radius: 50%; background: #ff3b4f; color: #fff; border: 2px solid #fff; font: 900 16px/20px var(--font); text-align: center; animation: ipd-bob 1s ease-in-out infinite; }
+.ipd-here { position: absolute; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; border: 4px solid #ff3b8a; box-sizing: border-box; animation: ipd-pulse 1.2s ease-out infinite; pointer-events: none; }
+.ipd-tag { position: absolute; transform: translate(-50%, 0); padding: 3px 8px; border-radius: 10px; background: #fff; color: #4a2f3c; font: 900 15px/1.1 var(--font); white-space: nowrap; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15); pointer-events: none; z-index: 4; }
+.ipd-me { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: #ff3b8a; border: 3px solid #fff; box-sizing: border-box; display: grid; place-items: center; font-size: 15px; pointer-events: none; z-index: 3; }
+@keyframes ipd-pulse { 0% { transform: scale(0.8); opacity: 1; } 100% { transform: scale(1.35); opacity: 0; } }
+@keyframes ipd-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.ipd-go { margin-top: 8px; min-height: 50px; display: flex; align-items: center; justify-content: center; text-align: center; font: 800 18px/1.15 var(--font); color: #7a5466; }
+.ipd-go .ipd-big { margin: 0; min-height: 52px; }
+
+/* albums */
+.ipd-grid { display: grid; gap: 8px; }
+.ipd-grid.three { grid-template-columns: repeat(3, 1fr); }
+.ipd-grid.two { grid-template-columns: repeat(2, 1fr); }
+.ipd-cell { position: relative; aspect-ratio: 1; border-radius: 16px; background: #fff; box-shadow: 0 3px 0 rgba(74, 47, 60, 0.1); display: grid; place-items: center; overflow: hidden; }
+.ipd-cell img { width: 92%; height: 92%; object-fit: contain; }
+.ipd-cell.off img { filter: grayscale(1) brightness(1.5) contrast(0.35); opacity: 0.55; }
+.ipd-cell.off::after { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; font: 900 30px/1 var(--font); color: #9a8a92; }
+.ipd-keep { position: relative; min-height: 112px; border-radius: 16px; background: #fff; box-shadow: 0 3px 0 rgba(74, 47, 60, 0.1); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px; box-sizing: border-box; text-align: center; font: 800 17px/1.1 var(--font); }
+.ipd-keep i { font-style: normal; font-size: 40px; line-height: 1; }
+.ipd-keep img { width: 76px; height: 56px; object-fit: cover; border-radius: 6px; border: 3px solid #f0c060; }
+.ipd-keep.off { background: transparent; box-shadow: none; border: 3px dashed #d0c2c9; color: #b0a2a9; }
+.ipd-count { text-align: center; font: 900 18px/1 var(--font); margin: 2px 0 8px; color: #7a5466; }
