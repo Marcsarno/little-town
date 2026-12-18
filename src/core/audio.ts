@@ -234,6 +234,12 @@ export class Audio {
     for (let k = 0; k < n; k++) this.tone({ freq: 700 + Math.random() * 900, to: 1600 + Math.random() * 800, dur: 0.06, vol: 0.12, when: k * 0.07 + Math.random() * 0.03 });
   }
 
+  /** Scrubbing that counts: a soft swish and a little squeak that climbs as the thing gets cleaner (k 0..1). */
+  rubTick(k = 0) {
+    this.noise({ type: 'bandpass', freq: 1600 + Math.random() * 700 + k * 600, dur: 0.09, vol: 0.05 });
+    this.tone({ freq: 900 + k * 1100, to: 1250 + k * 1300, dur: 0.06, vol: 0.035 + k * 0.02, type: 'triangle', when: 0.02 });
+  }
+
   /** Scrub, brush, mop: a short soft swish. */
   scrub() {
     this.noise({ type: 'bandpass', freq: 1800 + Math.random() * 900, dur: 0.12, vol: 0.06 });

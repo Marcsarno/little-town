@@ -17,6 +17,7 @@ import { starTexture, type Fx } from '../fx';
 import type { HouseData } from '../house-data';
 import type { CloseUp } from '../occluders';
 import type { Player } from '../player';
+import { fingerTrail } from '../../ui/trail';
 import { FALLBACK } from './fallback';
 import { fetch, piano, swing, tree, water } from './fun';
 import { jobsForDay } from './jobs';
@@ -381,6 +382,12 @@ export class StationSystem {
 
   update(dt: number) {
     const t = performance.now() / 1000;
+    // the finger trail follows her finger on steps that want a swipe, a scrub or a wipe
+    {
+      const r = this.run;
+      const st = r && (r.phase === 'steps' || r.phase === 'free') ? r.steps[r.index] : null;
+      fingerTrail().arm(!!st && (!!st.touch || st.gesture.kind === 'rub' || st.gesture.kind === 'swipe'));
+    }
     for (const st of this.list) {
       const m = st.marker;
       const job = this.jobs.includes(st.id);
@@ -848,11 +855,22 @@ export class StationSystem {
   }
 
   /** Complete the current step (the right gesture was made, or the test hook). */
+  private feltAt = 0;
+  /** Scrubbing that counts, felt: a squeak that climbs with how clean it is (k 0..1) and sparkles off the trail. */
+  private feel(k: number) {
+    const now = performance.now() / 1000;
+    if (now - this.feltAt < 0.11) return;
+    this.feltAt = now;
+    audio.rubTick(Math.max(0, Math.min(1, k)));
+    fingerTrail().sparkle(2);
+  }
+
   complete() {
     const r = this.run;
     if (!r || r.phase !== 'steps') return false;
     const step = r.steps[r.index];
     if (step.gesture.kind === 'rub' || step.gesture.kind === 'hold') { step.progress?.(1); r.k = 1; }
+    if (step.touch || step.gesture.kind === 'rub' || step.gesture.kind === 'swipe') fingerTrail().burst();
     if (step.auto === undefined) {
       r.doneSteps++;
       const at = r.touchAt;
@@ -1047,7 +1065,14 @@ export class StationSystem {
     floor: (x, y, h = 0) => this.floorAt(x, y, h),
     plane: (x, y, n, p) => this.planeAt(x, y, n, p),
     screen: (v) => this.toScreen(v),
-    progress: () => { if (this.run) { this.run.lastInput = this.run.t; this.hint.touched(); } },
+    progress: () => {
+      const r = this.run;
+      if (!r) return;
+      r.lastInput = r.t;
+      this.hint.touched();
+      const st = r.steps[r.index];
+      this.feel(st?.meter ? st.meter() : 0.5);
+    },
     good: (x, y, label) => this.hint.good(x, y, label),
   };
 
@@ -1322,6 +1347,7 @@ export class StationSystem {
           const k = Math.min(1, r.k + seg / g.amount);
           r.k = k;
           step.progress?.(k);
+          if (seg > 0.5) this.feel(k);
           if (k >= 1) this.complete();
         }
       } else if (g.kind === 'swipe') {
