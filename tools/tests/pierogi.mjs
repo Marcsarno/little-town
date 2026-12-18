@@ -1,0 +1,130 @@
+// The pierogi with Babcia session (docs/PIEROGI.md) in headless Chromium: the snore quest at its cook step, the
+// quest-only station 'pierogi' started, every step done (a real tap on its target where it is a tap, the step hook
+// otherwise), a picture at each step's start and in the middle of what follows. Checks: the station starts, every
+// step's target is on screen, it runs to its end, the quest moves on to "give", no errors.
+//   npx vite build --outDir <dir> --emptyOutDir && node tools/tests/pierogi.mjs --dist <dir> [--shots <dir>] [--every]
+// --every: a picture at the start and the middle of every step (else every third step and the chapter starts).
+import fs from 'node:fs';
+import { launch, serveDist } from '../lib.mjs';
+import { PHONE, layout, toClient } from '../layout.mjs';
+import { openFlowGame, reloadGame } from './flow-lib.mjs';
+
+const args = process.argv.slice(2);
+const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
+const dist = opt('--dist', null);
+const shots = opt('--shots', null);
+const every = args.includes('--every');
+if (shots) fs.mkdirSync(shots, { recursive: true });
+
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push({ name, ok, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  (' + detail + ')' : ''}`);
+  return ok;
+};
+
+const srv = await serveDist({ art: true, dir: dist });
+const browser = await launch();
+const { page, log } = await openFlowGame(browser, srv.url, { width: PHONE.width, height: PHONE.height, scale: 2 });
+await page.evaluate(() => { __lt.setManual(true); __lt.press('play'); });
+// game time with real event-loop turns (the props file loads over the network)
+const tick = (s) => page.evaluate(async (s) => {
+  let n = 0;
+  for (let t = 0; t < s - 1e-9; t += 1 / 30) { __lt.tick(1 / 30, false); if (++n % 6 === 0) await new Promise((r) => setTimeout(r, 4)); else await null; }
+}, s);
+const st = () => page.evaluate(() => __lt.state());
+let shotN = 0;
+const shot = async (name) => {
+  if (!shots) return;
+  await page.evaluate(() => __lt.tick(0, true));
+  const file = `${shots}/${String(++shotN).padStart(3, '0')}-${name}.png`;
+  await page.screenshot({ path: file });
+};
+// the family loaded
+for (let i = 0; i < 60; i++) {
+  await tick(0.5);
+  const f = await page.evaluate(() => (__lt.state().scene === 'home' ? __lt.family(false) : []));
+  if (f.length >= 3 && f.every((m) => m.loaded)) break;
+}
+await page.evaluate(() => __lt.setQuests({ done: ['shoe', 'cookies', 'socks'], keepsakes: [], active: { id: 'snore', step: 2, got: [], replay: false, day: 1 } }));
+// the grandparents are in the house on a quest of theirs: a reload with the quest on brings them
+await reloadGame(page);
+await page.evaluate(() => { __lt.setManual(true); __lt.press('play'); });
+for (let i = 0; i < 60; i++) {
+  await tick(0.5);
+  const f = await page.evaluate(() => (__lt.state().scene === 'home' ? __lt.family(false) : []));
+  if (f.some((m) => m.id === 'babcia') && f.every((m) => m.loaded)) break;
+}
+check('Babcia is home', (await page.evaluate(() => __lt.family(false))).some((m) => m.id === 'babcia'));
+await tick(1);
+// the step's own line ("The smell will wake him!"): tapped away, as she would
+for (let n = 0; n < 12; n++) {
+  const h = (await page.evaluate(() => __lt.quests())).home;
+  if (!h?.talking) { await tick(0.4); if (!(await page.evaluate(() => __lt.quests())).home?.talking) break; continue; }
+  await page.waitForTimeout(450);
+  const l = await layout(page);
+  const c = toClient(l, l.width / 2, l.playRect.y + l.playRect.h * 0.3);
+  await page.mouse.click(c.x, c.y);
+  await tick(0.3);
+}
+const started = await page.evaluate(() => __lt.startStation('pierogi'));
+check('the pierogi station starts', started === true);
+let a = null;
+for (let t = 0; t < 30; t += 0.5) {
+  await tick(0.5);
+  a = (await st()).stations.active;
+  if (a?.phase === 'steps') break;
+}
+check('it reaches its steps', a?.phase === 'steps', JSON.stringify(a));
+const steps = a?.steps ?? 0;
+console.log(`  ${steps} steps`);
+const off = [];
+let last = -1, guard = 0;
+while (a && (a.phase === 'steps' || a.phase === 'react') && guard++ < 600) {
+  const i = a.step;
+  if (a.phase === 'steps' && i !== last) {
+    last = i;
+    await tick(0.7);
+    const hint = await page.evaluate(() => __lt.hint());
+    const cap = (hint?.caption ?? '').replace(/[^a-z0-9]+/gi, '_').toLowerCase();
+    const t = await page.evaluate(() => __lt.stationTarget());
+    const lay = await layout(page);
+    const box = t?.boxes?.[0];
+    if (box) {
+      const pr = lay.playRect, cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+      const inside = cx >= pr.x && cx <= pr.x + pr.w && cy >= pr.y && cy <= pr.y + pr.h;
+      if (!inside) off.push(`${i} ${hint?.caption}`);
+    }
+    if (every || i % 3 === 0) await shot(`s${String(i).padStart(2, '0')}-${cap}`);
+    if (t && t.kind === 'tap' && box) {
+      const c = toClient(lay, box.x + box.w / 2, box.y + box.h / 2);
+      await page.mouse.click(c.x, c.y);
+      await tick(0.3);
+      const a2 = (await st()).stations.active;
+      if (a2?.step === i && a2.phase === 'steps') await page.evaluate(() => __lt.stationStep());
+    } else await page.evaluate(() => __lt.stationStep());
+    await tick(0.45);
+    if (every) await shot(`s${String(i).padStart(2, '0')}-mid`);
+    if (i === steps - 1) { await tick(2.4); await shot('finale'); }
+  }
+  await tick(0.3);
+  a = (await st()).stations.active;
+}
+check('every step\'s target is on screen', !off.length, off.slice(0, 6).join(' | '));
+for (let t = 0; t < 12 && (await st()).stations.active; t += 0.5) {
+  const b = (await st()).stations.active;
+  if (b?.phase === 'free') { await shot('done'); await page.evaluate(() => __lt.press('back')); }
+  await tick(0.5);
+}
+check('the station ran to its end', !(await st()).stations.active, JSON.stringify((await st()).stations.active));
+await tick(1.5);
+const q = await page.evaluate(() => __lt.quests());
+check('the quest moved on to its give step', q.active?.stepId === 'give', JSON.stringify(q.active));
+await shot('after');
+const errs = log.errors.filter((e) => !e.includes('GL Driver Message') && !/status of 404/.test(e));
+check('no errors', !errs.length, errs.slice(0, 4).join(' | '));
+await browser.close();
+srv.close?.();
+const bad = results.filter((r) => !r.ok).length;
+console.log(`${results.length - bad}/${results.length} passed`);
+process.exit(bad ? 1 : 0);

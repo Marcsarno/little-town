@@ -50,7 +50,7 @@ export const QUESTS: QuestDef[] = [
     steps: [
       { id: 'piano', kind: 'station', station: 'piano', icon: '🎹', strip: T.snore.piano.strip, after: T.snore.piano.after },
       { id: 'baxter', kind: 'act', to: { person: 'djadju' }, radius: 1.9, custom: 'lick', button: T.snore.baxter.button, icon: '🐶', strip: T.snore.baxter.strip, after: T.snore.baxter.after },
-      { id: 'cook', kind: 'station', station: 'cook', variant: 'pierogi', button: T.snore.cook.button, icon: '🥟', strip: T.snore.cook.strip, say: T.snore.cook.say },
+      { id: 'cook', kind: 'station', station: 'pierogi', button: T.snore.cook.button, icon: '🥟', strip: T.snore.cook.strip, say: T.snore.cook.say },
       { id: 'give', kind: 'give', to: { person: 'djadju' }, carry: 'pierogi_plate', custom: 'wake', icon: '👴', strip: T.snore.give.strip, after: T.snore.give.after },
     ],
   },

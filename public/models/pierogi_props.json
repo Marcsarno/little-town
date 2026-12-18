@@ -1,0 +1,332 @@
+{
+ "_note": "Pierogi with Babcia props (blender/props/pierogi/build_pierogi_props.py). glTF axes, metres; every object at the origin, facing +Z.",
+ "roller": {
+  "axis_height": 0.088,
+  "roller_radius": 0.0215,
+  "roller_axis_z": [
+   0.0232,
+   -0.0232
+  ],
+  "gap": 0.0034,
+  "width": 0.19,
+  "depth": 0.15,
+  "height": 0.152,
+  "crank_arm": 0.082,
+  "note": "children turn about their local X: pg_roller_front/back (the back one turns the other way), pg_roller_crank (with the front roller), pg_roller_dial; pg_roller_screw turns about its local Y (glTF up). Empties: pg_roller_in, pg_roller_out, pg_roller_grip."
+ },
+ "objects": {
+  "pg_roller": {
+   "min": [
+    -0.101,
+    0.0,
+    -0.078
+   ],
+   "max": [
+    0.101,
+    0.1537,
+    0.0798
+   ],
+   "triangles": 4222
+  },
+  "pg_board": {
+   "min": [
+    -0.25,
+    -0.0,
+    -0.17
+   ],
+   "max": [
+    0.25,
+    0.023,
+    0.17
+   ],
+   "triangles": 464
+  },
+  "pg_flour_bag": {
+   "min": [
+    -0.0498,
+    -0.0,
+    -0.0357
+   ],
+   "max": [
+    0.0498,
+    0.1592,
+    0.0359
+   ],
+   "triangles": 2600
+  },
+  "pg_egg": {
+   "min": [
+    -0.0215,
+    -0.0285,
+    -0.0215
+   ],
+   "max": [
+    0.0215,
+    0.0285,
+    0.0215
+   ],
+   "triangles": 520
+  },
+  "pg_egg_half": {
+   "min": [
+    -0.0215,
+    0.0,
+    -0.0215
+   ],
+   "max": [
+    0.0215,
+    0.0306,
+    0.0215
+   ],
+   "triangles": 560
+  },
+  "pg_bowl": {
+   "min": [
+    -0.134,
+    0.0,
+    -0.134
+   ],
+   "max": [
+    0.134,
+    0.104,
+    0.134
+   ],
+   "triangles": 1040
+  },
+  "pg_masher": {
+   "min": [
+    -0.0428,
+    -0.1328,
+    -0.0204
+   ],
+   "max": [
+    0.0428,
+    0.0772,
+    0.0195
+   ],
+   "triangles": 768
+  },
+  "pg_twarog": {
+   "min": [
+    -0.0575,
+    0.0,
+    -0.044
+   ],
+   "max": [
+    0.0575,
+    0.042,
+    0.044
+   ],
+   "triangles": 200
+  },
+  "pg_salt": {
+   "min": [
+    -0.018,
+    0.0,
+    -0.018
+   ],
+   "max": [
+    0.018,
+    0.0812,
+    0.018
+   ],
+   "triangles": 620
+  },
+  "pg_pepper": {
+   "min": [
+    -0.018,
+    0.0,
+    -0.018
+   ],
+   "max": [
+    0.018,
+    0.0812,
+    0.018
+   ],
+   "triangles": 620
+  },
+  "pg_glass": {
+   "min": [
+    -0.0384,
+    0.0,
+    -0.0384
+   ],
+   "max": [
+    0.0384,
+    0.092,
+    0.0384
+   ],
+   "triangles": 504
+  },
+  "pg_fork": {
+   "min": [
+    -0.011,
+    -0.002,
+    -0.108
+   ],
+   "max": [
+    0.011,
+    0.0053,
+    0.06
+   ],
+   "triangles": 648
+  },
+  "pg_spoon": {
+   "min": [
+    -0.0295,
+    -0.01,
+    -0.175
+   ],
+   "max": [
+    0.0295,
+    0.004,
+    0.06
+   ],
+   "triangles": 432
+  },
+  "pg_slotted": {
+   "min": [
+    -0.0295,
+    -0.01,
+    -0.175
+   ],
+   "max": [
+    0.0295,
+    0.0051,
+    0.06
+   ],
+   "triangles": 564
+  },
+  "pg_rolling_pin": {
+   "min": [
+    -0.2306,
+    -0.027,
+    -0.027
+   ],
+   "max": [
+    0.2306,
+    0.027,
+    0.027
+   ],
+   "triangles": 764
+  },
+  "pg_pot": {
+   "min": [
+    -0.175,
+    0.0,
+    -0.142
+   ],
+   "max": [
+    0.175,
+    0.18,
+    0.142
+   ],
+   "triangles": 792
+  },
+  "pg_lid": {
+   "min": [
+    -0.144,
+    0.0,
+    -0.144
+   ],
+   "max": [
+    0.144,
+    0.0532,
+    0.144
+   ],
+   "triangles": 608
+  },
+  "pg_pan": {
+   "min": [
+    -0.124,
+    0.0,
+    -0.124
+   ],
+   "max": [
+    0.124,
+    0.052,
+    0.295
+   ],
+   "triangles": 656
+  },
+  "pg_cream": {
+   "min": [
+    -0.064,
+    0.0,
+    -0.064
+   ],
+   "max": [
+    0.064,
+    0.0536,
+    0.064
+   ],
+   "triangles": 716
+  },
+  "pg_dill": {
+   "min": [
+    -0.0103,
+    -0.001,
+    -0.0708
+   ],
+   "max": [
+    0.0183,
+    0.0056,
+    0.0001
+   ],
+   "triangles": 170
+  },
+  "pg_tray": {
+   "min": [
+    -0.2,
+    0.0,
+    -0.14
+   ],
+   "max": [
+    0.2,
+    0.026,
+    0.14
+   ],
+   "triangles": 540
+  },
+  "pg_stool": {
+   "min": [
+    -0.1908,
+    0.0,
+    -0.15
+   ],
+   "max": [
+    0.1908,
+    0.22,
+    0.15
+   ],
+   "triangles": 428
+  },
+  "pg_pierogi": {
+   "min": [
+    -0.0375,
+    0.0,
+    -0.0228
+   ],
+   "max": [
+    0.0375,
+    0.017,
+    0.017
+   ],
+   "triangles": 2710
+  },
+  "pg_pierogi_frill": {
+   "min": [
+    -0.0375,
+    0.0,
+    -0.0238
+   ],
+   "max": [
+    0.0375,
+    0.017,
+    0.017
+   ],
+   "triangles": 2710
+  }
+ },
+ "bytes": 964396
+}

@@ -81,6 +81,8 @@ export class Occluders {
         if (Math.max(sz.x, sz.y, sz.z) < 1.2 || (it.box.min.y > 0.3 && Math.max(sz.x, sz.z) < 2.5)) it.want = 0;
       }
     }
+    // a thing a task keeps solid on purpose (the island the pierogi are made on, filmed from across it)
+    for (const it of this.items) if (it.o.userData.keepSolid) it.want = 1;
     // a hard cut (the camera jumped): everything takes its new look at once, no wall fading out in front of her
     // (or a close-up's foreground starts hiding a frame or two after the cut: that snaps too)
     const cut = (this.lastCam !== null && this.lastCam.distanceToSquared(cam) > 0.8 * 0.8) || (!!close && !this.wasClose);

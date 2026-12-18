@@ -743,7 +743,7 @@ export class HomeScene implements GameScene {
     this.stations.update(dt);
     this.quest?.update(dt);
     const busy = this.stations.busy || this.views.busy;
-    const work = this.stations.busy ? this.stations.run?.st.focus ?? null : this.views.focus();
+    const work = this.stations.busy ? this.stations.run?.focus ?? null : this.views.focus();
     this.family?.update(dt, busy || this.leaving || this.ctx.hud.titleOpen, work);   // a close-up: family near the work steps out of the picture
     // ... and so does Gumdrop: wherever he hides, he never sits in front of a target (a close-up needs every tap spot in plain view)
     this.elf.object.visible = !(work && this.inCloseUp(this.elf.object.position, work));
@@ -791,7 +791,7 @@ export class HomeScene implements GameScene {
       const p = this.player.pos;
       const targets = [{ p: new THREE.Vector3(p.x, 0.3, p.z), keep: 0.1 }, { p: new THREE.Vector3(p.x, 0.6, p.z), keep: 0.1 }, { p: new THREE.Vector3(p.x, 1.05, p.z), keep: 0.1 }];
       const run = this.stations.run;
-      if (run && this.follow.shotBlend > 0.5) targets.push({ p: run.st.focus.clone(), keep: 0.35 });
+      if (run && this.follow.shotBlend > 0.5) targets.push({ p: run.focus.clone(), keep: 0.35 });
       const sub = this.quest?.q2.camSubject();   // a quest camera move: what it looks at stays in plain view
       if (sub) targets.push({ p: sub, keep: 0.35 });
       // a close-up: everything of the house in front of the work is hidden while it lasts

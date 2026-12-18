@@ -117,7 +117,11 @@ export interface FamilyDeps {
 }
 
 /** A quest keeps a person still somewhere (Djadju asleep in the armchair): spot, clip, seat height, asleep. */
-export interface QuestPose { x: number; z: number; yaw: number; clip: string; seat?: number; asleep?: boolean }
+export interface QuestPose {
+  x: number; z: number; yaw: number; clip: string; seat?: number; asleep?: boolean;
+  /** In a station's close-up on purpose (Babcia cooking beside her): not shrunk away like others near the work. */
+  inShot?: boolean;
+}
 
 const mat = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.65 });
 
@@ -683,7 +687,7 @@ export class Family {
       if (!a) continue;
       // a station close-up: whoever is near the work shrinks away (and is not there to block it, or to
       // load in front of it) and comes back when it is over
-      const gone = !!closeUp && this.inCloseUp(a.object.position, closeUp);
+      const gone = !!closeUp && !this.posed.get(m.id)?.inShot && this.inCloseUp(a.object.position, closeUp);
       if (gone && m.appear === 0) m.shown = 0;   // loaded while a close-up is open: never pops in front of the work
       const shown0 = m.shown;
       m.shown = gone ? Math.max(0, m.shown - dt / 0.25) : Math.min(1, m.shown + dt / 0.4);

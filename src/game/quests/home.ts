@@ -28,6 +28,7 @@ import { questById } from './defs';
 import { quests, stripFor } from './manager';
 import { loadQuestProps, makeProp, propsNeeded, sock, SOCK_COLORS } from './props';
 import { FRAME_SPOT, SCRUB_ENTRY, scribbleLayer, scrub } from './scrub';
+import { PIEROGI_ENTRY, pierogiStation } from './pierogi/station';
 import { wash, washEntry } from './wash';
 import { HANG_ENTRY, hangStation, LINE, PEG_TILT, PEG_UP, setDoor, WASHER, WASHER_ENTRY, washerStation, type GiWorld } from './gi';
 import { KeepsakeShelf } from './shelf';
@@ -318,6 +319,8 @@ export class HomeQuests implements QuestScene {
     // the gi quest's washer and clothesline on the yard side
     d.stations.addQuest(washerStation(() => this.gi), WASHER_ENTRY);
     d.stations.addQuest(hangStation(() => this.gi), HANG_ENTRY);
+    // the snore quest's pierogi with Babcia, from scratch (docs/PIEROGI.md)
+    d.stations.addQuest(pierogiStation({ family: () => this.d.family, say: (w, t, secs) => this.say(w, t, secs), prop: (n) => this.prop(n) }), PIEROGI_ENTRY);
     // the Zzz of a sleeper: big letters beside the head, kept inside the play rect (DOM, like the "!")
     this.zzz = document.createElement('div');
     this.zzz.className = 'q-zzz';

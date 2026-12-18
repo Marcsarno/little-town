@@ -89,6 +89,11 @@ export class Actor {
   /** The live guard's push on each elbow and wrist (it is eased from frame to frame), and whether one is still on. */
   private livePush = new Float32Array(12);
   private liveOn = false;
+  /**
+   * Run after the pose is complete each frame (clip, chin tip, guard, facing): a quest puts hands exactly on a
+   * thing in the world (src/game/quests/pierogi/reach.ts). What it adds to the bones lasts that one frame (unpose).
+   */
+  afterPose: ((dt: number) => void) | null = null;
 
   private constructor(readonly name: string, readonly model: THREE.Object3D, private anim: Animator, readonly sidecar: Sidecar) {
     this.object.name = 'actor_' + name;
@@ -381,6 +386,7 @@ export class Actor {
       this.guardLive();
     }
     this.object.rotation.y = this.yaw;
+    this.afterPose?.(dt);
   }
 
   /**

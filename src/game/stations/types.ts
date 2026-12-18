@@ -140,6 +140,13 @@ export interface ActivityCtx {
   look(at: THREE.Vector3 | null): void;
   /** Unit vector from the work toward the close-up camera (to turn a plate to face her). */
   toCamera(): THREE.Vector3;
+  /**
+   * A new close-up mid-activity (a long quest station with chapters, each from its own angle): degrees round from
+   * behind her and pitch as Activity.side / pitch, the field of view, the working area to fit (girl: her figure in
+   * it too, where she stands now). The camera swings there smoothly (`cut`: at once); `at` (station-local x, z)
+   * turns the angle about another facing than the station's (a chapter at the stove).
+   */
+  reframe(o: { side: number; pitch: number; fov?: number; frame: (THREE.Object3D | THREE.Vector3)[]; girl?: boolean; cut?: boolean; facing?: THREE.Vector3 }): void;
   /** Run fn when the activity ends, finished or left mid-way (take away things it added to the scene). */
   cleanup(fn: () => void): void;
 }

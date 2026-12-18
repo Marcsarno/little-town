@@ -178,6 +178,11 @@ interface Run {
   wantLook: THREE.Vector3;
   shotDir: THREE.Vector3;
   shotDist: number;
+  /** reframe(): the direction and distance the close-up swings to (null: there). */
+  dirTo: THREE.Vector3 | null;
+  /** Where the work is now: the station's focus, or the middle of a chapter's new picture (reframe). */
+  focus: THREE.Vector3;
+  distTo: number;
   /** The working area (world points) the close-up frames, its fitted look point, and the screen it was fitted for. */
   points: THREE.Vector3[];
   /** Her figure where she stands (framed into the column, not only the play rect). */
@@ -320,6 +325,7 @@ export class StationSystem {
       get live() { return live.on; },
       look: (at) => { if (sys.run?.live === live) sys.run.wantLook.copy(at ?? sys.run.rest); },
       toCamera: () => (sys.run?.live === live ? sys.run.shotDir.clone() : new THREE.Vector3(0, 1, 0)),
+      reframe: (o) => { if (sys.run?.live === live) sys.reframe(sys.run, o); },
       cleanup: (fn) => { if (sys.run?.live === live) sys.run.cleanups.push(fn); else fn(); },
     };
     return ctx;
@@ -404,7 +410,20 @@ export class StationSystem {
     for (const f of r.every.slice()) f(dt);
     // the close-up follows its look point gently
     const f = this.d.follow;
-    f.shotLook.lerp(r.wantLook, damp(3, dt));
+    if (r.dirTo) {
+      // a reframe: the angle and the distance swing over (about a second), the look point follows as always
+      const k = damp(2.6, dt);
+      r.shotDir.lerp(r.dirTo, k).normalize();
+      r.shotDist += (r.distTo - r.shotDist) * k;
+      f.shotFov += (r.fov - f.shotFov) * k;
+      if (r.shotDir.angleTo(r.dirTo) < 0.004 && Math.abs(r.distTo - r.shotDist) < 0.005) {
+        r.shotDir.copy(r.dirTo);
+        r.shotDist = r.distTo;
+        f.shotFov = r.fov;
+        r.dirTo = null;
+      }
+    }
+    f.shotLook.lerp(r.wantLook, damp(r.dirTo ? 2.6 : 3, dt));
     f.shotPos.copy(f.shotLook).addScaledVector(r.shotDir, r.shotDist);
     f.refresh();
     this.fadeGirl(dt, f.camera.position, f.shotLook);
@@ -516,7 +535,8 @@ export class StationSystem {
     const show = { x: 8, y: play.y + 8, w: s.width - 16, h: s.height - s.safe.bottom - play.y - 16 };
     let rect = { ...want };
     const items = () => [...r.points.map((p) => ({ p, rect })), ...r.girl.map((p) => ({ p, rect: show }))];
-    let shot = fitShot(r.shotDir, r.fov, s.width, s.height, items());
+    const dir = r.dirTo ?? r.shotDir;
+    let shot = fitShot(dir, r.fov, s.width, s.height, items());
     // a test camera at the shot: how far do the grown touch boxes stick out of the rect?
     const cam = new THREE.PerspectiveCamera(r.fov, s.width / s.height, 0.1, 100);
     for (let pass = 0; pass < 4; pass++) {
@@ -540,11 +560,39 @@ export class StationSystem {
       if (l + t + rr + b < 0.5) break;
       rect = { x: rect.x + l, y: rect.y + t, w: rect.w - l - rr, h: rect.h - t - b };
       if (rect.w < 80 || rect.h < 80) break;
-      shot = fitShot(r.shotDir, r.fov, s.width, s.height, items());
+      shot = fitShot(dir, r.fov, s.width, s.height, items());
     }
     r.rest.copy(shot.look);
-    r.shotDist = shot.dist;
+    if (r.dirTo) r.distTo = shot.dist;
+    else r.shotDist = shot.dist;
     if (atRest) r.wantLook.copy(shot.look);
+  }
+
+  /** ActivityCtx.reframe: a new angle and working area for the close-up, mid-activity. */
+  private reframe(r: Run, o: Parameters<ActivityCtx['reframe']>[0]) {
+    const fwd = (o.facing ?? r.st.forward).clone().setY(0).normalize();
+    const side = THREE.MathUtils.degToRad(o.side), pitch = THREE.MathUtils.degToRad(o.pitch);
+    const back = fwd.negate().applyAxisAngle(new THREE.Vector3(0, 1, 0), side);
+    const dir = new THREE.Vector3(back.x * Math.cos(pitch), Math.sin(pitch), back.z * Math.cos(pitch)).normalize();
+    r.points = framePoints(o.frame);
+    if (r.points.length) r.focus = new THREE.Box3().setFromPoints(r.points).getCenter(new THREE.Vector3());
+    r.frameObjs = o.frame.filter((x): x is THREE.Object3D => !(x as THREE.Vector3).isVector3);
+    r.girl = o.girl ? girlBody(this.d.player.pos.clone()) : [];
+    r.fov = o.fov ?? r.fov;
+    r.fitKey = '';
+    if (o.cut) {
+      r.shotDir.copy(dir);
+      r.dirTo = null;
+      this.fit(r);
+      const f = this.d.follow;
+      f.shotFov = r.fov;
+      f.shotLook.copy(r.wantLook);
+      f.shotPos.copy(r.wantLook).addScaledVector(r.shotDir, r.shotDist);
+      f.refresh();
+    } else {
+      r.dirTo = dir;
+      this.fit(r);
+    }
   }
 
   private girlAlpha = 1;
@@ -595,7 +643,7 @@ export class StationSystem {
     st.activity.prepare?.(ctx, false);
     const r: Run = {
       st, ctx, live, steps: [], index: 0, phase: 'walk', every: [], resolveStep: null, resolveFree: null, lastInput: 0, t: 0,
-      ptr: null, holding: null, held: 0, wantLook: new THREE.Vector3(), shotDir, shotDist: 2,
+      ptr: null, holding: null, held: 0, wantLook: new THREE.Vector3(), shotDir, shotDist: 2, dirTo: null, distTo: 2, focus: st.focus.clone(),
       points: [], girl: [], frameObjs: [], rest: new THREE.Vector3(), fitKey: '', cleanups: [], fov,
       doneSteps: 0, k: 0, touchAt: null, tally: null, tallyShown: 0, icon: opts.icon ?? act.icon,
     };
