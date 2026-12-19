@@ -17,7 +17,7 @@ fs.mkdirSync(out, { recursive: true });
 const srv = opt('--url', null) ? null : await serveDist({ art: !args.includes('--no-art'), dir: opt('--dist', null) });
 const base = opt('--url', null) ?? srv.url;
 const browser = await launch();
-const query = `nosave=1&scale=2&day=${day}`;
+const query = `nosave=1&scale=2&day=${day}${opt('--q', null) ? '&' + opt('--q', null) : ''}`;   // --q k=v: more URL settings (e.g. arianna=new)
 let n = 0;
 const shot = async (page, name) => {
   const file = `${out}/${String(++n).padStart(2, '0')}-${name}.png`;

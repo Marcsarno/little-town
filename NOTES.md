@@ -766,4 +766,8 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   filled the rope-edge shot. All working shots now come from across the island, high, framing only the work
   (`workCam`); the stove shots are high behind them; Babcia turns the round to work its edge from her side. Before
   and after: `docs/pierogi-cameras.png`; details in docs/PIEROGI.md section 0.
+- New Arianna on trial (Dec 20): the user sent a Tripo-made model (`art/models/arianna_park_pals.glb`, textured,
+  unrigged). It is skinned onto her skeleton with every clip kept (`blender/people/arianna_tripo/README.md`) and
+  plays when the link has `?arianna=new`; the normal link keeps the Blender-built Arianna until the user decides.
+  Not working on it yet: outfit colours, blinking, the dojo gi.
 - Next: apron and hand-wash opening, replay from Babcia after the quest, the filling choice (docs/PIEROGI.md phase 2).

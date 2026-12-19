@@ -162,10 +162,18 @@ function prepare(root: THREE.Object3D) {
   });
 }
 
+/**
+ * Test switch for a model under trial: ?arianna=new plays with the user's Tripo-made Arianna
+ * (models/arianna_new.glb, blender/people/arianna_tripo) wherever the game asks for 'arianna'.
+ */
+const FILE_SWAP: Record<string, string> =
+  typeof location !== 'undefined' && new URLSearchParams(location.search).get('arianna') === 'new' ? { arianna: 'arianna_new' } : {};
+
 async function load(name: string): Promise<ModelAsset | null> {
-  await loading.later(`${name}.glb`);
-  const track = loading.track(`${name}.glb`);
-  const bytes = await fetchFile(`${name}.glb`, track);
+  const file = FILE_SWAP[name] ?? name;
+  await loading.later(`${file}.glb`);
+  const track = loading.track(`${file}.glb`);
+  const bytes = await fetchFile(`${file}.glb`, track);
   if (!bytes || !isGlb(bytes)) {
     modelStatus[name] = 'placeholder';
     return null;
@@ -173,7 +181,7 @@ async function load(name: string): Promise<ModelAsset | null> {
   const gltf = await loader.parseAsync(bytes, new URL('models/', document.baseURI).href);
   track?.parsed();
   prepare(gltf.scene);
-  const sidecar = await loadJson<Sidecar>(`${name}.json`);
+  const sidecar = await loadJson<Sidecar>(`${file}.json`);
   modelStatus[name] = 'real';
   const asset = { name, scene: gltf.scene, animations: gltf.animations, sidecar };
   loaded.set(name, asset);
