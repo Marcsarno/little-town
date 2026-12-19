@@ -496,7 +496,10 @@ export class HomeQuests implements QuestScene {
     this.guide = () => ({ at: st.focus.clone().setY(st.focus.y + 0.5), floor: { x: st.entry.pos[0], z: st.entry.pos[1] }, name: `station:${st.id}` });
     // a quest-only station (the scribbled wall) is there only while its step is on
     if (this.d.stations.isQuest(st)) this.d.stations.questOn.add(st.id);
-    await new Promise<void>((res) => (this.stationWant = { id: st.id, variant: step.variant, label: step.button, icon: step.icon, res }));
+    // Djadju's Snore cooks the pierogi already made (the stove part); on a save that has not made them from scratch yet
+    // (one from before the pierogi quest came first) it is the whole session instead: the short one is never the first
+    const variant = step.variant === 'stove' && !save.quests.done.includes('pierogi') ? undefined : step.variant;
+    await new Promise<void>((res) => (this.stationWant = { id: st.id, variant, label: step.button, icon: step.icon, res }));
     this.stationWant = null;
     this.d.stations.questOn.delete(st.id);
     this.done(def, index);

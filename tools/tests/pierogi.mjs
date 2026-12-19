@@ -7,6 +7,7 @@
 // --from N --to M: pictures only for steps N..M, and the run stops after step M (for a quick look at a few steps).
 // --url URL: play the live build at that link (with --from/--to, a quick live check).
 // --stove: Djadju's Snore's short version (only the stove part), in place of the opening quest's whole session.
+// --snore-first: Djadju's Snore's cook step on a save that never made pierogi from scratch: it must be the whole session.
 import fs from 'node:fs';
 import { launch, serveDist } from '../lib.mjs';
 import { PHONE, layout, toClient } from '../layout.mjs';
@@ -55,10 +56,10 @@ for (let i = 0; i < 60; i++) {
   if (f.length >= 3 && f.every((m) => m.loaded)) break;
 }
 // the opening quest's first step (the whole session); --stove: Djadju's Snore's cook step (the stove part only)
-const stove = args.includes('--stove');
-await page.evaluate((stove) => __lt.setQuests(stove
-  ? { done: ['pierogi', 'shoe', 'cookies', 'socks'], keepsakes: [], active: { id: 'snore', step: 2, got: [], replay: false, day: 1 } }
-  : { done: [], keepsakes: [], active: { id: 'pierogi', step: 0, got: [], replay: false, day: 1 } }), stove);
+const stove = args.includes('--stove'), snoreFirst = args.includes('--snore-first');
+await page.evaluate(([stove, snoreFirst]) => __lt.setQuests(stove || snoreFirst
+  ? { done: snoreFirst ? ['shoe', 'cookies', 'socks'] : ['pierogi', 'shoe', 'cookies', 'socks'], keepsakes: [], active: { id: 'snore', step: 2, got: [], replay: false, day: 1 } }
+  : { done: [], keepsakes: [], active: { id: 'pierogi', step: 0, got: [], replay: false, day: 1 } }), [stove, snoreFirst]);
 // the grandparents are in the house on a quest of theirs: a reload with the quest on brings them
 await reloadGame(page);
 await page.evaluate(() => { __lt.setManual(true); __lt.press('play'); });
@@ -90,6 +91,8 @@ for (let t = 0; t < 30; t += 0.5) {
 check('it reaches its steps', a?.phase === 'steps', JSON.stringify(a));
 const steps = a?.steps ?? 0;
 console.log(`  ${steps} steps`);
+if (stove) check('the stove version is the short one', steps > 0 && steps < 15, `${steps} steps`);
+if (snoreFirst || !stove) check('it is the whole session (mashing and dough first)', steps >= 20, `${steps} steps`);
 const off = [];
 let last = -1, guard = 0;
 while (a && (a.phase === 'steps' || a.phase === 'react') && guard++ < 600) {

@@ -770,4 +770,8 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   unrigged). It is skinned onto her skeleton with every clip kept (`blender/people/arianna_tripo/README.md`) and
   plays when the link has `?arianna=new`; the normal link keeps the Blender-built Arianna until the user decides.
   Not working on it yet: outfit colours, blinking, the dojo gi.
+- First pierogi is always the whole session (Dec 19, after the user played Djadju's Snore and got only the stove
+  part): Snore's cook step drops its 'stove' variant while 'pierogi' is not in `quests.done` (saves from before the
+  pierogi quest came first). Test link for one quest on a fresh, unsaved game: `?nosave=1&quest=pierogi`
+  (`core/save.ts` `withQuest`; check `tools/tests/quest-link.mjs`; `pierogi.mjs --snore-first` checks the first rule).
 - Next: apron and hand-wash opening, replay from Babcia after the quest, the filling choice (docs/PIEROGI.md phase 2).

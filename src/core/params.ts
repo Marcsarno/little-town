@@ -2,6 +2,7 @@
 //   ?day=5        start on day 5 (overrides the saved day)
 //   ?elf=<id>     hide Gumdrop at this elf spot
 //   ?nosave=1     do not read or write the save
+//   ?quest=pierogi  (with ?nosave=1) start with that quest on at its first step, the first-minutes guide done
 //   ?fps=1        show the frame rate and render scale
 //   ?scale=2      pin the render pixel ratio (screenshots; turns the automatic guard off)
 //   ?debug=1      draw house.json (colliders, rooms, spawns, elf and squishy spots) over the house

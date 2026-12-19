@@ -59,8 +59,20 @@ const fresh = (): SaveData => ({
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []);
 const count = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 ? (v as number) : null);
 
+/**
+ * ?nosave=1&quest=<id>: a fresh game with that quest already on at its first step and the first-minutes guide done (a
+ * look at one quest, e.g. the whole pierogi session; with nosave her real save is never read or written).
+ */
+function withQuest(d: SaveData): SaveData {
+  const id = params.raw.get('quest');
+  if (!id || !/^[a-z_]+$/.test(id)) return d;
+  d.tutorialDone = true;
+  d.quests.active = { id, step: 0, got: [], replay: false, day: d.day };
+  return d;
+}
+
 function read(): SaveData {
-  if (params.nosave) return fresh();
+  if (params.nosave) return withQuest(fresh());
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (!raw || typeof raw !== 'object') return fresh();

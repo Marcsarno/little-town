@@ -28,6 +28,9 @@ kept simple for this first version:
   so the pinched edge faces the camera; the fold is filmed low from in front, the pinch from her front right.
 - At the stove the camera is behind the two of them (the stove is on the north wall); Babcia plops, stirs, scoops.
   The plate is on the counter at Arianna's side. Finale: they turn round to the camera with the plate, "Smacznego!".
+- **The short version is never the first (Dec 19)**: Djadju's Snore cooks the whole session when the save has never
+  made pierogi from scratch (`home.ts` `doStation`). Straight to the whole session on a fresh unsaved game:
+  `?nosave=1&quest=pierogi`.
 - **Cameras, second pass (Dec 20, after the user: "many times you can't see what you're doing")**: every working
   shot at the island now uses `workCam` in `station.ts`: from across the island (side 180), high (pitch 52 to 70),
   framing only the work (the faces are left out of the frame points, so a head can no longer sit on the dough). The
