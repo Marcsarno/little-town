@@ -744,6 +744,8 @@ export const TEXT = {
     call: 'Go to the tennis club',
     /** On offer at the club. */
     help: 'Gregory wants to play!',
+    /** The club's choice when no quest needs it: his match or Coach Theo's lesson. */
+    choose: { match: 'Match!', matchSmall: 'with Gregory', lesson: 'Lesson', lessonSmall: 'Coach Theo' },
     intro: [['gregory', 'Want to play a REAL match?'], ['gregory', 'I will win!! I am SO fast!'], ['arianna', 'You are on!']] as Line[],
     play: {
       strip: 'Win the match!',

@@ -236,6 +236,18 @@
 .q-leave:active { transform: translateY(3px); }
 .q-leave[hidden] { display: none; }
 
+/* the tennis club when no quest needs it: "Match!" (Gregory) in the action slot, "Lesson" (Coach Theo) just over it
+   in blue, "✕ Leave" in the way-out slot (the slots themselves: src/ui/style.css THE BUTTON MAP) */
+.q-choose[hidden] { display: none; }
+#game .q-choose .q-pick-lesson {
+  bottom: calc(var(--safe-b) + 22px + 92px + 16px);
+  background: linear-gradient(#5fc3dc, #3aa5c4);
+  box-shadow: 0 calc(var(--u) * 0.8) 0 #2c8aa6, 0 calc(var(--u) * 1.4) calc(var(--u) * 2) rgba(30, 70, 90, 0.3);
+  text-shadow: 0 2px 0 rgba(20, 90, 120, 0.45);
+  animation: none;
+}
+.q-choose .emo { font-style: normal; font-size: 34px; }
+
 /* the jiu-jitsu gym while the gi quest holds the class: the class's own strip and banner wait */
 #game.q-dojo-held .pl-dojo-strip, #game.q-dojo-held .pl-dojo-banner { visibility: hidden; }
 /* quest 18 (The Stripe) runs the class: the quest strip leads, the class's own strip and step cards wait */

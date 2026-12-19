@@ -45,6 +45,8 @@
 //    the "!", played to the reward card with real taps (Push x3, Follow it!, Get out, Squeeze! x3, Get in; the pick card,
 //    the held breath, the story cards with a wrong one first, High five!), its camera beats run, the squishy stays in
 //    the picture while it leads the car, and the card pays its stars, bubbles and keepsake
+// v: the club's choice when no quest needs it: "Match!" (the first match is quest 21, the quest that was on waits and
+//    comes back after the card, the day's replay not used), "Lesson" on the next visit, "✕ Leave"
 // u: quest 21 (match): offered right after the balls, Gregory's iPad message, the drive to the club, the "!" over
 //    Gregory, a whole match played with real swipes (the scoreboard, Gregory's size), the card (won: 3 stars, 7
 //    bubbles, the trophy; lost: 2 stars, 4 bubbles, Rematch and Done), the lesson after
@@ -2298,6 +2300,74 @@ try {
       check('u: a tap closes the card: done, the trophy kept only for a win, the lesson starts', !q.place?.match?.ui?.card && !q.active && q.done.includes('match') && q.keepsakes.includes('keep_trophy') === won && (await g.page.evaluate(() => __tennis.state().phase)) === 'intro', JSON.stringify({ active: q.active, keeps: q.keepsakes, done: q.done.includes('match') }));
     }
     check('u: no script errors', realErr(g.log).length === 0, realErr(g.log).slice(0, 3).join(' | '));
+    await g.close();
+  }
+  // ------------------------------------------------------------------ v: the club's choice (no quest needs the club)
+  if (run('v')) {
+    const g = await Game.open('v');
+    const d = ['pierogi', 'shoe', 'cookies'];
+    // the socks quest on (at home), the first-minutes guide done: the club asks "Match!" or "Lesson"
+    await g.page.evaluate((d) => __lt.setQuests({ done: d, keepsakes: [], times: Object.fromEntries(d.map((x) => [x, 1])), active: { id: 'socks', step: 0, got: [], replay: false, day: 1 }, replayDay: 0 }), d);
+    await g.page.evaluate(() => { __lt.tutorial('start'); __lt.tutorial('skip'); });
+    await g.reload();
+    await g.tick(2);
+    const visit = async (label) => (await driveOut(g, label)) && (await driveIn(g, 'tennis', '__tennis'));
+    let p = null;
+    if (await visit('v match')) {
+      await g.tick(2.5);
+      p = (await g.q()).place;
+      await g.shot('choice');
+      const zone = await g.page.evaluate(() => __tennis.boxes().thumbZone);
+      const inZone = (b) => !!b && b.y >= zone.y - 2 && b.y + b.h <= zone.y + zone.h + 2 && b.x >= 0 && b.x + b.w <= 390 && b.h >= 64;
+      check('v: no quest needs the club: "Match!", "Lesson" and "✕ Leave" in the thumb zone (>= 64 px), no lesson yet', !!p?.choose && inZone(p.choose.match) && inZone(p.choose.lesson) && inZone(p.choose.leave) && (await g.page.evaluate(() => __tennis.state().friendly)), JSON.stringify({ choose: p?.choose, zone }));
+      check('v: the "!" is over Gregory and the strip says he wants to play', p?.offeredBy === 'gregory' && !!p.bang && (p.strip ?? '').includes('Gregory wants to play'), JSON.stringify({ by: p?.offeredBy, strip: p?.strip }));
+      if (p?.choose) await g.tapBox(p.choose.match);
+      await g.tick(0.6);
+      const a = (await g.q()).active;
+      check('v: "Match!" starts the match (quest 21 itself the first time) and the socks quest waits', a?.id === 'match' && a.friendly === true && a.replay === false && a.resume?.id === 'socks', JSON.stringify(a));
+      // no touch at all: Gregory wins quickly; every line tapped on
+      let card = null;
+      for (let t = 0; t < 400; t += 1 / 15) {
+        const q = await g.q(), pl = q.place;
+        if (pl?.match?.ui?.card) { card = pl.match; break; }
+        if (pl?.talking) { const n = await g.neutral(); await g.tap(n.x, n.y); await g.tick(0.3); continue; }
+        await g.tick(1 / 15);
+      }
+      check('v: the match runs to its card', !!card, JSON.stringify((await g.q()).place?.match?.log));
+      if (card) {
+        await g.tick(0.6);
+        const ui = (await g.q()).place.match.ui;
+        await g.tapBox(card.winner === 0 ? ui.boxes.card : ui.boxes['btn:done']);
+        await g.tick(2.5);
+        const q = await g.q();
+        check('v: after the card the socks quest is back on where it was, the match counts as done, the lesson starts', q.active?.id === 'socks' && q.active.step === 0 && !q.active.friendly && q.done.includes('match') && (await g.page.evaluate(() => __tennis.state().phase)) === 'intro', JSON.stringify({ active: q.active, done: q.done }));
+        check('v: the day\'s one replay is not used up by it', (await savedGame(g.page)).quests.replayDay === 0, JSON.stringify((await savedGame(g.page)).quests.replayDay));
+      }
+      await leaveTo(g, 'home');
+    }
+    // the next visit: the choice again (a replay now); "Lesson" starts Coach Theo's lesson, the socks quest stays on
+    if (await visit('v lesson')) {
+      await g.tick(2.5);
+      p = (await g.q()).place;
+      check('v: on the next visit the choice is there again', !!p?.choose, JSON.stringify(p?.choose));
+      if (p?.choose) await g.tapBox(p.choose.lesson);
+      await g.tick(2.6);
+      const s = await g.page.evaluate(() => __tennis.state());
+      check('v: "Lesson" starts the lesson (step 1), the socks quest stays on', !s.friendly && s.phase !== 'left' && s.step === 1 && (await g.q()).active?.id === 'socks', JSON.stringify({ friendly: s.friendly, phase: s.phase, step: s.step, active: (await g.q()).active?.id }));
+      await g.shot('lesson');
+      await leaveTo(g, 'home');
+    }
+    // and "✕ Leave" goes back to the town, no lesson, no match
+    if (await visit('v leave')) {
+      await g.tick(2.5);
+      p = (await g.q()).place;
+      if (p?.choose) await g.tapBox(p.choose.leave);
+      await g.tick(1);
+      await waitSwitch(g);
+      await g.tick(0.5);
+      check('v: "✕ Leave" goes back to the town', (await where(g)).at === 'town', JSON.stringify(await where(g)));
+    }
+    check('v: no script errors', realErr(g.log).length === 0, realErr(g.log).slice(0, 3).join(' | '));
     await g.close();
   }
 } catch (e) {

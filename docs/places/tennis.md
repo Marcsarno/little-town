@@ -212,6 +212,13 @@ waits by the net with the "!" (`GREG_OFFER`).
 balls quest is done. Gregory's iPad message: "Want to play a REAL match? I will win!!" / "You are on!"; once done, the
 replay rules bring it back as "Rematch?".
 
+**Her pick on any visit (Dec 19)**: when no quest needs the club (and the first-minutes guide is done) the club holds
+(`TennisScene.friendly`) with Gregory at `GREG_OFFER` and the "!" over him, the strip "Gregory wants to play!", and
+three buttons: "Match! with Gregory" (the action slot), "Lesson / Coach Theo" (blue, just over it) and "✕ Leave"
+(`quest.ts` `choose()`). The match (or the "!") goes through `QuestManager.friendly()`: quest 21 itself the first
+time, a replay after; the quest that was on waits in `active.resume` and is back on after the card (a rematch keeps
+it waiting); the day's one replay is not used. "Lesson" sends Gregory to `GREG_SIDE` and starts the lesson.
+
 **Files**: `match.ts` (MatchBrain: who does what and all the tuning in `TUNE`; MatchBoard: the DOM scoreboard, VS card,
 big word, the card with Rematch), `scene.ts` "the match against Gregory" section (a point played on the lesson's
 machinery), `quest.ts` `doMatch` (the steps and beats), `progress.ts` (`placeSave('tennis').match`: played, won, last).

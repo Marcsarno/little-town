@@ -10,6 +10,7 @@ import { save } from '../../core/save';
 import { AwayQuests } from '../../game/quests/away';
 import { registerQuestScene } from '../../game/quests/adapters';
 import { quests } from '../../game/quests/manager';
+import { questById } from '../../game/quests/defs';
 import { loadQuestProps, makeProp } from '../../game/quests/props';
 import { TEXT } from '../../game/quests/text';
 import type { QuestDef, Reward, Who } from '../../game/quests/types';
@@ -111,6 +112,24 @@ export class TennisQuests extends AwayQuests {
     // (under the place hint's layer: its pointing hand shows on the button, not behind it)
     this.stage.container.insertBefore(f, this.stage.container.querySelector('.pl-hint') ?? this.stage.container.querySelector('.hud'));
     this.fiveBtn = f;
+    // no quest needs the club: "Match!" (Gregory) or "Lesson" (Coach Theo), and "✕ Leave" (the button map's slots)
+    const c = document.createElement('div');
+    c.className = 'q-choose';
+    c.hidden = true;
+    const M = TEXT.match.choose;
+    c.innerHTML = `<button class="lt-do q-pick-match" data-c="match"><i class="emo">🎾</i><span>${M.match}<small>${M.matchSmall}</small></span></button>`
+      + `<button class="lt-do q-pick-lesson" data-c="lesson"><i class="emo">🧢</i><span>${M.lesson}<small>${M.lessonSmall}</small></span></button>`
+      + `<button class="lt-exit" data-c="leave" aria-label="Leave"><i class="x">✕</i><span>Leave</span></button>`;
+    c.addEventListener('pointerdown', (e) => {
+      const b = (e.target as HTMLElement).closest('button');
+      if (!b || c.hidden || this.talking) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.picked?.(b.dataset.c as 'match' | 'lesson' | 'leave');
+    });
+    this.stage.container.insertBefore(c, this.stage.container.querySelector('.pl-hint') ?? this.stage.container.querySelector('.hud'));
+    this.chooseEl = c;
+    if (club.friendly) void this.choose();
     // the quest camera (camkit.ts) on the club's own camera
     this.cam = new QuestCam(this.rig());
     club.questPre = (dt) => { this.cam.update(dt); return this.cam.timeScale; };
@@ -145,6 +164,40 @@ export class TennisQuests extends AwayQuests {
   }
 
   private leaveBtn: HTMLButtonElement;
+  private chooseEl: HTMLDivElement;
+  /** Her pick at the club's choice (the buttons, or a tap on the "!" over Gregory). */
+  private picked: ((c: 'match' | 'lesson' | 'leave') => void) | null = null;
+
+  /**
+   * No quest needs the club (TennisScene.friendly): Gregory waits by the net with the "!" and the strip says he wants
+   * to play; "Match!" (or the "!") starts the match (QuestManager.friendly: the first one is quest 21 itself, the
+   * quest that was on waits), "Lesson" starts Coach Theo's lesson, "✕ Leave" goes back to town.
+   */
+  private async choose() {
+    await this.wait(0.05);   // after the quest loop's first pass (it clears the "!" and sets the strip)
+    const def = questById('match');
+    if (!this.live || !this.club.friendly || !def) return;
+    const pick = await new Promise<'match' | 'lesson' | 'leave'>((res) => {
+      this.picked = res;
+      this.offer(def)?.then(() => res('match'));
+    });
+    this.picked = null;
+    if (!this.live) return;
+    this.offer(null);
+    this.ui.placeBang(null);
+    this.club.friendly = false;
+    this.log.push(`pick:${pick}`);
+    if (pick === 'leave') { this.club.questBack(); return; }
+    audio.sparkle(0.1);
+    if (pick === 'lesson') {
+      // Gregory off the court to his spot at the side (he watches and waves), the lesson starts
+      this.club.gregTo(GREG_SIDE, 2.5);
+      this.strip(null);
+      this.club.questRelease();
+      return;
+    }
+    await quests.friendly(this, 'match');
+  }
 
   protected canOffer(def: QuestDef) {
     if (def.giverAt !== 'tennis' || !this.club.held) return false;
@@ -540,7 +593,8 @@ export class TennisQuests extends AwayQuests {
     }
     if (this.basket) { const s = this.basket.scale.x, want = this.basketScale; this.basket.scale.setScalar(s + (want - s) * Math.min(1, dt * 6)); }
     // the one thumb button while the quest holds the lesson: back to town (never in the basket step)
-    this.leaveBtn.hidden = !(this.club.held && !this.talking && !this.ui.cardOpen && !this.drill && !this.basketOn && !this.matchUp && !this.club.matchOn && !this.mb?.cardOpen) || this.cam.active;
+    this.chooseEl.hidden = !this.picked || !!this.talking || this.ui.cardOpen || this.cam.active;
+    this.leaveBtn.hidden = !!this.picked || !(this.club.held && !this.talking && !this.ui.cardOpen && !this.drill && !this.basketOn && !this.matchUp && !this.club.matchOn && !this.mb?.cardOpen) || this.cam.active;
     this.fiveBtn.hidden = !this.fivePress || !!this.talking || this.ui.cardOpen || this.cam.active;
     this.bot?.update(dt, this.t);
     this.mb?.update(dt);
@@ -908,6 +962,11 @@ export class TennisQuests extends AwayQuests {
       ...this.baseDescribe(),
       held: this.club.held,
       leave: this.boxOf(this.leaveBtn),
+      choose: this.picked && !this.chooseEl.hidden ? {
+        match: this.boxOf(this.chooseEl.querySelector('.q-pick-match') as HTMLElement),
+        lesson: this.boxOf(this.chooseEl.querySelector('.q-pick-lesson') as HTMLElement),
+        leave: this.boxOf(this.chooseEl.querySelector('.lt-exit') as HTMLElement),
+      } : null,
       drill: this.drill ? { hit: this.drill.hit, n: this.drill.n, swings: this.drill.swings } : null,
       flying: this.flying.length,
       pile: this.pile.length,
@@ -944,6 +1003,8 @@ export class TennisQuests extends AwayQuests {
     this.trophy?.removeFromParent();
     this.mb?.dispose();
     this.leaveBtn.remove();
+    this.chooseEl.remove();
+    this.picked = null;
     this.fiveBtn.remove();
     this.hint.dispose();
   }

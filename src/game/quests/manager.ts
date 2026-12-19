@@ -6,7 +6,7 @@
 // sleep or a trip out resumes at the step she was on.
 import { seeded } from '../../core/rng';
 import { PLACE_TITLES } from '../../places/registry';
-import { save, writeSave } from '../../core/save';
+import { save, writeSave, type ActiveQuest } from '../../core/save';
 import { builtQuests, questById, REPLAY } from './defs';
 import { loadQuestProps, usesSecond } from './props';
 import { REPLAY_INTRO, UI } from './text';
@@ -145,8 +145,34 @@ export class QuestManager {
     }
   }
 
+  /**
+   * A match with Gregory she chose at the tennis club (src/places/tennis/quest.ts): quest 21 itself the first time
+   * (its trophy), a replay after; the quest that was on waits and is on again when the match is over (finish).
+   * The quest loop on `sc` starts again on it after the intro.
+   */
+  async friendly(sc: QuestScene, id: string) {
+    const def = questById(id);
+    if (!def) return;
+    const a = save.quests.active;
+    const first = !save.quests.done.includes(id);
+    this.again = null;
+    const token = ++this.token;   // the loop that was waiting on this scene lets go
+    save.quests.active = { id, step: 0, got: [], replay: !first, day: save.day, friendly: true, resume: a && a.id !== id ? a : null };
+    writeSave();
+    this.log.push(`${id}:friendly`);
+    const s = stripFor(def.steps[0], sc.where);
+    sc.strip(s.text, s.icon);
+    await sc.talk((first ? null : REPLAY_INTRO[id]) ?? def.intro);
+    if (!this.alive(sc, token)) return;
+    void this.run(sc, token).catch((e) => console.warn('[quests] stopped:', e));
+  }
+
+  /** The friendly match just finished (its card may ask for a rematch: restart keeps it a friendly). */
+  private again: { id: string; resume: ActiveQuest | null } | null = null;
+
   /** Start a quest (the "!" was tapped). */
   begin(def: QuestDef, replay: boolean) {
+    this.again = null;
     save.quests.active = { id: def.id, step: 0, got: [], replay, day: save.day };
     writeSave();
     if (usesSecond(def.id)) void loadQuestProps();   // its props file starts coming while the intro plays
@@ -159,7 +185,11 @@ export class QuestManager {
    * end, never the keepsake twice. The scene's adapter is then made afresh by the scene (HomeScene.questAgain).
    */
   restart(id: string, replay: boolean) {
-    save.quests.active = { id, step: 0, got: [], replay, day: save.day };
+    const f = this.again;
+    this.again = null;
+    // the card's rematch right after a friendly match (the quest that waits is still the one back on): still a friendly
+    const keep = f && f.id === id && save.quests.active === f.resume;
+    save.quests.active = { id, step: 0, got: [], replay, day: save.day, ...(keep ? { friendly: true, resume: f.resume } : {}) };
     writeSave();
     this.log.push(`${id}:${replay ? 'again' : 'over'}`);
   }
@@ -185,6 +215,9 @@ export class QuestManager {
   private async finish(sc: QuestScene, def: QuestDef) {
     const q = save.quests;
     const replay = !!q.active?.replay;
+    // a match she chose at the club: the quest that was on comes back, and the day's one replay is not used up
+    const friendly = !!q.active?.friendly, resume = q.active?.resume ?? null;
+    this.again = friendly ? { id: def.id, resume } : null;
     const fresh = !replay && !q.done.includes(def.id);
     let r: Reward = fresh
       ? { stars: def.stars, bubbles: def.bubbles, keepsake: q.keepsakes.includes(def.keepsake) ? null : def.keepsake, replay: false }
@@ -196,8 +229,8 @@ export class QuestManager {
     if (r.keepsake) q.keepsakes.push(r.keepsake);
     if (!q.done.includes(def.id)) q.done.push(def.id);
     q.times[def.id] = (q.times[def.id] ?? 0) + 1;
-    if (r.replay) q.replayDay = save.day;
-    q.active = null;
+    if (r.replay && !friendly) q.replayDay = save.day;
+    q.active = resume;
     writeSave();
     this.log.push(`${def.id}:done`);
     sc.strip(null);

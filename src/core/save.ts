@@ -35,7 +35,12 @@ export interface SaveData {
 }
 
 /** The active quest: its id, the step she is on, the things found in that step, and whether it is a replay. */
-export interface ActiveQuest { id: string; step: number; got: string[]; replay: boolean; day: number }
+export interface ActiveQuest {
+  id: string; step: number; got: string[]; replay: boolean; day: number;
+  /** A match with Gregory she chose at the tennis club (QuestManager.friendly): the quest that was on waits in `resume`. */
+  friendly?: boolean;
+  resume?: ActiveQuest | null;
+}
 
 export interface QuestSave {
   done: string[];                 // quest ids finished at least once, in the order she did them
@@ -123,9 +128,18 @@ function readQuests(q: Record<string, unknown>): QuestSave {
   if (q.times && typeof q.times === 'object' && !Array.isArray(q.times))
     for (const [k, v] of Object.entries(q.times)) if (count(v) !== null) out.times[k] = v as number;
   out.replayDay = count(q.replayDay) ?? 0;
-  const a = q.active as Record<string, unknown> | null;
-  if (a && typeof a === 'object' && id(a.id) && count(a.step) !== null)
-    out.active = { id: a.id as string, step: a.step as number, got: strings(a.got), replay: a.replay === true, day: count(a.day) ?? 0 };
+  const one = (v: unknown): ActiveQuest | null => {
+    const a = v as Record<string, unknown> | null;
+    if (!a || typeof a !== 'object' || !id(a.id) || count(a.step) === null) return null;
+    return { id: a.id as string, step: a.step as number, got: strings(a.got), replay: a.replay === true, day: count(a.day) ?? 0 };
+  };
+  out.active = one(q.active);
+  const fa = q.active as Record<string, unknown> | null;
+  if (out.active && fa?.friendly === true) {
+    out.active.friendly = true;
+    const r = one(fa.resume);
+    out.active.resume = r && r.id !== out.active.id ? r : null;
+  }
   // Dec 20: Djadju's Snore gives his pillow (the smiling pierogi is the opening quest's now); a save from before
   // has the pierogi for the snore: it becomes the pillow, and the pierogi stays only if that quest is done too
   if (out.done.includes('snore') && !out.keepsakes.includes('keep_pillow')) {

@@ -774,4 +774,10 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   part): Snore's cook step drops its 'stove' variant while 'pierogi' is not in `quests.done` (saves from before the
   pierogi quest came first). Test link for one quest on a fresh, unsaved game: `?nosave=1&quest=pierogi`
   (`core/save.ts` `withQuest`; check `tools/tests/quest-link.mjs`; `pierogi.mjs --snore-first` checks the first rule).
+- Gregory's match on any visit (Dec 19, after the user: "I played tennis and I did not play against Gregory"): when
+  no quest needs the club (and the first-minutes guide is done), the club holds with Gregory at the net, the "!" over
+  him, "Match!" (action slot), "Lesson / Coach Theo" (blue, over it) and "✕ Leave". The first match is quest 21
+  itself (the trophy); after that a replay reward. `QuestManager.friendly()` stores the quest that was on in
+  `active.resume` and puts it back when the match is over; it does not use up the day's one replay
+  (`tennis/scene.ts` `friendly`, `tennis/quest.ts` `choose()`; check: `quests.mjs --only v`).
 - Next: apron and hand-wash opening, replay from Babcia after the quest, the filling choice (docs/PIEROGI.md phase 2).

@@ -691,6 +691,14 @@ try {
     const tn = () => page.evaluate(() => __tennis.state());
     const step = (n = 2) => page.evaluate((n) => { for (let i = 0; i < n; i++) __lt.tick(1 / 60, false); return __tennis.state(); }, n);
     await shot('tennis-arrive');
+    // after the first-minutes guide the club asks: "Match!" (Gregory) or "Lesson" (Coach Theo): a real tap on Lesson
+    const pick = (await page.evaluate(() => __lt.quests())).place?.choose;
+    if (pick?.lesson) {
+      const l = await layout(page), c = toClient(l, pick.lesson.x + pick.lesson.w / 2, pick.lesson.y + pick.lesson.h / 2);
+      await page.mouse.click(c.x, c.y);
+      await tick(2.6);
+      check('(g) the club\'s choice: a tap on "Lesson" starts Coach Theo\'s lesson', !(await page.evaluate(() => __tennis.state().friendly)), '');
+    }
     check('(g) real tap on "Go in": the tennis club is open (data-place tennis)', gt.ok && gt.place === 'tennis' && gt.w.at === 'tennis' && gt.w.from === 'town', `data-place ${gt.place}, where ${JSON.stringify(gt.w)}`);
     await everywhere('(g) at the tennis club', 'tennis');
     // real swipes in the warm-up (the way the tennis test does it), then the hook skips the rest of the lesson

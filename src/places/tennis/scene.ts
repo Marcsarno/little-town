@@ -35,6 +35,7 @@ import { TennisUi } from './ui';
 import { Cine } from './cine';
 import { PlaceHint } from './place-hint';
 import { quests } from '../../game/quests/manager';
+import { builtQuests, questById } from '../../game/quests/defs';
 import './quest';
 import type { IpadHost } from '../../game/ipad/host';
 import { awayBusy } from '../../game/ipad/data';
@@ -227,6 +228,11 @@ export class TennisScene implements GameScene {
   // ---- the quests (quest.ts: Coach Theo's runaway balls)
   /** A quest wants the club: no lesson until questRelease() (Coach Theo gives his quest; the basket drill). */
   held = false;
+  /**
+   * No quest needs the club: she picks Coach Theo's lesson or a match with Gregory (quest.ts shows the buttons and
+   * the "!" over Gregory; held until she picks). After the first-minutes guide only.
+   */
+  friendly = false;
   /** Every swipe while held goes to the quest. */
   questSwipe: ((sw: Swipe) => void) | null = null;
   /** The quest adapter's frame step. */
@@ -391,6 +397,9 @@ export class TennisScene implements GameScene {
     // the step card and the coach's hello wait for it
     this.cine.arrive({ pos: new THREE.Vector3(-3.5, 11, 15), look: new THREE.Vector3(0, 0, -1.5), fov: 48 }, 1.35);
     this.held = this.questWants();
+    // no quest needs the club: the lesson or Gregory's match, her pick (the first match is quest 21 itself)
+    this.friendly = !this.held && save.tutorialDone && !!questById('match') && builtQuests().some((q) => q.id === 'match');
+    if (this.friendly) this.held = true;
     if (!this.held) this.startStep(0);
     else {
       // Coach Theo waits at the net for her (his quest); no lesson for now
@@ -401,7 +410,7 @@ export class TennisScene implements GameScene {
       this.coach.actor.play('idle');
     }
     // Gregory: by Coach Theo at the net while his match is on offer (or on), else at the side; he waves hello
-    const mine = (save.quests.active?.id ?? quests.offered()?.def.id) === 'match';
+    const mine = this.friendly || (save.quests.active?.id ?? quests.offered()?.def.id) === 'match';
     const g0 = mine ? GREG_OFFER : GREG_SIDE;
     this.greg.actor.object.position.copy(g0);
     this.gregGoal.copy(g0);
@@ -2155,6 +2164,7 @@ export class TennisScene implements GameScene {
       scene: this.id,
       court: this.club.real ? 'tennis_court.glb' : 'greybox',
       phase: this.phase,
+      friendly: this.friendly,
       step: this.step + 1,
       stepId: d?.id ?? null,
       stepTitle: d?.title ?? '',
