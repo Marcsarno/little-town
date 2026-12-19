@@ -2,12 +2,14 @@
 // first-minutes guide done, and nothing is written to the save. Checks it for the opening quest (Babcia comes home,
 // the quest is pierogi step 0) and that localStorage stays empty.
 //   node tools/tests/quest-link.mjs --dist <dir> [--shot file.png]
+//   --url URL: the live build at that link in place of a local one (also checks ?arianna=new loads arianna_new.glb)
 import { launch, serveDist } from '../lib.mjs';
 import { openFlowGame } from './flow-lib.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const srv = await serveDist({ art: true, dir: opt('--dist', null) });
+const liveUrl = opt('--url', null);
+const srv = liveUrl ? { url: liveUrl.replace(/\/$/, ''), close() {} } : await serveDist({ art: true, dir: opt('--dist', null) });
 const browser = await launch();
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  (' + detail + ')' : ''}`); };
@@ -31,6 +33,15 @@ const stored = await page.evaluate(() => Object.keys(localStorage).filter((k) =>
 check('nothing written to the save', !stored.length, stored.join(','));
 const errs = log.errors.filter((e) => !e.includes('GL Driver Message') && !/status of 404/.test(e));
 check('no errors', !errs.length, errs.slice(0, 3).join(' | '));
+if (liveUrl) {
+  // the new Arianna on trial: ?arianna=new fetches arianna_new.glb (and not arianna.glb)
+  const n = await openFlowGame(browser, srv.url, { query: 'nosave=1&arianna=new' });
+  await n.page.evaluate(() => { __lt.setManual(true); __lt.press('play'); });
+  for (let i = 0; i < 40; i++) { await n.page.evaluate(() => __lt.tick(1 / 30, true)); await n.page.waitForTimeout(150); }
+  const files = n.log.requests.map((r) => r.file);
+  check('?arianna=new loads the new Arianna (arianna_new.glb, not arianna.glb)', files.some((f) => f.startsWith('arianna_new')) && !files.some((f) => /^arianna\.glb/.test(f)), files.filter((f) => f.startsWith('arianna')).join(','));
+  if (shot) await n.page.screenshot({ path: shot.replace(/\.png$/, '-new-arianna.png') });
+}
 await browser.close(); srv.close?.();
 console.log(`${results.filter(Boolean).length}/${results.length} passed`);
 process.exit(results.every(Boolean) ? 0 : 1);
