@@ -7,7 +7,7 @@
 // (no wasm permission: Chromium then refuses to compile any WebAssembly module). Models are served as application/octet-stream
 // (the worst plausible type) and with Access-Control-Allow-Origin: * (a sandboxed frame has no origin of its own, so its fetches of
 // its own files are cross-origin: a host that serves the page this way must send that header).
-// Checks per run: all 22 characters load and show, a clip plays, an outfit goes on (Arianna), no console error or warning, no failed
+// Checks per run: all 23 characters load and show, a clip plays, an outfit goes on (Arianna), no console error or warning, no failed
 // request, every request stays inside the folder, no read of the game's save, no sound. Where WebAssembly is blocked the optimized
 // page must say "could not unpack its models here" (not a blank view) and the plain page must still work.
 import fs from 'node:fs';
@@ -103,7 +103,7 @@ async function run(variant, wasm, cors = true) {
 
   await frame.waitForFunction(() => window.__viewer && __viewer.state().id === 'arianna' && __viewer.state().clip === 'idle', null, { timeout: 180000 }).catch(() => {});
   const first = await frame.evaluate(() => ({ id: window.__viewer ? __viewer.state().id : null, msg: document.getElementById('msg').textContent, hidden: document.getElementById('msg').hidden, nChips: document.querySelectorAll('#who .chip').length })).catch((e) => ({ id: null, msg: String(e) }));
-  check(`${tag}: the page starts in the sandboxed frame (22 chips, Arianna shown, no message)`, first.id === 'arianna' && first.nChips === 22 && first.hidden === true, JSON.stringify(first));
+  check(`${tag}: the page starts in the sandboxed frame (23 chips, Arianna shown, no message)`, first.id === 'arianna' && first.nChips === 23 && first.hidden === true, JSON.stringify(first));
   if (first.id !== 'arianna') { console.log('  errors: ' + errors.join(' | ')); await page.close(); server.close(); return; }
   const storage = await frame.evaluate(() => {
     const d = Object.getOwnPropertyDescriptor(window, 'localStorage');

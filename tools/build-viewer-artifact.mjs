@@ -7,7 +7,7 @@
 //                   (default: the models run through tools/optimize-models.mjs, which the page unpacks with the meshopt
 //                   decoder = WebAssembly; the page checks first and says so if WebAssembly is blocked)
 // What is in the folder: index.html (the viewer page), viewer.js (one classic script, no modules), viewer.css, and models/<name>.json
-// for the 22 characters, anim_people and wardrobe_items. The host serves no .glb files, so each model is
+// for the 23 characters, anim_people and wardrobe_items. The host serves no .glb files, so each model is
 // { "glb": "<base64>", "json": <its side file> } and src/viewer/artifact-fetch.ts answers the game's loader from it.
 // No manifest, no icons, no game index.html. The normal viewer.html build for the game site (vite.config.ts) is not touched.
 //
@@ -42,7 +42,7 @@ if (OUT === ROOT || OUT === path.join(ROOT, 'dist') || ROOT.startsWith(OUT + pat
 // ------------------------------------------------------------------ which models
 const roster = fs.readFileSync(path.join(ROOT, 'src/viewer/roster.ts'), 'utf8');
 const characters = [...roster.matchAll(/\{ id: '([a-z_]+)', name:/g)].map((m) => m[1]);
-if (characters.length !== 22) throw new Error(`expected 22 characters in src/viewer/roster.ts, found ${characters.length}`);
+if (characters.length !== 23) throw new Error(`expected 23 characters in src/viewer/roster.ts, found ${characters.length}`);
 const MODELS = [...characters, 'anim_people', 'wardrobe_items'];
 
 // ------------------------------------------------------------------ the one script and the style sheet
@@ -150,7 +150,7 @@ fs.rmSync(stage, { recursive: true, force: true });
 console.log(`models: ${MODELS.length} files, ${(glbBytes / 1048576).toFixed(2)} MiB of glb before base64`);
 
 // ------------------------------------------------------------------ index.html (from viewer.html)
-const SEARCH = 'A viewer for the 3D characters and animations of Little Town, a cozy life-sim game for kids. Pick one of the 22 characters, play each of its animations (loop, half speed, pause, or play them all), turn and zoom the camera, and try the outfits, hats and held items on Arianna. A note under every animation says where the game uses it.';
+const SEARCH = 'A viewer for the 3D characters and animations of Little Town, a cozy life-sim game for kids. Pick one of the 23 characters, play each of its animations (loop, half speed, pause, or play them all), turn and zoom the camera, and try the outfits, hats and held items on Arianna. A note under every animation says where the game uses it.';
 if (SEARCH.length >= 600) throw new Error('claude:search text too long');
 let html = fs.readFileSync(path.join(ROOT, 'viewer.html'), 'utf8');
 const swap = (from, to) => {

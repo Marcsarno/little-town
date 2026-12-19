@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-18T22:36:14Z",
+ "updated": "2026-12-19T01:36:19Z",
  "streams": [
   {
    "id": "plan",
@@ -2775,6 +2775,55 @@
      "h": 1688,
      "caption": "The plate to Djadju",
      "lapse": "pierogi"
+    }
+   ]
+  },
+  {
+   "n": 88,
+   "at": "2026-12-19T01:36:18Z",
+   "stream": "engine",
+   "kind": "milestone",
+   "title": "Cooking cameras that show the work",
+   "text": [
+    "After a play test: in the pierogi session you often could not see what you were doing. Every working shot at the island now looks down from across the island and frames only the work, so no head sits on the dough. Babcia turns each pierogi round to crimp its edge from her side, and at the stove the camera looks down into the pot, the pan and the plate."
+   ],
+   "images": [
+    {
+     "src": "img/088-cooking-cameras-that-show-the-wo-1.jpg",
+     "w": 1672,
+     "h": 976,
+     "caption": "Before and after, eight steps",
+     "lapse": "pierogi"
+    }
+   ]
+  },
+  {
+   "n": 89,
+   "at": "2026-12-19T01:36:19Z",
+   "stream": "engine",
+   "kind": "milestone",
+   "title": "A new Arianna on trial",
+   "text": [
+    "A new Arianna model, made with Tripo, came in as a still figure with no skeleton. She is now fitted to the game's skeleton with all her moves (walk, run, wave, sit, kicks), joints placed inside her body. She plays in the game with ?arianna=new on the link; the normal link keeps the current Arianna for now. She is also in the character viewer as 'Arianna (new model, on trial)'. Not working on her yet: outfit colours, blinking, the jiu-jitsu gi."
+   ],
+   "images": [
+    {
+     "src": "img/089-a-new-arianna-on-trial-1.jpg",
+     "w": 1200,
+     "h": 318,
+     "caption": "The current Arianna beside the new one"
+    },
+    {
+     "src": "img/089-a-new-arianna-on-trial-2.jpg",
+     "w": 1464,
+     "h": 360,
+     "caption": "In the game, current and new"
+    },
+    {
+     "src": "img/089-a-new-arianna-on-trial-3.jpg",
+     "w": 891,
+     "h": 1800,
+     "caption": "Her moves on the new body"
     }
    ]
   }

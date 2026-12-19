@@ -3,6 +3,12 @@
 // (core/models.ts) asks for models/<name>.glb and models/<name>.json: this answers both from that one file, as a normal response,
 // so no game code changes. Everything else goes to the real fetch. Imported first by main-artifact.ts.
 const real = window.fetch.bind(window);
+
+// A model with a texture (the trial Arianna, arianna_new): three's GLTFLoader reads embedded images with fetch(blob:) when
+// createImageBitmap exists, which the host's connect-src refuses; without it the loader uses an <img> (img-src allows blob:).
+try {
+  Object.defineProperty(window, 'createImageBitmap', { value: undefined, configurable: true });
+} catch { /* leave it: a page without textures does not need it */ }
 const files = new Map<string, Promise<{ glb?: string; json?: unknown } | null>>();
 
 function packed(name: string) {

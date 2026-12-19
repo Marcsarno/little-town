@@ -21,6 +21,7 @@ const kid = (id: string) => KIDS.find((k) => k.model === id)?.name ?? id;
 
 export const ROSTER: Character[] = [
   { id: 'arianna', name: 'Arianna', group: 'Family', badge: 'Ar', hue: 8 },
+  { id: 'arianna_new', name: 'Arianna (new model, on trial)', group: 'Family', badge: 'An', hue: 14 },
   { id: 'mom', name: FAMILY_NAME.mom, group: 'Family', badge: 'Mo', hue: 330 },
   { id: 'dad', name: FAMILY_NAME.dad, group: 'Family', badge: 'Da', hue: 215 },
   { id: 'lilah', name: FAMILY_NAME.lilah, group: 'Family', badge: 'Li', hue: 285 },

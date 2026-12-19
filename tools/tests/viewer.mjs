@@ -3,7 +3,7 @@
 //   npx vite build --outDir <dir> --emptyOutDir && node tools/optimize-models.mjs --dir <dir>/models
 //   node tools/tests/viewer.mjs --dist <dir> [--shots <dir>] [--before <build made before the viewer existed>]
 //     [--only a,b,c,d,e,f,g,h,i,j,k,l,m,n,sheets] [--chars arianna,baxter] [--clips-sheets arianna,baxter,...]
-// a: the page loads with no console error, no failed request, 22 characters in the strip; no save and no sound
+// a: the page loads with no console error, no failed request, 23 characters in the strip; no save and no sound
 // b: every character: a real tap shows it fully inside the 3D view, head to toe at least 35 % of the view height;
 //    its clip list is not empty; a picture of each in the neutral pose
 // c: every character x every clip (and every motion made by code): a real tap plays it, the pose changes over time
@@ -12,7 +12,7 @@
 // e: drag turns the camera, pinch and wheel zoom within limits (mouse and two-finger touch)
 // f: every outfit, hat and held item for Arianna goes on and shows; a hat stays on her head during clips
 // g: every clip has a usage label or the "not used" mark; the clips shown equal the clips the game can play
-// h: flipping through all 22 characters twice leaves geometry and texture counts no higher the second time
+// h: flipping through all 23 characters twice leaves geometry and texture counts no higher the second time
 // i: layout at 390 x 844, 600 x 800 and 1280 x 800: tap targets, overlap, text size, safe areas, nothing cut off
 // j: the game is untouched: index.html reaches its title with no console error, its entry file is the size it was
 // k: a model that fails to load gives a clear message, not a blank view
@@ -150,7 +150,7 @@ const ALL_NAMES = Object.fromEntries((await page.evaluate(() => __viewer.roster)
 // ---------------------------------------------------------------------------- a
 if (only.includes('a')) {
   const chips = await page.evaluate(() => [...document.querySelectorAll('#who .chip')].map((c) => ({ id: c.dataset.id, name: c.querySelector('.nm').textContent.trim() })));
-  check('a: the page loads and lists 22 characters', chips.length === 22 && ids.length === 22, `${chips.length} chips: ${chips.map((c) => c.id).join(',')}`);
+  check('a: the page loads and lists 23 characters', chips.length === 23 && ids.length === 23, `${chips.length} chips: ${chips.map((c) => c.id).join(',')}`);
   check('a: every character has a name', chips.every((c) => c.name.length > 0), chips.map((c) => c.name).join(' | '));
   check('a: no console error or warning', log.errors.length === 0, log.errors.slice(0, 3).join(' || '));
   check('a: no failed request', log.failed.length === 0, log.failed.slice(0, 5).join(', '));
@@ -545,7 +545,7 @@ if (only.includes('h')) {
   }
   const worse = ids.filter((id) => pass[1][id].geometries > pass[0][id].geometries || pass[1][id].textures > pass[0][id].textures);
   const last = ids[ids.length - 1];
-  check('h: flipping through all 22 characters twice: geometries and textures on the renderer are no higher the second time (per character)', worse.length === 0,
+  check('h: flipping through all 23 characters twice: geometries and textures on the renderer are no higher the second time (per character)', worse.length === 0,
     worse.length ? worse.map((id) => `${id} ${JSON.stringify(pass[0][id])} -> ${JSON.stringify(pass[1][id])}`).join('; ') : `last: ${JSON.stringify(pass[0][last])} -> ${JSON.stringify(pass[1][last])}; max geometries ${Math.max(...ids.map((i) => pass[1][i].geometries))}`);
   const grow = pass[1][last].geometries - pass[0][last].geometries;
   check('h: ... and the totals after the last character are the same', grow <= 0 && pass[1][last].textures <= pass[0][last].textures, `geometries ${pass[0][last].geometries} -> ${pass[1][last].geometries}, textures ${pass[0][last].textures} -> ${pass[1][last].textures}`);
