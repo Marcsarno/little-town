@@ -17,6 +17,7 @@ const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const dist = opt('--dist', null);
 const shots = opt('--shots', null);
 const every = args.includes('--every');
+const mids = +opt('--mids', 0);   // --mids N: N more pictures, 0.5 s apart, after each mid one (to see an animation through)
 // --from N --to M (a look at a few steps): pictures only for steps N..M, and the run stops after step M
 const from = +opt('--from', 0), to = +opt('--to', 1e9);
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -117,6 +118,7 @@ while (a && (a.phase === 'steps' || a.phase === 'react') && guard++ < 600) {
     } else await page.evaluate(() => __lt.stationStep());
     await tick(0.45);
     if (pics && every) await shot(`s${String(i).padStart(2, '0')}-mid`);
+    if (pics) for (let n = 2; n < 2 + mids; n++) { await tick(0.5); await shot(`s${String(i).padStart(2, '0')}-mid${n}`); }
     if (i >= to) break;
     if (i === steps - 1) { await tick(2.4); await shot('finale'); }
   }

@@ -761,4 +761,9 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   42/42, squishy shop 43/43, dojo 73/73, load 55/55, pierogi 7/7 and stove 7/7, flow 177/180 (the 3 known flaky
   star-count checks), tennis 58/60 then 60/60 on a re-run (the ball 1 to 2 frames past the left edge as it comes in: timing, a
   flaky check).
+- Camera review (Dec 20, the user: "Many times you can't see what you're doing"): the island shots were low and
+  framed the two faces with the work, so a head sat on the dough, the roller hid between them and Babcia's back
+  filled the rope-edge shot. All working shots now come from across the island, high, framing only the work
+  (`workCam`); the stove shots are high behind them; Babcia turns the round to work its edge from her side. Before
+  and after: `docs/pierogi-cameras.png`; details in docs/PIEROGI.md section 0.
 - Next: apron and hand-wash opening, replay from Babcia after the quest, the filling choice (docs/PIEROGI.md phase 2).

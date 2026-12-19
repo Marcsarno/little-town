@@ -43,8 +43,15 @@ const BOWL_ASIDE = V(6.2, TOP, -0.86);
 const SHELF = { flour: V(6.12, TOP, -1.2), twarog: V(5.98, TOP, -1.25), salt: V(6.24, TOP, -1.06), pepper: V(6.28, TOP, -1.13), egg: V(5.86, TOP, -1.2), glass: V(5.3, TOP, -1.22), pin: V(5.55, TOP, -1.25), pot: V(6.22, TOP, -0.9), tray: V(5.0, TOP, -1.12) };
 /** Babcia beside her at the board, and at the roller (facing it). */
 const BAB = { board: { x: 5.13, z: -0.6, yaw: Math.PI - 0.5 }, machine: { x: 6.3, z: -0.48, yaw: Math.PI + 0.7 } };
-/** The roller chapter's picture: the roller, the sheet along the worktop, both faces. */
-const rollerFrame = (r: { top: number }) => [V(5.86, r.top, -0.75), V(6.06, r.top + 0.2, -0.86), V(5.96, r.top, -1.32), V(5.62, 1.42, -0.58), V(6.3, 1.6, -0.48), V(5.5, r.top, -1.0)];
+/**
+ * The working picture at the island (after the user: "many times you can't see what you're doing"): high,
+ * from across the island, framing only the work, never the faces. Their heads are big and lean over the board, so
+ * a low camera put her head over her own hands; from up high their faces sit at the top, past the work.
+ */
+const workCam = (frame: (THREE.Object3D | THREE.Vector3)[], o: { side?: number; pitch?: number; fov?: number } = {}) =>
+  ({ side: o.side ?? 180, pitch: o.pitch ?? 58, fov: o.fov ?? 40, frame });
+/** The roller chapter's picture: the roller and the sheet along the worktop. */
+const rollerFrame = (r: { top: number }) => [V(MACHINE.x - 0.24, r.top, MACHINE.z), V(MACHINE.x + 0.24, r.top, MACHINE.z), V(MACHINE.x, r.top + 0.22, MACHINE.z + 0.1), V(MACHINE.x, r.top, -1.3)];
 /** The stove (the house's, on the north wall): its front burners, and where the two stand. */
 const STOVE = { pot: V(6.86, 0.79, -5.505), pan: V(6.54, 0.79, -5.505), ari: V(6.34, 0, -5.0), bab: { x: 7.14, z: -5.0, yaw: Math.PI + 0.45 }, tray: V(7.36, 0.86, -5.45), plate: V(6.1, 0.86, -5.45) };
 /** The stove from behind the two of them, high: the pot and the pan between their heads. */
@@ -342,7 +349,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
         },
         async react() {
           // the boiled potatoes go into the bowl from Babcia's pot
-          c.reframe({ side: 140, pitch: 36, fov: 46, frame: [bowl, V(5.3, 0.8, -0.95), V(5.62, 1.45, -0.6), V(6.12, 0.8, -0.75), SHELF.twarog, SHELF.pepper, SHELF.salt] });
+          c.reframe(workCam([bowl, V(BOWL.x - 0.12, r.top, BOWL.z + 0.16), V(BOWL.x + 0.3, r.top + 0.2, BOWL.z + 0.04), SHELF.twarog, SHELF.pepper, SHELF.salt]));
           pot.visible = true;
           pot.position.set(BOWL.x + 0.2, r.top + 0.2, BOWL.z + 0.04);
           pot.rotation.y = 0.3;
@@ -484,14 +491,14 @@ export function pierogiStation(h: PierogiHooks): Activity {
     const heap = r.heap, dough = r.dough, bag = r.o.pg_flour_bag, egg = r.o.pg_egg, glass = r.o.pg_glass, fork = r.o.pg_fork;
     const boardY = () => r.top + 0.022;
     const heapTop = () => worldPos(heap.mesh).add(V(0, heap.height(0), 0));
-    const frameBoard = () => [r.o.pg_board, V(5.62, 1.4, -0.6), V(5.3, 0.82, -1.05), V(5.85, 0.82, -1.05), SHELF.egg, SHELF.flour];
+    const frameBoard = () => [r.o.pg_board, V(5.3, r.top, -1.05), SHELF.egg, SHELF.flour];
     let kneads = 0;
     const COUNT = ['Raz!', 'Dwa!', 'Trzy!', 'Cztery!', 'Pięć!'];
     return [
       {
         gesture: { kind: 'hold', seconds: 1.6 }, target: bag, caption: 'Pour the flour!', icon: '🌾',
         async begin() {
-          c.reframe({ side: 170, pitch: 36, fov: 46, frame: frameBoard() });
+          c.reframe(workCam(frameBoard()));
           r.ari.look = worldPos(heap.mesh);
           // the bag comes to her hands, over the board
           const over = V(BOARD.x + 0.02, boardY() + 0.2, BOARD.z + 0.05);
@@ -629,8 +636,8 @@ export function pierogiStation(h: PierogiHooks): Activity {
       ...[0, 1, 2, 3, 4].map((i): Step => ({
         gesture: { kind: 'swipe', dir: 'up' }, target: dough.mesh, caption: i === 0 ? 'Knead it! Push!' : 'Push again!', icon: '👐',
         begin() {
-          // low across the island: the dough under her hands shows below her face, Babcia counting beside her
-          if (i === 0) c.reframe({ side: 165, pitch: 20, fov: 36, frame: [dough.mesh, V(5.62, 1.5, -0.58), V(5.13, 1.6, -0.6), V(5.4, 0.8, -1.0), V(5.8, 0.8, -1.0)] });
+          // high over the board from across the island: the dough under her hands, her face above it at the top
+          if (i === 0) c.reframe(workCam([dough.mesh, V(BOARD.x - 0.26, r.top, BOARD.z - 0.14), V(BOARD.x + 0.26, r.top, BOARD.z + 0.2)], { pitch: 62 }));
           const d = dough.mesh.position;
           r.ari.leanTo = 0.22;
           r.ari.hand('L', V(d.x - 0.03, boardY() + 0.07, d.z + 0.03), { flat: 1 });
@@ -805,7 +812,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
       {
         gesture: { kind: 'swipe', dir: 'up' }, target: dough.mesh, caption: 'Roll it flat!', icon: '🪵',
         async begin() {
-          c.reframe({ side: 175, pitch: 40, fov: 44, frame: [r.o.pg_board, V(5.62, 1.4, -0.6), V(5.13, 1.55, -0.6), pin] });
+          c.reframe(workCam([r.o.pg_board, pin]));
           // the pin to her hands, across the board in front of the dough
           const d = dough.mesh.position;
           const at = V(d.x, boardY() + 0.03, d.z + 0.08);
@@ -845,7 +852,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
           const b0 = bowl.position.clone(), b1 = BOWL_ASIDE.clone().setY(r.top);
           void c.tween(0.4, (k) => { bowl.position.lerpVectors(b0, b1, k); r.filling.group.position.copy(bowl.position); });
           if (r.bab) await babGo(c, r, BAB.machine);
-          c.reframe({ side: 196, pitch: 22, fov: 44, frame: rollerFrame(r) });
+          c.reframe(workCam(rollerFrame(r), { pitch: 54 }));
           sayB('My roller! From Kraków!', 2.2);
           roller.position.set(MACHINE.x, r.top, MACHINE.z);
           roller.rotation.y = Math.PI;
@@ -885,7 +892,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
           const a1 = V(SHEET_X0, y, BOARD.z + 0.07), b1 = V(SHEET_X0 + 0.5, y, BOARD.z + 0.07);
           sheet.len = LENS[3];
           if (r.bab) { r.bab.free('L'); r.bab.free('R'); }
-          c.reframe({ side: 170, pitch: 36, fov: 44, frame: [r.o.pg_board, roller, V(5.62, 1.4, -0.6), V(6.28, 1.55, -0.5)] });
+          c.reframe(workCam([r.o.pg_board, roller]));
           await c.tween(0.9, (k) => {
             const e = k * k * (3 - 2 * k), lift = Math.sin(k * Math.PI) * 0.16;
             const a = start0.clone().lerp(a1, e).add(V(0, lift, 0)), b = end0.clone().lerp(b1, e).add(V(0, lift * 0.8, 0));
@@ -996,7 +1003,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
         gesture: { kind: 'tap' }, target: r.o.pg_bowl, caption: 'Spoon the filling!', icon: '🥄',
         begin() {
           // the bowl and this round
-          c.reframe({ side: 172, pitch: 50, fov: 42, frame: [r.o.pg_bowl, ...r.folds.slice(1).map((f) => f.group), V(5.62, r.top + 0.2, -0.78)] });
+          c.reframe(workCam([r.o.pg_bowl, ...r.folds.slice(1).map((f) => f.group)]));
         },
         async react() {
           const f = fi();
@@ -1024,8 +1031,8 @@ export function pierogiStation(h: PierogiHooks): Activity {
         begin() {
           const f = fi();
           const p = worldPos(f.group);
-          // close on the round from in front: she is behind it, her face above it, her hands on her side of it
-          c.reframe({ side: 180, pitch: 34, fov: 26, frame: [p.clone().add(V(-0.1, 0, -0.06)), p.clone().add(V(0.1, 0, 0.06)), p.clone().add(V(0, 0.06, 0))] });
+          // over the round from in front, high: the round in the middle, her hands at its two sides, her face above
+          c.reframe(workCam([p.clone().add(V(-0.17, 0, -0.12)), p.clone().add(V(0.17, 0, 0.14)), p.clone().add(V(0, 0.06, 0))], { pitch: 62, fov: 34 }));
           // her fingertips take the near edge at its two sides
           r.ari.hand('L', p.clone().add(V(-EDGE_X, 0.01, EDGE_Z)), { flat: 0.5 });
           r.ari.hand('R', p.clone().add(V(EDGE_X, 0.01, EDGE_Z)), { flat: 0.5 });
@@ -1044,6 +1051,12 @@ export function pierogiStation(h: PierogiHooks): Activity {
             r.ari.hand('R', p.clone().add(V(EDGE_X, 0, 0)).add(tip));
           });
           audio.pop(0.9, 0.15);
+          // the hands come back off it to her side, so the half moon shows
+          const l0 = p.clone().add(V(-EDGE_X, 0.01, -EDGE_Z)), r0 = p.clone().add(V(EDGE_X, 0.01, -EDGE_Z));
+          await c.tween(0.3, (k) => {
+            r.ari.hand('L', l0.clone().lerp(p.clone().add(V(-0.13, 0.03, 0.1)), k));
+            r.ari.hand('R', r0.clone().lerp(p.clone().add(V(0.13, 0.03, 0.1)), k));
+          });
         },
       });
       steps.push({
@@ -1058,9 +1071,9 @@ export function pierogiStation(h: PierogiHooks): Activity {
           r.done.push(pn.group);
           r.pinches[n] = pn;
           r.ari.free('L');
-          // a little round from her right, low: the edge and its pinches face the camera
+          // over the half moon from in front, a little to her right: the edge and its pinches toward the camera
           const p = worldPos(f.group);
-          c.reframe({ side: 140, pitch: 36, fov: 26, frame: [p.clone().add(V(-0.09, 0, -0.06)), p.clone().add(V(0.09, 0, 0.06)), p.clone().add(V(0, 0.04, 0))] });
+          c.reframe(workCam([p.clone().add(V(-0.16, 0, -0.12)), p.clone().add(V(0.16, 0, 0.13)), p.clone().add(V(0, 0.05, 0))], { side: 165, pitch: 58, fov: 34 }));
         },
         progress(k) {
           const pn = r.pinches[n], f = fi();
@@ -1094,7 +1107,10 @@ export function pierogiStation(h: PierogiHooks): Activity {
           gesture: { kind: 'tap' }, target: null, caption: 'Watch Babcia!', icon: '👵',
           targets: () => [r.folds[0].group],
           begin() {
-            c.reframe({ side: -150, pitch: 38, fov: 40, frame: [r.folds[0].group, r.folds[1].group, V(5.13, 1.55, -0.6), V(5.3, 0.8, -0.75)] });
+            // her round in the middle, from across the island: she turns it round so its round edge faces her, and her
+            // hand works that edge from her side, so her arm never lies over it (the camera is on the far side)
+            const q = worldPos(r.folds[0].group);
+            c.reframe(workCam([q.clone().add(V(-0.2, 0, -0.1)), q.clone().add(V(0.2, 0, 0.2)), q.clone().add(V(0, 0.05, 0.05))], { side: 180, pitch: 56, fov: 34 }));
           },
           async react() {
             const f = r.folds[0];
@@ -1102,13 +1118,23 @@ export function pierogiStation(h: PierogiHooks): Activity {
             f.filling.visible = true;
             await c.tween(0.4, (k) => f.set(k));
             const p = worldPos(f.group);
+            // she turns it round (half a turn) so the round edge is on her side
+            const y0 = f.group.rotation.y;
             if (r.bab) {
               r.bab.leanTo = 0.3;
               r.bab.look = p;
+              r.bab.hand('R', p.clone().add(V(0, 0.02, -PG_R * 0.5)), { flat: 0.6 });
+            }
+            await c.tween(0.45, (k) => {
+              f.group.rotation.y = y0 + Math.PI * k;
+              f.group.position.y = p.y + Math.sin(Math.PI * k) * 0.008;
+            });
+            if (r.bab) {
+              // the rope: her fingers go round the edge from just outside it; her other hand steadies it on her side
               await c.tween(1.6, (k) => {
                 const a = Math.PI * k;
-                r.bab!.hand('R', p.clone().add(V(Math.cos(Math.PI - a) * PG_R, 0.012, -Math.sin(a) * PG_R * 0.95)), { flat: 0 });
-                r.bab!.hand('L', p.clone().add(V(-0.03, 0.01, -0.01)), { flat: 0.5 });
+                r.bab!.hand('R', p.clone().add(V(Math.cos(Math.PI - a) * PG_R * 1.12, 0.014, Math.sin(a) * PG_R * 1.1)), { flat: 0 });
+                r.bab!.hand('L', p.clone().add(V(-PG_R * 1.35, 0.012, PG_R * 0.3)), { flat: 0.6 });
               });
               r.bab.free('R');
               r.bab.free('L');
@@ -1116,12 +1142,14 @@ export function pierogiStation(h: PierogiHooks): Activity {
             }
             const real = pg(r, 'pg_pierogi_frill');
             real.position.copy(f.group.position);
+            real.rotation.y = f.group.rotation.y;
             c.scene.add(real);
             r.done.push(real);
             f.group.visible = false;
             void boing(c, real);
             audio.sparkle(0.15);
-            c.reframe({ side: 172, pitch: 52, fov: 42, frame: [...r.folds.map((x) => x.group), r.o.pg_bowl, V(5.5, r.top + 0.16, BOARD.z)] });
+            await c.wait(0.9);   // a look at the rope edge before the wider picture
+            c.reframe(workCam([...r.folds.map((x) => x.group), r.o.pg_bowl]));
           },
         });
       }
@@ -1129,7 +1157,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
     steps.push({
       gesture: { kind: 'tap' }, target: r.o.pg_tray, caption: 'Babcia speed!', icon: '⚡',
       begin() {
-        c.reframe({ side: 165, pitch: 34, fov: 44, frame: [r.o.pg_board, r.o.pg_tray, V(5.62, 1.42, -0.58), V(5.13, 1.6, -0.6)] });
+        c.reframe(workCam([r.o.pg_board, r.o.pg_tray], { pitch: 52 }));
       },
       async react() {
         sayB('Babcia speed!', 1.4);
@@ -1221,6 +1249,10 @@ export function pierogiStation(h: PierogiHooks): Activity {
     for (let i = 0; i < 4; i++) {
       steps.push({
         gesture: { kind: 'tap' }, target: tray, caption: i === 0 ? 'Plop them in!' : 'Plop!', icon: '💦',
+        begin() {
+          // steep over the pot and the tray: Babcia's head and back fall below them, the plops show
+          if (i === 0) c.reframe({ side: 0, pitch: 76, fov: 40, facing: V(0, 0, -1), frame: [potTop().add(V(-0.16, 0, -0.1)), potTop().add(V(0.1, 0, 0.12)), tray] });
+        },
         async react() {
           const left = r.done.filter((o) => (o.name === 'pg_pierogi' || o.name === 'pg_pierogi_frill') && o.visible && !inPot.includes(o));
           // three at a time, from the tray (Babcia's spoon), into the water
@@ -1298,7 +1330,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
       gesture: { kind: 'hold', seconds: 1.6 }, target: null, caption: 'Fry them golden!', icon: '🍳',
       targets: () => [pan!],
       begin() {
-        c.reframe({ side: -12, pitch: 56, fov: 42, facing: V(0, 0, -1), frame: [pan!, pot, V(STOVE.ari.x, 1.42, STOVE.ari.z)] });
+        c.reframe({ side: -6, pitch: 74, fov: 40, facing: V(0, 0, -1), frame: [pan!, pot] });
         r.steam.group.position.copy(worldPos(pan!).add(V(0, 0.04, 0)));
       },
       progress(k) {
@@ -1333,12 +1365,17 @@ export function pierogiStation(h: PierogiHooks): Activity {
         }
         audio.pop(1);
         r.steam.group.position.copy(worldPos(plate).add(V(0, 0.05, 0)));
-        c.reframe({ side: -25, pitch: 50, fov: 40, facing: V(0, 0, -1), frame: [plate, pan!, V(STOVE.ari.x, 1.42, STOVE.ari.z)] });
+        c.reframe({ side: -10, pitch: 72, fov: 40, facing: V(0, 0, -1), frame: [plate, pan!] });
       },
     });
     steps.push({
       gesture: { kind: 'tap' }, target: null, caption: 'Sour cream!', icon: '🥛',
       targets: () => [plate!],
+      begin() {
+        // the plate alone, from up high: what goes on top shows
+        const q = worldPos(plate!);
+        c.reframe({ side: -20, pitch: 74, fov: 40, facing: V(0, 0, -1), frame: [q.clone().add(V(-0.17, 0, -0.15)), q.clone().add(V(0.17, 0, 0.15)), q.clone().add(V(0, 0.06, 0))] });
+      },
       async react() {
         const blob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 10).scale(1, 0.55, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
         blob.position.copy(worldPos(plate!).add(V(0.02, 0.06, 0)));

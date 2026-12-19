@@ -28,6 +28,15 @@ kept simple for this first version:
   so the pinched edge faces the camera; the fold is filmed low from in front, the pinch from her front right.
 - At the stove the camera is behind the two of them (the stove is on the north wall); Babcia plops, stirs, scoops.
   The plate is on the counter at Arianna's side. Finale: they turn round to the camera with the plate, "Smacznego!".
+- **Cameras, second pass (Dec 20, after the user: "many times you can't see what you're doing")**: every working
+  shot at the island now uses `workCam` in `station.ts`: from across the island (side 180), high (pitch 52 to 70),
+  framing only the work (the faces are left out of the frame points, so a head can no longer sit on the dough). The
+  roller frame is centred on the machine; after the fold her hands draw back so the half moon shows; for the rope
+  edge Babcia turns the round half a turn so its round edge is on her side, works it from there (her arm stays off
+  it) and the camera holds on the finished rope for a moment. At the stove the camera is high behind them (pitch 72
+  to 76), on the pot and tray for the plops, the pan, then the plate alone for the sour cream and dill.
+  `docs/pierogi-cameras.png` is the before/after. `tools/tests/pierogi.mjs --mids N` takes N more pictures 0.5 s
+  apart after each step's middle one, to see an animation through.
 - The ✕ leaves as in every station (no chapter save yet). No replay offer yet, no filling choice (phase 2).
 - Hands: runtime IK on both people (`reach.ts`) instead of new baked clips: one baked pose cannot fit both body sizes
   at a fixed worktop height.
