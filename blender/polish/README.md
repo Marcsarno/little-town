@@ -83,3 +83,25 @@ Where the flaws come from (for pass 2): `blender/town/roads.py` `road_surface()`
 raised dash or bay line is near, so the stain spreads over the whole square. The paint
 (`centre_dashes`, `bay_paint`) is raised slabs. The lawns are `col='grass'` grids. A new version
 is built next to the shipped one (new GLB names); the shipped models stay as they are.
+
+## Round 3: the family and the house (Dec 20, 2026)
+
+The user's plan, made clear after round 2: about 20 clean pictures, one subject each and no
+buttons on screen, that go into an image generator one at a time. The improved pictures come back
+as targets, and I rebuild the improvements in the real Blender models. The user picked the
+subjects: the family's faces and outfits first ("a given, no matter what"), then the things at
+home that she looks at and uses most.
+
+| file | what |
+| --- | --- |
+| `family_house_capture.py` | 22 BEFORE renders: `Family_NN_<Name>_Face/Outfit` (Arianna, Mom, Dad, Lilah, Djadju, Babcia, Baxter; idle clip, first frame, home background, a shadow-only floor) and `House_NN_<Thing>` (bed, toy box, tree, kitchen sink and stove, bathroom sink, bathtub, sofa and armchair, toy piano, from house.glb in its starting state). `--only family,house` or names (`mom,bed`), `--models DIR` for new versions, `--tag AFTER`. Every camera goes to `family_house_<TAG>.json` |
+
+Cameras are fitted to each subject (the bounding box of its posed vertices, projected), so a new
+version with the same size gets the same picture. Face: eye height, swung 28 deg toward the
+person's right (the sunny side), head to shoulders, 896x896. Outfit: whole body, 768x1024.
+Baxter: swung 55 deg; his outfit picture is wide (1024x768). House things: their own side, a
+little above, 1024x768, with any wall in the way hidden and listed in the log (none in the
+BEFORE set). The user's ZIPs: `LittleTown_Polish_Round3_Family_BEFORE.zip` and
+`..._House_BEFORE.zip` (READ_ME_FIRST.txt, a NOTES.txt per set with what to improve, what must
+stay and the camera of every picture). The concept sheets in `art/concept/` decide who each
+person is; the targets only decide how polished they look.

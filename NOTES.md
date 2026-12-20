@@ -796,4 +796,11 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   and the grass (one flat green in the park, the yard, the verges). BEFORE ZIP sent (2 sets, in-game + Blender
   close-ups, a NOTES.txt each); tools in `blender/polish/` (`ground_capture.py`, `ground_gameshots.sh`, README round
   2). WAITING for the user's targets; Arianna's round 1 targets are also still to come. Runner-up: the pierogi food.
+- Polish round 3 (Dec 20): what the user meant all along is breadth, about 20 clean one-subject pictures with no
+  buttons, each fed to an image generator, and the targets used to rebuild the real models. Their picks: the
+  family's faces and outfits first, then the house things she uses most. `blender/polish/family_house_capture.py`
+  renders 22: a face and an outfit picture of Arianna, Mom, Dad, Lilah, Djadju, Babcia and Baxter, and the bed, the
+  toy box, the tree and fireplace, the kitchen sink and stove, the bathroom sink, the bathtub, the sofa with Dad's
+  armchair and the toy piano. Two ZIPs sent (Family, House; READ_ME_FIRST and a NOTES.txt each). WAITING for
+  targets. Pass 2 keeps each person's concept sheet look and builds new versions beside the shipped GLBs.
 - Next: apron and hand-wash opening, replay from Babcia after the quest, the filling choice (docs/PIEROGI.md phase 2).
