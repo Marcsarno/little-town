@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-19T01:36:19Z",
+ "updated": "2026-12-20T15:11:23Z",
  "streams": [
   {
    "id": "plan",
@@ -2824,6 +2824,25 @@
      "w": 891,
      "h": 1800,
      "caption": "Her moves on the new body"
+    }
+   ]
+  },
+  {
+   "n": 90,
+   "at": "2026-12-20T15:11:23Z",
+   "stream": "engine",
+   "kind": "milestone",
+   "title": "Pierogi at the stove: hands-on",
+   "text": [
+    "The stove part used to be all taps: the spoon and the pierogi moved by themselves. Now Arianna does it with her finger: she drags each pierogi from the tray into the boiling pot, stirs round and round (the spoon follows her finger and the pierogi swirl), drags the floaters out to the pan, flips them golden with three swipes up, swipes them onto the plate, draws the sour cream on with her spoon and sprinkles the dill. Ten steps instead of fourteen taps. A test now does every stove step with real finger moves, on the live link too."
+   ],
+   "images": [
+    {
+     "src": "img/090-pierogi-at-the-stove-hands-on-1.jpg",
+     "w": 1702,
+     "h": 1204,
+     "caption": "Before (top): taps. After (bottom): drag, stir, scoop, flip, swipe, swirl, sprinkle.",
+     "lapse": "pierogi"
     }
    ]
   }
