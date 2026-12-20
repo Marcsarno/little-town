@@ -784,4 +784,11 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   stir round with the finger, drag the floaters to the pan, three swipes up to flip them golden, a swipe onto the
   plate, swirl the sour cream with the spoon, rub the dill on. Ten steps instead of fourteen taps (whole session 49).
   The steps are listed in docs/PIEROGI.md section 0. Check: `pierogi.mjs --stove --hands` (real finger moves).
+- Polish workflow, pass 1 done (Dec 20, the user's process from their Park Pals duck): render the real asset from the
+  real game camera, the user makes improved targets from those renders, then the improvements are rebuilt in Blender
+  as a new version and checked at game size. First asset: Arianna (the Blender-built one). `blender/polish/` holds
+  the capture script (`capture.py`, BEFORE now, AFTER with `--glb new.glb --tag AFTER`), her real in-game poses
+  (read from the running game: the arm guard and the 20 degree chin tip included) and the game camera. See
+  `blender/polish/README.md`. The user has the ZIP (3 renders and NOTES.txt). WAITING for their targets; pass 2
+  then picks 2 or 3 changes that read at game size, never over `public/models/arianna.glb`.
 - Next: apron and hand-wash opening, replay from Babcia after the quest, the filling choice (docs/PIEROGI.md phase 2).

@@ -1,0 +1,23 @@
+--- a/src/hooks.ts	2026-12-20 14:01:43.572544823 +0000
++++ b/src/hooks.ts	2026-12-20 15:23:07.791719321 +0000
+@@ -99,6 +99,20 @@
+         stick: d.input.stickAt,
+       };
+     },
++    /** POLISH CAPTURE ONLY (scratch copy): her bones as the last frame left them (local TRS), the chin tip, the camera. */
++    bones: () => {
++      const h = home();
++      const a = h.player.actor as unknown as { model: import('three').Object3D; tip: number; object: import('three').Object3D };
++      const out: Record<string, unknown>[] = [];
++      a.model.traverse((o) => {
++        if ((o as { isBone?: boolean }).isBone || /^socket_/.test(o.name)) out.push({ name: o.name, parent: o.parent?.name ?? null, p: o.position.toArray(), q: o.quaternion.toArray(), s: o.scale.toArray() });
++      });
++      const arm = a.model.getObjectByName('Armature');
++      a.object.updateMatrixWorld(true);
++      return { bones: out, tip: a.tip, object: { p: a.object.position.toArray(), q: a.object.quaternion.toArray(), s: a.object.scale.toArray() },
++        model: { p: a.model.position.toArray(), q: a.model.quaternion.toArray(), s: a.model.scale.toArray() },
++        armatureWorld: arm ? arm.matrixWorld.toArray() : null, cam: (h as unknown as { camera: import('three').PerspectiveCamera }).camera.matrixWorld.toArray() };
++    },
+     /** Arianna's on-screen box in column px ({x, y, w, h}, her height `tall`, her middle `midY}). */
+     playerBox: () => home().playerBox(),
+     /** Move Arianna (to the nearest free spot); returns where she is. */
