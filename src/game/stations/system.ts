@@ -1050,6 +1050,11 @@ export class StationSystem {
     return this.d.follow.camera;
   }
 
+  /** For the tests: a world point on screen (column px). */
+  screenAt(x: number, y: number, z: number) {
+    return this.toScreen(new THREE.Vector3(x, y, z));
+  }
+
   private toScreen(v: THREE.Vector3) {
     const p = v.clone().project(this.cam());
     return { x: ((p.x + 1) / 2) * this.d.stage.width, y: ((1 - p.y) / 2) * this.d.stage.height, behind: p.z > 1 };
@@ -1133,7 +1138,9 @@ export class StationSystem {
     if (dir === 'down') return new THREE.Vector2(0, 1);
     if (dir === 'left') return new THREE.Vector2(-1, 0);
     if (dir === 'right') return new THREE.Vector2(1, 0);
-    const from = this.run!.st.focus;
+    // measured at the thing swiped (the station's focus can be far from it: the stove is across the kitchen)
+    const t = this.targetsOf(step)[0];
+    const from = t ? t.getWorldPosition(new THREE.Vector3()) : this.run!.st.focus;
     const a = this.toScreen(from), b = this.toScreen(from.clone().add(dir));
     return new THREE.Vector2(b.x - a.x, b.y - a.y).normalize();
   }

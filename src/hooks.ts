@@ -152,6 +152,8 @@ export function installHooks(d: Deps) {
     },
     /** Where the current step wants a touch (game px), the gesture and the swipe direction. */
     stationTarget: () => home().stations.targetOnScreen(),
+    /** A world point on screen (game px), for tests that drag from one thing to another. */
+    stationScreen: (x: number, y: number, z: number) => home().stations.screenAt(x, y, z),
     /** The task hint (src/game/hint.ts): ring, ghost hand, caption, count, meter, answers given. */
     hint: () => home().stations.hint.describe(),
     /**

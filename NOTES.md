@@ -780,4 +780,8 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   itself (the trophy); after that a replay reward. `QuestManager.friendly()` stores the quest that was on in
   `active.resume` and puts it back when the match is over; it does not use up the day's one replay
   (`tennis/scene.ts` `friendly`, `tennis/quest.ts` `choose()`; check: `quests.mjs --only v`).
+- Pierogi stove, hands-on (Dec 20, after the user: "extremely basic... just frying them"): drag them into the pot,
+  stir round with the finger, drag the floaters to the pan, three swipes up to flip them golden, a swipe onto the
+  plate, swirl the sour cream with the spoon, rub the dill on. Ten steps instead of fourteen taps (whole session 49).
+  The steps are listed in docs/PIEROGI.md section 0. Check: `pierogi.mjs --stove --hands` (real finger moves).
 - Next: apron and hand-wash opening, replay from Babcia after the quest, the filling choice (docs/PIEROGI.md phase 2).

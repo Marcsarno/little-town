@@ -8,6 +8,8 @@
 // --url URL: play the live build at that link (with --from/--to, a quick live check).
 // --stove: Djadju's Snore's short version (only the stove part), in place of the opening quest's whole session.
 // --snore-first: Djadju's Snore's cook step on a save that never made pierogi from scratch: it must be the whole session.
+// --hands: the stove steps done with real finger moves (drag each pierogi to the pot, stir round, drag the floaters to
+//   the pan, swipe up to flip, swipe to the plate, swirl the sour cream, rub the dill on); each must finish its step.
 import fs from 'node:fs';
 import { launch, serveDist } from '../lib.mjs';
 import { PHONE, layout, toClient } from '../layout.mjs';
@@ -93,6 +95,56 @@ const steps = a?.steps ?? 0;
 console.log(`  ${steps} steps`);
 if (stove) check('the stove version is the short one', steps > 0 && steps < 15, `${steps} steps`);
 if (snoreFirst || !stove) check('it is the whole session (mashing and dough first)', steps >= 20, `${steps} steps`);
+// --hands: real finger moves for the stove's steps (game px in, the page's mouse out)
+const hands = args.includes('--hands');
+const handMissed = [];
+const STOVE = { pot: [6.86, 0.95, -5.505], pan: [6.54, 0.83, -5.505], plate: [6.1, 0.9, -5.45] };
+const scr = (k) => page.evaluate((v) => __lt.stationScreen(v[0], v[1], v[2]), STOVE[k]);
+const mid = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+async function path(pts, dt = 1 / 30) {
+  const lay = await layout(page);
+  const cl = (p) => toClient(lay, p.x, p.y);
+  let c = cl(pts[0]);
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.down();
+  for (const p of pts.slice(1)) { c = cl(p); await page.mouse.move(c.x, c.y); await tick(dt); }
+  await page.mouse.up();
+}
+const line = (a, b, n = 14) => Array.from({ length: n + 1 }, (_, i) => ({ x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n }));
+const ring = (c, r0, r1, turns, n = 60) => Array.from({ length: n + 1 }, (_, i) => {
+  const k = i / n, a = k * turns * Math.PI * 2, r = r0 + (r1 - r0) * k;
+  return { x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r * 0.8 };
+});
+const stepNow = async () => (await st()).stations.active;
+/** The stove steps by their words; true when there was a move for it. */
+async function handsFor(cap) {
+  if (/^drop them in/i.test(cap) || /^scoop them out/i.test(cap)) {
+    const to = await scr(/^drop/i.test(cap) ? 'pot' : 'pan');
+    for (let n = 0; n < 4; n++) {
+      const t = await page.evaluate(() => __lt.stationTarget());
+      if (!t?.boxes?.length || t.phase !== 'steps') break;
+      await path(line(mid(t.boxes[0]), to));
+      await tick(0.6);
+    }
+    return true;
+  }
+  if (/^stir round/i.test(cap)) { await path(ring(await scr('pot'), 36, 36, 2.3)); return true; }
+  if (/flip/i.test(cap)) { const p = await scr('pan'); await path(line(p, { x: p.x, y: p.y - 150 }, 8)); return true; }
+  if (/^onto the plate/i.test(cap)) {
+    const t = await page.evaluate(() => __lt.stationTarget()), p = await scr('pan');
+    await path(line(p, { x: p.x + t.dir.x * 150, y: p.y + t.dir.y * 150 }, 8));
+    return true;
+  }
+  if (/sour cream/i.test(cap)) { await path(ring(await scr('plate'), 8, 44, 2.5, 90)); return true; }
+  if (/dill/i.test(cap)) {
+    const c = await scr('plate');
+    const pts = [];
+    for (let i = 0; i <= 80; i++) pts.push({ x: c.x + Math.sin(i * 0.35) * 40, y: c.y - 30 + i * 0.75 });
+    await path(pts);
+    return true;
+  }
+  return false;
+}
 const off = [];
 let last = -1, guard = 0;
 while (a && (a.phase === 'steps' || a.phase === 'react') && guard++ < 600) {
@@ -112,7 +164,11 @@ while (a && (a.phase === 'steps' || a.phase === 'react') && guard++ < 600) {
     }
     const pics = i >= from && i <= to;
     if (pics && (every || i % 3 === 0)) await shot(`s${String(i).padStart(2, '0')}-${cap}`);
-    if (t && t.kind === 'tap' && box) {
+    if (hands && await handsFor(hint?.caption ?? '')) {
+      await tick(0.4);
+      const a2 = await stepNow();
+      if (a2?.step === i && a2.phase === 'steps') { handMissed.push(`${i} ${hint?.caption}`); await page.evaluate(() => __lt.stationStep()); }
+    } else if (t && t.kind === 'tap' && box) {
       const c = toClient(lay, box.x + box.w / 2, box.y + box.h / 2);
       await page.mouse.click(c.x, c.y);
       await tick(0.3);
@@ -129,6 +185,7 @@ while (a && (a.phase === 'steps' || a.phase === 'react') && guard++ < 600) {
   a = (await st()).stations.active;
 }
 check('every step\'s target is on screen', !off.length, off.slice(0, 6).join(' | '));
+if (hands) check('every stove step was done by the finger moves alone', !handMissed.length, handMissed.join(' | '));
 if (to < 1e9) { await browser.close(); srv.close?.(); process.exit(off.length ? 1 : 0); }
 for (let t = 0; t < 12 && (await st()).stations.active; t += 0.5) {
   const b = (await st()).stations.active;

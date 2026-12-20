@@ -26,8 +26,27 @@ kept simple for this first version:
 - The pierogi, the rounds and the glass are 1.4 times real size (rounds 10.5 cm): a cartoon hand is as big as a real
   round and hid it in every close-up. She folds the half nearest her away from her (her hands at the round's sides),
   so the pinched edge faces the camera; the fold is filmed low from in front, the pinch from her front right.
-- At the stove the camera is behind the two of them (the stove is on the north wall); Babcia plops, stirs, scoops.
-  The plate is on the counter at Arianna's side. Finale: they turn round to the camera with the plate, "Smacznego!".
+- At the stove the camera is behind the two of them (the stove is on the north wall). The plate is on the counter at
+  Arianna's side. Finale: they turn round to the camera with the plate, "Smacznego!".
+- **The stove is hands-on (Dec 20, after the user: "extremely basic")**: ten steps instead of fourteen taps.
+  1. **Drop them in!** Drag four pierogi from the tray into the pot; a tap throws one in. Babcia steps aside so her
+     head is out of the shot from above, then plops the other eight.
+  2. **Stir round and round!** The slotted spoon (in Babcia's hand) follows the finger round the pot, and the pierogi
+     swirl with it. Two turns either way finish it. The water is half see-through, so they show.
+  3. **Scoop them out!** Drag each of the four floaters with the spoon to the pan; a tap scoops one. The other eight
+     stay in the pot ("The rest are for later!").
+  4. **Flip them!** Three swipes up: the pan jolts, they hop and turn over, a shade more golden each time.
+  5. **Onto the plate!** A swipe toward the plate. The plate is plain, made in code (`makePlate`), so her own golden
+     pierogi go on it; the quest prop has four pierogi baked into its mesh.
+  6. **Swirl the sour cream!** Her spoon (handle toward her, a dollop on it) draws blobs where the finger goes.
+  7. **Sprinkle the dill!** A rub over the plate; her hand is over the finger and the sprigs fall from it.
+
+  Everything on the plate is attached to it, so the finale carries the cream and the dill too. Every step's react()
+  finishes whatever is left, so the big button's hand and the test hook always reach the end. A swipe given as a
+  world direction is now measured at the step's first target, not at the station's focus (the focus is on the island,
+  across the kitchen; the plate arrow pointed the wrong way). `pierogi.mjs --hands` does the stove with real finger
+  moves (it uses the new `__lt.stationScreen(x, y, z)`) and fails if any step needed the hook.
+  Before/after: `docs/pierogi-stove-hands.png`.
 - **The short version is never the first (Dec 19)**: Djadju's Snore cooks the whole session when the save has never
   made pierogi from scratch (`home.ts` `doStation`). Straight to the whole session on a fresh unsaved game:
   `?nosave=1&quest=pierogi`.

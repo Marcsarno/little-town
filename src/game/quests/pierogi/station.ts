@@ -12,7 +12,7 @@ import { cloneModel, loadModel, type ModelAsset } from '../../../core/models';
 import type { Family, QuestPose } from '../../family';
 import { arcPoint, setWorldPos, worldPos } from '../../stations/kit';
 import { boing, popIn, popOut } from '../../stations/moves';
-import type { Activity, ActivityCtx, Step, StationEntry, StationId } from '../../stations/types';
+import type { Activity, ActivityCtx, Step, StationEntry, StationId, TouchApi } from '../../stations/types';
 import type { Who } from '../types';
 import { DoughBall, FlourHeap, Filling, FoldRound, Pinches, RolledRound, Sheet, Steam } from './dough';
 import { Reach } from './reach';
@@ -1194,20 +1194,59 @@ export function pierogiStation(h: PierogiHooks): Activity {
 
   // ================================================================== 6 and 7. the stove: boil, fry, serve
   function chapterStove(c: ActivityCtx, r: Run): Step[] {
-    const pot = r.o.pg_pot, tray = r.o.pg_tray;
+    // Hands-on at the stove: she drags the pierogi into the boiling water (Babcia's hand takes each one over the
+    // pot), stirs with her finger, scoops the floaters into the pan, flips them golden with swipes up, swipes them
+    // onto the plate, draws the sour cream on with the spoon and sprinkles the dill. Every step's react() finishes
+    // whatever is left, so the button's hand and the test hook always get to the end.
+    const pot = r.o.pg_pot, tray = r.o.pg_tray, sp = r.o.pg_slotted;
     let water: THREE.Mesh | null = null, pan: THREE.Object3D | null = null, plate: THREE.Object3D | null = null;
     const inPot: THREE.Object3D[] = [];
+    const swirl = new Map<THREE.Object3D, { a: number; rr: number }>();
     const floaters: THREE.Object3D[] = [];
+    const inPan: THREE.Object3D[] = [];
     const her = c.player.actor;
+    const UP = V(0, 1, 0);
     const potTop = () => worldPos(pot).add(V(0, 0.16, 0));
+    const flat = (v: THREE.Vector3) => v.clone().setY(0);
+    const isPier = (o: THREE.Object3D) => o.name === 'pg_pierogi' || o.name === 'pg_pierogi_frill';
+    const onTray = () => r.done.filter((o) => isPier(o) && o.visible && !inPot.includes(o));
+    /** A spot in the pot by its turn and its distance from the middle; `up` 0 is under the water, 1 floating. */
+    const inWater = (s: { a: number; rr: number }, up = 0) => potTop().add(V(Math.cos(s.a) * s.rr, -0.06 + 0.035 * up, Math.sin(s.a) * s.rr));
+    const panSpot = (i: number) => worldPos(pan!).add(V(-0.055 + (i % 2) * 0.11, 0.014, -0.045 + Math.floor(i / 2) * 0.09));
+    /** The nearest of `list` under the finger (null: none in reach). */
+    const nearest = (list: THREE.Object3D[], x: number, y: number, api: TouchApi) => {
+      let best: THREE.Object3D | null = null, bd = Infinity;
+      for (const o of list) {
+        const d = api.hit(o, x, y, 18);
+        if (d === null) continue;
+        const b = api.box(o);
+        const dd = d * 1000 + Math.hypot(x - (b.x + b.w / 2), y - (b.y + b.h / 2));
+        if (dd < bd) { bd = dd; best = o; }
+      }
+      return best;
+    };
+    /** Golden in the butter: k 0 (pale) .. 1 (golden), on each pierogi's own colour. */
+    const tint = (o: THREE.Object3D, k: number) => o.traverse((x) => {
+      const m = x as THREE.Mesh;
+      if (!m.isMesh) return;
+      if (!m.userData.own) {
+        m.material = (m.material as THREE.Material).clone();
+        m.userData.own = true;
+        m.userData.base = (m.material as THREE.MeshStandardMaterial).color.clone();
+      }
+      const b = m.userData.base as THREE.Color;
+      (m.material as THREE.MeshStandardMaterial).color.setRGB(b.r * (1 - 0.04 * k), b.g * (1 - 0.36 * k), b.b * (1 - 0.72 * k));
+    });
     const steps: Step[] = [];
+
+    // ---------------------------------------------------------------- to the stove
     steps.push({
       gesture: { kind: 'tap' }, target: tray, caption: 'To the stove!', icon: '🔥',
       async react() {
         // the tray, the stool and the two of them over to the stove; the pot is on, the water boils
         r.ari.freeAll();
         r.bab?.freeAll();
-        const pier = r.done.filter((o) => (o.name === 'pg_pierogi' || o.name === 'pg_pierogi_frill') && o.visible);
+        const pier = r.done.filter((o) => isPier(o) && o.visible);
         const pierOff = pier.map((o) => o.position.clone().sub(tray.position));
         await c.tween(0.3, (k) => { her.object.position.y = STOOL_H * (1 - k); });
         her.object.position.y = 0;
@@ -1224,7 +1263,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
         pot.scale.setScalar(1);
         pot.rotation.set(0, 0, 0);
         pot.position.copy(STOVE.pot).setY(topAt(c, STOVE.pot.x, STOVE.pot.z, STOVE.pot.y));
-        water = new THREE.Mesh(new THREE.CircleGeometry(0.128, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9fd3ee, roughness: 0.15, transparent: true, opacity: 0.85 }));
+        water = new THREE.Mesh(new THREE.CircleGeometry(0.128, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9fd3ee, roughness: 0.15, transparent: true, opacity: 0.5, depthWrite: false }));
         water.position.copy(pot.position).add(V(0, 0.13, 0));
         c.scene.add(water);
         r.done.push(water);
@@ -1242,199 +1281,591 @@ export function pierogiStation(h: PierogiHooks): Activity {
         r.ari.look = potTop();
         if (r.bab) r.bab.look = potTop();
         audio.bubbles(4);
-        sayB('The water is boiling. Babcia does the hot part!', 2.6);
+        sayB('The water is boiling!', 1.4);
         await c.wait(0.5);
       },
     });
-    for (let i = 0; i < 4; i++) {
-      steps.push({
-        gesture: { kind: 'tap' }, target: tray, caption: i === 0 ? 'Plop them in!' : 'Plop!', icon: '💦',
-        begin() {
-          // steep over the pot and the tray: Babcia's head and back fall below them, the plops show
-          if (i === 0) c.reframe({ side: 0, pitch: 76, fov: 40, facing: V(0, 0, -1), frame: [potTop().add(V(-0.16, 0, -0.1)), potTop().add(V(0.1, 0, 0.12)), tray] });
-        },
-        async react() {
-          const left = r.done.filter((o) => (o.name === 'pg_pierogi' || o.name === 'pg_pierogi_frill') && o.visible && !inPot.includes(o));
-          // three at a time, from the tray (Babcia's spoon), into the water
-          for (let j = 0; j < 3 && left[j]; j++) {
-            const o = left[j];
-            inPot.push(o);
-            const from = o.position.clone();
-            const a = (inPot.length * 2.4), rr = 0.03 + 0.06 * ((inPot.length * 7) % 5) / 5;
-            const to = potTop().add(V(Math.cos(a) * rr, -0.06, Math.sin(a) * rr));
-            void c.tween(0.45, (k) => o.position.copy(arcPoint(from, to, 0.2, k)));
-            await c.wait(0.12);
-          }
-          await c.wait(0.35);
-          audio.splash(0.2);
-          c.fx.burst(potTop(), 0xbfe6ff, 8);
-        },
-      });
-    }
-    steps.push({
-      gesture: { kind: 'rub', amount: 360 }, target: pot, caption: 'Stir gently!', icon: '🥄',
-      begin() {
-        // high over the pot, looking in: the pierogi in the water, and soon the ones that float up
-        const p = worldPos(pot);
-        c.reframe({ side: 4, pitch: 72, fov: 34, facing: V(0, 0, -1), frame: [p.clone().add(V(-0.2, 0.15, -0.16)), p.clone().add(V(0.2, 0.15, 0.16)), p.clone().add(V(0, 0.15, 0.3))] });
-        const sp = r.o.pg_slotted;
-        sp.visible = true;
-        sp.rotation.set(-1.1, 0, 0);
-        setWorldPos(sp, potTop().add(V(0, 0.05, 0)));
-        grip(r, 'slot', r.bab, 'R', sp, V(0, 0, 0));
-      },
-      progress(k) {
-        const a = k * Math.PI * 6;
-        setWorldPos(r.o.pg_slotted, potTop().add(V(Math.cos(a) * 0.06, 0.04, Math.sin(a) * 0.06)));
-        inPot.forEach((o, j) => { o.position.y = potTop().y - 0.06 + Math.sin(k * 6 + j) * 0.01; o.rotation.y += 0.02; });
-        if (Math.random() < 0.15) audio.bubbles(1);
-      },
-      async react() {
-        sayB('Wait... watch them!', 1.8);
-        await c.wait(0.6);
-        // they rise and float, one after another
-        for (let j = 0; j < Math.min(4, inPot.length); j++) {
-          const o = inPot[j];
-          floaters.push(o);
-          const y0 = o.position.y;
-          void c.tween(0.5, (k) => { o.position.y = y0 + (potTop().y - 0.025 - y0) * k; });
-          await c.wait(0.15);
-        }
-        sayA('They float!', 1.6);
-      },
-    });
-    for (let i = 0; i < 4; i++) {
-      steps.push({
-        gesture: { kind: 'tap' }, target: null, caption: i === 0 ? 'Tap a floater!' : 'Another one!', icon: '🥟',
-        targets: () => [floaters[i] ?? pot],
-        async react() {
-          const o = floaters[i] ?? inPot[i];
-          if (!o) return;
-          // Babcia scoops it with the slotted spoon into the pan (the others follow on their own at the end)
-          const sp = r.o.pg_slotted;
-          const from = o.position.clone();
-          await c.tween(0.25, (k) => setWorldPos(sp, from.clone().add(V(0, 0.03 - 0.03 * k, 0))));
-          const to = worldPos(pan!).add(V(-0.055 + (i % 2) * 0.11, 0.03, -0.045 + Math.floor(i / 2) * 0.09));
-          await c.tween(0.45, (k) => { const p = arcPoint(from, to, 0.12, k); o.position.copy(p); setWorldPos(sp, p.clone().add(V(0, -0.01, 0))); });
-          audio.sizzle(0.5);
-          if (i === 3) {
-            // the rest go into the pan too
-            for (let j = 4; j < inPot.length; j++) inPot[j].visible = false;
-            ungrip(r, 'slot', r.bab, 'R');
-            sp.visible = false;
-          }
-        },
-      });
-    }
-    steps.push({
-      gesture: { kind: 'hold', seconds: 1.6 }, target: null, caption: 'Fry them golden!', icon: '🍳',
-      targets: () => [pan!],
-      begin() {
-        c.reframe({ side: -6, pitch: 74, fov: 40, facing: V(0, 0, -1), frame: [pan!, pot] });
-        r.steam.group.position.copy(worldPos(pan!).add(V(0, 0.04, 0)));
-      },
-      progress(k) {
-        // golden brown in the butter
-        for (const o of floaters) o.traverse((x) => {
-          const m = x as THREE.Mesh;
-          if (!m.isMesh) return;
-          if (!m.userData.own) { m.material = (m.material as THREE.Material).clone(); m.userData.own = true; }
-          (m.material as THREE.MeshStandardMaterial).color.setRGB(1, 1 - 0.28 * k, 1 - 0.55 * k);
+
+    // ---------------------------------------------------------------- drag them into the pot
+    {
+      const DROPS = 4;
+      let drops = 0, finished = false;
+      let held: { o: THREE.Object3D; x: number; y: number; drag: boolean; home: THREE.Vector3 } | null = null;
+      const flights: Promise<void>[] = [];
+      /** Into the water with a splash (its spot: round the pot, a little further out each time). */
+      const plop = (o: THREE.Object3D, h = 0.14) => {
+        inPot.push(o);
+        const n = inPot.length;
+        const s = { a: n * 2.4, rr: 0.03 + 0.06 * ((n * 7) % 5) / 5 };
+        swirl.set(o, s);
+        const from = o.position.clone();
+        const f = c.tween(0.34, (k) => o.position.copy(arcPoint(from, inWater(s), h, k))).then(() => {
+          if (!c.live) return;
+          audio.splash(0.16 + Math.random() * 0.08);
+          c.fx.burst(inWater(s, 1).add(V(0, 0.02, 0)), 0xbfe6ff, 6);
         });
-        if (Math.random() < 0.2) audio.sizzle(0.3);
-      },
-      async react() {
-        sayB('Złote! Golden!', 1.8);
-      },
-    });
+        flights.push(f);
+        return f;
+      };
+      const letGoOf = () => { if (r.bab) r.bab.look = potTop(); };
+      /** Babcia a step to her right and back (her head stood in the middle of the shot from above). */
+      const aside = (dx: number) => {
+        const p = r.babPose;
+        if (!p) return Promise.resolve();
+        const x0 = p.x;
+        return c.tween(0.35, (k) => { p.x = x0 + dx * k * k * (3 - 2 * k); });
+      };
+      steps.push({
+        gesture: { kind: 'tap' }, caption: 'Drop them in!', icon: '💦',
+        get target() { return onTray()[0] ?? tray; },
+        targets: () => onTray().filter((o) => o !== held?.o),
+        meter: () => Math.min(1, drops / DROPS),
+        begin() {
+          // from right above the pot and the tray: both whole in the picture, so the drag goes from one to the other
+          void aside(0.3);
+          const t = worldPos(tray);
+          c.reframe({ side: 0, pitch: 82, fov: 40, facing: V(0, 0, -1), frame: [potTop().add(V(-0.16, 0, -0.12)), potTop().add(V(0, 0, 0.14)), t.clone().add(V(0.22, 0, -0.15)), t.clone().add(V(0.22, 0, 0.15))] });
+        },
+        aim(api) {
+          const o = onTray()[0];
+          return o ? api.screen(worldPos(o)) : null;
+        },
+        touch(x, y, api) {
+          if (finished || drops >= DROPS) return true;
+          const o = nearest(onTray(), x, y, api);
+          if (!o) return false;
+          api.progress();
+          held = { o, x, y, drag: false, home: o.position.clone() };
+          o.position.y += 0.03;
+          void boing(c, o, 0.2);
+          audio.squish();
+          if (r.bab) r.bab.look = worldPos(o);
+          r.ari.look = worldPos(o);
+          return true;
+        },
+        move(x, y, api) {
+          if (!held) return;
+          if (!held.drag && Math.hypot(x - held.x, y - held.y) < 10) return;
+          held.drag = true;
+          api.progress();
+          const p = api.floor(x, y, potTop().y + 0.06);
+          if (!p) return;
+          setWorldPos(held.o, p);
+          r.ari.look = p;
+        },
+        up(x, y, api) {
+          if (!held) return;
+          const h = held;
+          held = null;
+          letGoOf();
+          const over = !h.drag || api.hit(pot, x, y, 24) !== null || flat(worldPos(h.o)).distanceTo(flat(potTop())) < 0.2;
+          if (!over) {
+            // not over the pot: back onto the tray
+            const from = h.o.position.clone();
+            void c.tween(0.28, (k) => h.o.position.copy(arcPoint(from, h.home, 0.05, k)));
+            return;
+          }
+          drops++;
+          const s = api.screen(potTop());
+          api.good(s.x, s.y, `${drops}`);
+          void plop(h.o, h.drag ? 0.06 : 0.14);
+          if (drops >= DROPS) api.done();
+        },
+        async react() {
+          finished = true;
+          if (held) { const h = held; held = null; letGoOf(); void plop(h.o); }
+          await Promise.all(flights);
+          // the rest: Babcia's turn, plop plop plop
+          const rest = onTray();
+          if (rest.length) sayB('Babcia does the rest. Plop, plop!', 2);
+          for (const o of rest) { void plop(o); await c.wait(0.09); }
+          await Promise.all(flights);
+          r.ari.look = potTop();
+          await aside(-0.3);
+        },
+      });
+    }
+
+    // ---------------------------------------------------------------- stir with her finger
+    {
+      const TURN = Math.PI * 4;
+      let turned = 0, lastA: number | null = null;
+      const spoonAt = (x: number, y: number, api: TouchApi) => {
+        const c0 = potTop(), p = api.plane(x, y, UP, c0);
+        if (!p) return;
+        const d = flat(p).sub(flat(c0));
+        if (d.length() > 0.085) d.setLength(0.085);
+        setWorldPos(sp, c0.clone().add(d).add(V(0, -0.02, 0)));
+      };
+      const swirlBy = (d: number) => {
+        for (const o of inPot) {
+          const s = swirl.get(o)!;
+          s.a += d * 0.8;
+          o.position.copy(inWater(s)).add(V(0, Math.sin(s.a * 3) * 0.006, 0));
+          o.rotation.y -= d * 0.8;
+        }
+      };
+      steps.push({
+        gesture: { kind: 'rub', amount: 1 }, target: pot, caption: 'Stir round and round!', icon: '🥄',
+        meter: () => Math.min(1, turned / TURN),
+        begin() {
+          // high over the pot, looking in: the pierogi in the water, and soon the ones that float up
+          const p = worldPos(pot);
+          c.reframe({ side: 4, pitch: 72, fov: 34, facing: V(0, 0, -1), frame: [p.clone().add(V(-0.2, 0.15, -0.16)), p.clone().add(V(0.2, 0.15, 0.16)), p.clone().add(V(0, 0.15, 0.3))] });
+          sp.visible = true;
+          sp.rotation.set(-1.1, 0, 0);
+          setWorldPos(sp, potTop().add(V(0.05, -0.02, 0)));
+          grip(r, 'slot', r.bab, 'R', sp, V(0, 0, 0));
+        },
+        area(api) { return { ...api.box(pot), name: 'pot' }; },
+        aim(api) { return api.screen(potTop()); },
+        touch(x, y, api) {
+          if (turned >= TURN) return true;
+          if (api.hit(pot, x, y, 30) === null) return false;
+          const s = api.screen(potTop());
+          lastA = Math.atan2(y - s.y, x - s.x);
+          spoonAt(x, y, api);
+          api.progress();
+          return true;
+        },
+        move(x, y, api) {
+          if (lastA === null || turned >= TURN) return;
+          spoonAt(x, y, api);
+          const s = api.screen(potTop());
+          if (Math.hypot(x - s.x, y - s.y) < 6) return;
+          const a = Math.atan2(y - s.y, x - s.x);
+          let d = a - lastA;
+          if (d > Math.PI) d -= Math.PI * 2;
+          if (d < -Math.PI) d += Math.PI * 2;
+          lastA = a;
+          turned += Math.abs(d);
+          swirlBy(d);
+          api.progress();
+          if (Math.random() < 0.08) audio.bubbles(1);
+          if (turned >= TURN) api.done();
+        },
+        up() { lastA = null; },
+        async react() {
+          lastA = null;
+          // (the test hook, or the button let go early: the spoon finishes its rounds by itself)
+          if (turned < TURN) {
+            const left = TURN - turned;
+            let was = 0;
+            await c.tween(Math.min(1, left / TURN + 0.3), (k) => {
+              const a = left * k, d = a - was;
+              was = a;
+              swirlBy(d);
+              setWorldPos(sp, potTop().add(V(Math.cos(turned + a) * 0.06, -0.02, Math.sin(turned + a) * 0.06)));
+            });
+            turned = TURN;
+          }
+          sayB('Wait... watch them!', 1.8);
+          await c.wait(0.6);
+          // they rise and float, one after another
+          for (let j = 0; j < Math.min(4, inPot.length); j++) {
+            const o = inPot[j], s = swirl.get(o)!;
+            floaters.push(o);
+            const from = o.position.clone();
+            void c.tween(0.5, (k) => o.position.lerpVectors(from, inWater(s, 1), k));
+            await c.wait(0.15);
+          }
+          sayA('They float!', 1.6);
+          await c.wait(0.4);
+        },
+      });
+    }
+
+    // ---------------------------------------------------------------- scoop the floaters into the pan
+    {
+      const SCOOPS = 4;
+      let finished = false;
+      let held: { o: THREE.Object3D; x: number; y: number; drag: boolean } | null = null;
+      const flights: Promise<void>[] = [];
+      const left = () => floaters.filter((o) => !inPan.includes(o));
+      const rest = () => potTop().add(V(0.07, 0.03, 0.04));
+      /** Off the spoon into the pan, with a sizzle; the spoon goes back over the pot. */
+      const toPan = (o: THREE.Object3D, h: number) => {
+        const i = inPan.length;
+        inPan.push(o);
+        const from = o.position.clone(), to = panSpot(i);
+        const f = c.tween(0.4, (k) => {
+          const p = arcPoint(from, to, h, k);
+          o.position.copy(p);
+          setWorldPos(sp, p.clone().add(V(0, -0.008, 0)));
+        }).then(async () => {
+          if (!c.live) return;
+          audio.sizzle(0.5);
+          c.fx.burst(to.clone().add(V(0, 0.03, 0)), 0xffe08a, 5);
+          const s0 = worldPos(sp);
+          await c.tween(0.25, (k) => setWorldPos(sp, s0.clone().lerp(rest(), k)));
+        });
+        flights.push(f);
+        return f;
+      };
+      steps.push({
+        gesture: { kind: 'tap' }, caption: 'Scoop them out!', icon: '🥄',
+        get target() { return left()[0] ?? pot; },
+        targets: () => left().filter((o) => o !== held?.o),
+        meter: () => Math.min(1, inPan.length / SCOOPS),
+        begin() {
+          // the pot and the pan side by side, from up high: the scoop goes from one to the other
+          c.reframe({ side: 0, pitch: 74, fov: 40, facing: V(0, 0, -1), frame: [potTop().add(V(0.14, 0, 0)), worldPos(pan!).add(V(-0.13, 0.04, 0)), worldPos(pan!).add(V(0, 0.04, 0.14)), potTop().add(V(0, 0, -0.14))] });
+          r.steam.group.position.copy(worldPos(pan!).add(V(0, 0.04, 0)));
+          setWorldPos(sp, rest());
+        },
+        aim(api) {
+          const o = left()[0];
+          return o ? api.screen(worldPos(o)) : null;
+        },
+        touch(x, y, api) {
+          if (finished || inPan.length >= SCOOPS) return true;
+          const o = nearest(left(), x, y, api);
+          if (!o) return false;
+          api.progress();
+          held = { o, x, y, drag: false };
+          // the slotted spoon slides in under it and lifts it out of the water
+          setWorldPos(sp, worldPos(o).add(V(0, -0.008, 0)));
+          o.position.y += 0.03;
+          setWorldPos(sp, worldPos(o).add(V(0, -0.008, 0)));
+          audio.splash(0.08);
+          r.ari.look = worldPos(o);
+          return true;
+        },
+        move(x, y, api) {
+          if (!held) return;
+          if (!held.drag && Math.hypot(x - held.x, y - held.y) < 10) return;
+          held.drag = true;
+          api.progress();
+          const p = api.floor(x, y, potTop().y + 0.05);
+          if (!p) return;
+          setWorldPos(held.o, p);
+          setWorldPos(sp, p.clone().add(V(0, -0.008, 0)));
+          r.ari.look = p;
+        },
+        up(x, y, api) {
+          if (!held) return;
+          const h = held;
+          held = null;
+          const over = !h.drag || api.hit(pan!, x, y, 24) !== null || flat(worldPos(h.o)).distanceTo(flat(worldPos(pan!))) < 0.15;
+          if (!over) {
+            // not over the pan: back into the water
+            const s = swirl.get(h.o)!, from = h.o.position.clone();
+            void c.tween(0.28, (k) => h.o.position.copy(arcPoint(from, inWater(s, 1), 0.04, k)));
+            void c.tween(0.28, (k) => setWorldPos(sp, worldPos(h.o).lerp(rest(), k)));
+            return;
+          }
+          const s = api.screen(worldPos(pan!));
+          api.good(s.x, s.y, `${inPan.length + 1}`);
+          void toPan(h.o, h.drag ? 0.04 : 0.12);
+          r.ari.look = worldPos(pan!);
+          if (inPan.length >= SCOOPS) api.done();
+        },
+        async react() {
+          finished = true;
+          if (held) { const h = held; held = null; void toPan(h.o, 0.1); }
+          await Promise.all(flights);
+          for (const o of left()) { await toPan(o, 0.12); }
+          await Promise.all(flights);
+          ungrip(r, 'slot', r.bab, 'R');
+          await popOut(c, sp, 0.2);
+          sp.visible = false;
+          sayB('The rest are for later!', 1.8);
+        },
+      });
+    }
+
+    // ---------------------------------------------------------------- flip them golden
+    {
+      const up = new Map<THREE.Object3D, boolean>();
+      const H = 0.017 * PG_S;
+      const words = ['Flip them!', 'Flip again!', 'One more flip!'];
+      for (let i = 0; i < 3; i++) {
+        steps.push({
+          gesture: { kind: 'swipe', dir: 'up' }, target: null, caption: words[i], icon: '🍳',
+          targets: () => [pan!],
+          begin() {
+            if (i > 0) return;
+            // lower and from the front: the hop up out of the pan shows
+            c.reframe({ side: 26, pitch: 60, fov: 38, facing: V(0, 0, -1), frame: [worldPos(pan!).add(V(-0.15, 0, 0.13)), worldPos(pan!).add(V(0.15, 0, -0.13)), worldPos(pan!).add(V(0, 0.24, 0))] });
+            r.ari.look = worldPos(pan!);
+            if (r.bab) r.bab.look = worldPos(pan!);
+            sayB('Swipe up, and they flip!', 2);
+          },
+          async react() {
+            // a jolt of the pan, and up they go, turning over in the air; each time a little more golden
+            const p0 = pan!.position.clone();
+            void c.tween(0.25, (k) => { pan!.position.y = p0.y + Math.sin(k * Math.PI) * 0.025; }).then(() => pan!.position.copy(p0));
+            audio.whoosh(1.3);
+            const k1 = (i + 1) / 3, k0 = i / 3;
+            await Promise.all(inPan.map(async (o, j) => {
+              await c.wait(j * 0.04);
+              const q0 = o.quaternion.clone(), y0 = o.position.y, was = up.get(o) ?? false;
+              const axis = V(1, 0, 0);
+              await c.tween(0.55, (k) => {
+                o.position.y = y0 + Math.sin(k * Math.PI) * (0.13 + j * 0.01) + (was ? -H : H) * k;
+                o.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(axis, Math.PI * k).multiply(q0));
+                tint(o, k0 + (k1 - k0) * k);
+              });
+              up.set(o, !was);
+            }));
+            audio.sizzle(0.6);
+            c.fx.burst(worldPos(pan!).add(V(0, 0.05, 0)), 0xffd36b, 8);
+            if (i === 2) sayB('Złote! Golden!', 1.8);
+            await c.wait(0.15);
+          },
+        });
+      }
+    }
+
+    // ---------------------------------------------------------------- swipe them onto the plate
     steps.push({
-      gesture: { kind: 'tap' }, target: null, caption: 'Onto the plate!', icon: '🍽️',
+      gesture: { kind: 'swipe', dir: flat(STOVE.plate).sub(flat(STOVE.pan)).normalize() }, target: null, caption: 'Onto the plate!', icon: '🍽️',
       targets: () => [pan!],
-      async react() {
-        // the empty tray goes; the plate is on the counter at her side
+      begin() {
+        // the empty tray goes; a plate on the counter at her side
         void popOut(c, tray, 0.25);
-        plate = h.prop('pierogi_plate');
+        plate = makePlate();
         plate.position.set(STOVE.plate.x, topAt(c, STOVE.plate.x, STOVE.plate.z, STOVE.plate.y), STOVE.plate.z);
         c.scene.add(plate);
         r.done.push(plate);
-        await popIn(c, plate, 0.3);
-        for (const o of floaters) {
-          const from = o.position.clone();
-          void c.tween(0.4, (k) => o.position.copy(arcPoint(from, worldPos(plate!).add(V(0, 0.05, 0)), 0.15, k))).then(() => { o.visible = false; });
-          await c.wait(0.1);
-        }
-        audio.pop(1);
-        r.steam.group.position.copy(worldPos(plate).add(V(0, 0.05, 0)));
-        c.reframe({ side: -10, pitch: 72, fov: 40, facing: V(0, 0, -1), frame: [plate, pan!] });
-      },
-    });
-    steps.push({
-      gesture: { kind: 'tap' }, target: null, caption: 'Sour cream!', icon: '🥛',
-      targets: () => [plate!],
-      begin() {
-        // the plate alone, from up high: what goes on top shows
-        const q = worldPos(plate!);
-        c.reframe({ side: -20, pitch: 74, fov: 40, facing: V(0, 0, -1), frame: [q.clone().add(V(-0.17, 0, -0.15)), q.clone().add(V(0.17, 0, 0.15)), q.clone().add(V(0, 0.06, 0))] });
+        void popIn(c, plate, 0.3);
+        const q = worldPos(plate);
+        c.reframe({ side: -45, pitch: 62, fov: 40, facing: V(0, 0, -1), frame: [q.clone().add(V(-0.16, 0, 0)), q.clone().add(V(0, 0, -0.16)), q.clone().add(V(0, 0, 0.12)), pan!] });
+        r.ari.look = worldPos(plate);
       },
       async react() {
-        const blob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 10).scale(1, 0.55, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
-        blob.position.copy(worldPos(plate!).add(V(0.02, 0.06, 0)));
-        c.scene.add(blob);
-        r.done.push(blob);
-        await popIn(c, blob, 0.3);
-        audio.squish();
-      },
-    });
-    steps.push({
-      gesture: { kind: 'tap' }, target: null, caption: 'Dill on top!', icon: '🌿',
-      targets: () => [plate!],
-      async react() {
-        for (let j = 0; j < 4; j++) {
-          const d = pg(r, 'pg_dill');
-          d.position.copy(worldPos(plate!).add(V(-0.04 + j * 0.03, 0.07, (j % 2) * 0.03 - 0.015)));
-          d.rotation.y = j * 1.3;
-          c.scene.add(d);
-          r.done.push(d);
-          void popIn(c, d, 0.2);
-          await c.wait(0.08);
-        }
-        audio.sparkle(0.2);
-        r.chapter = 6;
-        r.ari.freeAll();
-        r.bab?.freeAll();
-        // the finale: she picks up the plate and the two of them turn round to us
+        // they slide off the pan in a row and land in a ring on the plate
         const pl = plate!;
-        const y0 = her.yaw, p0 = pl.position.clone();
-        const fwd = () => V(Math.sin(her.yaw), 0, Math.cos(her.yaw));
-        const held = () => her.object.position.clone().add(V(0, 0.5, 0)).addScaledVector(fwd(), 0.2);
-        const hands = () => {
-          const at = pl.position, rt = V(-fwd().z, 0, fwd().x);
-          r.ari.hand('L', at.clone().addScaledVector(rt, -0.11).add(V(0, 0.02, 0)));
-          r.ari.hand('R', at.clone().addScaledVector(rt, 0.11).add(V(0, 0.02, 0)));
-        };
-        r.binds.set('plate', hands);
-        if (r.babPose) r.babPose.yaw = 0.35;
-        r.steam.group.visible = false;
-        await c.tween(0.9, (k) => {
-          const e = k * k * (3 - 2 * k);
-          her.yaw = y0 + (Math.PI) * e;
-          pl.position.lerpVectors(p0, held(), Math.min(1, e * 1.3));
+        const flights = inPan.map(async (o, j) => {
+          await c.wait(j * 0.1);
+          const a = j * Math.PI / 2 + Math.PI / 4;
+          const to = pl.localToWorld(V(Math.cos(a) * 0.055, 0.019, Math.sin(a) * 0.055));
+          const from = o.position.clone(), y0 = o.rotation.y;
+          await c.tween(0.42, (k) => { o.position.copy(arcPoint(from, to, 0.12, k)); o.rotation.y = y0 + (-a - y0) * k; });
+          pl.attach(o);
+          audio.pop(1 + j * 0.1);
         });
-        her.yaw = y0 + Math.PI;
-        r.ari.look = null;
-        if (r.bab) r.bab.look = null;
-        r.chapter = 7;
-        c.reframe({ side: 180, pitch: 12, fov: 40, facing: V(0, 0, 1), frame: [pl, V(STOVE.ari.x, 1.45, STOVE.ari.z), V(STOVE.bab.x, 1.62, STOVE.bab.z), V(STOVE.ari.x, 0.6, STOVE.ari.z), V(STOVE.bab.x, 0.6, STOVE.bab.z)] });
-        sayB('Smacznego! Enjoy your meal!', 2.4);
-        await c.wait(0.6);
-        sayA('Smacznego!', 1.6);
-        void fam()?.playOnce('babcia', 'cheer');
-        await c.wait(1.4);
-        r.binds.delete('plate');
+        await Promise.all(flights);
+        r.steam.group.position.copy(worldPos(pl).add(V(0, 0.05, 0)));
       },
     });
+
+    // ---------------------------------------------------------------- draw the sour cream on
+    {
+      const BLOBS = 12;
+      const spoon = r.o.pg_spoon;
+      const blobs: THREE.Object3D[] = [];
+      const blobGeo = new THREE.SphereGeometry(0.016, 14, 9).scale(1, 0.55, 1);
+      const blobMat = new THREE.MeshStandardMaterial({ color: 0xfffdf6, roughness: 0.35 });
+      let last: THREE.Vector3 | null = null, travel = 0;
+      /** The top of whatever is on the plate under a point (the pierogi, or the plate). */
+      const surface = (p: THREE.Vector3) => {
+        const ray = new THREE.Raycaster(p.clone().setY(p.y + 0.3), V(0, -1, 0), 0, 0.6);
+        const hit = ray.intersectObject(plate!, true).find((h) => h.object.visible && !blobs.includes(h.object));
+        return hit ? hit.point.y : worldPos(plate!).y + 0.02;
+      };
+      const onPlate = (x: number, y: number, api: TouchApi) => {
+        const q = worldPos(plate!).add(V(0, 0.03, 0)), p = api.plane(x, y, UP, q);
+        if (!p) return null;
+        const d = flat(p).sub(flat(q));
+        if (d.length() > 0.17) return null;
+        if (d.length() > 0.085) d.setLength(0.085);
+        return q.clone().add(d);
+      };
+      const spoonTo = (p: THREE.Vector3) => setWorldPos(spoon, V(p.x, surface(p) + 0.03, p.z));
+      const addBlob = (p: THREE.Vector3) => {
+        if (blobs.length >= BLOBS) return;
+        const b = new THREE.Mesh(blobGeo, blobMat);
+        b.position.set(p.x, surface(p) + 0.004, p.z);
+        b.rotation.y = Math.random() * 3;
+        c.scene.add(b);
+        plate!.attach(b);
+        blobs.push(b);
+        void popIn(c, b, 0.18, b.scale.clone().multiplyScalar(0.8 + Math.random() * 0.4));
+        if (blobs.length % 3 === 1) audio.squish();
+      };
+      steps.push({
+        gesture: { kind: 'rub', amount: 1 }, target: null, caption: 'Swirl the sour cream!', icon: '🥛',
+        targets: () => [plate!],
+        meter: () => Math.min(1, blobs.length / BLOBS),
+        begin() {
+          // the plate alone, from up high: what goes on top shows
+          const q = worldPos(plate!);
+          c.reframe({ side: -20, pitch: 74, fov: 40, facing: V(0, 0, -1), frame: [q.clone().add(V(-0.17, 0, -0.15)), q.clone().add(V(0.17, 0, 0.15)), q.clone().add(V(0, 0.06, 0))] });
+          // her spoon, with a dollop on it, handle toward her
+          spoon.visible = true;
+          spoon.rotation.set(0.25, Math.PI, 0);
+          spoon.scale.setScalar(1);
+          const dollop = new THREE.Mesh(blobGeo, blobMat);
+          dollop.name = 'dollop';
+          dollop.position.set(0, 0.008, 0.012);
+          spoon.add(dollop);
+          spoonTo(worldPos(plate!).add(V(0.06, 0.03, 0.05)));
+          grip(r, 'cream', r.ari, 'R', spoon, V(0, 0, -0.11));
+          r.ari.leanTo = 0.15;
+        },
+        area(api) { return { ...api.box(plate!), name: 'plate' }; },
+        aim(api) { return api.screen(worldPos(plate!)); },
+        touch(x, y, api) {
+          if (blobs.length >= BLOBS) return true;
+          const p = onPlate(x, y, api);
+          if (!p) return false;
+          last = p;
+          travel = 0;
+          spoonTo(p);
+          addBlob(p);
+          api.progress();
+          return true;
+        },
+        move(x, y, api) {
+          if (!last || blobs.length >= BLOBS) return;
+          const p = onPlate(x, y, api);
+          if (!p) return;
+          spoonTo(p);
+          travel += p.distanceTo(last);
+          last = p;
+          if (travel < 0.014) return;
+          travel = 0;
+          addBlob(p);
+          api.progress();
+          if (blobs.length >= BLOBS) api.done();
+        },
+        up() { last = null; },
+        async react() {
+          last = null;
+          // the rest in a swirl from the middle out
+          const q = worldPos(plate!);
+          for (let j = blobs.length; j < BLOBS; j++) {
+            const a = j * 0.9, rr = 0.015 + 0.065 * (j / BLOBS);
+            const p = q.clone().add(V(Math.cos(a) * rr, 0, Math.sin(a) * rr));
+            spoonTo(p);
+            addBlob(p);
+            await c.wait(0.05);
+          }
+          spoon.getObjectByName('dollop')?.removeFromParent();
+          audio.squish();
+          ungrip(r, 'cream', r.ari, 'R');
+          r.ari.leanTo = 0;
+          await popOut(c, spoon, 0.2);
+          spoon.visible = false;
+        },
+      });
+    }
+
+    // ---------------------------------------------------------------- sprinkle the dill
+    {
+      const DILL = 8;
+      let n = 0, last: THREE.Vector3 | null = null, travel = 0;
+      const onPlate = (x: number, y: number, api: TouchApi) => {
+        const q = worldPos(plate!).add(V(0, 0.04, 0)), p = api.plane(x, y, UP, q);
+        if (!p) return null;
+        const d = flat(p).sub(flat(q));
+        if (d.length() > 0.17) return null;
+        if (d.length() > 0.08) d.setLength(0.08);
+        return q.clone().add(d);
+      };
+      /** A pinch of dill: it falls from her fingers onto the plate. */
+      const sprinkle = (p: THREE.Vector3) => {
+        if (n >= DILL) return;
+        n++;
+        const d = pg(r, 'pg_dill');
+        const to = p.clone().add(V((Math.random() - 0.5) * 0.02, 0.012, (Math.random() - 0.5) * 0.02));
+        d.rotation.y = Math.random() * Math.PI * 2;
+        d.position.copy(to).add(V(0, 0.06, 0));
+        c.scene.add(d);
+        r.done.push(d);
+        const from = d.position.clone();
+        void c.tween(0.25, (k) => d.position.lerpVectors(from, to, k * k)).then(() => { if (plate && d.parent) plate.attach(d); });
+        r.ari.hand('R', p.clone().add(V(0, 0.08, 0.02)), { flat: 0.6 });
+        if (n % 2) audio.sparkle(0.08);
+      };
+      steps.push({
+        gesture: { kind: 'rub', amount: 1 }, target: null, caption: 'Sprinkle the dill!', icon: '🌿',
+        targets: () => [plate!],
+        meter: () => Math.min(1, n / DILL),
+        area(api) { return { ...api.box(plate!), name: 'plate' }; },
+        aim(api) { return api.screen(worldPos(plate!)); },
+        touch(x, y, api) {
+          if (n >= DILL) return true;
+          const p = onPlate(x, y, api);
+          if (!p) return false;
+          last = p;
+          travel = 0;
+          sprinkle(p);
+          api.progress();
+          return true;
+        },
+        move(x, y, api) {
+          if (!last || n >= DILL) return;
+          const p = onPlate(x, y, api);
+          if (!p) return;
+          travel += p.distanceTo(last);
+          last = p;
+          r.ari.hand('R', p.clone().add(V(0, 0.08, 0.02)), { flat: 0.6 });
+          if (travel < 0.022) return;
+          travel = 0;
+          sprinkle(p);
+          api.progress();
+          if (n >= DILL) api.done();
+        },
+        up() { last = null; },
+        async react() {
+          last = null;
+          const q = worldPos(plate!).add(V(0, 0.04, 0));
+          while (n < DILL) {
+            const a = n * 2.1, rr = 0.02 + 0.05 * ((n * 3) % 4) / 4;
+            sprinkle(q.clone().add(V(Math.cos(a) * rr, 0, Math.sin(a) * rr)));
+            await c.wait(0.07);
+          }
+          await c.wait(0.3);
+          audio.sparkle(0.2);
+          r.chapter = 6;
+          r.ari.freeAll();
+          r.bab?.freeAll();
+          // the finale: she picks up the plate and the two of them turn round to us
+          const pl = plate!;
+          const y0 = her.yaw, p0 = pl.position.clone();
+          const fwd = () => V(Math.sin(her.yaw), 0, Math.cos(her.yaw));
+          const held = () => her.object.position.clone().add(V(0, 0.5, 0)).addScaledVector(fwd(), 0.2);
+          const hands = () => {
+            const at = pl.position, rt = V(-fwd().z, 0, fwd().x);
+            r.ari.hand('L', at.clone().addScaledVector(rt, -0.11).add(V(0, 0.02, 0)));
+            r.ari.hand('R', at.clone().addScaledVector(rt, 0.11).add(V(0, 0.02, 0)));
+          };
+          r.binds.set('plate', hands);
+          if (r.babPose) r.babPose.yaw = 0.35;
+          r.steam.group.visible = false;
+          await c.tween(0.9, (k) => {
+            const e = k * k * (3 - 2 * k);
+            her.yaw = y0 + (Math.PI) * e;
+            pl.position.lerpVectors(p0, held(), Math.min(1, e * 1.3));
+          });
+          her.yaw = y0 + Math.PI;
+          r.ari.look = null;
+          if (r.bab) r.bab.look = null;
+          r.chapter = 7;
+          c.reframe({ side: 180, pitch: 12, fov: 40, facing: V(0, 0, 1), frame: [pl, V(STOVE.ari.x, 1.45, STOVE.ari.z), V(STOVE.bab.x, 1.62, STOVE.bab.z), V(STOVE.ari.x, 0.6, STOVE.ari.z), V(STOVE.bab.x, 0.6, STOVE.bab.z)] });
+          sayB('Smacznego! Enjoy your meal!', 2.4);
+          await c.wait(0.6);
+          sayA('Smacznego!', 1.6);
+          void fam()?.playOnce('babcia', 'cheer');
+          await c.wait(1.4);
+          r.binds.delete('plate');
+        },
+      });
+    }
     return steps;
   }
+}
+
+/** A plain white plate with a lilac middle (the quest plate's look, without the pierogi it carries). */
+function makePlate() {
+  const g = new THREE.Group();
+  g.name = 'pg_plate';
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.115, 0.016, 32).translate(0, 0.008, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
+  const mid = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.004, 32).translate(0, 0.017, 0), new THREE.MeshStandardMaterial({ color: 0xf3e6ff, roughness: 0.4 }));
+  for (const m of [rim, mid]) { m.castShadow = true; m.receiveShadow = true; g.add(m); }
+  return g;
 }
 
 /** A small clock face (the dough's rest, sped up). */
