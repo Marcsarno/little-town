@@ -791,4 +791,9 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   (read from the running game: the arm guard and the 20 degree chin tip included) and the game camera. See
   `blender/polish/README.md`. The user has the ZIP (3 renders and NOTES.txt). WAITING for their targets; pass 2
   then picks 2 or 3 changes that read at game size, never over `public/models/arianna.glb`.
+- Polish round 2 (Dec 20, the user: "Review the actual game first... Don't default to Arianna"): after a phone-size
+  tour of every place I picked the outdoor ground, the town streets (plum AO stains on a 1.5 m tile grid, slab paint)
+  and the grass (one flat green in the park, the yard, the verges). BEFORE ZIP sent (2 sets, in-game + Blender
+  close-ups, a NOTES.txt each); tools in `blender/polish/` (`ground_capture.py`, `ground_gameshots.sh`, README round
+  2). WAITING for the user's targets; Arianna's round 1 targets are also still to come. Runner-up: the pierogi food.
 - Next: apron and hand-wash opening, replay from Babcia after the quest, the filling choice (docs/PIEROGI.md phase 2).

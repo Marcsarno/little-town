@@ -63,3 +63,23 @@ node blender/polish/gamecap.mjs ../dist-pose OUT '[0.4,-2.2]'
 - Not reproduced: Baxter and the family, the buttons on screen, three.js shadow-map softness
   (Cycles casts true soft shadows), the game's model compression (renders use the uncompressed
   GLB, the same shapes).
+
+## Round 2: the outdoor ground (Dec 20, 2026)
+
+The user asked me to review the whole game and pick what needs polish most (not Arianna by
+default). After a phone-size tour of every place, I picked the outdoor ground: the town streets
+(stained tiles, thick paint, half of every arrival screen) and the grass (one flat green in the
+park, the yard and the verges). The user has the ZIP (READ_ME_FIRST.txt, 1_Streets, 2_Grass, a
+NOTES.txt each). Waiting for their targets.
+
+| file | what |
+| --- | --- |
+| `ground_capture.py` | Blender close-ups of town.glb / house.glb: `--views street34,streettop,lawn,yard`, `--town` / `--house` for a new version, `--tag AFTER` |
+| `ground_gameshots.sh` | the four in-game views from a real build (full-day flow test + home tour), named like the ZIP |
+
+Where the flaws come from (for pass 2): `blender/town/roads.py` `road_surface()` gives every
+1.5 m road square its own grey (`road` / `road_dark` by noise per face), and the AO bake
+(`lib/common.py` `bake_ao`) darkens each grid vertex toward the plum shadow tint wherever a
+raised dash or bay line is near, so the stain spreads over the whole square. The paint
+(`centre_dashes`, `bay_paint`) is raised slabs. The lawns are `col='grass'` grids. A new version
+is built next to the shipped one (new GLB names); the shipped models stay as they are.
