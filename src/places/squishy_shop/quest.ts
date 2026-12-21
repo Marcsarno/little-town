@@ -134,6 +134,7 @@ export class ShopQuests extends QuietScene {
     }
     st.container.insertBefore(p, st.container.querySelector('.hud'));
     this.panel = p;
+    this.shop.questStage.container.classList.add('q-picking');
     this.placePanel();
     this.hint ??= new PlaceHint(st.container);
     this.hint.root.style.zIndex = '40';   // over the presents' card
@@ -159,6 +160,7 @@ export class ShopQuests extends QuietScene {
   private hidePanel() {
     this.panel?.remove();
     this.panel = null;
+    this.shop.questStage.container.classList.remove('q-picking');
   }
 
   update(dt: number) {

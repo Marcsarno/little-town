@@ -53,6 +53,11 @@ the same kinds of button in the same places:
 - **Chores do not crowd the quest's thing** (`home-scene.ts` `QUIET_R`): while a quest step's thing is active,
   any other station, view or person within 2.5 m of it is not offered (no button, no sparkle) unless she is at
   least 1 m nearer to that other thing.
+- **Chores wait for the quest** (Dec 21, `home-scene.ts` `waits`): while a quest step is on, a chore in the same room
+  as the step's thing is not offered at all, and none is while Baxter shows the way. In a scene that plays by itself
+  ("Here comes Mom!") nothing is offered. Beside someone with the "!", their Talk wins over a hug for a neighbour.
+- **Out means out** (Dec 21, `StationSystem.cooling`): after ✕ Stop or a finished task no action button shows until her
+  finger has rested 0.9 s or she has walked 0.35 m, so tapping to get out never starts the same thing again.
 - **Swipes and scrubs answer the finger** (`src/ui/trail.ts`, `stations/system.ts` `feel`): while a step wants a
   touch, rub or swipe, a glowing white-and-gold trail follows her finger (fades in 0.34 s, over the game, never
   catches taps); while a scrub counts, sparkles fall off the finger and a soft squeak climbs in pitch as the thing

@@ -229,11 +229,17 @@ export class Hint {
     this.ring.style.left = cx + 'px';
     this.ring.style.top = cy + 'px';
     this.ring.style.setProperty('--d', d + 'px');
+    // while her finger is working the ring and the words step back, so she sees the plate she scrubs and not a circle on it
+    const working = !this.fresh && this.idle < 0.7 && (s.gesture === 'rub' || s.gesture === 'hold' || s.gesture === 'drag');
+    this.ring.style.opacity = this.cap.style.opacity = working ? '0' : '';
     if (s.caption) {
       // above the ring, or below it when the top of the play area is near; kept inside the column
       const pr = this.play();
       const W = pr.x * 2 + pr.w;
-      const above = cy - d / 2 - 46 > pr.y;
+      // never over what somebody is saying: under the ring then
+      const say = this.container.querySelector<HTMLElement>('.q-say:not([hidden])');
+      const sayEnd = say ? say.getBoundingClientRect().bottom - this.container.getBoundingClientRect().top : 0;
+      const above = cy - d / 2 - 46 > Math.max(pr.y, sayEnd - 8);
       this.cap.hidden = false;
       if (!this.capW) this.capW = this.cap.offsetWidth;   // once per caption (a layout read)
       const half = Math.min(W / 2 - 6, (this.capW || 140) / 2 + 6);

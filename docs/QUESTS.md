@@ -43,7 +43,7 @@ Quests pay in the same bubbles; there is no second currency.
 Step lines are what the quest strip says. "New" lists what does not exist yet.
 
 Since Dec 20, 2026 the opening quest comes before these: **0 `pierogi`, Pierogi with Babcia** (Babcia, 3 stars,
-6 bubbles, the smiling pierogi): the whole from-scratch session at the island (docs/PIEROGI.md), then the plate to
+6 bubbles, the smiling pierogi): wash hands at the kitchen sink (Dec 21), the whole from-scratch session at the island (docs/PIEROGI.md), then the plate to
 Djadju. Quest 4's cook step is now only the stove part of that session, and quest 4's keepsake is Djadju's pillow.
 
 | # | id | giver | stars | bubbles | keepsake |

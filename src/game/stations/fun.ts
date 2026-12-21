@@ -6,6 +6,7 @@ import { save, writeSave, PLANTS } from '../../core/save';
 import { starTexture } from '../fx';
 import { ball, box, cone, cyl, empty, glow, group, mat, worldPos } from './kit';
 import { at, boing, handPoint, hop, popIn } from './moves';
+import { useHands } from './hands';
 import type { Activity, ActivityCtx, Step, TouchApi } from './types';
 
 // ------------------------------------------------------------------ tree
@@ -193,8 +194,10 @@ const plantStage = (i: number, s: number) => {
 };
 
 export const water: Activity = {
-  id: 'water', side: -90, pitch: 66, label: 'Water the plants', icon: '🌱', room: 'yard', view: 1.4,
-  frame: (c) => [c.part('can'), ...[0, 1, 2, 3].map((i) => c.part(`plant_${i}`))],
+  // from across the bed, low enough for her face: she walks along it with the can in her hands and the picture goes with her
+  id: 'water', side: 180, pitch: 44, fov: 38, girlInFrame: false, label: 'Water the plants', icon: '🌱', room: 'yard', view: 1.4,
+  frame: (c) => [c.part('can'), ...[0, 1, 2, 3].map((i) => c.part(`plant_${i}`)), c.local(0, 1.2, 0)],
+  stand: (c) => ({ at: c.local(0, 0, 0.12), face: c.local(0, 0, 2) }),
   // the can she waters with hovers over each plant: her tool, not in its way
   props: (c) => [c.part('can')],
   tally: (c) => ({ icon: '🌱', of: PLANTS, done: () => watered.get(c) ?? 0 }),
@@ -212,16 +215,48 @@ export const water: Activity = {
   steps(c) {
     const can = c.part('can'), tap = c.part('tap');
     const canHome = worldPos(can);
+    const canQ = can.quaternion.clone();
+    const heldQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2).multiply(canQ);   // the spout toward the bed
+    const h = useHands(c);
+    // the can by its handle: both mittens on it, and she keeps her eyes on the plant
+    const carry = () => {
+      h.on('R', () => worldPos(can).add(new THREE.Vector3(0, 0.2, 0)).addScaledVector(c.right, 0.05));
+      h.on('L', () => worldPos(can).add(new THREE.Vector3(0, 0.12, 0)).addScaledVector(c.right, -0.08));
+    };
+    const her = c.player.actor;
+    const beside = (p: THREE.Vector3) => { const q = c.local(0, 0, 0); return p.clone().addScaledVector(c.forward, -p.clone().sub(q).dot(c.forward) + 0.12).setY(0); };
+    /** Drops falling from the rose onto the plant while she pours. */
+    const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.011, 8, 6), new THREE.MeshStandardMaterial({ color: 0x7fd0ff, roughness: 0.2 }), 18);
+    drops.frustumCulled = false;
+    drops.visible = false;
+    c.scene.add(drops);
+    c.cleanup(() => { drops.removeFromParent(); drops.geometry.dispose(); (drops.material as THREE.Material).dispose(); can.quaternion.copy(canQ); });
+    let rain = 0, dt0 = 0;
+    const m4 = new THREE.Matrix4();
+    let on = new THREE.Vector3();
+    c.every((dt) => {
+      dt0 += dt; rain -= dt;
+      drops.visible = rain > 0;
+      if (!drops.visible) return;
+      for (let k = 0; k < 18; k++) {
+        const f = (dt0 * 2.2 + k / 18) % 1, a = k * 2.4, sp = 0.02 + 0.05 * f;
+        drops.setMatrixAt(k, m4.makeTranslation(on.x + Math.cos(a) * sp, on.y + 0.3 - 0.28 * f * f - 0.02, on.z + Math.sin(a) * sp));
+      }
+      drops.instanceMatrix.needsUpdate = true;
+    });
     // tap the can: it hops to the garden tap, fills up and comes back
     watered.set(c, 0);
     const out: Step[] = [{
       gesture: { kind: 'tap' }, target: can, caption: 'Fill the can!',
       async react() {
         const t = worldPos(tap);
+        h.look(worldPos(can));
         await hop(c, can, at(t, 0).addScaledVector(c.right, 0.12).addScaledVector(c.forward, -0.1), 0.2, 0.4);
         audio.splash(0.18, 1.0);
         await c.tween(0.9, () => { if (Math.random() < 0.4) c.fx.burst(at(t, 0.35), 0x8fd8ff, 2); });
-        await hop(c, can, canHome, 0.2, 0.4);
+        await hop(c, can, c.local(0.05, 0.62, 0.4), 0.2, 0.45);
+        can.quaternion.copy(heldQ);
+        carry();
         void boing(c, can);
       },
     }];
@@ -232,14 +267,26 @@ export const water: Activity = {
         gesture: { kind: 'hold', seconds: 1.1 }, target: plant, caption: 'Hold to water!',
         begin() {
           p = worldPos(plant);
-          void hop(c, can, at(p, p.y + 0.3).addScaledVector(c.forward, -0.12), 0.15, 0.4).then(() => c.tween(0.2, (k) => (can.rotation.x = 0.7 * k)));
+          on = p.clone();
+          // a few steps along the bed, the can over the plant
+          const to = beside(p), from = her.object.position.clone();
+          c.reframe({ side: 180, pitch: 42, frame: [p.clone().addScaledVector(c.right, 0.42), p.clone().addScaledVector(c.right, -0.42), p.clone().addScaledVector(c.forward, 0.22), to.clone().setY(1.22)] });
+          h.look(p);
+          h.lean(0.16);
+          const far = from.distanceTo(to);
+          if (far > 0.05) her.play('walk');
+          void c.tween(Math.max(0.2, far / 1.1), (k) => { her.object.position.lerpVectors(from, to, k); }).then(() => her.play('idle'));
+          void hop(c, can, at(p, p.y + 0.36).addScaledVector(c.forward, -0.2), 0.05, Math.max(0.35, far / 1.1));
         },
-        progress() {
-          if (Math.random() < 0.5) c.fx.burst(at(p, p.y + 0.22), 0x8fd8ff, 2);
-          if (Math.random() < 0.06) audio.splash(0.06, 0.3);
+        progress(k) {
+          rain = 0.15;
+          can.quaternion.copy(heldQ).premultiply(new THREE.Quaternion().setFromAxisAngle(c.right, -Math.min(1, k * 5) * 0.55));
+          plant.scale.setScalar(1 + 0.35 * k);   // it perks up as it drinks
+          if (Math.random() < 0.08) audio.splash(0.06, 0.3);
         },
         async react() {
-          can.rotation.x = 0;
+          can.quaternion.copy(heldQ);
+          void boing(c, plant, 0.4);
           watered.set(c, i + 1);
           audio.ding(1 + i * 0.06);
           c.fx.burst(at(p, p.y + 0.1), 0xa5d6a7, 6);
@@ -248,10 +295,12 @@ export const water: Activity = {
       });
     }
     out[out.length - 1].react = async () => {
-      can.rotation.x = 0;
+      can.quaternion.copy(canQ);
       watered.set(c, PLANTS);
       audio.ding(1.2);
+      h.free();
       await hop(c, can, canHome, 0.2, 0.4);
+      c.reframe({ side: 180, pitch: 44, frame: [...[0, 1, 2, 3].map((k) => c.part(`plant_${k}`)), c.player.pos.clone().setY(1.2)] });
       // the garden grows a stage per day it is watered (only once a day counts)
       if (save.wateredDay !== save.day) {
         save.wateredDay = save.day;

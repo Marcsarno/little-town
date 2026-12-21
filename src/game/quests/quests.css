@@ -30,6 +30,11 @@
 .q-strip span { min-width: 0; white-space: normal; text-align: center; }
 .q-strip .count { flex: none; }
 .q-strip .count { margin-left: 4px; padding: 1px 9px; border-radius: 999px; background: #ff8fb1; color: #fff; font-size: 20px; }
+/* a dot for each step of the quest, on the strip's lower edge (it takes no room in the layout) */
+.q-strip .dots { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 99px; background: #ffc84d; text-decoration: none; }
+.q-strip .dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.75); }
+.q-strip .dots i.did { background: #1f8a4e; }
+.q-strip .dots i.now { width: 11px; height: 11px; background: #ff5f8f; box-shadow: 0 0 0 2px #fff; }
 .q-strip.new { animation: q-strip-in 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes q-strip-in { from { transform: translateX(-50%) scale(0.5); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
 
@@ -255,6 +260,9 @@
 /* and its camera beat: the gym's buttons, bubble and belt band step out of the picture too */
 .q-cine .pl-dojo-belt, .q-cine .pl-dojo-strip, .q-cine .pl-dojo-say, .q-cine .pl-dojo-beat, .q-cine .pl-dojo-btn, .q-cine .pl-dojo-hint, .q-cine .pl-dojo-meter, .q-cine .pl-dojo-banner { visibility: hidden !important; }
 
+/* picking Mom's present: the toy machine's "Turn it!" waits (it was the biggest button on the screen) */
+#game.q-picking :is(.pl-squishy_shop-go, .ipad-btn) { visibility: hidden; }
+
 /* Professor Nibbles' clue card (school): the card under the strip, the three answers stacked in the thumb zone
    (the quiz exception of docs/PORTRAIT.md: [data-i] like the lesson's answers) */
 .q-clue {
@@ -271,7 +279,8 @@
 .q-clue p { margin: 6px 0 0; font: 800 25px / 1.2 var(--font); }
 .q-answers {
   position: absolute; left: 14px; right: 14px; z-index: 3;
-  bottom: calc(var(--safe-b, 0px) + 14px); height: calc(var(--thumb-h) - 26px);
+  /* above the ✕ Leave: the last answer used to lie on top of it */
+  bottom: calc(var(--safe-b, 0px) + 122px); height: auto;
   display: flex; flex-direction: column; justify-content: flex-end; gap: 12px;
 }
 .q-answers[hidden] { display: none; }

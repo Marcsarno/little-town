@@ -14,7 +14,8 @@ The session is the quest-only station `pierogi` (`src/game/quests/pierogi/statio
 step. Seven chapters, 53 steps, each chapter with its own camera (`ctx.reframe`). Differences from the plan below,
 kept simple for this first version:
 
-- No apron or hand wash at the start; it opens with Babcia's line at the island ("Pierogi from scratch, like my
+- (Dec 21) Hand washing is now the quest's own first step, at the kitchen sink (`src/game/quests/wash-kitchen.ts`,
+  station `kwash`: soap, rub, rinse). No apron yet; the session itself opens with Babcia's line at the island ("Pierogi from scratch, like my
   Babcia taught me!"). Babcia stands on Arianna's left (west), not her right.
 - The potatoes come boiled from Babcia's pot; the onions go in as a burst (no onion pan shot). Mashing, stirring and
   the fork are rubs; the knead is five upward swipes; the rest is a tap with a clock time-lapse.

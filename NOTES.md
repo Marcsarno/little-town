@@ -837,3 +837,16 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   Mom's pocket place. Still out: the denim grain (cannot read at game size). `pass3.py` now also does Lilah and
   Baxter (`baxter_parts.py`); README "pass 4". NOT live.
 - Next: apron and hand-wash opening, replay from Babcia after the quest, the filling choice (docs/PIEROGI.md phase 2).
+- Whole-game review, round 1 (Dec 21, the user: "review the title, the most important areas, find where it's weak...
+  refine and correct"). Their bug (sent to cook with Babcia, ended up at the sink, could not get out) reproduced with
+  real touches: Babcia said "Wash your hands!" with no such step, the sink only offered "Wash dishes", and tapping
+  after ✕ Stop started it again. Fixed: hand washing is a real first step (`quests/wash-kitchen.ts`; saves carry
+  `quests.v` 2, an older one on the pierogi's second step moves up by one), chores wait during a quest and the button
+  rests after a task (docs/INTERACTION.md 0). Close-ups where the work is seen being done: `stations/hands.ts`
+  (`useHands`: her mittens follow a thing, she leans and looks; `onStool`) used by dishes (from the window's side, real
+  water and suds), pancakes, bed, watering (she walks along the bed with the can) and the scribbled wall (compact
+  scribbles). Cookies and cake: a hold step "Bake it!". Hints step back while her finger works and never cover a
+  speech bubble. Quests: a dot per step on the strip, a tap on the strip says why once more (`whyLine`), a spoken
+  reason between steps that had none (why the shoe store, why bake). The title shows Arianna close up, waving.
+  Also: the clue answers no longer cover Leave, no stale 3/3 counter, no "Turn it!" while picking Mom's present, no
+  speech bubble under the iPad button.

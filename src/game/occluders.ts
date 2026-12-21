@@ -81,6 +81,9 @@ export class Occluders {
         if (Math.max(sz.x, sz.y, sz.z) < 1.2 || (it.box.min.y > 0.3 && Math.max(sz.x, sz.z) < 2.5)) it.want = 0;
       }
     }
+    // filmed from across the worktop (Dec 21), an outer wall between the camera and the work goes outright: at 22 % it lay
+    // over the counter as a dark band
+    if (close) for (const it of this.items) if (it.want === FADED && /^(wall_|window_)/.test(it.o.name) && this.behind(close, it)) it.want = 0;
     // a thing a task keeps solid on purpose (the island the pierogi are made on, filmed from across it)
     for (const it of this.items) if (it.o.userData.keepSolid) it.want = 1;
     // a hard cut (the camera jumped): everything takes its new look at once, no wall fading out in front of her
@@ -125,6 +128,15 @@ export class Occluders {
         }
       }
     }
+  }
+
+  /** The camera stands on the far side of this wall from the work (its middle is nearer the camera than the work is). */
+  private behind(c: CloseUp, it: Item) {
+    if (!c.work.length) return false;
+    const w = c.work[0];
+    const thin = it.box.max.z - it.box.min.z < it.box.max.x - it.box.min.x ? 'z' : 'x';
+    const m = (it.box.max[thin] + it.box.min[thin]) / 2;
+    return (c.cam[thin] - m) * (w[thin] - m) < 0;
   }
 
   /** Names of the items hidden right now (a close-up's foreground). */

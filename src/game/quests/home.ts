@@ -30,6 +30,7 @@ import { loadQuestProps, makeProp, propsNeeded, sock, SOCK_COLORS } from './prop
 import { FRAME_SPOT, SCRUB_ENTRY, scribbleLayer, scrub } from './scrub';
 import { PIEROGI_ENTRY, pierogiStation } from './pierogi/station';
 import { wash, washEntry } from './wash';
+import { kwash, kwashEntry } from './wash-kitchen';
 import { HANG_ENTRY, hangStation, LINE, PEG_TILT, PEG_UP, setDoor, WASHER, WASHER_ENTRY, washerStation, type GiWorld } from './gi';
 import { KeepsakeShelf } from './shelf';
 import { TALK, TEXT, UI, type Line } from './text';
@@ -316,6 +317,8 @@ export class HomeQuests implements QuestScene {
     d.stations.addQuest(scrub, SCRUB_ENTRY);
     // the shoe quest's hand wash: the teeth station's sink
     d.stations.addQuest(wash, washEntry(d.stations.get('teeth')?.entry ?? null));
+    // Babcia's "first, we wash our hands" at the kitchen sink
+    d.stations.addQuest(kwash, kwashEntry(d.stations.get('dishes')?.entry ?? null));
     // the gi quest's washer and clothesline on the yard side
     d.stations.addQuest(washerStation(() => this.gi), WASHER_ENTRY);
     d.stations.addQuest(hangStation(() => this.gi), HANG_ENTRY);
@@ -628,6 +631,12 @@ export class HomeQuests implements QuestScene {
     }
     for (const f of this.finds) if (!f.got) { const w = this.findPos(f); out.push({ id: `q:find:${f.id}`, at: w.clone().setY(w.y + 0.06), size: 0.7 }); }
     return out;
+  }
+
+  /** The step she is on is a short scene at home that plays by itself (Mom walks in to see the art). */
+  watching() {
+    const a = save.quests.active, s = a ? this.activeDef()?.steps[a.step] : null;
+    return s?.custom === 'mom_art';
   }
 
   /** The one big "distract Mom" button (anywhere in the house while Mom is on her way). */
@@ -2054,6 +2063,9 @@ export class HomeQuests implements QuestScene {
     if (sb && this.d.guide && x >= sb.x - 6 && x <= sb.x + sb.w + 6 && y >= sb.y - 8 && y <= sb.y + sb.h + 8) {
       this.d.guide.whistle();
       this.log.push('whistle');
+      // and what it is for, once more (the lines went by fast, or she put the phone down for a while)
+      const why = whyLine(this.activeDef(), save.quests.active?.step ?? 0);
+      if (why && !this.talking) this.say(why[0], why[1], 3);
       return true;
     }
     const act = this.activeDef();
@@ -2741,6 +2753,18 @@ export class HomeQuests implements QuestScene {
     this.shelf.group.removeFromParent();
     this.ui.dispose();
   }
+}
+
+/** The line that says what a step is for: the last one said on the way into it. */
+export function whyLine(def: QuestDef | null | undefined, step: number): Line | null {
+  const last = (l: Line[]) => l[l.length - 1];
+  if (!def || !def.steps[step]) return null;
+  if (def.steps[step].say?.length) return last(def.steps[step].say!);
+  for (let i = step - 1; i >= 0; i--) {
+    const after = def.steps[i].after;
+    if (after?.length) return last(after);
+  }
+  return def.intro.length ? last(def.intro) : null;
 }
 
 /** The strip for the step she is on, for code outside the adapter (tests). */

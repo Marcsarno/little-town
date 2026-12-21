@@ -16,6 +16,8 @@ export const QUESTS: QuestDef[] = [
     cast: ['djadju', 'babcia'],
     intro: T.pierogi.intro,
     steps: [
+      // a quest-only station at the kitchen sink (wash-kitchen.ts)
+      { id: 'wash', kind: 'station', station: 'kwash', button: T.pierogi.wash.button, icon: '🧼', strip: T.pierogi.wash.strip, say: T.pierogi.wash.say },
       { id: 'cook', kind: 'station', station: 'pierogi', button: T.pierogi.cook.button, icon: '🥟', strip: T.pierogi.cook.strip, say: T.pierogi.cook.say },
       { id: 'give', kind: 'give', to: { person: 'djadju' }, carry: 'pierogi_plate', icon: '👴', strip: T.pierogi.give.strip, after: T.pierogi.give.after },
     ],

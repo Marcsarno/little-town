@@ -558,7 +558,7 @@ export class HomeScene implements GameScene {
   private candidates(): ActionCandidate[] {
     const out: ActionCandidate[] = [];
     const busy = this.stations.busy || this.views.busy;
-    if (this.leaving || busy || this.family?.busy || this.ctx.hud.titleOpen) return out;
+    if (this.leaving || busy || this.family?.busy || this.ctx.hud.titleOpen || this.stations.cooling()) return out;
     // a quest beat that plays by itself (a camera move, a joke), a line or the reward card: no button meanwhile (a tap
     // meant for the line started a High five under it)
     if (this.quest?.quiet || this.quest?.lineUp()) return out;
@@ -593,7 +593,7 @@ export class HomeScene implements GameScene {
     for (const { st, depth } of this.stations.inReach(p, 1.3)) {
       if (only && st.id !== only) continue;
       const sq = this.quest?.stationQuest(st.id) ?? null;
-      if (!sq && crowded(st.entry.pos[0], st.entry.pos[1])) continue;
+      if (!sq && (this.waits(st) || crowded(st.entry.pos[0], st.entry.pos[1]))) continue;
       // a quest step that needs the station wins over its rest (the quest is never blocked)
       const resting = !sq && this.stations.resting(st);
       const look = sq ? { icon: sq.icon ?? st.activity.icon, label: sq.label ?? st.activity.label, kind: 'station' } : this.stations.look(st);
@@ -610,6 +610,13 @@ export class HomeScene implements GameScene {
     if (fv && !(fat && crowded(fat.x, fat.z))) {
       const depth = fat ? Math.hypot(fat.x - p.x, fat.z - p.z) / REACH[fv.id] : 1;
       out.push({ key: `family:${fv.id}`, id: 'family', tier: 2, depth, look: { icon: fv.icon, label: fv.label, kind: 'family' }, press: () => { this.family?.act(fv.id); } });
+    }
+    // someone with the "!" and she is at them: their Talk, not a Hug for whoever stands beside them, unless she is
+    // clearly nearer to that other one
+    const g = !save.quests.active && q && q.depth <= 1 ? this.quest?.shimmerTargets().find((t) => t.id.startsWith('q:giver:')) : null;
+    if (g && q) {
+      const mine = Math.hypot(g.at.x - p.x, g.at.z - p.z);
+      return out.filter((c) => c === q || c.tier < 2 || c.id === 'out' || (c.id === 'family' && !!fat && Math.hypot(fat.x - p.x, fat.z - p.z) + 0.6 < mine));
     }
     // the tutorial's steps 1-3: the button offers only what Baxter is talking about (the thing he led her to, then
     // "Pet Baxter"), never Gumdrop's Found or a chore she walks past on the way (one invitation at a time)
@@ -636,6 +643,26 @@ export class HomeScene implements GameScene {
     return out;
   }
 
+  /**
+   * A chore that waits while a quest step is on (Dec 21): one in the room the step happens in, or any while Baxter is
+   * showing the way. She was sent to cook with Babcia, passed the sink, and the big button said "Wash dishes".
+   */
+  private waits(st: { id: string; entry: { room: string } }) {
+    if (!save.quests.active || !this.quest) return false;
+    const targets = this.quest.shimmerTargets();
+    // a moment to watch ("Here comes Mom!"): the step has no thing of its own, so nothing else calls her away
+    if (!targets.length && this.quest.watching()) return true;
+    if (!CHORES.has(st.id)) return false;
+    if (this.guide.showing) return true;
+    for (const t of targets) {
+      if (t.id.startsWith('q:giver:') || t.id.startsWith('q:find:') || t.id.startsWith('q:sock:')) continue;
+      const sid = t.id.startsWith('q:station:') ? t.id.slice('q:station:'.length) : null;
+      const room = (sid ? this.stations.get(sid)?.entry.room : null) ?? roomAt(this.data, t.at.x, t.at.z)?.id;
+      if (room === st.entry.room) return true;
+    }
+    return false;
+  }
+
   /** Something at (x, z) is too near the quest's thing to be offered, unless she stands clearly nearer to it. */
   private crowded(quiet: { x: number; z: number }[], x: number, z: number) {
     const p = this.player.pos;
@@ -655,6 +682,9 @@ export class HomeScene implements GameScene {
   }
 
   /** The thing the action button offers now (one or none). */
+  /** Seconds to her next wave on the title screen. */
+  private titleT = 0.8;
+
   private pickAction() {
     return this.picker.pick(this.candidates(), this.ctx.hud.actionHeld);
   }
@@ -672,6 +702,7 @@ export class HomeScene implements GameScene {
         const want = this.quest?.stationQuest(st.id);
         // done today: no sparkle (a chore comes back with it once its rest is over); near the quest's thing: quiet
         if (!want && save.stationsToday.includes(st.id) && (!CHORES.has(st.id) || this.stations.resting(st))) continue;
+        if (!want && this.waits(st)) continue;
         if (!want && quiet.some((q) => Math.hypot(q.x - st.entry.pos[0], q.z - st.entry.pos[1]) < QUIET_R)) continue;
         const id = `st:${st.id}`;
         on.add(id);
@@ -732,6 +763,13 @@ export class HomeScene implements GameScene {
     const cam = this.quest?.cam;
     cam?.update(dt);
     if (cam) dt *= cam.timeScale;
+    // the title's close view of her; it eases out to the room when Play is tapped
+    this.follow.titleK = this.ctx.hud.titleOpen ? 1 : Math.max(0, this.follow.titleK - dt / 0.8);
+    // on the title she waves hello now and then
+    if (this.ctx.hud.titleOpen) {
+      this.titleT -= dt;
+      if (this.titleT <= 0) { this.titleT = 5; void this.player.actor.playOnce('wave'); }
+    }
     this.player.update(dt, this.ctx.input.stick);
     this.baxter.update(dt, this.player.pos, this.player.actor.speed);
     this.elf.update(dt);

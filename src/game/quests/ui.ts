@@ -4,6 +4,8 @@
 // is placed in column px by the scene adapter every frame.
 import './quests.css';
 import type { Stage } from '../../core/stage';
+import { save } from '../../core/save';
+import { questById } from './defs';
 import { FACE, UI } from './text';
 import type { Who } from './types';
 
@@ -63,13 +65,17 @@ export class QuestUi {
 
   /** The strip: icon + the step's words (+ a counter like 2/5), or hidden with null. */
   setStrip(text: string | null, icon = '', count: string | null = null) {
-    const key = text === null ? '' : `${icon}|${text}|${count ?? ''}`;
+    const a = save.quests.active;
+    const n = a ? questById(a.id)?.steps.length ?? 0 : 0;
+    const key = text === null ? '' : `${icon}|${text}|${count ?? ''}|${a?.step ?? ''}`;
     if (key === this.stripKey) return;
     const fresh = text !== null && this.stripKey.split('|')[1] !== text;
     this.stripKey = key;
     this.strip.hidden = text === null;
     if (text === null) return;
-    this.strip.innerHTML = `<i class="emo">${icon}</i><span>${esc(text)}</span>${count ? `<b class="count">${count}</b>` : ''}`;
+    this.strip.innerHTML = `<i class="emo">${icon}</i><span>${esc(text)}</span>${count ? `<b class="count">${count}</b>` : ''}`
+      // how far along the quest is: a dot a step, the one she is on is big (no words, so nothing to read)
+      + (n > 1 ? `<u class="dots" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < a!.step ? 'did' : i === a!.step ? 'now' : ''}"></i>`).join('')}</u>` : '');
     if (fresh) {
       this.strip.classList.remove('new');
       void this.strip.offsetWidth;
@@ -147,6 +153,12 @@ export class QuestUi {
       tail = false;
     }
     x = Math.max(8, Math.min(st.width - 8 - w, x));
+    // never under the iPad button (it cut the end of the words off)
+    const pad = st.container.querySelector<HTMLElement>('.ipad-btn:not([hidden])');
+    if (pad && pad.offsetWidth && y < pad.offsetTop + pad.offsetHeight + 4 && y + h > pad.offsetTop - 4 && x + w > pad.offsetLeft - 6) {
+      if (pad.offsetLeft - 8 - w >= 8) x = pad.offsetLeft - 8 - w;
+      else y = pad.offsetTop - 8 - h >= top ? pad.offsetTop - 8 - h : Math.min(bottom, pad.offsetTop + pad.offsetHeight + 8);
+    }
     // the `translate` property, not `transform`: the pop-in's `scale` is applied after `translate` (round the bubble's
     // middle) but before `transform`, so with a transform it shrank the offset too and the bubble flew in from the
     // top left, over the strip, for its first frames

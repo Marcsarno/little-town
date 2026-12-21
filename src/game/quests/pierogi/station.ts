@@ -639,9 +639,9 @@ export function pierogiStation(h: PierogiHooks): Activity {
           // high over the board from across the island: the dough under her hands, her face above it at the top
           if (i === 0) c.reframe(workCam([dough.mesh, V(BOARD.x - 0.26, r.top, BOARD.z - 0.14), V(BOARD.x + 0.26, r.top, BOARD.z + 0.2)], { pitch: 62 }));
           const d = dough.mesh.position;
-          r.ari.leanTo = 0.22;
-          r.ari.hand('L', V(d.x - 0.03, boardY() + 0.07, d.z + 0.03), { flat: 1 });
-          r.ari.hand('R', V(d.x + 0.03, boardY() + 0.07, d.z + 0.03), { flat: 1 });
+          r.ari.leanTo = 0.06;   // a deep bend put her big head over the dough
+          r.ari.hand('L', V(d.x - 0.055, boardY() + 0.07, d.z + 0.03), { flat: 1 });
+          r.ari.hand('R', V(d.x + 0.055, boardY() + 0.07, d.z + 0.03), { flat: 1 });
           r.ari.look = d.clone();
         },
         async react() {
@@ -650,8 +650,8 @@ export function pierogiStation(h: PierogiHooks): Activity {
           await c.tween(0.35, (k) => {
             dough.squash = Math.sin(k * Math.PI / 2);
             dough.update();
-            r.ari.hand('L', V(d.x - 0.03, boardY() + 0.06 - 0.02 * k, d.z + 0.02 - 0.08 * k), { flat: 1 });
-            r.ari.hand('R', V(d.x + 0.03, boardY() + 0.06 - 0.02 * k, d.z + 0.02 - 0.08 * k), { flat: 1 });
+            r.ari.hand('L', V(d.x - 0.055, boardY() + 0.06 - 0.02 * k, d.z + 0.02 - 0.08 * k), { flat: 1 });
+            r.ari.hand('R', V(d.x + 0.055, boardY() + 0.06 - 0.02 * k, d.z + 0.02 - 0.08 * k), { flat: 1 });
           });
           audio.squish();
           c.fx.burst(d.clone().setY(boardY() + 0.05), 0xffffff, 3);
@@ -663,8 +663,8 @@ export function pierogiStation(h: PierogiHooks): Activity {
             dough.dust = 0.3 - 0.2 * dough.smooth;
             dough.update();
             dough.mesh.rotation.y += 0.07;
-            r.ari.hand('L', V(d.x - 0.03, boardY() + 0.07, d.z + 0.03 - 0.06 * (1 - k)), { flat: 1 });
-            r.ari.hand('R', V(d.x + 0.03, boardY() + 0.07, d.z + 0.03 - 0.06 * (1 - k)), { flat: 1 });
+            r.ari.hand('L', V(d.x - 0.055, boardY() + 0.07, d.z + 0.03 - 0.06 * (1 - k)), { flat: 1 });
+            r.ari.hand('R', V(d.x + 0.055, boardY() + 0.07, d.z + 0.03 - 0.06 * (1 - k)), { flat: 1 });
           });
           if (i === 4) {
             r.ari.free('L');

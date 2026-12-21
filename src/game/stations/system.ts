@@ -231,6 +231,8 @@ export interface StepLook { icon: string; label: string; kind: 'step' | 'hold' |
  * A quest step that needs the station always wins over the rest.
  */
 export const REST_S = 360;
+/** Seconds without a touch before the action button comes back after a task (StationSystem.cooling). */
+const REST_TAP = 0.9;
 export const CHORES = new Set<string>(['cook', 'dishes', 'feed', 'bed', 'tidy', 'teeth', 'bath', 'mop', 'water']);
 /** What she says when she presses a chore that is done for now (one short line). */
 export const REST_LINE: Record<string, string> = {
@@ -261,6 +263,7 @@ export class StationSystem {
 
   constructor(private d: Deps) {
     this.hint = new Hint(d.stage.container, () => d.stage.playRect());
+    d.stage.container.addEventListener('pointerdown', () => { if (this.left) this.left.quiet = 0; }, true);
     for (const id of STATION_IDS) {
       try {
         this.list.push(new Station(ACTIVITIES[id], d));
@@ -302,6 +305,18 @@ export class StationSystem {
 
   isQuest(st: Station) {
     return this.quest.includes(st);
+  }
+
+  /**
+   * She has just come out of a task (✕ or finished): no action button until her fingers rest for a moment or she walks
+   * off. A child who taps and taps to get out used to land on the same button again and start it all over.
+   */
+  private left: { x: number; z: number; quiet: number } | null = null;
+
+  cooling() {
+    const l = this.left, p = this.d.player.pos;
+    if (l && (l.quiet > REST_TAP || Math.hypot(p.x - l.x, p.z - l.z) > 0.35)) this.left = null;
+    return this.left !== null;
   }
 
   get busy() {
@@ -387,6 +402,7 @@ export class StationSystem {
   }
 
   update(dt: number) {
+    if (this.left) this.left.quiet += dt;
     const t = performance.now() / 1000;
     // the finger trail follows her finger on steps that want a swipe, a scrub or a wipe
     {
@@ -937,6 +953,7 @@ export class StationSystem {
   back() {
     const r = this.run;
     if (!r) return;
+
     if (r.phase === 'free' && r.resolveFree) {
       r.resolveFree();
       r.resolveFree = null;
@@ -989,6 +1006,7 @@ export class StationSystem {
     d.hud.setCalm(false);
     d.player.scripted = false;
     this.run = null;
+    this.left = { x: d.player.pos.x, z: d.player.pos.z, quiet: 0 };
     this.girlAlpha = 1;
     setOpacity(d.player.actor.object, 1);
   }

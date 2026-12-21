@@ -79,7 +79,7 @@ export const TEXT = {
     wash: {
       strip: 'Wash your hands',
       button: 'Wash hands',
-      after: [['arianna', 'Squeaky clean!']] as Line[],
+      after: [['arianna', 'Squeaky clean!'], ['arianna', 'Now Babcia needs new shoes!'], ['arianna', 'Let us drive to the shoe store!']] as Line[],
     },
     store: {
       strip: 'Pick shoes for Babcia',
@@ -121,12 +121,13 @@ export const TEXT = {
         ['gumdrop', 'Zzz... more cookies... zzz...'],
         ['arianna', 'Gumdrop! Your tummy is SO round!'],
         ['gumdrop', 'Oops! They were very yummy.'],
+        ['arianna', 'Dad still needs a cookie. Let us bake!'],
       ] as Line[],
     },
     bake: {
       strip: 'Bake new cookies',
       button: 'Bake cookies',
-      after: [['arianna', 'Warm cookies! Mmm!']] as Line[],
+      after: [['arianna', 'Warm cookies! One for Dad!']] as Line[],
     },
     give: {
       strip: 'Give Dad a cookie',
@@ -176,10 +177,15 @@ export const TEXT = {
       ['babcia', 'From scratch, like my Babcia taught me!'],
       ['arianna', 'Yes! I love pierogi!'],
     ] as Line[],
+    wash: {
+      strip: 'Wash your hands',
+      button: 'Wash hands',
+      say: [['babcia', 'First, we wash our hands! To the sink!']] as Line[],
+    },
     cook: {
       strip: 'Make pierogi with Babcia',
       button: 'Make pierogi',
-      say: [['babcia', 'Come to the island. Wash your hands!']] as Line[],
+      say: [['babcia', 'So clean! Now come and cook with me!']] as Line[],
     },
     give: {
       strip: 'Bring the pierogi to Djadju',
@@ -245,7 +251,7 @@ export const TEXT = {
       strip: 'Scrub the wall',
       button: 'Scrub the wall',
       quips: [['arianna', 'Scrub, scrub, scrub!']] as Line[],
-      after: [['lilah', 'Bye bye, wall art!']] as Line[],
+      after: [['lilah', 'Bye bye, wall art!'], ['arianna', 'Now Baxter! He is full of crayon!']] as Line[],
     },
     bath: {
       strip: 'Give Baxter a bath',
@@ -253,6 +259,7 @@ export const TEXT = {
       after: [
         ['arianna', 'The water is a RAINBOW!'],
         ['baxter', 'Woof! Woof!'],
+        ['arianna', 'Lilah can draw on paper! We frame it!'],
       ] as Line[],
     },
     frame: {
@@ -349,7 +356,7 @@ export const TEXT = {
       grab: [['baxter', 'Woof! A new toy!'], ['arianna', 'Baxter! That is my belt!']] as Line[],
       /** Each time he gets away (he gets slower every time). */
       dodge: ['Woof! Too slow!', 'Woof woof! Hee hee!', 'Huff... puff...'],
-      after: [['baxter', '...flop.'], ['arianna', 'Got it! Silly Baxter!']] as Line[],
+      after: [['baxter', '...flop.'], ['arianna', 'Got it! Now off to jiu-jitsu!']] as Line[],
     },
     dojo: {
       strip: 'Go to jiu-jitsu',
@@ -402,18 +409,19 @@ export const TEXT = {
       ['dad', "Psst! Ari! It is Mom's birthday!"],
       ['dad', "Shh! It's a secret!"],
       ['arianna', 'A surprise party? YES!'],
+      ['dad', 'First, get her a present!'],
     ] as Line[],
     present: {
       strip: 'Pick a present',
       /** Pippa says these in her own bubble in the shop. */
       pippaAsk: 'A present for Mom? Pick one!',
       pippaWrap: 'Fold, tape, BOW! Ta-da!',
-      after: [['arianna', 'Mom will love it!']] as Line[],
+      after: [['arianna', 'Mom will love it!'], ['arianna', 'Now home, to bake her a cake!']] as Line[],
     },
     cake: {
       strip: 'Bake the cake',
       button: 'Bake a cake',
-      after: [['arianna', 'A pink birthday cake!']] as Line[],
+      after: [['arianna', 'A pink birthday cake!'], ['arianna', 'Now the balloons!']] as Line[],
     },
     balloons: {
       strip: 'Hang 3 balloons',
@@ -490,6 +498,7 @@ export const TEXT = {
       ['djadju', 'When I was a boy...'],
       ['djadju', 'I flipped a pancake to the MOON!'],
       ['arianna', 'No way!'],
+      ['djadju', 'Let us make a GIANT one!'],
     ] as Line[],
     mix: { strip: 'Mix the batter', button: 'Mix the batter' },
     flip: { strip: 'Flip it!', button: 'Flip it!', count: ['ONE!', 'TWO!', 'THREE!'] },
@@ -534,7 +543,7 @@ export const TEXT = {
   snack: {
     title: 'Midnight Snack Mission',
     keepsake: 'Golden spoon',
-    intro: [['arianna', 'Grrrumble...'], ['arianna', 'My tummy is SO hungry!']] as Line[],
+    intro: [['arianna', 'Grrrumble...'], ['arianna', 'My tummy is SO hungry!'], ['arianna', 'I know! Ice cream!']] as Line[],
     sneak: {
       strip: 'Tiptoe to the kitchen',
       quiet: 'Shh! Freeze!',
@@ -559,7 +568,7 @@ export const TEXT = {
   photo: {
     title: 'The Family Photo',
     keepsake: 'Family photo',
-    intro: [['mom', 'One nice photo.'], ['mom', 'Just ONE.'], ['arianna', 'Easy!']] as Line[],
+    intro: [['mom', 'One nice photo.'], ['mom', 'Just ONE.'], ['arianna', 'Easy! I will get everybody!']] as Line[],
     gather: {
       strip: 'Gather everyone',
       button: 'Photo time!',

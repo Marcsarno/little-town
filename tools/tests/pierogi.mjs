@@ -61,7 +61,7 @@ for (let i = 0; i < 60; i++) {
 const stove = args.includes('--stove'), snoreFirst = args.includes('--snore-first');
 await page.evaluate(([stove, snoreFirst]) => __lt.setQuests(stove || snoreFirst
   ? { done: snoreFirst ? ['shoe', 'cookies', 'socks'] : ['pierogi', 'shoe', 'cookies', 'socks'], keepsakes: [], active: { id: 'snore', step: 2, got: [], replay: false, day: 1 } }
-  : { done: [], keepsakes: [], active: { id: 'pierogi', step: 0, got: [], replay: false, day: 1 } }), [stove, snoreFirst]);
+  : { done: [], keepsakes: [], active: { id: 'pierogi', step: 1, got: [], replay: false, day: 1 } }), [stove, snoreFirst]);
 // the grandparents are in the house on a quest of theirs: a reload with the quest on brings them
 await reloadGame(page);
 await page.evaluate(() => { __lt.setManual(true); __lt.press('play'); });

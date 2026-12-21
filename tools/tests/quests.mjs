@@ -1506,7 +1506,8 @@ async function clues(g, opts, from) {
     const fs = await g.page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.q-clue p')).fontSize));
     const ab = p.answers.map((a) => a.box).sort((a, b) => a.y - b.y);
     const gaps = ab.slice(1).map((b, k) => b.y - (ab[k].y + ab[k].h));
-    check(`${g.tag} hamster 2: clue ${i + 1}: three full-width answers in the thumb zone, >= 56 px, 12 px apart (the quiz exception)`, fs >= 22 && ab.every((b) => b.h >= 56 && b.w >= lay.width * 0.8 && b.y >= pr.y + pr.h - 1 && b.y + b.h <= lay.height) && gaps.every((x) => x >= 12),
+    const exit = await g.page.evaluate(() => { const e = [...document.querySelectorAll('.pl-school-exit')].find((x) => x.offsetWidth), c = document.querySelector('#game').getBoundingClientRect(); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left - c.left, y: r.top - c.top, w: r.width, h: r.height }; });
+    check(`${g.tag} hamster 2: clue ${i + 1}: three full-width answers low on the screen and clear of the way out, >= 56 px, 12 px apart (as in the lesson)`, fs >= 22 && !!exit && ab.every((b) => b.h >= 56 && b.w >= lay.width * 0.8 && b.y >= lay.height * 0.55 && b.y + b.h <= exit.y) && gaps.every((x) => x >= 12),
       JSON.stringify({ fs, ab, gaps }));
     if (opts.pics) await g.shot(`clue-card-${i + 1}`);
     if (i === 0) {
@@ -1732,7 +1733,7 @@ try {
       await g.tick(1);
       check('f: the replay (gi) at its last step: the home strip says drive to the gym', ((await g.h()).strip ?? '').includes('Drive to the jiu-jitsu gym'), (await g.h()).strip);
     } else {
-      const last = { pierogi: 1, shoe: 4, cookies: 3, socks: 1, snore: 3, art: 3, surprise: 3 }[id];
+      const last = { pierogi: 2, shoe: 4, cookies: 3, socks: 1, snore: 3, art: 3, surprise: 3 }[id];
       await g.page.evaluate(([id, last]) => __lt.setQuests({ active: { id, step: last, got: [], replay: true, day: 1 } }), [id, last]);
       await g.reload();
       await g.tick(1);

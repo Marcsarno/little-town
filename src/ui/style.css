@@ -309,12 +309,13 @@ html, body {
   justify-content: space-between;
   box-sizing: border-box;
   padding: calc(var(--safe-t) + var(--u) * 13) 16px calc(var(--safe-b) + var(--u) * 12);
-  /* the house stays softly visible behind a warm glow */
+  /* a warm glow behind the name and another under Play; Arianna and her room stand clear and bright between them */
   background:
-    radial-gradient(ellipse 85% 38% at 50% 27%, rgba(255, 246, 232, 0.82), rgba(255, 236, 220, 0.35) 70%, rgba(250, 200, 190, 0.5));
-  -webkit-backdrop-filter: blur(3px) saturate(1.1);
-  backdrop-filter: blur(3px) saturate(1.1);
+    linear-gradient(rgba(255, 226, 214, 0.96), rgba(255, 238, 224, 0.86) 26%, rgba(255, 240, 228, 0) 45%),
+    linear-gradient(to top, rgba(255, 196, 196, 0.85), rgba(255, 214, 206, 0) 30%);
 }
+/* no counters behind the name */
+.hud:has(.title:not([hidden])) :is(.counters, .jobs-btn) { visibility: hidden; }
 .title h1 {
   margin: 0;
   display: flex;
@@ -325,7 +326,7 @@ html, body {
   font-weight: 900;
   letter-spacing: 0.01em;
   color: #fff7ee;
-  -webkit-text-stroke: calc(var(--u) * 0.25) #e36d8f;
+  -webkit-text-stroke: calc(var(--u) * 0.9) #e0527c;
   paint-order: stroke fill;
   text-shadow: 0 calc(var(--u) * 0.8) 0 #e36d8f, 0 calc(var(--u) * 1.8) calc(var(--u) * 2.6) rgba(140, 60, 70, 0.35);
 }

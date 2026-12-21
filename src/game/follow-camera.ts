@@ -34,6 +34,9 @@ export class FollowCamera {
   /** A quest camera move (src/game/quests/camkit.ts): while set, the camera is exactly this pose (lens shift included). */
   cine: { pos: THREE.Vector3; look: THREE.Vector3; fov: number; shift: number } | null = null;
 
+  /** The title screen's own view, 1 on the title, eased to 0 after Play: close and low, she stands between her name and Play. */
+  titleK = 0;
+
   /** bounds: [minX, minZ, maxX, maxZ] the look-at point may move in. */
   constructor(private bounds: [number, number, number, number]) {}
 
@@ -116,6 +119,14 @@ export class FollowCamera {
     // (the view offset is given in column px, so the camera keeps the column's real aspect: three's
     // setViewOffset sets aspect = fullWidth / fullHeight)
     let shift = (this.screen.spotY - 0.5) * (1 - k);
+    if (this.titleK > 0) {
+      const t = this.titleK * this.titleK * (3 - 2 * this.titleK);
+      const at = new THREE.Vector3(this.last.x, 0.62, this.last.z);
+      pos.lerp(at.clone().add(new THREE.Vector3(0, Math.sin(0.42) * 4.75, Math.cos(0.42) * 4.75)), t);
+      look.lerp(at, t);
+      fov += (40 - fov) * t;
+      shift += (0.1 - shift) * t;
+    }
     if (this.cine) { pos.copy(this.cine.pos); look.copy(this.cine.look); fov = this.cine.fov; shift = this.cine.shift; }
     const cam = this.camera;
     const { w, h } = this.screen;

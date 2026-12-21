@@ -47,10 +47,12 @@ export interface QuestSave {
   times: Record<string, number>;  // times each quest was finished (replays included)
   active: ActiveQuest | null;
   keepsakes: string[];            // keepsake ids on her shelf
+  /** 2: Pierogi with Babcia begins with washing hands (Dec 21; a step more than before). */
+  v?: number;
   replayDay: number;              // the day a replay was last finished (one replay a day; 0 = never)
 }
 
-export const freshQuests = (): QuestSave => ({ done: [], times: {}, active: null, keepsakes: [], replayDay: 0 });
+export const freshQuests = (): QuestSave => ({ done: [], times: {}, active: null, keepsakes: [], replayDay: 0, v: 2 });
 
 const fresh = (): SaveData => ({
   day: 1, stars: 0, squishies: 0, elfFoundToday: false, squishiesToday: [],
@@ -134,6 +136,8 @@ function readQuests(q: Record<string, unknown>): QuestSave {
     return { id: a.id as string, step: a.step as number, got: strings(a.got), replay: a.replay === true, day: count(a.day) ?? 0 };
   };
   out.active = one(q.active);
+  // an older save on the way to Djadju with the plate: that step is one further on now
+  if ((count(q.v) ?? 1) < 2 && out.active?.id === 'pierogi' && out.active.step >= 1) out.active.step++;
   const fa = q.active as Record<string, unknown> | null;
   if (out.active && fa?.friendly === true) {
     out.active.friendly = true;

@@ -90,8 +90,9 @@ export abstract class AwayQuests extends QuietScene {
 
   // ------------------------------------------------------------------ QuestScene
   strip(text: string | null, icon = '') {
+    // a new thing to do: the last step's count ("3/3") goes with it
+    if (text === null || (this.stripKey && this.stripKey.text !== text)) this.count = null;
     this.stripKey = text === null ? null : { text, icon };
-    if (text === null) this.count = null;
   }
 
   offer(def: QuestDef | null): Promise<void> | null {

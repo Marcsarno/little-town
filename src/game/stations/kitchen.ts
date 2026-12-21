@@ -6,6 +6,7 @@ import { seeded, shuffle, type Rng } from '../../core/rng';
 import { ball, box, cyl, disc, group, setWorldPos, setWorldQuat, worldPos } from './kit';
 import { at, boing, gripInHand, handPoint, hop, letGo, tilt } from './moves';
 import { addPackClips, packEvent, packInfo } from '../clip-pack';
+import { onStool, useHands } from './hands';
 import type { Activity, ActivityCtx, Step, TouchApi } from './types';
 import { blob, WipeLayer } from './wipe';
 
@@ -33,10 +34,27 @@ const stackY = (i: number) => 0.018 + i * 0.021;
 const cookRun = new WeakMap<ActivityCtx, { variant: string; served: number }>();
 const COOK_ICON: Record<string, string> = { cookies: '🍪', pierogi: '🥟', cake: '🎂' };
 
+/** The working picture at the stove: from across it (the wall hides itself), so her face, her hands and the pan all show. */
+const COOK_CAM = { side: 180, pitch: 47, fov: 38 };
+/** How high she stands on her stool at the worktops (m). */
+export const LIFT = 0.24;
+/** The bowl and the plate come in beside the pan while she cooks (they stand far along the worktop for the rest of the day). */
+const cookSpot = (c: ActivityCtx) => {
+  const pan = worldPos(c.part('pan'));
+  return { bowl: pan.clone().addScaledVector(c.right, -0.36).setY(worldPos(c.part('bowl')).y), plate: pan.clone().addScaledVector(c.right, 0.45).setY(worldPos(c.part('plate')).y) };
+};
+const cookFrame = (c: ActivityCtx) => {
+  const p = worldPos(c.part('pan'));
+  return [-0.54, 0.62].flatMap((x) => [p.clone().addScaledVector(c.right, x), p.clone().addScaledVector(c.right, x).addScaledVector(c.forward, 0.16)]).concat([p.clone().addScaledVector(c.forward, -0.45).setY(1.42)]);
+};
+
 export const cook: Activity = {
-  // from her right, looking along the worktop: bowl, pan and plate run down the tall screen
-  id: 'cook', side: 72, pitch: 66, label: 'Make pancakes', icon: '🥞', room: 'kitchen', view: 1.25,
-  frame: (c) => [c.part('pan'), c.part('bowl'), c.part('ladle'), c.part('plate')],
+  id: 'cook', ...COOK_CAM, label: 'Make pancakes', icon: '🥞', room: 'kitchen', view: 1.0,
+  girlInFrame: false,
+  cut: true,
+  settle: (c) => onStool(c, LIFT),
+  stand: (c) => { const p = worldPos(c.part('pan')); return { at: p.clone().addScaledVector(c.forward, -0.47).addScaledVector(c.right, 0.04).setY(0), face: p.clone().addScaledVector(c.right, 0.04) }; },
+  frame: cookFrame,
   props: (c) => [c.part('ladle'), c.part('spatula'), ...[0, 1, 2].map((i) => c.part(`pancake_${i}`))],
   parts: () => [
     { name: 'pan', at: [0, S, 0.7], make: () => group('pan', disc(0.15, 0x3b3640, 0.03), box(0.2, 0.02, 0.03, 0x3b3640).translateZ(-0.22)) },
@@ -93,61 +111,152 @@ export const cook: Activity = {
     }
   },
   steps(c) {
-    const pan = c.part('pan'), bowl = c.part('bowl'), ladle = c.part('ladle'), plate = c.part('plate');
-    const panTop = () => at(worldPos(pan), worldPos(pan).y + 0.035);
+    const pan = c.part('pan'), bowl = c.part('bowl'), ladle = c.part('ladle'), plate = c.part('plate'), spat = c.part('spatula');
     const run = cookRun.get(c) ?? { variant: '', served: 0 };
     run.served = 0;
     cookRun.set(c, run);
+    const bakes = run.variant === 'cookies' || run.variant === 'cake';   // cookies and cake layers rise in the pan; only pancakes flip
+    keepSolid(c, 'stove', 'counter_left', 'counter_right');
+    // the bowl (with its ladle) and the plate come in beside the pan
+    const spot = cookSpot(c);
+    const ladleOff = worldPos(ladle).sub(worldPos(bowl));
+    setWorldPos(bowl, spot.bowl);
+    setWorldPos(ladle, spot.bowl.clone().add(ladleOff));
+    setWorldPos(plate, spot.plate);
+    setWorldPos(spat, spot.plate.clone().addScaledVector(c.forward, -0.2).setY(spot.plate.y + 0.005));
+    const panAt = worldPos(pan), panQ = pan.getWorldQuaternion(new THREE.Quaternion());
+    const inPan = (y = 0.035) => at(panAt, panAt.y + y);
+    const h = useHands(c);
+    const panBox = new THREE.Box3().setFromObject(pan);
+    // the handle's end: her left hand holds the pan the whole time
+    const handle = pan.worldToLocal(new THREE.Vector3(panBox.min.x + 0.03, panBox.max.y - 0.005, (panBox.min.z + panBox.max.z) / 2 + 0.06));
+    const holdPan = () => h.on('L', () => pan.localToWorld(handle.clone()));
+    const rest = () => { holdPan(); h.off('R'); h.look(panAt); h.lean(0.12); };
+    rest();
+    // a little steam off the pan while something is in it
+    let hot: THREE.Object3D | null = null, puff = 0;
+    c.every((dt) => { puff += dt; if (hot && puff > 0.22) { puff = 0; c.fx.burst(inPan(0.06).add(new THREE.Vector3((Math.random() - 0.5) * 0.08, 0, 0)), 0xfff6e8, 1); } });
+    const axis = c.right.clone();
     const out: Step[] = [];
     for (let i = 0; i < 3; i++) {
       const cake = c.part(`pancake_${i}`);
+      const size = cake.scale.clone();
+      const top = browning(c, cake);
       out.push({
-        gesture: { kind: 'tap' }, target: bowl, caption: 'Scoop batter!',
+        gesture: { kind: 'tap' }, target: bowl, caption: run.variant === 'cookies' ? 'Scoop dough!' : 'Scoop batter!', icon: '🥣',
         async react() {
           const l0 = worldPos(ladle);
-          void boing(c, bowl);
-          await hop(c, ladle, at(panTop(), panTop().y + 0.12), 0.12, 0.35);
+          h.on('R', ladle, new THREE.Vector3(0, 0.12, 0));
+          h.look(l0);
+          h.lean(0.18, 0.35);
+          await c.wait(0.22);
+          await hop(c, ladle, inPan(0.14), 0.12, 0.45);
+          h.look(panAt);
           audio.sizzle(1.2);
           cake.visible = true;
           c.scene.attach(cake);
-          cake.position.copy(panTop());
+          cake.position.copy(inPan());
           cake.rotation.set(0, 0, 0);
-          const s0 = new THREE.Vector3(1, 1, 1);
-          await c.tween(0.6, (k) => cake.scale.set(0.15 + 0.85 * k, 0.4 + 0.6 * k, 0.15 + 0.85 * k).multiply(s0));
-          await hop(c, ladle, l0, 0.1, 0.3);
+          top(0);
+          hot = cake;
+          await c.tween(0.65, (k) => cake.scale.set(size.x * (0.15 + 0.85 * k), size.y * (0.4 + 0.6 * k), size.z * (0.15 + 0.85 * k)));
+          await hop(c, ladle, l0, 0.1, 0.35);
+          rest();
         },
       });
+      if (bakes) {
+        out.push({
+          gesture: { kind: 'hold', seconds: 1.3 }, target: pan, caption: run.variant === 'cake' ? 'Bake the cake!' : 'Bake it!', icon: COOK_ICON[run.variant],
+          progress(k) {
+            // it puffs up and turns golden under her finger
+            cake.scale.set(size.x, size.y * (1 + 0.5 * Math.sin(k * Math.PI * 0.75)), size.z);
+            top(k);
+            if (Math.random() < 0.08) audio.sizzle(0.25);
+          },
+          async react() {
+            audio.ding(1.3);
+            cake.scale.copy(size);
+            c.fx.burst(inPan(0.05), 0xffe2a0, 8);
+            await boing(c, cake, 0.35);
+          },
+        });
+      } else {
+        out.push({
+          gesture: { kind: 'swipe', dir: 'up' }, target: pan, caption: 'Flip it!', icon: '🥞',
+          async react() {
+            // she dips the pan and flicks it: the pancake sails up past her nose and she watches it all the way
+            hot = null;
+            h.lean(0.2);
+            const tip = (a: number, y: number) => {
+              setWorldQuat(pan, new THREE.Quaternion().setFromAxisAngle(axis, a).multiply(panQ));
+              setWorldPos(pan, at(panAt, panAt.y + y));
+            };
+            await c.tween(0.13, (k) => { tip(0.1 * k, -0.0 * k); cake.position.copy(inPan()); });
+            audio.whoosh(1.4);
+            const high = 0.42 + i * 0.09;   // each one flies higher
+            h.lean(-0.06);
+            void c.tween(0.16, (k) => tip(0.1 - 0.4 * k, 0.09 * k)).then(() => c.tween(0.3, (k) => tip(-0.3 * (1 - k), 0.09 * (1 - k))));
+            await c.tween(0.85, (k) => {
+              // up fast, a hang at the top, down
+              cake.position.copy(inPan(0.035 + 4 * k * (1 - k) * high));
+              cake.quaternion.setFromAxisAngle(axis, -Math.PI * (2 * i + 3) * k);
+              h.look(cake.position);
+              if (k > 0.5) top(1);
+            });
+            cake.rotation.set(0, 0, 0);
+            cake.position.copy(inPan());
+            hot = cake;
+            audio.sizzle(0.8);
+            audio.pop(0.8);
+            c.fx.burst(inPan(0.03), 0xffe2a0, 8);
+            h.look(panAt);
+            h.lean(0.12);
+            await c.tween(0.28, (k) => { const q = Math.sin(k * Math.PI) * 0.3; cake.scale.set(size.x * (1 + q * 0.5), size.y * (1 - q), size.z * (1 + q * 0.5)); });
+            cake.scale.copy(size);
+          },
+        });
+      }
       out.push({
-        gesture: { kind: 'swipe', dir: 'up' }, target: pan, caption: 'Flip it!',
+        gesture: { kind: 'tap' }, target: plate, caption: 'On the plate!', icon: '🍽️',
         async react() {
-          audio.whoosh(1.4);
-          const p0 = panTop();
-          await c.tween(0.6, (k) => {
-            cake.position.set(p0.x, p0.y + Math.sin(Math.PI * k) * 0.32, p0.z);
-            cake.rotation.x = Math.PI * 2 * k;
-          });
-          cake.rotation.x = 0;
-          audio.sizzle(0.6);
-          void boing(c, pan, 0.25);
-          c.fx.burst(at(p0, p0.y + 0.03), 0xffe2a0, 6);
-          await c.wait(0.25);
-        },
-      });
-      out.push({
-        gesture: { kind: 'tap' }, target: plate, caption: 'On the plate!',
-        async react() {
-          const top = worldPos(plate);
-          await hop(c, cake, at(top, top.y + stackY(i)), 0.2, 0.45);
+          const topAt = worldPos(plate);
+          const s0 = worldPos(spat);
+          h.on('R', spat, new THREE.Vector3(0, 0.05, 0));
+          h.lean(0.16, -0.25);
+          await hop(c, spat, inPan(0.02).addScaledVector(c.forward, -0.12), 0.08, 0.28);
+          hot = null;
+          const to = at(topAt, topAt.y + stackY(i));
+          h.look(to);
+          const side = spat.position.clone().sub(cake.position);
+          void hop(c, spat, to.clone().add(side), 0.2, 0.45);
+          await hop(c, cake, to, 0.2, 0.45);
           run.served = i + 1;
           cake.rotation.y = i * 0.7;
           audio.pop(1.2 + i * 0.15);
-          void boing(c, cake, 0.25);
+          void boing(c, cake, 0.35);
+          c.fx.burst(at(to, to.y + 0.05), 0xfff2a8, 6);
+          await hop(c, spat, s0, 0.08, 0.28);
+          if (i === 2) { h.free(); h.look(to); } else rest();
         },
       });
     }
     return out;
   },
 };
+
+/** A pancake starts pale and turns golden: top(k) sets how brown it is (its own materials, for this run). */
+function browning(c: ActivityCtx, cake: THREE.Object3D) {
+  const mine: { m: THREE.MeshStandardMaterial; to: THREE.Color }[] = [];
+  cake.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const old = m.material;
+    const own = (x: THREE.Material) => { const k = x.clone() as THREE.MeshStandardMaterial; if (k.color) mine.push({ m: k, to: k.color.clone() }); return k; };
+    m.material = Array.isArray(old) ? old.map(own) : own(old);
+    c.cleanup(() => { m.material = old; });
+  });
+  return (k: number) => { for (const x of mine) x.m.color.copy(x.to).lerp(new THREE.Color(1.25, 1.3, 1.45).multiply(x.to), 1 - k); };
+}
 
 /** Quest versions of the pancakes (src/game/quests): made once, shared by the three. */
 const VARIANTS: Record<string, { geo: THREE.BufferGeometry; mat: THREE.Material; extra: (i: number) => THREE.Object3D }> = {
@@ -264,7 +373,7 @@ function bubbleTexture() {
 }
 
 /** Little soap bubbles that float up from where she scrubs, wobble, and pop. */
-class Bubbles {
+export class Bubbles {
   readonly group = new THREE.Group();
   private items: { m: THREE.Sprite; v: THREE.Vector3; life: number; max: number; s: number }[] = [];
   private tex = bubbleTexture();
@@ -369,20 +478,60 @@ function inRack(c: ActivityCtx, plate: THREE.Object3D, i: number) {
   setWorldQuat(plate, rackQuat(c, flat));
 }
 
-/** Where the plate she washes is held up: in front of the rack (the rack shows above it). */
-function washSpot(c: ActivityCtx) {
-  const b = rackBox(c);
-  const mid = b.getCenter(new THREE.Vector3());
-  return new THREE.Vector3(mid.x, COUNTER + 0.08, mid.z).addScaledVector(c.forward, -0.42);
+/** Where the plate she washes is held: over the sink, in her left hand, tipped to the camera. */
+const washSpot = (c: ActivityCtx) => c.local(0, COUNTER + 0.23, 0.74);
+/** The plate in her hands is this much bigger than in the stack: a whole finger fits on it to scrub. */
+const BIG = 1.75;
+/** Where she stands on her stool at the sink (m ahead of the station's spot). */
+export const SINK_Z = 0.37;
+
+/** House things that stay solid while the camera looks from across them (occluders.ts), for this run. */
+function keepSolid(c: ActivityCtx, ...names: string[]) {
+  for (const n of names) {
+    const o = c.house.getObjectByName(n);
+    if (!o) continue;
+    o.userData.keepSolid = true;
+    c.cleanup(() => { o.userData.keepSolid = false; });
+  }
+}
+
+/** Warm water and a bank of suds in the sink, in front of the plate and round it. */
+export function sinkSuds(c: ActivityCtx, back = true) {
+  keepSolid(c, 'sink', 'counter_left');
+  const g = new THREE.Group();
+  g.name = 'sink_suds';
+  const w = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.36).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8fd6f2, roughness: 0.15, transparent: true, opacity: 0.9 }));
+  w.position.copy(c.local(0, COUNTER + 0.02, 0.86));
+  w.receiveShadow = true;
+  g.add(w);
+  const foam = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+  const geo = new THREE.SphereGeometry(1, 14, 10);
+  const rng = seeded(77);
+  for (let k = 0; k < 26; k++) {
+    const x = -0.24 + (k % 13) * 0.04 + (rng() - 0.5) * 0.03, far = k >= 13;
+    if (far && !back) break;
+    const m = new THREE.Mesh(geo, foam);
+    const r = 0.022 + rng() * 0.022;
+    m.scale.setScalar(r);
+    m.position.copy(c.local(x, COUNTER + 0.02 + r * 0.4, far ? 0.72 + rng() * 0.04 : 1.0 - rng() * 0.05));
+    g.add(m);
+  }
+  g.traverse((o) => { o.userData.noOcclude = true; });
+  c.scene.add(g);
+  c.cleanup(() => { g.removeFromParent(); w.geometry.dispose(); (w.material as THREE.Material).dispose(); geo.dispose(); foam.dispose(); });
+  let t = 0;
+  c.every((dt) => { t += dt; g.position.y = Math.sin(t * 2.2) * 0.003; });
+  return g;
 }
 
 export const dishes: Activity = {
-  // from behind, low: the plate held up big in the middle, the rack above it; she stands at the
-  // sink beside it, out of the picture
-  id: 'dishes', side: 0, pitch: 38, label: 'Wash dishes', icon: '🍽️', room: 'kitchen', view: 0.8,
+  // from the window's side, high: the plate big in her hands over the suds, her face above it, the rack at the side
+  id: 'dishes', side: 180, pitch: 50, fov: 36, label: 'Wash dishes', icon: '🍽️', room: 'kitchen', view: 0.8,
   girlInFrame: false,
+  cut: true,
+  settle: (c) => onStool(c, LIFT),
   tally: (c) => ({ icon: '🍽️', of: todaysPlates(c).length, done: () => dishesClean.get(c) ?? 0 }),
-  stand: (c) => ({ at: c.local(0.45, 0, 0.1), face: c.local(0, 0, 0.8) }),
+  stand: (c) => ({ at: c.local(0, 0, SINK_Z), face: c.local(0, 0, 2) }),
   parts: () => [
     ...[0, 1, 2].map((i) => ({ name: `plate_${i}`, at: [-0.04 + i * 0.03, S - 0.06 + i * 0.022, 0.68] as [number, number, number], make: () => dirtyPlate(i) })),
     ...[0, 1, 2].map((i) => ({ name: `dirt_${i}`, parent: `plate_${i}`, at: [0, 0.017, 0] as [number, number, number], make: dirt })),
@@ -391,11 +540,9 @@ export const dishes: Activity = {
     { name: 'bubbles', at: [0, S - 0.02, 0.68], hidden: true, make: () => group('bubbles', ...[0, 1, 2, 3, 4, 5].map((k) => ball(0.025 + (k % 3) * 0.01, 0xeaf6ff).translateX((k - 2.5) * 0.04).translateZ((k % 2) * 0.05 - 0.02))) },
   ],
   frame(c) {
-    // the plate held up (its whole round, turned to the camera) and the rack above it
+    // the plate over the sink, her face above it, a slice of the rack where the clean ones go
     const w = washSpot(c);
-    const pts: THREE.Vector3[] = [];
-    for (const d of [-1, 1]) pts.push(w.clone().addScaledVector(c.right, d * 0.125), w.clone().add(new THREE.Vector3(0, d * 0.125, 0)));
-    return [...pts, c.part('rack')];
+    return [w.clone().addScaledVector(c.right, 0.34), w.clone().addScaledVector(c.right, -0.36), c.local(0, 1.4, SINK_Z), w.clone().addScaledVector(c.forward, 0.3).setY(COUNTER)];
   },
   prepare(c, done) {
     liftRack(c);
@@ -426,6 +573,16 @@ export const dishes: Activity = {
     const spongeHome = worldPos(sponge), spongeQ = sponge.getWorldQuaternion(new THREE.Quaternion()), spongeS = sponge.scale.clone();
     let rackSlot = 0;
     dishesClean.set(c, 0);
+    sinkSuds(c);
+    const h = useHands(c);
+    const out = c.toCamera();
+    const sizes = plates.map((p) => p.scale.clone());
+    // the dirty ones wait in a pile at the side: she sees how many are left, and the sink is free for the one she washes
+    plates.forEach((p, i) => setWorldPos(p, c.local(0.44, COUNTER + 0.012 + (plates.length - 1 - i) * 0.022, 0.72)));
+    c.cleanup(() => plates.forEach((p, i) => p.scale.copy(sizes[i])));
+    // her right mitten on the back of the sponge; her left holds the plate's rim
+    h.on('R', () => worldPos(sponge).addScaledVector(out, 0.03).addScaledVector(c.forward, -0.03));
+    h.lean(0.1);
     // each plate gets today's food painted on while it still lies flat in the sink, then comes up out
     // of the sink to face her; the next one comes up while the last goes to the rack, so the step it
     // belongs to never starts with its plate out of the picture
@@ -447,13 +604,17 @@ export const dishes: Activity = {
       c.scene.add(layer.mesh);
       plate.attach(layer.mesh);
       layers[n] = layer;
+      layer.glow(0.35);   // a soft wet gleam: at full strength it blew the white plate out
       c.cleanup(() => layer.dispose());
       audio.splash(0.1, 0.4);
       const face = new THREE.Quaternion().setFromUnitVectors(UP, c.toCamera()).multiply(flat);
       const q0 = plate.getWorldQuaternion(new THREE.Quaternion());
       c.scene.attach(plate);
+      h.on('L', () => worldPos(plate).addScaledVector(c.right, -0.19).add(new THREE.Vector3(0, -0.03, 0)));
+      h.look(washSpot(c));
       return (lifting[n] = Promise.all([
         hop(c, plate, washSpot(c), 0.1, 0.45),
+        c.tween(0.45, (k) => plate.scale.copy(sizes[n]).multiplyScalar(1 + (BIG - 1) * k)),
         c.tween(0.45, (k) => setWorldQuat(plate, q0.clone().slerp(face, k))),
       ]).then(() => {}));
     };
@@ -463,18 +624,25 @@ export const dishes: Activity = {
       const onPlate = (x: number, y: number, api: TouchApi) => { const l = layers[n]; return l ? api.plane(x, y, normal(), worldPos(l.mesh)) : null; };
       /** The sponge waits at the plate's lower right, off the food. */
       const park = () => {
-        const p = washSpot(c).addScaledVector(c.right, 0.16).add(new THREE.Vector3(0, -0.1, 0)).addScaledVector(c.forward, -0.03);
+        const p = washSpot(c).addScaledVector(c.right, 0.2).add(new THREE.Vector3(0, -0.03, 0));
         setWorldPos(sponge, p);
         setWorldQuat(sponge, plate.getWorldQuaternion(new THREE.Quaternion()));
+      };
+      /** The plate gives a little under the sponge, toward where she presses. */
+      const rock = (p: THREE.Vector3 | null) => {
+        const flat = new THREE.Quaternion().setFromUnitVectors(UP, out).multiply(flats[n]);
+        if (!p) { setWorldQuat(plate, flat); return; }
+        const d = p.clone().sub(washSpot(c));
+        const ax = new THREE.Vector3().crossVectors(out, d);
+        if (ax.lengthSq() < 1e-8) return;
+        setWorldQuat(plate, new THREE.Quaternion().setFromAxisAngle(ax.clone().normalize(), -Math.min(0.14, d.length() * 0.8)).multiply(flat));
       };
       const finish = (api?: TouchApi) => {
         if (finished) return;
         finished = true;
         audio.squeak(1.2 + n * 0.12);
         audio.sparkle(0.1);
-        const p = worldPos(plate);
-        c.fx.burst(p.clone().addScaledVector(c.toCamera(), 0.05), 0x6fa8d0, 5);   // soft: this close, white sparks blow out the plate
-        bubbles.spawn(p, 10);
+        bubbles.spawn(worldPos(plate), 10);
         api?.done();
       };
       return {
@@ -482,7 +650,7 @@ export const dishes: Activity = {
         meter: () => Math.min(1, (layers[n]?.clean ?? 0) / SPARKLING),
         begin() {
           void lift(n).then(() => { if (c.live && !last) park(); });
-          sponge.scale.copy(spongeS).multiplyScalar(0.8);
+          sponge.scale.copy(spongeS).multiplyScalar(1.1);
         },
         area(api) {
           const b = api.box(plate);
@@ -513,6 +681,8 @@ export const dishes: Activity = {
           const got = layer.wipe(l.worldToLocal(last.clone()), l.worldToLocal(p.clone()), SCRUB);
           travel += p.distanceTo(last);
           setWorldPos(sponge, p.clone().addScaledVector(normal(), 0.015));
+          rock(p);
+          h.look(p);
           if (travel > 0.03) {
             travel = 0;
             bubbles.spawn(p.clone().addScaledVector(normal(), 0.03));
@@ -524,23 +694,39 @@ export const dishes: Activity = {
         },
         up() {
           last = null;
-          if (!finished) park();
+          if (!finished) { park(); rock(null); }
         },
         async react() {
           finish();
           park();
           const l = layers[n];
-          await c.tween(0.35, (k) => l?.fade(1 - k));
+          rock(null);
+          // a dip in the warm water, and up it comes shining
+          const w0 = washSpot(c);
+          audio.splash(0.16, 0.6);
+          h.lean(0.24);
+          await c.tween(0.3, (k) => { l?.fade(1 - k); l?.glow(0.35 * (1 - k)); setWorldPos(plate, w0.clone().add(new THREE.Vector3(0, -0.15 * k, 0)).addScaledVector(c.forward, 0.05 * k)); });
+          if (!c.live) return;
+          c.fx.burst(w0.clone().setY(COUNTER + 0.05), 0x9be3ff, 4);
+          bubbles.spawn(w0.clone().setY(COUNTER + 0.08), 8);
+          h.lean(0.1);
+          await c.tween(0.3, (k) => setWorldPos(plate, w0.clone().add(new THREE.Vector3(0, -0.15 * (1 - k), 0)).addScaledVector(c.forward, 0.05 * (1 - k))));
+          audio.sparkle(0.14);
+          for (const [x, y] of [[-0.09, 0.06], [0.08, 0.09], [0.03, -0.07]]) c.fx.burst(w0.clone().addScaledVector(c.right, x).add(new THREE.Vector3(0, y, 0)).addScaledVector(out, 0.05), 0xffd75e, 2);
+          await c.wait(0.25);
           if (!c.live) return;
           audio.pop(1.3 + n * 0.1);
+          h.off('L');
+          h.look(rackSpot(c, rackSlot));
           const slot = rackSlot++;
           dishesClean.set(c, rackSlot);
           const q0 = plate.getWorldQuaternion(new THREE.Quaternion());
           const qr = rackQuat(c, flats[n]);
-          await Promise.all([hop(c, plate, rackSpot(c, slot), 0.12, 0.5), c.tween(0.5, (k) => setWorldQuat(plate, q0.clone().slerp(qr, k)))]);
+          await Promise.all([hop(c, plate, rackSpot(c, slot), 0.12, 0.5), c.tween(0.5, (k) => { setWorldQuat(plate, q0.clone().slerp(qr, k)); plate.scale.copy(sizes[n]).multiplyScalar(BIG - (BIG - 1) * k); })]);
           audio.ding(1.1 + n * 0.08);
           c.fx.burst(rackSpot(c, slot).add(new THREE.Vector3(0, 0.12, 0)), 0x9a8c50, 4);
           if (n === plates.length - 1) {
+            h.free();
             void hop(c, sponge, spongeHome, 0.1, 0.35).then(() => { setWorldQuat(sponge, spongeQ); sponge.scale.copy(spongeS); });
           } else if (c.live) await lift(n + 1);   // the next plate comes up before its step starts
         },

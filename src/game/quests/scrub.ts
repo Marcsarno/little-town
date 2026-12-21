@@ -8,11 +8,12 @@ import { audio } from '../../core/audio';
 import { seeded } from '../../core/rng';
 import { box, group } from '../stations/kit';
 import { hop } from '../stations/moves';
+import { useHands } from '../stations/hands';
 import type { Activity, ActivityCtx, StationEntry, StationId, TouchApi } from '../stations/types';
 import { WipeLayer } from '../stations/wipe';
 
 /** The wall (inner face, x) and the scribbled stretch on it (z along the wall, y up), metres. */
-export const ART_WALL = { x: 3.118, z0: 1.95, z1: 3.55, y0: 0.12, y1: 1.06 };
+export const ART_WALL = { x: 3.118, z0: 1.95, z1: 2.95, y0: 0.12, y1: 1.12 };
 /** Where the framed drawing hangs afterwards: above the piano, between the two drawings already there. */
 export const FRAME_SPOT = { x: 3.1, y: 0.98, z: 3.12, floor: { x: 2.45, z: 3.1 } };
 /** The toy piano stands in front of the lower wall: no scribbles behind it (they could not be seen). */
@@ -73,9 +74,9 @@ function drawScribbles(g: CanvasRenderingContext2D, W: number, H: number) {
   for (const o of [-0.07, -0.03, 0.03, 0.07]) { g.moveTo(dx + o * k, dy + 0.04 * k); g.lineTo(dx + o * k, dy + 0.11 * k); }
   g.moveTo(dx - 0.1 * k, dy); g.lineTo(dx - 0.16 * k, dy - 0.06 * k);
   g.stroke();
-  // hearts over the piano
+  // hearts
   g.fillStyle = '#ff4f8b';
-  for (const [z, y] of [[2.85, 0.86], [3.05, 0.74], [3.3, 0.9]]) {
+  for (const [z, y] of [[2.5, 0.97], [2.68, 0.88], [2.84, 1.0]]) {
     const hx = P(z), hy = Q(y), r = 0.035 * k;
     g.beginPath();
     g.moveTo(hx, hy + r * 1.2);
@@ -85,9 +86,9 @@ function drawScribbles(g: CanvasRenderingContext2D, W: number, H: number) {
   }
   // her name, big and wobbly
   g.fillStyle = '#9b5de5';
-  g.font = `900 ${Math.round(0.13 * k)}px ui-rounded, Arial Rounded MT Bold, sans-serif`;
+  g.font = `900 ${Math.round(0.15 * k)}px ui-rounded, Arial Rounded MT Bold, sans-serif`;
   g.textBaseline = 'middle';
-  g.fillText('LILAH', P(2.62), Q(0.58));
+  g.fillText('LILAH', P(2.44), Q(0.7));
   g.setTransform(1, 0, 0, 1, 0, 0);
 }
 
@@ -105,11 +106,13 @@ export function scribbleLayer() {
 
 export const scrub: Activity = {
   // from behind her right shoulder, low, looking at the wall
-  id: 'scrub' as StationId, side: 35, pitch: 24, label: 'Scrub the wall', icon: '🧽', room: 'playroom', view: 1.6, fov: 44,
-  stand: (c) => ({ at: c.local(0, 0, 0), face: new THREE.Vector3(ART_WALL.x, 0, c.entry.pos[1]) }),
+  id: 'scrub' as StationId, side: 24, pitch: 20, label: 'Scrub the wall', icon: '🧽', room: 'playroom', view: 1.0, fov: 44,
+  girlInFrame: false,   // the scribbles fill the picture; she stands at their left end, her arm out to the sponge
+  stand: () => ({ at: new THREE.Vector3(2.72, 0, 1.82), face: new THREE.Vector3(ART_WALL.x + 0.4, 0, 2.75) }),
   frame: () => {
     const a = ART_WALL, out: THREE.Vector3[] = [];
     for (const z of [a.z0, a.z1]) for (const y of [a.y0, a.y1]) out.push(new THREE.Vector3(a.x, y, z));
+    out.push(new THREE.Vector3(2.7, 1.1, 1.62), new THREE.Vector3(2.7, 0.3, 1.62));   // and all of her
     return out;
   },
   parts: () => [
@@ -125,6 +128,7 @@ export const scrub: Activity = {
     const normal = new THREE.Vector3(-1, 0, 0), onWall = new THREE.Vector3(a.x, 0, 0);
     const local = (p: THREE.Vector3) => layer.mesh.worldToLocal(p.clone());
     const at = (p: THREE.Vector3) => { sp.position.copy(p).setX(a.x - 0.04); if (sp.parent !== c.scene) c.scene.attach(sp); sp.position.copy(p).setX(a.x - 0.04); sp.rotation.set(0, Math.PI / 2, Math.PI / 2); };
+    const h = useHands(c);
     let last: THREE.Vector3 | null = null, travel = 0, finished = false;
     const finish = (api: TouchApi) => {
       if (finished) return;
@@ -138,7 +142,11 @@ export const scrub: Activity = {
       gesture: { kind: 'rub', amount: 1 }, target: null, caption: 'Scrub the wall!',
       meter: () => Math.min(1, layer.clean / CLEAN_ENOUGH),
       begin() {
-        void hop(c, sp, new THREE.Vector3(a.x - 0.04, 0.55, c.entry.pos[1]), 0.2, 0.45).then(() => at(new THREE.Vector3(a.x, 0.55, c.entry.pos[1])));
+        h.on('R', sp);
+        h.look(new THREE.Vector3(a.x, 0.6, 2.4));
+        void hop(c, sp, new THREE.Vector3(a.x - 0.04, 0.55, c.entry.pos[1]), 0.2, 0.45).then(() => {
+          at(new THREE.Vector3(a.x, 0.55, c.entry.pos[1]));
+        });
       },
       area(api) {
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -174,6 +182,7 @@ export const scrub: Activity = {
           if (got > 0) c.fx.burst(p.clone().setX(a.x - 0.06), 0xfff8c4, 1);
         }
         if (got > 0) api.progress();
+        h.look(p);
         last = p;
         if (layer.clean >= CLEAN_ENOUGH) finish(api);
       },

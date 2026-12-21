@@ -7,6 +7,7 @@ import { seeded, shuffle } from '../../core/rng';
 import { ball, box, cone, cyl, group, mat, setWorldPos, setWorldQuat, worldPos } from './kit';
 import { at, boing, gripInHand, handPoint, hop, letGo, mouthPoint, popIn, popOut, sinkStand, STOOL, stepUp, stoolToSink, tilt, type Hold } from './moves';
 import { addPackClips, packEvent, packInfo } from '../clip-pack';
+import { useHands } from './hands';
 import type { Activity, ActivityCtx, Step, TouchApi } from './types';
 import { blob, pawPrint, WipeLayer } from './wipe';
 
@@ -52,17 +53,30 @@ export const bed: Activity = {
     const messy = c.part('duvet_messy'), neat = c.part('duvet_neat');
     const pull = c.right.clone().negate();   // toward the foot of the bed... and back up to the pillows
     const s0 = messy.scale.clone(), y0 = messy.position.y;
+    const h = useHands(c);
+    /** Her two mittens on a thing's near edge (world x of her side), a hand's width apart. */
+    const grab = (o: THREE.Object3D, up = 0.08, in_ = 0) => {
+      const b = new THREE.Box3().setFromObject(o);
+      const x = (): number => b.max.x - in_;
+      const z = c.player.pos.z;
+      for (const [s, dz] of [['R', 0.12], ['L', -0.12]] as const) h.on(s, () => new THREE.Vector3(x(), b.max.y + up, z + dz * (Math.sign(c.forward.z) || 1) * -1));
+    };
+    h.look(worldPos(messy));
     return [
       // three steps at most (the father: the first tasks must be short and clear): pull the duvet up (it smooths
       // itself on the way), fluff both pillows with one tap, teddy back to bed
       {
         gesture: { kind: 'swipe', dir: pull }, target: messy, caption: 'Pull it up!', icon: '🛏️',
         async react() {
+          grab(messy, 0, 0.1);
+          h.lean(0.25);
+          await c.wait(0.25);
           audio.whoosh(0.8);
           await c.tween(0.25, (k) => {
             messy.scale.set(s0.x * (1 + 0.15 * k), s0.y * (1 - 0.4 * k), s0.z * (1 + 0.1 * k));
             messy.position.y = y0 + 0.04 * k;
           });
+          grab(neat, 0.03, 0.12);
           audio.whoosh(1.1);
           messy.visible = false;
           messy.scale.copy(s0);
@@ -71,11 +85,19 @@ export const bed: Activity = {
           neat.visible = true;
           await c.tween(0.4, (k) => neat.position.copy(n0).addScaledVector(c.right, (1 - k) * 0.25));
           c.fx.burst(at(worldPos(neat), worldPos(neat).y + 0.1), 0xffffff, 14);
+          h.off('L');
+          h.off('R');
+          h.lean(0);
         },
       },
       {
         gesture: { kind: 'tap' }, target: c.part('pillow_0'), targets: () => [c.part('pillow_0'), c.part('pillow_1')], caption: 'Fluff pillows!', icon: '☁️',
         async react() {
+          h.look(worldPos(c.part('pillow_1')));
+          h.lean(0.25);
+          h.on('L', c.part('pillow_1'), new THREE.Vector3(0.1, 0.1, 0.05));
+          h.on('R', c.part('pillow_1'), new THREE.Vector3(0.18, 0.1, 0.14));
+          await c.wait(0.22);
           audio.pop(0.9);
           void boing(c, c.part('pillow_0'), 0.45);
           void c.wait(0.12).then(() => { audio.pop(1.1); void boing(c, c.part('pillow_1'), 0.45); });
@@ -90,6 +112,10 @@ export const bed: Activity = {
           const t = c.part('teddy');
           const r0 = t.rotation.clone();
           const to = teddySpot(c);
+          h.off('L');
+          h.look(worldPos(t));
+          h.on('R', t, new THREE.Vector3(0.05, 0.14, 0));
+          await c.wait(0.25);
           const from = worldPos(t);
           c.scene.attach(t);
           await c.tween(0.5, (k) => {
@@ -97,6 +123,7 @@ export const bed: Activity = {
             t.position.y += Math.sin(Math.PI * k) * 0.2;
             t.rotation.set(r0.x * (1 - k), r0.y + (teddyYaw(c) - r0.y) * k, r0.z * (1 - k));
           });
+          h.free();
         },
       },
     ];
