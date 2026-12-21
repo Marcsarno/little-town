@@ -65,18 +65,26 @@ def main():
         tree = cKDTree(P[donors])
         dist, idx = tree.query(V, k=6)
         near = donors[idx[:, 0]]
+        if name + "/ndonor" in D:                      # a layer on a body: no weights from an arm close by that faces it
+            facing = (N[donors[idx]] * Nn[:, None, :]).sum(2) > 0.3
+            first = np.where(facing.any(1), facing.argmax(1), 0)
+            near = donors[idx[np.arange(len(idx)), first]]
         w = 1.0 / np.maximum(dist, 1e-4)
         w /= w.sum(1, keepdims=True)
         col = (C[donors[idx]] * w[:, :, None]).sum(1)
         lum = lambda c: c @ np.array([0.2126, 0.7152, 0.0722])
         floor = 0.85 * float(np.median(lum(C[donors])))        # a new piece stands proud: no deep crease shadow on it
-        col = col * np.maximum(1.0, floor / np.maximum(lum(col), 1e-6))[:, None]
+        if name + "/ndonor" not in D:                 # (a layer on the cloth keeps the colour under it, so its edges match)
+            col = col * np.maximum(1.0, floor / np.maximum(lum(col), 1e-6))[:, None]
         given = D[name + "/C"]
         if given.size:                                # a piece in its own colour (stitches): the cloth's shading
             k = lum(col) / max(float(lum(cloth[None, :])[0]), 1e-6)
             col = given[None, :] * np.clip(k, 0.55, 1.15)[:, None]
-        shade = 1.05 - 0.24 * S                        # ribs: lighter crests, darker grooves, same average
-        col = col * (shade / shade.mean())[:, None]
+        if name + "/dark" in D:                        # locks: the crests keep the colour, the creases go dark
+            col = col * (1.0 - float(D[name + "/dark"]) * S)[:, None]
+        else:
+            shade = 1.05 - 0.24 * S                    # ribs: lighter crests, darker grooves, same average
+            col = col * (shade / shade.mean())[:, None]
         if name + "/gain" in D:                        # a piece that sits in shadow can be made a touch lighter
             col = col * float(D[name + "/gain"])
         addP.append(V)

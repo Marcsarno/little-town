@@ -44,9 +44,36 @@
     10.7,
     14.7
    ]
+  },
+  "knit_body": {
+   "verts": 6381,
+   "tris": 12172,
+   "donors": 3406,
+   "nearest_cloth_mm": [
+    6.6,
+    24.4
+   ]
+  },
+  "knit_sleeve": {
+   "verts": 4920,
+   "tris": 9332,
+   "donors": 3406,
+   "nearest_cloth_mm": [
+    8.4,
+    25.4
+   ]
   }
  },
  "dad": {
+  "beard_locks": {
+   "verts": 9575,
+   "tris": 17999,
+   "donors": 3247,
+   "nearest_cloth_mm": [
+    7.0,
+    17.3
+   ]
+  },
   "collar": {
    "verts": 3498,
    "tris": 7000,
@@ -63,6 +90,15 @@
    "nearest_cloth_mm": [
     8.6,
     28.7
+   ]
+  },
+  "cap_stitches": {
+   "verts": 3432,
+   "tris": 5148,
+   "donors": 2156,
+   "nearest_cloth_mm": [
+    3.9,
+    18.8
    ]
   }
  },
@@ -103,6 +139,73 @@
    "nearest_cloth_mm": [
     6.4,
     18.6
+   ]
+  }
+ },
+ "lilah": {
+  "button_L": {
+   "verts": 552,
+   "tris": 1100,
+   "donors": 244,
+   "nearest_cloth_mm": [
+    3.1,
+    20.7
+   ]
+  },
+  "button_R": {
+   "verts": 552,
+   "tris": 1100,
+   "donors": 244,
+   "nearest_cloth_mm": [
+    3.1,
+    17.8
+   ]
+  },
+  "stitches": {
+   "verts": 1696,
+   "tris": 2544,
+   "donors": 2251,
+   "nearest_cloth_mm": [
+    9.0,
+    51.0
+   ]
+  },
+  "stitch_cuff": {
+   "verts": 784,
+   "tris": 1176,
+   "donors": 1076,
+   "nearest_cloth_mm": [
+    11.6,
+    14.0
+   ]
+  }
+ },
+ "baxter": {
+  "ruff": {
+   "verts": 2628,
+   "tris": 4500,
+   "donors": 3367,
+   "nearest_cloth_mm": [
+    8.8,
+    18.5
+   ]
+  },
+  "toes_front": {
+   "verts": 2608,
+   "tris": 4398,
+   "donors": 3367,
+   "nearest_cloth_mm": [
+    5.4,
+    12.5
+   ]
+  },
+  "toes_hind": {
+   "verts": 2586,
+   "tris": 4400,
+   "donors": 3367,
+   "nearest_cloth_mm": [
+    5.6,
+    13.3
    ]
   }
  }

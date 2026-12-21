@@ -31,7 +31,8 @@ def wall_pic(name, x, z, w, h, art, frame='white', wall='n', y=None, bg='cream',
 def polish_duvet(w, l):
     """Polish pass (blender/polish/README.md, round 3): the same rumpled duvet (size, place, lumps) with soft folds
     running across it and a sewn hem: a pale band 4-6 cm in from the top edges. (A dashed stitch was tried: on a
-    2 cm mesh the dashes came out as blobs, so the hem is one continuous band.)"""
+    2 cm mesh the dashes came out as blobs, so the hem is one continuous band. Pass 4: the dashes are their own
+    little boxes on the band now, stitch_dashes.)"""
     d = sh.box(w, l, 0.24, r=0.08, seg=3, cell=0.02, col='pink')
     hx, hy = w / 2, l / 2
     hem_col = P.mix('pink', '#FFFFFF', 0.42)
@@ -48,7 +49,50 @@ def polish_duvet(w, l):
         a = (0.8 * v.x + 0.6 * v.y) / 0.4 * 2 * PI + 1.1 * math.sin(v.y / 0.5 * 2 * PI)
         return Vector((v.x, v.y, v.z + 0.025 * math.sin(a) * top))
     d.bend(folds)
-    return d.noise(0.03, 3.2, 5.0)
+    d.noise(0.03, 3.2, 5.0)
+    return stitch_dashes(d, w, l, inset=0.051)
+
+
+def stitch_dashes(d, w, l, inset, step=0.036, dash=(0.022, 0.0065, 0.004), col='#FFFFFF'):
+    """Polish pass 4 (blender/polish/README.md): the target's white running stitch on the duvet's hem band, a
+    rounded rectangle `inset` in from the edges. Each dash is a little box laid on the finished (folded, lumpy)
+    surface: found by a ray from above, turned to the path and to the surface's normal. Returns one piece."""
+    tree = BVHTree.FromBMesh(d.bm)
+    hx, hy, rc = w / 2 - inset, l / 2 - inset, 0.06
+    # the path: straight sides joined by quarter circles, walked in order
+    pts = []
+    corners = [(hx - rc, hy - rc, 0.0), (-(hx - rc), hy - rc, 90.0), (-(hx - rc), -(hy - rc), 180.0), (hx - rc, -(hy - rc), 270.0)]
+    for cx, cy, a0 in corners:
+        for k in range(9):
+            a = math.radians(a0 + 90.0 * k / 8)
+            pts.append((cx + rc * math.cos(a), cy + rc * math.sin(a)))
+    pts.append(pts[0])
+    seg = [math.dist(a, b) for a, b in zip(pts[:-1], pts[1:])]
+    total = sum(seg)
+    pieces = [d]
+    t = step / 2
+    while t < total - step / 4:
+        i, acc = 0, 0.0
+        while acc + seg[i] < t:
+            acc += seg[i]
+            i += 1
+        f = (t - acc) / seg[i]
+        (ax, ay), (bx, by) = pts[i], pts[i + 1]
+        x, y = ax + (bx - ax) * f, ay + (by - ay) * f
+        hit, nrm, _i, _d = tree.ray_cast(Vector((x, y, 1.0)), Vector((0, 0, -1)))
+        t += step
+        if hit is None:
+            continue
+        tg = Vector((bx - ax, by - ay, 0.0))
+        tg = (tg - nrm * tg.dot(nrm)).normalized()
+        bn = nrm.cross(tg)
+        b = sh.box(*dash, r=0.0015, seg=1, col=col)
+        from mathutils import Matrix
+        m = Matrix((tg, bn, nrm)).transposed()
+        for v in b.bm.verts:
+            v.co = m @ v.co + hit + nrm * (dash[2] * 0.25)
+        pieces.append(b)
+    return sh.S(C.merge(pieces))
 
 
 def bed(L=1.75, W=1.05):

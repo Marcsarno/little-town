@@ -162,3 +162,43 @@ What was built, from the targets:
 Kept from the targets' drift (TARGETS.txt): colours (Arianna's denim, Djadju's buttons), places
 (Mom's pocket stays on the side of her thigh) and proportions. Not built: the all-over knit of Mom's
 sweater and the denim grain (texture, which would not read at the game's distance).
+
+### Round 3, pass 4: the things passes 2 and 3 skipped (Dec 21, 2026)
+
+The user: "Just polish up the things you skipped. Don't revert any changes." Everything from passes
+2 and 3 stays; pass 4 adds to it. Same tools (`pass3.py` now also does Lilah and Baxter), plus:
+
+| file | what |
+| --- | --- |
+| `clothes_parts.py` | New kind `wrap`: a grid of rays cast onto a surface (rows and columns, so the ribs of a knit are real columns); every other column stands proud, faded to nothing near the edges of what is kept. Solid pieces can now `drop` the parts of the surface that are hidden (inside the old mesh), and any piece can carry an `xform` (Dad's head is modelled in the sheet's frame and placed with `head_place`). `--only a,b` builds some pieces of a person |
+| `graft.py` | `/dark`: a piece's own shading darkens by an absolute amount (crease shadows that read in the game), in place of the mean-preserving one. `/ndonor`: the colour comes from the nearest cloth vertex that faces the same way (a layer over the cloth keeps exactly the colour under it), without the 85% lift |
+| `baxter_parts.py` | Baxter's pieces in his own builder's field (`blender/baxter/shape.py`): he has no `polish_parts()` in a shape file of the people kit |
+| `family_polish.py` | Arianna's overalls darkened (x 0.64, `DENIM_DARK`) |
+| `house/rooms_north.py`, `house/rooms_south.py` | With `--polish`: stitch dashes on the duvet, and the bathroom mirror's glass as a domed disc with a sky gradient and two light streaks |
+
+What was built, from the targets:
+
+- **Dad's beard**: rebuilt as real locks, four staggered rows of fat rounded locks (12.5 degrees apart)
+  that hang toward the chin, laid on a grown copy of the old beard, with deep dark creases between them
+  (the absolute `/dark` shading; mean-preserving shading made them read as pale pills). Smaller and
+  shallower than the target's (TARGETS.txt: its locks are the upper bound); a fifth size up covered the
+  mouth and was dropped. The moustache stays.
+- **Dad's cap**: the six seams of the crown, a line round the band above the brim and two rows round
+  the brim, all as thread dashes in a pale rose.
+- **Mom's sweater**: the all-over knit, as real raised columns (118 round the body, 56 round each
+  sleeve), stopping at the ribbed neck, hem and cuffs of pass 3, each in the colour of the sweater
+  under it.
+- **Lilah**: two real four-hole buttons on the straps (domed with a sunk middle) and cream stitching
+  round the bib pocket, the shorts cuffs and the sleeve cuffs.
+- **Baxter**: a chest ruff of flat, overlapping white locks (14, in four rows) and two toe grooves on
+  each paw.
+- **Arianna**: the overalls darkened to the navy of her concept sheet (the sheet's denim is #4B4762;
+  the game drew it about 20% lighter). The targets' other colour changes were checked against the
+  concept sheets and stay out: Dad's trousers already match his sheet, and Djadju's buttons are blue on
+  his. The rolled cuffs stay light, as on the sheet.
+- **House**: white stitch dashes round the duvet, inset 5 cm; the bathroom mirror's gradient.
+
+Still left out, on purpose: the denim grain (a few millimetres of fabric texture; it cannot show at the
+game's distance, it would add about 13 000 vertices to the character always on screen, and TARGETS.txt
+asks for broad shapes, not grain), and moving Mom's pocket to where the target drew it (TARGETS.txt
+keeps places).

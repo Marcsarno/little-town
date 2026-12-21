@@ -763,9 +763,161 @@ def polish_stitch_lines():
     return lines
 
 
+CAP_STITCH = bl.lin("#CDB9BA")      # the target's cap thread: a pale grey-pink
+
+
+def _cap_local(P):
+    """Points -> the crown's own frame (CAP_ROT undone, round CAP_C)."""
+    return (np.asarray(P, np.float64) - CAP_C) @ CAP_ROT
+
+
+def _brim_plan(P):
+    """The brim's outline in plan (a copy of cap_brim's, so the shipped build is untouched)."""
+    return ((np.abs(P[:, 0] / 0.141) ** 3.2 + np.abs((P[:, 1] + 0.070) / 0.135) ** 3.2) ** (1 / 3.2) - 1.0) * 0.141
+
+
+def _brim_mid(P):
+    return 1.570 + BRIM_SLOPE * (-P[:, 1] - 0.099) - 0.050 * np.abs(P[:, 0] / 0.135) ** 1.8
+
+
+def polish_cap_lines():
+    """The target's cap: a line of stitches 5 mm each side of the six panel seams (button to band), one round the
+    band above the lower edge, two following the brim's edge on its top. Sheet frame, moved by HEAD_SHIFT like
+    the cap itself; clothes_parts puts them on the body with head_place."""
+    crown, brim, dome = cap_crown(True), cap_brim(), cap_dome()
+    arch = K.front_rrect(0.0, 1.450, 0.058, 0.060, 0.048)
+    hole = lambda P: np.maximum(arch(P), (0.06 - P[:, 1]).astype(np.float32))
+
+    def seams(P):
+        q = _cap_local(P)
+        az = np.degrees(np.arctan2(q[:, 0], -q[:, 1]))
+        rho = np.hypot(q[:, 0], q[:, 1])
+        d = np.min([np.abs((az - a0 + 180.0) % 360.0 - 180.0) for a0 in (0, 60, 120, 180, 240, 300)], axis=0)
+        return np.radians(d) * rho - 0.0050
+
+    def seam_keep(P):
+        q = _cap_local(P)
+        return ((np.hypot(q[:, 0], q[:, 1]) > 0.030) & (P[:, 2] > cap_edge(P) + 0.029) & (hole(P) > 0.004)
+                & (dome(P) > -0.004))
+
+    sh = lambda fn: (lambda P: fn(np.asarray(P, np.float64) - HEAD_SHIFT))
+    box = (tuple(V(-0.165, -0.15, 1.38) + HEAD_SHIFT), tuple(V(0.165, 0.19, 1.67) + HEAD_SHIFT))
+    bbox = (tuple(V(-0.165, -0.28, 1.47) + HEAD_SHIFT), tuple(V(0.165, -0.04, 1.64) + HEAD_SHIFT))
+    return [
+        dict(f=H(crown), box=box, h=0.0020, s=sh(seams), keep=sh(seam_keep)),
+        dict(f=H(crown), box=box, h=0.0020, s=sh(lambda P: P[:, 2] - cap_edge(P) - 0.0105),
+             keep=sh(lambda P: (hole(P) > 0.004) & (brim(P) > 0.004) & (dome(P) > -0.004))),
+        dict(f=H(brim), box=bbox, h=0.0015, s=sh(lambda P: _brim_plan(P) + 0.0070),
+             keep=sh(lambda P: (P[:, 2] > _brim_mid(P)) & (dome(P) > 0.003))),
+        dict(f=H(brim), box=bbox, h=0.0015, s=sh(lambda P: _brim_plan(P) + 0.0135),
+             keep=sh(lambda P: (P[:, 2] > _brim_mid(P)) & (dome(P) > 0.003))),
+    ]
+
+
+def _beard_cover():
+    """The shipped beard (with its strand grooves) 3.8 mm out, over pass 2's clumps (3 mm at most), so no old
+    vertex shows through: the base the new locks sit on. The mouth stays open, the moustache keeps its shape,
+    and the sideburns stop at the cap."""
+    f = union(cut(grow(beard(True), 0.0038), mouth_window(), k=0.004), grow(tash(), 0.0026), k=0.004)
+    dome = cap_dome()
+    under_cap = lambda P: np.maximum(dome(P) - 0.0015, (cap_edge(P) - 0.004 - P[:, 2]).astype(np.float32))
+    return cut(f, under_cap, k=0.002)
+
+
+LOCK_ROWS = ((1.398, 0.0), (1.352, 6.25), (1.306, 0.0), (1.262, 6.25))   # (height, azimuth offset), sheet frame
+LOCK_AZ = 12.5                                                            # degrees between locks: 2.9 cm
+
+
+def _beard_locks():
+    """The target's beard: fat rounded locks in four staggered rows, each hanging down and in towards the chin.
+    Returns (segments a, b, ra, rb, lock id). A lock is two tapered capsules: its top tucked under the row above
+    (4 mm proud), 8.5 mm proud in the middle (TARGETS.txt: the target's locks are an upper bound, these are
+    shallower), and a round tip that lies over the row below; the bottom row's tips hang past the old edge,
+    so the beard's outline is scalloped like the target's."""
+    cover = _beard_cover()
+    region, mw, ts = beard_region(), mouth_window(), tash()
+    tip = np.array([0.0, -0.150, 1.215])
+    A, B, RA, RB, ID = [], [], [], [], []
+    k = 0
+    for row, (z, off) in enumerate(LOCK_ROWS):
+        for az in np.arange(-100.0 + off, 101.0, LOCK_AZ):
+            a = math.radians(az)
+            p, ok = sdf.ray_surface(cover, np.array([[0.0, -0.02, z]]), np.array([[math.sin(a), -math.cos(a), 0.0]]), 0.30)
+            if not ok[0]:
+                continue
+            p = p[0]
+            q1 = p[None].astype(np.float32)
+            if region(q1)[0] > -0.004 or mw(q1)[0] < 0.004 or ts(q1)[0] < 0.004:
+                continue
+            n = sdf.norm(sdf.gradient(cover, q1)[0].astype(np.float64))
+            pull = 0.30 + 0.25 * row / (len(LOCK_ROWS) - 1)                  # lower rows turn in more towards the chin
+            flow = sdf.norm((1.0 - pull) * np.array([0.0, 0.0, -1.0]) + pull * sdf.norm(tip - p))
+            t = sdf.norm(flow - (flow @ n) * n)
+            top = sdf.project(cover, (p - t * 0.020)[None].astype(np.float32))[0].astype(np.float64)
+            n0 = sdf.norm(sdf.gradient(cover, top[None].astype(np.float32))[0].astype(np.float64))
+            if row == len(LOCK_ROWS) - 1:
+                end, n2 = p + t * 0.026, n                                      # hangs on past the edge
+            else:
+                end = sdf.project(cover, (p + t * 0.026)[None].astype(np.float32))[0].astype(np.float64)
+                n2 = sdf.norm(sdf.gradient(cover, end[None].astype(np.float32))[0].astype(np.float64))
+            rad = (0.0160, 0.0190, 0.0150)                                      # wide enough that neighbours touch
+            proud = (0.0040, 0.0085, 0.0075)
+            c = [top + n0 * (proud[0] - rad[0]), p + n * (proud[1] - rad[1]), end + n2 * (proud[2] - rad[2])]
+            for i in (0, 1):
+                A.append(c[i]); B.append(c[i + 1]); RA.append(rad[i]); RB.append(rad[i + 1]); ID.append(k)
+            k += 1
+    return np.array(A), np.array(B), np.array(RA), np.array(RB), np.array(ID)
+
+
+def _lock_dists(P, L):
+    """Distance from each point to each lock (tapered capsules): (len(P), locks)."""
+    A, B, RA, RB, ID = L
+    P = np.asarray(P, np.float64)
+    out = np.full((len(P), ID.max() + 1), 1e3)
+    for a, b, ra, rb, i in zip(A, B, RA, RB, ID):
+        ab = b - a
+        t = np.clip(((P - a) @ ab) / (ab @ ab), 0.0, 1.0)
+        d = np.linalg.norm(P - (a + t[:, None] * ab), axis=1) - (ra + (rb - ra) * t)
+        out[:, i] = np.minimum(out[:, i], d)
+    return out
+
+
+def polish_beard():
+    """(field, shade, drop) of the new beard, in the head's sheet frame moved by HEAD_SHIFT (as H() does);
+    clothes_parts puts the mesh on the body with head_place, like the build does."""
+    cover = _beard_cover()
+    old = beard(True)
+    L = _beard_locks()
+    print("   beard: %d locks" % (L[4].max() + 1))
+
+    def f0(P):
+        D = _lock_dists(P, L)
+        d = cover(P).astype(np.float64)
+        for j in range(D.shape[1]):
+            d = smin(d, D[:, j], 0.0018)
+        return d.astype(np.float32)
+
+    def shade(P):
+        D = np.sort(_lock_dists(P, L), axis=1)
+        d1, d2 = D[:, 0], D[:, 1]
+        between = 1.0 - sdf.smoothstep(0.0, 0.0065, d2 - d1)                           # where two locks meet
+        on_base = 1.0 - sdf.smoothstep(0.0, 0.0045, cover(P).astype(np.float64) - d1)   # the cover between them
+        return np.clip(np.maximum(between, on_base), 0.0, 1.0) ** 1.5
+    sh = lambda P: shade(np.asarray(P, np.float64) - HEAD_SHIFT)
+    skin = H(head_skin())
+    # hidden: the inside wall (in the old beard) and anything inside the head
+    drop = lambda P: (H(old)(np.asarray(P, np.float32)) < 0.0015) | (skin(np.asarray(P, np.float32)) < -0.0015)
+    return H(f0), sh, drop
+
+
 def polish_parts():
+    bf, bs, bd = polish_beard()
     return [dict(name="flatten", kind="flatten", f=jacket_body(), weight=polish_flatten_weight, cloth=COL["jacket"]),
+            dict(name="beard_locks", f=bf, shade=bs, drop=bd, xform=head_place, lo=(-0.17, -0.27, 1.21), hi=(0.17, 0.03, 1.57),
+                 h=0.0016, tris=18000, cloth=COL["beard"], dark=0.50),
             dict(name="collar", f=polish_collar(), shade=polish_collar_shade, lo=(-0.17, -0.14, TZ(1.10)), hi=(0.17, 0.13, TZ(1.34)), h=0.0014,
                  tris=7000, cloth=COL["jacket"]),
             dict(name="stitches", kind="stitch", lines=polish_stitch_lines(), cloth=COL["jacket"], col=STITCH,
-                 spacing=0.0085, dash=(0.0055, 0.0021, 0.0012))]
+                 spacing=0.0085, dash=(0.0055, 0.0021, 0.0012)),
+            dict(name="cap_stitches", kind="stitch", lines=polish_cap_lines(), cloth=COL["cap"], col=CAP_STITCH,
+                 xform=head_place, spacing=0.0078, dash=(0.0050, 0.0019, 0.0011))]

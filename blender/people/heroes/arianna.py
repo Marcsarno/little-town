@@ -713,5 +713,6 @@ def polish_cuff_lines():
 
 def polish_parts():
     dash = dict(spacing=0.0068, dash=(0.0042, 0.0017, 0.0010))
-    return [dict(name="stitch_denim", kind="stitch", lines=polish_stitch_lines(), cloth=COL["denim"], col=STITCH, **dash),
+    denim = tuple(c * 0.64 for c in COL["denim"])     # the polish version's darker overalls (family_polish.DENIM_DARK)
+    return [dict(name="stitch_denim", kind="stitch", lines=polish_stitch_lines(), cloth=denim, col=STITCH, **dash),
             dict(name="stitch_cuff", kind="stitch", lines=polish_cuff_lines(), cloth=COL["cuff"], col=STITCH, **dash)]

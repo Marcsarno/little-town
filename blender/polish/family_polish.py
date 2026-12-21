@@ -246,8 +246,14 @@ def hair_locks(p, mask_cap, mask_tail, pole, n_cap, n_tail, depth, crease, seed=
     p.push(amt, crease=crease, lobe=lob, what=what)
 
 
+DENIM_DARK = 0.64        # (also in heroes/arianna.py polish_parts, for the stitches' cloth)
+
+
 def arianna(p):
-    # (colours stay as they are: the targets' palette drift is not taken, per the user's TARGETS.txt)
+    # Pass 4: the overalls darkened to the concept sheet's navy (art/concept/arianna_lilah_turnaround.png,
+    # #4B4762 there; the game drew them about 20% lighter). The cuffs stay the light rolled-up denim. No other
+    # colour moves: the targets' palette drift is not taken, per the user's TARGETS.txt.
+    p.recolour(p.isin("denim"), DENIM_DARK, "overalls darkened to the sheet's navy")
     hair = p.big(p.isin("hair", "hair_light") & p.bones("head", "hair.1", "hair.2"))
     hair_locks(p, hair & p.bones("head"), hair & p.bones("hair.1", "hair.2"), p.J["hair.1"], 15, 6,
                depth=0.0045, crease=0.30, seed=0.4, pole_fade=34.0, what="hair in deeper locks to the ponytail")

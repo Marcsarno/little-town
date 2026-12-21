@@ -827,4 +827,13 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   check: with `?polish=1` Dad's armchair no longer fades when he stands in front of it (the shipped chair's node is
   turned, so its box is too big; the polish chair's box is tight). NEXT candidate: Dad's beard (the target's big
   rounded locks; ours are 3 mm clumps), if the user wants it. NOT live.
+- Polish round 3, pass 4 (Dec 21): "polish up the things you skipped, don't revert any changes". All of passes 2
+  and 3 kept; added: Dad's beard as real locks (four staggered rows of fat locks with dark creases, smaller than the
+  target's) and the stitched seams of his cap; Mom's all-over knit (real raised columns on the body and sleeves,
+  up to the pass-3 ribbing); Lilah's four-hole buttons and cream stitching (bib pocket, shorts and sleeve cuffs);
+  Baxter's chest ruff (flat overlapping white locks) and toe grooves; Arianna's overalls darkened to her concept
+  sheet's navy; the house's duvet stitch dashes and the bathroom mirror's gradient. Checked against the concept
+  sheets and kept as they are: Dad's trousers (already the sheet's brown), Djadju's buttons (blue on his sheet),
+  Mom's pocket place. Still out: the denim grain (cannot read at game size). `pass3.py` now also does Lilah and
+  Baxter (`baxter_parts.py`); README "pass 4". NOT live.
 - Next: apron and hand-wash opening, replay from Babcia after the quest, the filling choice (docs/PIEROGI.md phase 2).

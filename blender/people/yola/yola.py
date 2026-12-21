@@ -650,15 +650,56 @@ def polish_button():
     return ellipsoid(q + V(-0.0025, 0, 0), (0.0060, 0.0088, 0.0088)), q
 
 
+KNIT_BODY_RIBS = 118          # knit columns round the body (about 6 mm each), as in the target
+KNIT_SLEEVE_RIBS = 56
+
+
+def polish_knit_body():
+    """The target's all-over knit on the body of the sweater: rays from a point in the chest out over the whole
+    top, between the ribbed hem and the ribbed neck (the layer slips under both). Columns run up the front and
+    back and over the shoulders to the neck."""
+    c0 = V(0.0, -0.040, 0.930)
+    th = np.linspace(0.0, 2 * math.pi, 2 * KNIT_BODY_RIBS, endpoint=False)
+    ph = np.radians(np.arange(-64.0, 80.1, 3.5))
+    TH, PH = np.meshgrid(th, ph)
+    D = np.stack([np.sin(TH) * np.cos(PH), -np.cos(TH) * np.cos(PH), np.sin(PH)], -1)
+    O = np.broadcast_to(c0, D.shape).copy()
+    sl = mirror_x(sleeve())
+    band = polish_neck()[0]                       # the ribbed neck band: the layer runs on until 4 mm under it
+    hole = neck_hole()
+    keep = lambda P: ((P[:, 2] > hem_z(P) + 0.040) & (band(P) > -0.004) & ((hole(P) > 0.004) | (P[:, 2] < 1.04))
+                      & (sl(P) > 0.0015))
+    return top(), (O, D), keep
+
+
+def polish_knit_sleeve():
+    """Her LEFT sleeve (+X), shoulder to the rolled cuff (the layer slips under the roll); the right is its mirror."""
+    u = sdf.norm(np.cross(ARM, np.array([0.0, 1.0, 0.0])))
+    w = np.cross(ARM, u)
+    a = np.linspace(0.0, 2 * math.pi, 2 * KNIT_SLEEVE_RIBS, endpoint=False)
+    t = np.arange(0.0, 0.575, 0.022)
+    A, Tt = np.meshgrid(a, t)
+    D = np.cos(A)[..., None] * u + np.sin(A)[..., None] * w
+    O = SHOULDER + (WRIST - SHOULDER) * Tt[..., None] + 0.0 * D
+    body = top()
+    keep = lambda P: body(P) > 0.0015
+    return sleeve(), (O, D), keep
+
+
 def polish_parts():
     nf, ns = polish_neck()
     pf, ps = polish_pocket()
     bf, bq = polish_button()
     hf, hs = polish_hem()
     cf, cs = polish_cuff()
+    kb, ks = polish_knit_body(), polish_knit_sleeve()
     return [dict(name="rib_neck", f=nf, lo=(-0.13, -0.17, 0.99), hi=(0.13, 0.07, 1.15), h=0.0014, tris=3400, cloth=COL["top"], shade=ns,
                  gain=1.10),                     # it sits in the head's shadow: a touch lighter than the cloth under it
             dict(name="rib_hem", f=hf, lo=(-0.19, -0.19, 0.72), hi=(0.19, 0.12, 0.84), h=0.0016, tris=6000, cloth=COL["top"], shade=hs),
             dict(name="rib_cuff", f=cf, lo=(0.12, -0.085, 0.76), hi=(0.30, 0.075, 0.96), h=0.0015, tris=2200, cloth=COL["top"], shade=cs, mirror=True),
             dict(name="pocket", f=pf, lo=(-0.21, -0.12, 0.42), hi=(-0.07, 0.05, 0.63), h=0.0013, tris=2600, cloth=COL["trousers"], shade=ps),
-            dict(name="button", f=bf, lo=bq - 0.015, hi=bq + 0.015, h=0.0006, tris=160, cloth=COL["trousers"], col=COL["button"])]
+            dict(name="button", f=bf, lo=bq - 0.015, hi=bq + 0.015, h=0.0006, tris=160, cloth=COL["trousers"], col=COL["button"]),
+            dict(name="knit_body", kind="wrap", f=kb[0], rays=kb[1], keep=kb[2], tmax=0.32, off=0.0011, amp=0.0006,
+                 cloth=COL["top"], dark=0.16),
+            dict(name="knit_sleeve", kind="wrap", f=ks[0], rays=ks[1], keep=ks[2], tmax=0.12, off=0.0011, amp=0.0006,
+                 cloth=COL["top"], dark=0.16, mirror=True)]

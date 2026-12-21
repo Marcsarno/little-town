@@ -697,3 +697,88 @@ def build():
     """Entry point for blender/people/make_person.py: (parts, joints, sockets, meta)."""
     import types
     return rigkit.to_lib(types.SimpleNamespace(**globals()))
+
+
+# ------------------------------------------------------------------- polish pass (round 3, pass 4)
+# From the user's target (blender/polish/README.md): four-hole buttons with a raised rim on the bib, and cream
+# topstitching round the bib pocket, the shorts' rolled cuffs and her sleeve cuffs. Separate pieces grafted onto
+# the pass-2 lilah.glb by blender/polish/clothes_parts.py + graft.py; nothing above this section changes.
+
+STITCH = bl.lin("#F3E2C6")
+
+
+def polish_button(sx):
+    """A button over the old one (sx = 1 her left): 1 mm wider and 2.4 mm proud of it, a dished face inside a
+    rim, and four holes. Returns (field, shade, centre); the shade is 1 in the holes and the rim's groove."""
+    ov = fields()["shortalls"]
+    p = common.on_surface(ov, [(0.058 * sx, 0.358)], "front")[0]
+    n = sdf.gradient(ov, p[None].astype(np.float32))[0].astype(np.float64)
+    n = n / np.linalg.norm(n)
+    c = p + n * 0.0048
+    R, hz = 0.0272, 0.0078
+    ex = sdf.norm(np.array([1.0, 0.0, 0.0]) - n[0] * n)
+    ez = np.cross(n, ex)
+    holes = [(a * 0.0056, b * 0.0056) for a in (-1, 1) for b in (-1, 1)]
+    r_in = R - 0.0058
+    disc_f = disc(c, n, R, hz, 0.0050)
+
+    def local(P):
+        q = np.asarray(P, np.float64) - c
+        return q @ ex, q @ ez, q @ n
+
+    def f(P):
+        x, y, z = local(P)
+        r = np.hypot(x, y)
+        d = disc_f(P).astype(np.float64)
+        dish = np.maximum(r - r_in, (hz - 0.0008) - z)                  # the face inside the rim, 0.8 mm down
+        d = np.maximum(d, -dish)
+        for hx, hy in holes:
+            hole = np.maximum(np.hypot(x - hx, y - hy) - 0.0029, (hz - 0.0020) - z)
+            d = np.maximum(d, -hole)
+        return d.astype(np.float32)
+
+    def shade(P):
+        x, y, _z = local(P)
+        r = np.hypot(x, y)
+        s = 1.0 - sdf.smoothstep(0.0004, 0.0016, np.abs(r - r_in))      # the step from the rim down to the face
+        for hx, hy in holes:
+            s = np.maximum(s, 1.0 - sdf.smoothstep(0.0026, 0.0036, np.hypot(x - hx, y - hy)))
+        return s
+    return f, shade, c
+
+
+def polish_stitch_lines():
+    ov = fields()["shortalls"]
+    base = shortalls_base()
+    pk = common.front_rrect(POCKET[0], POCKET[1] + 0.006, POCKET[2], POCKET[3] + 0.006, 0.024)
+    return [
+        # the bib pocket's sides and bottom, 4.5 mm in from its edge
+        dict(f=ov, box=((-0.09, -0.20, 0.22), (0.09, -0.05, 0.35)), h=0.0012, s=lambda P: pk(P) + 0.0045,
+             keep=lambda P: (P[:, 1] < -0.06) & (base(P) > 0.004)),
+        # round each rolled shorts cuff, at its middle
+        dict(f=shorts_cuff(), box=((-0.01, -0.12, 0.13), (0.16, 0.10, 0.22)), h=0.0016, mirror=True,
+             s=lambda P: P[:, 2] - 0.176, keep=lambda P: np.ones(len(P), bool)),
+    ]
+
+
+def polish_cuff_lines():
+    """Round the middle of each sleeve cuff (on the green top: its own part, so it takes the arm's weights)."""
+    d = WRIST - SHOULDER
+    L = float(np.linalg.norm(d))
+    ax = d / L
+    cuff_r = lambda P: np.linalg.norm((P - SHOULDER) - ((P - SHOULDER) @ ax)[:, None] * ax, axis=1)
+    return [dict(f=sleeve(), box=(tuple(np.minimum(SHOULDER, WRIST) - 0.06), tuple(np.maximum(SHOULDER, WRIST) + 0.06)), h=0.0012,
+                 mirror=True, s=lambda P: (P - SHOULDER) @ ax - 0.88 * L, keep=lambda P: cuff_r(P) > 0.044)]
+
+
+def polish_parts():
+    out = []
+    for sx, tag in ((1, "L"), (-1, "R")):
+        f, sh, c = polish_button(sx)
+        out.append(dict(name="button_" + tag, f=f, shade=sh, lo=c - 0.035, hi=c + 0.035, h=0.0005, tris=1100,
+                        cloth=COL["button"], col=COL["button"], dark=0.42))
+    out.append(dict(name="stitches", kind="stitch", lines=polish_stitch_lines(), cloth=COL["lilac"], col=STITCH,
+                    spacing=0.0062, dash=(0.0038, 0.0015, 0.0009)))
+    out.append(dict(name="stitch_cuff", kind="stitch", lines=polish_cuff_lines(), cloth=COL["top"], col=STITCH,
+                    spacing=0.0062, dash=(0.0038, 0.0015, 0.0009)))
+    return out

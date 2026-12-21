@@ -1,4 +1,4 @@
-"""Polish round 3, pass 3: real clothing pieces on top of pass 2 (blender/polish/README.md, round 3 pass 3).
+"""Polish round 3, passes 3 and 4: real clothing pieces on top of pass 2 (blender/polish/README.md, round 3 passes 3-4).
 
     python3 blender/polish/pass3.py [--only mom,dad] [--keep DIR]
 
@@ -16,7 +16,8 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HERE = os.path.join(ROOT, "blender", "polish")
 BLENDER = shutil.which("blender42") or shutil.which("blender")
-WHO = {"arianna": "arianna", "mom": "yola", "dad": "marc", "djadju": "djadju"}            # game name -> builder (clothes_parts.py BUILDERS)
+WHO = {"arianna": "arianna", "mom": "yola", "dad": "marc", "djadju": "djadju",            # game name -> builder (clothes_parts.py BUILDERS)
+       "lilah": "lilah", "baxter": "baxter"}                                                 # (pass 4: Lilah's buttons and stitching, Baxter's ruff and toes)
 
 
 def run(cmd):

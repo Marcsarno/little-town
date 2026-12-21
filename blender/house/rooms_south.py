@@ -118,6 +118,20 @@ def bathroom():
     C.station('teeth', 'bathroom', -7.05, sy_, -90.0, (W0 + 0.27, sy_, 0.85))
     mir = [sh.torus(0.3, 0.035, segs=40, rsegs=10, col='gold').rot(0, 90, 0).scale(1, 1, 1.25),
            sh.cyl(0.29, 0.02, bevel=0.0, segs=40, col='#DDF0FA').mat('glass').rot(0, 90, 0).scale(1, 1, 1.25).at(-0.01, 0, 0)]
+    if C.POLISH:
+        # polish pass 4 (blender/polish/README.md): the target's mirror, a soft sky blue that pales towards the top
+        # with a white sheen across it; the glass is a disc of rings so the paint has vertices to sit on
+        prof = [(0.0, 0.0), (0.29, 0.0)] + [(0.29 * (1 - k / 9), 0.02) for k in range(10)]
+        glass = sh.lathe(prof, segs=40, col='#DDF0FA').mat('glass').rot(0, 90, 0).scale(1, 1, 1.25).at(-0.01, 0, 0)
+
+        def sheen(co, _n):
+            u = (co.y * 0.75 + co.z * 0.66) / 0.33            # along the diagonal, -1 .. 1
+            v = co.z / 0.36
+            c = P.mix('#A9CDEA', '#E4F2FB', max(0.0, min(1.0, 0.5 + 0.55 * v)))
+            w = math.exp(-((u - 0.28) / 0.16) ** 2) * 0.85 + math.exp(-((u + 0.10) / 0.05) ** 2) * 0.45
+            return P.mix(c, '#FFFFFF', min(1.0, w))
+        glass.shade(sheen)
+        mir[1] = glass
     mk('bath_mirror', mir, W0 + 0.03, sy_, z=1.45)
     C.make('garland_mirror', garland([(W0 + 0.08, sy_ - 0.38, 1.6), (W0 + 0.1, sy_ - 0.2, 1.8), (W0 + 0.1, sy_, 1.85), (W0 + 0.1, sy_ + 0.2, 1.8), (W0 + 0.08, sy_ + 0.38, 1.6)], r=0.045, seed=7))
     # toilet facing east
