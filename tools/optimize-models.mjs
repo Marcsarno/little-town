@@ -92,6 +92,21 @@ export async function optimizeDocument(doc) {
   root.setExtras({ ...root.getExtras(), optimizedBy: MARK });
 }
 
+/** Files in the models folder and in its subfolders one level down (e.g. polish/mom.glb, the test versions
+ * behind ?polish=1), as paths relative to it, sorted; hidden files and folders are left out. */
+function modelFiles(dir, keep) {
+  const out = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.name.startsWith('.')) continue;
+    if (e.isDirectory()) {
+      for (const f of fs.readdirSync(path.join(dir, e.name), { withFileTypes: true })) {
+        if (f.isFile() && !f.name.startsWith('.') && keep(f.name)) out.push(e.name + '/' + f.name);
+      }
+    } else if (e.isFile() && keep(e.name)) out.push(e.name);
+  }
+  return out.sort();
+}
+
 /**
  * Cache keys: a short content hash of every file in the models folder, written into the build's
  * index.html as <script type="application/json" id="model-versions">. src/core/models.ts then asks for
@@ -101,8 +116,8 @@ function writeVersions(dir) {
   const html = path.join(dir, '..', 'index.html');
   if (!fs.existsSync(html)) return null;
   const versions = {};
-  for (const f of fs.readdirSync(dir).sort()) {
-    if (f === 'optimized.json' || f.startsWith('.')) continue;
+  for (const f of modelFiles(dir, () => true)) {
+    if (f === 'optimized.json') continue;
     versions[f] = crypto.createHash('sha1').update(fs.readFileSync(path.join(dir, f))).digest('hex').slice(0, 8);
   }
   const tag = `<script type="application/json" id="model-versions">${JSON.stringify(versions)}</script>`;
@@ -123,7 +138,7 @@ async function main() {
   const logFile = path.join(dir, 'optimized.json');
   const prev = fs.existsSync(logFile) ? JSON.parse(fs.readFileSync(logFile, 'utf8')).files ?? {} : {};
   const rows = [];
-  for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.glb')).sort()) {
+  for (const f of modelFiles(dir, (f) => f.endsWith('.glb'))) {
     if (only && !only.includes(f.replace(/\.glb$/, ''))) continue;
     const file = path.join(dir, f);
     const before = fs.readFileSync(file);

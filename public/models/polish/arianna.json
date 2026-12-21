@@ -1,0 +1,56 @@
+{
+ "height": 1.2,
+ "clips": {
+  "idle": {
+   "loop": true,
+   "length": 3.0
+  },
+  "walk": {
+   "loop": true,
+   "length": 0.7333,
+   "speed": 0.999
+  },
+  "run": {
+   "loop": true,
+   "length": 0.5333,
+   "speed": 2.379
+  },
+  "cheer": {
+   "loop": false,
+   "length": 1.6
+  },
+  "wave": {
+   "loop": true,
+   "length": 1.2
+  },
+  "sit": {
+   "loop": true,
+   "length": 3.0,
+   "seat": 0.152
+  },
+  "look_around": {
+   "loop": true,
+   "length": 4.0
+  },
+  "pickup": {
+   "loop": false,
+   "length": 2.0
+  },
+  "sleep": {
+   "loop": true,
+   "length": 4.0,
+   "note": "lies on the back, hips over the origin, head toward -Z"
+  },
+  "drive": {
+   "loop": true,
+   "length": 2.0
+  }
+ },
+ "sockets": [
+  "socket_back",
+  "socket_hand_L",
+  "socket_hand_R",
+  "socket_head"
+ ],
+ "seat_height": 0.244
+}

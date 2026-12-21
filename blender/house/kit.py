@@ -339,8 +339,18 @@ def xmas_tree(h, r, tiers=4, col='pine'):
         zz = z + i * (h * 0.86 - z) / tiers * 0.95
         prof = [(0.0, zz), (rr * 0.92, zz), (rr, zz + th * 0.12), (rr * 0.16, zz + th), (0.0, zz + th)]
         cone = sh.lathe(prof, segs=32 if h > 1.5 else 20, col=col, r=0.06 if h > 1.5 else 0.03, n=3 if h > 1.5 else 2)
-        cone.bend(lambda v, zz=zz, rr=rr: Vector((v.x, v.y, v.z + 0.04 * math.sin(math.atan2(v.y, v.x) * 8) * min(1.0, math.hypot(v.x, v.y) / rr) ** 2)))
-        cone.shade(lambda c, n, zz=zz, th=th: P.mix('pine', 'pine_light', max(0.0, min(1.0, (c.z - zz) / th)) * 0.6))
+        if C.POLISH:
+            # polish pass (blender/polish/README.md, round 3): the rim breaks into rounded bough tips that droop a
+            # little, lighter on the tips and darker in the gaps; the radius and the ornament points stay
+            nb = 14 if h > 1.5 else 11
+            tip = lambda v, rr=rr, nb=nb: abs(math.cos(math.atan2(v.y, v.x) * nb / 2 + 0.4)) ** 0.7
+            rim = lambda v, rr=rr: min(1.0, math.hypot(v.x, v.y) / rr) ** 3
+            cone.bend(lambda v, rr=rr: Vector((v.x, v.y, v.z + (0.035 * tip(v) - 0.03) * rim(v) * (rr / 0.82) ** 0.5)))
+            cone.shade(lambda c, n, zz=zz, th=th: P.mix(P.mix('pine', 'pine_light', max(0.0, min(1.0, (c.z - zz) / th)) * 0.6),
+                                                         'pine_light' if tip(c) > 0.5 else '#1E5A32', 0.85 * rim(c) ** 0.6 * abs(tip(c) - 0.5) * 2))
+        else:
+            cone.bend(lambda v, zz=zz, rr=rr: Vector((v.x, v.y, v.z + 0.04 * math.sin(math.atan2(v.y, v.x) * 8) * min(1.0, math.hypot(v.x, v.y) / rr) ** 2)))
+            cone.shade(lambda c, n, zz=zz, th=th: P.mix('pine', 'pine_light', max(0.0, min(1.0, (c.z - zz) / th)) * 0.6))
         pcs.append(cone)
         for k in range(7 - i):
             a = 2 * math.pi * (k + 0.5 * i) / (7 - i) - math.pi / 2

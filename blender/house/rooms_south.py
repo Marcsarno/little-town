@@ -19,6 +19,24 @@ def side_pic(name, xface, y, z, w, h, art, facing, frame='white', bg='cream'):
 
 # ================================================================================ bathroom
 
+def polish_water(w, l, toys):
+    """Polish pass (blender/polish/README.md, round 3): the bath water as before (size, depth, waterline) on a finer
+    grid, with shallow ripple rings round the toys (`toys`: their places relative to the water's middle): +-2.5 mm
+    and a lighter crest, fading out within 0.3 m. No fluid simulation."""
+    wt = sh.box(w, l, 0.012, r=0.0, cell=0.015, col='#9FD6F0')
+
+    def ring(v):
+        h = 0.0
+        for x, y in toys:
+            d = math.hypot(v.x - x, v.y - y)
+            if 0.05 < d < 0.32:
+                h += math.sin((d - 0.05) / 0.075 * 2 * PI) * (1 - (d - 0.05) / 0.27) ** 1.5
+        return max(-1.0, min(1.0, h))
+    wt.bend(lambda v: Vector((v.x, v.y, v.z + (0.0025 * ring(v) if v.z > 0 else 0.0))))
+    wt.shade(lambda c, n: P.mix('#9FD6F0', '#E6F6FF', 0.55 * max(0.0, ring(c))) if n.z > 0.5 else '#9FD6F0')
+    return wt
+
+
 def bathroom():
     W0 = -7.925
     # bathtub along the west wall, under the window
@@ -39,7 +57,11 @@ def bathroom():
     C.make('bathtub', place(tub, tx, ty))
     C.col_box(tx, ty, Wd, L)
     # ---- station bath (Baxter's bath): water, six hidden foam heaps, the hand shower on its holder, duck, towel
-    C.make('st_bath_water', [sh.box(Wd - 2 * rim + 0.02, L - 2 * rim + 0.02, 0.012, r=0.0, col='#9FD6F0').at(tx, ty, H + 0.0)], props={'poke': 1}, bake=False)
+    if C.POLISH:
+        water = polish_water(Wd - 2 * rim + 0.02, L - 2 * rim + 0.02, [(0.05, -0.35), (-0.1, 0.25)])
+    else:
+        water = sh.box(Wd - 2 * rim + 0.02, L - 2 * rim + 0.02, 0.012, r=0.0, col='#9FD6F0')
+    C.make('st_bath_water', [water.at(tx, ty, H + 0.0)], props={'poke': 1}, bake=False)
     for k in range(6):
         bx_, by_ = tx + (-0.13 if k % 2 else 0.12), ty - 0.5 + 0.22 * k
         heap = [sh.ball(0.09, sub=2, col='white', sz=0.7).at(0, 0, 0.03)]
@@ -390,7 +412,12 @@ def playroom():
         mk('beanbag_%d' % (i + 1), [bb.at(0, 0, 0.2)], bx_, by_, poke=True)
         C.col_circle(bx_, by_, 0.42)
     # toy piano on the east wall
-    pn = [sh.box(0.72, 0.36, 0.3, r=0.05, seg=3, col='red').at(0, 0, 0.35), sh.box(0.66, 0.12, 0.02, r=0.0, col='white').at(0, -0.12, 0.505)]
+    if C.POLISH:
+        # polish pass: rounder body, and no white plate under the eight keys, so they read as separate keys over the
+        # dark key bed (the keys themselves, st_piano_key_*, are unchanged)
+        pn = [sh.box(0.72, 0.36, 0.3, r=0.075, seg=4, col='red').at(0, 0, 0.35)]
+    else:
+        pn = [sh.box(0.72, 0.36, 0.3, r=0.05, seg=3, col='red').at(0, 0, 0.35), sh.box(0.66, 0.12, 0.02, r=0.0, col='white').at(0, -0.12, 0.505)]
     pn.append(sh.box(0.68, 0.11, 0.012, r=0.0, col='ink').at(0, -0.13, 0.502))
     for k in (0, 1, 3, 4, 5):
         pn.append(sh.box(0.04, 0.06, 0.03, r=0.005, col='ink').at(-0.24 + 0.08 * k, -0.11, 0.525))

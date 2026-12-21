@@ -105,3 +105,26 @@ BEFORE set). The user's ZIPs: `LittleTown_Polish_Round3_Family_BEFORE.zip` and
 `..._House_BEFORE.zip` (READ_ME_FIRST.txt, a NOTES.txt per set with what to improve, what must
 stay and the camera of every picture). The concept sheets in `art/concept/` decide who each
 person is; the targets only decide how polished they look.
+
+### Round 3, pass 2: the new versions (Dec 21, 2026)
+
+The targets came back as two ZIPs (`..._Family_TARGETS.zip`, `..._House_TARGETS.zip`, one JPG per
+BEFORE picture plus the user's TARGETS.txt). TARGETS.txt says to keep the original camera, pose,
+scale, face, colours, prop counts and positions wherever the targets drift, and to use broad
+shapes and clear material changes, not grain or tiny detail. So the palette is the shipped one
+everywhere; only shape and shading changed. The originals are untouched: the new versions are in
+`public/models/polish/` and the game uses them only with `?polish=1` (`src/core/models.ts`).
+
+| file | what |
+| --- | --- |
+| `glbedit.py` | Reads and writes a GLB's vertex attributes in place (positions, normals, colours), so the skeleton, the weights, the indices and the gloss primitive stay byte for byte; normals are recomputed only around moved vertices |
+| `family_polish.py` | Writes `public/models/polish/<name>.glb` (+ the same `.json`) for the seven family members and `polish_report.json`. Hair: rounded locks (Arianna, Mom, Lilah), swept waves (Djadju), rolled curls (Babcia), 4.5-7 mm deep, with a crease shade that keeps the hair's average colour. Dad: shallow beard clumps (3 mm), the beard's outline kept. Baxter: ragged tan/white edges on his coat |
+| `blender/house/build.py --polish --out DIR` | Builds the polish house (copy `house.glb` to `public/models/polish/`; its `house.json` is the shipped one, byte for byte). Changes, all behind `C.POLISH`: the unmade duvet gets folds and a pale hem band; the toy box gets raised panels and two hinges; the Christmas trees get bough ribs (lighter tips, darker gaps); the kitchen doors get raised panels; the bath water gets ripple rings round the duck and the boat; the sofa and armchair get piping and a back seam; the toy piano loses the white plate under its keys. Node names, places, pivots, stations and the tree's bauble slots are the same as the shipped house (checked node by node; the one difference, the armchair, is the shipped file's hand-turned node, which any rebuild bakes into the mesh: same place in the world) |
+| `../../tools/polish-check.mjs` | Opens the built game twice (shipped and `&polish=1`) at phone size and saves matched gameplay crops of every family member and the eight house spots, and with `--chores` the close camera of six home chores: `node tools/polish-check.mjs OUT --dist DIST --day 2 [--chores] [--no-family] [--no-house]` |
+
+Left out because they only showed in close-ups or the mesh is too coarse (about 1.2 cm between
+vertices): stitch dashes on the duvet (they came out as blobs, so the hem is one band), the
+bathroom mirror's painted gradient (tried and rendered; the mirror is edge-on to the play camera
+and to the brushing camera, so nobody would see it), seams on Dad's cap, Lilah's buttons, Baxter's chest ruff and toes, and the targets' palette changes.
+Dad's beard clumps are kept but only show close up. Found on the way: `tools/optimize-models.mjs`
+crashed on any subfolder of `public/models` (EISDIR); it now reads one level of subfolders.

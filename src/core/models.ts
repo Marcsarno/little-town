@@ -169,6 +169,17 @@ function prepare(root: THREE.Object3D) {
 const FILE_SWAP: Record<string, string> =
   typeof location !== 'undefined' && new URLSearchParams(location.search).get('arianna') === 'new' ? { arianna: 'arianna_new' } : {};
 
+/**
+ * Test switch for the polish pass (blender/polish/README.md, round 3): ?polish=1 plays with the new versions
+ * in models/polish/ (the family from blender/polish/family_polish.py, the house from blender/house/build.py
+ * --polish) wherever the game asks for one of these; without it the shipped models load, unchanged.
+ * (house.json is not swapped: the polish build writes the same file, byte for byte.)
+ */
+const POLISHED = ['arianna', 'mom', 'dad', 'lilah', 'djadju', 'babcia', 'baxter', 'house'];
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('polish') === '1') {
+  for (const n of POLISHED) FILE_SWAP[n] ??= `polish/${n}`;
+}
+
 async function load(name: string): Promise<ModelAsset | null> {
   const file = FILE_SWAP[name] ?? name;
   await loading.later(`${file}.glb`);

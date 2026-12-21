@@ -12,6 +12,9 @@ from . import palette as P
 from .shapes import S, new_bm, COL, MATS
 
 
+POLISH = False      # set by build.py --polish: the polish-pass versions (blender/polish/README.md, round 3)
+
+
 class Registry:
     def __init__(self):
         self.objs = []
@@ -98,6 +101,19 @@ def _custom_normals(me, angle=50.0):
                     acc += fn[fi] * fa[fi]
             normals[li] = acc.normalized() if acc.length > 1e-12 else n0
     me.normals_split_custom_set(normals)
+
+
+def bottom_of(pieces):
+    """The 'bottom' origin make() would give these world-space pieces (bbox bottom centre); frees them. The polish
+    pass uses it to keep an object's pivot where the original geometry puts it."""
+    xs, ys, zs = [], [], []
+    for p in pieces:
+        for v in p.bm.verts:
+            xs.append(v.co.x)
+            ys.append(v.co.y)
+            zs.append(v.co.z)
+        p.bm.free()
+    return ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, min(zs))
 
 
 def make(name, pieces, props=None, origin='bottom', bake=True):

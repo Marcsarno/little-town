@@ -20,9 +20,19 @@ REV = os.path.join(ROOT, 'art', 'review', 'house')
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 PREVIEW = '--no-preview' not in argv
 WHICH = argv[argv.index('--renders') + 1].split(',') if '--renders' in argv else None
+# --out DIR: write house.glb, house.json and the review files into DIR instead (the shipped files are untouched).
+# --polish: the polish-pass versions of the most-used things (blender/polish/README.md, round 3); with --out only.
+POLISH = '--polish' in argv
+if '--out' in argv:
+    OUT = os.path.abspath(argv[argv.index('--out') + 1])
+    GLB, JSN, REV = os.path.join(OUT, 'house.glb'), os.path.join(OUT, 'house.json'), os.path.join(OUT, 'review')
+    os.makedirs(OUT, exist_ok=True)
+elif POLISH:
+    raise SystemExit('--polish needs --out (the polish version never replaces public/models/house.glb)')
 
 import bpy  # noqa: E402
 from lib import common as C  # noqa: E402
+C.POLISH = POLISH
 import structure, rooms_north, rooms_south, yard, sidecar, review  # noqa: E402
 
 t0 = time.time()

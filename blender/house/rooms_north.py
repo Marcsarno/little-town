@@ -28,6 +28,29 @@ def wall_pic(name, x, z, w, h, art, frame='white', wall='n', y=None, bg='cream',
 
 # ================================================================================ bedroom
 
+def polish_duvet(w, l):
+    """Polish pass (blender/polish/README.md, round 3): the same rumpled duvet (size, place, lumps) with soft folds
+    running across it and a sewn hem: a pale band 4-6 cm in from the top edges. (A dashed stitch was tried: on a
+    2 cm mesh the dashes came out as blobs, so the hem is one continuous band.)"""
+    d = sh.box(w, l, 0.24, r=0.08, seg=3, cell=0.02, col='pink')
+    hx, hy = w / 2, l / 2
+    hem_col = P.mix('pink', '#FFFFFF', 0.42)
+
+    def hem(c, n):
+        e = min(hx - abs(c.x), hy - abs(c.y))
+        if n.z > 0.5 and 0.04 < e < 0.062:
+            return hem_col
+        return 'pink'
+    d.shade(hem)
+
+    def folds(v):
+        top = max(0.0, min(1.0, (v.z + 0.02) / 0.14))
+        a = (0.8 * v.x + 0.6 * v.y) / 0.4 * 2 * PI + 1.1 * math.sin(v.y / 0.5 * 2 * PI)
+        return Vector((v.x, v.y, v.z + 0.025 * math.sin(a) * top))
+    d.bend(folds)
+    return d.noise(0.03, 3.2, 5.0)
+
+
 def bed(L=1.75, W=1.05):
     """Head at +Y. Mattress top 0.36, duvet top ~0.42 (the contract's 0.40 bed height).
     Returns local pieces split into the frame and the station parts: duvet_messy (shown),
@@ -50,7 +73,11 @@ def bed(L=1.75, W=1.05):
             if abs(x) < W / 2 - 0.05:
                 neat.append(sh.ball(0.035, sub=1, col='pink_light', sz=0.25).at(x, y, 0.432))
     # rumpled: shorter, pushed down to the foot and sideways, lumpy, one corner flipped back
-    mess = [sh.box(W + 0.02, dl * 0.82, 0.24, r=0.08, seg=3, cell=0.12, col='pink').noise(0.035, 3.2, 5.0).rot(0, 0, 7).at(0.07, dy - 0.12, 0.33)]
+    if C.POLISH:
+        mess = [polish_duvet(W + 0.02, dl * 0.82).rot(0, 0, 7).at(0.07, dy - 0.12, 0.33)]
+        mess_ref = [sh.box(W + 0.02, dl * 0.82, 0.24, r=0.08, seg=3, cell=0.12, col='pink').noise(0.035, 3.2, 5.0).rot(0, 0, 7).at(0.07, dy - 0.12, 0.33)]
+    else:
+        mess = [sh.box(W + 0.02, dl * 0.82, 0.24, r=0.08, seg=3, cell=0.12, col='pink').noise(0.035, 3.2, 5.0).rot(0, 0, 7).at(0.07, dy - 0.12, 0.33)]
     mess.append(sh.box(0.5, 0.45, 0.06, r=0.03, seg=3, cell=0.1, col='white').noise(0.015, 4.0, 1.0).rot(-8, 25, 30).at(-0.26, dy + dl * 0.3, 0.47))
     for k, (x, y) in enumerate(((-0.3, -0.35), (0.05, -0.1), (0.32, -0.42), (0.2, 0.1), (-0.15, -0.55))):
         mess.append(sh.ball(0.035, sub=1, col='pink_light', sz=0.25).at(x + 0.07, dy + y, 0.455 + 0.012 * (k % 2)))
@@ -74,7 +101,10 @@ def bed(L=1.75, W=1.05):
     pcs.append(sh.star(0.11, 0.05, depth=0.03, col='gold', bevel=0.01).rot(90, 0, 0).at(0, L / 2 - 0.005, 0.86))
     for sx in (-1, 1):
         pcs.append(sh.star(0.05, 0.022, depth=0.02, col='white', bevel=0.006).rot(90, 0, 0).at(sx * 0.3, L / 2 - 0.0, 0.76))
-    return {'frame': pcs, 'duvet_messy': mess, 'duvet_neat': neat, 'pillow_0': pillows[0], 'pillow_1': pillows[1]}
+    out = {'frame': pcs, 'duvet_messy': mess, 'duvet_neat': neat, 'pillow_0': pillows[0], 'pillow_1': pillows[1]}
+    if C.POLISH:
+        out['duvet_messy_ref'] = mess_ref + [p.copy() for p in mess[1:]]     # the original shape, for its pivot
+    return out
 
 
 def squishy_shelf(x, y):
@@ -166,6 +196,9 @@ def toy_box(x, y, rot):
     lid = [sh.box(W, 0.05, D, r=0.03, col='sky').at(0, D / 2 + 0.01, H + D / 2 - 0.03),
            sh.star(0.09, 0.04, depth=0.02, col='butter').rot(90, 0, 0).at(0, D / 2 - 0.02, H + D / 2)]
     hx, hy = x + math.cos(math.radians(rot)) * 0 - math.sin(math.radians(rot)) * (D / 2), y + math.sin(math.radians(rot)) * 0 + math.cos(math.radians(rot)) * (D / 2)
+    if C.POLISH:
+        # polish pass: a raised painted panel on the lid's front (the lid's pivot is given, so it stays)
+        lid.append(sh.box(W - 0.13, 0.012, D - 0.13, r=0.006, col='sky').at(0, D / 2 - 0.019, H + D / 2 - 0.03))
     mk('st_tidy_lid', lid, x, y, rot, origin=(hx, hy, H))
     # toys poking out
     pcs.append(sh.ball(0.09, sub=2, col='coral').at(-0.2, -0.03, H + 0.01))
@@ -173,7 +206,17 @@ def toy_box(x, y, rot):
     pcs.append(sh.box(0.1, 0.1, 0.1, r=0.02, col='green_light').rot(0, 20, 30).at(-0.04, 0.08, H + 0.0))
     pcs.append(sh.tube([(0.26, 0.1, H - 0.05), (0.3, 0.14, H + 0.3)], r=0.015, segs=8, col='pink_hot'))
     pcs.append(sh.star(0.06, 0.03, depth=0.02, col='gold').rot(90, 0, 0).at(0.3, 0.14, H + 0.34))
-    mk('toy_box', pcs, x, y, rot, poke=True)
+    org = 'bottom'
+    if C.POLISH:
+        # polish pass: raised painted panels on the box's front and sides and two small hinges at the back; the
+        # pivot stays where the original pieces put it
+        org = C.bottom_of(place([p.copy() for p in pcs], x, y, rot))
+        pcs.append(sh.box(W - 0.14, 0.014, H - 0.15, r=0.006, col='sky').at(0, -D / 2 - 0.004, H / 2 - 0.005))
+        for sx in (-1, 1):
+            pcs.append(sh.box(0.014, D - 0.14, H - 0.15, r=0.006, col='sky').at(sx * (W / 2 + 0.004), 0, H / 2 - 0.005))
+            pcs.append(sh.box(0.06, 0.012, 0.045, r=0.004, col='steel').at(sx * 0.22, D / 2 - 0.026, H + 0.012))
+            pcs.append(sh.cyl(0.006, 0.06, bevel=0.0, segs=8, col='steel').rot(0, 90, 0).at(sx * 0.22 - 0.03, D / 2 - 0.022, H - 0.004))
+    mk('toy_box', pcs, x, y, rot, poke=True, origin=org)
     C.col_box(x, y, W, D + 0.06, rot)
 
 
@@ -184,7 +227,8 @@ def bedroom():
     C.make('bed', place(bp['frame'], bx, by))
     C.col_box(bx, by, 1.15, 1.82)
     # ---- station bed: messy duvet shown, neat one hidden, two pillows, teddy
-    mk('st_bed_duvet_messy', bp['duvet_messy'], bx, by, poke=True)
+    ref = bp.get('duvet_messy_ref')
+    mk('st_bed_duvet_messy', bp['duvet_messy'], bx, by, poke=True, origin=C.bottom_of(place(ref, bx, by)) if ref else 'bottom')
     mk('st_bed_duvet_neat', bp['duvet_neat'], bx, by, hidden=True)
     mk('st_bed_pillow_0', bp['pillow_0'], bx, by, poke=True)
     mk('st_bed_pillow_1', bp['pillow_1'], bx, by, poke=True)
@@ -263,17 +307,39 @@ def bedroom():
 
 # ================================================================================ living room
 
+def upholstered(sx, sy, sz, r, seg, cell, col, piping=False):
+    """A rounded upholstered box at the origin; with `piping` (the polish pass, blender/polish/README.md round 3)
+    a thin cord in a darker shade runs round its top, on the rounded edge halfway round (45 degrees)."""
+    out = [sh.box(sx, sy, sz, r=r, seg=seg, cell=cell, col=col)]
+    if piping:
+        r = min(r, min(sx, sy, sz) * 0.499)
+        k = r * math.sqrt(0.5)
+        cx, cy_, z = sx / 2 - r, sy / 2 - r, sz / 2 - r + k
+        path = []
+        for i, (qx, qy, a0) in enumerate(((1, 1, 0.0), (-1, 1, 90.0), (-1, -1, 180.0), (1, -1, 270.0))):
+            for j in range(7):
+                a = math.radians(a0 + 90.0 * j / 6)
+                path.append((qx * cx + k * math.cos(a), qy * cy_ + k * math.sin(a), z))
+        path.append(path[0])
+        out.append(sh.tube(path, r=0.011, segs=8, col=P.mix(col, '#000000', 0.2), caps=False))
+    return out
+
+
 def sofa(W=2.1, D=0.85, col='#5BA8A0', cush='#7CC2B8'):
     pcs = []
     for sx in (-1, 1):
         for sy in (-1, 1):
             pcs.append(sh.cyl(0.04, 0.08, bevel=0.015, segs=12, col='wood_dark').at(sx * (W / 2 - 0.12), sy * (D / 2 - 0.1), 0))
-    pcs.append(sh.box(W, D, 0.26, r=0.08, seg=3, cell=0.3, col=col).at(0, 0, 0.21))
-    pcs.append(sh.box(W - 0.1, 0.24, 0.56, r=0.11, seg=4, cell=0.3, col=col).at(0, D / 2 - 0.12, 0.58))
+    pip = C.POLISH
+    pcs += [p.at(0, 0, 0.21) for p in upholstered(W, D, 0.26, 0.08, 3, 0.3, col, pip)]
+    pcs += [p.at(0, D / 2 - 0.12, 0.58) for p in upholstered(W - 0.1, 0.24, 0.56, 0.11, 4, 0.3, col, pip)]
+    if pip and W > 1.5:
+        # polish pass: the back is sewn as two panels (a piped seam down the middle, on the side the camera sees)
+        pcs.append(sh.tube([(0, D / 2 + 0.004, 0.36), (0, D / 2 + 0.004, 0.78)], r=0.011, segs=8, col=P.mix(col, '#000000', 0.2)))
     for sx in (-1, 1):
-        pcs.append(sh.box(0.24, D, 0.36, r=0.11, seg=4, cell=0.25, col=col).at(sx * (W / 2 - 0.12), 0, 0.46))
-        pcs.append(sh.box((W - 0.5) / 2 - 0.02, D - 0.3, 0.15, r=0.07, seg=3, cell=0.25, col=cush).at(sx * (W - 0.5) / 4, -0.07, 0.41))
-        pcs.append(sh.box((W - 0.5) / 2 - 0.04, 0.2, 0.36, r=0.09, seg=3, cell=0.25, col=cush).rot(-12, 0, 0).at(sx * (W - 0.5) / 4, D / 2 - 0.3, 0.64))
+        pcs += [p.at(sx * (W / 2 - 0.12), 0, 0.46) for p in upholstered(0.24, D, 0.36, 0.11, 4, 0.25, col, pip)]
+        pcs += [p.at(sx * (W - 0.5) / 4, -0.07, 0.41) for p in upholstered((W - 0.5) / 2 - 0.02, D - 0.3, 0.15, 0.07, 3, 0.25, cush, pip)]
+        pcs += [p.rot(-12, 0, 0).at(sx * (W - 0.5) / 4, D / 2 - 0.3, 0.64) for p in upholstered((W - 0.5) / 2 - 0.04, 0.2, 0.36, 0.09, 3, 0.25, cush, pip)]
     # throw pillows and a striped blanket
     pcs.append(sh.box(0.32, 0.12, 0.3, r=0.1, seg=3, col='red').rot(-15, 0, 25).at(-W / 2 + 0.42, D / 2 - 0.4, 0.66))
     pcs.append(sh.box(0.3, 0.12, 0.28, r=0.1, seg=3, col='butter').rot(-15, 0, -20).at(W / 2 - 0.42, D / 2 - 0.4, 0.65))
@@ -412,6 +478,12 @@ def living():
     for k in range(10):
         a = 2 * PI * k / 10 + 0.3
         small += [b.at(tx + 0.55 * math.cos(a), ty + 0.55 * math.sin(a), 0.4 + 0.25 * hsh(k, 3)) for b in candy_cane(0.16, 0.012)]
+    slot_ref = None
+    if C.POLISH:
+        C.POLISH = False
+        ref_pcs, _ = xmas_tree(2.15, 0.82, tiers=4)
+        C.POLISH = True
+        slot_ref = C.merge(place(ref_pcs, tx, ty) + [p.copy() for p in tinsel] + [p.copy() for p in small])
     tree_ob = C.make('xmas_tree', place(tpcs, tx, ty) + tinsel + small)
     C.make('xmas_tree_lights', lights)
     C.col_circle(tx, ty, 0.84)
@@ -423,6 +495,10 @@ def living():
     bpy.context.view_layer.update()
     mw = tree_ob.matrix_world
     tb = BVHTree.FromPolygons([mw @ v.co for v in tree_ob.data.vertices], [list(p.vertices) for p in tree_ob.data.polygons])
+    if slot_ref is not None:     # (polish pass: the slots keep the original tree's surface)
+        slot_ref.verts.index_update()
+        tb = BVHTree.FromPolygons([v.co.copy() for v in slot_ref.verts], [[v.index for v in f.verts] for f in slot_ref.faces])
+        slot_ref.free()
     for k, (adeg, z) in enumerate(((-55, 0.72), (-125, 0.74), (-72, 1.05), (-140, 1.15), (-62, 1.5), (-112, 1.56))):
         a = math.radians(adeg)
         o = Vector((tx + 2.0 * math.cos(a), ty + 2.0 * math.sin(a), z))
@@ -543,6 +619,8 @@ def kitchen():
         for k in range(n):
             dx = a + (k + 0.5) * (b - a) / n
             pcs.append(sh.box((b - a) / n - 0.05, 0.03, 0.5, r=0.025, col='#A8D4F2').at(dx, cy - 0.27, 0.42))
+            if C.POLISH:   # polish pass: a raised panel on each door, below the handle
+                pcs.append(sh.box((b - a) / n - 0.16, 0.012, 0.3, r=0.008, col='#A8D4F2').at(dx, cy - 0.288, 0.39))
             pcs.append(sh.box(0.12, 0.03, 0.03, r=0.012, col='gold').at(dx, cy - 0.3, 0.6))
         C.make(name, pcs)
         C.col_rect(a, NI - 0.62, b, NI)

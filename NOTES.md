@@ -803,4 +803,15 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   toy box, the tree and fireplace, the kitchen sink and stove, the bathroom sink, the bathtub, the sofa with Dad's
   armchair and the toy piano. Two ZIPs sent (Family, House; READ_ME_FIRST and a NOTES.txt each). WAITING for
   targets. Pass 2 keeps each person's concept sheet look and builds new versions beside the shipped GLBs.
+- Polish round 3, pass 2 (Dec 21): the targets came back (two ZIPs and a TARGETS.txt: keep the original pose,
+  scale, face, colours and prop positions; broad shapes, no grain). New versions in `public/models/polish/`, the
+  shipped models untouched; play them with `?polish=1`. The family: hair shapes (locks, waves, curls) that keep the
+  hair's average colour, Dad's beard clumps, Baxter's ragged coat edges; edited in place in the GLBs so the rigs
+  stay byte for byte (`blender/polish/family_polish.py`). The house: `blender/house/build.py --polish` (folds and
+  a hem on the unmade duvet, toy box panels and hinges, bough ribs on the trees, kitchen door panels, bath
+  ripples, sofa piping and seam, piano keys standing apart); every node, pivot, station and slot is the shipped one.
+  In game at phone size the hair, the duvet, the tree's ribs, the ripples, the box and door panels and the piano keys read; Dad's
+  beard only shows close up; the mirror gradient was left out (no camera faces the mirror). `tools/polish-check.mjs` takes the in-game pairs (`--chores` adds
+  each chore's close camera). Also fixed: `tools/optimize-models.mjs` crashed on a models subfolder. NOT live: the
+  user decides whether the new versions replace the shipped ones.
 - Next: apron and hand-wash opening, replay from Babcia after the quest, the filling choice (docs/PIEROGI.md phase 2).

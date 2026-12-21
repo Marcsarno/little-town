@@ -1,0 +1,78 @@
+{
+  "height": 0.425,
+  "shoulder": 0.3,
+  "length": 0.51,
+  "clips": {
+    "idle": {
+      "loop": true,
+      "length": 3.0
+    },
+    "walk": {
+      "loop": true,
+      "length": 0.467,
+      "speed": 0.425
+    },
+    "run": {
+      "loop": true,
+      "length": 0.4,
+      "speed": 1.25
+    },
+    "sit": {
+      "loop": false,
+      "length": 2.5
+    },
+    "sit_idle": {
+      "loop": true,
+      "length": 2.4
+    },
+    "bark": {
+      "loop": false,
+      "length": 1.2
+    },
+    "sniff": {
+      "loop": true,
+      "length": 2.0,
+      "speed": 0.058
+    },
+    "jump": {
+      "loop": false,
+      "length": 1.4
+    },
+    "sleep": {
+      "loop": true,
+      "length": 4.0
+    },
+    "stiff_carried": {
+      "loop": true,
+      "length": 2.0,
+      "note": "carried: a rigid plank, legs stuck straight out; the origin is still the point under him at paw height (his back is 0.26 m above it): the game lifts and turns him. Only the tail tip moves"
+    },
+    "shake_off": {
+      "loop": false,
+      "length": 1.4,
+      "events": {
+        "spray": 0.6
+      },
+      "note": "wet-dog shake, head first then down to the tail; the water flies at `spray` (the hardest moment, 0.45 to 1.0 s)"
+    },
+    "chase_tail": {
+      "loop": true,
+      "length": 1.2,
+      "note": "turns once round to his left per loop on the spot (the yaw is in the clip); stumbles at 0.72 to 1.0 s"
+    },
+    "jump_in": {
+      "loop": false,
+      "length": 1.0,
+      "events": {
+        "up": 0.22,
+        "peak": 0.42,
+        "land": 0.64
+      },
+      "note": "a leap on the spot, 0.24 m high at `peak`: off the floor at `up`, down at `land`; the game carries him forward (toward what he faces) between `up` and `land`"
+    }
+  },
+  "sockets": {
+    "socket_head": "head",
+    "socket_mouth": "head"
+  }
+}
