@@ -133,6 +133,10 @@ const pendingLeaks = [];
  * The cross-cutting checks at a moment (docs/PORTRAIT.md): the HUD chips equal the save, nothing of another place is
  * left in the game, the frame loop runs, at most two buttons in the thumb zone. One check per moment.
  */
+/** The take-home stars fly to the counter in real time (about 2.8 s after the card): wait for them to land, at most 4 s more. */
+async function starsLand(stars) {
+  for (let i = 0; i < 40 && (await hudNumbers(page)).stars !== stars; i++) await page.waitForTimeout(100);
+}
 async function everywhere(label, place, { thumb = true, extra = 0 } = {}) {
   const problems = [];
   const hud = await hudNumbers(page), want = await expectedHud(page);
@@ -734,8 +738,9 @@ try {
     await page.waitForTimeout(1700);
     await shot('tennis-finish-card');
     const card = await page.evaluate(() => document.querySelector('.pl-tennis-card')?.textContent ?? '');
-    const hud1 = (await hudNumbers(page)).stars;
     s = await tn();
+    await starsLand(hudStars0 + s.take);
+    const hud1 = (await hudNumbers(page)).stars;
     check(`(g) the card says +${s.take} stars and the star counter goes up by that (${hudStars0} -> ${hud1})`, card.includes(`+${s.take}`) && hud1 === hudStars0 + s.take, `"${card.replace(/\s+/g, ' ').slice(0, 100)}"`);
     await everywhere('(g) tennis finish card', 'tennis', { thumb: false, extra: s.take });
     const saveBefore = (await savedGame(page)).stars;
@@ -811,6 +816,7 @@ try {
     await shot('dojo-end-card');
     s = await dj();
     check('(h) the card says "Stripe 1 of 4!" and +2 stars; the stripe is on her belt', /Stripe 1 of 4/.test(card) && card.includes('+2') && s.slice.stripes === stripes0 + 1, `"${card.replace(/\s+/g, ' ').slice(0, 100)}", stripes ${stripes0} -> ${s.slice.stripes}`);
+    await starsLand((await expectedHud(page)).stars + 2);
     await everywhere('(h) dojo end card', 'dojo', { thumb: false, extra: 2 });
     const saveBefore = (await savedGame(page)).stars;
     await T.measure('dojo -> town (Back to town)', async () => {

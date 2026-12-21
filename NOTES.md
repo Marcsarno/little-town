@@ -854,3 +854,5 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   picture at every new moment): Djadju's batter is mixed from the front (she tips the flour, cracks the egg on the rim,
   the spoon goes round with the finger), the griddle shows her face and the flying pancake, the breakfast bowl and pan
   are put away meanwhile; the bathroom sink stays while she brushes, the foam is on her lips (`FOAM_DOWN`).
+  Tests: the full suites passed on this build. `tennis.mjs` can fail now and then on 2 to 4 of 3500 frames with the ball
+  just out of view in a rally (random; the build before this round does it too).

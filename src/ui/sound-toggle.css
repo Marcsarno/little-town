@@ -1,7 +1,7 @@
 /* The one sound switch: a round speaker button in the top-right corner of the title screen. */
 .lt-sound {
   position: absolute;
-  top: calc(var(--safe-t, 0px) + 2px);
+  top: var(--safe-t, 0px);
   right: calc(var(--safe-r, 0px) + 10px);
   width: 64px;
   height: 64px;
