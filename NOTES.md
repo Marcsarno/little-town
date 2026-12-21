@@ -850,3 +850,7 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   reason between steps that had none (why the shoe store, why bake). The title shows Arianna close up, waving.
   Also: the clue answers no longer cover Leave, no stale 3/3 counter, no "Turn it!" while picking Mom's present, no
   speech bubble under the iPad button.
+  Second half (the ten later quests looked through as picture strips: `quests.mjs --shots <dir> --only r,s` now takes a
+  picture at every new moment): Djadju's batter is mixed from the front (she tips the flour, cracks the egg on the rim,
+  the spoon goes round with the finger), the griddle shows her face and the flying pancake, the breakfast bowl and pan
+  are put away meanwhile; the bathroom sink stays while she brushes, the foam is on her lips (`FOAM_DOWN`).

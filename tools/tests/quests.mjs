@@ -126,6 +126,12 @@ class Game {
     console.log('  shot ' + file);
     return file;
   }
+  /** A picture whenever the moment (`key`) is a new one: a whole quest as a strip of its steps, to look through. */
+  async moment(key) {
+    if (!shots || key === this.lastMoment) return;
+    this.lastMoment = key;
+    await this.shot(key.replace(/[^a-z0-9]+/gi, '-').slice(0, 40));
+  }
   teleport(x, z) { return this.page.evaluate(([x, z]) => __lt.teleport(x, z), [x, z]); }
   /** Ticks until fn(quests()) is true (checked every 0.2 s of game time). */
   async until(fn, maxS = 10) {
@@ -2009,11 +2015,12 @@ try {
       for (let t = 0; t < 420 && !card; t += 0.3) {
         const s = await g.page.evaluate(() => {
           const q = __lt.quests(), h = q.home, a = __lt.action(), gd = __lt.guide(), sc = __lt.scene;
-          return { active: q.active?.id ?? null, card: !!h?.card, talking: !!h?.talking, bang: h?.bang ?? null, cam: !!h?.cam?.active,
+          return { active: q.active?.id ?? null, stepId: q.active?.stepId ?? '', said: h?.say?.text ?? '', word: a.label ?? '', card: !!h?.card, talking: !!h?.talking, bang: h?.bang ?? null, cam: !!h?.cam?.active,
             task: !!sc.stations.run, btn: { id: a.id, box: a.box }, floor: h?.guide?.floor ?? (gd.target ? { x: gd.target.x, z: gd.target.z } : null),
             locked: sc.player.locked, her: { x: sc.player.pos.x, z: sc.player.pos.z } };
         });
         if (s.active === id) started = true;
+        await g.moment(`${s.stepId} ${s.card ? 'card' : s.cam ? 'cam' : s.talking ? s.said : s.task ? 'task' : s.word || 'walk'}`);
         if (s.card) { card = true; break; }
         if (s.cam) { await g.tick(0.3); continue; }
         if (s.talking) { const p = await g.neutral(); await g.tap(p.x, p.y); await g.tick(0.3); continue; }
@@ -2082,6 +2089,7 @@ try {
       let lastKey = '';
       for (let t = 0; started && t < 420; t += 0.3) {
         const q = await g.q(), p = q.place;
+        await g.moment(`${q.active?.stepId} ${p?.card ? 'card' : p?.cam?.active ? 'cam' : p?.say?.text ?? p?.count ?? ''}`);
         if (p?.card) { card = true; break; }
         if (!before && last(q)) before = await savedGame(g.page);
         if (p?.cam?.active || p?.kite?.beat) { await g.tick(0.3); continue; }

@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-21T14:28:54Z",
+ "updated": "2026-12-21T22:51:15Z",
  "streams": [
   {
    "id": "plan",
@@ -2869,6 +2869,43 @@
      "h": 780,
      "caption": "In the game on a phone: shipped (top) and now (bottom).",
      "lapse": "family"
+    }
+   ]
+  },
+  {
+   "n": 92,
+   "at": "2026-12-21T22:51:15Z",
+   "stream": "engine",
+   "kind": "render",
+   "title": "Whole-game review: the weak spots, fixed",
+   "text": [
+    "I went through the things to do at home with real taps, and the quests step by step in phone-size pictures, looking for places where she could get lost, stuck or bored. The worst was yours: sent to cook with Babcia, she ended up at the sink and could not get out. Washing hands is now a real first step, chores wait while a quest is on, and tapping after Stop never starts the same thing again.",
+    "In the close-ups you now see her face, her hands and the work: dishes in real water and suds, pancakes, the bed, the garden and Lilah's scribbled wall. Quests show a dot for each step, and a tap on the quest strip says why she is doing it. Arianna waves from the title screen."
+   ],
+   "images": [
+    {
+     "src": "img/092-whole-game-review-the-weak-spots-1.jpg",
+     "w": 1800,
+     "h": 705,
+     "caption": "Dishes, pancakes and watering, before and now."
+    },
+    {
+     "src": "img/092-whole-game-review-the-weak-spots-2.jpg",
+     "w": 1800,
+     "h": 599,
+     "caption": "The new title, step dots, and no wrong buttons in the middle of a big moment."
+    },
+    {
+     "src": "img/092-whole-game-review-the-weak-spots-3.jpg",
+     "w": 1650,
+     "h": 758,
+     "caption": "Washing hands, scrubbing the wall, kneading, and speech that is never covered."
+    },
+    {
+     "src": "img/092-whole-game-review-the-weak-spots-4.jpg",
+     "w": 1610,
+     "h": 1808,
+     "caption": "Djadju's batter, the flip and brushing teeth, before and now."
     }
    ]
   }

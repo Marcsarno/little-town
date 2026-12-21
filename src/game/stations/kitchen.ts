@@ -486,7 +486,7 @@ const BIG = 1.75;
 export const SINK_Z = 0.37;
 
 /** House things that stay solid while the camera looks from across them (occluders.ts), for this run. */
-function keepSolid(c: ActivityCtx, ...names: string[]) {
+export function keepSolid(c: ActivityCtx, ...names: string[]) {
   for (const n of names) {
     const o = c.house.getObjectByName(n);
     if (!o) continue;

@@ -1,5 +1,6 @@
 // Bedroom, bathroom and hallway activities: make the bed, tidy the toys, brush teeth, Baxter's bath,
 // mop the muddy paw prints.
+import { keepSolid } from './kitchen';
 import * as THREE from 'three';
 import { audio } from '../../core/audio';
 import { save } from '../../core/save';
@@ -487,7 +488,7 @@ const toyPh = (i: number) => {
 
 // ------------------------------------------------------------------ teeth
 /** The toothpaste foam: how far under the mouth point it sits (m) and its biggest scale (was 1.4: a blob on her nose). */
-const FOAM_DOWN = 0.03, FOAM_MAX = 0.7;
+const FOAM_DOWN = 0.058, FOAM_MAX = 0.7;
 /** How much of the way toward the camera she turns her body for the "done" smile (the clip turns her head away from it). */
 const SMILE_TURN = 0.6;
 export const teeth: Activity = {
@@ -516,6 +517,7 @@ export const teeth: Activity = {
   ],
   steps(c) {
     const brush = c.part('brush'), cup = c.part('cup'), foam = c.part('foam'), tap = c.part('tap_water');
+    keepSolid(c, 'bath_sink');   // seen through, the cup and the toothpaste hung in the air
     // her mouth from her head bone (not a fixed height: the old 0.93 was at her eyes)
     const mouth = () => mouthPoint(c);
     // the foam sits on her lips, its middle a little toward the camera from the mouth point (else, small at the
