@@ -814,4 +814,17 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   beard only shows close up; the mirror gradient was left out (no camera faces the mirror). `tools/polish-check.mjs` takes the in-game pairs (`--chores` adds
   each chore's close camera). Also fixed: `tools/optimize-models.mjs` crashed on a models subfolder. NOT live: the
   user decides whether the new versions replace the shipped ones.
+- Polish round 3, pass 3 (Dec 21): the user said pass 2 barely showed and the outfits were not touched ("Dad's
+  collar... the stitching, you didn't nail it"; Mom's ribbed neck and hem "you didn't even come close"). Now real
+  new clothing pieces, built by each builder's own shape code (`polish_parts()` in yola.py, marc.py, djadju.py,
+  heroes/arianna.py) and grafted onto the pass-2 models with skin weights from the cloth under them; rigs and
+  clips stay byte for byte. Mom: ribbed crew neck, ribbed hem band, ribbed cuffs, crisper cargo pocket and button.
+  Dad: a pointed shirt-style collar (the old wide one pressed flat) and cream topstitching on the collar, front
+  edges, hem, pocket and cuffs. Djadju: pale blue topstitching on collar, placket, pockets, flaps, sleeve rolls,
+  hem, the shorts' cargo pocket and cuffs. Arianna: cream topstitching on the straps, bib, bib pocket, waist band,
+  pocket openings, side seams and cuffs. Rebuild with `python3 blender/polish/pass3.py` (README "pass 3"). In game
+  the collar, the stitched pockets and straps read; the ribbing is small at phone size. Seen in the in-game
+  check: with `?polish=1` Dad's armchair no longer fades when he stands in front of it (the shipped chair's node is
+  turned, so its box is too big; the polish chair's box is tight). NEXT candidate: Dad's beard (the target's big
+  rounded locks; ours are 3 mm clumps), if the user wants it. NOT live.
 - Next: apron and hand-wash opening, replay from Babcia after the quest, the filling choice (docs/PIEROGI.md phase 2).

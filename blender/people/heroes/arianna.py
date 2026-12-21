@@ -639,3 +639,79 @@ def build():
     """Entry point for blender/people/make_person.py: (parts, joints, sockets, meta)."""
     import types
     return rigkit.to_lib(types.SimpleNamespace(**globals()))
+
+
+# -------------------------------------------------------------------------------- polish (round 3, pass 3)
+# Cream topstitching from the user's target (blender/polish/README.md): dashed thread beside the edges and
+# seams of the overalls, where the shipped piping is a near-denim grey that does not read. clothes_parts.py
+# meshes it and graft.py adds it to the pass-2 model; nothing above changes.
+
+STITCH = bl.lin("#EFDCB2")
+
+
+def _arc_dist(pts):
+    """Distance in (x, z) to a polyline seen from the front."""
+    A = np.asarray(pts, np.float64)
+    B = A[1:]
+    A = A[:-1]
+
+    def f(P):
+        x, z = P[:, 0].astype(np.float64), P[:, 2].astype(np.float64)
+        d = np.full(len(P), 1e9)
+        for (ax, az), (bx, bz) in zip(A, B):
+            ex, ez = bx - ax, bz - az
+            t = np.clip(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez), 0.0, 1.0)
+            d = np.minimum(d, np.hypot(x - ax - ex * t, z - az - ez * t))
+        return d
+    return f
+
+
+def polish_stitch_lines():
+    ov = overalls_f()
+    base = overalls_base()
+    tf = top_full()
+    front = lambda P: P[:, 1] < -0.02
+    lines = []
+    # both edges of each strap, 4.5 mm in (traced against a narrower copy of the strap's own sweep)
+    for sx in (1.0,):
+        P = strap_path(sx)
+        up = lambda p: sdf.gradient(tf, np.asarray(p, np.float32)[None])[0].astype(np.float64)
+        inner = sweep([(p, 0.0170, 0.030) for p in P], up=up, m=6, cap=0.3, power=2.8)
+        lines.append(dict(f=ov, box=((0.02, -0.16, 0.58), (0.13, 0.13, 0.80)), h=0.0013, mirror=True,
+                          s=lambda P, inner=inner: inner(P), keep=lambda P: tf(P) > 0.0085))
+    # the bib's sides and top, 6 mm in
+    bib = common.trapezoid(0.139, 0.50, 0.100, 0.661)
+    lines.append(dict(f=ov, box=((-0.17, -0.17, 0.50), (0.17, -0.02, 0.68)), h=0.0014,
+                      s=lambda P: bib(P) + 0.006, keep=lambda P: front(P) & (P[:, 2] > waist_z(P) + 0.012)))
+    # the bib pocket, 5 mm in all round
+    pk = common.front_rrect(POCKET[0], POCKET[1] + 0.006, POCKET[2], POCKET[3] + 0.006, 0.016)
+    top = POCKET[1] + POCKET[3]
+    pk2 = lambda P: np.maximum(pk(P), P[:, 2] - top)
+    lines.append(dict(f=ov, box=((-0.08, -0.17, 0.50), (0.08, -0.02, 0.64)), h=0.0012,
+                      s=lambda P: pk2(P) + 0.005, keep=lambda P: front(P) & (base(P) > 0.0022)))
+    # the waist band: a line 7 mm under the seam, all round
+    lines.append(dict(f=ov, box=((-0.18, -0.16, 0.45), (0.18, 0.15, 0.55)), h=0.0016,
+                      s=lambda P: P[:, 2] - waist_z(P) + 0.0075, keep=lambda P: np.abs(base(P)) < 0.0025))
+    # the front pocket openings: a line on each side of the shipped arc
+    arc = [(0.060 + 0.076 * math.sin(t) ** 1.2, 0.497 - 0.074 * (1 - math.cos(t))) for t in np.linspace(0.0, 1.45, 30)]
+    ad = _arc_dist(arc)
+    lines.append(dict(f=ov, box=((0.03, -0.16, 0.40), (0.17, -0.0, 0.50)), h=0.0013, mirror=True,
+                      s=lambda P: ad(P) - 0.0050, keep=lambda P: front(P) & (np.abs(base(P)) < 0.0025) & (P[:, 2] < waist_z(P) - 0.004)))
+    # the outer side seams: a line on each side
+    lines.append(dict(f=ov, box=((0.09, -0.11, 0.21), (0.21, 0.11, 0.50)), h=0.0015, mirror=True,
+                      s=lambda P: np.abs(P[:, 1] - 0.004) - 0.0050,
+                      keep=lambda P: (P[:, 0] > 0.11) & (P[:, 2] < 0.488) & (P[:, 2] > 0.222) & (np.abs(base(P)) < 0.0025)))
+    return lines
+
+
+def polish_cuff_lines():
+    cuff = trouser_cuff()
+    return [dict(f=cuff, box=((0.0, -0.11, 0.12), (0.23, 0.13, 0.22)), h=0.0015, mirror=True,
+                 s=lambda P: P[:, 2] - 0.2045,
+                 keep=lambda P: np.hypot((P[:, 0] - 0.112) / 1.0, (P[:, 1] - 0.010) / 1.09) > 0.086)]
+
+
+def polish_parts():
+    dash = dict(spacing=0.0068, dash=(0.0042, 0.0017, 0.0010))
+    return [dict(name="stitch_denim", kind="stitch", lines=polish_stitch_lines(), cloth=COL["denim"], col=STITCH, **dash),
+            dict(name="stitch_cuff", kind="stitch", lines=polish_cuff_lines(), cloth=COL["cuff"], col=STITCH, **dash)]

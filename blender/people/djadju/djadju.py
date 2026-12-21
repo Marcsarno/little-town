@@ -774,3 +774,81 @@ def build():
     """Entry point for the people pipeline: (parts, joints, sockets, meta)."""
     import types
     return rigkit.to_lib(types.SimpleNamespace(**globals()))
+
+
+# -------------------------------------------------------------------------------- polish (round 3, pass 3)
+# Topstitching from the user's target (blender/polish/README.md): pale thread along the edges of every sewn-on
+# piece. clothes_parts.py meshes it and graft.py adds it to the pass-2 model; nothing above changes.
+
+STITCH_SHIRT = bl.lin("#A2B2EA")
+STITCH_SHORTS = bl.lin("#9C9CC0")
+
+
+def polish_stitch_lines():
+    """Shirt stitch paths: the zero line of s(P) on the surface of f, where keep(P) holds."""
+    body = shirt_core()
+    tr = trim()
+    lines = []
+    # the collar leaves, 5.5 mm in from their edge (the band round the back is left plain)
+    poly = poly_xz([(x, z) for x, z in LEAF])
+    lines.append(dict(f=tr["collar"][0], box=((0.04, -0.21, 1.05), (0.21, -0.02, 1.24)), h=0.0016, mirror=True,
+                      s=lambda P: poly(P) - 0.004 + 0.0055, keep=lambda P: (body(P) > 0.0065) & (P[:, 1] < -0.03)))
+    # the placket, both edges, 5 mm in
+    lines.append(dict(f=tr["placket"][0], box=((-0.04, -0.30, 0.57), (0.04, -0.10, 1.07)), h=0.0015,
+                      s=lambda P: np.abs(P[:, 0]) - 0.0185,
+                      keep=lambda P: (body(P) > 0.0035) & (P[:, 2] < 1.040) & (P[:, 2] > hem_z(P) + 0.006)))
+    # the chest pockets (sides and bottom, under the flap) and the flaps, 4.5 mm in
+    pk = K.front_rrect(POCKET[0], POCKET[1], POCKET[2], POCKET[3], 0.016)
+    fl = K.front_rrect(POCKET[0], FLAP[0], POCKET[2] + 0.005, FLAP[1], 0.018)
+    box = ((0.03, -0.30, 0.85), (0.20, -0.08, 1.05))
+    lines.append(dict(f=tr["pocket.L"][0], box=box, h=0.0015, mirror=True, s=lambda P: pk(P) + 0.0045,
+                      keep=lambda P: (body(P) > 0.004) & (fl(P) > 0.001)))
+    lines.append(dict(f=tr["flap.L"][0], box=box, h=0.0015, mirror=True, s=lambda P: fl(P) + 0.0045,
+                      keep=lambda P: body(P) > 0.009))
+    # the rolled sleeve: two rings, near each edge of the roll
+    plain = K.limb(SLEEVE, cap=0.9, power=2.2)
+    sl = sleeve(True)
+    for d in (0.0065, 0.037):
+        lines.append(dict(f=sl, box=((0.17, -0.12, 0.78), (0.40, 0.14, 0.98)), h=0.0016, mirror=True,
+                          s=lambda P, d=d: ((P - CUFF_P) @ CUFF_N + d).astype(np.float64),
+                          keep=lambda P: plain(P) > 0.002))
+    # the turned hem, 7 mm under its top edge (not on the placket, not in the side vents)
+    sh = shirt(True)
+    lines.append(dict(f=sh, box=((-0.26, -0.30, 0.57), (0.26, 0.20, 0.67)), h=0.0018,
+                      s=lambda P: P[:, 2] - hem_z(P) - 0.020,
+                      keep=lambda P: (body(P) > 0.003) & (np.abs(P[:, 0]) > 0.03)
+                      & ((np.abs(P[:, 0]) < 0.15) | (np.abs(P[:, 1] + 0.045) > 0.018))))
+    return lines
+
+
+def polish_short_lines():
+    """Shorts stitch paths: the cargo pocket and flap on his left thigh, and a ring on each turned-up cuff."""
+    base, leg = shorts_base()
+    cg = cargo()
+    n, t = cargo_frame()
+    c = np.array([SHORT_LEG[1][0][0], SHORT_LEG[1][0][1], 0.0])
+
+    def rect(zc, hw, hh, r):
+        def f(P):
+            u = (P - c) @ t
+            qx = np.abs(u) - (hw - r)
+            qz = np.abs(P[:, 2] - zc) - (hh - r)
+            return np.sqrt(np.maximum(qx, 0) ** 2 + np.maximum(qz, 0) ** 2) + np.minimum(np.maximum(qx, qz), 0) - r
+        return f
+    pocket, flap = rect(0.490, 0.054, 0.062, 0.012), rect(0.535, 0.058, 0.024, 0.012)
+    box = ((0.08, -0.24, 0.40), (0.28, 0.12, 0.59))
+    lines = [dict(f=cg["cargo_pocket"][0], box=box, h=0.0015, s=lambda P: pocket(P) + 0.0045,
+                  keep=lambda P: (base(P) > 0.004) & (flap(P) > 0.001) & (((P - c) @ n) > 0.02)),
+             dict(f=cg["cargo_flap"][0], box=box, h=0.0015, s=lambda P: flap(P) + 0.0045,
+                  keep=lambda P: (base(P) > 0.008) & (((P - c) @ n) > 0.02))]
+    sh = shorts(True)
+    lines.append(dict(f=sh, box=((0.0, -0.21, 0.37), (0.27, 0.13, 0.46)), h=0.0016, mirror=True,
+                      s=lambda P: P[:, 2] - 0.433, keep=lambda P: leg(P) > 0.003))
+    return lines
+
+
+def polish_parts():
+    return [dict(name="stitch_shirt", kind="stitch", lines=polish_stitch_lines(), cloth=COL["shirt"], col=STITCH_SHIRT,
+                 spacing=0.0078, dash=(0.0048, 0.0019, 0.0011)),
+            dict(name="stitch_shorts", kind="stitch", lines=polish_short_lines(), cloth=COL["shorts"], col=STITCH_SHORTS,
+                 spacing=0.0078, dash=(0.0048, 0.0019, 0.0011))]

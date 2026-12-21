@@ -16,7 +16,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HERE = os.path.join(ROOT, "blender", "polish")
 BLENDER = shutil.which("blender42") or shutil.which("blender")
-WHO = {"mom": "yola", "dad": "marc"}            # game name -> builder (clothes_parts.py BUILDERS)
+WHO = {"arianna": "arianna", "mom": "yola", "dad": "marc", "djadju": "djadju"}            # game name -> builder (clothes_parts.py BUILDERS)
 
 
 def run(cmd):

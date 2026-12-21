@@ -15,7 +15,8 @@ import time
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-BUILDERS = {"yola": "blender/people/yola", "marc": "blender/people/parents"}
+BUILDERS = {"yola": "blender/people/yola", "marc": "blender/people/parents", "djadju": "blender/people/djadju",
+            "arianna": "blender/people/heroes"}
 
 
 def iso_polylines(V, Q, s, keep):
@@ -149,7 +150,7 @@ def flatten(part, mod, sdf, glb):
     from glbedit import Glb, fit_frame
     assert glb, "a flatten part needs --glb"
     g = Glb(glb)
-    J = mod.J
+    J = getattr(mod, "J", None) or getattr(mod, "JOINTS", {})
     sc, zmin = fit_frame(list(J), [J[k] for k in J], g)
     P, N, C = g.get(0, "POSITION").astype(np.float64), g.get(0, "NORMAL").astype(np.float64), g.get(0, "COLOR_0")
     Pb = np.stack([P[:, 0], -P[:, 2], P[:, 1]], 1) / sc + np.array([0.0, 0.0, zmin])
@@ -236,7 +237,7 @@ def main():
         res[k + "/gain"] = np.float64(p.get("gain", 1.0))
         names.append(k)
         print("PART %-10s %6d verts %6d tris %.1fs" % (k, len(V), len(T), time.time() - t0))
-    J = getattr(mod, "J", {})                     # the builder's joints: graft.py fits the export's scale to them
+    J = getattr(mod, "J", None) or getattr(mod, "JOINTS", {})   # the builder's joints: graft.py fits the export's scale to them
     res["joints/names"] = np.array(list(J))
     res["joints/pos"] = np.array([J[k] for k in J], dtype=np.float64).reshape(-1, 3)
     np.savez(out, names=np.array(names), **res)

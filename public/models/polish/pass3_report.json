@@ -65,5 +65,45 @@
     28.7
    ]
   }
+ },
+ "arianna": {
+  "stitch_denim": {
+   "verts": 5288,
+   "tris": 7932,
+   "donors": 2832,
+   "nearest_cloth_mm": [
+    4.6,
+    24.3
+   ]
+  },
+  "stitch_cuff": {
+   "verts": 1536,
+   "tris": 2304,
+   "donors": 475,
+   "nearest_cloth_mm": [
+    4.3,
+    11.0
+   ]
+  }
+ },
+ "djadju": {
+  "stitch_shirt": {
+   "verts": 6408,
+   "tris": 9612,
+   "donors": 5240,
+   "nearest_cloth_mm": [
+    5.1,
+    20.2
+   ]
+  },
+  "stitch_shorts": {
+   "verts": 2344,
+   "tris": 3516,
+   "donors": 1567,
+   "nearest_cloth_mm": [
+    6.4,
+    18.6
+   ]
+  }
  }
 }

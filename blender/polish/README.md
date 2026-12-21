@@ -128,3 +128,37 @@ bathroom mirror's painted gradient (tried and rendered; the mirror is edge-on to
 and to the brushing camera, so nobody would see it), seams on Dad's cap, Lilah's buttons, Baxter's chest ruff and toes, and the targets' palette changes.
 Dad's beard clumps are kept but only show close up. Found on the way: `tools/optimize-models.mjs`
 crashed on any subfolder of `public/models` (EISDIR); it now reads one level of subfolders.
+
+### Round 3, pass 3: real clothing pieces (Dec 21, 2026)
+
+The user's verdict on pass 2: too little showed, and the outfits had not changed at all (Dad's collar,
+Mom's ribbed neck and hem). Moving the vertices of a 4000-triangle sweater cannot make ribs, so pass 3
+builds real new pieces with each builder's own shape code and grafts them onto the pass-2 models.
+
+| file | what |
+| --- | --- |
+| `polish_parts()` in a builder's shape file | The new pieces, in the builder's own frame and kit: `yola/yola.py` (Mom), `parents/marc.py` (Dad), `djadju/djadju.py`, `heroes/arianna.py`. Nothing above that section changes, so the shipped build is the same |
+| `clothes_parts.py` | Blender 4.2, headless: meshes a builder's pieces into an npz. Three kinds: a solid piece (marching cubes, decimated, normals from the field), `stitch` (each line is the zero line of `s` traced on a surface mesh, chained, and a small flat-ended thread box every few millimetres) and `flatten` (old vertices a new piece replaces, pressed back onto the cloth and relaxed so no triangle folds) |
+| `graft.py` | Appends the pieces to the matte primitive of a GLB. The builder frame is fitted to the GLB's skeleton (the exporters scale each person to an exact height; worst joint 0.00 mm for all four). Each new vertex takes the skin weights of the nearest vertex of the same cloth (same hue, never lighter than the cloth, so skin is not taken) and the inverse-distance colour of six of them, lifted to 85% of the cloth's median brightness; pieces with their own colour (thread, buttons) are shaded by the cloth's occlusion. Skeleton and clips stay byte for byte; a GLB that already has grafted pieces is refused |
+| `pass3.py` | `python3 blender/polish/pass3.py [--only mom,dad]`: makes pass 2 again in a scratch folder, builds and grafts each person, writes `public/models/polish/<name>.glb` (+ json) and `pass3_report.json` |
+
+What was built, from the targets:
+
+- **Mom**: a raised ribbed crew neck (46 ribs, a touch lighter because it sits in the head's shadow),
+  a deep ribbed hem band (80 ribs) and ribbed cuffs (38 ribs, faded out at the top of the roll); the
+  cargo pocket on her right thigh made crisp where it was (pouch 11 mm, flap 16.5 mm, shaded walls)
+  with a new button.
+- **Dad**: a shirt-style collar, a 47 mm band round the neck whose outer edge runs to a point beside
+  the front opening (the old shoulder-wide collar is pressed flat under it), and cream topstitching
+  on the collar edge, both front edges, the hem, the chest pocket and its flap, and two lines on each
+  cuff.
+- **Djadju**: pale blue topstitching on the collar leaves, both placket edges, both chest pockets and
+  flaps, two lines on each sleeve roll and the shirt hem; on the shorts, the cargo pocket and flap
+  and a line on each turned-up cuff.
+- **Arianna**: cream topstitching beside both edges of the straps, the bib's sides and top, the bib
+  pocket, the waist band, both sides of each front pocket opening, both sides of each outer seam,
+  and round each rolled cuff.
+
+Kept from the targets' drift (TARGETS.txt): colours (Arianna's denim, Djadju's buttons), places
+(Mom's pocket stays on the side of her thigh) and proportions. Not built: the all-over knit of Mom's
+sweater and the denim grain (texture, which would not read at the game's distance).
