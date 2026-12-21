@@ -1,0 +1,69 @@
+{
+ "mom": {
+  "rib_neck": {
+   "verts": 1700,
+   "tris": 3400,
+   "donors": 3406,
+   "nearest_cloth_mm": [
+    5.9,
+    11.6
+   ]
+  },
+  "rib_hem": {
+   "verts": 3000,
+   "tris": 6000,
+   "donors": 3406,
+   "nearest_cloth_mm": [
+    6.3,
+    16.0
+   ]
+  },
+  "rib_cuff": {
+   "verts": 2204,
+   "tris": 4400,
+   "donors": 3406,
+   "nearest_cloth_mm": [
+    5.3,
+    21.1
+   ]
+  },
+  "pocket": {
+   "verts": 1302,
+   "tris": 2600,
+   "donors": 3002,
+   "nearest_cloth_mm": [
+    6.0,
+    26.0
+   ]
+  },
+  "button": {
+   "verts": 82,
+   "tris": 160,
+   "donors": 3002,
+   "nearest_cloth_mm": [
+    10.7,
+    14.7
+   ]
+  }
+ },
+ "dad": {
+  "collar": {
+   "verts": 3498,
+   "tris": 7000,
+   "donors": 4052,
+   "nearest_cloth_mm": [
+    6.1,
+    24.8
+   ]
+  },
+  "stitches": {
+   "verts": 4656,
+   "tris": 6984,
+   "donors": 4052,
+   "nearest_cloth_mm": [
+    8.6,
+    28.7
+   ]
+  }
+ }
+}

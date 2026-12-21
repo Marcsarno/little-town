@@ -650,3 +650,122 @@ def joints():
     j["eye.L"] = tuple(head_place((EYE["c"][0], -0.168, EYE["c"][1])))
     j["eye.R"] = tuple(head_place((-EYE["c"][0], -0.168, EYE["c"][1])))
     return j
+
+
+# ------------------------------------------------------------------- polish pass (round 3, pass 3)
+# From the targets (blender/polish/README.md): a crisper collar with pointed tips at the front, and cream
+# topstitching on the collar edge, the front edges, the hem, the cuffs and round the chest pocket. Grafted onto the
+# shipped dad.glb by blender/polish/clothes_parts.py + graft.py (weights copied from the jacket under them), so the
+# rig and the clips stay as shipped. The new collar is a little bigger than the old one everywhere, so it covers it.
+
+STITCH = bl.lin("#EAD3A0")
+
+
+def polish_collar_region(P):
+    """A shirt-style collar (the target's): a band about 47 mm wide round the neck on the shoulders and the back,
+    whose outer edge runs down the chest to a point beside the front opening, about 7 cm under the shoulder line.
+    Negative inside."""
+    ax = np.abs(P[:, 0])
+    front = TZ(1.207) - (0.118 - ax) * 1.30                       # the outer edge, shoulder to tip
+    t = sdf.smoothstep(-0.05, 0.0, P[:, 1])
+    zlow = front * (1 - t) + (TZ(1.213)) * t                     # the back: down to the yoke line's height
+    rho = np.hypot(P[:, 0], P[:, 1] - 0.002) - NECKHOLE[2]        # out from the neck, across the shoulder
+    wide = (rho - 0.047) * sdf.smoothstep(-0.075, -0.035, P[:, 1]) - 0.05 * (1 - sdf.smoothstep(-0.075, -0.035, P[:, 1]))
+    r = np.maximum(np.maximum(zlow - P[:, 2], wide), ax - 0.140)
+    gap = np.maximum(0.052 - ax, P[:, 1] + 0.02)
+    return np.maximum(r, gap).astype(np.float32)
+
+
+def _old_collar_region(P):
+    """The shipped collar's outline (collar() above), for pressing what the new one leaves uncovered."""
+    front = TZ(1.160) + (0.134 - np.abs(P[:, 0])) * 0.30
+    t = sdf.smoothstep(-0.04, 0.025, P[:, 1])
+    zl = front * (1 - t) + TZ(1.215) * t
+    r = np.maximum(zl - P[:, 2], np.abs(P[:, 0]) - 0.147)
+    return np.maximum(r, np.maximum(0.054 - np.abs(P[:, 0]), P[:, 1] + 0.02))
+
+
+def polish_flatten_weight(P):
+    """1 on the old collar where the new one does not reach (and just under its edge, which its side wall hides),
+    0 further under the new one."""
+    w = sdf.smoothstep(-0.004, -0.001, polish_collar_region(P)) * (1.0 - sdf.smoothstep(0.012, 0.022, _old_collar_region(P)))
+    keep_slot = np.maximum(sdf.smoothstep(0.001, 0.005, np.abs(P[:, 0]) - open_w(P[:, 2])), sdf.smoothstep(-0.03, -0.01, P[:, 1]))
+    return w * keep_slot                          # the front opening's inner wall stays where it is
+
+
+def polish_collar_shade(P):
+    """1 on the collar's raised edge (it reads as a step in the jacket's colour), 0 on its top."""
+    return (1.0 - sdf.smoothstep(0.0012, 0.0055, -polish_collar_region(P))).astype(np.float64)
+
+
+def polish_collar_leaf():
+    body = jacket_body()
+    leaf = lambda P: np.maximum(smax(body(P) - 0.0145, polish_collar_region(P), 0.0022), -(body(P) + 0.004)).astype(np.float32)
+    return cut(leaf, sdf.capsule(*NECKHOLE), k=0.006)
+
+
+def polish_collar():
+    keys = []
+    for th in np.linspace(38, 322, 13):
+        a = math.radians(th)
+        back = 0.5 - 0.5 * math.cos(a)
+        keys.append(((0.082 * math.sin(a), 0.002 - 0.080 * math.cos(a), TZ(1.243) + 0.028 * back ** 0.7), 0.0125, 0.0215))
+    stand = sweep(keys, up=(0, 0, 1), m=4, cap=0.8)
+    return union(polish_collar_leaf(), stand, k=0.009)
+
+
+def _sleeve_t(P):
+    a, b = sleeve_axis(0.0), sleeve_axis(1.0)
+    d = b - a
+    return ((P - a) @ d) / float(d @ d)
+
+
+def _sleeve_r(P):
+    a, b = sleeve_axis(0.0), sleeve_axis(1.0)
+    d = sdf.norm(b - a)
+    q = P - a
+    return np.linalg.norm(q - np.outer(q @ d, d), axis=1)
+
+
+def polish_stitch_lines():
+    """Stitch paths: the zero line of s(P) on the surface of f, where keep(P) holds."""
+    body = jacket_body()
+    shell = jacket_shell()
+    leaf = polish_collar_leaf()
+    px, pz, pw, ph = POCKET
+    pocket = K.front_rrect(px, pz, pw, ph, 0.010)
+    flap = K.front_rrect(px, pz + ph - 0.024, pw + 0.004, 0.026, 0.011)
+    patch = pocket_patch(body)
+    out_of_gap = lambda P: (np.abs(P[:, 0]) > open_w(P[:, 2]) + 0.004) | (P[:, 1] > -0.02)
+    JB = ((-0.20, -0.16, TZ(0.68)), (0.20, 0.14, TZ(1.33)))
+    lines = [
+        # collar edge, 6.5 mm in, on the leaf's top
+        dict(f=leaf, box=((-0.17, -0.14, TZ(1.10)), (0.17, 0.13, TZ(1.34))), h=0.0018,
+             s=lambda P: polish_collar_region(P) + 0.0065, keep=lambda P: body(P) > 0.011),
+        # the front edges, 10.5 mm from the opening, up to the collar
+        dict(f=shell, box=JB, h=0.0025, s=lambda P: np.abs(P[:, 0]) - open_w(P[:, 2]) - 0.0105,
+             keep=lambda P: (P[:, 1] < -0.03) & (P[:, 2] > TZ(0.708)) & (polish_collar_region(P) > 0.004) & (body(P) > -0.003)),
+        # the hem, 19 mm above the bottom edge
+        dict(f=shell, box=JB, h=0.0025, s=lambda P: P[:, 2] - TZ(0.716),
+             keep=lambda P: (body(P) > -0.003) & out_of_gap(P)),
+        # the pocket flap and the pocket's sides and bottom, 3.5 mm in
+        dict(f=patch, box=((0.04, -0.16, TZ(0.90)), (0.17, -0.02, TZ(1.12))), h=0.0012,
+             s=lambda P: flap(P) + 0.0035, keep=lambda P: body(P) > 0.008),
+        dict(f=patch, box=((0.04, -0.16, TZ(0.90)), (0.17, -0.02, TZ(1.12))), h=0.0012,
+             s=lambda P: pocket(P) + 0.0035, keep=lambda P: (body(P) > 0.0028) & (body(P) < 0.0068) & (flap(P) > 0.0015)),
+    ]
+    cuff = sleeve(True)
+    lo = np.minimum(sleeve_axis(0.62), sleeve_axis(1.02)) - 0.09
+    hi = np.maximum(sleeve_axis(0.62), sleeve_axis(1.02)) + 0.09
+    for tt in (0.735, 0.968):
+        lines.append(dict(f=cuff, box=(tuple(lo), tuple(hi)), h=0.0022, mirror=True,
+                          s=lambda P, tt=tt: _sleeve_t(P) - tt, keep=lambda P: _sleeve_r(P) > 0.064))
+    return lines
+
+
+def polish_parts():
+    return [dict(name="flatten", kind="flatten", f=jacket_body(), weight=polish_flatten_weight, cloth=COL["jacket"]),
+            dict(name="collar", f=polish_collar(), shade=polish_collar_shade, lo=(-0.17, -0.14, TZ(1.10)), hi=(0.17, 0.13, TZ(1.34)), h=0.0014,
+                 tris=7000, cloth=COL["jacket"]),
+            dict(name="stitches", kind="stitch", lines=polish_stitch_lines(), cloth=COL["jacket"], col=STITCH,
+                 spacing=0.0085, dash=(0.0055, 0.0021, 0.0012))]

@@ -28,6 +28,7 @@ class Glb:
         m = struct.unpack("<I", b[o:o + 4])[0]
         self.bin = bytearray(b[o + 8:o + 8 + m])
         self.prims = self.j["meshes"][0]["primitives"]
+        self.pending = {}                    # bufferView index -> new bytes (replace(); repacked on save)
 
     def _view(self, acc_i):
         a = self.j["accessors"][acc_i]
@@ -56,7 +57,40 @@ class Glb:
             a["min"] = [float(x) for x in v.min(0)]
             a["max"] = [float(x) for x in v.max(0)]
 
+    def replace(self, prim, attr, values):
+        """New contents of one attribute ("indices" for the triangles) with any count, e.g. to append
+        vertices. Its accessor must own its buffer view; the binary is repacked on save."""
+        acc = self.prims[prim]["attributes"][attr] if attr != "indices" else self.prims[prim]["indices"]
+        a = self.j["accessors"][acc]
+        assert sum(1 for x in self.j["accessors"] if x.get("bufferView") == a["bufferView"]) == 1
+        assert self.j["bufferViews"][a["bufferView"]].get("byteStride", 0) == 0
+        dt, nc = _DT[a["componentType"]], _NC[a["type"]]
+        if attr == "indices":
+            assert int(np.max(values)) < np.iinfo(dt).max, "too many vertices for the index type"
+        v = np.ascontiguousarray(values, dtype=dt).reshape(-1, nc)
+        self.pending[a["bufferView"]] = v.tobytes()
+        a["count"] = len(v)
+        if "min" in a:
+            a["min"] = [v.min(0)[i].item() for i in range(nc)]
+            a["max"] = [v.max(0)[i].item() for i in range(nc)]
+
+    def _repack(self):
+        out = bytearray()
+        for i, bv in enumerate(self.j["bufferViews"]):
+            off = bv.get("byteOffset", 0)
+            raw = self.pending.get(i, bytes(self.bin[off:off + bv["byteLength"]]))
+            while len(out) % 4:
+                out.append(0)
+            bv["byteOffset"] = len(out)
+            bv["byteLength"] = len(raw)
+            out += raw
+        self.bin = out
+        self.j["buffers"][0]["byteLength"] = len(out)
+        self.pending = {}
+
     def save(self, path):
+        if self.pending:
+            self._repack()
         binb = bytearray(self.bin)
         while len(binb) % 4:
             binb.append(0)
@@ -116,3 +150,42 @@ def vertex_bone(g, prim):
     names = [g.j["nodes"][ni]["name"] for ni in g.j["skins"][0]["joints"]]
     top = J[np.arange(len(J)), Wt.argmax(1)]
     return np.array(names)[top]
+
+
+def node_world(g):
+    """Rest position of every named node (the skeleton's rest nodes carry translations only)."""
+    nodes = g.j["nodes"]
+    par = {c: i for i, nd in enumerate(nodes) for c in nd.get("children", [])}
+    out = {}
+    for i, nd in enumerate(nodes):
+        t, k, ok = np.zeros(3), i, True
+        while True:
+            ok = ok and not any(x in nodes[k] for x in ("rotation", "scale", "matrix"))
+            t += np.array(nodes[k].get("translation", [0, 0, 0]))
+            if k not in par:
+                break
+            k = par[k]
+        if ok:                                    # a chain with a turn in it is not a rest joint: left out
+            out[nd.get("name")] = t
+    return out
+
+
+def fit_frame(names, pos, g):
+    """The exporter fits each person to an exact height: glTF = s * (x, z - zmin, -y). Solve s and zmin from the
+    builder's joints against the GLB's skeleton, and say how well they agree."""
+    if not len(names):
+        return 1.0, 0.0
+    W = node_world(g)
+    A, b = [], []
+    for nm, p in zip(names, pos):
+        q = W.get(str(nm))
+        if q is None:
+            continue
+        A += [[p[0], 0.0], [p[2], 1.0], [-p[1], 0.0]]
+        b += [q[0], q[1], q[2]]
+    sol, *_ = np.linalg.lstsq(np.array(A), np.array(b), rcond=None)
+    s, c = sol
+    err = np.abs(np.array(A) @ sol - np.array(b)).max()
+    print("frame: scale %.5f, floor %.5f, %d joints, worst joint %.2f mm" % (s, -c / s, len(b) // 3, err * 1000))
+    assert err < 0.003, "the builder's joints do not match this GLB's skeleton"
+    return float(s), float(-c / s)

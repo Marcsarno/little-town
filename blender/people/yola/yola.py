@@ -566,3 +566,99 @@ META = {"back_depth": 0.075, "hand_len": 0.16}
 
 # lying down (sleep): the low ponytail folds to the side beside her neck (see export.py)
 LYING_HAIR = ((0.80, -0.12, -0.58), (0.90, -0.25, -0.35))
+
+
+# ------------------------------------------------------------------- polish pass (round 3, pass 3)
+# The knit details of the targets (blender/polish/README.md): a raised ribbed crew neck, a deep ribbed hem band and
+# ribbed cuffs. They are separate pieces made a little bigger than the smooth bands they cover, grafted onto the
+# shipped mom.glb by blender/polish/clothes_parts.py + graft.py (weights copied from the sweater under them), so the
+# rig and every clip stay as shipped. Each: name, field, box, cell size, triangle budget, the colour of the cloth it
+# sits on, and a shade fn(P) -> 0..1 (1 = in a groove between two ribs).
+
+def _ribs(az, n):
+    return 0.5 - 0.5 * np.cos(n * az)
+
+
+def polish_neck():
+    body = torso()
+    ring = []
+    for i in range(13):
+        a = 2 * math.pi * i / 12 + math.pi
+        x, y = 0.080 * math.sin(a), -0.052 - 0.074 * math.cos(a)
+        p, _ok = sdf.ray_surface(body, np.array([[x, y, 1.00]]), np.array([[0.0, 0.0, 1.0]]), 0.3, steps=120)
+        ring.append((p[0] + V(0, 0, 0.006), 0.0130, 0.0120))
+    band = sweep(ring, up=(0, 0, 1), m=3, cap=0.01)
+    az = lambda P: np.arctan2(P[:, 0], P[:, 1] + 0.052)
+    f = lambda P: (band(P) + 0.0014 * _ribs(az(P), 46)).astype(F)
+    return f, lambda P: _ribs(az(P), 46)
+
+
+def polish_hem():
+    body = torso()
+    az = lambda P: np.arctan2(P[:, 0], P[:, 1] + 0.034)
+    band = lambda P: smax(body(P) - 0.0080, (np.abs(P[:, 2] - hem_z(P) - 0.0205) - 0.0215).astype(F), 0.004)
+    f = lambda P: np.maximum(band(P) + 0.0016 * _ribs(az(P), 80), -body(P) - 0.006).astype(F)
+    return f, lambda P: _ribs(az(P), 80)
+
+
+def polish_cuff():
+    """Her LEFT cuff (+X); the right one is its mirror image."""
+    roll = K.limb([(sleeve_axis(0.535), 0.062, 0.064), (sleeve_axis(0.66), 0.064, 0.066), (sleeve_axis(0.785), 0.063, 0.065)],
+                  cap=0.16, power=2.2, m=3)
+    u = sdf.norm(np.cross(ARM, np.array([0.0, 1.0, 0.0])))
+    w = np.cross(ARM, u)
+    az = lambda P: np.arctan2((P - SHOULDER) @ w, (P - SHOULDER) @ u)
+    t = lambda P: ((P - SHOULDER) @ ARM) / ARM_LEN
+    fade = lambda P: sdf.smoothstep(0.545, 0.60, t(P))           # no ribs where the cuff curls in at its top
+    f = lambda P: (roll(P) - 0.0042 + 0.0014 * _ribs(az(P), 38) * fade(P)).astype(F)
+    f = both(f, halfspace(sleeve_axis(0.792), ARM), k=0.006)
+    bore = sdf.capsule(sleeve_axis(0.755), sleeve_axis(1.1), 0.047)
+    f = cut(f, bore, k=0.006)
+    old = sleeve()
+    g = lambda P: np.maximum(f(P), -old(P) - 0.002).astype(F)      # a shell on the old sleeve, nothing inside it
+    return g, lambda P: _ribs(az(P), 38)
+
+
+def polish_pocket():
+    """The cargo pocket on her right thigh, where it was, but crisper: the pouch 11 mm proud (was 8.5), the flap
+    16.5 mm (was 12.5), both 1.5 mm larger all round so they cover the old ones, with near-square edges; the
+    shade is 1 on their side walls so the steps read. A shell, so nothing is built inside the leg."""
+    base = trousers_base()
+    right = lambda P: (P[:, 0] + 0.100).astype(F)
+    p = POCKET
+    zm = 0.5 * (p["z0"] + p["z1"] - p["flap"])
+    hh = 0.5 * (p["z1"] - p["flap"] - p["z0"])
+    body_r = K.side_rrect(p["cy"], zm + 0.004, p["hw"] - 0.002 + 0.0015, hh + 0.004 + 0.0015, 0.010)
+    flap_r = K.side_rrect(p["cy"], p["z1"] - 0.5 * p["flap"], p["hw"] + 0.002 + 0.0015, 0.5 * p["flap"] + 0.0015, 0.009)
+    pouch = lambda P: smax(smax(base(P) - 0.0110, body_r(P), 0.0022), right(P), 0.003)
+    flap = lambda P: smax(smax(base(P) - 0.0165, flap_r(P), 0.0020), right(P), 0.003)
+    f = lambda P: np.maximum(np.minimum(pouch(P), flap(P)), -(base(P) + 0.004)).astype(F)
+    def shade(P):
+        b, fr, br = base(P), flap_r(P), body_r(P)
+        on_flap = sdf.smoothstep(0.0118, 0.0138, b)                   # the flap: higher than the pouch's top
+        wall_f = 1.0 - sdf.smoothstep(0.0010, 0.0045, -fr)
+        wall_b = 1.0 - sdf.smoothstep(0.0010, 0.0045, -br)
+        under = 0.7 * (1.0 - sdf.smoothstep(0.0, 0.004, fr))         # the pouch just under the flap's edge
+        return np.clip(on_flap * wall_f + (1 - on_flap) * np.maximum(wall_b, under), 0.0, 1.0).astype(np.float64)
+    return f, shade
+
+
+def polish_button():
+    base = trousers_base()
+    p = POCKET
+    q = K.surf_pts(grow(base, 0.0165), [(p["cy"], p["z1"] - 0.5 * p["flap"] - 0.004)], "right")[0]
+    return ellipsoid(q + V(-0.0025, 0, 0), (0.0060, 0.0088, 0.0088)), q
+
+
+def polish_parts():
+    nf, ns = polish_neck()
+    pf, ps = polish_pocket()
+    bf, bq = polish_button()
+    hf, hs = polish_hem()
+    cf, cs = polish_cuff()
+    return [dict(name="rib_neck", f=nf, lo=(-0.13, -0.17, 0.99), hi=(0.13, 0.07, 1.15), h=0.0014, tris=3400, cloth=COL["top"], shade=ns,
+                 gain=1.10),                     # it sits in the head's shadow: a touch lighter than the cloth under it
+            dict(name="rib_hem", f=hf, lo=(-0.19, -0.19, 0.72), hi=(0.19, 0.12, 0.84), h=0.0016, tris=6000, cloth=COL["top"], shade=hs),
+            dict(name="rib_cuff", f=cf, lo=(0.12, -0.085, 0.76), hi=(0.30, 0.075, 0.96), h=0.0015, tris=2200, cloth=COL["top"], shade=cs, mirror=True),
+            dict(name="pocket", f=pf, lo=(-0.21, -0.12, 0.42), hi=(-0.07, 0.05, 0.63), h=0.0013, tris=2600, cloth=COL["trousers"], shade=ps),
+            dict(name="button", f=bf, lo=bq - 0.015, hi=bq + 0.015, h=0.0006, tris=160, cloth=COL["trousers"], col=COL["button"])]
