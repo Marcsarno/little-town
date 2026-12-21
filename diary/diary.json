@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-20T15:11:23Z",
+ "updated": "2026-12-21T14:28:54Z",
  "streams": [
   {
    "id": "plan",
@@ -2843,6 +2843,32 @@
      "h": 1204,
      "caption": "Before (top): taps. After (bottom): drag, stir, scoop, flip, swipe, swirl, sprinkle.",
      "lapse": "pierogi"
+    }
+   ]
+  },
+  {
+   "n": 91,
+   "at": "2026-12-21T14:28:54Z",
+   "stream": "family",
+   "kind": "render",
+   "title": "Polish pass 4: the pieces I had skipped",
+   "text": [
+    "Everything from the earlier polish passes stays, and the pieces I had left out are now built for real: Dad's beard as rows of rounded locks and stitched seams on his cap, an all-over knit on Mom's sweater, Lilah's four-hole buttons and stitching, Baxter's chest ruff and toes, Arianna's overalls in the navy of her concept sheet, stitch dashes round the duvet and a gradient in the bathroom mirror. They are test versions (?polish=1), not live."
+   ],
+   "images": [
+    {
+     "src": "img/091-polish-pass-4-the-pieces-i-had-s-1.jpg",
+     "w": 1800,
+     "h": 475,
+     "caption": "Dad: shipped, last round, now, and the target.",
+     "lapse": "dad"
+    },
+    {
+     "src": "img/091-polish-pass-4-the-pieces-i-had-s-2.jpg",
+     "w": 1742,
+     "h": 780,
+     "caption": "In the game on a phone: shipped (top) and now (bottom).",
+     "lapse": "family"
     }
    ]
   }
