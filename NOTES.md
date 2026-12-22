@@ -856,3 +856,6 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   are put away meanwhile; the bathroom sink stays while she brushes, the foam is on her lips (`FOAM_DOWN`).
   Tests: the full suites passed on this build. `tennis.mjs` can fail now and then on 2 to 4 of 3500 frames with the ball
   just out of view in a rally (random; the build before this round does it too).
+  LIVE (Dec 22): `39850fc`. A push to `main` does NOT deploy: the Vercel project is still connected to the old
+  `Indie-Games` repository. Deploy with `create_deployment` (`target: production`, `gitSource` github, org `Marcsarno`,
+  repo `little-town`, ref `main`, sha). The project's root directory is now the top level (it was `little-town`).
