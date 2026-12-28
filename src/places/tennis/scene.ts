@@ -152,7 +152,7 @@ export class TennisScene implements GameScene {
   coachHeld = false;
   /** The match's beats (quest.ts): 'last' when match point's last hit is on its way (the slow motion). */
   matchCue: ((kind: 'last') => void) | null = null;
-  private mFit = { t1: NaN, t2: NaN, u: NaN };
+  private mFit = { t1: NaN, t2: NaN, u: NaN, c: 0 };
   /** The match camera's sideways nudge (m), so her, Gregory and the ball all fit across. */
   private mShift = 0;
   private usingCoachModel = false;
@@ -1857,7 +1857,7 @@ export class TennisScene implements GameScene {
     const her = this.her.actor.object.position, gp = this.greg.actor.object.position;
     const b = this.ball;
     // the ball counts while it is over the court (one going out wide or past her is let go)
-    const live = !!this.mt && b.visible && b.mode !== 'hidden' && this.bp !== 'dead' && Math.abs(b.at.x) <= 3.4 && b.at.z >= -6.6 && b.at.z <= 6.8;
+    const live = !!this.mt && b.visible && b.mode !== 'hidden' && this.bp !== 'dead' && Math.abs(b.at.x) <= 3.75 && b.at.z >= -6.6 && b.at.z <= 6.8;
     const plan = this.plan && this.bp === 'incoming' ? this.plan : null;
     // across: her and where she meets the ball count most; then a nudge so the widest of her, Gregory and the ball
     // sit evenly in the picture (mShift, below)
@@ -1881,18 +1881,23 @@ export class TennisScene implements GameScene {
     let t2 = tan(new THREE.Vector3(her.x, 0, her.z + 0.45));
     // left and right: her, Gregory (a little room each side) and the ball in the air
     const xs: number[] = [];
+    const ballUs: number[] = [];
     for (const [p, r] of [[her, 0.55], [gp, 0.45]] as [THREE.Vector3, number][]) for (const dx of [-r, r]) xs.push(across(new THREE.Vector3(p.x + dx, 0.6, p.z)));
     if (live) {
       t1 = Math.max(t1, tan(b.at.clone().setY(b.at.y + 0.15)));
       t2 = Math.min(t2, tan(b.at.clone().setY(Math.max(0, b.at.y - 0.15))));
-      for (const dx of [-0.25, 0.25]) xs.push(across(b.at.clone().setX(b.at.x + dx)));
+      for (const dx of [-0.25, 0.25]) { const u = across(b.at.clone().setX(b.at.x + dx)); xs.push(u); ballUs.push(u); }
     }
     const u0 = Math.min(...xs), u1 = Math.max(...xs);
     // the nudge: half the lopsidedness, in metres at the middle of the court, eased
     const lop = (u0 + u1) / 2 * (cb + ct) * 0.5;
     this.mShift = THREE.MathUtils.clamp(this.mShift + lop * (snap ? 1 : 0.05), -2.5, 2.5);
     const f = this.mFit;
-    const halfU = (u1 - u0) / 2 + 0.02;
+    // while the nudge is still catching up the picture itself slides sideways (f.c), so a ball hit wide stays in
+    // it without zooming far out; the ball never leaves the frame
+    const mid = (u0 + u1) / 2;
+    if (snap || !Number.isFinite(f.t1)) f.c = mid; else f.c += (mid - f.c) * 0.14;
+    const halfU = Math.max((u1 - u0) / 2 + 0.02, ...ballUs.map((u) => Math.abs(u - f.c) + 0.005));
     if (snap || !Number.isFinite(f.t1)) { f.t1 = t1; f.t2 = t2; f.u = halfU; } else {
       f.t1 += (t1 - f.t1) * (t1 > f.t1 ? 0.3 : 0.03);
       f.t2 += (t2 - f.t2) * (t2 < f.t2 ? 0.3 : 0.03);
@@ -1913,7 +1918,7 @@ export class TennisScene implements GameScene {
     cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(T));
     // Gregory's head at y1 (the picture may end above y2 when it had to be wider)
     const off = y1 - H / 2 + (f.t1 / T) * (H / 2);
-    cam.setViewOffset(W, H, 0, -off, W, H);
+    cam.setViewOffset(W, H, (f.c / (T * aspect)) * (W / 2), -off, W, H);
     cam.updateProjectionMatrix();
     if (!snap) this.cine.apply(cam, look, this.frameDt);
     this.frameTail();
