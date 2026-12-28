@@ -1,6 +1,6 @@
 // The Shoe Store (docs/places/shoe_store.md; quest 1 "The Shoe Situation", docs/QUESTS.md 3): a small pastel
 // shop seen from the south. On the low table in front: three silly pairs (clown shoes, flippers, roller skates)
-// and a closed shoe box that wiggles now and then. A tap on a pair: Arianna walks to the mirror, the pair shows
+// and a closed shoe box that wiggles now and then. A tap on a pair: Arianna hops onto the stage and into it, it shows
 // big on the little stage, a short gag (a honk and a wobble / a flap-flap walk / a slide with windmill arms),
 // the clerk laughs, the pair hops back. Any order, again and again, nothing to fail. The box opens only for
 // Babcia's quest (quest.ts): the new shoes, "Perfect for Babcia!", the box goes on the counter, she takes it.
@@ -51,6 +51,26 @@ const CLERK_H = 1.52;
 const WALK = 1.9;             // m/s, a brisk little walk
 const POKE = ['pick_table', 'bench', 'mirror', 'till', 'foot_measure', 'rack_round', 'tree', 'stocking_0', 'stocking_1', 'stocking_2', 'pouf_0', 'pouf_1'];
 const CLERK_PACK = ['talk', 'clap', 'nod', 'hand_up'];
+
+/** How each pair sits on her feet: its scale (wide, high, long; her feet are big and round) and how far it lifts her. */
+const WORN: Record<Silly, { scale: V3; lift: number }> = {
+  shoes_clown: { scale: [1.4, 1.25, 1.35], lift: 0.02 },
+  shoes_flippers: { scale: [1.45, 1.6, 1.5], lift: 0.02 },
+  shoes_skates: { scale: [2.0, 0.95, 1.25], lift: 0.085 },
+};
+
+/** The left (side 1: x > 0) or right (-1) shoe of a pair's mesh: the triangles on that side of the middle. */
+function half(g: THREE.BufferGeometry, side: number): THREE.BufferGeometry {
+  const src = g.index ? g.toNonIndexed() : g, x = src.getAttribute('position'), keep: number[] = [];
+  for (let i = 0; i < x.count; i += 3) if ((x.getX(i) + x.getX(i + 1) + x.getX(i + 2)) * side > 0) keep.push(i, i + 1, i + 2);
+  const out = new THREE.BufferGeometry();
+  for (const [name, at] of Object.entries(src.attributes)) {
+    const n = at.itemSize, arr = new Float32Array(keep.length * n);
+    keep.forEach((v, q) => { for (let c = 0; c < n; c++) arr[q * n + c] = at.getComponent(v, c); });
+    out.setAttribute(name, new THREE.BufferAttribute(arr, n));
+  }
+  return out;
+}
 
 type Mode = 'in' | 'shop' | 'walk' | 'gag' | 'box' | 'counter' | 'left';
 interface Pair { name: string; o: THREE.Object3D; slot: THREE.Vector3; small: number; big: number; out: boolean; shown: number }
@@ -387,50 +407,65 @@ export class ShoeStoreScene implements GameScene {
     return false;
   }
 
-  /** A pair: she walks to the mirror, the pair shows big on the stage, the gag, the clerk laughs, it hops back. */
+  /** A pair: it hops to the little stage, she jumps up into it (it is on her feet), the gag, the clerk laughs, it hops back. */
   private async tryOn(p: Pair) {
     if (this.mode !== 'shop') return;
     this.setMode('walk');
     audio.pop(1.3, 0.2);
     p.out = true;
-    const show = this.spots.get('show_spot')!;
+    const stage = this.spots.get('show_spot')!;
     const from = p.o.position.clone(), r0 = p.o.rotation.y;
-    const ts = this.spots.get('try_spot')!;
-    // the roller skates go on her feet (not up on the stage, where her slide would run through them); the rest show big on the stage
-    const onFeet = p.name === 'shoes_skates';
-    const to = onFeet ? new THREE.Vector3(ts.x, 0.06, ts.z + 0.05) : show.clone();
-    const endScale = onFeet ? p.small * 1.1 : p.big;
-    p.shown = endScale;
+    const fit = WORN[p.name as Silly];
+    p.shown = p.small * 1.25;
     void this.anim(0.7, (k) => {
-      p.o.position.lerpVectors(from, to, k).setY(from.y + (to.y - from.y) * k + Math.sin(Math.PI * k) * 0.8);
-      p.o.scale.setScalar(p.small + (endScale - p.small) * k);
-      p.o.rotation.y = r0 + ((onFeet ? 0 : 0.25) - r0) * k;
+      p.o.position.lerpVectors(from, stage, k).setY(from.y + (stage.y - from.y) * k + Math.sin(Math.PI * k) * 0.8);
+      p.o.scale.setScalar(p.small + (p.shown - p.small) * k);
+      p.o.rotation.y = r0 * (1 - k);
     });
-    await this.walkTo(ts.x, ts.z);
+    // to the front of the stage, then up: a hop, and she lands in them
+    await this.walkTo(stage.x, stage.z + 0.78);
     if (this.left) return;
-    this.her.yaw = 0.6;   // half turned to the stage and the camera
+    const a = this.her;
     this.setMode('gag');
     this.gag = { name: p.name as Silly, t: 0 };
-    this.herBase.copy(this.her.object.position);
-    // the camera leans in on the gag (she is across the shop at the mirror) and eases back as it ends
-    // (she stands at the left of the picture: the look-in aims well toward the middle, so she stays whole in it)
-    this.cine.punch(this.her.object.position.clone().setX(this.herBase.x + 0.9).setY(0.7), 0.3, 2.6);
+    this.cine.punch(stage.clone().setY(0.62), 0.42, 6);
+    const p0 = a.object.position.clone(), yaw0 = a.yaw;
+    this.herBase.set(stage.x, stage.y + fit.lift, stage.z);
+    void a.playOnce('jump');
+    await this.waitT(0.3);
+    await this.anim(0.42, (k) => {
+      a.object.position.lerpVectors(p0, this.herBase, k).setY(p0.y + (this.herBase.y - p0.y) * k + Math.sin(Math.PI * k) * 0.3);
+      a.yaw = yaw0 + (Math.PI * 2 - yaw0) * k;       // round to the front as she goes up
+      if (k > 0.72 && p.o.visible) { p.o.visible = false; this.wear(p, true); }
+    });
+    a.yaw = 0;
+    audio.pop(0.8, 0.25);
+    this.fx.burst(stage.clone().setY(stage.y + 0.15), 0xffd34d, 10);
+    await this.waitT(0.35);
     await this.runGag(p);
     if (this.left) return;
     this.gag = null;
-    this.her.object.rotation.set(0, this.her.object.rotation.y, 0);
-    this.her.object.position.copy(this.herBase);
+    a.object.rotation.set(0, a.object.rotation.y, 0);
+    a.object.position.copy(this.herBase);
     this.tries.push(p.name);
     this.clerkSays?.(TEXT.shoe.store.laugh[p.name] ?? 'Ha ha!');
     void this.clerk?.playOnce('clap');
     this.onTried?.(p.name as Silly);
-    // the pair hops back to its pad; she comes back to the table
-    const back = p.o.position.clone(), rot0 = p.o.rotation.y;
-    void this.anim(0.6, (k) => {
-      p.o.position.lerpVectors(back, p.slot, k).setY(back.y + (p.slot.y - back.y) * k + Math.sin(Math.PI * k) * 0.6);
+    // out of them and down; the pair hops back to its pad; she comes back to the table
+    void a.playOnce('jump');
+    await this.waitT(0.3);
+    this.wear(p, false);
+    p.o.visible = true;
+    p.o.position.copy(stage);
+    p.o.rotation.y = 0;
+    p.o.scale.setScalar(p.shown);
+    const back = stage.clone(), up = a.object.position.clone();
+    void this.anim(0.7, (k) => {
+      p.o.position.lerpVectors(back, p.slot, k).setY(back.y + (p.slot.y - back.y) * k + Math.sin(Math.PI * k) * 0.9);
       p.o.scale.setScalar(p.shown + (p.small - p.shown) * k);
-      p.o.rotation.y = rot0 + (r0 - rot0) * k;
+      p.o.rotation.y = r0 * k;
     }).then(() => { p.out = false; });
+    await this.anim(0.4, (k) => a.object.position.lerpVectors(up, p0, k).setY(up.y + (p0.y - up.y) * k + Math.sin(Math.PI * k) * 0.2));
     const ps = this.spots.get('pick_spot')!;
     await this.walkTo(ps.x, ps.z);
     if (this.left) return;
@@ -438,50 +473,90 @@ export class ShoeStoreScene implements GameScene {
     this.setMode('shop');
   }
 
-  /** The gag of each pair: code motion over her own clips (nothing new to animate). */
-  private async runGag(p: Pair) {
-    const a = this.her;
-    if (p.name === 'shoes_clown') {
-      // HONK HONK and a big wobble
-      for (const w of [0, 0.32]) {
-        audio.tone({ freq: 330, to: 250, dur: 0.22, vol: 0.18, type: 'square', lp: 1200, when: w });
-        audio.tone({ freq: 166, to: 125, dur: 0.22, vol: 0.12, type: 'sawtooth', lp: 800, when: w });
+  /**
+   * The pair on her feet: its mesh is a left and a right shoe side by side, so it is cut in two down the middle and
+   * each half hangs on a foot bone, set round that foot as it stands in the model's own rest pose.
+   */
+  private wear(p: Pair, on: boolean) {
+    let w = this.worn.get(p.name);
+    if (!w && on) {
+      w = [];
+      const fit = WORN[p.name as Silly];
+      let skin: THREE.SkinnedMesh | null = null;
+      this.her.model.traverse((o) => { if (!skin && (o as THREE.SkinnedMesh).isSkinnedMesh) skin = o as THREE.SkinnedMesh; });
+      const sk = (skin as THREE.SkinnedMesh | null)?.skeleton;
+      p.o.updateMatrixWorld(true);
+      const inv = p.o.matrixWorld.clone().invert();
+      for (const side of [1, -1]) {
+        const bi = sk?.bones.findIndex((b) => b.name === (side > 0 ? 'footL' : 'footR')) ?? -1;
+        if (!sk || bi < 0) continue;
+        p.o.traverse((n) => {
+          const m = n as THREE.Mesh;
+          if (!m.isMesh) return;
+          const g = half(m.geometry, side);
+          g.applyMatrix4(inv.clone().multiply(m.matrixWorld));
+          g.computeBoundingBox();
+          const b = g.boundingBox!, [sx, sy, sz] = fit.scale;
+          // (her foot in the rest pose: its middle 0.13 m out, its heel 0.104 m behind the ankle's line)
+          const place = new THREE.Matrix4().makeTranslation(side * 0.13, -fit.lift, -0.125)
+            .multiply(new THREE.Matrix4().makeScale(sx, sy, sz))
+            .multiply(new THREE.Matrix4().makeTranslation(-(b.min.x + b.max.x) / 2, 0, -b.min.z));
+          const shoe = new THREE.Mesh(g, m.material);
+          shoe.castShadow = true;
+          shoe.applyMatrix4(sk.boneInverses[bi].clone().multiply(place));
+          sk.bones[bi].add(shoe);
+          w!.push(shoe);
+        });
       }
-      void a.playOnce('jump');
-      await this.anim(1.6, (k) => {
-        a.object.rotation.z = Math.sin(k * Math.PI * 8) * 0.22 * (1 - k);
-        p.o.scale.setScalar(p.big * (1 + Math.sin(k * Math.PI * 6) * 0.12 * (1 - k)));
-      });
+      this.worn.set(p.name, w);
+    }
+    for (const m of w ?? []) m.visible = on;
+  }
+  private worn = new Map<string, THREE.Mesh[]>();
+
+  /** The gag of each pair, on the stage, the shoes on her feet: code motion over her own clips. */
+  private async runGag(p: Pair) {
+    const a = this.her, at = this.herBase;
+    if (p.name === 'shoes_clown') {
+      // HONK! HONK!: a jump, and the big shoes honk and squash as she lands; twice
+      for (let n = 0; n < 2; n++) {
+        void a.playOnce('jump');
+        await this.waitT(0.3);
+        await this.anim(0.4, (k) => { a.object.position.y = at.y + Math.sin(Math.PI * k) * 0.24; });
+        audio.tone({ freq: 330, to: 250, dur: 0.24, vol: 0.18, type: 'square', lp: 1200 });
+        audio.tone({ freq: 166, to: 125, dur: 0.24, vol: 0.12, type: 'sawtooth', lp: 800 });
+        this.fx.burst(at.clone().setY(at.y + 0.06), 0xffffff, 6);
+        await this.anim(0.55, (k) => { a.object.rotation.z = Math.sin(k * Math.PI * 5) * 0.13 * (1 - k); });
+      }
     } else if (p.name === 'shoes_flippers') {
-      // flap-flap: a big waddle round a little circle (she faces the way she goes, her steps at the pace she
-      // moves: no sliding feet), the flippers slap
-      const R = 0.32, dur = 2.2, yaw0 = a.yaw;
-      const centre = this.herBase.clone().add(new THREE.Vector3(R, 0, 0));   // toward the stage (not off the screen's edge)
-      a.play('walk', Math.min(2, Math.max(0.5, (2 * Math.PI * R / dur) / (a.clip('walk').speed ?? 1))));
+      // flap, flap: a waddle round a little circle on the stage (she faces the way she goes, her steps at the pace
+      // she moves: no sliding feet), a slap at every step
+      const R = 0.24, dur = 2.6, laps = 1;
+      a.play('walk', Math.min(2, Math.max(0.5, (2 * Math.PI * R * laps / dur) / (a.clip('walk').speed ?? 1) * 1.5)));
+      let foot = 0;
       await this.anim(dur, (k) => {
-        const ang = k * Math.PI * 2;
-        const s = Math.sin(k * Math.PI * 12);
-        a.object.position.set(centre.x - Math.cos(ang) * R, this.herBase.y, centre.z - Math.sin(ang) * R);
-        a.yaw = Math.atan2(Math.sin(ang), -Math.cos(ang));   // along the circle (the way Actor.turnTo counts)
-        a.object.rotation.z = s * 0.18;
-        p.o.rotation.x = Math.abs(s) * -0.35;
-        if (Math.abs(s) > 0.98 && Math.random() < 0.5) audio.tone({ freq: 180, to: 120, dur: 0.06, vol: 0.12, type: 'triangle' });
+        const ang = k * Math.PI * 2 * laps, out = Math.min(1, k * 6, (1 - k) * 6);
+        a.object.position.set(at.x + Math.sin(ang) * R * out, at.y, at.z + (Math.cos(ang) - 1) * R * out * 0.7);
+        a.yaw = ang + (Math.PI / 2) * out;
+        const s = Math.sin(k * Math.PI * 10);
+        a.object.rotation.z = s * 0.12 * out;
+        const f = Math.floor(k * 10);
+        if (f !== foot) { foot = f; audio.tone({ freq: 190, to: 110, dur: 0.07, vol: 0.16, type: 'triangle' }); }
       });
-      p.o.rotation.x = 0;
-      a.yaw = yaw0;
+      a.object.position.copy(at);
+      a.yaw = 0;
       a.play('idle');
     } else {
-      // whee: a slide to the side and back, arms going round like windmills
+      // whee: round and round on the wheels, arms going like windmills
       audio.whee();
       a.play('cheer');
-      await this.anim(2.0, (k) => {
-        // she rolls out toward the stage and back (on skates the sliding feet are the joke), leaning as she goes
-        const s = Math.sin(k * Math.PI * 2);
-        a.object.position.x = this.herBase.x + Math.sin(k * Math.PI) * 0.7;
-        a.object.rotation.z = -s * 0.14;
-        p.o.position.x = a.object.position.x;   // the skates are on her feet: they roll with her
-        p.o.rotation.y = 0;
+      await this.anim(2.3, (k) => {
+        const e = k * k * (3 - 2 * k), roll = Math.sin(k * Math.PI);
+        a.yaw = e * Math.PI * 6;
+        a.object.position.set(at.x + Math.sin(e * Math.PI * 4) * 0.14 * roll, at.y, at.z + (Math.cos(e * Math.PI * 4) - 1) * 0.08 * roll);
+        a.object.rotation.z = Math.sin(k * Math.PI * 4) * 0.1 * roll;
       });
+      a.yaw = 0;
       a.play('idle');
     }
   }
@@ -550,8 +625,7 @@ export class ShoeStoreScene implements GameScene {
     if (this.view === 'shop') {
       for (const x of [-1.05, 1.05]) for (const z of [1.1, 1.6]) pts.push(new THREE.Vector3(x, 0.75, z), new THREE.Vector3(x, 0, z));
       pts.push(S('pick_spot', 0), S('pick_spot', HER_H + 0.1));
-      pts.push(S('try_spot', HER_H + 0.25), S('try_spot', 0).setX(-2.2));   // (room to her left for the honk-wobble: she is whole in the picture in every gag)
-      pts.push(S('show_spot', 1.05), S('show_spot', 0).setX(0.75));
+      pts.push(S('show_spot', HER_H + 0.4), S('show_spot', 0).setX(-0.75));   // (she does the gags up on the stage)
       pts.push(S('clerk_spot', CLERK_H + 0.15), S('clerk_spot', 0).setZ(-2.2));   // the clerk behind the counter, in view
     } else {
       pts.push(S('counter_top', 1.1), S('counter_spot', 0).setZ(-1.0), S('counter_spot', HER_H + 0.2), S('clerk_spot', CLERK_H + 0.15), S('counter_top', 0).setX(1.2), new THREE.Vector3(3.3, 0.9, -2.3));
@@ -689,6 +763,8 @@ export class ShoeStoreScene implements GameScene {
       free: () => this.mode === 'shop' && !this.left && !this.cine.busy && !awayBusy(),
       body: () => ({ actor: this.her, stands: true }),
       here: () => 'shoe_store',
+      // (under the counter, not over the shopkeeper)
+      buttonTop: () => { const st = this.ctx.stage; return Math.round(st.height * 0.42); },
       go: () => {
         if (this.mode === 'box' || this.left) return 'later';
         this.leave();
