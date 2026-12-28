@@ -301,11 +301,35 @@ export class Family {
       if (this.disposed || m.walkId !== my) return;
     }
     const route = w.clearLine(a.object.position, goal) ? [goal] : [...w.path(a.object.position, goal), goal];
-    for (const leg of route) {
+    for (const leg of this.roundHer(a.object.position, route)) {
       if (this.disposed || m.walkId !== my) return;
       await a.moveTo(leg.x, leg.z, speed, w);
     }
     if (m.walkId === my && !stay) m.walk = false;
+  }
+
+  /** The route with a step to the side where it would go right through Arianna (as she stands when they set off). */
+  private roundHer(from: { x: number; z: number }, route: { x: number; z: number }[]) {
+    const w = this.d.world, h = this.d.player.pos, out: { x: number; z: number }[] = [];
+    let at = { x: from.x, z: from.z };
+    for (const leg of route) {
+      const dx = leg.x - at.x, dz = leg.z - at.z, len = Math.hypot(dx, dz);
+      if (len > 0.3) {
+        const u = ((h.x - at.x) * dx + (h.z - at.z) * dz) / (len * len);
+        const off = ((h.x - at.x) * dz - (h.z - at.z) * dx) / len;   // which side of the line she is on
+        if (u > 0 && u < 1 && Math.abs(off) < 0.5) {
+          for (const s of [off > 0 ? -1 : 1, off > 0 ? 1 : -1]) {
+            const by = { x: h.x + (dz / len) * s * 0.62, z: h.z - (dx / len) * s * 0.62 };
+            if (!w.clearLine(at, by) || !w.clearLine(by, leg)) continue;
+            out.push(by);
+            break;
+          }
+        }
+      }
+      out.push(leg);
+      at = leg;
+    }
+    return out;
   }
 
   /** Quests: end a walkTo (or a stay) now: back to their own day, or their quest pose. */

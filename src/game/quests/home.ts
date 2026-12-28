@@ -1833,7 +1833,8 @@ export class HomeQuests implements QuestScene {
     if (def.id === 'snore') {
       if (step <= 3) {
         f?.questPose('djadju', { ...DJADJU_CHAIR });
-        f?.questPose('dad', { ...DAD_KITCHEN });
+        if (step === 0) f?.questGo('dad', { ...DAD_KITCHEN });
+        else f?.questPose('dad', { ...DAD_KITCHEN });
         this.snoring = true;
         const head = () => f?.headOf('djadju') ?? null;
         if (!this.sleepZ.length) this.sleepZ.push(head);
@@ -1842,7 +1843,9 @@ export class HomeQuests implements QuestScene {
     }
     if (def.id === 'art') {
       // Lilah proud by her scribbled wall with a marker; the scribbles until scrubbed; Baxter striped until his bath
-      f?.questPose('lilah', { ...LILAH_ART });
+      // (at the start she finishes telling, then runs over to show it)
+      if (step === 0) f?.questGo('lilah', { ...LILAH_ART });
+      else f?.questPose('lilah', { ...LILAH_ART });
       this.holdMarker(true);
       if (step === 0 && !this.scribble) {
         this.scribble = scribbleLayer();
@@ -1857,7 +1860,8 @@ export class HomeQuests implements QuestScene {
     }
     if (def.id === 'surprise') {
       // Mom out in the garden until the party; on the coffee table the present (from the shop), then the cake
-      if (step <= 3) f?.questPose('mom', { ...MOM_YARD });
+      if (step === 0) f?.questGo('mom', { ...MOM_YARD });
+      else if (step <= 3) f?.questPose('mom', { ...MOM_YARD });
       const put = (name: string, at: [number, number, number]) => {
         if (this.table.some((o) => o.name === name)) return;
         const o = this.prop(name);
