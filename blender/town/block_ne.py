@@ -155,7 +155,13 @@ def clubhouse():
     body.shade(lambda c, n: P.lin('green') if c.z < 0.3 else P.lin('cream'))
     loc.append(body)
     loc.append(sh.box(w + 0.3, d + 0.3, 0.35, r=0.08, col='green').at(0, 0, hgt + 0.1))
-    loc.append(sh.box(w - 0.4, d - 0.4, 0.1, r=0.03, col='stone').at(0, 0, hgt + 0.2))
+    # a little court painted on the flat roof (the driving camera sees more roof than front)
+    deck = 0.29 + hgt
+    loc.append(sh.box(w - 0.5, d - 0.5, 0.1, r=0.03, seg=2, cell=0.8, col='court2').at(0, 0, deck))
+    loc.append(sh.box(w - 2.6, d - 2.0, 0.1, r=0.0, col='court').at(0, 0, deck + 0.02))
+    for x, y, lx, ly in ((0, 1, w - 2.6, 0.12), (0, -1, w - 2.6, 0.12), (1, 0, 0.12, d - 2.0), (-1, 0, 0.12, d - 2.0),
+                         (0.5, 0, 0.1, d - 2.0), (-0.5, 0, 0.1, d - 2.0), (0, 0, (w - 2.6) / 2, 0.1)):
+        loc.append(sh.box(lx, ly, 0.1, r=0.0, col='white').at(x * (w - 2.72) / 2, y * (d - 2.12) / 2, deck + 0.035))
     fy = -d / 2
     loc += [p.at(0, fy, 0) for p in K.door(1.4, 2.2, 'white', 'green', wreath_on=True, glass=True)]
     for x in (-3.6, -1.8, 1.8, 3.6):

@@ -299,6 +299,52 @@ def door(w=1.0, h=2.1, col='red', frame='white', wreath_on=True, glass=False):
     return pcs
 
 
+def roof_tiles(w, slope, ang, s, ridge_z, col, tw=0.78, row=0.62):
+    """Rows of big rounded toy tiles lying on one slope of a gable roof (ridge along X at height ridge_z; s = -1 the
+    front slope, 1 the back), each a little lighter or darker than the next, with a dark lip under its round end so the
+    rows read from the driving camera. One mesh."""
+    bm = sh.new_bm()
+    layer = bm.loops.layers.float_color[sh.COL]
+    ca, sa = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+
+    def at(u, v, h):
+        return (u, s * (v * ca + h * sa), ridge_z - v * sa + h * ca)
+
+    n_rows = int(math.ceil((slope - 0.04) / row))
+    row = (slope - 0.04) / n_rows
+    n = int(round(w / tw))
+    tw = w / n
+    r = tw / 2
+    for i in range(n_rows):
+        v1 = (i + 1) * row + 0.04          # the round end; its body runs up under the row above
+        v0 = i * row
+        half = i % 2 == 1
+        for j in range(n + (1 if half else 0)):
+            u = -w / 2 + tw * (j + (0.0 if half else 0.5))
+            lo, hi = max(-w / 2, u - r * 0.97), min(w / 2, u + r * 0.97)
+            k = 0.86 + 0.26 * hsh(i * 7.3 + j * 3.1, w + s)
+            top, lip = P.scale(col, k), P.scale(col, 0.56)
+            end = []
+            for q in range(7):
+                a = math.pi * q / 6
+                end.append((max(lo, min(hi, u - math.cos(a) * r * 0.97)), v1 - 0.26 + 0.26 * math.sin(a)))
+            pts = [(lo, v0)] + end + [(hi, v0)]
+            hs = [0.012] + [0.075] * 7 + [0.012]
+            vs = [bm.verts.new(at(x, y, h)) for (x, y), h in zip(pts, hs)]
+            faces = [(bm.faces.new(vs), top)]
+            low = [bm.verts.new(at(x, y, -0.01)) for x, y in end]
+            for q in range(6):
+                faces.append((bm.faces.new((vs[1 + q], low[q], low[q + 1], vs[2 + q])), lip))
+            for f, c in faces:
+                f.normal_update()
+                out = f.normal.z if c is top else (f.normal.y * s * ca - f.normal.z * sa)
+                if out < 0:
+                    f.normal_flip()
+                for l in f.loops:
+                    l[layer] = (c[0], c[1], c[2], 1.0)
+    return sh.S(bm)
+
+
 def gable_roof(w, d, rise, col, over=0.35, th=0.18, ridge='x'):
     """Gable roof over a w x d box top at z=0 (local), ridge along X. Returns pieces + eave height."""
     pcs = []
@@ -315,6 +361,7 @@ def gable_roof(w, d, rise, col, over=0.35, th=0.18, ridge='x'):
         pl.at(0, cy, cz + th / 2)
         pl.shade(lambda c, n, s=s: P.lin(col) if n.z > 0.3 else P.scale(col, 0.8))
         pcs.append(pl)
+        pcs.append(roof_tiles(w + 2 * over - 0.06, slope, ang, s, rise + th / 2 + th / 2 / math.cos(math.radians(ang)), col))
     # gable ends (wall colour filled in by the caller via gable())
     pcs.append(sh.cyl(0.14, w + 2 * over + 0.1, bevel=0.05, segs=10, col=P.scale(col, 0.85)).rot(0, 90, 0).at(-(w / 2 + over + 0.05), 0, rise + 0.08))
     return pcs

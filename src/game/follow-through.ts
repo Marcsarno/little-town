@@ -49,14 +49,20 @@ export class FollowThrough {
     bone.quaternion.premultiply(Q.setFromAxisAngle(AX, angle));
   }
 
+  /** Put somewhere at once: nothing is left of the way she was moving. */
+  settle() {
+    this.v = this.acc = this.turn = this.side = this.sideV = this.back = this.backV = 0;
+    this.x = NaN;
+  }
+
   /** After the clip (and the chin tip) of this frame; `on`: she is on her feet. */
   update(dt: number, x: number, z: number, yaw: number, on: boolean) {
     if (!(dt > 0)) return;
     const h = Math.min(dt, 1 / 20);
     const dx = x - this.x, dz = z - this.z, dy = angleDelta(this.yaw, yaw);
-    const jump = !(Math.hypot(dx, dz) < 0.45) || dt > 0.2;      // (put somewhere else, or the first frame)
+    const jump = !(Math.hypot(dx, dz) < 0.45) || Math.abs(dy) > 0.7 || dt > 0.2;   // (put somewhere else, or the first frame)
     this.x = x; this.z = z; this.yaw = yaw;
-    if (jump) { this.v = this.acc = this.turn = 0; }
+    if (jump) { this.settle(); this.x = x; }
     else {
       const v = (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / dt;
       const was = this.v;

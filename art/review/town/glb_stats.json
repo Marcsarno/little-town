@@ -2,7 +2,7 @@
  "objects": 25,
  "meshes": 10,
  "empties": 15,
- "triangles": 287288,
+ "triangles": 314602,
  "draw_calls": 39,
  "materials": [
   "glass",
@@ -12,7 +12,7 @@
   "glow_warm",
   "vc"
  ],
- "file_kb": 9520,
+ "file_kb": 10717,
  "per_object": {
   "duck_0": {
    "triangles": 188,
@@ -39,7 +39,7 @@
    ]
   },
   "block_nw": {
-   "triangles": 50647,
+   "triangles": 60973,
    "materials": [
     "vc",
     "glass",
@@ -50,7 +50,7 @@
    ]
   },
   "block_ne": {
-   "triangles": 44608,
+   "triangles": 45158,
    "materials": [
     "vc",
     "glass",
@@ -72,7 +72,7 @@
    ]
   },
   "block_se": {
-   "triangles": 46511,
+   "triangles": 54801,
    "materials": [
     "vc",
     "glass",
@@ -93,7 +93,7 @@
    ]
   },
   "home_exterior": {
-   "triangles": 15031,
+   "triangles": 23179,
    "materials": [
     "vc",
     "glass",

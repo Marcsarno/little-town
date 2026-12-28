@@ -184,6 +184,7 @@ export class Actor {
 
   /** Take the chin tip for the current camera at once (after a camera cut; the picture tools). */
   snapHead() {
+    this.follow?.settle();
     this.tip = this.wantedTip();
   }
 
