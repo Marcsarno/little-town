@@ -3,7 +3,7 @@
  "clips": {
   "idle": {
    "loop": true,
-   "length": 3.0
+   "length": 7.2
   },
   "walk": {
    "loop": true,
@@ -25,7 +25,7 @@
   },
   "sit": {
    "loop": true,
-   "length": 3.0,
+   "length": 7.2,
    "seat": 0.152
   },
   "look_around": {

@@ -15,7 +15,7 @@
     "run": {
       "loop": true,
       "length": 0.4,
-      "speed": 1.25
+      "speed": 2.5
     },
     "sit": {
       "loop": false,
@@ -69,6 +69,11 @@
         "land": 0.64
       },
       "note": "a leap on the spot, 0.24 m high at `peak`: off the floor at `up`, down at `land`; the game carries him forward (toward what he faces) between `up` and `land`"
+    },
+    "trot": {
+      "loop": true,
+      "length": 0.333,
+      "speed": 1.121
     }
   },
   "sockets": {

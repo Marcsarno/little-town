@@ -272,11 +272,11 @@ def tennis_forehand(g, t):
                 wR=(0.28, -0.04, 0.08), wL=(-0.08, 0.19, 0.05), gripL=(0.04, 0.0), handL=(0, 0),
                 elR=(0.3, -0.6, -0.5), elL=(0.6, 0.0, -0.8), aimR=(0.35, -0.55, 0.75), faceR=(0.2, 0.9, 0.3))
     back.update(feet(g, 0.17, tR=30, tL=-6))
-    load = over(back, drop=0.2, hips=(26, 12, 0), chest=(30, 4, 0), wR=(0.27, -0.07, 0.0), head=(-34, -8, 0),
+    load = over(back, drop=0.2, hips=(26, 12, 0), chest=(30, 4, 0), wR=(0.27, -0.07, 0.0), wL=(-0.13, 0.165, 0.03), head=(-34, -8, 0),
                 aimR=(0.55, -0.7, 0.2), faceR=(0.15, 0.75, -0.5))
     hit = over(ready, drop=0.15, hip=(0.0, 0.04, 0), hips=(4, 10, 0), spine=(0, 6, 0), chest=(-6, 4, 0),
                neck=(0, 0, 0), head=(14, -10, 0),
-               wR=(0.24, 0.15, -0.04), wL=(-0.24, 0.06, -0.02), gripL=(0.04, 0.0), handL=(0, 0),
+               wR=(0.24, 0.15, -0.04), wL=(-0.20, 0.115, 0.0), gripL=(0.04, 0.0), handL=(0, 0),
                elR=(1, -0.4, -0.5), elL=(1, -0.2, -0.6), aimR=(0.85, 0.35, 0.15), faceR=(-0.3, 0.9, 0.1))
     hit.update(feet(g, 0.17, tR=24, tL=-8))
     follow = over(ready, drop=0.12, hip=(-0.05, 0.05, 0), hips=(-24, 8, 0), spine=(-14, 4, 0), chest=(-22, 2, 0),
@@ -988,18 +988,36 @@ def call_combo(g, t):
 
 # ================================================================== social / home / school
 
+TALK_T = 4.8
+
+
 def talk(g, t):
-    T = 2.4
+    """Telling something: four different gestures and the rests between them. The head starts each one, the arms come a
+    moment later and the hands last, so no two parts move as one."""
+    T = TALK_T
     base = stand(g)
-    base.update(armR=(30, 30, 20, 70), armL=(30, 30, 20, 70), handR=(-30, 30), handL=(-30, 30))
-    g1 = over(base, hip=(0.02, 0, 0), chest=(-6, 2, 2), head=(-6, -4, -6),
-              armR=(40, 40, 50, 85), handR=(-50, 50), armL=(26, 24, 18, 60))
-    g2 = over(base, hip=(-0.02, 0, 0), chest=(6, 2, -2), head=(8, 2, 5),
-              armR=(26, 24, 18, 60), armL=(42, 42, 52, 88), handL=(-50, 50))
-    g3 = over(base, chest=(0, 4, 0), head=(0, 4, 0), armR=(44, 36, 54, 80), armL=(44, 36, 54, 80),
-              handR=(-50, 50), handL=(-50, 50))
-    keys = [(0.0, base), (0.5, g1), (1.0, base), (1.4, g2), (1.9, g3), (2.4, base)]
-    return with_blink(curve(keys, t, loop=True, T=T), t, (0.75, 2.0))
+    base.update(armR=(30, 26, 20, 62), armL=(30, 26, 20, 62), handR=(-24, 30), handL=(-24, 30))
+    # her right hand offers it; both hands, how big it was; her left hand, on the other side; a shrug, head on one side
+    offer = over(base, hip=(0.06, 0, 0), hips=(-3, 0, 3), chest=(-9, 3, 0), head=(-7, -5, -8), drop=0.02,
+                 armR=(42, 42, 56, 80), handR=(-50, 50), armL=(27, 18, 16, 46))
+    offer2 = over(offer, chest=(-7, 4, 0), head=(-5, 3, -7), armR=(44, 36, 62, 70), handR=(-30, 50))
+    big = over(base, chest=(0, -4, 0), head=(0, -8, 3), drop=0.0, armR=(58, 38, 76, 62), armL=(58, 38, 76, 62),
+               handR=(-46, 40), handL=(-46, 40))
+    other = over(base, hip=(-0.06, 0, 0), hips=(3, 0, -3), chest=(9, 3, 0), head=(9, 1, 7), drop=0.02,
+                 armL=(42, 44, 54, 84), handL=(-50, 50), armR=(27, 18, 16, 46))
+    other2 = over(other, chest=(7, 4, 0), head=(7, 5, 6), armL=(45, 37, 62, 72), handL=(-30, 50))
+    shrug = over(base, chest=(0, -2, 2), head=(3, -3, 13), drop=0.0, armR=(38, 14, 74, 40), armL=(38, 14, 74, 40),
+                 handR=(-58, 60), handL=(-58, 60))
+    keys = [(0.0, base), (0.45, offer), (0.80, offer2), (1.10, offer), (1.55, big), (1.95, big), (2.40, base),
+            (2.80, other), (3.15, other2), (3.45, other), (3.90, shrug), (4.30, shrug), (T, base)]
+    body = curve(keys, t, loop=True, T=T)
+    arms = curve(keys, t - 0.07, loop=True, T=T)
+    hands = curve(keys, t - 0.15, loop=True, T=T)
+    for k in ("armR", "armL"):
+        body[k] = arms[k]
+    for k in ("handR", "handL"):
+        body[k] = hands[k]
+    return with_blink(body, t, (0.3, 1.45, 2.6, 3.8))
 
 
 def nod(g, t):
@@ -1782,7 +1800,7 @@ CLIPS = {
     "call_combo": _c(2.4, call_combo, False, events={"point": 0.4, "one": 1.27, "two": 1.57, "three": 1.87}, props={"R": "noodle"},
                      plant={"L": [[0.0, 2.4]], "R": [[0.0, 2.4]]},
                      note="points with his left arm at a bag standing to his left, then counts with that hand"),
-    "talk": _c(2.4, talk, True),
+    "talk": _c(TALK_T, talk, True),
     "nod": _c(0.95, nod, False),
     "clap": _c(0.5, clap, True, ik=BOTH, events={"clap": 0.25}),
     "hug": _c(2.3, hug, False, events={"squeeze": 1.05}, note="arms round a partner standing about 0.3 m in front"),

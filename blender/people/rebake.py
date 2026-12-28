@@ -214,7 +214,8 @@ for who in people:
         # the root bone's rest place rides along (a barefoot body is set down on the floor by a fraction of a mm)
         rest = np.array(next(nd for nd in j["nodes"] if nd.get("name") == "root").get("translation", (0, 0, 0)))
         rootp = np.array([tuple(Bi @ fr[1]) for fr in frames]) + rest
-        times = np.arange(n + 1) / clips.FPS
+        fps = clips.fps_of(clips.CLIPS, clip)
+        times = np.arange(n + 1) / fps
         t_done = False
         for ch in an["channels"]:
             sm = an["samplers"][ch["sampler"]]
@@ -245,10 +246,10 @@ for who in people:
                 continue
             # the new samples take the place of the old ones (same accessors, nothing left behind)
             if not t_done:
-                users = [x["name"] for x in j["animations"] for s2 in x["samplers"] if s2["input"] == sm["input"] and x["name"] != clip]
-                # (two clips of one length share their times, idle and sit: left as they are when the
-                # clip keeps its length, which is the only case a shared one can be re-baked)
-                same = j["accessors"][sm["input"]]["count"] == n + 1
+                users = [x["name"] for x in j["animations"] for s2 in x["samplers"] if s2["input"] == sm["input"] and x["name"] not in want]
+                # (two clips of one length share their times, idle and sit: a new length needs both re-baked)
+                ot = acc_data(j, binb, sm["input"]).reshape(-1)
+                same = len(ot) == n + 1 and np.abs(ot - times).max() < 1e-4
                 assert same or not users, "the time accessor of %s is shared with %s" % (clip, sorted(set(users)))
                 if not same:
                     repl[sm["input"]] = np.asarray(times.reshape(-1, 1), "<f4")
@@ -257,7 +258,7 @@ for who in people:
             repl[sm["output"]] = np.asarray(new, "<f4")
         if not verify:
             c = side["clips"][clip]
-            c["length"] = round(n / clips.FPS, 4)
+            c["length"] = round(n / fps, 4)
             if clip == "walk":
                 c["speed"] = round(clips.gait_speed(g, clips.WALK), 3)
             if clip == "run":

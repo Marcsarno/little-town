@@ -7,6 +7,7 @@
 // button does the step when she is near the thing (a ring on it), a joke at every tap, no step waits on her for nothing,
 // and a camera move never runs while she steers, gives her back the normal view before she has to do anything, and a
 // tap skips it.
+import { gaze } from '../follow-through';
 import * as THREE from 'three';
 import { audio } from '../../core/audio';
 import { save } from '../../core/save';
@@ -2130,6 +2131,7 @@ export class HomeQuests2 {
       if (!h.live) return;
       if (btn) btn.scale.setScalar(1);
       this.beat = true;
+      gaze.on = false;             // (everybody looks into the camera)
       audio.tone({ freq: 700, dur: 0.1, vol: 0.05, type: 'sine' });
       // CAM: the tripod's view for each shot (in, the shot, back out): the gags are seen from the front
       this.sub = () => V(SOFA.x, 0.8, SOFA.z);
@@ -2170,6 +2172,7 @@ export class HomeQuests2 {
       if (n === 3) this.keepPicture(rt);
       // (the print comes out once the camera is back: it never flies through the tripod's picture)
       await shot;
+      gaze.on = true;
       this.sub = null;
       await this.print(rt, n);
       if (n < 3) {

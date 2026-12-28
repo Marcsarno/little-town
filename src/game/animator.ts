@@ -8,7 +8,9 @@ export interface Animator {
   readonly current: string;
   has(name: string): boolean;
   /** Start a clip (no-op if it is already playing; the time scale is still updated). */
-  play(name: string, fade: number, loop: boolean, timeScale?: number): void;
+  play(name: string, fade: number, loop: boolean, timeScale?: number, phase?: number): void;
+  /** How far through the current clip is (0..1; 0 if not known). */
+  phase?(): number;
   /** True once a non-looping clip has reached its end. */
   done(): boolean;
   update(dt: number): void;
@@ -24,6 +26,15 @@ export class MixerAnimator implements Animator {
   private clips = new Map<string, THREE.AnimationClip>();
   private action: THREE.AnimationAction | null = null;
   private finished = false;
+  /**
+   * The cross-fade: the clips on their way out with the share of the pose each had when it began, and how far it is.
+   * three.js's own fades start every clip at its full weight, so a fade that began while another was still running
+   * (a thumb wobbling on the stick: stand, walk, stand) jumped, and a clip that came back before it had faded out
+   * began again from its first frame. Here a new fade starts from the pose as it is, and eases in and out.
+   */
+  private leaving = new Map<THREE.AnimationAction, number>();
+  private fadeT = 0;
+  private fadeLen = 0;
 
   constructor(model: THREE.Object3D, animations: THREE.AnimationClip[]) {
     this.mixer = new THREE.AnimationMixer(model);
@@ -50,7 +61,8 @@ export class MixerAnimator implements Animator {
     this.clips.set(clip.name, clip);
   }
 
-  play(name: string, fade: number, loop: boolean, timeScale = 1) {
+  /** `phase` (0..1): where in the clip to start (a step that goes on from the last one); left out: the start. */
+  play(name: string, fade: number, loop: boolean, timeScale = 1, phase?: number) {
     if (name === this.current && this.action) {
       this.action.timeScale = timeScale;
       return;
@@ -58,18 +70,60 @@ export class MixerAnimator implements Animator {
     const clip = this.clips.get(name);
     if (!clip) return;
     const next = this.mixer.clipAction(clip);
-    next.reset();
+    const last = this.action;
+    const from = new Map<THREE.AnimationAction, number>();
+    if (last && fade > 0) {
+      const k = this.fadeK();
+      let rest = 1;
+      for (const [a, w] of this.leaving) { const v = w * (1 - k); if (v > 0.001) { from.set(a, v); rest -= v; } else a.stop(); }
+      from.set(last, Math.max(0, rest));
+    } else {
+      for (const a of this.leaving.keys()) if (a !== next) a.stop();
+      if (last && last !== next) last.stop();
+    }
+    // (a loop that is still partly in the pose goes on from where it is)
+    if (!(loop && phase === undefined && from.has(next) && next.loop === THREE.LoopRepeat)) {
+      next.reset();
+      if (phase !== undefined) next.time = (((phase % 1) + 1) % 1) * clip.duration;
+    }
     next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
     next.clampWhenFinished = !loop;
     next.timeScale = timeScale;
     next.enabled = true;
-    next.setEffectiveWeight(1);
-    if (this.action && fade > 0) next.crossFadeFrom(this.action, fade, false);
-    else this.action?.stop();
-    next.play();
+    this.back = from.get(next) ?? 0;
+    from.delete(next);
+    this.leaving = from;
+    this.fadeT = 0;
+    this.fadeLen = from.size ? fade : 0;
     this.action = next;
     this.current = name;
     this.finished = false;
+    this.weigh();
+    next.play();
+  }
+
+  /** The share the current clip already had when it was called back (0: a clip that was not playing). */
+  private back = 0;
+
+  private fadeK() {
+    if (!(this.fadeLen > 0)) return 1;
+    const x = Math.min(1, this.fadeT / this.fadeLen);
+    return x * x * (3 - 2 * x);
+  }
+
+  private weigh() {
+    const k = this.fadeK();
+    this.action?.setEffectiveWeight(this.leaving.size ? this.back + (1 - this.back) * k : 1);
+    for (const [a, w] of this.leaving) {
+      if (k < 1) a.setEffectiveWeight(w * (1 - k));
+      else a.stop();
+    }
+    if (k >= 1) this.leaving.clear();
+  }
+
+  phase() {
+    const a = this.action;
+    return a ? a.time / Math.max(1e-6, a.getClip().duration) : 0;
   }
 
   done() {
@@ -77,6 +131,10 @@ export class MixerAnimator implements Animator {
   }
 
   update(dt: number) {
+    if (this.leaving.size) {
+      this.fadeT += dt;
+      this.weigh();
+    }
     this.mixer.update(dt);
   }
 }

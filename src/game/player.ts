@@ -24,6 +24,8 @@ export class Player {
   private vx = 0;
   private vz = 0;
   private stride = 0;
+  /** Which half of her step she is in (0 the left foot is down, 1 the right, -1 standing). */
+  private foot = -1;
 
   constructor(readonly actor: Actor, private world: World) {}
 
@@ -83,11 +85,21 @@ export class Player {
     this.actor.locomote(v > 0.05 ? Math.min(v, Math.max(real, v * 0.5)) : 0);
 
     const run = v > (this.walkSpeed + this.runSpeed) / 2;
-    this.stride += real * dt;
-    if (this.stride > (run ? STRIDE_RUN : STRIDE_WALK)) {
-      this.stride = 0;
-      audio.step(run ? 1 : 0);
-    }
     this.actor.update(dt);
+    // a footstep is heard as the foot comes down (twice a cycle, just after it was furthest in front)
+    const at = real > 0.2 ? this.actor.footPhase() : -1;
+    if (at >= 0) {
+      const half = Math.floor(((at - (run ? 0.05 : 0.01) + 1) % 1) * 2);
+      if (half !== this.foot && this.foot >= 0) audio.step(run ? 1 : 0);
+      this.foot = half;
+      this.stride = 0;
+    } else {
+      this.foot = -1;
+      this.stride += real * dt;
+      if (this.stride > (run ? STRIDE_RUN : STRIDE_WALK)) {
+        this.stride = 0;
+        audio.step(run ? 1 : 0);
+      }
+    }
   }
 }

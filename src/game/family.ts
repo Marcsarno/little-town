@@ -205,6 +205,9 @@ function bendWaist(b: { h: THREE.Object3D; l: THREE.Object3D; r: THREE.Object3D 
 
 interface Heart { s: THREE.Sprite; v: THREE.Vector3; age: number; life: number }
 
+/** Nobody is hurried: a walk is at most a quarter faster than that person's own (the grandparents used to scurry). */
+const pace = (a: Actor, speed: number) => Math.min(speed, (a.clip('walk').speed ?? 1) * 1.25);
+
 export class Family {
   readonly members: Member[] = [];
   private run: { m: Member; gen: Seq; t: number; label: string } | null = null;
@@ -285,7 +288,7 @@ export class Family {
       const route = w.clearLine(a.object.position, goal) ? [goal] : [...w.path(a.object.position, goal), goal];
       for (const leg of route) {
         if (this.disposed) return;
-        await a.moveTo(leg.x, leg.z, 1.15, w);
+        await a.moveTo(leg.x, leg.z, pace(a, 1.15), w);
       }
       a.stop();
       a.yaw = m.home.yaw;
@@ -308,6 +311,7 @@ export class Family {
     if (!m || !a) return;
     const my = (m.walkId = (m.walkId ?? 0) + 1);
     m.walk = true;
+    speed = pace(a, speed);
     if (m.bubble) m.bubble.el.hidden = true;
     const w = this.d.world, goal = w.nearestFree(x, z);
     // someone standing in furniture (Mom at her counter) first steps out of it, free of the colliders
@@ -485,10 +489,19 @@ export class Family {
     b.el.hidden = false;
     b.w = b.el.offsetWidth;
     b.h = b.el.offsetHeight;
+    // the tablet's round button floats over the picture on the right: the words keep clear of it
+    this.keepOff = null;
+    const btn = document.querySelector<HTMLElement>('.ipad-btn'), box = b.el.offsetParent?.getBoundingClientRect();
+    if (btn && !btn.hidden && btn.offsetWidth && box) {
+      const q = btn.getBoundingClientRect(), k = this.d.stage.width / Math.max(1, box.width);
+      this.keepOff = { x: (q.left - box.left) * k, y: (q.top - box.top) * k, b: (q.bottom - box.top) * k };
+    }
     b.el.classList.remove('in');
     void b.el.offsetWidth;
     b.el.classList.add('in');
   }
+
+  private keepOff: { x: number; y: number; b: number } | null = null;
 
   private placeBubbles(dt: number) {
     const st = this.d.stage, cam = this.d.camera(), play = st.playRect();
@@ -514,6 +527,8 @@ export class Family {
       }
       x = Math.max(8, Math.min(st.width - 8 - b.w, x));
       y = Math.min(y, play.y + play.h - b.h - 4);
+      const off = this.keepOff;
+      if (off && x + b.w > off.x - 6 && y + b.h > off.y - 6 && y < off.b + 6) x = Math.max(8, off.x - 6 - b.w);
       b.el.style.left = `${x.toFixed(1)}px`;
       b.el.style.top = `${y.toFixed(1)}px`;
       b.el.style.setProperty('--tail', `${Math.max(14, Math.min(b.w - 14, hx - x)).toFixed(1)}px`);
@@ -704,6 +719,7 @@ export class Family {
       else if (pose && this.run?.m !== m) this.holdPose(m, pose, dt);
       else if (this.run?.m !== m) this.everyday(m, dt, calm);
       this.stepActor(m, dt);
+      if (m.actor) m.actor.dozing = !!pose?.asleep;
       if (pose?.asleep) this.droop(m);
       // eased height (a seat) and, for a seated person, the seat clip's own height
       const y = a.object.position.y;

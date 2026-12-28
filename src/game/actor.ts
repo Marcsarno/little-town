@@ -7,12 +7,25 @@ import { cloneModel, loadModel, type ClipInfo, type Sidecar } from '../core/mode
 import { angleDelta, damp } from '../core/tween';
 import { clipLoops, MixerAnimator, ProcAnimator, type Animator } from './animator';
 import { CLEAN_OWN_CLIPS, GUARD_BONES, guardFor, guardOwnClip, type Guard } from './clip-pack';
+import { canBeSeen, FollowThrough, gaze, Gaze, type Gazer } from './follow-through';
 import type { PlaceholderRig } from './placeholder';
 import type { P2, World } from './collision';
 
 const FADE = 0.2;
 /** Highest playback rate for walk/run: past it the feet slide a little instead of buzzing. */
 const MAX_RATE = 1.6;
+/**
+ * Steps go on through a change of gait: the clips that are a walk or a run, and where in each one the left foot is
+ * furthest in front (a share of the clip; measured on all 21 bodies: walk 0.46 to 0.52, run 0.38 to 0.41).
+ */
+const GAIT: Record<string, number> = { walk: 0.49, run: 0.39, carry: 0.49, carry_far: 0.49 };
+/** The same for the dog (when his left front paw comes down). */
+const DOG_GAIT: Record<string, number> = { walk: 0.25, trot: 0, run: 0.49 };
+/** Setting off from standing begins as one foot passes the other (a quarter cycle before it is furthest in front). */
+const SET_OFF = -0.27;
+/** Clips done lying down or carried by something: no lean, no swing of its own. */
+const OFF_FEET = new Set(['drive', 'swing_sit', 'slide_sit', 'seiza', 'breakfall_back', 'roll_forward', 'shrimp', 'bridge', 'flop', 'flop_up', 'sleep_sit']);
+const FADE_GAIT = 0.24, FADE_START = 0.16, FADE_STOP = 0.28;
 
 interface Move {
   to: P2;
@@ -20,6 +33,8 @@ interface Move {
   world: World | null;
   resolve: () => void;
   stuck: number;
+  /** The speed now (it starts slower and gets up to `speed`). */
+  v?: number;
 }
 
 /**
@@ -54,6 +69,8 @@ export class Actor {
   rest = 'idle';
   private oneShot: { name: string; resolve: () => void } | null = null;
   private move: Move | null = null;
+  /** The last move has just ended and no other has begun yet. */
+  private arrived = false;
   /** Speed the actor is moving at (set by locomote). */
   speed = 0;
   /** A clip that replaces walk, run and standing still while something is carried in both arms (quests: `carry`); null = the usual clips. */
@@ -75,6 +92,14 @@ export class Actor {
   private tip = 0;
   /** Clips that keep the head as animated (lying down: no chin-up tip). */
   private flatHead = new Set(['sleep']);
+  /** The hair's swing, the lean into a turn (people only). */
+  private follow: FollowThrough | null = null;
+  /** Looking at each other. */
+  private gaze: Gaze | null = null;
+  private seen: Gazer;
+  /** Asleep in a chair: she looks at nobody. */
+  dozing = false;
+  private static made = 0;
   /**
    * The guard (src/game/clip-pack.ts): no arm goes into the body. A clip's own answer is baked into its tracks
    * (the pack's when it is fitted, the model's own clips here, the first time each one plays: `guarded`); a
@@ -102,12 +127,16 @@ export class Actor {
     model.traverse((o) => { if ((o as THREE.Bone).isBone) this.bones.push(o); });
     if (this.head && !this.bones.includes(this.head)) this.bones.push(this.head);
     if (name.startsWith('arianna')) this.tipMax = CHIN_UP_ARIANNA;
-    if (this.head) this.watchCamera();
-    this.play('idle');
+    if (this.head) { this.watchCamera(); this.follow = new FollowThrough(model); }
+    this.seen = { name, object: this.object, eyes: (sidecar.height ?? 1.2) * 0.8, yaw: 0, clip: 'idle', moving: false };
+    if (this.head && name !== 'gumdrop') this.gaze = new Gaze(this.seen, model, (Actor.made * 0.618) % 1);
+    // (each person starts somewhere else in the clip, so a room of people does not breathe as one)
+    this.start('idle', 0, true, 1, name.startsWith('arianna') ? 0 : (++Actor.made * 0.382) % 1);
   }
 
   /** Load `models/<name>.glb`; if it is not there, build the placeholder instead. */
   static async create(name: string, height: number, placeholder: () => PlaceholderRig, defaults: Record<string, ClipInfo>): Promise<Actor> {
+    gaze.on = true;       // (a new place: whatever had turned it off is over)
     const asset = await loadModel(name);
     if (asset) {
       const model = cloneModel(asset);
@@ -215,7 +244,7 @@ export class Actor {
    * rest turns of the next clip, so it must find the clip's own pose there, and what it leaves is kept.
    * What had been added on top this frame goes back on, so nothing flicks on the frame of the change.
    */
-  private start(name: string, fade: number, loop: boolean, timeScale: number) {
+  private start(name: string, fade: number, loop: boolean, timeScale: number, phase?: number) {
     if (name === this.anim.current) return this.anim.play(name, fade, loop, timeScale);
     this.own(name);
     this.fading = fade > 0 && this.anim.current ? fade + 0.02 : 0;
@@ -229,7 +258,7 @@ export class Actor {
       });
     }
     this.unpose();
-    this.anim.play(name, fade, loop, timeScale);
+    this.anim.play(name, fade, loop, timeScale, phase);
     this.keepPose();
     added?.forEach((q, i) => { if (q) bones[i].quaternion.multiply(q); });
   }
@@ -263,9 +292,27 @@ export class Actor {
   }
 
   /** Play a clip (falls back to idle if this model does not have it). */
-  play(name: string, timeScale = 1, fade = FADE) {
+  play(name: string, timeScale = 1, fade?: number) {
     const n = this.anim.has(name) ? name : 'idle';
-    this.start(n, fade, clipLoops(n, this.clip(n)), timeScale);
+    const was = this.anim.current;
+    let phase: number | undefined;
+    const g = this.gait;
+    if (n !== was && was && fade !== 0 && g[n] !== undefined) {
+      phase = g[n] + (g[was] !== undefined ? this.footPhase() : SET_OFF);
+      fade ??= g[was] !== undefined ? FADE_GAIT : FADE_START;
+    } else if (n !== was && g[was] !== undefined && n === this.rest) fade ??= FADE_STOP;
+    this.start(n, fade ?? FADE, clipLoops(n, this.clip(n)), timeScale, phase);
+  }
+
+  private get gait() {
+    return this.name === 'baxter' ? DOG_GAIT : GAIT;
+  }
+
+  /** Where in her step she is: 0 (or 1) the left foot furthest in front, 0.5 the right; -1 when she is not walking or running. */
+  footPhase() {
+    const at = this.gait[this.anim.current];
+    if (at === undefined || !this.anim.phase) return -1;
+    return (this.anim.phase() - at + 1) % 1;
   }
 
   /** Play a one-shot clip; resolves when it ends. Locomotion takes over again afterwards. */
@@ -298,6 +345,13 @@ export class Actor {
     }
     const run = this.clip('run').speed ?? walk * 2.2;
     if (speed < 0.05) this.play(this.restClip());
+    else if (this.anim.has('trot')) {
+      // (the dog: the gait whose own speed is nearest, by ratio; he stays in the one he is in near the change)
+      const trot = this.clip('trot').speed ?? 1.1, now = this.anim.current;
+      const up = Math.sqrt(walk * trot) * (now === 'walk' ? 1.08 : 0.94), fast = Math.sqrt(trot * run) * (now === 'run' ? 0.94 : 1.08);
+      const n = speed < up ? 'walk' : speed < fast ? 'trot' : 'run';
+      this.play(n, Math.min(MAX_RATE, Math.max(0.6, speed / (n === 'walk' ? walk : n === 'trot' ? trot : run))));
+    }
     else if (speed < (walk + run) / 2) this.play('walk', Math.min(MAX_RATE, Math.max(0.5, speed / walk)));
     else this.play('run', Math.min(MAX_RATE, Math.max(0.7, speed / run)));
   }
@@ -345,14 +399,24 @@ export class Actor {
 
   update(dt: number) {
     const m = this.move;
+    if (this.arrived) {
+      this.arrived = false;
+      if (!m && this.speed > 0 && this.footPhase() >= 0) this.locomote(0);
+    }
     if (m) {
       const p = this.object.position;
       const dx = m.to.x - p.x, dz = m.to.z - p.z;
       const dist = Math.hypot(dx, dz);
       if (dist < 0.06) {
-        this.stop();
+        // (the next leg of a path is asked for when this one resolves: she keeps her step until the next frame, and
+        // stops then if there was none. She used to stand and set off again at every corner.)
+        this.move = null;
+        this.arrived = true;
+        m.resolve();
       } else {
-        const step = Math.min(dist, m.speed * dt);
+        // off with a quick start, not at full speed at once
+        m.v = Math.min(m.speed, (m.v ?? Math.min(m.speed, Math.max(0.35, this.speed))) + 7 * dt);
+        const step = Math.min(dist, m.v * dt);
         const pos = { x: p.x, z: p.z };
         if (m.world) m.world.move(pos, (dx / dist) * step, (dz / dist) * step);
         else { pos.x += (dx / dist) * step; pos.z += (dz / dist) * step; }
@@ -361,7 +425,7 @@ export class Actor {
         p.x = pos.x;
         p.z = pos.z;
         this.turnTo(Math.atan2(dx, dz), dt);
-        this.locomote(m.speed);
+        this.locomote(m.v);
         if (m.stuck > 0.5) this.stop();
       }
     }
@@ -380,6 +444,11 @@ export class Actor {
       this.tip += (this.wantedTip() - this.tip) * damp(CHIN_RATE, dt);
       if (!this.flatHead.has(this.anim.current) && this.tip > 1e-4) this.head.rotateX(-this.tip);
     }
+    const seen = this.seen;
+    seen.yaw = this.yaw; seen.clip = this.anim.current; seen.moving = this.speed > 0.05;
+    if (this.gaze) this.gaze.update(dt, !this.afterPose && !this.dozing);
+    else if (this.name === 'baxter') canBeSeen(seen);
+    this.follow?.update(dt, this.object.position.x, this.object.position.z, this.yaw, !this.flatHead.has(this.anim.current) && !OFF_FEET.has(this.anim.current));
     // (after the fade as well, until the live push has eased back to nothing)
     if (this.fading > 0 || this.liveOn) {
       this.fading -= dt;

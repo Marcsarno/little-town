@@ -214,35 +214,73 @@ def walk(t):
     return P
 
 
+TROT_T = 10 / FPS
+TROT_DUTY = 0.34
+TROT_STROKE = 0.127
+
+
+def trot(t):
+    """Keeping up beside her: the diagonal pairs in turn, a small bounce off each, ears and tail bouncing after it."""
+    T, duty, S_ = TROT_T, TROT_DUTY, TROT_STROKE
+    ph = t / T
+    P = {}
+    up = 0.5 - 0.5 * math.cos(4 * math.pi * (ph - 0.21))           # 0 in the middle of a stance, 1 between two
+    for key, off in (("FL", 0.0), ("HR", 0.02), ("FR", 0.5), ("HL", 0.52)):
+        front = key[0] == "F"
+        P[key] = gait_leg(ph - off, duty, S_, 0.050 if front else 0.040, 62 if front else 40)
+    P["root"] = F(0, -0.030 + 0.026 * up)
+    P["root_rot"] = (1.5 * wave(t, T / 2, 0.2), 0, 2.0 * wave(t, T, 0.05))
+    P["hips"] = (0, 5 * wave(t, T, 0.05), 0)
+    P["chest"] = (0, -5 * wave(t, T, 0.1), 0)
+    P["neck"] = (3, 2 * wave(t, T, 0.2), 0)
+    P["head"] = (2 - 3 * wave(t, T / 2, 0.35), 0, 3 * wave(t, T, 0.1))
+    e = 15 * wave(t, T / 2, 0.55)
+    P["ear_L"] = (4 + e, 0, -0.5 * e)
+    P["ear_R"] = (4 + e, 0, 0.5 * e)
+    P.update(tail_wag(t, T, 24, up=-8 + 5 * wave(t, T / 2, 0.4)))
+    P["jaw"] = (-(11 + 3 * wave(t, T / 2, 0.3)), 0, 0)
+    return P
+
+
 RUN_T = 12 / FPS
-RUN_DUTY = 0.30
-RUN_STROKE = 0.15
+RUN_DUTY = 0.17
+RUN_STROKE = 0.17
 
 
 def run(t):
+    """Flat out, a bounding gallop: hind legs push, he flies stretched out, lands in front, folds up and flies again."""
     T, duty, S_ = RUN_T, RUN_DUTY, RUN_STROKE
-    ph = t / T
+    ph = (t / T) % 1.0
     P = {}
-    for key, off in (("HL", 0.0), ("HR", 0.07), ("FL", 0.48), ("FR", 0.56)):
+
+    def hump(mid, half):
+        d = abs(((ph - mid + 0.5) % 1.0) - 0.5)
+        return math.cos(0.5 * math.pi * d / half) ** 2 if d < half else 0.0
+    far, near = hump(0.385, 0.20), hump(0.885, 0.20)               # stretched, folded
+    fly = 0.050 * far + 0.036 * near
+    for key, off in (("HL", 0.0), ("HR", 0.07), ("FL", 0.49), ("FR", 0.57)):
         front = key[0] == "F"
-        P[key] = gait_leg(ph - off, duty, S_, 0.05 if front else 0.042, 55 if front else 35)
-    # airborne twice: stretched (~0.43) and gathered (~0.95)
-    h = 0.012 * math.cos(2 * math.pi * (ph - 0.43)) ** 2 if abs(((ph - 0.43 + 0.5) % 1) - 0.5) < 0.25 else 0
-    hz = -0.030 + 0.018 * bump(0.33, 0.55, ph % 1) + 0.024 * (bump(0.82, 1.0, ph % 1) + bump(-0.18, 0.02, ph % 1))
-    P["root"] = F(0, hz + h * 0)
+        leg = gait_leg(ph - off, duty, S_, 0.045 if front else 0.040, 62 if front else 44)
+        o = leg["off"]
+        reach = (0.045 * far if front else -0.035 * far) if o[1] > 0 else 0.0
+        leg["off"] = (o[0] + reach, o[1] + (fly * 0.85 if o[1] > 0 else 0.0), 0.0)
+        P[key] = leg
+    P["root"] = F(0, -0.034 + fly + 0.004 * (far + near))
     rock = wave(t, T, 0.05)
-    P["root_rot"] = (7 * rock, 0, 0)
-    flex = wave(t, T, 0.30)
-    P["hips"] = (-8 * flex, 0, 0)
-    P["spine"] = (4 * flex, 0, 0)
-    P["chest"] = (6 * flex, 0, 0)
-    P["neck"] = (-4 * rock + 4, 0, 0)
-    P["head"] = (-3 * rock, 0, 0)
-    e = 24 * wave(t, T, 0.55)
-    P["ear_L"] = (10 + e, 0, -0.4 * e)
-    P["ear_R"] = (10 + e, 0, 0.4 * e)
-    P.update(tail_wag(t, T, 14, up=-12 + 10 * wave(t, T, 0.6)))
-    P["jaw"] = (-(15 + 4 * wave(t, T, 0.2)), 0, 0)
+    P["root_rot"] = (9 * rock, 0, 0)
+    flex = near - far                                               # folded 1, stretched -1
+    P["hips"] = (13 * flex, 0, 0)
+    P["spine"] = (-6 * flex, 0, 0)
+    P["chest"] = (-9 * flex, 0, 0)
+    P["neck"] = (5 - 5 * rock + 4 * flex, 0, 0)
+    P["head"] = (-4 * rock + 3 * flex, 0, 0)
+    e = 34 * wave(t, T, 0.55)
+    P["ear_L"] = (14 + e, 0, -0.45 * e)
+    P["ear_R"] = (14 + e, 0, 0.45 * e)
+    P["tail_1"] = (-8 + 16 * wave(t, T, 0.6), 12 * wave(t, T), 0)
+    P["tail_2"] = (12 * wave(t, T, 0.72), 10 * wave(t, T, 0.12), 0)
+    P["tail_3"] = (10 * wave(t, T, 0.84), 8 * wave(t, T, 0.24), 0)
+    P["jaw"] = (-(17 + 5 * wave(t, T, 0.2)), 0, 0)
     return P
 
 
@@ -632,6 +670,7 @@ def jump_in(t):
 CLIPS = {
     "idle": (90, idle, True, None),
     "walk": (14, walk, True, WALK_STROKE / (WALK_DUTY * WALK_T)),
+    "trot": (10, trot, True, TROT_STROKE / (TROT_DUTY * TROT_T)),
     "run": (12, run, True, RUN_STROKE / (RUN_DUTY * RUN_T)),
     "sit": (75, sit, False, None),
     "sit_idle": (72, sit_idle, True, None),

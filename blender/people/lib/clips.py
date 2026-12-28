@@ -208,6 +208,18 @@ def hang(g, out=0.82, fwd=4, bend=10):
     return (a, fwd, g.f0 * out * 0.9, fwd + bend)
 
 
+# Standing at rest the forearms hang straight down from the elbows instead of going on outwards (the model's rest pose
+# holds both parts of the arm out, which read as a paper doll). How far the upper arm is held out and where the forearm
+# hangs, as shares of the rest pose's angles; a body whose sleeves or trunk need more room has its own numbers. The game's
+# arm guard still has the last word; any change here is checked with `noclip --only idle`.
+REST_ARM = {"lilah": (1.0, 1.0), "babcia": (1.0, 0.7)}
+
+
+def rest_arm(g):
+    out, fore = REST_ARM.get(g.name, (0.82, 0.25))
+    return (g.a0 * out, 0.0, g.f0 * fore, 13.0)
+
+
 def _blink(t, at, dur=0.16):
     out = 0.0
     for b in at:
@@ -219,19 +231,49 @@ def _blink(t, at, dur=0.16):
 
 # ------------------------------------------------------------------ clips
 
+# Standing and sitting are seen more than anything else, so their loops are long enough not to read as a loop. They move
+# slowly, so fewer frames a second carry them (91 samples, as many as the 3 s loops they replaced: the same file size).
+LONG_T = 7.2
+SLOW_FPS = {"idle": 12.5, "sit": 12.5}
+FRAME = 1 / 12.5           # one sample of a slow clip: blinks are set on samples
+
+
+def _bump(t, a, b, c, d):
+    """0, eased up to 1 between a and b, held, eased back to 0 between c and d."""
+    return ease((t - a) / (b - a)) * (1.0 - ease((t - c) / (d - c)))
+
+
+def _alive(t):
+    """What keeps a resting body alive over LONG_T: (weight -1 left .. 1 right, breath, look -1 .. 1, tilt, fidget)."""
+    T = LONG_T
+    weight = _bump(t, 0.35, 1.45, 3.3, 4.4) - _bump(t, 4.1, 5.1, 6.2, 7.15)
+    breath = math.sin(2 * math.pi * 3 * t / T)
+    # (the eyes and head go first, the weight follows, never both at once)
+    look = _bump(t, 1.7, 2.15, 2.9, 3.4) - 0.85 * _bump(t, 4.75, 5.15, 5.7, 6.15)
+    tilt = _bump(t, 2.0, 2.7, 3.0, 3.7) - 0.6 * _bump(t, 4.9, 5.4, 5.8, 6.5)
+    fidget = _bump(t, 3.3, 3.55, 3.7, 4.0) - _bump(t, 3.75, 4.0, 4.1, 4.45) + 0.5 * _bump(t, 4.2, 4.42, 4.5, 4.8)
+    return weight, breath, look, tilt, fidget
+
+
+def _liveliness(g):
+    """How much a body fidgets: children the most, the grandparents the least."""
+    return 0.6 if g.name in ELDERS else 0.75 if g.H > 1.35 else 1.0
+
+
 def idle(g, t):
-    T = 3.0
-    w = 2 * math.pi * t / T
-    s = math.sin(w)
-    sh = math.sin(w + 0.6)
-    arm = hang(g)
-    return P(root=(0.012 * sh, 0, 0), hips=(0, 0, 2.2 * sh), spine=(0, 1.0 + 1.2 * s, -1.0 * sh),
-             chest=(0, -1.6 * math.sin(2 * w), -0.8 * sh), neck=(0, 0, 0), head=(5 * math.sin(w + 1.3), -1.5 * s, 2.5 * sh),
-             drop=0.01 + 0.008 * math.sin(2 * w),
-             armR=(arm[0] + 1.5 * math.sin(2 * w), arm[1] + 2 * s, arm[2], arm[3] + 2 * s),
-             armL=(arm[0] + 1.5 * math.sin(2 * w), arm[1] - 2 * s, arm[2], arm[3] - 2 * s),
-             ftR=(0.03, 0, 0), ftL=(-0.03, 0, 0), frR=(6, 0), frL=(-6, 0),
-             blink=_blink(t, (0.9, 2.35)))
+    wt, br, look, tilt, fid = _alive(t)
+    k = _liveliness(g)
+    arm = rest_arm(g)
+    sw = fid * k
+    # the weight goes onto one leg: the hips slide over it and tip, the shoulders tip back, the head stays level
+    return P(hip=(0.085 * wt * k, 0, 0), hips=(-3.0 * wt * k, 0, 4.2 * wt * k), spine=(1.0 * wt * k, 1.0, -3.6 * wt * k),
+             chest=(5.0 * look * k + 2.0 * sw, -1.8 * br - 0.6, -2.4 * wt * k),
+             neck=(5.0 * look, 0, 0.6 * wt * k), head=(15.0 * look, -1.5 + 0.8 * br - 2.0 * abs(look), 5.0 * tilt + 1.2 * wt * k),
+             drop=0.014 + 0.010 * abs(wt) * k - 0.004 * br,
+             armR=(arm[0] + 1.6 * br + 1.5 * abs(wt), arm[1] + 9.0 * sw + 2.0 * look, arm[2] + 1.0 * br, arm[3] + 13.0 * sw + 5.0 * max(0.0, -wt) * k),
+             armL=(arm[0] + 1.6 * br + 1.5 * abs(wt), arm[1] - 9.0 * sw - 2.0 * look, arm[2] + 1.0 * br, arm[3] - 7.0 * sw + 5.0 * max(0.0, wt) * k),
+             ftR=(0.05, 0.0, 0), ftL=(-0.05, 0.02, 0), frR=(8, 0), frL=(-9, 0),
+             blink=max(_blink(t, (0.96, 4.64), 2 * FRAME), _blink(t, (3.2,), 2 * FRAME)))
 
 
 # Gaits. The game moves the player at 1.0 m/s (walk) and 2.4 m/s (run) whatever the clips say
@@ -999,15 +1041,19 @@ def cheer(g, t):
 
 
 def wave(g, t):
+    # three quick waves from the elbow: the upper arm starts each one, the hand arrives last, the body bobs along
     T = 1.2
     w = 2 * math.pi * t / T
-    s = math.sin(w)
+    f = 3 * w
+    s, lag, late = math.sin(f), math.sin(f + 0.5), math.sin(f - 0.8)
+    sway = math.sin(w)
     a = hang(g)
     # (the toddler waves beside her cheek: see ARMS_UP)
-    up = (100, 28, 116 + 18 * s, 24) if g.name in ARMS_UP else (128, 18, 150 + 24 * s, 12)
-    return P(hips=(0, 0, 2), spine=(0, 0, -3), chest=(-6, 0, -3), head=(-6, -4, 7 + 2 * s),
-             armR=up, handR=(-10 * s, 0), armL=a,
-             ftR=(0.03, 0, 0), ftL=(-0.03, 0, 0), frR=(6, 0), frL=(-6, 0), blink=_blink(t, (0.75,)))
+    up = (100 + 2 * lag, 28, 116 + 16 * s, 24) if g.name in ARMS_UP else (124 + 5 * lag, 18, 148 + 25 * s, 13)
+    return P(hip=(0.05 + 0.02 * sway, 0, 0), hips=(0, 0, 3 + 1.5 * sway), spine=(0, 0, -4 - 1.5 * sway), chest=(-7, -2, -3),
+             head=(-5, -5, 8 + 3 * sway), drop=0.018 - 0.010 * math.cos(2 * w),
+             armR=up, handR=(-24 * late, 0), armL=(a[0] + 5 + 2 * sway, a[1] - 5, a[2] + 5, a[3] + 5 + 4 * sway),
+             ftR=(0.05, 0, 0), ftL=(-0.05, 0.02, 0), frR=(8, 0), frL=(-9, 0), blink=_blink(t, (0.75,)))
 
 
 def _seated(g):
@@ -1064,9 +1110,8 @@ def seat_height(g):
 
 
 def _sit_tall(g, c, t):
-    T = 3.0
-    w = 2 * math.pi * t / T
-    s = math.sin(w)
+    wt, br, look, tilt, fid = _alive(t)
+    k = _liveliness(g)
     J, L = g.J, g.L
     lean = c["lean"]
     hz = c["seat"] - 0.015 + c["hips"]
@@ -1104,25 +1149,24 @@ def _sit_tall(g, c, t):
         out["fr" + sd] = (sx * 7.0, a)
     ko, kf = (0.95, 0.8) if g.name in HANG_WIDE else (0.55, 0.3)
     af, ab = c.get("arm", (32 + 0.6 * lean, 62 + 0.3 * lean))
-    return P(drop=drop, hip=hip, hips=hips, spine=(0, -0.30 * lean + 1.2 * s, 0), chest=(0, -0.15 * lean - 1.5 * math.sin(2 * w), 0),
-             neck=(0, 0.4 * lean, 0), head=(6 * math.sin(w + 1), 0.6 * lean - 2, 3 * s),
+    return P(drop=drop, hip=hip, hips=hips, spine=(0, -0.30 * lean, -1.6 * wt * k), chest=(4.0 * look * k, -0.15 * lean - 1.6 * br, 1.0 * wt * k),
+             neck=(5.0 * look, 0.4 * lean, 0), head=(15.0 * look, 0.6 * lean - 2 - 2.0 * abs(look) + 0.8 * br, 5.0 * tilt),
              armR=(g.a0 * ko, af, g.f0 * kf, ab), armL=(g.a0 * ko, af, g.f0 * kf, ab),
-             handR=(-10, 0), handL=(-10, 0), blink=_blink(t, (1.4,)), **out)
+             handR=(-10 - 9 * max(0.0, fid), 0), handL=(-10 - 9 * max(0.0, -fid), 0), blink=_blink(t, (0.96, 3.2, 4.64), 2 * FRAME), **out)
 
 
 def sit(g, t):
     if g.name in SIT:
         return _sit_tall(g, SIT[g.name], t)
-    T = 3.0
-    w = 2 * math.pi * t / T
-    s = math.sin(w)
+    wt, br, look, tilt, fid = _alive(t)
+    k = _liveliness(g)
     drop, fwd = _seated(g)
-    return P(drop=drop, hip=(0, 0, 0), hips=(0, -4, 0), spine=(0, 6 + 1.2 * s, 0), chest=(0, 2 - 1.5 * math.sin(2 * w), 0),
-             head=(6 * math.sin(w + 1), -2, 3 * s),
+    return P(drop=drop, hip=(0, 0, 0), hips=(0, -4, 0), spine=(0, 6, -2.2 * wt * k), chest=(5.0 * look * k, 2 - 1.6 * br, 1.4 * wt * k),
+             neck=(5.0 * look, 0, 0), head=(16.0 * look, -2 - 2.0 * abs(look) + 0.8 * br, 6.0 * tilt),
              ftR=(0.06, fwd + 0.02, (drop * g.L - 0.0) / g.L * 0.0), ftL=(-0.06, fwd + 0.02, 0),
              frR=(6, 0), frL=(-6, 0),
              armR=(g.a0 * 0.55, 32, g.f0 * 0.3, 62), armL=(g.a0 * 0.55, 32, g.f0 * 0.3, 62),
-             handR=(-10, 0), handL=(-10, 0), blink=_blink(t, (1.4,)))
+             handR=(-10 - 11 * max(0.0, fid), 0), handL=(-10 - 11 * max(0.0, -fid), 0), blink=_blink(t, (0.96, 3.2, 4.64), 2 * FRAME))
 
 
 def look_around(g, t):
@@ -1259,12 +1303,12 @@ def caught(g, t):
 
 # name -> (seconds or a function of the body that gives them, pose function, loop)
 CLIPS = {
-    "idle": (3.0, idle, True),
+    "idle": (LONG_T, idle, True),
     "walk": (walk_secs, walk, True),
     "run": (run_secs, run, True),
     "cheer": (1.6, cheer, False),
     "wave": (1.2, wave, True),
-    "sit": (3.0, sit, True),
+    "sit": (LONG_T, sit, True),
     "look_around": (4.0, look_around, True),
     "pickup": (2.0, pickup, False),
     "sleep": (4.0, sleep, True),
@@ -1285,11 +1329,16 @@ ELF_CLIPS = {
 
 # ------------------------------------------------------------------ baking
 
+def fps_of(clips, name):
+    """Samples a second of a clip (the slow ones have fewer)."""
+    return SLOW_FPS.get(name, FPS) if clips is CLIPS else FPS
+
+
 def frames_of(clips, name, g=None):
     secs, fn, loop = clips[name]
     if callable(secs):
         secs = secs(g)
-    return max(2, int(round(secs * FPS)))
+    return max(2, int(round(secs * fps_of(clips, name))))
 
 
 def pose_frames(g, clips, name):
@@ -1297,9 +1346,11 @@ def pose_frames(g, clips, name):
     chain's follow-through added."""
     secs, fn, loop = clips[name]
     n = frames_of(clips, name, g)
+    fps = fps_of(clips, name)
+    lag = max(1, int(round(3 * fps / FPS)))       # (samples in a tenth of a second)
     out = []
     for f in range(n + 1):
-        t = (f % n) / FPS if loop else f / FPS
+        t = (f % n) / fps if loop else f / fps
         fr = list(solve(g, fn(g, t)))
         fr[1] = fr[1] + Vector((0, 0, g.lift.get(name, 0.0)))
         out.append(fr)
@@ -1316,8 +1367,8 @@ def pose_frames(g, clips, name):
 
         for i, fr in enumerate(out):
             Rh = heads[i]
-            lag1 = head_at(i - 3)
-            lag2 = head_at(i - 6)
+            lag1 = head_at(i - lag)
+            lag2 = head_at(i - 2 * lag)
             grav = Vector((0, 0.15, -1)).normalized() if d0n.z < 0 else d0n
             # gravity only pulls while the head is upright (not when lying down)
             upright = max(0.0, (Rh @ Vector((0, 0, 1))).z)
@@ -1361,6 +1412,7 @@ def bake(arm, g, clips):
     for name in clips:
         frames = pose_frames(g, clips, name)
         n = len(frames) - 1
+        step = FPS / fps_of(clips, name)
         act = bpy.data.actions.new(name)
         curves = action_compat.curves(act, arm)
         quats = {b: [] for b in names}
@@ -1378,14 +1430,14 @@ def bake(arm, g, clips):
                 fc.keyframe_points.add(n + 1)
                 for f, q in enumerate(quats[b]):
                     kp = fc.keyframe_points[f]
-                    kp.co = (f, q[i])
+                    kp.co = (f * step, q[i])
                     kp.interpolation = "LINEAR"
         for i in range(3):
             fc = curves.new('pose.bones["root"].location', index=i, action_group="root")
             fc.keyframe_points.add(n + 1)
             for f, fr in enumerate(frames):
                 kp = fc.keyframe_points[f]
-                kp.co = (f, (Bi @ fr[1])[i])
+                kp.co = (f * step, (Bi @ fr[1])[i])
                 kp.interpolation = "LINEAR"
         for side in ("L", "R"):
             for i in range(3):
@@ -1393,10 +1445,10 @@ def bake(arm, g, clips):
                 fc.keyframe_points.add(n + 1)
                 for f, fr in enumerate(frames):
                     kp = fc.keyframe_points[f]
-                    kp.co = (f, max(0.08, 1.0 - 0.95 * fr[3]) if i == 1 else 1.0)
+                    kp.co = (f * step, max(0.08, 1.0 - 0.95 * fr[3]) if i == 1 else 1.0)
                     kp.interpolation = "LINEAR"
         track = arm.animation_data.nla_tracks.new()
         track.name = name
         action_compat.strip(track, name, act)
-        table[name] = {"loop": clips[name][2], "length": round(n / FPS, 4), "frames": n}
+        table[name] = {"loop": clips[name][2], "length": round(n * step / FPS, 4), "frames": n}
     return table
