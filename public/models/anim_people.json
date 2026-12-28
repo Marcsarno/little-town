@@ -4509,8 +4509,8 @@
    "length": 2.4,
    "events": {},
    "ik": {
-    "R": "hips",
-    "L": "hips"
+    "R": "knee",
+    "L": "knee"
    },
    "seat": 0.0,
    "note": "cross-legged on the floor (the origin is on the floor under her seat)",

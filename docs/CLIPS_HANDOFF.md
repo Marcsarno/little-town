@@ -487,5 +487,7 @@ four screen corners at rest, in the root's frame: (±0.078, 0.078, -0.5198) top,
   symmetric pose; the mirror of `handR=(b, t)` is `handL=(-b, -t)`. The shared code stays as it is (the walk is posed with it).
   Rewritten that way on Dec 28: clap, talk, laugh, catch, carry, carry_far, swing_sit, slide_sit, jump, push, shake_tree, sneak,
   hug_low, seiza, sit_floor, freeze_step, deep_breath, drip_wet, wash_hands_done, fist_pump. Left as they were: the dojo stance,
-  kicks, blocks and rolls. Noclip: leads clean; side characters the same or better, except Babcia's `sit_floor` (2 to 11 mm) and
-  the dojo coach's `catch` (5 to 9 mm).
+  kicks, blocks and rolls. Noclip: leads clean; side characters the same or better, except Babcia's `sit_floor` (2 to 7 mm),
+  Djadju's `sit_floor` (0 to 14 mm, as he sits down), his `seiza` (0 to 5 mm) and the dojo coach's `catch` (5 to 9 mm).
+- **Sitting on the floor**: `sit_floor` uses the new arm anchor `knee` (`clip-pack.ts`): the hand goes where it is off HER knee, off
+  each person's own; measured from the hips (scaled) grown-ups' hands hung in the air in front of them.

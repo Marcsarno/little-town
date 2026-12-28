@@ -29,6 +29,7 @@ export interface PackClipInfo {
   /**
    * Arms re-solved by IK to the baked wrist place, measured from this bone: 'chest' (scaled by arm
    * length), 'hips' or 'root' (scaled by leg length; 'root' for hands on the mat or on a partner).
+   * 'knee': a hand resting on her own knee (same side): bodies fold differently, so it is measured from that knee.
    * Arms not listed copy the baked directions.
    * 'head': a hand at the face (a finger on the lips, a spoon at the mouth, hands over the ears). While the
    * baked hand is at the head, the MIDDLE of this person's hand goes to the same place on this person's head
@@ -81,7 +82,7 @@ export interface PackClipInfo {
   note?: string;
 }
 
-type IkAnchor = 'chest' | 'hips' | 'root' | 'head';
+type IkAnchor = 'chest' | 'hips' | 'root' | 'head' | 'knee';
 
 /** A pack clip's distances fitted to one person (packFit). */
 export interface PackFit {
@@ -547,7 +548,7 @@ function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: R
     const ext = { L: 0, R: 0 };
     for (const [s, anchor] of [['R', ikR], ['L', ikL]] as const) {
       if (!anchor) continue;
-      const a = I(anchor);
+      const a = I(anchor === 'knee' ? 'hips' : anchor);
       if (anchor === 'head') {
         const fa = I('forearm' + s), hd = I('hand' + s), ua = I('upper_arm' + s);
         const fr = Pr[hd].clone().sub(Pr[fa]).normalize();
@@ -577,9 +578,16 @@ function retarget(src: THREE.AnimationClip, info: PackClipInfo, ref: Rig, dst: R
         ext[s] = handAt(dst, ref, s);
         continue;
       }
+      if (anchor === 'knee') {
+        // where the baked hand is off her knee, off this person's own (in the hips' frame; a little nearer, as grown-ups' thighs
+        // are slimmer for their size, and the arm guard keeps the hand out of a thick one)
+        const kn = I('shin' + s), hp = I('hips');
+        targets[s] = Pr[I('hand' + s)].clone().sub(Pr[kn]).applyQuaternion(tmpQ.copy(Wr[hp]).invert()).multiplyScalar(0.8).applyQuaternion(Wc[hp]).add(Pc[kn]);
+        continue;
+      }
       targets[s] = rel(s, anchor).multiplyScalar(scaleOf(anchor, s)).applyQuaternion(Wc[a]).add(Pc[a]);
     }
-    if (ikR && ikL && ikR === ikL && ikR !== 'head') {
+    if (ikR && ikL && ikR === ikL && ikR !== 'head' && ikR !== 'knee') {
       // both hands from one bone and close together (a clap, a two-handed grip, a box): keep their
       // middle where it was (scaled) and their spacing hand-sized, and if a hand cannot reach, slide
       // the pair toward the shoulders until both can, so they still meet

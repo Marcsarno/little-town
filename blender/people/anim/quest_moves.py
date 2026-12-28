@@ -794,7 +794,7 @@ QUEST_CLIPS = {
                           "(Arianna; measure the two sockets on the person who holds it), `hands` the middle of the board (Arianna)"),
     # 19 snack
     "shush": _c(1.4, shush, False, ik=HEAD_R, chin=False, events={"shh": 0.45}, note="the right hand upright in front of her lips, leaning in"),
-    "sit_floor": _c(2.4, sit_floor, True, ik=HIPS, mat=True, seat=0.0, note="cross-legged on the floor (the origin is on the floor under her seat)"),
+    "sit_floor": _c(2.4, sit_floor, True, ik={"R": "knee", "L": "knee"}, mat=True, seat=0.0, note="cross-legged on the floor (the origin is on the floor under her seat)"),
     "eat_spoon_sit": _c(2.0, eat_spoon_sit, True, ik={"R": "head", "L": "hips"}, mat=True, seat=0.0, chin=False, events={"bite": 0.64},
                         props={"R": "spoon", "L": "ice_cream_tub"},
                         hold={"side": "R", "dir": "mouth", "face": (0, 0, 1), "reach": 0.085, "at": 0.7},
