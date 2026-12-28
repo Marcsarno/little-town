@@ -1163,8 +1163,8 @@ def hand_up(g, t):
 
 
 READ_T = 4.0
-READ_L = (-0.085, 0.180, -0.013)       # the left wrist: that hand lies on the left page (chest frame)
-READ_R = (0.075, 0.178, -0.005)        # the right wrist: that hand lies on the right page
+READ_L = (-0.085, 0.190, -0.060)       # the left wrist: that hand lies on the left page (chest frame)
+READ_R = (0.075, 0.188, -0.052)        # the right wrist: that hand lies on the right page
 # (both hands near the middle, the arms almost straight and the elbows dropping straight down: a grown-up's arms
 # are longer and his hands land further apart, and the game's book rides the left hand at a fixed 0.09 m, so only
 # hands near the middle keep the book in front of him with his right hand still on it; and the forearm then points
@@ -1181,14 +1181,14 @@ def read_sit(g, t):
     lifts, turns the page over to the left (`page`) and comes back while she looks up for a moment."""
     T = READ_T
     base = _seated_base(g)
-    base.update(spine=(0, 8, 0), chest=(0, 5, 0), neck=(0, 8, 0), head=(0, 15, 0),
+    base.update(spine=(0, 6, 0), chest=(0, 3, 0), neck=(0, 6, 0), head=(0, 9, 0),
                 wL=READ_L, wR=READ_R, elL=(0.15, -0.2, -1), elR=(0.15, -0.2, -1),
                 aimL=READ_AIM, faceL=READ_FACE, handR=(-25, 0))
-    lineL = over(base, neck=(-3, 8, 0), head=(-7, 15, 0))
-    lineR = over(base, neck=(3, 9, 0), head=(7, 17, 0))
-    lift = over(base, wR=(0.085, 0.195, 0.040), handR=(-5, 20), neck=(2, 7, 0), head=(5, 13, 0))
-    turn = over(base, wR=(0.040, 0.205, 0.060), handR=(10, 50), neck=(0, 5, 0), head=(-2, 8, 0))
-    done = over(base, wR=(0.068, 0.192, 0.020), handR=(-10, 20), neck=(-2, 4, 0), head=(-4, 4, 0), blink=-0.05)
+    lineL = over(base, neck=(-3, 6, 0), head=(-7, 9, 0))
+    lineR = over(base, neck=(3, 7, 0), head=(7, 11, 0))
+    lift = over(base, wR=(0.085, 0.205, -0.007), handR=(-5, 20), neck=(2, 5, 0), head=(5, 8, 0))
+    turn = over(base, wR=(0.040, 0.215, 0.013), handR=(10, 50), neck=(0, 3, 0), head=(-2, 3, 0))
+    done = over(base, wR=(0.068, 0.202, -0.027), handR=(-10, 20), neck=(-2, 0, 0), head=(-4, -6, 0), blink=-0.05)
     keys = [(0.0, lineL), (0.95, lineR), (1.15, lineL), (2.1, lineR), (2.3, base), (2.5, lift), (2.75, turn), (2.9, done), (3.3, done, "hold"),
             (3.7, base), (4.0, lineL)]
     p = curve(keys, t, loop=True, T=T)
@@ -1268,10 +1268,10 @@ def throw(g, t):
                 armR=(95, 6, 166, -4), armL=(60, 70, 60, 70))
     step.update(feet(g, 0.13, fL=0.16, tR=40, tL=-6))
     release = over(step, drop=0.12, hip=(-0.03, 0.10, 0), hips=(-10, 12, 0), spine=(-10, 10, 0), chest=(-16, 10, 0),
-                   neck=(8, 0, 0), head=(18, -12, 0),
+                   neck=(8, -8, 0), head=(18, -22, 0),
                    armR=(125, 55, 130, 70), armL=(40, -20, 40, 0), handR=(30, 0))
     release.update(feet(g, 0.13, fL=0.16, tR=20, tL=-14, toesR=24))
-    follow = over(release, drop=0.14, hips=(-22, 16, 0), spine=(-14, 14, 0), chest=(-20, 10, 0), head=(26, -14, 0),
+    follow = over(release, drop=0.14, hips=(-22, 16, 0), spine=(-14, 14, 0), chest=(-20, 10, 0), head=(26, -26, 0),
                   armR=(-20, 70, -30, 60), armL=(40, -30, 40, -10), handR=(10, 0))
     follow.update(feet(g, 0.13, fL=0.16, tR=0, tL=-16, toesR=40))
     back = over(base, drop=0.06, hip=(0.0, 0.03, 0), hips=(-6, 6, 0), chest=(-6, 4, 0), head=(8, -6, 0),

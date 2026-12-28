@@ -365,7 +365,7 @@ PUSH_AT = (0.0, 0.36, 0.565)      # the middle between her palms at the heave
 
 # the back foot (how far behind, heel up in degrees), then the coil's and the heave's (drop, hips forward): her shoe is long
 # and stiff, so the back leg has to stay nearly straight or the ankle folds further than an ankle goes
-PUSH_LEGS = (-0.28, 64, 0.10, 0.02, 0.08, 0.07)
+PUSH_LEGS = (-0.20, 42, 0.17, 0.0, 0.14, 0.05)
 
 
 def push(g, t):
