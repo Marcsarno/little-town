@@ -494,10 +494,13 @@ export class SchoolScene implements GameScene {
     const st = this.ctx.stage;
     const W = st.width, H = st.height;
     const play = st.playRect();
-    const bottom = play.y + play.h;
     const cardB = this.ui.cardBottom();
+    // the room is seen between the card and the answers: neither covers the word on the board or Arianna at her desk
+    const wantBottom = Math.max(cardB + 150, Math.min(play.y + play.h, this.ui.answersTop() - 6));
+    this.viewBottom = snap || !this.viewBottom ? wantBottom : this.viewBottom + (wantBottom - this.viewBottom) * 0.13;
+    const bottom = this.viewBottom;
     const wantTop = Math.min(bottom - 150, Math.max(play.y + 4, cardB + 8));
-    this.viewTop = snap ? wantTop : this.viewTop + (wantTop - this.viewTop) * 0.25;
+    this.viewTop = snap ? wantTop : this.viewTop + (wantTop - this.viewTop) * 0.13;
     const top = this.viewTop;
     const rh = bottom - top;
     const cy = top + rh / 2;
@@ -513,7 +516,9 @@ export class SchoolScene implements GameScene {
     const sp = (x: number, y: number, z: number) => { const v = new THREE.Vector3(x, y, z).project(cam); return ((1 - v.y) / 2) * H; };
     // as big as fits: her feet above the answer buttons and Ms. Nora's head under the card (a tall story card
     // leaves a short band: smaller then)
-    for (const k of [1, 0.92, 0.84, 0.76, 0.68, 0.6]) {
+    const B = this.room.layout.board, wordY = B.center[1] + B.h * 0.24;
+    let k = 1;
+    for (let n = 0; n < 3; n++) {
       const s = s0 * k;
       cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(H / (2 * s * dist)));
       cam.position.set(target.x, target.y + Math.sin(pitch) * dist, target.z + Math.cos(pitch) * dist);
@@ -522,8 +527,9 @@ export class SchoolScene implements GameScene {
       cam.setViewOffset(W, H, 0, H / 2 - cy, W, H);
       cam.updateProjectionMatrix();
       cam.updateMatrixWorld();
-      const feet = sp(g.x, 0, g.z + 0.15), head = sp(t.x, 1.7, t.z);
-      if (feet - head > rh - 14 && k > 0.6) continue;
+      const feet = sp(g.x, 0.12, g.z + 0.15), head = Math.min(sp(t.x, 1.7, t.z), sp(B.center[0], wordY, B.center[2]));
+      const fit = Math.max(0.48, k * (rh - 14) / (feet - head));
+      if (n < 2 && fit < k - 0.002) { k = fit; continue; }
       // then up or down so both are inside (feet first)
       let d = Math.max(0, feet - (bottom - 7));
       d = Math.min(d, Math.max(0, head - (top + 7)));
@@ -534,6 +540,7 @@ export class SchoolScene implements GameScene {
     if (!snap) this.cine.apply(cam, target, this.frameDt);
   }
   private viewTop = 0;
+  private viewBottom = 0;
 
   private project(p: THREE.Vector3) {
     const v = p.clone().project(this.camera);

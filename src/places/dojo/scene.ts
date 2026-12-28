@@ -79,7 +79,7 @@ const BAG_ROW: Record<string, [number, number]> = { maya: [-4.0, -1.1], sam: [-3
 const WORD_BAND = 46;
 const VIEWS: Record<string, View> = {
   line: { yaw: 1.0, pitch: 0.5, fov: 34 },
-  demo: { yaw: -1.3, pitch: 0.5, fov: 32 },
+  demo: { yaw: -0.72, pitch: 0.4, fov: 48 },
   warm: { yaw: -0.8, pitch: 0.42, fov: 32 },
   warmLow: { yaw: -0.8, pitch: 0.5, fov: 32 },
   end: { yaw: 0.12, pitch: 0.32, fov: 32 },
@@ -762,7 +762,7 @@ export class DojoScene implements GameScene {
   }
 
   /**
-   * The warm-up: while the coach shows a move, the coach and the front row side-on (VIEWS.demo); for the
+   * The warm-up: while the coach shows a move, the coach and the front row from the open side (VIEWS.demo); for the
    * reps the whole class from the front-left (VIEWS.warm), each kid at their spot, so the group fills the
    * play rect and the ring sits below them in the thumb zone.
    */
@@ -770,7 +770,8 @@ export class DojoScene implements GameScene {
     const clip = m?.clip ?? 'jj_stance';
     if (coach) {
       const by = this.demoBy ?? this.coach;
-      const boxes = this.warmKids().filter((p) => p !== by).map((p) => this.boxOf(p, clip, m?.turn || !m ? 'idle' : undefined));
+      // (whoever shows it and Arianna, big: with all six in the picture the coach was a small figure over an empty floor)
+      const boxes = this.warmKids().filter((p) => p !== by && p === this.her).map((p) => this.boxOf(p, clip, m?.turn || !m ? 'idle' : undefined));
       if (by === this.coach) boxes.push(this.boxOf(by, clip));
       else {
         // a kid shows it from the class's spot: the whole of the roll, there and back

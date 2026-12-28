@@ -89,6 +89,14 @@ export class SchoolUi {
     return this.card.offsetTop + this.card.offsetHeight;
   }
 
+  /** The top of what stands over the classroom's floor: the hint, else the first answer (Infinity: nothing). */
+  answersTop(): number {
+    const first = this.panel.hidden ? null : this.panel.querySelector('button') as HTMLElement | null;
+    let y = first ? this.panel.offsetTop + first.offsetTop : Infinity;
+    if (!this.note.hidden && this.note.offsetTop > this.cardBottom() + 60) y = Math.min(y, this.note.offsetTop);
+    return y;
+  }
+
   private btn(i: number) {
     return this.panel.querySelector<HTMLButtonElement>(`[data-i="${i}"]`);
   }
