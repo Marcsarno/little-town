@@ -9,6 +9,9 @@ import { damp } from '../core/tween';
 import { setOpacity } from './stations/kit';
 
 const FADED = 0.22;
+/** Trees and palms: many leaf balls behind each other, which at 22 % each still added up to a dark green lump over her. */
+const FADED_TREE = 0.07;
+const LEAFY = /^(palm_\d|st_swing_tree)/;
 const SKIP = /^(station_|ph_|floor_(?!lamp)|ground|house_base|rug|cut_|front_path|patio$|doormat|hall_runner|bath_mat|bath_rug|stepping|parking|car_spot|front_door_arrow)/;
 
 interface Item { o: THREE.Object3D; box: THREE.Box3; alpha: number; want: number }
@@ -86,6 +89,7 @@ export class Occluders {
     if (close) for (const it of this.items) if (it.want === FADED && /^(wall_|window_)/.test(it.o.name) && this.behind(close, it)) it.want = 0;
     // a thing a task keeps solid on purpose (the island the pierogi are made on, filmed from across it)
     for (const it of this.items) if (it.o.userData.keepSolid) it.want = 1;
+    for (const it of this.items) if (it.want === FADED && LEAFY.test(it.o.name)) it.want = FADED_TREE;
     // a hard cut (the camera jumped): everything takes its new look at once, no wall fading out in front of her
     // (or a close-up's foreground starts hiding a frame or two after the cut: that snaps too)
     const cut = (this.lastCam !== null && this.lastCam.distanceToSquared(cam) > 0.8 * 0.8) || (!!close && !this.wasClose);
