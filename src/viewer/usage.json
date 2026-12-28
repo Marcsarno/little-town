@@ -6,10 +6,6 @@
    "why": "the default rest clip in src/game/actor.ts"
   },
   {
-   "clip": "pose_handstand",
-   "why": "as pose_sit"
-  },
-  {
    "clip": "pose_hang",
    "why": "as pose_sit"
   },
@@ -26,10 +22,6 @@
    "why": "chosen by speed in src/game/actor.ts locomote"
   },
   {
-   "clip": "sit_idle",
-   "why": "name built as rest + \"_idle\" in src/game/actor.ts"
-  },
-  {
    "clip": "walk",
    "why": "chosen by speed in src/game/actor.ts locomote"
   }
@@ -41,21 +33,34 @@
     "home Baxter: update",
     "quests: lead",
     "quests: do catch",
+    "quests: peek",
+    "quests: tooth find",
+    "quests: photo gather",
+    "school: do tell",
+    "school: end baxter",
+    "town: dog bark",
     "town: lets go",
     "town: update nav"
    ],
    "places": [
     "home Baxter",
     "quests",
+    "school",
     "town"
    ],
    "sites": [
     "src/game/baxter.ts:97",
     "src/game/quests/guide.ts:698",
-    "src/game/quests/home.ts:1464",
-    "src/game/quests/home.ts:1486",
-    "src/places/town/scene.ts:879",
-    "src/places/town/scene.ts:942"
+    "src/game/quests/home.ts:1550",
+    "src/game/quests/home.ts:1572",
+    "src/game/quests/home2.ts:779",
+    "src/game/quests/home2.ts:1394",
+    "src/game/quests/home2.ts:2021",
+    "src/places/school/quest.ts:948",
+    "src/places/school/quest.ts:1045",
+    "src/places/town/bigsquish.ts:586",
+    "src/places/town/scene.ts:960",
+    "src/places/town/scene.ts:1023"
    ],
    "source": "scan"
   },
@@ -121,10 +126,10 @@
     "home job"
    ],
    "sites": [
-    "src/game/stations/rooms.ts:501",
-    "src/game/stations/rooms.ts:517",
-    "src/game/stations/rooms.ts:540",
-    "src/game/stations/rooms.ts:549"
+    "src/game/stations/rooms.ts:532",
+    "src/game/stations/rooms.ts:548",
+    "src/game/stations/rooms.ts:571",
+    "src/game/stations/rooms.ts:580"
    ],
    "source": "scan"
   },
@@ -137,7 +142,7 @@
     "home job"
    ],
    "sites": [
-    "src/game/stations/rooms.ts:553"
+    "src/game/stations/rooms.ts:589"
    ],
    "source": "scan"
   },
@@ -152,7 +157,7 @@
    ],
    "sites": [
     "src/places/dojo/people.ts:23",
-    "src/places/dojo/scene.ts:1059"
+    "src/places/dojo/scene.ts:1133"
    ],
    "source": "scan"
   },
@@ -165,7 +170,7 @@
     "shoe store"
    ],
    "sites": [
-    "src/places/shoe_store/scene.ts:520"
+    "src/places/shoe_store/scene.ts:604"
    ],
    "source": "scan"
   },
@@ -188,7 +193,7 @@
     "park"
    ],
    "sites": [
-    "src/places/school/activities.ts:778",
+    "src/places/school/activities.ts:784",
     "src/places/school/people.ts:15",
     "src/places/town/park-data.ts:23"
    ],
@@ -205,9 +210,25 @@
     "home"
    ],
    "sites": [
-    "src/game/home-scene.ts:282",
-    "src/game/home-scene.ts:372",
-    "src/game/home-scene.ts:468"
+    "src/game/home-scene.ts:294",
+    "src/game/home-scene.ts:385",
+    "src/game/home-scene.ts:481"
+   ],
+   "source": "scan"
+  },
+  "chase_tail": {
+   "used": true,
+   "where": [
+    "quests: ring yaw",
+    "quests: photo gather"
+   ],
+   "places": [
+    "quests"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:220",
+    "src/game/quests/home2.ts:2005",
+    "src/game/quests/home2.ts:2006"
    ],
    "source": "scan"
   },
@@ -220,25 +241,39 @@
     "quests: do catch",
     "quests: custom",
     "quests: reward",
+    "quests: tooth fairy",
+    "quests: show pick",
+    "quests: pierogi station",
+    "quests: station",
+    "quests: towel station",
     "home job: steps",
     "home job: celebrate",
     "home dress-up: cheer",
     "jiu-jitsu: do fresh",
+    "jiu-jitsu: board time",
+    "jiu-jitsu: break board",
     "jiu-jitsu: bow out",
     "jiu-jitsu: high five",
     "jiu-jitsu: finish",
     "school: finish",
     "school: kick",
     "school: do cage",
+    "school: do tell",
+    "school: end five",
     "school: cheer",
     "shoe store: run gag",
     "tennis: do basket",
     "tennis: landed",
+    "tennis: do match",
+    "tennis: point beat",
     "tennis: on reward",
     "tennis: end step",
     "tennis: target hit",
     "tennis: point to",
     "tennis: high five update",
+    "town: squeeze it",
+    "town: shake",
+    "town: clouds",
     "town: on reward"
    ],
    "places": [
@@ -255,34 +290,49 @@
    ],
    "sites": [
     "src/game/decor-ui.ts:137",
-    "src/game/family.ts:1081",
-    "src/game/home-scene.ts:376",
-    "src/game/quests/home.ts:1518",
-    "src/game/quests/home.ts:1602",
-    "src/game/quests/home.ts:1622",
-    "src/game/quests/home.ts:2107",
-    "src/game/stations/rooms.ts:331",
-    "src/game/stations/system.ts:896",
-    "src/game/stations/system.ts:906",
-    "src/game/wardrobe-ui.ts:522",
-    "src/places/dojo/quest.ts:98",
-    "src/places/dojo/scene.ts:572",
-    "src/places/dojo/scene.ts:652",
-    "src/places/dojo/scene.ts:1322",
-    "src/places/school/activities.ts:605",
-    "src/places/school/activities.ts:794",
-    "src/places/school/activities.ts:809",
-    "src/places/school/quest.ts:584",
-    "src/places/school/scene.ts:432",
-    "src/places/shoe_store/scene.ts:468",
-    "src/places/tennis/quest.ts:114",
-    "src/places/tennis/quest.ts:168",
-    "src/places/tennis/quest.ts:223",
-    "src/places/tennis/scene.ts:489",
-    "src/places/tennis/scene.ts:704",
-    "src/places/tennis/scene.ts:885",
-    "src/places/tennis/scene.ts:1272",
-    "src/places/town/quest.ts:717"
+    "src/game/family.ts:1122",
+    "src/game/home-scene.ts:389",
+    "src/game/quests/home.ts:1604",
+    "src/game/quests/home.ts:1689",
+    "src/game/quests/home.ts:1709",
+    "src/game/quests/home.ts:2213",
+    "src/game/quests/home2.ts:1639",
+    "src/game/quests/home2.ts:2304",
+    "src/game/quests/pierogi/station.ts:168",
+    "src/game/quests/pierogi/station.ts:169",
+    "src/game/quests/pierogi/station.ts:1906",
+    "src/game/quests/stations2.ts:176",
+    "src/game/stations/rooms.ts:359",
+    "src/game/stations/system.ts:1022",
+    "src/game/stations/system.ts:1033",
+    "src/game/wardrobe-ui.ts:525",
+    "src/places/dojo/quest.ts:187",
+    "src/places/dojo/quest.ts:423",
+    "src/places/dojo/quest.ts:488",
+    "src/places/dojo/scene.ts:620",
+    "src/places/dojo/scene.ts:701",
+    "src/places/dojo/scene.ts:1396",
+    "src/places/school/activities.ts:609",
+    "src/places/school/activities.ts:800",
+    "src/places/school/activities.ts:815",
+    "src/places/school/quest.ts:678",
+    "src/places/school/quest.ts:960",
+    "src/places/school/quest.ts:1093",
+    "src/places/school/scene.ts:451",
+    "src/places/shoe_store/scene.ts:552",
+    "src/places/tennis/quest.ts:265",
+    "src/places/tennis/quest.ts:320",
+    "src/places/tennis/quest.ts:784",
+    "src/places/tennis/quest.ts:900",
+    "src/places/tennis/quest.ts:954",
+    "src/places/tennis/scene.ts:601",
+    "src/places/tennis/scene.ts:816",
+    "src/places/tennis/scene.ts:997",
+    "src/places/tennis/scene.ts:1417",
+    "src/places/town/bigsquish.ts:893",
+    "src/places/town/kite.ts:681",
+    "src/places/town/kite.ts:811",
+    "src/places/town/quest.ts:795"
    ],
    "source": "scan"
   },
@@ -300,6 +350,7 @@
     "school: kick",
     "school: people",
     "school: do cage",
+    "school: do tell",
     "school: choose",
     "school: back to class",
     "school: update",
@@ -313,6 +364,11 @@
     "tennis: landed",
     "tennis: end step",
     "tennis: serve in",
+    "town: load pippa",
+    "town: squeeze it",
+    "town: drip",
+    "town: load dad",
+    "town: shake",
     "park: run clip",
     "park: update",
     "park: routine",
@@ -329,51 +385,57 @@
     "shoe store",
     "squishy shop",
     "tennis",
-    "park",
-    "town"
+    "town",
+    "park"
    ],
    "sites": [
-    "src/game/family.ts:37",
-    "src/game/family.ts:438",
-    "src/game/family.ts:593",
-    "src/game/family.ts:1068",
-    "src/game/family.ts:1069",
-    "src/game/family.ts:1070",
-    "src/places/dojo/scene.ts:573",
-    "src/places/dojo/scene.ts:574",
-    "src/places/school/activities.ts:393",
-    "src/places/school/activities.ts:443",
-    "src/places/school/activities.ts:610",
-    "src/places/school/activities.ts:795",
+    "src/game/family.ts:45",
+    "src/game/family.ts:459",
+    "src/game/family.ts:625",
+    "src/game/family.ts:1109",
+    "src/game/family.ts:1110",
+    "src/game/family.ts:1111",
+    "src/places/dojo/scene.ts:621",
+    "src/places/dojo/scene.ts:622",
+    "src/places/school/activities.ts:396",
+    "src/places/school/activities.ts:446",
+    "src/places/school/activities.ts:614",
+    "src/places/school/activities.ts:801",
     "src/places/school/people.ts:15",
     "src/places/school/people.ts:16",
-    "src/places/school/quest.ts:585",
-    "src/places/school/scene.ts:306",
-    "src/places/school/scene.ts:308",
-    "src/places/school/scene.ts:416",
-    "src/places/school/scene.ts:549",
-    "src/places/shoe_store/scene.ts:51",
-    "src/places/shoe_store/scene.ts:417",
-    "src/places/shoe_store/scene.ts:501",
+    "src/places/school/quest.ts:679",
+    "src/places/school/quest.ts:965",
+    "src/places/school/scene.ts:314",
+    "src/places/school/scene.ts:316",
+    "src/places/school/scene.ts:426",
+    "src/places/school/scene.ts:575",
+    "src/places/shoe_store/scene.ts:53",
+    "src/places/shoe_store/scene.ts:452",
+    "src/places/shoe_store/scene.ts:585",
     "src/places/squishy_shop/pippa.ts:18",
-    "src/places/squishy_shop/pippa.ts:281",
-    "src/places/squishy_shop/pippa.ts:282",
-    "src/places/squishy_shop/pippa.ts:284",
-    "src/places/squishy_shop/pippa.ts:285",
-    "src/places/squishy_shop/pippa.ts:286",
-    "src/places/squishy_shop/pippa.ts:315",
+    "src/places/squishy_shop/pippa.ts:289",
+    "src/places/squishy_shop/pippa.ts:290",
+    "src/places/squishy_shop/pippa.ts:292",
+    "src/places/squishy_shop/pippa.ts:293",
+    "src/places/squishy_shop/pippa.ts:294",
+    "src/places/squishy_shop/pippa.ts:323",
     "src/places/tennis/people.ts:17",
-    "src/places/tennis/quest.ts:168",
-    "src/places/tennis/scene.ts:490",
-    "src/places/tennis/scene.ts:779",
+    "src/places/tennis/quest.ts:320",
+    "src/places/tennis/scene.ts:602",
+    "src/places/tennis/scene.ts:891",
+    "src/places/town/bigsquish.ts:246",
+    "src/places/town/bigsquish.ts:892",
+    "src/places/town/bigsquish.ts:939",
+    "src/places/town/kite.ts:213",
+    "src/places/town/kite.ts:682",
     "src/places/town/park-toys.ts:707",
     "src/places/town/park-toys.ts:767",
-    "src/places/town/park.ts:415",
-    "src/places/town/park.ts:486",
-    "src/places/town/park.ts:510",
-    "src/places/town/quest.ts:355",
-    "src/places/town/quest.ts:443",
-    "src/places/town/quest.ts:870"
+    "src/places/town/park.ts:393",
+    "src/places/town/park.ts:464",
+    "src/places/town/park.ts:488",
+    "src/places/town/quest.ts:433",
+    "src/places/town/quest.ts:521",
+    "src/places/town/quest.ts:977"
    ],
    "source": "scan"
   },
@@ -390,6 +452,35 @@
    ],
    "source": "scan"
   },
+  "deep_breath": {
+   "used": true,
+   "where": [
+    "school: breath down"
+   ],
+   "places": [
+    "school"
+   ],
+   "sites": [
+    "src/places/school/quest.ts:880",
+    "src/places/school/quest.ts:888"
+   ],
+   "source": "scan"
+  },
+  "drip_wet": {
+   "used": true,
+   "where": [
+    "quests: bath world",
+    "quests: bath shake"
+   ],
+   "places": [
+    "quests"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:626",
+    "src/game/quests/home2.ts:977"
+   ],
+   "source": "scan"
+  },
   "drive": {
    "used": true,
    "where": [
@@ -399,8 +490,55 @@
     "town"
    ],
    "sites": [
-    "src/places/town/scene.ts:412",
-    "src/places/town/scene.ts:413"
+    "src/places/town/scene.ts:431",
+    "src/places/town/scene.ts:432"
+   ],
+   "source": "scan"
+  },
+  "duck_cover": {
+   "used": true,
+   "where": [
+    "tennis: bot at",
+    "tennis: steer hint"
+   ],
+   "places": [
+    "tennis"
+   ],
+   "sites": [
+    "src/places/tennis/quest.ts:348",
+    "src/places/tennis/quest.ts:349",
+    "src/places/tennis/quest.ts:681"
+   ],
+   "source": "scan"
+  },
+  "eat_sit": {
+   "used": true,
+   "where": [
+    "quests: pan eat"
+   ],
+   "places": [
+    "quests"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:1226",
+    "src/game/quests/home2.ts:1227",
+    "src/game/quests/home2.ts:1228"
+   ],
+   "source": "scan"
+  },
+  "eat_spoon_sit": {
+   "used": true,
+   "where": [
+    "quests: seat ring",
+    "quests: snack share"
+   ],
+   "places": [
+    "quests"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:1734",
+    "src/game/quests/home2.ts:1871",
+    "src/game/quests/home2.ts:1893"
    ],
    "source": "scan"
   },
@@ -411,9 +549,89 @@
    "sites": [],
    "source": "scan"
   },
+  "fist_pump": {
+   "used": true,
+   "where": [
+    "tennis: do match",
+    "tennis: point beat"
+   ],
+   "places": [
+    "tennis"
+   ],
+   "sites": [
+    "src/places/tennis/quest.ts:787",
+    "src/places/tennis/quest.ts:892"
+   ],
+   "source": "scan"
+  },
+  "flip_pan": {
+   "used": true,
+   "where": [
+    "quests: griddle station"
+   ],
+   "places": [
+    "quests"
+   ],
+   "sites": [
+    "src/game/quests/stations2.ts:371",
+    "src/game/quests/stations2.ts:385"
+   ],
+   "source": "scan"
+  },
+  "flop": {
+   "used": true,
+   "where": [
+    "tennis: steer hint",
+    "tennis: do match",
+    "tennis: point beat",
+    "tennis: m play",
+    "tennis: m end"
+   ],
+   "places": [
+    "tennis"
+   ],
+   "sites": [
+    "src/places/tennis/quest.ts:687",
+    "src/places/tennis/quest.ts:759",
+    "src/places/tennis/quest.ts:783",
+    "src/places/tennis/quest.ts:786",
+    "src/places/tennis/quest.ts:797",
+    "src/places/tennis/quest.ts:897",
+    "src/places/tennis/scene.ts:1576",
+    "src/places/tennis/scene.ts:1631"
+   ],
+   "source": "scan"
+  },
+  "flop_up": {
+   "used": true,
+   "where": [
+    "tennis: greg up"
+   ],
+   "places": [
+    "tennis"
+   ],
+   "sites": [
+    "src/places/tennis/quest.ts:884"
+   ],
+   "source": "scan"
+  },
+  "freeze_step": {
+   "used": true,
+   "where": [
+    "quests: snack sneak"
+   ],
+   "places": [
+    "quests"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:1779"
+   ],
+   "source": "scan"
+  },
   "guard": {
    "used": true,
    "where": [
+    "jiu-jitsu: board time",
     "jiu-jitsu: chain",
     "jiu-jitsu: bag time",
     "jiu-jitsu: her turn",
@@ -425,15 +643,18 @@
     "jiu-jitsu"
    ],
    "sites": [
-    "src/places/dojo/scene.ts:928",
-    "src/places/dojo/scene.ts:935",
+    "src/places/dojo/quest.ts:340",
+    "src/places/dojo/quest.ts:354",
+    "src/places/dojo/quest.ts:355",
+    "src/places/dojo/scene.ts:978",
     "src/places/dojo/scene.ts:985",
-    "src/places/dojo/scene.ts:1217",
-    "src/places/dojo/scene.ts:1237",
-    "src/places/dojo/scene.ts:1247",
-    "src/places/dojo/scene.ts:1273",
-    "src/places/dojo/scene.ts:1769",
-    "src/places/dojo/scene.ts:1770"
+    "src/places/dojo/scene.ts:1035",
+    "src/places/dojo/scene.ts:1291",
+    "src/places/dojo/scene.ts:1311",
+    "src/places/dojo/scene.ts:1321",
+    "src/places/dojo/scene.ts:1347",
+    "src/places/dojo/scene.ts:1876",
+    "src/places/dojo/scene.ts:1877"
    ],
    "source": "scan"
   },
@@ -463,22 +684,22 @@
     "town"
    ],
    "sites": [
-    "src/game/family.ts:561",
-    "src/game/family.ts:749",
-    "src/game/family.ts:753",
-    "src/game/family.ts:813",
+    "src/game/family.ts:593",
+    "src/game/family.ts:784",
+    "src/game/family.ts:788",
+    "src/game/family.ts:848",
     "src/places/school/people.ts:15",
-    "src/places/school/scene.ts:182",
-    "src/places/school/scene.ts:377",
-    "src/places/school/scene.ts:431",
-    "src/places/school/scene.ts:453",
-    "src/places/school/scene.ts:456",
-    "src/places/shoe_store/scene.ts:51",
+    "src/places/school/scene.ts:188",
+    "src/places/school/scene.ts:387",
+    "src/places/school/scene.ts:450",
+    "src/places/school/scene.ts:472",
+    "src/places/school/scene.ts:475",
+    "src/places/shoe_store/scene.ts:53",
     "src/places/town/park-toys.ts:594",
-    "src/places/town/park.ts:484",
-    "src/places/town/park.ts:510",
-    "src/places/town/park.ts:817",
-    "src/places/town/quest.ts:870"
+    "src/places/town/park.ts:462",
+    "src/places/town/park.ts:488",
+    "src/places/town/park.ts:796",
+    "src/places/town/quest.ts:977"
    ],
    "source": "scan"
   },
@@ -490,9 +711,12 @@
     "home family: high five",
     "jiu-jitsu: high five",
     "school: people",
+    "school: end five",
     "school: high five",
     "tennis: people",
     "tennis: dress",
+    "tennis: bot five",
+    "tennis: do match",
     "tennis: high five update",
     "park: park-data",
     "town: high five",
@@ -507,21 +731,77 @@
     "town"
    ],
    "sites": [
-    "src/game/family.ts:37",
-    "src/game/family.ts:439",
-    "src/game/family.ts:1027",
-    "src/game/family.ts:1028",
-    "src/places/dojo/scene.ts:636",
-    "src/places/dojo/scene.ts:637",
+    "src/game/family.ts:45",
+    "src/game/family.ts:460",
+    "src/game/family.ts:1068",
+    "src/game/family.ts:1069",
+    "src/places/dojo/scene.ts:685",
+    "src/places/dojo/scene.ts:686",
     "src/places/school/people.ts:15",
+    "src/places/school/quest.ts:1093",
     "src/places/school/recess.ts:310",
     "src/places/tennis/people.ts:17",
     "src/places/tennis/people.ts:111",
-    "src/places/tennis/scene.ts:1255",
-    "src/places/tennis/scene.ts:1256",
+    "src/places/tennis/quest.ts:560",
+    "src/places/tennis/quest.ts:561",
+    "src/places/tennis/quest.ts:814",
+    "src/places/tennis/quest.ts:815",
+    "src/places/tennis/scene.ts:1400",
+    "src/places/tennis/scene.ts:1401",
     "src/places/town/park-data.ts:23",
-    "src/places/town/quest.ts:660",
-    "src/places/town/quest.ts:871"
+    "src/places/town/quest.ts:738",
+    "src/places/town/quest.ts:978"
+   ],
+   "source": "scan"
+  },
+  "high_five_down": {
+   "used": true,
+   "where": [
+    "tennis: do match"
+   ],
+   "places": [
+    "tennis"
+   ],
+   "sites": [
+    "src/places/tennis/quest.ts:814"
+   ],
+   "source": "scan"
+  },
+  "high_five_low": {
+   "used": true,
+   "where": [
+    "home family: high five",
+    "tennis: bot five"
+   ],
+   "places": [
+    "home family",
+    "tennis"
+   ],
+   "sites": [
+    "src/game/family.ts:1052",
+    "src/game/family.ts:1069",
+    "src/places/tennis/quest.ts:561"
+   ],
+   "source": "scan"
+  },
+  "hold": {
+   "used": false,
+   "where": [],
+   "places": [],
+   "sites": [],
+   "source": "scan"
+  },
+  "hold_board": {
+   "used": true,
+   "where": [
+    "jiu-jitsu: board time"
+   ],
+   "places": [
+    "jiu-jitsu"
+   ],
+   "sites": [
+    "src/places/dojo/quest.ts:356",
+    "src/places/dojo/quest.ts:357"
    ],
    "source": "scan"
   },
@@ -530,6 +810,24 @@
    "where": [],
    "places": [],
    "sites": [],
+   "source": "scan"
+  },
+  "hold_up": {
+   "used": true,
+   "where": [
+    "quests: tooth find",
+    "quests: tooth fairy",
+    "jiu-jitsu: hold up half"
+   ],
+   "places": [
+    "quests",
+    "jiu-jitsu"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:1405",
+    "src/game/quests/home2.ts:1639",
+    "src/places/dojo/quest.ts:572"
+   ],
    "source": "scan"
   },
   "hook": {
@@ -543,7 +841,7 @@
    ],
    "sites": [
     "src/places/dojo/combo.ts:25",
-    "src/places/dojo/scene.ts:951"
+    "src/places/dojo/scene.ts:1001"
    ],
    "source": "scan"
   },
@@ -558,10 +856,37 @@
     "home family"
    ],
    "sites": [
-    "src/game/family.ts:37",
-    "src/game/family.ts:440",
-    "src/game/family.ts:973",
-    "src/game/family.ts:974"
+    "src/game/family.ts:45",
+    "src/game/family.ts:461",
+    "src/game/family.ts:1011",
+    "src/game/family.ts:1012"
+   ],
+   "source": "scan"
+  },
+  "hug_low": {
+   "used": true,
+   "where": [
+    "home family: hug"
+   ],
+   "places": [
+    "home family"
+   ],
+   "sites": [
+    "src/game/family.ts:1008",
+    "src/game/family.ts:1012"
+   ],
+   "source": "scan"
+  },
+  "hyper_idle": {
+   "used": true,
+   "where": [
+    "tennis: load gregory"
+   ],
+   "places": [
+    "tennis"
+   ],
+   "sites": [
+    "src/places/tennis/people.ts:146"
    ],
    "source": "scan"
   },
@@ -578,6 +903,9 @@
     "home family: finish",
     "home family: high five",
     "home family: play game",
+    "home family: quest go",
+    "home family: update go",
+    "home: update",
     "quests: come",
     "quests: lead",
     "quests: own scale",
@@ -587,17 +915,46 @@
     "quests: do catch",
     "quests: party",
     "quests: clear world",
+    "quests: people",
+    "quests: ring yaw",
+    "quests: clear",
+    "quests: free dog",
+    "quests: bath world",
+    "quests: hide at",
+    "quests: bath hide",
+    "quests: drop dog",
+    "quests: bath carry",
+    "quests: pan world",
+    "quests: pan poke",
+    "quests: tooth world",
+    "quests: tooth find",
+    "quests: tooth sneak",
+    "quests: tooth fairy",
+    "quests: snack sneak",
+    "quests: snack freezer",
+    "quests: to photo",
+    "quests: photo gather",
+    "quests: pierogi station",
+    "quests: bab go",
+    "quests: towel station",
+    "quests: griddle station",
     "quests: steps",
     "home job: steps",
     "home job: after",
     "home job: dog out",
     "home job: leave",
+    "home: let go",
     "home dress-up: close",
     "jiu-jitsu: restart",
     "jiu-jitsu: extents",
     "jiu-jitsu: measure",
     "jiu-jitsu: load person",
     "jiu-jitsu: do fresh",
+    "jiu-jitsu: board time",
+    "jiu-jitsu: break board",
+    "jiu-jitsu: wrap stripe",
+    "jiu-jitsu: hold up half",
+    "jiu-jitsu: line walk",
     "jiu-jitsu: bow out",
     "jiu-jitsu: high five",
     "jiu-jitsu: to warm spots",
@@ -608,6 +965,8 @@
     "school: playable",
     "school: stand up",
     "school: do pencils",
+    "school: do breath",
+    "school: do tell",
     "school: update friends",
     "school: to classroom",
     "school: teacher say",
@@ -618,7 +977,19 @@
     "squishy shop: once",
     "squishy shop: update",
     "tennis: dress",
+    "tennis: bot at",
+    "tennis: bot button",
+    "tennis: bot five",
+    "tennis: do match",
     "tennis: enter",
+    "town: release",
+    "town: hop out",
+    "town: push",
+    "town: squeeze it",
+    "town: get harper",
+    "town: drive",
+    "town: run",
+    "town: shake",
     "park: end",
     "park: start",
     "park: run clip",
@@ -635,6 +1006,7 @@
     "everywhere",
     "home Baxter",
     "home family",
+    "home",
     "quests",
     "home job",
     "home dress-up",
@@ -643,101 +1015,189 @@
     "shoe store",
     "squishy shop",
     "tennis",
-    "park",
-    "town"
+    "town",
+    "park"
    ],
    "sites": [
     "src/game/baxter.ts:89",
-    "src/game/family.ts:237",
-    "src/game/family.ts:579",
-    "src/game/family.ts:593",
-    "src/game/family.ts:612",
-    "src/game/family.ts:613",
-    "src/game/family.ts:638",
-    "src/game/family.ts:885",
-    "src/game/family.ts:998",
-    "src/game/family.ts:1000",
-    "src/game/family.ts:1001",
-    "src/game/family.ts:1063",
-    "src/game/family.ts:1064",
-    "src/game/family.ts:1079",
+    "src/game/family.ts:233",
+    "src/game/family.ts:611",
+    "src/game/family.ts:625",
+    "src/game/family.ts:644",
+    "src/game/family.ts:645",
+    "src/game/family.ts:670",
+    "src/game/family.ts:922",
+    "src/game/family.ts:1036",
+    "src/game/family.ts:1038",
+    "src/game/family.ts:1039",
+    "src/game/family.ts:1104",
+    "src/game/family.ts:1105",
+    "src/game/family.ts:1120",
+    "src/game/family.ts:1186",
+    "src/game/family.ts:1202",
+    "src/game/follow-through.ts:179",
     "src/game/quests/guide.ts:469",
     "src/game/quests/guide.ts:671",
     "src/game/quests/guide.ts:685",
     "src/game/quests/guide.ts:714",
     "src/game/quests/guide.ts:722",
     "src/game/quests/guide.ts:743",
-    "src/game/quests/home.ts:102",
-    "src/game/quests/home.ts:104",
-    "src/game/quests/home.ts:107",
-    "src/game/quests/home.ts:115",
-    "src/game/quests/home.ts:121",
-    "src/game/quests/home.ts:1087",
-    "src/game/quests/home.ts:1259",
-    "src/game/quests/home.ts:1371",
-    "src/game/quests/home.ts:1473",
-    "src/game/quests/home.ts:1527",
-    "src/game/quests/home.ts:1528",
-    "src/game/quests/home.ts:1651",
-    "src/game/quests/home.ts:1835",
+    "src/game/quests/home.ts:111",
+    "src/game/quests/home.ts:113",
+    "src/game/quests/home.ts:116",
+    "src/game/quests/home.ts:124",
+    "src/game/quests/home.ts:130",
+    "src/game/quests/home.ts:1173",
+    "src/game/quests/home.ts:1345",
+    "src/game/quests/home.ts:1457",
+    "src/game/quests/home.ts:1559",
+    "src/game/quests/home.ts:1613",
+    "src/game/quests/home.ts:1614",
+    "src/game/quests/home.ts:1738",
+    "src/game/quests/home.ts:1929",
+    "src/game/quests/home2.ts:119",
+    "src/game/quests/home2.ts:120",
+    "src/game/quests/home2.ts:182",
+    "src/game/quests/home2.ts:183",
+    "src/game/quests/home2.ts:184",
+    "src/game/quests/home2.ts:221",
+    "src/game/quests/home2.ts:405",
+    "src/game/quests/home2.ts:576",
+    "src/game/quests/home2.ts:577",
+    "src/game/quests/home2.ts:626",
+    "src/game/quests/home2.ts:673",
+    "src/game/quests/home2.ts:696",
+    "src/game/quests/home2.ts:857",
+    "src/game/quests/home2.ts:887",
+    "src/game/quests/home2.ts:993",
+    "src/game/quests/home2.ts:1003",
+    "src/game/quests/home2.ts:1004",
+    "src/game/quests/home2.ts:1006",
+    "src/game/quests/home2.ts:1014",
+    "src/game/quests/home2.ts:1015",
+    "src/game/quests/home2.ts:1016",
+    "src/game/quests/home2.ts:1100",
+    "src/game/quests/home2.ts:1101",
+    "src/game/quests/home2.ts:1152",
+    "src/game/quests/home2.ts:1255",
+    "src/game/quests/home2.ts:1413",
+    "src/game/quests/home2.ts:1506",
+    "src/game/quests/home2.ts:1552",
+    "src/game/quests/home2.ts:1553",
+    "src/game/quests/home2.ts:1783",
+    "src/game/quests/home2.ts:1808",
+    "src/game/quests/home2.ts:1818",
+    "src/game/quests/home2.ts:1969",
+    "src/game/quests/home2.ts:2018",
+    "src/game/quests/home2.ts:2019",
+    "src/game/quests/home2.ts:2029",
+    "src/game/quests/pierogi/station.ts:280",
+    "src/game/quests/pierogi/station.ts:288",
+    "src/game/quests/pierogi/station.ts:342",
+    "src/game/quests/stations2.ts:175",
+    "src/game/quests/stations2.ts:186",
+    "src/game/quests/stations2.ts:187",
+    "src/game/quests/stations2.ts:369",
     "src/game/quests/wash.ts:114",
-    "src/game/stations/fun.ts:324",
-    "src/game/stations/kitchen.ts:621",
-    "src/game/stations/kitchen.ts:633",
-    "src/game/stations/kitchen.ts:654",
-    "src/game/stations/kitchen.ts:664",
-    "src/game/stations/rooms.ts:559",
-    "src/game/stations/rooms.ts:576",
-    "src/game/stations/rooms.ts:665",
-    "src/game/stations/rooms.ts:678",
-    "src/game/stations/rooms.ts:700",
-    "src/game/stations/rooms.ts:722",
-    "src/game/stations/rooms.ts:743",
-    "src/game/stations/rooms.ts:780",
-    "src/game/stations/rooms.ts:781",
-    "src/game/stations/system.ts:865",
-    "src/game/stations/system.ts:869",
-    "src/game/wardrobe-ui.ts:196",
+    "src/game/stations/fun.ts:278",
+    "src/game/stations/fun.ts:373",
+    "src/game/stations/kitchen.ts:863",
+    "src/game/stations/kitchen.ts:875",
+    "src/game/stations/kitchen.ts:887",
+    "src/game/stations/kitchen.ts:908",
+    "src/game/stations/kitchen.ts:918",
+    "src/game/stations/rooms.ts:597",
+    "src/game/stations/rooms.ts:614",
+    "src/game/stations/rooms.ts:731",
+    "src/game/stations/rooms.ts:745",
+    "src/game/stations/rooms.ts:767",
+    "src/game/stations/rooms.ts:790",
+    "src/game/stations/rooms.ts:819",
+    "src/game/stations/rooms.ts:856",
+    "src/game/stations/rooms.ts:857",
+    "src/game/stations/system.ts:990",
+    "src/game/stations/system.ts:994",
+    "src/game/tutorial.ts:221",
+    "src/game/wardrobe-ui.ts:198",
     "src/places/dojo/people.ts:153",
     "src/places/dojo/people.ts:170",
     "src/places/dojo/people.ts:196",
     "src/places/dojo/people.ts:233",
-    "src/places/dojo/quest.ts:74",
-    "src/places/dojo/quest.ts:75",
-    "src/places/dojo/quest.ts:98",
-    "src/places/dojo/scene.ts:544",
-    "src/places/dojo/scene.ts:557",
-    "src/places/dojo/scene.ts:577",
-    "src/places/dojo/scene.ts:607",
-    "src/places/dojo/scene.ts:609",
-    "src/places/dojo/scene.ts:653",
-    "src/places/dojo/scene.ts:701",
-    "src/places/dojo/scene.ts:724",
-    "src/places/dojo/scene.ts:762",
-    "src/places/dojo/scene.ts:980",
-    "src/places/dojo/scene.ts:1037",
-    "src/places/dojo/scene.ts:1321",
+    "src/places/dojo/quest.ts:163",
+    "src/places/dojo/quest.ts:164",
+    "src/places/dojo/quest.ts:187",
+    "src/places/dojo/quest.ts:340",
+    "src/places/dojo/quest.ts:422",
+    "src/places/dojo/quest.ts:424",
+    "src/places/dojo/quest.ts:425",
+    "src/places/dojo/quest.ts:488",
+    "src/places/dojo/quest.ts:515",
+    "src/places/dojo/quest.ts:571",
+    "src/places/dojo/scene.ts:515",
+    "src/places/dojo/scene.ts:582",
+    "src/places/dojo/scene.ts:604",
+    "src/places/dojo/scene.ts:625",
+    "src/places/dojo/scene.ts:656",
+    "src/places/dojo/scene.ts:658",
+    "src/places/dojo/scene.ts:702",
+    "src/places/dojo/scene.ts:750",
+    "src/places/dojo/scene.ts:774",
+    "src/places/dojo/scene.ts:812",
+    "src/places/dojo/scene.ts:1030",
+    "src/places/dojo/scene.ts:1088",
+    "src/places/dojo/scene.ts:1395",
     "src/places/school/people.ts:72",
     "src/places/school/people.ts:111",
     "src/places/school/people.ts:112",
-    "src/places/school/quest.ts:284",
+    "src/places/school/quest.ts:375",
+    "src/places/school/quest.ts:840",
+    "src/places/school/quest.ts:862",
+    "src/places/school/quest.ts:922",
+    "src/places/school/quest.ts:923",
+    "src/places/school/quest.ts:945",
+    "src/places/school/quest.ts:959",
+    "src/places/school/quest.ts:972",
     "src/places/school/recess.ts:382",
-    "src/places/school/scene.ts:215",
-    "src/places/school/scene.ts:216",
-    "src/places/school/scene.ts:279",
-    "src/places/school/scene.ts:281",
-    "src/places/school/scene.ts:303",
-    "src/places/shoe_store/scene.ts:464",
-    "src/places/shoe_store/scene.ts:476",
-    "src/places/squishy_shop/pippa.ts:67",
-    "src/places/squishy_shop/pippa.ts:72",
-    "src/places/squishy_shop/pippa.ts:121",
-    "src/places/squishy_shop/pippa.ts:185",
-    "src/places/squishy_shop/pippa.ts:313",
-    "src/places/squishy_shop/pippa.ts:314",
-    "src/places/squishy_shop/pippa.ts:316",
+    "src/places/school/scene.ts:221",
+    "src/places/school/scene.ts:222",
+    "src/places/school/scene.ts:287",
+    "src/places/school/scene.ts:289",
+    "src/places/school/scene.ts:311",
+    "src/places/shoe_store/scene.ts:548",
+    "src/places/shoe_store/scene.ts:560",
+    "src/places/squishy_shop/pippa.ts:69",
+    "src/places/squishy_shop/pippa.ts:74",
+    "src/places/squishy_shop/pippa.ts:123",
+    "src/places/squishy_shop/pippa.ts:193",
+    "src/places/squishy_shop/pippa.ts:321",
+    "src/places/squishy_shop/pippa.ts:322",
+    "src/places/squishy_shop/pippa.ts:324",
     "src/places/tennis/people.ts:84",
-    "src/places/tennis/scene.ts:310",
+    "src/places/tennis/quest.ts:343",
+    "src/places/tennis/quest.ts:352",
+    "src/places/tennis/quest.ts:353",
+    "src/places/tennis/quest.ts:500",
+    "src/places/tennis/quest.ts:501",
+    "src/places/tennis/quest.ts:550",
+    "src/places/tennis/quest.ts:804",
+    "src/places/tennis/scene.ts:412",
+    "src/places/town/bigsquish.ts:371",
+    "src/places/town/bigsquish.ts:456",
+    "src/places/town/bigsquish.ts:457",
+    "src/places/town/bigsquish.ts:535",
+    "src/places/town/bigsquish.ts:851",
+    "src/places/town/bigsquish.ts:897",
+    "src/places/town/bigsquish.ts:922",
+    "src/places/town/kite.ts:291",
+    "src/places/town/kite.ts:292",
+    "src/places/town/kite.ts:415",
+    "src/places/town/kite.ts:481",
+    "src/places/town/kite.ts:491",
+    "src/places/town/kite.ts:492",
+    "src/places/town/kite.ts:672",
+    "src/places/town/kite.ts:673",
+    "src/places/town/kite.ts:688",
+    "src/places/town/kite.ts:689",
     "src/places/town/park-toys.ts:377",
     "src/places/town/park-toys.ts:441",
     "src/places/town/park-toys.ts:442",
@@ -746,26 +1206,74 @@
     "src/places/town/park-toys.ts:1105",
     "src/places/town/park-toys.ts:1142",
     "src/places/town/park-toys.ts:1143",
-    "src/places/town/park.ts:194",
-    "src/places/town/park.ts:351",
-    "src/places/town/park.ts:354",
-    "src/places/town/park.ts:371",
+    "src/places/town/park.ts:172",
+    "src/places/town/park.ts:329",
+    "src/places/town/park.ts:332",
+    "src/places/town/park.ts:349",
+    "src/places/town/park.ts:382",
+    "src/places/town/park.ts:383",
+    "src/places/town/park.ts:389",
+    "src/places/town/park.ts:394",
     "src/places/town/park.ts:404",
-    "src/places/town/park.ts:405",
-    "src/places/town/park.ts:411",
-    "src/places/town/park.ts:416",
-    "src/places/town/park.ts:426",
-    "src/places/town/park.ts:741",
-    "src/places/town/park.ts:742",
-    "src/places/town/park.ts:744",
-    "src/places/town/park.ts:745",
-    "src/places/town/park.ts:817",
-    "src/places/town/park.ts:818",
-    "src/places/town/scene.ts:613",
-    "src/places/town/scene.ts:614",
-    "src/places/town/scene.ts:615"
+    "src/places/town/park.ts:719",
+    "src/places/town/park.ts:720",
+    "src/places/town/park.ts:722",
+    "src/places/town/park.ts:723",
+    "src/places/town/park.ts:796",
+    "src/places/town/park.ts:797",
+    "src/places/town/scene.ts:642",
+    "src/places/town/scene.ts:643",
+    "src/places/town/scene.ts:644"
    ],
    "source": "hand"
+  },
+  "ipad_away": {
+   "used": true,
+   "where": [
+    "home: closed step",
+    "home: open",
+    "home: closing"
+   ],
+   "places": [
+    "home"
+   ],
+   "sites": [
+    "src/game/ipad/ipad.ts:302",
+    "src/game/ipad/ipad.ts:457",
+    "src/game/ipad/ipad.ts:597"
+   ],
+   "source": "scan"
+  },
+  "ipad_hold": {
+   "used": true,
+   "where": [
+    "home: closed step",
+    "home: opening"
+   ],
+   "places": [
+    "home"
+   ],
+   "sites": [
+    "src/game/ipad/ipad.ts:302",
+    "src/game/ipad/ipad.ts:534"
+   ],
+   "source": "scan"
+  },
+  "ipad_out": {
+   "used": true,
+   "where": [
+    "home: closed step",
+    "home: open"
+   ],
+   "places": [
+    "home"
+   ],
+   "sites": [
+    "src/game/ipad/ipad.ts:302",
+    "src/game/ipad/ipad.ts:457",
+    "src/game/ipad/ipad.ts:521"
+   ],
+   "source": "scan"
   },
   "jab": {
    "used": true,
@@ -795,15 +1303,15 @@
    ],
    "sites": [
     "src/places/dojo/people.ts:153",
-    "src/places/dojo/scene.ts:701",
-    "src/places/dojo/scene.ts:703",
-    "src/places/dojo/scene.ts:711",
-    "src/places/dojo/scene.ts:721",
-    "src/places/dojo/scene.ts:767",
-    "src/places/dojo/scene.ts:780",
-    "src/places/dojo/scene.ts:790",
-    "src/places/dojo/scene.ts:794",
-    "src/places/dojo/scene.ts:866"
+    "src/places/dojo/scene.ts:750",
+    "src/places/dojo/scene.ts:752",
+    "src/places/dojo/scene.ts:760",
+    "src/places/dojo/scene.ts:770",
+    "src/places/dojo/scene.ts:817",
+    "src/places/dojo/scene.ts:830",
+    "src/places/dojo/scene.ts:840",
+    "src/places/dojo/scene.ts:844",
+    "src/places/dojo/scene.ts:916"
    ],
    "source": "scan"
   },
@@ -821,14 +1329,20 @@
     "quests: do catch",
     "quests: custom",
     "quests: party",
+    "quests: bath hide",
+    "quests: peek",
+    "quests: show pick",
     "home job: steps",
     "home job: dog in",
-    "home: pet",
+    "home: update pet",
     "school: land",
     "school: update",
     "school: people",
+    "school: do tell",
+    "shoe store: try on",
     "shoe store: run gag",
     "tennis: people",
+    "town: drip",
     "park: park-data",
     "park: routine",
     "park: greeting",
@@ -845,38 +1359,59 @@
     "school",
     "shoe store",
     "tennis",
-    "park",
-    "town"
+    "town",
+    "park"
    ],
    "sites": [
     "src/game/baxter.ts:40",
-    "src/game/family.ts:438",
-    "src/game/family.ts:1080",
+    "src/game/family.ts:459",
+    "src/game/family.ts:1121",
     "src/game/quests/guide.ts:498",
     "src/game/quests/guide.ts:717",
-    "src/game/quests/home.ts:748",
-    "src/game/quests/home.ts:819",
-    "src/game/quests/home.ts:1036",
-    "src/game/quests/home.ts:1461",
-    "src/game/quests/home.ts:1590",
-    "src/game/quests/home.ts:1683",
-    "src/game/stations/fun.ts:485",
-    "src/game/stations/rooms.ts:718",
-    "src/game/stations/rooms.ts:749",
-    "src/game/stations/rooms.ts:765",
-    "src/game/tutorial.ts:161",
-    "src/places/school/activities.ts:384",
-    "src/places/school/activities.ts:585",
-    "src/places/school/activities.ts:587",
+    "src/game/quests/home.ts:834",
+    "src/game/quests/home.ts:905",
+    "src/game/quests/home.ts:1122",
+    "src/game/quests/home.ts:1547",
+    "src/game/quests/home.ts:1677",
+    "src/game/quests/home.ts:1770",
+    "src/game/quests/home2.ts:699",
+    "src/game/quests/home2.ts:814",
+    "src/game/quests/home2.ts:2303",
+    "src/game/stations/fun.ts:534",
+    "src/game/stations/rooms.ts:786",
+    "src/game/stations/rooms.ts:825",
+    "src/game/stations/rooms.ts:841",
+    "src/game/tutorial.ts:208",
+    "src/places/school/activities.ts:387",
+    "src/places/school/activities.ts:589",
+    "src/places/school/activities.ts:591",
     "src/places/school/people.ts:15",
-    "src/places/shoe_store/scene.ts:442",
+    "src/places/school/quest.ts:948",
+    "src/places/shoe_store/scene.ts:434",
+    "src/places/shoe_store/scene.ts:455",
+    "src/places/shoe_store/scene.ts:523",
     "src/places/tennis/people.ts:17",
+    "src/places/town/bigsquish.ts:939",
     "src/places/town/park-data.ts:23",
-    "src/places/town/park.ts:414",
-    "src/places/town/park.ts:486",
-    "src/places/town/quest.ts:675",
-    "src/places/town/quest.ts:871",
-    "src/places/town/scene.ts:616"
+    "src/places/town/park.ts:392",
+    "src/places/town/park.ts:464",
+    "src/places/town/quest.ts:753",
+    "src/places/town/quest.ts:978",
+    "src/places/town/scene.ts:645"
+   ],
+   "source": "scan"
+  },
+  "jump_in": {
+   "used": true,
+   "where": [
+    "quests: photo cheese"
+   ],
+   "places": [
+    "quests"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:2171",
+    "src/game/quests/home2.ts:2207"
    ],
    "source": "scan"
   },
@@ -897,8 +1432,8 @@
     "school"
    ],
    "sites": [
-    "src/places/school/activities.ts:768",
-    "src/places/school/activities.ts:769",
+    "src/places/school/activities.ts:774",
+    "src/places/school/activities.ts:775",
     "src/places/school/people.ts:15"
    ],
    "source": "scan"
@@ -906,13 +1441,15 @@
   "kick_front": {
    "used": true,
    "where": [
-    "jiu-jitsu: combo"
+    "jiu-jitsu: combo",
+    "jiu-jitsu: board time"
    ],
    "places": [
     "jiu-jitsu"
    ],
    "sites": [
-    "src/places/dojo/combo.ts:27"
+    "src/places/dojo/combo.ts:27",
+    "src/places/dojo/quest.ts:403"
    ],
    "source": "scan"
   },
@@ -927,20 +1464,46 @@
    ],
    "sites": [
     "src/places/dojo/combo.ts:26",
-    "src/places/dojo/scene.ts:951"
+    "src/places/dojo/scene.ts:1001"
+   ],
+   "source": "scan"
+  },
+  "kite_hold": {
+   "used": true,
+   "where": [
+    "town: run",
+    "town: clouds"
+   ],
+   "places": [
+    "town"
+   ],
+   "sites": [
+    "src/places/town/kite.ts:453",
+    "src/places/town/kite.ts:454",
+    "src/places/town/kite.ts:780",
+    "src/places/town/kite.ts:781"
    ],
    "source": "scan"
   },
   "kneel_pet": {
    "used": true,
    "where": [
+    "quests: towel station",
+    "home: update pet",
+    "home: let go",
     "park: park-data",
     "park: start"
    ],
    "places": [
+    "quests",
+    "home",
     "park"
    ],
    "sites": [
+    "src/game/quests/stations2.ts:136",
+    "src/game/quests/stations2.ts:142",
+    "src/game/tutorial.ts:196",
+    "src/game/tutorial.ts:221",
     "src/places/town/park-data.ts:23",
     "src/places/town/park-toys.ts:1105"
    ],
@@ -955,7 +1518,7 @@
     "quests"
    ],
    "sites": [
-    "src/game/quests/home.ts:1622"
+    "src/game/quests/home.ts:1709"
    ],
    "source": "scan"
   },
@@ -967,6 +1530,7 @@
     "quests: update shoe",
     "jiu-jitsu: do fresh",
     "squishy shop: update",
+    "tennis: bot button",
     "park: routine"
    ],
    "places": [
@@ -974,16 +1538,67 @@
     "quests",
     "jiu-jitsu",
     "squishy shop",
+    "tennis",
     "park"
    ],
    "sites": [
-    "src/game/family.ts:604",
-    "src/game/quests/home.ts:1043",
-    "src/game/quests/home.ts:1222",
-    "src/game/quests/home.ts:1223",
-    "src/places/dojo/quest.ts:85",
-    "src/places/squishy_shop/pippa.ts:313",
-    "src/places/town/park.ts:416"
+    "src/game/family.ts:636",
+    "src/game/quests/home.ts:1129",
+    "src/game/quests/home.ts:1308",
+    "src/game/quests/home.ts:1309",
+    "src/places/dojo/quest.ts:174",
+    "src/places/squishy_shop/pippa.ts:321",
+    "src/places/tennis/quest.ts:503",
+    "src/places/town/park.ts:394"
+   ],
+   "source": "scan"
+  },
+  "look_up": {
+   "used": true,
+   "where": [
+    "quests: pan world",
+    "quests: pan stuck",
+    "town: load dad",
+    "town: run",
+    "town: shake",
+    "town: clouds"
+   ],
+   "places": [
+    "quests",
+    "town"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:993",
+    "src/game/quests/home2.ts:1003",
+    "src/game/quests/home2.ts:1082",
+    "src/game/quests/home2.ts:1083",
+    "src/game/quests/home2.ts:1084",
+    "src/game/quests/home2.ts:1085",
+    "src/places/town/kite.ts:213",
+    "src/places/town/kite.ts:455",
+    "src/places/town/kite.ts:482",
+    "src/places/town/kite.ts:650",
+    "src/places/town/kite.ts:779"
+   ],
+   "source": "scan"
+  },
+  "lower": {
+   "used": false,
+   "where": [],
+   "places": [],
+   "sites": [],
+   "source": "scan"
+  },
+  "nervous": {
+   "used": true,
+   "where": [
+    "school: do breath"
+   ],
+   "places": [
+    "school"
+   ],
+   "sites": [
+    "src/places/school/quest.ts:840"
    ],
    "source": "scan"
   },
@@ -1012,20 +1627,20 @@
     "park"
    ],
    "sites": [
-    "src/game/family.ts:617",
-    "src/places/dojo/scene.ts:1034",
-    "src/places/dojo/scene.ts:1296",
+    "src/game/family.ts:649",
+    "src/places/dojo/scene.ts:1085",
+    "src/places/dojo/scene.ts:1370",
     "src/places/school/people.ts:15",
     "src/places/school/people.ts:16",
-    "src/places/school/quest.ts:350",
-    "src/places/school/quest.ts:445",
-    "src/places/school/scene.ts:304",
-    "src/places/school/scene.ts:305",
-    "src/places/school/scene.ts:324",
-    "src/places/shoe_store/scene.ts:51",
+    "src/places/school/quest.ts:441",
+    "src/places/school/quest.ts:539",
+    "src/places/school/scene.ts:312",
+    "src/places/school/scene.ts:313",
+    "src/places/school/scene.ts:332",
+    "src/places/shoe_store/scene.ts:53",
     "src/places/squishy_shop/pippa.ts:18",
     "src/places/tennis/people.ts:17",
-    "src/places/town/park.ts:404"
+    "src/places/town/park.ts:382"
    ],
    "source": "scan"
   },
@@ -1040,9 +1655,9 @@
    ],
    "sites": [
     "src/places/dojo/people.ts:23",
-    "src/places/dojo/scene.ts:1162",
-    "src/places/dojo/scene.ts:1168",
-    "src/places/dojo/scene.ts:1169"
+    "src/places/dojo/scene.ts:1236",
+    "src/places/dojo/scene.ts:1242",
+    "src/places/dojo/scene.ts:1243"
    ],
    "source": "scan"
   },
@@ -1055,8 +1670,8 @@
     "jiu-jitsu"
    ],
    "sites": [
-    "src/places/dojo/scene.ts:1184",
-    "src/places/dojo/scene.ts:1229"
+    "src/places/dojo/scene.ts:1258",
+    "src/places/dojo/scene.ts:1303"
    ],
    "source": "scan"
   },
@@ -1065,6 +1680,7 @@
    "where": [
     "quests: collect",
     "quests: do frame",
+    "quests: tooth fairy",
     "school: do pencils",
     "shoe store: tap box"
    ],
@@ -1074,23 +1690,53 @@
     "shoe store"
    ],
    "sites": [
-    "src/game/quests/home.ts:633",
-    "src/game/quests/home.ts:767",
-    "src/places/school/quest.ts:284",
-    "src/places/shoe_store/scene.ts:514"
+    "src/game/quests/home.ts:719",
+    "src/game/quests/home.ts:853",
+    "src/game/quests/home2.ts:1580",
+    "src/places/school/quest.ts:375",
+    "src/places/shoe_store/scene.ts:598"
+   ],
+   "source": "scan"
+  },
+  "point": {
+   "used": true,
+   "where": [
+    "quests: tooth find"
+   ],
+   "places": [
+    "quests"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:1392"
+   ],
+   "source": "scan"
+  },
+  "poke_up": {
+   "used": true,
+   "where": [
+    "quests: pan poke"
+   ],
+   "places": [
+    "quests"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:1120"
    ],
    "source": "scan"
   },
   "pose_handstand": {
    "used": true,
    "where": [
-    "home: the elf hides in a \"handstand\" spot (house.json elfSpots)"
+    "quests: photo cheese"
    ],
    "places": [
-    "home"
+    "quests"
    ],
-   "sites": [],
-   "source": "hand"
+   "sites": [
+    "src/game/quests/home2.ts:2188",
+    "src/game/quests/home2.ts:2189"
+   ],
+   "source": "scan"
   },
   "pose_hang": {
    "used": true,
@@ -1125,6 +1771,19 @@
    "sites": [],
    "source": "hand"
   },
+  "pose_photo": {
+   "used": true,
+   "where": [
+    "quests: photo cheese"
+   ],
+   "places": [
+    "quests"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:2193"
+   ],
+   "source": "scan"
+  },
   "pose_sit": {
    "used": true,
    "where": [
@@ -1134,8 +1793,8 @@
     "quests"
    ],
    "sites": [
-    "src/game/quests/home.ts:1547",
-    "src/game/quests/home.ts:1548"
+    "src/game/quests/home.ts:1634",
+    "src/game/quests/home.ts:1635"
    ],
    "source": "scan"
   },
@@ -1149,9 +1808,57 @@
     "home"
    ],
    "sites": [
-    "src/game/home-scene.ts:255",
-    "src/game/home-scene.ts:371"
+    "src/game/home-scene.ts:265",
+    "src/game/home-scene.ts:384"
    ],
+   "source": "scan"
+  },
+  "pour_bag": {
+   "used": true,
+   "where": [
+    "home job: steps"
+   ],
+   "places": [
+    "home job"
+   ],
+   "sites": [
+    "src/game/stations/kitchen.ts:854"
+   ],
+   "source": "scan"
+  },
+  "present_show": {
+   "used": true,
+   "where": [
+    "school: do tell"
+   ],
+   "places": [
+    "school"
+   ],
+   "sites": [
+    "src/places/school/quest.ts:945"
+   ],
+   "source": "scan"
+  },
+  "push": {
+   "used": true,
+   "where": [
+    "town: load pippa",
+    "town: push"
+   ],
+   "places": [
+    "town"
+   ],
+   "sites": [
+    "src/places/town/bigsquish.ts:246",
+    "src/places/town/bigsquish.ts:519"
+   ],
+   "source": "scan"
+  },
+  "raise": {
+   "used": false,
+   "where": [],
+   "places": [],
+   "sites": [],
    "source": "scan"
   },
   "read_sit": {
@@ -1162,26 +1869,47 @@
     "home family: set base",
     "home family: target y",
     "quests: own scale",
+    "quests: ring yaw",
     "school: people",
     "school: seated clip",
     "school: to classroom",
-    "school: kids"
+    "school: kids",
+    "tennis: seat theo"
    ],
    "places": [
     "home family",
     "quests",
-    "school"
+    "school",
+    "tennis"
    ],
    "sites": [
-    "src/game/family.ts:439",
-    "src/game/family.ts:561",
-    "src/game/family.ts:577",
-    "src/game/family.ts:749",
-    "src/game/quests/home.ts:101",
+    "src/game/family.ts:460",
+    "src/game/family.ts:593",
+    "src/game/family.ts:609",
+    "src/game/family.ts:784",
+    "src/game/quests/home.ts:110",
+    "src/game/quests/home2.ts:218",
     "src/places/school/people.ts:15",
     "src/places/school/people.ts:98",
-    "src/places/school/scene.ts:209",
-    "src/places/school/scene.ts:459"
+    "src/places/school/scene.ts:215",
+    "src/places/school/scene.ts:478",
+    "src/places/tennis/quest.ts:866"
+   ],
+   "source": "scan"
+  },
+  "rinse_pet": {
+   "used": true,
+   "where": [
+    "quests: bath look",
+    "home job: steps"
+   ],
+   "places": [
+    "quests",
+    "home job"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:920",
+    "src/game/stations/rooms.ts:806"
    ],
    "source": "scan"
   },
@@ -1206,6 +1934,8 @@
     "home: run speed",
     "school: update friends",
     "tennis: footwork",
+    "town: get harper",
+    "town: run",
     "park: run clip"
    ],
    "places": [
@@ -1214,24 +1944,42 @@
     "home",
     "school",
     "tennis",
+    "town",
     "park"
    ],
    "sites": [
     "src/game/baxter.ts:57",
-    "src/game/player.ts:40",
+    "src/game/player.ts:44",
     "src/places/school/recess.ts:379",
-    "src/places/tennis/scene.ts:1299",
-    "src/places/tennis/scene.ts:1318",
-    "src/places/tennis/scene.ts:1321",
+    "src/places/tennis/scene.ts:1957",
+    "src/places/tennis/scene.ts:1976",
+    "src/places/tennis/scene.ts:1979",
+    "src/places/town/bigsquish.ts:917",
+    "src/places/town/kite.ts:442",
     "src/places/town/park-toys.ts:704",
     "src/places/town/park-toys.ts:705"
    ],
    "source": "hand"
   },
+  "scrub_pet": {
+   "used": true,
+   "where": [
+    "quests: bath look"
+   ],
+   "places": [
+    "quests"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:917"
+   ],
+   "source": "scan"
+  },
   "seiza": {
    "used": true,
    "where": [
     "jiu-jitsu: do fresh",
+    "jiu-jitsu: board time",
+    "jiu-jitsu: screen of",
     "jiu-jitsu: line up",
     "jiu-jitsu: bow in",
     "jiu-jitsu: bow out",
@@ -1243,17 +1991,65 @@
     "jiu-jitsu"
    ],
    "sites": [
-    "src/places/dojo/quest.ts:105",
-    "src/places/dojo/quest.ts:112",
-    "src/places/dojo/scene.ts:463",
-    "src/places/dojo/scene.ts:464",
-    "src/places/dojo/scene.ts:527",
-    "src/places/dojo/scene.ts:534",
-    "src/places/dojo/scene.ts:546",
-    "src/places/dojo/scene.ts:701",
-    "src/places/dojo/scene.ts:1321",
-    "src/places/dojo/scene.ts:1379",
-    "src/places/dojo/scene.ts:1380"
+    "src/places/dojo/quest.ts:194",
+    "src/places/dojo/quest.ts:340",
+    "src/places/dojo/quest.ts:606",
+    "src/places/dojo/scene.ts:480",
+    "src/places/dojo/scene.ts:481",
+    "src/places/dojo/scene.ts:565",
+    "src/places/dojo/scene.ts:572",
+    "src/places/dojo/scene.ts:593",
+    "src/places/dojo/scene.ts:750",
+    "src/places/dojo/scene.ts:1395",
+    "src/places/dojo/scene.ts:1461",
+    "src/places/dojo/scene.ts:1462"
+   ],
+   "source": "scan"
+  },
+  "shake_off": {
+   "used": true,
+   "where": [
+    "quests: bath shake"
+   ],
+   "places": [
+    "quests"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:963"
+   ],
+   "source": "scan"
+  },
+  "shake_tree": {
+   "used": true,
+   "where": [
+    "town: shake"
+   ],
+   "places": [
+    "town"
+   ],
+   "sites": [
+    "src/places/town/kite.ts:659",
+    "src/places/town/kite.ts:660"
+   ],
+   "source": "scan"
+  },
+  "shield_face": {
+   "used": true,
+   "where": [
+    "quests: bath shake",
+    "town: load pippa",
+    "town: push"
+   ],
+   "places": [
+    "quests",
+    "town"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:967",
+    "src/game/quests/home2.ts:968",
+    "src/game/quests/home2.ts:969",
+    "src/places/town/bigsquish.ts:246",
+    "src/places/town/bigsquish.ts:535"
    ],
    "source": "scan"
   },
@@ -1270,6 +2066,20 @@
    ],
    "source": "scan"
   },
+  "shush": {
+   "used": true,
+   "where": [
+    "quests: snack freezer"
+   ],
+   "places": [
+    "quests"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:1814",
+    "src/game/quests/home2.ts:1821"
+   ],
+   "source": "scan"
+  },
   "sit": {
    "used": true,
    "where": [
@@ -1279,20 +2089,35 @@
     "home family: set base",
     "home family: lilah stop",
     "home family: target y",
+    "home family: quest go",
+    "home: update",
     "quests: lead",
     "quests: own scale",
     "quests: place dog",
+    "quests: people",
+    "quests: ring yaw",
+    "quests: hide at",
+    "quests: pan world",
+    "quests: tooth world",
+    "quests: tooth sneak",
+    "quests: to photo",
+    "quests: sit her",
+    "quests: photo gather",
+    "quests: dog in front",
     "home job: steps",
     "home job: dog at bowl",
     "home job: dog in",
     "home job: park dog",
+    "home: update pet",
     "school: sit on",
     "school: sit",
     "school: seat of",
     "school: playable",
+    "school: bring",
     "school: to classroom",
     "school: hand down",
     "school: kids",
+    "tennis: seat theo",
     "park: dog sit",
     "park: update",
     "park: cheer",
@@ -1306,65 +2131,112 @@
     "home Baxter",
     "home dress-up",
     "home family",
+    "home",
     "quests",
     "home job",
     "school",
+    "tennis",
     "park",
     "town"
    ],
    "sites": [
     "src/game/baxter.ts:89",
     "src/game/decor-ui.ts:62",
-    "src/game/family.ts:561",
-    "src/game/family.ts:562",
-    "src/game/family.ts:577",
     "src/game/family.ts:593",
-    "src/game/family.ts:749",
-    "src/game/family.ts:753",
+    "src/game/family.ts:594",
+    "src/game/family.ts:609",
+    "src/game/family.ts:625",
+    "src/game/family.ts:784",
+    "src/game/family.ts:788",
+    "src/game/family.ts:1186",
+    "src/game/follow-through.ts:179",
     "src/game/quests/guide.ts:713",
-    "src/game/quests/home.ts:100",
-    "src/game/quests/home.ts:1287",
-    "src/game/stations/fun.ts:379",
-    "src/game/stations/kitchen.ts:566",
-    "src/game/stations/kitchen.ts:567",
-    "src/game/stations/rooms.ts:772",
-    "src/game/stations/rooms.ts:773",
-    "src/game/stations/system.ts:1091",
-    "src/game/stations/system.ts:1092",
-    "src/game/wardrobe-ui.ts:455",
-    "src/places/school/activities.ts:159",
-    "src/places/school/activities.ts:338",
+    "src/game/quests/home.ts:109",
+    "src/game/quests/home.ts:1373",
+    "src/game/quests/home2.ts:181",
+    "src/game/quests/home2.ts:185",
+    "src/game/quests/home2.ts:217",
+    "src/game/quests/home2.ts:673",
+    "src/game/quests/home2.ts:1012",
+    "src/game/quests/home2.ts:1013",
+    "src/game/quests/home2.ts:1256",
+    "src/game/quests/home2.ts:1468",
+    "src/game/quests/home2.ts:1969",
+    "src/game/quests/home2.ts:1985",
+    "src/game/quests/home2.ts:1991",
+    "src/game/quests/home2.ts:2030",
+    "src/game/quests/stations2.ts:96",
+    "src/game/quests/stations2.ts:97",
+    "src/game/stations/fun.ts:428",
+    "src/game/stations/kitchen.ts:797",
+    "src/game/stations/kitchen.ts:798",
+    "src/game/stations/rooms.ts:848",
+    "src/game/stations/rooms.ts:849",
+    "src/game/stations/system.ts:1232",
+    "src/game/stations/system.ts:1233",
+    "src/game/tutorial.ts:194",
+    "src/game/wardrobe-ui.ts:458",
+    "src/places/school/activities.ts:161",
+    "src/places/school/activities.ts:341",
     "src/places/school/people.ts:67",
     "src/places/school/people.ts:72",
     "src/places/school/people.ts:78",
-    "src/places/school/scene.ts:207",
-    "src/places/school/scene.ts:208",
-    "src/places/school/scene.ts:441",
-    "src/places/school/scene.ts:459",
+    "src/places/school/quest.ts:780",
+    "src/places/school/quest.ts:781",
+    "src/places/school/scene.ts:213",
+    "src/places/school/scene.ts:214",
+    "src/places/school/scene.ts:460",
+    "src/places/school/scene.ts:478",
+    "src/places/tennis/quest.ts:865",
+    "src/places/tennis/quest.ts:866",
     "src/places/town/park-toys.ts:226",
     "src/places/town/park-toys.ts:311",
     "src/places/town/park-toys.ts:594",
     "src/places/town/park-toys.ts:1103",
-    "src/places/town/park.ts:339",
-    "src/places/town/park.ts:347",
-    "src/places/town/park.ts:495",
-    "src/places/town/park.ts:817",
-    "src/places/town/park.ts:818",
-    "src/places/town/scene.ts:422",
-    "src/places/town/scene.ts:423"
+    "src/places/town/park.ts:317",
+    "src/places/town/park.ts:325",
+    "src/places/town/park.ts:473",
+    "src/places/town/park.ts:796",
+    "src/places/town/park.ts:797",
+    "src/places/town/scene.ts:441",
+    "src/places/town/scene.ts:442"
+   ],
+   "source": "scan"
+  },
+  "sit_floor": {
+   "used": true,
+   "where": [
+    "quests: tooth fairy",
+    "quests: seat ring"
+   ],
+   "places": [
+    "quests"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:1544",
+    "src/game/quests/home2.ts:1727",
+    "src/game/quests/home2.ts:1734"
    ],
    "source": "scan"
   },
   "sit_idle": {
    "used": true,
    "where": [
-    "home Baxter: sits, then the loop (Actor.restClip adds \"_idle\" to the rest clip)"
+    "quests: snack freezer",
+    "quests: photo gather",
+    "quests: photo cheese"
    ],
    "places": [
-    "home Baxter"
+    "quests"
    ],
-   "sites": [],
-   "source": "hand"
+   "sites": [
+    "src/game/quests/home2.ts:1835",
+    "src/game/quests/home2.ts:1836",
+    "src/game/quests/home2.ts:2026",
+    "src/game/quests/home2.ts:2027",
+    "src/game/quests/home2.ts:2210"
+   ],
+   "source": "scan"
   },
   "sleep": {
    "used": true,
@@ -1378,9 +2250,9 @@
    ],
    "sites": [
     "src/game/quests/guide.ts:650",
-    "src/game/quests/home.ts:1287",
-    "src/game/quests/home.ts:1503",
-    "src/game/quests/home.ts:1504"
+    "src/game/quests/home.ts:1373",
+    "src/game/quests/home.ts:1589",
+    "src/game/quests/home.ts:1590"
    ],
    "source": "scan"
   },
@@ -1401,7 +2273,7 @@
     "school"
    ],
    "sites": [
-    "src/places/school/activities.ts:338",
+    "src/places/school/activities.ts:341",
     "src/places/school/people.ts:15"
    ],
    "source": "scan"
@@ -1413,24 +2285,73 @@
    "sites": [],
    "source": "scan"
   },
+  "sneeze": {
+   "used": true,
+   "where": [
+    "quests: photo cheese"
+   ],
+   "places": [
+    "quests"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:2179"
+   ],
+   "source": "scan"
+  },
   "sniff": {
    "used": true,
    "where": [
     "quests: sniff",
     "quests: custom",
+    "quests: snack share",
     "home job: steps",
-    "home job: after"
+    "home job: after",
+    "school: sneak"
    ],
    "places": [
     "quests",
-    "home job"
+    "home job",
+    "school"
    ],
    "sites": [
     "src/game/quests/guide.ts:495",
-    "src/game/quests/home.ts:1587",
-    "src/game/stations/fun.ts:467",
-    "src/game/stations/kitchen.ts:634",
-    "src/game/stations/kitchen.ts:656"
+    "src/game/quests/home.ts:1674",
+    "src/game/quests/home2.ts:1888",
+    "src/game/quests/home2.ts:1889",
+    "src/game/stations/fun.ts:516",
+    "src/game/stations/kitchen.ts:888",
+    "src/game/stations/kitchen.ts:910",
+    "src/places/school/quest.ts:1012"
+   ],
+   "source": "scan"
+  },
+  "squeeze_hug": {
+   "used": true,
+   "where": [
+    "town: load pippa",
+    "town: squeeze it",
+    "town: home"
+   ],
+   "places": [
+    "town"
+   ],
+   "sites": [
+    "src/places/town/bigsquish.ts:246",
+    "src/places/town/bigsquish.ts:852",
+    "src/places/town/bigsquish.ts:1025"
+   ],
+   "source": "scan"
+  },
+  "stiff_carried": {
+   "used": true,
+   "where": [
+    "quests: update"
+   ],
+   "places": [
+    "quests"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:455"
    ],
    "source": "scan"
   },
@@ -1439,19 +2360,22 @@
    "where": [
     "home family: set base",
     "home family: routine",
+    "quests: ring yaw",
     "home job: steps"
    ],
    "places": [
     "home family",
+    "quests",
     "home job"
    ],
    "sites": [
-    "src/game/family.ts:576",
-    "src/game/family.ts:604",
-    "src/game/family.ts:605",
-    "src/game/stations/kitchen.ts:614",
-    "src/game/stations/rooms.ts:690",
-    "src/game/stations/rooms.ts:734"
+    "src/game/family.ts:608",
+    "src/game/family.ts:636",
+    "src/game/family.ts:637",
+    "src/game/quests/home2.ts:219",
+    "src/game/stations/kitchen.ts:868",
+    "src/game/stations/rooms.ts:757",
+    "src/game/stations/rooms.ts:806"
    ],
    "source": "scan"
   },
@@ -1472,8 +2396,8 @@
     "school"
    ],
    "sites": [
-    "src/places/school/activities.ts:142",
-    "src/places/school/activities.ts:148",
+    "src/places/school/activities.ts:144",
+    "src/places/school/activities.ts:150",
     "src/places/school/people.ts:15"
    ],
    "source": "scan"
@@ -1509,11 +2433,13 @@
     "jiu-jitsu: warm move",
     "school: people",
     "school: do clues",
+    "school: do breath",
     "school: teacher say",
     "shoe store: scene",
     "squishy shop: pippa",
     "tennis: people",
     "tennis: show intro",
+    "town: load pippa",
     "park: set base",
     "park: routine",
     "town: describe"
@@ -1525,26 +2451,28 @@
     "shoe store",
     "squishy shop",
     "tennis",
-    "park",
-    "town"
+    "town",
+    "park"
    ],
    "sites": [
-    "src/game/family.ts:579",
-    "src/game/family.ts:612",
-    "src/places/dojo/quest.ts:85",
-    "src/places/dojo/scene.ts:531",
-    "src/places/dojo/scene.ts:781",
+    "src/game/family.ts:611",
+    "src/game/family.ts:644",
+    "src/places/dojo/quest.ts:174",
+    "src/places/dojo/scene.ts:569",
+    "src/places/dojo/scene.ts:831",
     "src/places/school/people.ts:16",
-    "src/places/school/quest.ts:341",
-    "src/places/school/scene.ts:279",
-    "src/places/shoe_store/scene.ts:51",
+    "src/places/school/quest.ts:432",
+    "src/places/school/quest.ts:851",
+    "src/places/school/scene.ts:287",
+    "src/places/shoe_store/scene.ts:53",
     "src/places/squishy_shop/pippa.ts:18",
     "src/places/tennis/people.ts:17",
-    "src/places/tennis/scene.ts:468",
-    "src/places/town/park.ts:351",
-    "src/places/town/park.ts:404",
-    "src/places/town/park.ts:405",
-    "src/places/town/quest.ts:870"
+    "src/places/tennis/scene.ts:580",
+    "src/places/town/bigsquish.ts:246",
+    "src/places/town/park.ts:329",
+    "src/places/town/park.ts:382",
+    "src/places/town/park.ts:383",
+    "src/places/town/quest.ts:977"
    ],
    "source": "scan"
   },
@@ -1554,16 +2482,18 @@
     "tennis: people",
     "tennis: swipe",
     "tennis: plan her",
-    "tennis: coach respond"
+    "tennis: coach respond",
+    "tennis: m opp plan"
    ],
    "places": [
     "tennis"
    ],
    "sites": [
     "src/places/tennis/people.ts:15",
-    "src/places/tennis/quest.ts:132",
-    "src/places/tennis/scene.ts:561",
-    "src/places/tennis/scene.ts:817"
+    "src/places/tennis/quest.ts:284",
+    "src/places/tennis/scene.ts:673",
+    "src/places/tennis/scene.ts:929",
+    "src/places/tennis/scene.ts:1711"
    ],
    "source": "scan"
   },
@@ -1573,11 +2503,14 @@
     "tennis: people",
     "tennis: dress",
     "tennis: swipe",
+    "tennis: bot swipe",
     "tennis: shadow swing",
     "tennis: plan her",
     "tennis: coach start point",
     "tennis: coach respond",
-    "tennis: missed"
+    "tennis: missed",
+    "tennis: m missed",
+    "tennis: m opp plan"
    ],
    "places": [
     "tennis"
@@ -1585,13 +2518,17 @@
    "sites": [
     "src/places/tennis/people.ts:15",
     "src/places/tennis/people.ts:82",
-    "src/places/tennis/quest.ts:124",
-    "src/places/tennis/quest.ts:132",
-    "src/places/tennis/scene.ts:388",
-    "src/places/tennis/scene.ts:561",
-    "src/places/tennis/scene.ts:792",
-    "src/places/tennis/scene.ts:817",
-    "src/places/tennis/scene.ts:1218"
+    "src/places/tennis/quest.ts:276",
+    "src/places/tennis/quest.ts:284",
+    "src/places/tennis/quest.ts:407",
+    "src/places/tennis/quest.ts:413",
+    "src/places/tennis/scene.ts:500",
+    "src/places/tennis/scene.ts:673",
+    "src/places/tennis/scene.ts:904",
+    "src/places/tennis/scene.ts:929",
+    "src/places/tennis/scene.ts:1358",
+    "src/places/tennis/scene.ts:1612",
+    "src/places/tennis/scene.ts:1711"
    ],
    "source": "scan"
   },
@@ -1599,14 +2536,20 @@
    "used": true,
    "where": [
     "tennis: people",
-    "tennis: dress"
+    "tennis: dress",
+    "tennis: bot done",
+    "tennis: seat theo"
    ],
    "places": [
     "tennis"
    ],
    "sites": [
     "src/places/tennis/people.ts:17",
-    "src/places/tennis/people.ts:84"
+    "src/places/tennis/people.ts:84",
+    "src/places/tennis/quest.ts:584",
+    "src/places/tennis/quest.ts:585",
+    "src/places/tennis/quest.ts:876",
+    "src/places/tennis/quest.ts:877"
    ],
    "source": "scan"
   },
@@ -1615,18 +2558,21 @@
    "where": [
     "tennis: people",
     "tennis: serve",
-    "tennis: update"
+    "tennis: update",
+    "tennis: m opp serve"
    ],
    "places": [
     "tennis"
    ],
    "sites": [
     "src/places/tennis/people.ts:15",
-    "src/places/tennis/scene.ts:724",
-    "src/places/tennis/scene.ts:727",
-    "src/places/tennis/scene.ts:1012",
-    "src/places/tennis/scene.ts:1015",
-    "src/places/tennis/scene.ts:1019"
+    "src/places/tennis/scene.ts:836",
+    "src/places/tennis/scene.ts:839",
+    "src/places/tennis/scene.ts:1128",
+    "src/places/tennis/scene.ts:1131",
+    "src/places/tennis/scene.ts:1135",
+    "src/places/tennis/scene.ts:1136",
+    "src/places/tennis/scene.ts:1757"
    ],
    "source": "scan"
   },
@@ -1641,9 +2587,9 @@
    ],
    "sites": [
     "src/places/tennis/people.ts:17",
-    "src/places/tennis/scene.ts:1299",
-    "src/places/tennis/scene.ts:1311",
-    "src/places/tennis/scene.ts:1315"
+    "src/places/tennis/scene.ts:1957",
+    "src/places/tennis/scene.ts:1969",
+    "src/places/tennis/scene.ts:1973"
    ],
    "source": "scan"
   },
@@ -1658,7 +2604,7 @@
    ],
    "sites": [
     "src/places/tennis/people.ts:15",
-    "src/places/tennis/scene.ts:561"
+    "src/places/tennis/scene.ts:673"
    ],
    "source": "scan"
   },
@@ -1678,7 +2624,7 @@
    ],
    "sites": [
     "src/places/tennis/people.ts:17",
-    "src/places/tennis/scene.ts:533",
+    "src/places/tennis/scene.ts:645",
     "src/places/town/park-data.ts:23",
     "src/places/town/park-toys.ts:349",
     "src/places/town/park-toys.ts:492",
@@ -1687,13 +2633,23 @@
    ],
    "source": "scan"
   },
+  "trot": {
+   "used": false,
+   "where": [],
+   "places": [],
+   "sites": [],
+   "source": "scan"
+  },
   "walk": {
    "used": true,
    "where": [
     "everywhere people walk (Actor.locomote picks walk or run from the speed)",
     "home Baxter: update",
+    "home family: pace",
     "home family: finish",
     "home: walk speed",
+    "quests: bab go",
+    "home job: steps",
     "school: climb",
     "shoe store: run gag",
     "tennis: footwork"
@@ -1703,38 +2659,39 @@
     "home Baxter",
     "home family",
     "home",
+    "quests",
+    "home job",
     "school",
     "shoe store",
     "tennis"
    ],
    "sites": [
     "src/game/baxter.ts:57",
-    "src/game/family.ts:885",
-    "src/game/player.ts:37",
-    "src/places/school/activities.ts:322",
-    "src/places/school/activities.ts:323",
-    "src/places/shoe_store/scene.ts:452",
-    "src/places/tennis/scene.ts:1299",
-    "src/places/tennis/scene.ts:1319",
-    "src/places/tennis/scene.ts:1320"
+    "src/game/family.ts:189",
+    "src/game/family.ts:922",
+    "src/game/player.ts:41",
+    "src/game/quests/pierogi/station.ts:335",
+    "src/game/stations/fun.ts:277",
+    "src/places/school/activities.ts:325",
+    "src/places/school/activities.ts:326",
+    "src/places/shoe_store/scene.ts:535",
+    "src/places/tennis/scene.ts:1957",
+    "src/places/tennis/scene.ts:1977",
+    "src/places/tennis/scene.ts:1978"
    ],
    "source": "hand"
   },
   "wash_hands": {
    "used": true,
    "where": [
-    "quests: steps",
-    "home job: steps"
+    "quests: steps"
    ],
    "places": [
-    "quests",
-    "home job"
+    "quests"
    ],
    "sites": [
     "src/game/quests/wash.ts:45",
-    "src/game/quests/wash.ts:65",
-    "src/game/stations/rooms.ts:678",
-    "src/game/stations/rooms.ts:710"
+    "src/game/quests/wash.ts:65"
    ],
    "source": "scan"
   },
@@ -1755,10 +2712,15 @@
    "used": true,
    "where": [
     "home family: greeting",
+    "home: update",
+    "quests: update",
+    "quests: tooth fairy",
     "home job: steps",
     "school: do clues",
     "school: answer",
     "school: do cage",
+    "school: do breath",
+    "school: do tell",
     "school: high five",
     "school: update friends",
     "school: choose",
@@ -1766,32 +2728,47 @@
     "school: back to class",
     "school: cheer",
     "squishy shop: load",
+    "tennis: enter",
+    "tennis: greg update",
+    "town: drive",
     "park: greeting"
    ],
    "places": [
     "home family",
+    "home",
+    "quests",
     "home job",
     "school",
     "squishy shop",
+    "tennis",
+    "town",
     "park"
    ],
    "sites": [
-    "src/game/family.ts:813",
-    "src/game/stations/fun.ts:449",
-    "src/game/stations/rooms.ts:499",
-    "src/places/school/quest.ts:341",
-    "src/places/school/quest.ts:350",
-    "src/places/school/quest.ts:445",
-    "src/places/school/quest.ts:585",
+    "src/game/family.ts:848",
+    "src/game/home-scene.ts:771",
+    "src/game/quests/home2.ts:492",
+    "src/game/quests/home2.ts:1613",
+    "src/game/stations/fun.ts:498",
+    "src/game/stations/rooms.ts:530",
+    "src/places/school/quest.ts:432",
+    "src/places/school/quest.ts:441",
+    "src/places/school/quest.ts:539",
+    "src/places/school/quest.ts:679",
+    "src/places/school/quest.ts:851",
+    "src/places/school/quest.ts:965",
     "src/places/school/recess.ts:310",
     "src/places/school/recess.ts:386",
-    "src/places/school/scene.ts:304",
-    "src/places/school/scene.ts:305",
-    "src/places/school/scene.ts:374",
-    "src/places/school/scene.ts:416",
-    "src/places/school/scene.ts:432",
-    "src/places/squishy_shop/pippa.ts:115",
-    "src/places/town/park.ts:486"
+    "src/places/school/scene.ts:312",
+    "src/places/school/scene.ts:313",
+    "src/places/school/scene.ts:384",
+    "src/places/school/scene.ts:426",
+    "src/places/school/scene.ts:451",
+    "src/places/squishy_shop/pippa.ts:117",
+    "src/places/tennis/scene.ts:421",
+    "src/places/tennis/scene.ts:1433",
+    "src/places/town/kite.ts:409",
+    "src/places/town/park.ts:464"
    ],
    "source": "scan"
   },
@@ -1800,6 +2777,34 @@
    "where": [],
    "places": [],
    "sites": [],
+   "source": "scan"
+  },
+  "yawn": {
+   "used": true,
+   "where": [
+    "quests: tooth sneak"
+   ],
+   "places": [
+    "quests"
+   ],
+   "sites": [
+    "src/game/quests/home2.ts:1506"
+   ],
+   "source": "scan"
+  },
+  "zoomies": {
+   "used": true,
+   "where": [
+    "tennis: point beat",
+    "tennis: greg update"
+   ],
+   "places": [
+    "tennis"
+   ],
+   "sites": [
+    "src/places/tennis/quest.ts:895",
+    "src/places/tennis/scene.ts:1437"
+   ],
    "source": "scan"
   }
  }

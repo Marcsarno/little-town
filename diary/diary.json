@@ -1,6 +1,6 @@
 {
  "lede": "Little Town, starring Arianna: a 3D life-sim with her house, Gumdrop the elf, Baxter, her own kid car, jiu-jitsu, tennis, school and squishies. This page is the making-of, newest work first.",
- "updated": "2026-12-21T22:51:15Z",
+ "updated": "2026-12-28T23:50:14Z",
  "streams": [
   {
    "id": "plan",
@@ -2906,6 +2906,49 @@
      "w": 1610,
      "h": 1808,
      "caption": "Djadju's batter, the flip and brushing teeth, before and now."
+    }
+   ]
+  },
+  {
+   "n": 93,
+   "at": "2026-12-28T23:50:14Z",
+   "stream": "engine",
+   "kind": "render",
+   "title": "Four hours of polish: how people move",
+   "text": [
+    "You asked for the weakest parts first, and thought animation might be the worst. It was. Standing, sitting, talking, waving and clapping are all new, made with the newest Blender. One hidden mistake explained a lot: in twenty moves the left hand bent the wrong way, so catching, laughing and carrying looked clumsy. Both hands now match, and people sitting on the floor rest their hands on their knees. The walk and the kicks are exactly as you liked them.",
+    "In the quests, people finish what they are saying before they walk off, and Arianna steps beside whoever is talking. The pierogi at the stove are filmed from across it, so you see her face and her hands doing the work. The town has tiled roofs, the clouds on Kite Day are fluffy, and the yard tree no longer hides her."
+   ],
+   "images": [
+    {
+     "src": "img/093-four-hours-of-polish-how-people--1.jpg",
+     "w": 1800,
+     "h": 559,
+     "caption": "Both hands do the same thing now, and hands rest on knees."
+    },
+    {
+     "src": "img/093-four-hours-of-polish-how-people--2.jpg",
+     "w": 1500,
+     "h": 829,
+     "caption": "Boiling the pierogi, before and now."
+    },
+    {
+     "src": "img/093-four-hours-of-polish-how-people--3.jpg",
+     "w": 1800,
+     "h": 455,
+     "caption": "Talking, the family photo and the clouds, before and now."
+    },
+    {
+     "src": "img/093-four-hours-of-polish-how-people--4.jpg",
+     "w": 1600,
+     "h": 900,
+     "caption": "The town's roofs, before and now."
+    },
+    {
+     "src": "img/093-four-hours-of-polish-how-people--5.jpg",
+     "w": 1390,
+     "h": 710,
+     "caption": "The hamster news at the empty cage; the yard tree."
     }
    ]
   }
