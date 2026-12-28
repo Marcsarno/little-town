@@ -167,7 +167,7 @@ export class SchoolUi {
     c.className = 'pl-school-card end';
     c.innerHTML = `<h2>Great job!</h2>
       <div class="pl-school-stars">${[1, 2, 3].map((n) => `<span class="${n <= stars ? 'on' : 'off'}" style="--d:${n * 0.25}s">${n <= stars ? STAR : STAR_OFF}</span>`).join('')}</div>
-      <p>${firstTry} of ${total} right the first time</p>${recess ? `<p class="recess">${esc(recess)}</p>` : ''}`;
+      <p>${firstTry >= total / 2 ? `${firstTry} of ${total} right the first time!` : `You did all ${total} questions!`}</p>${recess ? `<p class="recess">${esc(recess)}</p>` : ''}`;
     this.hideNote();
     // the end: no other button; the one way out ("✕ Leave", bottom left) calls her
     this.panel.hidden = true;

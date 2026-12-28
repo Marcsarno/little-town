@@ -615,6 +615,9 @@ if (only.includes('g')) {
   await g.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   const h1 = await page.evaluate(() => __school.her());
   check('(g) after the toys the joystick moves her again', Math.hypot(h1.x - h0.x, h1.z - h0.z) > 0.3, `${(h1.x - h0.x).toFixed(2)}, ${(h1.z - h0.z).toFixed(2)}`);
+  const early = (await bx(page)).ui.back;
+  check('(g) "To class" stays away right after a toy (a finger still tapping never ends recess)', !early, JSON.stringify(early ?? null));
+  await tick(page, 2.6);
   const back = (await bx(page)).ui.back;
   await tapAt(g, back.x + back.w / 2, back.y + back.h / 2);
   await tick(page, 2.6);

@@ -620,6 +620,8 @@ export class SchoolScene implements GameScene {
       free: () => this.stage === 'end' && this.phase === 'done' && !this.cine.busy && !awayBusy(),
       body: () => ({ actor: this.girl.actor, stands: false }),
       here: () => 'school',
+      // (under the stars card, never over it)
+      buttonTop: () => this.ui.cardBottom() + 14,
       canLeave: () => this.stage === 'end' && this.phase === 'done',
       go: () => {
         if (this.stage !== 'end' || this.phase !== 'done') return 'no';

@@ -57,11 +57,18 @@ export class RecessUi {
     });
   }
 
+  private busyAt: number | null = null;
+
   /** The top band during recess: the clock and "Back to class" (null hides both). */
   setTop(secondsLeft: number | null) {
     const on = secondsLeft !== null;
     this.clock.hidden = !on;
-    this.back.hidden = !on;
+    // "To class" ends recess and sits in the action button's place: it waits until 2.5 s after any other button was
+    // there, so a finger still tapping at a toy never ends recess by accident
+    const busy = !!this.root.querySelector('.pl-school-toy:not([hidden]), .pl-school-beat:not([hidden]), .pl-school-acts:not([hidden])');
+    if (!on) this.busyAt = null;
+    else if (busy) this.busyAt = secondsLeft;
+    this.back.hidden = !on || busy || (this.busyAt !== null && this.busyAt - secondsLeft! < 2.5 && secondsLeft! > 3);
     if (!on) return;
     const s = Math.max(0, Math.ceil(secondsLeft));
     this.clock.querySelector('b')!.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
