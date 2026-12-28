@@ -1028,14 +1028,28 @@ def nod(g, t):
     return with_blink(curve(keys, t), t, (0.2,))
 
 
+CLAP_T = 1.5
+CLAPS = 3
+
+
 def clap(g, t):
-    T = 0.5
+    """Happy clapping (loop, or once: three claps): the hands open and meet in front of her chest, her knees give on
+    every clap, and she sways from side to side with her head after it. (The trunk sways as one from the hips.)"""
+    T = CLAP_T
+    w = 2 * math.pi * t / T
     base = stand(g)
-    base.update(elR=(1, -0.2, -0.4), elL=(1, -0.2, -0.4))
-    openp = over(base, wR=(0.15, 0.162, 0.05), wL=(-0.15, 0.162, 0.05), handR=(-40, 60), handL=(-40, 60), head=(0, -4, 0), drop=0.015)
-    shut = over(base, wR=(0.045, 0.19, 0.052), wL=(-0.045, 0.19, 0.052), handR=(-40, 70), handL=(-40, 70), head=(0, -2, 0), drop=0.03)
-    keys = [(0.0, openp), (0.25, shut, "hold"), (0.5, openp)]
-    return with_blink(curve(keys, t, loop=True, T=T), t, ())
+    base.update(elR=(1, -0.1, -0.15), elL=(1, -0.1, -0.15))
+    openp = over(base, wR=(0.155, 0.18, 0.05), wL=(-0.155, 0.18, 0.05), handR=(-40, 60), handL=(-40, 60), head=(0, -8, 0), drop=0.008)
+    shut = over(base, wR=(0.056, 0.23, 0.052), wL=(-0.056, 0.23, 0.052), handR=(-40, 70), handL=(-40, 70), head=(0, -2, 0), drop=0.042)
+    d = T / CLAPS
+    keys = [(0.0, openp)]
+    for n in range(CLAPS):
+        keys += [((n + 0.5) * d, shut, "hold"), ((n + 1.0) * d, openp)]
+    p = curve(keys, t, loop=True, T=T)
+    sway, late = math.sin(w), math.sin(w - 0.5)
+    h = p["head"]
+    p.update(hip=(0.014 * sway, 0, 0), hips=(3 * sway, 0, 3.5 * sway), head=(h[0] - 3 * sway, h[1], h[2] + 5 * late))
+    return with_blink(p, t, (1.0,))
 
 
 def hug(g, t):
@@ -1802,7 +1816,7 @@ CLIPS = {
                      note="points with his left arm at a bag standing to his left, then counts with that hand"),
     "talk": _c(TALK_T, talk, True),
     "nod": _c(0.95, nod, False),
-    "clap": _c(0.5, clap, True, ik=BOTH, events={"clap": 0.25}),
+    "clap": _c(CLAP_T, clap, True, ik=BOTH, events={"clap": 0.25, "clap2": 0.75, "clap3": 1.25}),
     "hug": _c(2.3, hug, False, events={"squeeze": 1.05}, note="arms round a partner standing about 0.3 m in front"),
     "high_five": _c(1.2, high_five, False, ik={"R": "chest"}, events={"slap": 0.58},
                     note="two people 0.6 m apart facing each other meet in the middle"),

@@ -109,6 +109,8 @@ export const GREG_OFFER = new THREE.Vector3(0.75, 0, -2.3);
 /** His baseline (he receives here; he serves from +-0.8). */
 const GREG_BASE = -6.3;
 const GREG_YAW = 0;
+/** Gregory's least height in a match (px on the 844 px tall picture). */
+const GREG_MIN = 56;
 /** The match camera: height, distance behind her, look-ahead (m); ?mcam=h,back,ahead overrides (a debug switch). */
 const MCAM: [number, number, number] = ((): [number, number, number] => {
   const q = params.raw.get('mcam')?.split(',').map(Number);
@@ -1914,11 +1916,17 @@ export class TennisScene implements GameScene {
     const aspect = W / H;
     let T = ((f.t1 - f.t2) * H) / (2 * (y2 - y1));
     T = Math.max(T, f.u / aspect);
+    // never so wide that Gregory gets tiny (a rare very wide or very high ball): from there the picture slides to the
+    // ball in place of zooming out more
+    const gTall = tan(new THREE.Vector3(gp.x, this.greg.height, gp.z)) - tan(new THREE.Vector3(gp.x, 0, gp.z));
+    T = Math.min(T, (gTall * H) / (2 * GREG_MIN));
+    let fc = f.c;
+    if (ballUs.length) fc = THREE.MathUtils.clamp(fc, Math.max(...ballUs) - T * aspect, Math.min(...ballUs) + T * aspect);
     cam.aspect = aspect;
     cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(T));
     // Gregory's head at y1 (the picture may end above y2 when it had to be wider)
     const off = y1 - H / 2 + (f.t1 / T) * (H / 2);
-    cam.setViewOffset(W, H, (f.c / (T * aspect)) * (W / 2), -off, W, H);
+    cam.setViewOffset(W, H, (fc / (T * aspect)) * (W / 2), -off, W, H);
     cam.updateProjectionMatrix();
     if (!snap) this.cine.apply(cam, look, this.frameDt);
     this.frameTail();

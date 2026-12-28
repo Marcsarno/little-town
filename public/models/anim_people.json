@@ -3786,9 +3786,11 @@
   },
   "clap": {
    "loop": true,
-   "length": 0.5,
+   "length": 1.5,
    "events": {
-    "clap": 0.25
+    "clap": 0.25,
+    "clap2": 0.75,
+    "clap3": 1.25
    },
    "ik": {
     "R": "chest",
