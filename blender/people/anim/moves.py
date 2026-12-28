@@ -445,7 +445,7 @@ def _seiza(g):
     return M(g, pelvis=(0, 0, 0.21), ground=1.0, hips=(0, -2, 0), spine=(0, 6, 0), chest=(0, -2, 0), head=(0, -4, 0),
              legR=(60, 7, 148, 3, -80), legL=(60, 7, 148, 3, -80), plR=0.0, plL=0.0,
              wRh=(0.115, 0.125, 0.07), wLh=(-0.115, 0.125, 0.07), elR=(1, -0.4, -0.2), elL=(1, -0.4, -0.2),
-             handR=(-25, 0), handL=(-25, 0))
+             handR=(-25, 0), handL=(25, 0))
 
 
 def seiza(g, t):
@@ -996,18 +996,18 @@ def talk(g, t):
     moment later and the hands last, so no two parts move as one."""
     T = TALK_T
     base = stand(g)
-    base.update(armR=(30, 26, 20, 62), armL=(30, 26, 20, 62), handR=(-24, 30), handL=(-24, 30))
+    base.update(armR=(30, 26, 20, 62), armL=(30, 26, 20, 62), handR=(-24, 30), handL=(24, -30))
     # her right hand offers it; both hands, how big it was; her left hand, on the other side; a shrug, head on one side
     offer = over(base, hip=(0.06, 0, 0), hips=(-3, 0, 3), chest=(-9, 3, 0), head=(-7, -5, -8), drop=0.02,
                  armR=(42, 42, 56, 80), handR=(-50, 50), armL=(27, 18, 16, 46))
     offer2 = over(offer, chest=(-7, 4, 0), head=(-5, 3, -7), armR=(44, 36, 62, 70), handR=(-30, 50))
     big = over(base, chest=(0, -4, 0), head=(0, -8, 3), drop=0.0, armR=(58, 38, 76, 62), armL=(58, 38, 76, 62),
-               handR=(-46, 40), handL=(-46, 40))
+               handR=(-46, 40), handL=(46, -40))
     other = over(base, hip=(-0.06, 0, 0), hips=(3, 0, -3), chest=(9, 3, 0), head=(9, 1, 7), drop=0.02,
-                 armL=(42, 44, 54, 84), handL=(-50, 50), armR=(27, 18, 16, 46))
-    other2 = over(other, chest=(7, 4, 0), head=(7, 5, 6), armL=(45, 37, 62, 72), handL=(-30, 50))
+                 armL=(42, 44, 54, 84), handL=(50, -50), armR=(27, 18, 16, 46))
+    other2 = over(other, chest=(7, 4, 0), head=(7, 5, 6), armL=(45, 37, 62, 72), handL=(30, -50))
     shrug = over(base, chest=(0, -2, 2), head=(3, -3, 13), drop=0.0, armR=(38, 14, 74, 40), armL=(38, 14, 74, 40),
-                 handR=(-58, 60), handL=(-58, 60))
+                 handR=(-58, 60), handL=(58, -60))
     keys = [(0.0, base), (0.45, offer), (0.80, offer2), (1.10, offer), (1.55, big), (1.95, big), (2.40, base),
             (2.80, other), (3.15, other2), (3.45, other), (3.90, shrug), (4.30, shrug), (T, base)]
     body = curve(keys, t, loop=True, T=T)
@@ -1039,8 +1039,8 @@ def clap(g, t):
     w = 2 * math.pi * t / T
     base = stand(g)
     base.update(elR=(1, -0.1, -0.15), elL=(1, -0.1, -0.15))
-    openp = over(base, wR=(0.155, 0.18, 0.05), wL=(-0.155, 0.18, 0.05), handR=(-40, 60), handL=(-40, 60), head=(0, -8, 0), drop=0.008)
-    shut = over(base, wR=(0.056, 0.23, 0.052), wL=(-0.056, 0.23, 0.052), handR=(-40, 70), handL=(-40, 70), head=(0, -2, 0), drop=0.042)
+    openp = over(base, wR=(0.155, 0.18, 0.05), wL=(-0.155, 0.18, 0.05), handR=(0, 65), handL=(0, -65), head=(0, -8, 0), drop=0.008)
+    shut = over(base, wR=(0.056, 0.23, 0.052), wL=(-0.056, 0.23, 0.052), handR=(0, 70), handL=(0, -70), head=(0, -2, 0), drop=0.042)
     d = T / CLAPS
     keys = [(0.0, openp)]
     for n in range(CLAPS):
@@ -1107,9 +1107,9 @@ def hug_low(g, t):
     # of the reach then turns the forearm over)
     base.update(wR=(0.183, 0.022, -0.106), wL=(-0.183, 0.022, -0.106), elR=(0.5, -1.0, -0.1), elL=(0.5, -1.0, -0.1))
     openp = over(base, drop=0.12, hip=(0, -0.08, 0), hips=(0, 9, 0), spine=(0, 3, 0), chest=(0, 0, 0), neck=(0, 2, 0), head=(0, 8, 0),
-                 wR=(0.25, 0.11, 0.05), wL=(-0.25, 0.11, 0.05), handR=(10, 0), handL=(10, 0), elR=el, elL=el)
+                 wR=(0.25, 0.11, 0.05), wL=(-0.25, 0.11, 0.05), handR=(10, 0), handL=(-10, 0), elR=el, elL=el)
     wrap = over(base, elR=el, elL=el, drop=0.25, hip=(0, -0.16, 0), hips=(0, 16, 0), spine=(0, 8, 0), chest=(0, 4, 0), neck=(4, -9, 0), head=(18, -9, -12),
-                wR=(0.115, 0.195, 0.000), wL=(-0.115, 0.195, 0.000), handR=(30, 0), handL=(30, 0))
+                wR=(0.115, 0.195, 0.000), wL=(-0.115, 0.195, 0.000), handR=(30, 0), handL=(-30, 0))
     squeeze1 = over(wrap, drop=0.27, hip=(0.03, -0.16, 0), hips=(3, 17, 3), chest=(3, 5, 4), head=(22, -8, -16), blink=0.9,
                     wR=(0.106, 0.198, -0.004), wL=(-0.106, 0.198, -0.004))
     squeeze2 = over(wrap, drop=0.27, hip=(-0.03, -0.16, 0), hips=(-3, 17, -3), chest=(-3, 5, -4), head=(15, -8, -10), blink=0.9,
@@ -1147,7 +1147,7 @@ def jump(g, t):
     crouch = over(base, drop=0.3, hip=(0, -0.04, 0), hips=(0, 18, 0), spine=(0, 10, 0), head=(0, -10, 0),
                   armR=(30, -40, 25, -20), armL=(30, -40, 25, -20))
     air = over(base, root=(0, 0, 0.38), drop=-0.02, spine=(0, -8, 0), chest=(0, -6, 0), head=(0, -16, 0),
-               armR=(150, 14, 165, 16), armL=(150, 14, 165, 16), handR=(30, 0), handL=(30, 0))
+               armR=(150, 14, 165, 16), armL=(150, 14, 165, 16), handR=(30, 0), handL=(-30, 0))
     air.update(feet(g, 0.14, toesR=36, toesL=36))
     tuck = over(air, root=(0, 0, 0.42), ftR=(air["ftR"][0], -0.06, 0.12), ftL=(air["ftL"][0], -0.06, 0.12))
     land = over(crouch, drop=0.24, armR=(70, 20, 60, 40), armL=(70, 20, 60, 40))
@@ -1243,7 +1243,7 @@ def carry(g, t):
     p.pop("armL", None)
     bob = math.cos(4 * math.pi * t / C.walk_cfg(g)["T"])
     p.update(wR=(0.12, 0.17, -0.04 + 0.006 * bob), wL=(-0.12, 0.17, -0.04 + 0.006 * bob), elR=(1, -0.3, -0.5),
-             elL=(1, -0.3, -0.5), handR=(-20, 80), handL=(-20, 80))
+             elL=(1, -0.3, -0.5), handR=(-20, 80), handL=(20, -80))
     p["chest"] = (p["chest"][0] * 0.4, p["chest"][1] - 4, p["chest"][2])
     p["head"] = (p["head"][0], p["head"][1] - 4, p["head"][2])
     return p
@@ -1307,12 +1307,12 @@ def catch(g, t):
     base = stand(g)
     base.update(elR=(1, -0.2, -0.9), elL=(1, -0.2, -0.9))
     ready = over(base, drop=0.08, hips=(0, 6, 0), head=(0, -14, 0),
-                 wR=(0.09, 0.17, 0.02), wL=(-0.09, 0.17, 0.02), handR=(-50, 60), handL=(-50, 60))
+                 wR=(0.09, 0.17, 0.02), wL=(-0.09, 0.17, 0.02), handR=(-50, 60), handL=(50, -60))
     reach = over(ready, drop=0.04, hip=(0, 0.04, 0), spine=(0, 6, 0), chest=(0, 2, 0), head=(0, -18, 0),
                  wR=(0.07, 0.21, 0.10), wL=(-0.07, 0.21, 0.10))
     caught = over(reach, wR=(0.045, 0.20, 0.08), wL=(-0.045, 0.20, 0.08))
     hug_in = over(ready, drop=0.12, hips=(0, 10, 0), spine=(0, 8, 0), head=(0, 4, 0),
-                  wR=(0.06, 0.15, -0.04), wL=(-0.06, 0.15, -0.04), handR=(-20, 60), handL=(-20, 60))
+                  wR=(0.06, 0.15, -0.04), wL=(-0.06, 0.15, -0.04), handR=(-20, 60), handL=(20, -60))
     hop = over(hug_in, root=(0, 0, 0.12), drop=0.02, head=(0, -10, 0))
     hop.update(feet(g, 0.125, toesR=24, toesL=24))
     land = over(hug_in, drop=0.08, head=(0, -6, 0))
@@ -1367,7 +1367,7 @@ def swing_sit(g, t):
     drop = _swing_seat(g)
     p = stand(g)
     p.update(drop=drop, hips=(0, -6 - 10 * s, 0), spine=(0, 4 - 6 * s, 0), chest=(0, 4 - 4 * s, 0), head=(0, -6 + 10 * s, 0),
-             wR=(0.12, 0.08, 0.15), wL=(-0.12, 0.08, 0.15), elR=(1, -0.3, -0.4), elL=(1, -0.3, -0.4), handR=(-60, 80), handL=(-60, 80))
+             wR=(0.12, 0.08, 0.15), wL=(-0.12, 0.08, 0.15), elR=(1, -0.3, -0.4), elL=(1, -0.3, -0.4), handR=(-60, 80), handL=(60, -80))
     th = g.thigh * 0.98
     k = 0.5 + 0.5 * s       # 1 = legs out straight
     knee_z = g.J["thigh.R"].z - drop * g.L
@@ -1387,7 +1387,7 @@ def slide_sit(g, t):
     p = stand(g)
     drop = (hz - (g.butt + 0.02)) / g.L
     p.update(drop=drop, hips=(0, -16, 0), spine=(0, 4, 0), chest=(0, 2 + 2 * s, 3 * s), head=(4 * s, -16, 4 * s),
-             armR=(160 + 6 * s, 12, 168 + 10 * s, 14), armL=(160 - 6 * s, 12, 168 - 10 * s, 14), handR=(30, 0), handL=(30, 0))
+             armR=(160 + 6 * s, 12, 168 + 10 * s, 14), armL=(160 - 6 * s, 12, 168 - 10 * s, 14), handR=(30, 0), handL=(-30, 0))
     reach = g.thigh + g.shin
     p.update(ftR=(0.06, reach * 0.95 / g.L, (0.10 - g.J["foot.R"].z) / g.L), ftL=(-0.06, reach * 0.95 / g.L, (0.10 - g.J["foot.R"].z) / g.L),
              frR=(8, -30), frL=(-8, -30))
@@ -1592,11 +1592,11 @@ def wash_hands_done(g, t):
     hold = dict(wRw=w0["wRw"], wLw=w0["wLw"], elR=w0["elR"], elL=w0["elL"], pwR=0.0, pwL=0.0, handR=(0, 0), handL=(0, 0))
     st = over(stand(g, 0.105), **hold)
     lean = dict(drop=0.03, hip=(0, -0.05, 0), hips=(0, 8, 0), spine=(0, 4, 0), chest=(0, 2, 0), neck=(0, -2, 0), head=(0, -2, 0))
-    up = over(st, armR=(50, 50, 66, 128), armL=(50, 50, 66, 128), handR=(45, 0), handL=(45, 0), **lean)
+    up = over(st, armR=(50, 50, 66, 128), armL=(50, 50, 66, 128), handR=(45, 0), handL=(-45, 0), **lean)
     up["drop"] = 0.012
-    dn = over(st, armR=(38, 26, 46, 72), armL=(38, 26, 46, 72), handR=(-60, 0), handL=(-60, 0), **lean)
+    dn = over(st, armR=(38, 26, 46, 72), armL=(38, 26, 46, 72), handR=(-60, 0), handL=(60, 0), **lean)
     dn["drop"] = 0.05
-    up2 = over(up, armR=(48, 48, 62, 118), armL=(48, 48, 62, 118), handR=(35, 0), handL=(35, 0), head=(0, 4, 0))
+    up2 = over(up, armR=(48, 48, 62, 118), armL=(48, 48, 62, 118), handR=(35, 0), handL=(-35, 0), head=(0, 4, 0))
     dn2 = over(dn, armR=(38, 24, 46, 76), armL=(38, 24, 46, 76), head=(0, 6, 0))
     rest = over(st, drop=0.01, armR=(a[0] + 8, 20, a[2] + 8, 40), armL=(a[0] + 8, 20, a[2] + 8, 40))
     keys = [(0.0, w0), (0.2, up), (0.33, dn), (0.47, up2), (0.6, dn2), (0.78, rest), (1.2, st)]
@@ -1660,7 +1660,7 @@ def laugh(g, t):
              blink=0.55 + 0.45 * k)
     z = -0.062 + 0.006 * sh
     p.update(wR=(0.082, 0.128, z), wL=(-0.082, 0.128, z), elR=(1, -0.5, -0.3), elL=(1, -0.5, -0.3),
-             handR=(-10, 60), handL=(-10, 60))
+             handR=(-10, 60), handL=(10, -60))
     return p
 
 
@@ -1703,7 +1703,7 @@ def sneak(g, t):
     p.update(drop=0.12 - 0.03 * bob, hip=(0.085 * over_r, 0.02, 0), hips=(4 * s, 11, 2.5 * over_r), spine=(-2 * s, 7, -2 * over_r),
              chest=(-5 * s, 5, -1.5 * over_r), neck=(6 * s, -8, 0), head=(16 * s, -9, 3 * s),
              armR=(24, 42 - 8 * over_r, 16, 116 - 10 * over_r), armL=(24, 42 + 8 * over_r, 16, 116 + 10 * over_r),
-             handR=(-48 + 8 * over_r, 0), handL=(-48 - 8 * over_r, 0))
+             handR=(-48 + 8 * over_r, 0), handL=(48 + 8 * over_r, 0))
     return with_blink(p, t, (0.7,))
 
 
@@ -1749,7 +1749,7 @@ def carry_far(g, t):
     p.pop("armL", None)
     bob = math.cos(4 * math.pi * t / C.walk_cfg(g)["T"])
     p.update(wR=(0.088, 0.208, 0.045 + 0.005 * bob), wL=(-0.088, 0.208, 0.045 + 0.005 * bob), elR=(1, -0.2, -0.6),
-             elL=(1, -0.2, -0.6), handR=(-10, 80), handL=(-10, 80))
+             elL=(1, -0.2, -0.6), handR=(-10, 80), handL=(10, -80))
     p["spine"] = (p["spine"][0] * 0.5, p["spine"][1] - 4, p["spine"][2])
     p["chest"] = (p["chest"][0] * 0.4, p["chest"][1] - 6, p["chest"][2])
     p["neck"] = (p["neck"][0] - 10, p["neck"][1] - 2, p["neck"][2])

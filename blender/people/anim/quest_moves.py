@@ -132,13 +132,13 @@ def drip_wet(g, t):
     b.update(feet(g, 0.15, tR=12, tL=-12))
     out = (58, 4, 40, 16)
     base = over(b, drop=0.05, hips=(0, 2, 0), spine=(0, 3, 0), chest=(0, 2, 0), neck=(0, 0, 0), head=(0, 1, 0),
-                armR=out, armL=out, handR=(-25, 0), handL=(-25, 0))
+                armR=out, armL=out, handR=(-25, 0), handL=(25, 0))
     lookR = over(base, hip=(-0.02, 0, 0), chest=(6, 2, 0), neck=(6, 1, 0), head=(22, 4, 8), armR=(68, 16, 56, 34), handR=(-35, 0))
-    lookL = over(base, hip=(0.02, 0, 0), chest=(-6, 2, 0), neck=(-6, 1, 0), head=(-22, 4, -8), armL=(68, 16, 56, 34), handL=(-35, 0))
+    lookL = over(base, hip=(0.02, 0, 0), chest=(-6, 2, 0), neck=(-6, 1, 0), head=(-22, 4, -8), armL=(68, 16, 56, 34), handL=(35, 0))
     up = over(base, drop=0.03, spine=(0, 1, 0), chest=(0, -3, 0), neck=(0, -5, 0), head=(0, -14, 0), armR=(62, 2, 46, 10), armL=(62, 2, 46, 10),
               blink=0.7)
-    f1 = over(up, armR=(60, 8, 78, 18), armL=(60, 8, 78, 18), handR=(35, 0), handL=(35, 0))
-    f2 = over(up, drop=0.045, armR=(60, 2, 34, 8), armL=(60, 2, 34, 8), handR=(-50, 0), handL=(-50, 0))
+    f1 = over(up, armR=(60, 8, 78, 18), armL=(60, 8, 78, 18), handR=(35, 0), handL=(-35, 0))
+    f2 = over(up, drop=0.045, armR=(60, 2, 34, 8), armL=(60, 2, 34, 8), handR=(-50, 0), handL=(50, 0))
     keys = [(0.0, base), (0.4, lookR), (0.6, lookR, "hold"), (0.95, lookL), (1.1, lookL, "hold"), (1.32, up), (1.42, f1), (1.52, f2), (1.62, f1), (1.72, f2),
             (2.0, base)]
     return with_blink(curve(keys, t, loop=True, T=T), t, (0.2,))
@@ -329,9 +329,9 @@ def shake_tree(g, t):
     st.update(feet(g, 0.12, fR=-0.03, fL=0.06, tR=10, tL=-4))
     el = (1.0, -0.3, -0.5)
     back = over(st, drop=0.12, hip=(0, -0.13, 0), hips=(0, 2, 0), spine=(0, 1, 0), chest=(0, 0, 0), neck=(0, -8, 0), head=(0, -12, 0),
-                handR=(50, 0), handL=(50, 0))
+                handR=(50, 0), handL=(-50, 0))
     push = over(st, drop=0.08, hip=(0, 0.06, 0), hips=(0, 9, 0), spine=(0, 5, 0), chest=(0, 3, 0), neck=(0, -12, 0), head=(0, -22, 0),
-                handR=(62, 0), handL=(62, 0), blink=0.5)
+                handR=(62, 0), handL=(-62, 0), blink=0.5)
     body = curve([(0.0, back), (0.25, push), (0.33, push, "hold"), (0.6, back), (0.85, push), (0.93, push, "hold"), (1.2, back)], t, loop=True, T=T)
     k = _bump(0.12, 0.5, t % T) + _bump(0.72, 1.1, t % T)
     for s, sign in (("R", 1), ("L", -1)):
@@ -375,7 +375,7 @@ def push(g, t):
     T = 1.2
     st = stand(g, 0.11)
     el = (1.0, -0.2, -0.7)
-    lean = dict(hips=(0, 22, 0), spine=(0, 9, 0), chest=(0, 5, 0), neck=(0, -16, 0), head=(0, -26, 0), handR=(60, 0), handL=(60, 0))
+    lean = dict(hips=(0, 22, 0), spine=(0, 9, 0), chest=(0, 5, 0), neck=(0, -16, 0), head=(0, -26, 0), handR=(60, 0), handL=(-60, 0))
     coil = over(st, drop=PUSH_LEGS[2], hip=(0, PUSH_LEGS[3], 0), **lean)
     heave = over(st, drop=PUSH_LEGS[4], hip=(0, PUSH_LEGS[5], 0), blink=0.9, **lean)
     heave.update(hips=(0, 26, 0), head=(0, -18, 0))
@@ -436,15 +436,15 @@ def deep_breath(g, t):
     st.update(root=(0, 0, 0))
     a = hang(g)
     half = over(st, drop=0.0, spine=(0, -2, 0), chest=(0, -4, 0), neck=(0, -2, 0), head=(0, -4, 0), armR=(54, 8, 66, 24), armL=(54, 8, 66, 24),
-                handR=(-10, 0), handL=(-10, 0), blink=0.6)
+                handR=(-10, 0), handL=(10, 0), blink=0.6)
     flat = over(st, drop=0.004, hips=(0, -2, 0), spine=(0, -5, 0), chest=(0, -9, 0), neck=(0, -4, 0), head=(0, -10, 0),
-                armR=(84, 6, 106, 14), armL=(84, 6, 106, 14), handR=(-20, 0), handL=(-20, 0), blink=1.0)
+                armR=(84, 6, 106, 14), armL=(84, 6, 106, 14), handR=(-20, 0), handL=(20, 0), blink=1.0)
     full = dict(flat)
     tiptoe(g, full, 12)
     top = over(flat, chest=(0, -10, 0), armR=(88, 4, 112, 10), armL=(88, 4, 112, 10))     # (from the flat-footed pose: see hold_up)
     tiptoe(g, top, 14)
     out1 = over(st, drop=0.02, spine=(0, 1, 0), chest=(0, 1, 0), head=(0, 2, 0), armR=(62, 6, 60, 14), armL=(62, 6, 60, 14),
-                handR=(20, 0), handL=(20, 0), blink=1.0)
+                handR=(20, 0), handL=(-20, 0), blink=1.0)
     out2 = over(st, drop=0.045, spine=(0, 4, 0), chest=(0, 4, 0), neck=(0, 0, 0), head=(0, 0, 0), armR=(a[0] + 14, 2, a[2] + 12, 6),
                 armL=(a[0] + 14, 2, a[2] + 12, 6), blink=0.7)     # (down at her sides: brought down in front, the game's guard holds one hand out there)
     keys = [(0.0, st), (0.5, half), (1.0, full), (1.3, top), (1.65, out1), (2.05, out2), (2.4, st)]
@@ -514,7 +514,7 @@ def _cross_legged(g):
     """Sitting cross-legged on the floor: knees out to the sides, shins crossed in front, the feet on
     their outer edges; the back a little round."""
     p = M(g, pelvis=(0, 0, 0.12), ground=1.0, root_rot=(0, -6, 0), hips=(0, 0, 0), spine=(0, 9, 0), chest=(0, 5, 0), neck=(0, 0, 0), head=(0, -4, 0),
-          legR=(138, -58, 130, 10, -30), legL=(134, -62, 122, 6, -30), plR=0.0, plL=0.0, handR=(-20, 0), handL=(-20, 0))
+          legR=(138, -58, 130, 10, -30), legL=(134, -62, 122, 6, -30), plR=0.0, plL=0.0, handR=(-20, 0), handL=(20, 0))
     return p
 
 
@@ -568,10 +568,10 @@ def freeze_step(g, t):
     J = g.J
     zR = J["foot.R"].z
     step = over(st, drop=0.10, hip=(-0.10, 0.0, 0), hips=(0, 8, -2), spine=(0, 6, 1), chest=(0, 4, 1), head=(0, -6, 0),
-                armR=(26, 40, 18, 112), armL=(26, 40, 18, 112), handR=(-45, 0), handL=(-45, 0))
+                armR=(26, 40, 18, 112), armL=(26, 40, 18, 112), handR=(-45, 0), handL=(45, 0))
     step.update(foot(g, "R", 0.075, 0.04, zR + 0.085, 24, 5, exact=True))
     fr = over(st, drop=0.055, hip=(-0.215, 0.0, 0), hips=(0, 2, -4), spine=(0, -2, 3), chest=(-4, -3, 2), neck=(8, 8, 0), head=(22, -4, 0),
-              armR=(72, 6, 96, 30), armL=(78, -6, 104, 16), handR=(-30, 0), handL=(-30, 0), blink=-0.15)
+              armR=(72, 6, 96, 30), armL=(78, -6, 104, 16), handR=(-30, 0), handL=(30, 0), blink=-0.15)
     fr.update(foot(g, "R", 0.095, 0.085, zR + 0.135, 34, 8, exact=True))
     hi = over(fr, drop=0.035, armR=(80, 6, 108, 26), armL=(86, -6, 114, 14))
     hi.update(foot(g, "R", 0.095, 0.09, zR + 0.155, 36, 8, exact=True))

@@ -185,10 +185,10 @@ def fist_pump(g, t):
     crouch = over(st, drop=0.25, hip=(0, -0.04, 0), hips=(0, 20, 0), spine=(0, 10, 0), chest=(0, 4, 0), head=(0, -14, 0),
                   armR=(30, -34, 26, 20), armL=(30, -34, 26, 20), handR=(0, 0), handL=(0, 0))
     push = over(st, drop=0.0, hip=(0, 0.05, 0), hips=(0, 4, 0), spine=(0, -2, 0), chest=(0, -4, 0), head=(0, -12, 0),
-                armR=(70, 40, 118, 50), armL=(70, 40, 118, 50), handR=(10, 0), handL=(10, 0))
+                armR=(70, 40, 118, 50), armL=(70, 40, 118, 50), handR=(10, 0), handL=(-10, 0))
     tiptoe(g, push, 30, 0.135)
     air = over(st, root=(0, 0, 0.44), drop=-0.02, hips=(0, -2, 0), spine=(0, -8, 0), chest=(0, -8, 0), head=(0, -16, 0),
-               armR=(146, 10, 160, 6), armL=(146, 10, 160, 6), handR=(18, 0), handL=(18, 0), blink=-0.1)
+               armR=(146, 10, 160, 6), armL=(146, 10, 160, 6), handR=(18, 0), handL=(-18, 0), blink=-0.1)
     air.update(feet(g, 0.15, toesR=34, toesL=34))
     air["drop"] = air["drop"] - math.sin(math.radians(34)) * g.toe / g.L
     top = over(air, root=(0, 0, 0.50), ftR=(air["ftR"][0], -0.10, 0.16), ftL=(air["ftL"][0], -0.10, 0.16),
@@ -197,9 +197,9 @@ def fist_pump(g, t):
     # the second pump: elbows yanked down and in front, fists up by the shoulders, knees deep
     # (not so deep, the hips back over the heels: a shin tipped far over a flat shoe folded the ankle to 50 degrees)
     yes = over(st, drop=0.20, hip=(0, -0.06, 0), hips=(0, 19, 0), spine=(0, 8, 0), chest=(0, 2, 0), head=(0, -16, 0),
-               armR=(42, 26, 152, 30), armL=(42, 26, 152, 30), handR=(24, 0), handL=(24, 0), blink=1.0)
+               armR=(42, 26, 152, 30), armL=(42, 26, 152, 30), handR=(24, 0), handL=(-24, 0), blink=1.0)
     up = over(st, drop=0.06, hips=(0, 4, 0), spine=(0, 0, 0), head=(0, -8, 0), armR=(40, 22, 128, 38), armL=(40, 22, 128, 38),
-              handR=(12, 0), handL=(12, 0))
+              handR=(12, 0), handL=(-12, 0))
     down = over(st, drop=0.03, armR=(a[0] + 8, 12, a[2] + 6, 44), armL=(a[0] + 8, 12, a[2] + 6, 44))
     keys = [(0.0, st), (0.24, crouch), (0.37, push), (0.47, air), (0.56, top), (0.65, fall), (0.76, yes), (0.92, up), (1.08, down), (1.2, st)]
     return _pin_toes(g, curve(keys, t), fade=True)
