@@ -21,6 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bpy  # noqa: E402
 from mathutils import Euler, Matrix, Vector  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+import action_compat  # noqa: E402
 import mk  # noqa: E402
 import build_ipad as IP  # noqa: E402
 
@@ -125,13 +127,13 @@ def build():
             hold.location, hold.rotation_euler = p, e
             hold.keyframe_insert("location", frame=f)
             hold.keyframe_insert("rotation_euler", frame=f)
-        for fc in act.fcurves:
+        for fc in action_compat.curves(act, hold):
             for k in fc.keyframe_points:
                 k.interpolation = "LINEAR"
         hold.animation_data.action = None
         tr = hold.animation_data.nla_tracks.new()
         tr.name = name
-        tr.strips.new(name, 0, act).name = name
+        action_compat.strip(tr, name, act).name = name
         tr.mute = True
     hold.location, hold.rotation_euler = carrier_pose("hold", 0.0)
     return root, hold, ipad, screen, hands

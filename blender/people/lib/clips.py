@@ -22,10 +22,14 @@ Pose keys (all optional, the rest pose is the default):
   blink     0..1
 """
 import math
+import os
+import sys
 
 from mathutils import Matrix, Vector
 
 from . import rig
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+import action_compat  # noqa: E402
 
 FPS = 30
 
@@ -1358,6 +1362,7 @@ def bake(arm, g, clips):
         frames = pose_frames(g, clips, name)
         n = len(frames) - 1
         act = bpy.data.actions.new(name)
+        curves = action_compat.curves(act, arm)
         quats = {b: [] for b in names}
         for fr in frames:
             rots = fr[0]
@@ -1369,14 +1374,14 @@ def bake(arm, g, clips):
         for b in names:
             path = 'pose.bones["%s"].rotation_quaternion' % b
             for i in range(4):
-                fc = act.fcurves.new(path, index=i, action_group=b)
+                fc = curves.new(path, index=i, action_group=b)
                 fc.keyframe_points.add(n + 1)
                 for f, q in enumerate(quats[b]):
                     kp = fc.keyframe_points[f]
                     kp.co = (f, q[i])
                     kp.interpolation = "LINEAR"
         for i in range(3):
-            fc = act.fcurves.new('pose.bones["root"].location', index=i, action_group="root")
+            fc = curves.new('pose.bones["root"].location', index=i, action_group="root")
             fc.keyframe_points.add(n + 1)
             for f, fr in enumerate(frames):
                 kp = fc.keyframe_points[f]
@@ -1384,7 +1389,7 @@ def bake(arm, g, clips):
                 kp.interpolation = "LINEAR"
         for side in ("L", "R"):
             for i in range(3):
-                fc = act.fcurves.new('pose.bones["eye.%s"].scale' % side, index=i, action_group="eye." + side)
+                fc = curves.new('pose.bones["eye.%s"].scale' % side, index=i, action_group="eye." + side)
                 fc.keyframe_points.add(n + 1)
                 for f, fr in enumerate(frames):
                     kp = fc.keyframe_points[f]
@@ -1392,6 +1397,6 @@ def bake(arm, g, clips):
                     kp.interpolation = "LINEAR"
         track = arm.animation_data.nla_tracks.new()
         track.name = name
-        track.strips.new(name, 0, act)
+        action_compat.strip(track, name, act)
         table[name] = {"loop": clips[name][2], "length": round(n / FPS, 4), "frames": n}
     return table

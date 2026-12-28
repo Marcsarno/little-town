@@ -7,11 +7,15 @@ Legs are placed by two-bone IK: each paw joint has a target (offset from where i
 stands at rest), so planted paws stay planted while the body moves over them.
 """
 import math
+import os
+import sys
 
 from mathutils import Matrix, Quaternion, Vector
 
 from . import rig
 from . import shape as S
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import action_compat  # noqa: E402
 
 FPS = 30
 LEGS = {"FL": ("front", "L"), "FR": ("front", "R"), "HL": ("hind", "L"), "HR": ("hind", "R")}
@@ -686,6 +690,7 @@ def bake(arm):
     for name, (frames, fn, loop, speed) in CLIPS.items():
         act = bpy.data.actions.new(name)
         act.use_fake_user = True
+        curves = action_compat.curves(act, arm)
         quats = {b: [] for b in rig.BONE_NAMES}
         locs, scales = [], {"eye_L": [], "eye_R": []}
         worst = 0.0
@@ -702,7 +707,7 @@ def bake(arm):
                 scales[b].append(scale[b])
 
         def curve(path, index, group, values):
-            fc = act.fcurves.new(path, index=index, action_group=group)
+            fc = curves.new(path, index=index, action_group=group)
             fc.keyframe_points.add(len(values))
             for f, v in enumerate(values):
                 kp = fc.keyframe_points[f]
@@ -719,7 +724,7 @@ def bake(arm):
                 curve('pose.bones["%s"].scale' % b, i, b, vals if i == 1 else [1.0] * len(vals))
         track = arm.animation_data.nla_tracks.new()
         track.name = name
-        strip = track.strips.new(name, 0, act)
+        action_compat.strip(track, name, act)
         track.mute = True
         entry = {"loop": loop, "length": round(frames / FPS, 3)}
         if speed:
