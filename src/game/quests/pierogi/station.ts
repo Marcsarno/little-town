@@ -54,7 +54,8 @@ const workCam = (frame: (THREE.Object3D | THREE.Vector3)[], o: { side?: number; 
 const rollerFrame = (r: { top: number }) => [V(MACHINE.x - 0.24, r.top, MACHINE.z), V(MACHINE.x + 0.24, r.top, MACHINE.z), V(MACHINE.x, r.top + 0.22, MACHINE.z + 0.1), V(MACHINE.x, r.top, -1.3)];
 /** The stove (the house's, on the north wall): its front burners, and where the two stand. */
 const STOVE = { pot: V(6.86, 0.79, -5.505), pan: V(6.54, 0.79, -5.505), ari: V(6.34, 0, -5.0), bab: { x: 7.14, z: -5.0, yaw: Math.PI + 0.45 }, tray: V(7.36, 0.86, -5.45), plate: V(6.1, 0.86, -5.45) };
-/** The stove from behind the two of them, high: the pot and the pan between their heads. */
+/** The stove from across it, like the pancakes (Dec 28; from behind them, the backs of their heads covered the work): both
+ * faces, the pot and the pan in front of them. */
 const stoveFrame = (more: (THREE.Object3D | THREE.Vector3)[] = []) => [V(6.0, 0.86, -5.5), V(7.0, 0.86, -5.75), V(STOVE.ari.x, 1.42, STOVE.ari.z), V(STOVE.bab.x, 1.6, STOVE.bab.z), ...more];
 /**
  * The pierogi are 1.4 times real size (the rounds 10.5 cm across, the glass too): her hands are a cartoon's, and at
@@ -70,6 +71,14 @@ const roundU = (i: number) => 0.065 + i * 0.123;
  * as big as the round, and on it, it hid the fold), a little toward her.
  */
 const EDGE_X = PG_R + 0.022, EDGE_Z = PG_R * 0.55;
+/** The middle of a spoon's bowl in the model (held at its origin). */
+const SPOON_BOWL = V(0, 0, -0.135);
+/** What stands on the shelf over the stove (filmed from across, the shelf goes and they hung in the air). */
+const SHELF_THINGS = ['cereal_1', 'cereal_2', 'cereal_3', 'jar_1', 'jar_2'];
+const STOVE_PARTS = ['stove', 'counter_left', 'counter_right'];
+/** The working picture at the stove: from across it, the work in front and the cook's face over it. */
+const stoveCam = (frame: (THREE.Object3D | THREE.Vector3)[], o: { side?: number; pitch?: number; fov?: number; cut?: boolean } = {}) =>
+  ({ side: o.side ?? 176, pitch: o.pitch ?? 52, fov: o.fov ?? 40, cut: o.cut, facing: V(0, 0, -1), frame });
 /** Where the flat sheet starts on the board (its far end is 0.5 m on, by the bowl). */
 const SHEET_X0 = BOARD.x - 0.245;
 
@@ -122,6 +131,16 @@ function stash(r: Run, o: THREE.Object3D) {
   if (r.hidden.includes(o)) return;
   o.position.y -= STASH;
   r.hidden.push(o);
+}
+
+/** Put things back that were put out of sight. */
+function unstash(r: Run, list: (THREE.Object3D | undefined)[]) {
+  for (const o of list) {
+    const i = o ? r.hidden.indexOf(o) : -1;
+    if (i < 0) continue;
+    r.hidden[i].position.y += STASH;
+    r.hidden.splice(i, 1);
+  }
 }
 
 /** The worktop's height under a point (a ray down onto the house), or `fallback`. */
@@ -246,6 +265,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
         r.sheet.dispose();
         for (const o of r.hidden) o.position.y += STASH;
         if (island) island.userData.keepSolid = false;
+        for (const n of STOVE_PARTS) { const o = c.house.getObjectByName(n); if (o) o.userData.keepSolid = false; }
         r.ari.dispose();
         r.bab?.dispose();
         her.object.position.y = 0;
@@ -329,6 +349,17 @@ export function pierogiStation(h: PierogiHooks): Activity {
       o.updateMatrixWorld(true);
       who.hand(s, o.localToWorld(local.clone()), { flat });
     });
+  }
+  /** Turn a spoon (held at its origin, the bowl along the model's -Z) so its handle leans along `dir`, the hollow side up. */
+  function spoonLean(o: THREE.Object3D, dir: THREE.Vector3) {
+    const z = dir.clone().normalize(), x = V(0, 1, 0).cross(z).normalize();
+    o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z));
+  }
+  /** Put a spoon with its bowl at world point `p` (as it is turned now); the hand end is then up the handle. */
+  function bowlAt(o: THREE.Object3D, p: THREE.Vector3) {
+    setWorldPos(o, p);
+    o.updateMatrixWorld(true);
+    setWorldPos(o, p.clone().multiplyScalar(2).sub(o.localToWorld(SPOON_BOWL.clone())));
   }
   function ungrip(r: Run, key: string, who: Reach | null, s?: 'L' | 'R') {
     r.binds.delete(key);
@@ -1238,6 +1269,18 @@ export function pierogiStation(h: PierogiHooks): Activity {
       (m.material as THREE.MeshStandardMaterial).color.setRGB(b.r * (1 - 0.04 * k), b.g * (1 - 0.36 * k), b.b * (1 - 0.72 * k));
     });
     const steps: Step[] = [];
+    /** Arianna (and her stool) along the stove. */
+    const ariGo = (x: number) => {
+      const x0 = her.object.position.x, stool = r.o.pg_stool;
+      return c.tween(0.35, (k) => { stool.position.x = her.object.position.x = x0 + (x - x0) * k * k * (3 - 2 * k); });
+    };
+    /** Babcia back beside the stove from her step aside. */
+    const babBack = () => {
+      const p = r.babPose;
+      if (!p) return Promise.resolve();
+      const x0 = p.x;
+      return c.tween(0.35, (k) => { p.x = x0 + (STOVE.bab.x - x0) * k * k * (3 - 2 * k); });
+    };
 
     // ---------------------------------------------------------------- to the stove
     steps.push({
@@ -1250,6 +1293,8 @@ export function pierogiStation(h: PierogiHooks): Activity {
         const pierOff = pier.map((o) => o.position.clone().sub(tray.position));
         await c.tween(0.3, (k) => { her.object.position.y = STOOL_H * (1 - k); });
         her.object.position.y = 0;
+        // filmed from across: the stove and its worktops stay (the wall and the shelf over them go)
+        for (const n of STOVE_PARTS) { const o = c.house.getObjectByName(n); if (o) o.userData.keepSolid = true; }
         const stool = r.o.pg_stool;
         // (a cut: the camera goes to the stove while they cross the kitchen)
         her.object.position.set(STOVE.ari.x, STOOL_H, STOVE.ari.z);
@@ -1269,15 +1314,17 @@ export function pierogiStation(h: PierogiHooks): Activity {
         r.done.push(water);
         r.steam.group.visible = true;
         r.steam.group.position.copy(water.position);
-        // the house's own pan steps aside for ours
-        const hp = c.house.getObjectByName('st_cook_pan');
-        if (hp) stash(r, hp);
+        // the house's own pan steps aside for ours (and the pancake things beside it: they lay under our tray and plate)
+        for (const n of [...['pan', 'plate', 'spatula', 'bowl', 'ladle'].map((x) => 'st_cook_' + x), ...SHELF_THINGS]) {
+          const hp = c.house.getObjectByName(n);
+          if (hp) stash(r, hp);
+        }
         pan = pg(r, 'pg_pan');
         pan.position.copy(STOVE.pan).setY(topAt(c, STOVE.pan.x, STOVE.pan.z, STOVE.pan.y));
         pan.rotation.y = Math.PI;
         c.scene.add(pan);
         r.done.push(pan);
-        c.reframe({ side: 8, pitch: 46, fov: 46, cut: true, facing: V(0, 0, -1), frame: stoveFrame([pot, pan, tray]) });
+        c.reframe(stoveCam(stoveFrame([pot, pan, tray]), { side: 180, pitch: 56, fov: 44, cut: true }));
         r.ari.look = potTop();
         if (r.bab) r.bab.look = potTop();
         audio.bubbles(4);
@@ -1324,7 +1371,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
           // from right above the pot and the tray: both whole in the picture, so the drag goes from one to the other
           void aside(0.3);
           const t = worldPos(tray);
-          c.reframe({ side: 0, pitch: 82, fov: 40, facing: V(0, 0, -1), frame: [potTop().add(V(-0.16, 0, -0.12)), potTop().add(V(0, 0, 0.14)), t.clone().add(V(0.22, 0, -0.15)), t.clone().add(V(0.22, 0, 0.15))] });
+          c.reframe(stoveCam([potTop().add(V(-0.16, 0, -0.12)), potTop().add(V(0, 0, 0.14)), t.clone().add(V(0.22, 0, -0.15)), t.clone().add(V(0.22, 0, 0.15))], { side: 180, pitch: 62 }));
         },
         aim(api) {
           const o = onTray()[0];
@@ -1381,7 +1428,6 @@ export function pierogiStation(h: PierogiHooks): Activity {
           for (const o of rest) { void plop(o); await c.wait(0.09); }
           await Promise.all(flights);
           r.ari.look = potTop();
-          await aside(-0.3);
         },
       });
     }
@@ -1389,13 +1435,13 @@ export function pierogiStation(h: PierogiHooks): Activity {
     // ---------------------------------------------------------------- stir with her finger
     {
       const TURN = Math.PI * 4;
-      let turned = 0, lastA: number | null = null;
+      let turned = 0, lastA: number | null = null, lx = 0, ly = 0;
       const spoonAt = (x: number, y: number, api: TouchApi) => {
         const c0 = potTop(), p = api.plane(x, y, UP, c0);
         if (!p) return;
         const d = flat(p).sub(flat(c0));
         if (d.length() > 0.085) d.setLength(0.085);
-        setWorldPos(sp, c0.clone().add(d).add(V(0, -0.02, 0)));
+        bowlAt(sp, c0.clone().add(d).add(V(0, -0.02, 0)));
       };
       const swirlBy = (d: number) => {
         for (const o of inPot) {
@@ -1411,11 +1457,14 @@ export function pierogiStation(h: PierogiHooks): Activity {
         begin() {
           // high over the pot, looking in: the pierogi in the water, and soon the ones that float up
           const p = worldPos(pot);
-          c.reframe({ side: 4, pitch: 72, fov: 34, facing: V(0, 0, -1), frame: [p.clone().add(V(-0.2, 0.15, -0.16)), p.clone().add(V(0.2, 0.15, 0.16)), p.clone().add(V(0, 0.15, 0.3))] });
+          c.reframe(stoveCam([p.clone().add(V(-0.24, 0.1, -0.14)), p.clone().add(V(0.2, 0.1, 0.1)), V(STOVE.pot.x - 0.24, 1.3, STOVE.ari.z)]));
           sp.visible = true;
-          sp.rotation.set(-1.1, 0, 0);
-          setWorldPos(sp, potTop().add(V(0.05, -0.02, 0)));
-          grip(r, 'slot', r.bab, 'R', sp, V(0, 0, 0));
+          spoonLean(sp, V(-0.45, 1, 0.8));
+          bowlAt(sp, potTop().add(V(0.05, -0.02, 0)));
+          // Arianna stirs: a step along to the pot, the spoon in her hand (Babcia stays aside, watching)
+          void ariGo(STOVE.pot.x - 0.24);
+          grip(r, 'slot', r.ari, 'R', sp, V(0, 0, 0));
+          r.ari.look = potTop();
         },
         area(api) { return { ...api.box(pot), name: 'pot' }; },
         aim(api) { return api.screen(potTop()); },
@@ -1424,6 +1473,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
           if (api.hit(pot, x, y, 30) === null) return false;
           const s = api.screen(potTop());
           lastA = Math.atan2(y - s.y, x - s.x);
+          lx = x; ly = y;
           spoonAt(x, y, api);
           api.progress();
           return true;
@@ -1438,7 +1488,9 @@ export function pierogiStation(h: PierogiHooks): Activity {
           if (d > Math.PI) d -= Math.PI * 2;
           if (d < -Math.PI) d += Math.PI * 2;
           lastA = a;
-          turned += Math.abs(d);
+          // (round and round counts, and so does any other good stirring: to and fro, small rounds beside the middle)
+          turned += Math.max(Math.abs(d), Math.hypot(x - lx, y - ly) / 40);
+          lx = x; ly = y;
           swirlBy(d);
           api.progress();
           if (Math.random() < 0.08) audio.bubbles(1);
@@ -1455,7 +1507,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
               const a = left * k, d = a - was;
               was = a;
               swirlBy(d);
-              setWorldPos(sp, potTop().add(V(Math.cos(turned + a) * 0.06, -0.02, Math.sin(turned + a) * 0.06)));
+              bowlAt(sp, potTop().add(V(Math.cos(turned + a) * 0.06, -0.02, Math.sin(turned + a) * 0.06)));
             });
             turned = TURN;
           }
@@ -1491,13 +1543,14 @@ export function pierogiStation(h: PierogiHooks): Activity {
         const f = c.tween(0.4, (k) => {
           const p = arcPoint(from, to, h, k);
           o.position.copy(p);
-          setWorldPos(sp, p.clone().add(V(0, -0.008, 0)));
+          bowlAt(sp, p.clone().add(V(0, -0.008, 0)));
         }).then(async () => {
           if (!c.live) return;
           audio.sizzle(0.5);
           c.fx.burst(to.clone().add(V(0, 0.03, 0)), 0xffe08a, 5);
-          const s0 = worldPos(sp);
-          await c.tween(0.25, (k) => setWorldPos(sp, s0.clone().lerp(rest(), k)));
+          sp.updateMatrixWorld(true);
+          const s0 = sp.localToWorld(SPOON_BOWL.clone());
+          await c.tween(0.25, (k) => bowlAt(sp, s0.clone().lerp(rest(), k)));
         });
         flights.push(f);
         return f;
@@ -1509,9 +1562,9 @@ export function pierogiStation(h: PierogiHooks): Activity {
         meter: () => Math.min(1, inPan.length / SCOOPS),
         begin() {
           // the pot and the pan side by side, from up high: the scoop goes from one to the other
-          c.reframe({ side: 0, pitch: 74, fov: 40, facing: V(0, 0, -1), frame: [potTop().add(V(0.14, 0, 0)), worldPos(pan!).add(V(-0.13, 0.04, 0)), worldPos(pan!).add(V(0, 0.04, 0.14)), potTop().add(V(0, 0, -0.14))] });
+          c.reframe(stoveCam([potTop().add(V(0.14, 0, 0)), worldPos(pan!).add(V(-0.13, 0.04, 0)), worldPos(pan!).add(V(0, 0.04, -0.14)), potTop().add(V(0, 0, -0.14)), V(STOVE.pot.x - 0.24, 1.25, STOVE.ari.z)]));
           r.steam.group.position.copy(worldPos(pan!).add(V(0, 0.04, 0)));
-          setWorldPos(sp, rest());
+          bowlAt(sp, rest());
         },
         aim(api) {
           const o = left()[0];
@@ -1524,9 +1577,9 @@ export function pierogiStation(h: PierogiHooks): Activity {
           api.progress();
           held = { o, x, y, drag: false };
           // the slotted spoon slides in under it and lifts it out of the water
-          setWorldPos(sp, worldPos(o).add(V(0, -0.008, 0)));
+          bowlAt(sp, worldPos(o).add(V(0, -0.008, 0)));
           o.position.y += 0.03;
-          setWorldPos(sp, worldPos(o).add(V(0, -0.008, 0)));
+          bowlAt(sp, worldPos(o).add(V(0, -0.008, 0)));
           audio.splash(0.08);
           r.ari.look = worldPos(o);
           return true;
@@ -1539,7 +1592,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
           const p = api.floor(x, y, potTop().y + 0.05);
           if (!p) return;
           setWorldPos(held.o, p);
-          setWorldPos(sp, p.clone().add(V(0, -0.008, 0)));
+          bowlAt(sp, p.clone().add(V(0, -0.008, 0)));
           r.ari.look = p;
         },
         up(x, y, api) {
@@ -1551,7 +1604,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
             // not over the pan: back into the water
             const s = swirl.get(h.o)!, from = h.o.position.clone();
             void c.tween(0.28, (k) => h.o.position.copy(arcPoint(from, inWater(s, 1), 0.04, k)));
-            void c.tween(0.28, (k) => setWorldPos(sp, worldPos(h.o).lerp(rest(), k)));
+            void c.tween(0.28, (k) => bowlAt(sp, worldPos(h.o).lerp(rest(), k)));
             return;
           }
           const s = api.screen(worldPos(pan!));
@@ -1566,8 +1619,8 @@ export function pierogiStation(h: PierogiHooks): Activity {
           await Promise.all(flights);
           for (const o of left()) { await toPan(o, 0.12); }
           await Promise.all(flights);
-          ungrip(r, 'slot', r.bab, 'R');
-          await popOut(c, sp, 0.2);
+          ungrip(r, 'slot', r.ari, 'R');
+          await Promise.all([popOut(c, sp, 0.2), ariGo(STOVE.ari.x), babBack()]);
           sp.visible = false;
           sayB('The rest are for later!', 1.8);
         },
@@ -1585,8 +1638,8 @@ export function pierogiStation(h: PierogiHooks): Activity {
           targets: () => [pan!],
           begin() {
             if (i > 0) return;
-            // lower and from the front: the hop up out of the pan shows
-            c.reframe({ side: 26, pitch: 60, fov: 38, facing: V(0, 0, -1), frame: [worldPos(pan!).add(V(-0.15, 0, 0.13)), worldPos(pan!).add(V(0.15, 0, -0.13)), worldPos(pan!).add(V(0, 0.24, 0))] });
+            // the pan and her face over it: the hop up out of the pan shows
+            c.reframe(stoveCam([worldPos(pan!).add(V(-0.15, 0, 0.13)), worldPos(pan!).add(V(0.15, 0, -0.13)), worldPos(pan!).add(V(0, 0.24, 0)), V(STOVE.ari.x, 1.22, STOVE.ari.z)]));
             r.ari.look = worldPos(pan!);
             if (r.bab) r.bab.look = worldPos(pan!);
             sayB('Swipe up, and they flip!', 2);
@@ -1630,7 +1683,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
         r.done.push(plate);
         void popIn(c, plate, 0.3);
         const q = worldPos(plate);
-        c.reframe({ side: -45, pitch: 62, fov: 40, facing: V(0, 0, -1), frame: [q.clone().add(V(-0.16, 0, 0)), q.clone().add(V(0, 0, -0.16)), q.clone().add(V(0, 0, 0.12)), pan!] });
+        c.reframe(stoveCam([q.clone().add(V(-0.16, 0, 0)), q.clone().add(V(0, 0, -0.16)), q.clone().add(V(0, 0, 0.12)), pan!, V(STOVE.ari.x, 1.22, STOVE.ari.z)]));
         r.ari.look = worldPos(plate);
       },
       async react() {
@@ -1672,7 +1725,7 @@ export function pierogiStation(h: PierogiHooks): Activity {
         if (d.length() > 0.085) d.setLength(0.085);
         return q.clone().add(d);
       };
-      const spoonTo = (p: THREE.Vector3) => setWorldPos(spoon, V(p.x, surface(p) + 0.03, p.z));
+      const spoonTo = (p: THREE.Vector3) => bowlAt(spoon, V(p.x, surface(p) + 0.03, p.z));
       const addBlob = (p: THREE.Vector3) => {
         if (blobs.length >= BLOBS) return;
         const b = new THREE.Mesh(blobGeo, blobMat);
@@ -1691,17 +1744,17 @@ export function pierogiStation(h: PierogiHooks): Activity {
         begin() {
           // the plate alone, from up high: what goes on top shows
           const q = worldPos(plate!);
-          c.reframe({ side: -20, pitch: 74, fov: 40, facing: V(0, 0, -1), frame: [q.clone().add(V(-0.17, 0, -0.15)), q.clone().add(V(0.17, 0, 0.15)), q.clone().add(V(0, 0.06, 0))] });
+          c.reframe(stoveCam([q.clone().add(V(-0.17, 0, -0.15)), q.clone().add(V(0.17, 0, 0.15)), q.clone().add(V(0, 0.06, 0)), V(STOVE.ari.x, 1.22, STOVE.ari.z)], { pitch: 58 }));
           // her spoon, with a dollop on it, handle toward her
           spoon.visible = true;
-          spoon.rotation.set(0.25, Math.PI, 0);
+          spoonLean(spoon, V(0.6, 0.8, 0.8));
           spoon.scale.setScalar(1);
           const dollop = new THREE.Mesh(blobGeo, blobMat);
           dollop.name = 'dollop';
-          dollop.position.set(0, 0.008, 0.012);
+          dollop.position.copy(SPOON_BOWL).add(V(0, 0.008, 0));
           spoon.add(dollop);
           spoonTo(worldPos(plate!).add(V(0.06, 0.03, 0.05)));
-          grip(r, 'cream', r.ari, 'R', spoon, V(0, 0, -0.11));
+          grip(r, 'cream', r.ari, 'R', spoon, V(0, 0, 0));
           r.ari.leanTo = 0.15;
         },
         area(api) { return { ...api.box(plate!), name: 'plate' }; },
@@ -1835,6 +1888,9 @@ export function pierogiStation(h: PierogiHooks): Activity {
           r.binds.set('plate', hands);
           if (r.babPose) r.babPose.yaw = 0.35;
           r.steam.group.visible = false;
+          // (a cut to the kitchen side as they turn to it; the shelf over the stove is full again)
+          unstash(r, SHELF_THINGS.map((n) => c.house.getObjectByName(n)));
+          c.reframe({ side: 180, pitch: 12, fov: 40, cut: true, facing: V(0, 0, 1), frame: [her.object.position.clone().add(V(0, 0.5, 0.2)), V(STOVE.ari.x, 1.45, STOVE.ari.z), V(STOVE.bab.x, 1.62, STOVE.bab.z), V(STOVE.ari.x, 0.6, STOVE.ari.z), V(STOVE.bab.x, 0.6, STOVE.bab.z)] });
           await c.tween(0.9, (k) => {
             const e = k * k * (3 - 2 * k);
             her.yaw = y0 + (Math.PI) * e;
@@ -1844,7 +1900,6 @@ export function pierogiStation(h: PierogiHooks): Activity {
           r.ari.look = null;
           if (r.bab) r.bab.look = null;
           r.chapter = 7;
-          c.reframe({ side: 180, pitch: 12, fov: 40, facing: V(0, 0, 1), frame: [pl, V(STOVE.ari.x, 1.45, STOVE.ari.z), V(STOVE.bab.x, 1.62, STOVE.bab.z), V(STOVE.ari.x, 0.6, STOVE.ari.z), V(STOVE.bab.x, 0.6, STOVE.bab.z)] });
           sayB('Smacznego! Enjoy your meal!', 2.4);
           await c.wait(0.6);
           sayA('Smacznego!', 1.6);

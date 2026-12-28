@@ -229,6 +229,19 @@ export class SchoolQuests extends AwayQuests {
     }
   }
 
+  /** Professor Nibbles: the news is told at the empty cage (it used to be told over the back of Arianna's head at her desk). */
+  protected onTalk(on: boolean) {
+    const a = save.quests.active;
+    if (!on || !this.held || a?.id !== 'hamster' || a.step !== 0 || a.got.length || this.pencils.length || this.area !== 'class' || this.girl.seatTop === null) return;
+    const g = { x: 3.75, z: -1.7 };
+    this.stand(this.nora, NORA_CAGE.x, NORA_CAGE.z);
+    this.stand(this.girl, g.x, g.z);
+    this.face(this.nora, g.x + 0.3, g.z);
+    this.face(this.girl, CAGE.x, CAGE.z);
+    this.focus = () => [...this.herPts(), ...this.noraPts(), CAGE.clone(), CAGE.clone().setY(1.05), V(CAGE.x + 0.45, 0, CAGE.z)];
+    this.snap = true;
+  }
+
   runStep(def: QuestDef, index: number): Promise<void> | null {
     const step = def.steps[index];
     if ((step.where ?? 'home') !== 'school') return null;
