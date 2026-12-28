@@ -14,6 +14,7 @@
 // While a step runs she does not walk with the stick (the quest walks her: TownScene.questFoot), the park's things
 // to do keep quiet, and its "Get in" button gives way to the step's button. Nothing can be failed.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { audio } from '../../core/audio';
 import type { Capture } from '../../core/input';
 import { cloneModel, loadModel, type ModelAsset } from '../../core/models';
@@ -58,6 +59,38 @@ const SKY_Y = 12;         // the kite's height in the cloud game
 const SKY_AHEAD = 9;      // m north of her
 /** The shake shot's camera: from 30 degrees east of south (the tree's front, she and Dad on its west side). */
 const SHAKE_AZ = 30;
+
+let cloudGeo: { puffs: THREE.BufferGeometry; stars: THREE.BufferGeometry } | null = null;
+/** A fluffy ring of cloud to fly through: 2 m across, a 1.2 m hole, along Z; soft round puffs, white above and a cool
+ *  shade below, four gold stars on its front rim. (The prop in quest_props_2 has big flat faces: it read as grey rocks.) */
+function cloudRing(): THREE.Object3D {
+  if (!cloudGeo) {
+    const rnd = (i: number, k: number) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const parts: THREE.BufferGeometry[] = [];
+    const puff = (r: number, a: number, rr: number, z: number) => parts.push(new THREE.SphereGeometry(r, 18, 13).translate(Math.cos(a) * rr, Math.sin(a) * rr, z));
+    const N = 13;
+    for (let i = 0; i < N; i++) puff(0.215 + 0.055 * rnd(i, 1), ((i + 0.3 * rnd(i, 2)) / N) * Math.PI * 2, 0.8, 0.05 * (rnd(i, 3) - 0.5));
+    for (let i = 0; i < N; i++) puff(0.13 + 0.05 * rnd(i, 4), ((i + 0.5) / N) * Math.PI * 2, i % 2 ? 0.97 : 0.69, 0.1);
+    const puffs = mergeGeometries(parts)!;
+    const n = puffs.attributes.normal, col = new Float32Array(n.count * 3);
+    const top = new THREE.Color(0xffffff), low = new THREE.Color(0xd3def7), c = new THREE.Color();
+    for (let i = 0; i < n.count; i++) c.lerpColors(low, top, THREE.MathUtils.smoothstep(n.getY(i), -0.9, 0.1)).toArray(col, i * 3);
+    puffs.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const sh = new THREE.Shape();
+    for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + (k / 10) * Math.PI * 2, r = k % 2 ? 0.045 : 0.095; sh[k ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
+    const star = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 });
+    const stars = mergeGeometries([0, 1, 2, 3].map((k) => { const a = Math.PI / 4 + (k * Math.PI) / 2; return star.clone().translate(Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0.27); }))!;
+    parts.forEach((g) => g.dispose());
+    star.dispose();
+    cloudGeo = { puffs, stars };
+  }
+  const o = new THREE.Group();
+  // (it glows a little of itself: a cloud is never grey on the side away from the sun)
+  o.add(new THREE.Mesh(cloudGeo.puffs, cloudMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: 0xe6ecff, emissiveIntensity: 0.42 })));
+  o.add(new THREE.Mesh(cloudGeo.stars, starMat ??= new THREE.MeshStandardMaterial({ color: 0xffd34d, roughness: 0.4, emissive: 0xffa800, emissiveIntensity: 0.3 })));
+  return o;
+}
+let cloudMat: THREE.MeshStandardMaterial | null = null, starMat: THREE.MeshStandardMaterial | null = null;
 
 export interface KiteHost {
   town: TownScene;
@@ -421,6 +454,10 @@ export class KiteDay {
     her.play('kite_hold', 1, 0.3);
     if (d) { this.face(d, high.x, high.z); d.play('look_up', 1, 0.4); }
     this.setMode('climb', high, 3.1);
+    // (the park camera under the crane already goes to the picture it comes back to: her and the kite over her. It used
+    // to follow the kite up and away, and came back with her at the edge of the screen)
+    const fly = new THREE.Vector3(hp.x - 1.5, 4.4, hp.z - 1.4);
+    this.frameOn(() => [...this.body(her), fly.clone().setY(fly.y + 0.4), fly.clone().setY(fly.y - 1.0)], 60);
     this.beatOn = true;
     this.capture({ down: () => this.cam.skip(), move: () => {}, up: () => {} });
     const k = () => this.kite ? this.kite.position.clone() : high.clone();
@@ -429,9 +466,7 @@ export class KiteDay {
     this.beatOn = false;
     if (!this.h.live()) return;
     // it comes down a little where the park camera sees it flying over her
-    const fly = new THREE.Vector3(hp.x - 1.5, 4.4, hp.z - 1.4);
     this.setMode('climb', fly, 1.4);
-    this.frameOn(() => [...this.body(her), fly.clone().setY(fly.y + 0.4), fly.clone().setY(fly.y - 1.0)], 60);
     this.h.say('arianna', TEXT.kite.run.up, 1.8);
     await this.h.wait(1.8);
     if (!this.h.live()) return;
@@ -806,8 +841,7 @@ export class KiteDay {
   }
 
   private spawnRing(n: number) {
-    const o = makeProp(this.qa, 'cloud_ring');
-    o.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = false; });
+    const o = cloudRing();
     o.scale.setScalar(0.01);
     const K = this.skyK();
     // a ring that was missed comes round again nearer the kite (after two misses straight at it)

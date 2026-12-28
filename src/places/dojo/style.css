@@ -287,6 +287,9 @@
 .pl-dojo-pad .pic { display: block; width: 54px; height: 54px; flex-shrink: 0; }
 .pl-dojo-pad .pic svg { width: 100%; height: 100%; display: block; }
 .pl-dojo-pad span { overflow: hidden; text-overflow: ellipsis; }
+/* beside "Leave" there is less room: the picture over the word, so the word is always whole */
+.pl-dojo-pad.narrow { flex-direction: column; gap: 0; padding: 4px 8px 6px; font-size: 21px; line-height: 1.05; }
+.pl-dojo-pad.narrow .pic { width: 46px; height: 46px; }
 .pl-dojo-pad .num {
   position: absolute; left: 8px; top: 6px; width: 22px; height: 22px; border-radius: 50%;
   background: var(--c); color: #fff; font-size: 15px; line-height: 22px; text-align: center;

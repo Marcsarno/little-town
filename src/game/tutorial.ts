@@ -7,7 +7,7 @@
 //              in the thumb zone the way the line goes. Done when she has followed it there.
 //   2. sparkle "Sparkles mean: something to do!" He sits by it. A tap anywhere (or a few seconds) goes on.
 //   3. pet     "Pet me! Tap the big button!" The action button says "Pet Baxter"; a hand points at it. Pressing it:
-//              a happy hop, a woof, hearts. "Woof! I love you!"
+//              he trots to her side, she kneels and strokes him (hearts), a happy hop, a woof. "Woof! I love you!"
 //   4. lead    "Lost? Tap me for help!" The tutorial is done (saved). From here following him is optional: a tap
 //              on him opens his help card (src/game/quests/help.ts) with what is next and "Show me!".
 // A "Skip" button (top right, nowhere near the action button) is there the whole time. Shown once: finished or
@@ -19,6 +19,7 @@ import { save, writeSave } from '../core/save';
 import type { Stage } from '../core/stage';
 import type { Hud } from '../ui/hud';
 import type { ActionCandidate } from './action';
+import { addPackClips } from './clip-pack';
 import type { Baxter } from './baxter';
 import type { World } from './collision';
 import type { Fx } from './fx';
@@ -50,6 +51,10 @@ export class Tutorial {
   private skipBtn: HTMLButtonElement;
   private walked = 0;
   private lastPos = new THREE.Vector3();
+  /** While she pets him: his place beside her, how long she has knelt (s; -1 = not yet) and the hearts so far. */
+  private petAt: { x: number; z: number } | null = null;
+  private kneelT = -1;
+  private hearts = 0;
   /** Steps taken, for the tests. */
   readonly log: string[] = [];
 
@@ -88,6 +93,7 @@ export class Tutorial {
   start() {
     if (this.active) return;
     this.go('arrive');
+    void addPackClips(this.d.player.actor, ['kneel_pet']).catch(() => []);
     this.skipBtn.hidden = false;
     this.d.stage.container.classList.add('tutorial');
   }
@@ -100,6 +106,7 @@ export class Tutorial {
   }
 
   private finish() {
+    this.letGo();
     save.tutorialDone = true;
     writeSave();
     this.step = 'done';
@@ -157,12 +164,61 @@ export class Tutorial {
   private pet() {
     if (this.step !== 'pet') return;
     const b = this.d.baxter, p = this.d.player;
-    p.actor.yaw = Math.atan2(b.pos.x - p.pos.x, b.pos.z - p.pos.z);
-    void b.actor.playOnce('jump');
-    audio.bark();
-    for (let i = 0; i < 3; i++) this.d.fx.burst(new THREE.Vector3(b.pos.x, 0.45 + i * 0.12, b.pos.z), [0xff7aa8, 0xffb3d1, 0xff4f86][i], 10);
-    audio.sparkle(0.1);
+    // he trots round to her side (side-on to the camera, a little toward it, so both faces show) and she kneels to him
+    const w = this.d.world, first = Math.sign(b.pos.x - p.pos.x) || 1;
+    const spots = [first, -first].map((side) => {
+      const at = { x: p.pos.x + side * 0.52, z: p.pos.z + 0.17 }, free = w.nearestFree(at.x, at.z);
+      return { free, off: Math.hypot(free.x - at.x, free.z - at.z) + (w.clearLine(p.pos, free) ? 0 : 1) };
+    });
+    const to = (spots[0].off < 0.15 || spots[0].off <= spots[1].off ? spots[0] : spots[1]).free;
+    b.follow = false;
+    p.locked = true;
+    this.petAt = to;
+    this.kneelT = -1;
+    audio.pop(1.4);
+    void b.actor.moveTo(to.x, to.z, 1.5, w);
     this.go('petted');
+  }
+
+  /** The petting: she turns to him, kneels when he is there, two strokes with hearts, a happy hop, and up again. */
+  private updatePet(dt: number, since: number) {
+    const to = this.petAt;
+    if (!to) return;
+    const b = this.d.baxter, p = this.d.player;
+    p.actor.faceToward(to.x, to.z, dt, 9);
+    if (this.kneelT < 0) {
+      if (b.actor.moving && since < 1.6) return;
+      if (b.actor.moving) b.actor.stop();
+      this.kneelT = 0;
+      this.hearts = 0;
+      b.actor.rest = 'sit';
+      b.actor.locomote(0);
+      if (p.actor.has('kneel_pet')) p.actor.rest = 'kneel_pet';
+      return;
+    }
+    this.kneelT += dt;
+    b.actor.faceToward(p.pos.x, p.pos.z, dt, 8);
+    if (this.hearts < 3 && this.kneelT > 0.45 + this.hearts * 0.75) {
+      this.d.fx.hearts(new THREE.Vector3(b.pos.x, 0.5 + this.hearts * 0.08, b.pos.z), 5);
+      this.hearts++;
+      audio.sparkle(0.08);
+    }
+    if (this.kneelT > 2.75) {
+      this.letGo();
+      void b.actor.playOnce('jump');
+      audio.bark();
+    }
+  }
+
+  /** Both free again (the end of the petting, or Skip in the middle of it). */
+  private letGo() {
+    if (!this.petAt) return;
+    this.petAt = null;
+    const b = this.d.baxter, p = this.d.player;
+    b.actor.stop();
+    b.follow = true;
+    p.locked = false;
+    if (p.actor.rest === 'kneel_pet') p.actor.rest = 'idle';
   }
 
   /** Every frame (game time). `busy`: a station or a close-up is on (the tutorial waits). */
@@ -171,6 +227,7 @@ export class Tutorial {
     this.t += dt;
     const d = this.d, p = d.player.pos, b = d.baxter.pos;
     this.placeBubble();
+    if (!this.petAt && this.step === 'petted') this.kneelT += dt;
     if (busy) { this.bubble.style.visibility = 'hidden'; d.hud.hand(null); return; }
     this.bubble.style.visibility = 'visible';
     const since = this.t - this.stepT;
@@ -225,8 +282,9 @@ export class Tutorial {
       case 'petted': {
         d.hud.hand(null);
         d.guide.setTarget(null);
-        this.say(TUTORIAL.petted);
-        if (since > 2.2) {
+        this.updatePet(dt, since);
+        if (this.kneelT > 0.4) this.say(TUTORIAL.petted);
+        if (!this.petAt && this.kneelT > 3.4) {
           // done for good from here; the guide takes over (the quest's "!" or step)
           save.tutorialDone = true;
           writeSave();
@@ -265,6 +323,7 @@ export class Tutorial {
   }
 
   dispose() {
+    this.letGo();
     this.bubble.remove();
     this.skipBtn.remove();
     this.d.stage.container.classList.remove('tutorial');

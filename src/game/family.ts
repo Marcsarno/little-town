@@ -10,6 +10,7 @@
 //  - a person whose model is missing is simply not there (no placeholder stand-in, no button);
 //  - her control comes back when the together-action ends, and always within a few seconds (failsafe).
 import * as THREE from 'three';
+import { heartTexture } from './hearts';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { audio } from '../core/audio';
 import { save } from '../core/save';
@@ -90,6 +91,8 @@ interface Member {
   walk?: boolean;
   /** Bumped by every walkTo, so an older walk stops when a new one starts. */
   walkId?: number;
+  /** Quests: on her way to a quest pose on foot (she stands and talks first): seconds since the talk ended. */
+  go?: { t: number; x: number; y: number; z: number; yaw: number; clip: string } | null;
 }
 
 /** How a tall person's high-five lines up with Arianna's hand (solved once, from the clips themselves). */
@@ -160,29 +163,6 @@ function makeBook(k: number) {
   g.position.set(0.09, 0.02, 0.05);
   g.scale.setScalar(k);
   return g;
-}
-
-let heartTex: THREE.CanvasTexture | null = null;
-function heartTexture() {
-  if (heartTex) return heartTex;
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#ff5f8f';
-  g.beginPath();
-  g.moveTo(32, 56);
-  g.bezierCurveTo(4, 36, 6, 8, 24, 10);
-  g.bezierCurveTo(30, 11, 32, 16, 32, 18);
-  g.bezierCurveTo(32, 16, 34, 11, 40, 10);
-  g.bezierCurveTo(58, 8, 60, 36, 32, 56);
-  g.fill();
-  g.fillStyle = 'rgba(255,255,255,0.55)';
-  g.beginPath();
-  g.ellipse(21, 22, 6, 4, -0.6, 0, Math.PI * 2);
-  g.fill();
-  heartTex = new THREE.CanvasTexture(c);
-  heartTex.colorSpace = THREE.SRGBColorSpace;
-  return heartTex;
 }
 
 /** The three bones that bend a person forward at the waist with the legs left where they are. */
@@ -716,6 +696,7 @@ export class Family {
       }
       const pose = this.posed.get(m.id);
       if (m.walk) { if (m.bubble && !m.bubble.el.hidden) m.bubble.el.hidden = true; }
+      else if (m.go && pose && this.run?.m !== m) this.updateGo(m, dt);
       else if (pose && this.run?.m !== m) this.holdPose(m, pose, dt);
       else if (this.run?.m !== m) this.everyday(m, dt, calm);
       this.stepActor(m, dt);
@@ -773,6 +754,7 @@ export class Family {
     const a = m.actor!;
     const pose = this.posed.get(m.id);
     if (m.walk) return 0;
+    if (m.go) return m.go.y;
     if (pose && m.state !== 'act') return this.seatY(m, pose.clip, pose.seat);
     if (m.state === 'act') return m.y;
     const seatedClip = a.current === 'hand_up' || a.current === 'sit' || a.current === 'read_sit' ? a.current : m.want;
@@ -1146,6 +1128,7 @@ export class Family {
   /** Hold a person in a pose for a quest (null: back to their own day, at their own place). */
   questPose(id: FamilyId, pose: QuestPose | null) {
     const m = this.members.find((x) => x.id === id);
+    if (m?.go) { m.go = null; if (m.walk) this.stopWalk(id); }
     if (pose) this.posed.set(id, pose);
     else if (this.posed.delete(id) && m?.actor) {
       // back home with a soft pop, as if they had walked there
@@ -1161,6 +1144,39 @@ export class Family {
       m.actor.object.position.set(pose.x, this.seatY(m, pose.clip, pose.seat), pose.z);
       m.actor.yaw = pose.yaw;
     }
+  }
+
+  /**
+   * The same, on foot when she can see them: they stay for what is said and then walk there (nobody blinks away in
+   * front of her while still talking). Someone out of the picture is simply there.
+   */
+  questGo(id: FamilyId, pose: QuestPose) {
+    const m = this.members.find((x) => x.id === id), a = m?.actor;
+    const p = a?.object.position;
+    const far = p ? Math.hypot(p.x - pose.x, p.z - pose.z) : 0;
+    if (!m || !a || !p || pose.seat !== undefined || pose.asleep || this.posed.has(id) || far < 0.6 || !this.shownNow(id) || !this.onScreen(p)) { this.questPose(id, pose); return; }
+    this.posed.set(id, pose);
+    if (m.bubble) m.bubble.el.hidden = true;
+    m.state = 'base';
+    // (someone sitting stays sitting for the talk, and gets up to go)
+    m.go = { t: 0, x: p.x, y: p.y > 0.03 ? p.y : 0, z: p.z, yaw: a.yaw, clip: p.y > 0.03 ? 'sit' : 'idle' };
+  }
+
+  private onScreen(p: THREE.Vector3) {
+    const q = p.clone().setY(0.8).project(this.d.camera());
+    return q.z < 1 && Math.abs(q.x) < 1.15 && Math.abs(q.y) < 1.1;
+  }
+
+  /** Before setting off: standing where they are, turned to her while the quest talks. */
+  private updateGo(m: Member, dt: number) {
+    const g = m.go!, pose = this.posed.get(m.id);
+    if (!pose) { m.go = null; return; }
+    this.holdPose(m, { x: g.x, z: g.z, yaw: g.yaw, clip: g.clip }, dt);
+    g.t = this.quiet ? 0 : g.t + dt;
+    if (g.t < 0.35) return;
+    m.walk = true;
+    m.actor!.rest = 'idle';
+    void this.walkTo(m.id, pose.x, pose.z, 1.5).then(() => { if (m.go === g) m.go = null; });
   }
 
   /** People who turn to her while a quest talks (an empty list: nobody). */

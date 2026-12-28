@@ -1239,11 +1239,11 @@ def kneel_pet(g, t):
     T = 2.4
     base = _seiza(g)
     del base["wRh"], base["wLh"]
-    base.update(hips=(0, 14, 0), spine=(0, 12, 0), chest=(0, 6, 0), head=(-6, 14, 6), legR=(54, 7, 142, 3, -80),
+    base.update(hips=(0, 14, 0), spine=(0, 12, 0), chest=(0, 6, 0), neck=(0, -8, 0), head=(-6, -10, 6), legR=(54, 7, 142, 3, -80),
                 legL=(54, 7, 142, 3, -80), pwR=1.0, pwL=1.0)
     left = (-0.11, 0.19, 0.2)
     k1 = over(base, wRw=(0.10, 0.30, 0.30), wLw=left, handR=(-10, 0), handL=(-30, 0))
-    k2 = over(base, wRw=(0.06, 0.42, 0.28), wLw=left, handR=(-20, 0), handL=(-30, 0), chest=(0, 10, 0), head=(-4, 16, 6))
+    k2 = over(base, wRw=(0.06, 0.42, 0.28), wLw=left, handR=(-20, 0), handL=(-30, 0), chest=(0, 10, 0), head=(-4, -9, 6))
     lift = over(base, wRw=(0.10, 0.33, 0.36), wLw=left, handR=(10, 0), handL=(-30, 0))
     keys = [(0.0, k1), (0.55, k2), (0.85, lift), (1.2, k1), (1.75, k2), (2.05, lift), (2.4, k1)]
     return with_blink(curve(keys, t, loop=True, T=T), t, (0.9,))

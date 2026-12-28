@@ -85,6 +85,7 @@ export class TennisQuests extends AwayQuests {
   private trophy: THREE.Object3D | null = null;
   /** Her resting clip before the match's high five swapped it for 'idle'. */
   private herRest: string | null = null;
+  private fiveRest: string | null = null;
   /** The match step is on (no "Back to town"; the iPad waits). */
   private matchUp = false;
   private mlog: string[] = [];
@@ -544,6 +545,10 @@ export class TennisQuests extends AwayQuests {
     const spot = at.clone().addScaledVector(FIVE_DIR, FIVE_GAP);
     const herYaw = Math.atan2(FIVE_DIR.x, FIVE_DIR.z), hisYaw = herYaw + Math.PI;
     this.club.questFace = { her: herYaw, coach: hisYaw };
+    // her racket away and her plain idle: in the ready crouch it poked right through him
+    this.fiveRest ??= her.actor.rest;
+    her.actor.rest = 'idle';
+    her.racket.visible = false;
     this.kit.place(null, spot);
     await this.until(() => this.kit.settled('coach', 0.05));
     await this.wait(0.5);
@@ -569,6 +574,7 @@ export class TennisQuests extends AwayQuests {
   /** The quest is over: the robot and its balls go, the bench goes back, Coach Theo has his racket again. */
   private botDone() {
     if (!this.bot) return;
+    if (this.fiveRest) { this.kit.her.actor.rest = this.fiveRest; this.kit.her.racket.visible = true; this.fiveRest = null; }
     this.bot.dispose();
     this.bot = null;
     this.botP = null;

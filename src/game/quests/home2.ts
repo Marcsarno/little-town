@@ -9,6 +9,7 @@
 // tap skips it.
 import { gaze } from '../follow-through';
 import * as THREE from 'three';
+import type { QuestPose } from '../family';
 import { audio } from '../../core/audio';
 import { save } from '../../core/save';
 import type { Actor } from '../actor';
@@ -387,6 +388,7 @@ export class HomeQuests2 {
     this.salute = [];
     this.sub = null;
     this.beat = false;
+    this.h.cam.release();
     const f = this.d.family;
     for (const id of ['mom', 'dad', 'lilah', 'djadju', 'babcia'] as FamilyId[]) { f?.stopWalk(id); f?.questPose(id, null); }
     for (const id of ['towel', 'batter', 'griddle']) { const r = this.d.scene.getObjectByName(`ph_${id}`); if (r) r.visible = false; }
@@ -994,10 +996,12 @@ export class HomeQuests2 {
       void addPackClips(f.actorOf('babcia') ?? d.player.actor, ['look_up']);
       void addPackClips(f.actorOf('dad') ?? d.player.actor, ['eat_sit']);
     }
-    if (dj) f?.questPose('djadju', dj);
+    // (the quest starts wherever Djadju told his story: they walk to the kitchen when he has finished it)
+    const to = (id: FamilyId, p: QuestPose) => { if (step === 0) f?.questGo(id, p); else f?.questPose(id, p); };
+    if (dj) to('djadju', dj);
     if (step < 4) {
-      f?.questPose('babcia', { ...PAN.babcia, clip: step === 2 ? 'look_up' : 'idle' });
-      f?.questPose('mom', { ...PAN.mom, clip: 'idle' });
+      to('babcia', { ...PAN.babcia, clip: step === 2 ? 'look_up' : 'idle' });
+      to('mom', { ...PAN.mom, clip: 'idle' });
     }
     if (step === 3) f?.questPose('lilah', { ...PAN.lilah, clip: 'idle' });
     if (step >= 2 && step <= 3) { this.makeCeiling(); if (!this.cake) this.stickCake(); }
@@ -1248,7 +1252,7 @@ export class HomeQuests2 {
   private toothWorld(step: number) {
     const f = this.d.family;
     if (step >= 4) return;   // the morning: as the last step left it (Lilah up with her coin)
-    if (step <= 1 || (step === 2 && !this.day)) f?.questPose('lilah', { ...TOOTH.lilah, clip: 'idle' });
+    if (step <= 1 || (step === 2 && !this.day)) { if (step === 0) f?.questGo('lilah', { ...TOOTH.lilah, clip: 'idle' }); else f?.questPose('lilah', { ...TOOTH.lilah, clip: 'idle' }); }
     else f?.questPose('lilah', { ...TOOTH.bean, clip: 'sit', seat: TOOTH.bean.seat, asleep: true });
     if (step === 0 && !this.named('q_apple')) this.makeApple();
     if (step === 1 && !this.named('q_tooth')) { const t = this.put(this.prop('tooth')); t.name = 'q_tooth'; this.holdUp(this.d.player.actor, t, V(0, 1, 0), V(0, 0, 1), V(0, 0, 0)); }
@@ -2050,8 +2054,8 @@ export class HomeQuests2 {
     this.sitHer();
     // CAM: a dolly in to the tripod's view (from the north, the TV's side: everyone faces it)
     this.sub = () => V(SOFA.x, 0.8, SOFA.z + 0.2);
-    await h.cam.dolly(V(SOFA.x, 0.8, SOFA.z + 0.2), { dir: V(0.12, 0, -1), from: 3.4, to: 2.8, height: 1.1, secs: 1.8, hold: 0.8, fov: 54, lookY: 0.8 });
-    this.sub = null;
+    await h.cam.dolly(V(SOFA.x, 0.8, SOFA.z + 0.2), { dir: V(0.12, 0, -1), from: 3.4, to: 2.8, height: 1.1, secs: 1.8, hold: 0.8, fov: 54, lookY: 0.8, stay: true });
+    // (held: the "Cheese!" step goes on from this picture)
     this.beat = false;
     h.done(def, index);
   }
@@ -2110,12 +2114,29 @@ export class HomeQuests2 {
     pr.scale.setScalar(2.4);
     const pic = pr.getObjectByName('photo_print_picture') as THREE.Mesh | undefined;
     if (pic?.isMesh) pic.material = new THREE.MeshBasicMaterial({ map: rt.texture });
-    const from = V(TRIPOD.x, TRIPOD.lensY, TRIPOD.z + 0.2);
-    // (behind the sofa, where the play camera sees them: in front of it the family hid them)
-    const to = V(SOFA.x - 0.95 + n * 0.55, 0.01, SOFA.z + 1.6);
-    await this.h.anim(0.6, (k) => {
-      pr.position.set(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k + Math.sin(Math.PI * k) * 0.4, from.z + (to.z - from.z) * k);
-      pr.rotation.set(-Math.PI / 2 * k, 0, (1 - k) * 0.6);
+    // it pops up big in front of the camera (a good look at what went wrong), then lands on the coffee table, the
+    // four of them in a row, the right way up for the tripod's view
+    const cam = this.d.camera() as THREE.PerspectiveCamera;
+    const eye = cam.getWorldPosition(new THREE.Vector3()), fwd = cam.getWorldDirection(new THREE.Vector3());
+    const near = eye.clone().addScaledVector(fwd, 1.25), low = near.clone().add(V(0, -0.7, 0));
+    const qNear = cam.getWorldQuaternion(new THREE.Quaternion());
+    const qFlat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, Math.PI));
+    const tz = COFFEE.z - 0.2, tx = COFFEE.x + 0.45 - n * 0.3;
+    const to = V(tx, this.topAt(tx, tz, 0.4) + 0.012 + n * 0.001, tz);
+    const wob = new THREE.Quaternion(), axis = V(0, 0, 1);
+    pr.position.copy(low);
+    audio.pop(1.2);
+    await this.h.anim(0.35, (k) => {
+      const e = 1 - (1 - k) ** 3;
+      pr.position.lerpVectors(low, near, e);
+      pr.quaternion.copy(qNear).multiply(wob.setFromAxisAngle(axis, (1 - e) * 0.7 - 0.06));
+      pr.scale.setScalar(3.6 * (0.4 + 0.6 * e));
+    });
+    await this.h.wait(n === 3 ? 1.5 : 1.1);
+    await this.h.anim(0.5, (k) => {
+      pr.position.lerpVectors(near, to, k).y += Math.sin(Math.PI * k) * 0.2;
+      pr.quaternion.slerpQuaternions(qNear, qFlat, k);
+      pr.scale.setScalar(3.6 + (1.9 - 3.6) * k);
     });
   }
 
@@ -2125,7 +2146,14 @@ export class HomeQuests2 {
     if (!this.seated) this.sitHer();
     const btn = this.named('q_tripod')?.getObjectByName('camera_tripod_button') as THREE.Mesh | undefined;
     const here = () => ({ at: me.pos.clone().setY(0.6), floor: me.pos.clone().setY(0), name: 'spot:sofa' });
+    // CAM: the tripod's view the whole time, from the first "Cheese!" to the picture on the wall: the gags, the faces
+    // and what they say about each picture are all seen from the front (it used to go back behind the sofa every time)
+    this.sub = () => V(SOFA.x, 0.8, SOFA.z);
+    const tripod = (secs: number, hold: number) => h.cam.dolly(V(SOFA.x, 0.8, SOFA.z + 0.2), { dir: V(0.12, 0, -1), from: 3.4, to: 3.2, height: 1.1, secs, hold, fov: 64, lookY: 0.8, stay: true });
+    await tripod(0.6, 0);
+    if (!h.live) return;
     for (let n = 0; n < 4 && h.live; n++) {
+      h.cam.playOn();
       if (btn) btn.scale.setScalar(1.4);
       await this.press(`quest:photo:cheese${n}`, T.photo.cheese.button, '📸', here, 1, false);
       if (!h.live) return;
@@ -2133,9 +2161,7 @@ export class HomeQuests2 {
       this.beat = true;
       gaze.on = false;             // (everybody looks into the camera)
       audio.tone({ freq: 700, dur: 0.1, vol: 0.05, type: 'sine' });
-      // CAM: the tripod's view for each shot (in, the shot, back out): the gags are seen from the front
-      this.sub = () => V(SOFA.x, 0.8, SOFA.z);
-      const shot = h.cam.dolly(V(SOFA.x, 0.8, SOFA.z + 0.2), { dir: V(0.12, 0, -1), from: 3.4, to: 3.2, height: 1.1, secs: 0.6, hold: n === 3 ? 2.6 : 2.2, fov: 64, lookY: 0.8 });
+      const shot = tripod(0.6, n === 3 ? 2.6 : 2.2);
       await h.wait(0.6);
       // the first three go wrong
       const dog0 = b.pos.clone();
@@ -2170,23 +2196,29 @@ export class HomeQuests2 {
       await this.flash();
       const rt = this.snap(n === 3 ? 320 : 192, n === 3 ? 256 : 192);
       if (n === 3) this.keepPicture(rt);
-      // (the print comes out once the camera is back: it never flies through the tripod's picture)
       await shot;
+      h.cam.playOn();
       gaze.on = true;
-      this.sub = null;
       await this.print(rt, n);
       if (n < 3) {
         await h.talk(T.photo.cheese.oops[n]);
-        if (n === 0) { b.pos.copy(dog0); b.actor.play('sit_idle'); }
+        if (n === 0) {
+          const j = b.pos.clone();
+          void b.actor.playOnce('jump_in');
+          await this.h.anim(0.4, (k) => b.pos.set(j.x + (dog0.x - j.x) * k, j.y * (1 - k) + Math.sin(Math.PI * k) * 0.3, j.z + (dog0.z - j.z) * k));
+          b.pos.copy(dog0);
+          b.actor.play('sit_idle');
+        }
         if (elfBack) { e.object.position.copy(elfBack.pos); e.yaw = elfBack.yaw; e.rest = elfBack.rest; e.play(e.rest); }
       } else {
         // the perfect one: up it goes on the wall (CAM: a short look at the wall, the photo pops up there, then back)
         await h.talk(T.photo.cheese.after);
         if (!h.live) return;
         const wall = V(WALL_PHOTO.x, WALL_PHOTO.y, WALL_PHOTO.z);
+        this.beat = true;
         this.sub = () => wall;
         this.freeCam = true;
-        const look = h.cam.dolly(wall, { dir: V(0.2, 0, 1), from: 2.6, to: 2.0, height: 0.05, secs: 2.6, hold: 0.6, fov: 50 });
+        const look = h.cam.dolly(wall, { dir: V(0.2, 0, 1), from: 2.6, to: 2.0, height: 0.05, secs: 2.6, hold: 0.6, fov: 50, cut: true });
         await h.wait(0.9);
         this.hangPhoto(rt.texture);
         this.wallPhoto?.scale.setScalar(0.01);

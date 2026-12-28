@@ -87,6 +87,7 @@ export class Pads {
       b.style.left = x + 'px';
       b.style.top = y + 'px';
       b.style.width = w + 'px';
+      b.classList.toggle('narrow', w < 150);
       b.style.height = PAD_H + 'px';
     };
     const n = top.length;

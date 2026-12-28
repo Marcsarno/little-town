@@ -87,7 +87,8 @@ export class QuestCam {
   /** A tap: the move goes straight to a short ease back to the normal view; a slowmo ends. */
   skip() {
     const s = this.shot;
-    if (s && s.phase !== 'out' && s.phase !== 'held') this.beginOut(s, SKIP_OUT);
+    // (a shot that stays goes straight to its last picture: a tap never drops it back to the normal view)
+    if (s && s.stay && s.phase !== 'held') { s.phase = 'held'; s.res(); } else if (s && s.phase !== 'out' && s.phase !== 'held') this.beginOut(s, SKIP_OUT);
     if (this.slow) { this.slow.t = Math.max(this.slow.t, this.slow.secs); }
   }
 
@@ -160,6 +161,11 @@ export class QuestCam {
     this.slow?.res();
     this.log.push('slowmo');
     return new Promise<void>((res) => (this.slow = { t: 0, secs: Math.min(1, secs), scale, res }));
+  }
+
+  /** Play goes on in a held (stay) shot: the HUD and the button back over its picture. */
+  playOn() {
+    if (this.shot?.phase === 'held') this.rig.hud?.(false);
   }
 
   /** A held (stay) shot eases back to the normal view. */

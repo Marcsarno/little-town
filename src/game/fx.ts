@@ -1,6 +1,7 @@
 // Little celebrations: confetti, sparkle bursts, and the hint trail that drifts from Arianna
 // toward Gumdrop when she needs help finding him.
 import * as THREE from 'three';
+import { Hearts } from './hearts';
 
 const CONFETTI_MAX = 320;
 const SPARK_MAX = 400;
@@ -37,7 +38,9 @@ export class Fx {
   private sparks: Spark[] = [];
   private points: THREE.Points;
   private pos = new Float32Array(SPARK_MAX * 3);
-  private col = new Float32Array(SPARK_MAX * 3);
+  /** r, g, b and how solid: the sparks keep their own colour (they used to be added to the picture, and every
+   *  colour came out white in a bright room). */
+  private col = new Float32Array(SPARK_MAX * 4);
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private one = new THREE.Vector3(1, 1, 1);
@@ -45,6 +48,7 @@ export class Fx {
   private trailLen = 0;
   private trailStrength = 0;
   private trailAcc = 0;
+  private heartsFx: Hearts;
 
   constructor(scene: THREE.Scene) {
     this.confetti = new THREE.InstancedMesh(
@@ -57,14 +61,20 @@ export class Fx {
     for (let i = 0; i < CONFETTI_MAX; i++) this.confetti.setColorAt(i, COLORS[i % COLORS.length]);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(this.col, 4));
     geo.setDrawRange(0, 0);
     this.points = new THREE.Points(geo, new THREE.PointsMaterial({
       size: 0.16, map: starTexture(), vertexColors: true, transparent: true, depthWrite: false,
-      blending: THREE.AdditiveBlending, toneMapped: false,
+      toneMapped: false,
     }));
     this.points.frustumCulled = false;
     scene.add(this.confetti, this.points);
+    this.heartsFx = new Hearts(scene);
+  }
+
+  /** Little hearts floating up from a point. */
+  hearts(at: THREE.Vector3, n = 6) {
+    this.heartsFx.burst(at, n);
   }
 
   confettiAt(at: THREE.Vector3, n = 140) {
@@ -117,6 +127,7 @@ export class Fx {
   }
 
   update(dt: number) {
+    this.heartsFx.update(dt);
     // confetti
     for (let i = this.bits.length - 1; i >= 0; i--) {
       const b = this.bits[i];
@@ -167,7 +178,7 @@ export class Fx {
       }
       const k = Math.min(1, s.life / s.max * 2.5) * (s.trail ? (this.trailStrength > 1 ? 1 : 0.7) : 1);
       this.pos.set([s.p.x, s.p.y, s.p.z], n * 3);
-      this.col.set([s.c.r * k, s.c.g * k, s.c.b * k], n * 3);
+      this.col.set([s.c.r, s.c.g, s.c.b, k], n * 4);
       n++;
     }
     const geo = this.points.geometry;
@@ -178,6 +189,7 @@ export class Fx {
   }
 
   dispose() {
+    this.heartsFx.dispose();
     this.confetti.geometry.dispose();
     (this.confetti.material as THREE.Material).dispose();
     this.confetti.dispose();

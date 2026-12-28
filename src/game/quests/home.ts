@@ -405,9 +405,12 @@ export class HomeQuests implements QuestScene {
   }
 
   async talk(lines: Line[]) {
+    const other = lines.map((l) => l[0]).find(isFamily);
+    let stepped = false;
     for (const [who, text] of lines) {
       if (!this.live) return;
       await this.idle();
+      if (!stepped && other) { stepped = true; this.stepBeside(other); }
       this.quip = null;
       const p = this.d.player;
       p.locked = true;
@@ -426,6 +429,32 @@ export class HomeQuests implements QuestScene {
     if (this.d.family) {
       this.d.family.quiet = false;
       this.d.family.faceHer([]);
+    }
+  }
+
+  /**
+   * Before a talk: when one of the two would hide the other from the camera (it looks from the south, so one stands
+   * right in front of the other), she takes a step to the speaker's side; both faces show while they talk.
+   */
+  private stepBeside(who: FamilyId) {
+    const p = this.d.player, w = this.d.world, at = this.d.family?.posOf(who);
+    if (!at || p.scripted || !this.d.family?.shownNow(who)) return;
+    const dx = p.pos.x - at.x, dz = p.pos.z - at.z;
+    if (Math.abs(dx) > 0.42 || Math.abs(dz) > 1.7) return;
+    const first = Math.sign(dx) || 1;
+    for (const side of [first, -first]) {
+      for (const z of [0.2, 0.45, 0, 0.7, dz]) {
+        const to = { x: at.x + side * 0.72, z: at.z + z }, f = w.nearestFree(to.x, to.z);
+        if (Math.hypot(f.x - to.x, f.z - to.z) > 0.12 || !w.clearLine(p.pos, f)) continue;
+        p.scripted = true;
+        // (turned to the speaker, and a little to the camera; never held longer than the step takes)
+        void Promise.race([p.actor.moveTo(f.x, f.z, p.walkSpeed, w), this.wait(1.4)]).then(() => {
+          if (p.actor.moving) p.actor.stop();
+          p.actor.yaw = Math.atan2(at.x - f.x, at.z - f.z + 0.35);
+          p.scripted = false;
+        });
+        return;
+      }
     }
   }
 

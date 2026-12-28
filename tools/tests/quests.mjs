@@ -60,6 +60,7 @@ const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const dist = opt('--dist', null);
 const shots = opt('--shots', null);
 const only = opt('--only', null)?.split(',') ?? null;
+const justQuest = opt('--quest', null);   // r, s, t: this quest alone (e.g. --only r --quest photo)
 const run = (k) => !only || only.includes(k);
 if (shots) fs.mkdirSync(shots, { recursive: true });
 
@@ -2004,6 +2005,7 @@ try {
     const ten = ['pierogi', 'shoe', 'cookies', 'socks', 'snore', 'art', 'ducks', 'balls', 'match', 'gi', 'hamster', 'surprise'];
     const NEW = [['bathrun', 3, 6, 'keep_duckie'], ['pancake', 3, 6, 'keep_pancake'], ['tooth', 3, 6, 'keep_tooth'], ['snack', 2, 5, 'keep_spoon'], ['photo', 4, 8, 'keep_photo']];
     for (const [id, stars, bubbles, keepsake] of NEW) {
+      if (justQuest && id !== justQuest) continue;
       const g = await Game.open(`r-${id}`);
       const d = [...ten, ...NEW.slice(0, NEW.findIndex((x) => x[0] === id)).map((x) => x[0])];
       await g.page.evaluate((d) => __lt.setQuests({ done: d, keepsakes: [], times: Object.fromEntries(d.map((x) => [x, 1])), active: null }), d);

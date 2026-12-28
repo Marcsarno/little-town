@@ -13,6 +13,7 @@
 //    a held drag walks), and "Car" works at any moment;
 //  - the camera keeps her at least HER_PX_MIN px tall and frames the friend or toy she is using.
 import * as THREE from 'three';
+import { heartTexture } from '../../game/hearts';
 import { audio } from '../../core/audio';
 import type { Stick } from '../../core/input';
 import { loadModel, cloneModel } from '../../core/models';
@@ -97,29 +98,6 @@ interface Friend {
   cheerT: number;
 }
 
-/** Fresh hearts texture (the family's look). */
-let heartTex: THREE.CanvasTexture | null = null;
-function heartTexture() {
-  if (heartTex) return heartTex;
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#ff5f8f';
-  g.beginPath();
-  g.moveTo(32, 56);
-  g.bezierCurveTo(4, 36, 6, 8, 24, 10);
-  g.bezierCurveTo(30, 11, 32, 16, 32, 18);
-  g.bezierCurveTo(32, 16, 34, 11, 40, 10);
-  g.bezierCurveTo(58, 8, 60, 36, 32, 56);
-  g.fill();
-  g.fillStyle = 'rgba(255,255,255,0.55)';
-  g.beginPath();
-  g.ellipse(21, 22, 6, 4, -0.6, 0, Math.PI * 2);
-  g.fill();
-  heartTex = new THREE.CanvasTexture(c);
-  heartTex.colorSpace = THREE.SRGBColorSpace;
-  return heartTex;
-}
 interface Heart { s: THREE.Sprite; v: THREE.Vector3; age: number; life: number }
 
 /** Free a model's GPU memory (geometry, materials, textures). */
