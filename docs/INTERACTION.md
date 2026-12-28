@@ -148,7 +148,7 @@ words are in `src/game/quests/text.ts` `TUTORIAL`):
 |---|---|---|---|
 | follow | "Woof! Hi, Ari! Follow me!" | one line of paw prints from her feet to the nearest sparkling chore (a beacon on it, every other sparkle dimmed); he trots ahead on it; a hand shows the thumb sliding the way the line goes | she is there (within 1 m: the line ends, the big button offers the chore and pops once with a hand) |
 | sparkle | "Sparkles mean: something to do!" | he sits by the sparkle; the button offers only that chore | a tap, or 4.5 s |
-| pet | "Pet me! Tap the big button!" | the action button says "🐶 Pet Baxter" (tier -1, always offered: nothing else can take the button) | she presses it: a hop, a woof, hearts, "Woof! I love you!" |
+| pet | "Pet me! Tap the big button!" | the action button says "🐶 Pet Baxter" (tier -1, always offered: nothing else can take the button) | she presses it: he trots to her side, she kneels and pets him, hearts, a hop, "Woof! I love you!" |
 | lead | "Lost? Tap me for help!" | done; from here a tap on him opens his help card (section 8) | done |
 
 - A **Skip** button is in the top band on the right (where the jobs pill is; the pill hides while the
@@ -339,7 +339,7 @@ action button or something."
 
 | task | steps (button words) | notes |
 |---|---|---|
-| Pet Baxter (tutorial) | "Pet Baxter" | one press: hop, woof, hearts |
+| Pet Baxter (tutorial) | "Pet Baxter" | one press: she kneels and pets him, hearts, a hop |
 | Make the bed | "Pull it up!" (swipe) / "Fluff the pillows!" / "Teddy to bed!" | was 5 steps (smooth, pull, two pillows, teddy) |
 | Brush teeth | "Grab the brush!" / "Brush brush!" (hold) / "Rinse!" | one cut to the close-up once she is on the stool (`Activity.cut`, `settle`); her head and both shoulders framed; the brushing hint is on the button (`Step.hintOn`), never a ring on her face; small foam at the mouth; no sparkles on her face |
 | Baxter's bath | "Bubbles!" / "Scrub Baxter!" (hold) / "Rinse him!" | she stands at the tub's rim beside him, seen from the far side of the tub (her face to the camera, her arms reaching away from it); Baxter sits side-on a little to her right; `stir` + a bubble bottle pours, `wash_hands` + a sponge scrubs while held, `stir` + a hand sprayer rinses (the nearest pack clips); one cut in |

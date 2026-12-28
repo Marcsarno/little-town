@@ -158,3 +158,4 @@ does that: parent it to `socket_hand_R` with its position zeroed).
   long on her left belt end with the four stripes on it, each about 2 cm apart, would read
   on a phone (they are about 9 px wide in the close-up now).
 - Not used by the game yet: belt-rack glow, `door_leaf`, `photo_spot`, `poke` props.
+- **Combo pads (Dec 28)**: a pad narrower than 150 px (beside Leave) puts the picture over the word ("Kick", "Block" were cut to "K...").

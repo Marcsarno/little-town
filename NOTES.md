@@ -859,3 +859,11 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   LIVE (Dec 22): `39850fc`. A push to `main` does NOT deploy: the Vercel project is still connected to the old
   `Indie-Games` repository. Deploy with `create_deployment` (`target: production`, `gitSource` github, org `Marcsarno`,
   repo `little-town`, ref `main`, sha). The project's root directory is now the top level (it was `little-town`).
+- Polish round (Dec 28, the user: "spend 4 hours polishing what is already made, focusing on the weakest areas. Maybe the
+  animation being the worst"; "download the latest version" of Blender). Blender 5.3.1 is used for the animation pack.
+  Animation: docs/CLIPS_HANDOFF.md, last section. Staging in the quests: at a quest's start people finish the talk, then walk
+  to their places, around Arianna (`family.questGo`, `roundHer`; they blinked away before); she steps beside whoever talks
+  when one would hide the other (`home.ts stepBeside`); the Family Photo stays in front of the faces, each print pops up; petting
+  Baxter is a real petting; the pierogi at the stove are filmed from across it; the hamster news is told at the cage. Yard
+  tree and palms fade nearly away over her. Coloured sparkles keep their colour.
+  `quests.mjs --only r --quest photo` plays one quest alone. Look at the dates of old picture folders before judging from them.

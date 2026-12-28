@@ -27,7 +27,8 @@ Read `NOTES.md` first (its last section is the current state), then `PLAN.md` an
 
 - `npm ci`, then `npx tsc --noEmit -p .`; `npx vite build --outDir <dir> --emptyOutDir` and the suites in
   `tools/tests/*.mjs` (`--dist <dir>`; Chromium + Playwright are preinstalled in cloud sessions).
-- Blender: `nice -n 10 blender42 -b --factory-startup -t 2 -P script.py -- ...` (add `< /dev/null`).
+- Blender: `nice -n 10 blender42 -b --factory-startup -t 2 -P script.py -- ...` (add `< /dev/null`). Blender 5.3 runs
+  the scripts too (`blender53`; the animation pack is built with it), except the town build, which needs 4.2.
 - Live: https://little-town-arianna.vercel.app (Vercel project `arianna-cozy-days`, team `marcsarno`, production
   branch `main`). After a change, redeploy so the phone link updates and check the new `index-*.js` is served.
   `vercel.json` keeps `claude/*` branches from building; deploy those by hand if needed. Hobby plan: 100 deploys a day

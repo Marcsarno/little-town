@@ -76,7 +76,7 @@ copied.
 | `throw` | 1.3 | `release` 0.62 | new arm path (ball behind the ear, elbow leads, over the top, down across); the front foot is lifted for the step; json `pivot` for the right foot |
 | `kick_ball` | 1.3 | `contact` 0.56 | a lifted step in, the kicking foot trails toes-down on the back swing and comes down beside the other; no foot under the floor |
 | `hug` | 2.3 | `squeeze` 1.05 | feet stay put (the lean comes from the hips); arms a little more open so the hands are not in her own chest |
-| `clap` | 0.5 | `clap` 0.25 | hands a little higher and further forward, elbows out of the ribs |
+| `clap` | 1.5 (was 0.5) | `clap` 0.25, `clap2` 0.75, `clap3` 1.25 | hands a little higher and further forward, elbows out of the ribs |
 | `tennis_ready` | 0.8 | none | the left hand is no longer on the racket: her arms are too short to bring both hands together in front of her without going through her chest. The hop no longer slides the feet |
 | `tennis_forehand` | 1.1333 | `contact` 0.44 | feet turn on the spot (json `pivot`), no shuffle |
 | `tennis_backhand` | 1.1333 | `contact` 0.46 | same; two hands on the racket during the stroke only |
@@ -472,3 +472,14 @@ four screen corners at rest, in the root's frame: (±0.078, 0.078, -0.5198) top,
   the clip's last two keys take the left hand 8 mm further in for it (`IPAD_PINCH`). A wide two-handed hold
   is not kept together by the guard (its `together` rule is for hands closer than 6 cm plus their width). In `ipad_hold` both hands are within
   0.8 cm (`arianna`) and 0.3 cm (`arianna_gi`) of the case edges.
+
+## Polish round, Dec 28 (built with Blender 5.3)
+
+- New: idle (weight shift, breath, looks), sit, wave, talk; `clap` (three claps, knees give, a sway); `push` (back foot
+  planted), `read_sit` and `kneel_pet` (face up), `throw` (eyes on the throw). The walk and the kicks are untouched.
+- The game changes moves with cross-fades by pair, keeps the feet's phase from walk to run, and adds follow-through on hair,
+  lean, head and gaze (`src/game/follow-through.ts`). Baxter has a trot and a bounding run.
+- `noclip.mjs` plays a loop for a length and a quarter, so a very short loop is hardly seen repeating. The old `clap`'s arm
+  path passed as a single 0.5 s clap, and put a gi forearm 7.9 mm into the chest when the same path was played three times.
+  The new path (wrists farther forward) has none of the leads over the 5 mm line; still over it:
+  Lilah 58.6 mm (was 64.5), Djadju 10.4 (was 6.0) and Babcia 9.6 (was 6.8).

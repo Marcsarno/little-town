@@ -27,7 +27,11 @@ kept simple for this first version:
 - The pierogi, the rounds and the glass are 1.4 times real size (rounds 10.5 cm): a cartoon hand is as big as a real
   round and hid it in every close-up. She folds the half nearest her away from her (her hands at the round's sides),
   so the pinched edge faces the camera; the fold is filmed low from in front, the pinch from her front right.
-- At the stove the camera is behind the two of them (the stove is on the north wall). The plate is on the counter at
+- At the stove the camera looks from across it (Dec 28, `stoveCam`; it was behind the two of them, and the backs of
+  their heads covered the work): her face, her hands and the food show in every step. The wall, the shelf and what stands
+  on it are put away meanwhile (`STOVE_PARTS` stay solid, `SHELF_THINGS` go). Arianna stirs and scoops herself (it was
+  Babcia); a spoon is placed by its bowl (`bowlAt`, `spoonLean`: the model is held at its origin, the bowl along -Z).
+  Stirring counts any good movement, not only full circles. The plate is on the counter at
   Arianna's side. Finale: they turn round to the camera with the plate, "Smacznego!".
 - **The stove is hands-on (Dec 20, after the user: "extremely basic")**: ten steps instead of fourteen taps.
   1. **Drop them in!** Drag four pierogi from the tray into the pot; a tap throws one in. Babcia steps aside so her

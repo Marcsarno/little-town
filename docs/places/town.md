@@ -227,3 +227,5 @@ the Lights game (five bulbs inside the play rect, 56 px+, real taps, +1 star onc
   is hard to see; the Baxter-face edge pointer is the quest UI's (about 45 px). A car dropped inside a fenced yard
   needs the fade rescue (no road reachable on the grid). The park's shimmers often sit near the screen edge on foot
   (the on-foot camera is close). Not felt on a real phone yet.
+- **Dec 28**: tiled roofs, a painted court on the tennis club; Kite Day's cloud rings are built in code (`kite.ts cloudRing`). The
+  town build needs Blender 4.2.

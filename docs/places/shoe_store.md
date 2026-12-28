@@ -100,3 +100,4 @@ closed `shoe_box` on `pick_slot_3` that wiggles now and then.
   feet). Skates: she rolls out toward the stage and back (the sliding is the joke) and both arms go right round like
   windmills, the whole turn added every frame from her own running angle after Actor.update. The box sequence waits
   are shorter (0.9 s and 1.1 s, were 1.4 s and 1.6 s).
+- **Silly shoes (Dec 28)**: she tries them on up on the round stage, really wearing them (`WORN`, `wear`).

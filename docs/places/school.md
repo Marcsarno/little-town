@@ -190,3 +190,6 @@ page of skills.
 - **Hamster quest**: ring + tapping hand on the "!", on each pencil and on the cage (at once), on the Carrot and Back
   to class buttons; a tap that misses wobbles the ring (never silent); the Baxter-face pointer (QuestUi.placePointer)
   at the edge while the thing to tap is still off the screen; the cage's camera framing takes the whole cage.
+- **Hamster quest, the start (Dec 28)**: the lines are told at the empty cage, Ms. Nora and Arianna beside it (`onTalk` in
+  `quest.ts`); before, the picture was the back of Arianna's head at her desk.
+- **Recess (Dec 28)**: "To class" stays away for 2.5 s after any other button, so a second tap cannot end recess.

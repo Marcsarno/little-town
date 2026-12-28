@@ -281,3 +281,6 @@ straight into another match.
 `sizes().gregory`, contacts with `step: 'match'` and Gregory's box; `__lt.quests().place.match` (log of beats, the
 board / card text and boxes). Tests: `tools/tests/tennis.mjs --only g` (also fails, with the stuck state, if a point
 never ends), `tools/tests/quests.mjs --only u`.
+
+**Match camera (Dec 28)**: `frameMatch` slides the picture sideways (view offset) to a wide ball; it never zooms out so far that
+Gregory is under `GREG_MIN` (56 px). During the ball robot's high five her racket is put away.
