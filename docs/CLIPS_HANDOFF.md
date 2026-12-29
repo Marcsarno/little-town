@@ -495,3 +495,6 @@ four screen corners at rest, in the root's frame: (±0.078, 0.078, -0.5198) top,
   spreads a snap over 0.1 s each side (never across an event; not for the kicks and the walk). Anatomy audit on the compressed
   models: 52 of 96 clips clean (49 before this round), 32 fewer one-frame jumps. Run `spin.mjs` and `anatomy.mjs` on a build
   whose models went through `tools/optimize-models.mjs`: a snap can show only there (it did in `wash_hands_done`).
+- **A one-shot can be cut short**: `Actor.play()` over a `playOnce()` still going now ends that one-shot (its promise resolves,
+  `busy` goes false). Before, the person stayed "busy" for good: once the clap grew from 0.5 to 1.5 s, Coach Theo's next line cut
+  it off and he never threw another ball (found by `flow.mjs`, never live). The clap's palms meet on everyone (`clips.mjs` c).

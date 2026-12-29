@@ -1040,7 +1040,7 @@ def clap(g, t):
     base = stand(g)
     base.update(elR=(1, -0.1, -0.15), elL=(1, -0.1, -0.15))
     openp = over(base, wR=(0.155, 0.18, 0.05), wL=(-0.155, 0.18, 0.05), handR=(0, 65), handL=(0, -65), head=(0, -8, 0), drop=0.008)
-    shut = over(base, wR=(0.056, 0.24, 0.052), wL=(-0.056, 0.24, 0.052), handR=(0, 70), handL=(0, -70), head=(0, -2, 0), drop=0.042)
+    shut = over(base, wR=(0.050, 0.246, 0.058), wL=(-0.050, 0.246, 0.058), handR=(0, 70), handL=(0, -70), head=(0, -2, 0), drop=0.042)
     d = T / CLAPS
     keys = [(0.0, openp)]
     for n in range(CLAPS):

@@ -256,7 +256,8 @@ async function checkCamera(page, label) {
     if (p.y < v.cardBottom) bad.push(`${n} y ${p.y.toFixed(0)} is under the card (bottom ${v.cardBottom})`);
   }
   const h = v.girlFeet.y - v.girlHead.y;
-  const room = pr.y + pr.h - Math.max(pr.y, v.cardBottom);
+  // (the classroom shows between the card and the answers: long answers stacked up leave less of it)
+  const room = Math.min(pr.y + pr.h, v.answersTop) - Math.max(pr.y, v.cardBottom);
   const need = room >= 300 ? 55 : 35;
   if (h < need) bad.push(`Arianna is only ${h.toFixed(0)}px tall (want ${need}+ with ${room.toFixed(0)}px of classroom)`);
   check(`${label} camera: Arianna and the teacher are in the play rect under the card`, bad.length === 0, bad.join('; ') + ` (Arianna ${h.toFixed(0)}px)`);

@@ -692,6 +692,7 @@ export class SchoolScene implements GameScene {
         const pr = (x: number, y: number, z: number) => self.project(new THREE.Vector3(x, y, z));
         const g = self.girl.actor.object.position, t = self.teacher.actor.object.position;
         return {
+          answersTop: self.ui.answersTop(),
           girlHead: pr(g.x, g.y + 1.0, g.z), girlFeet: pr(g.x, 0, g.z), teacherHead: pr(t.x, 1.6, t.z), teacherFeet: pr(t.x, 0, t.z),
           top: self.viewTop, cardBottom: self.ui.cardBottom(),
         };
