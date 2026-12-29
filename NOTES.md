@@ -867,3 +867,5 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   Baxter is a real petting; the pierogi at the stove are filmed from across it; the hamster news is told at the cage. Yard
   tree and palms fade nearly away over her. Coloured sparkles keep their colour.
   `quests.mjs --only r --quest photo` plays one quest alone. Look at the dates of old picture folders before judging from them.
+  The coach's hang (a one-shot cut short left a person `busy`) was found by the full run and fixed in `Actor.play`: run ALL suites
+  after changing a clip's length, not only the clip checks.

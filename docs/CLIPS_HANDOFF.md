@@ -482,7 +482,7 @@ four screen corners at rest, in the root's frame: (±0.078, 0.078, -0.5198) top,
 - `noclip.mjs` plays a loop for a length and a quarter, so a very short loop is hardly seen repeating. The old `clap`'s arm
   path passed as a single 0.5 s clap, and put a gi forearm 7.9 mm into the chest when the same path was played three times.
   The new path (wrists farther forward) has none of the leads over the 5 mm line; still over it:
-  Lilah 58 mm (was 64), Djadju 8 (was 6) and Babcia 10 (was 7).
+  Lilah 59 mm (was 64), Djadju 11 (was 6) and Babcia 11 (was 7).
 - **Left hands**: `lib/clips.py` applies the left hand's bend and twist unmirrored, so `handR=(b, t), handL=(b, t)` is NOT a
   symmetric pose; the mirror of `handR=(b, t)` is `handL=(-b, -t)`. The shared code stays as it is (the walk is posed with it).
   Rewritten that way on Dec 28: clap, talk, laugh, catch, carry, carry_far, swing_sit, slide_sit, jump, push, shake_tree, sneak,
