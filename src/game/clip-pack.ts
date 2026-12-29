@@ -1670,6 +1670,7 @@ export class Guard {
         set('hand' + s, _q.copy(Rf).invert().multiply(Rh).normalize());
       }
     }
+    if (!/^(kick|walk)/.test(src.name)) this.calm(out as Record<string, Float32Array>, quats, T, loop, isEvent);
     // (a loop ends as it starts)
     if (loop) for (const vals of Object.values(out)) for (let c = 0; c < 4; c++) vals![(n - 1) * 4 + c] = vals![c];
     const times = Float32Array.from(T);
@@ -1677,6 +1678,44 @@ export class Guard {
     for (const [b, vals] of Object.entries(out)) list.push(new THREE.QuaternionKeyframeTrack(b + '.quaternion', times, vals!));
     Guard.stats.ms += performance.now() - t0;
     return new THREE.AnimationClip(src.name, src.duration, list);
+  }
+
+  /**
+   * The last solve has no memory: near an edge it can change its mind from one frame to the next, and the arm snaps.
+   * Where an arm bone turns more than SNAP further in a frame than the drawn clip does, the whole arm goes the way from
+   * 0.1 s before to 0.1 s after evenly instead. Never across an event (a hand is where it is meant to be there). The kicks and the
+   * walk do not come here: the user likes them as they are.
+   */
+  private calm(out: Record<string, Float32Array>, src: (Float32Array | null)[], T: ArrayLike<number>, loop: boolean, isEvent: Uint8Array) {
+    const n = T.length, N = loop ? n - 1 : n;     // (a loop's last frame is its first)
+    if (N < 6) return;
+    const wrap = (f: number) => (loop ? ((f % N) + N) % N : f);
+    const A = new THREE.Quaternion(), B = new THREE.Quaternion(), C = new THREE.Quaternion();
+    const step = (v: Float32Array, f: number, g: number) => A.fromArray(v, f * 4).normalize().angleTo(B.fromArray(v, g * 4).normalize());
+    const half = Math.max(2, Math.round(0.1 / Math.max(1e-3, T[1] - T[0])));
+    for (const s of ['L', 'R'] as const) {
+      const bones = ['upper_arm' + s, 'forearm' + s].filter((b) => out[b]);
+      if (!bones.length) continue;
+      const over = (f: number) => Math.max(...bones.map((b) => step(out[b], f, wrap(f + 1)) - (src[I(b)] ? step(src[I(b)]!, f, wrap(f + 1)) : 0)));
+      for (let f = 0; f < (loop ? N : N - 1); f++) {
+        if (over(f) < SNAP) continue;
+        let a = f - half, b = f + 1 + half;
+        if (!loop) { a = Math.max(0, a); b = Math.min(n - 1, b); }
+        for (let k = f; k > a; k--) if (isEvent[wrap(k)]) { a = k; break; }
+        for (let k = f + 1; k < b; k++) if (isEvent[wrap(k)]) { b = k; break; }
+        if (b - a < 3) continue;
+        for (const name of ['upper_arm' + s, 'forearm' + s, 'hand' + s]) {
+          const v = out[name];
+          if (!v) continue;
+          A.fromArray(v, wrap(a) * 4).normalize(); B.fromArray(v, wrap(b) * 4).normalize();
+          for (let k = a + 1; k < b; k++) { const x = (k - a) / (b - a); C.slerpQuaternions(A, B, x * x * (3 - 2 * x)).toArray(v, wrap(k) * 4); }
+        }
+      }
+      // (neighbours on the same side of the sphere, for the track's own blending)
+      for (const v of Object.values(out)) for (let f = 1; f < n; f++) {
+        if (v[f * 4] * v[f * 4 - 4] + v[f * 4 + 1] * v[f * 4 - 3] + v[f * 4 + 2] * v[f * 4 - 2] + v[f * 4 + 3] * v[f * 4 - 1] < 0) for (let c = 0; c < 4; c++) v[f * 4 + c] *= -1;
+      }
+    }
   }
 
   /**
@@ -1731,6 +1770,8 @@ export class Guard {
     return any;
   }
 }
+/** An arm bone may turn this much further in one frame than the clip was drawn (Guard.calm; about 12 degrees). */
+const SNAP = 0.21;
 /** The live guard moves an elbow or a wrist no more than this far from one frame to the next (m; 0.9 m/s at 60 a second). */
 const LIVE_STEP = 0.015;
 /** The guard is not used on a body whose upper arm is shorter than this (m). */

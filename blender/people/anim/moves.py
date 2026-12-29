@@ -1598,8 +1598,8 @@ def wash_hands_done(g, t):
     dn["drop"] = 0.05
     up2 = over(up, armR=(48, 48, 62, 118), armL=(48, 48, 62, 118), handR=(35, 0), handL=(-35, 0), head=(0, 4, 0))
     dn2 = over(dn, armR=(38, 24, 46, 76), armL=(38, 24, 46, 76), head=(0, 6, 0))
-    rest = over(st, drop=0.01, armR=(a[0] + 8, 20, a[2] + 8, 40), armL=(a[0] + 8, 20, a[2] + 8, 40))
-    keys = [(0.0, w0), (0.2, up), (0.33, dn), (0.47, up2), (0.6, dn2), (0.78, rest), (1.2, st)]
+    rest = over(st, drop=0.01, armR=(a[0] + 14, 20, a[2] + 14, 40), armL=(a[0] + 14, 20, a[2] + 14, 40))
+    keys = [(0.0, w0), (0.2, up), (0.33, dn), (0.47, up2), (0.6, dn2), (0.84, rest), (1.2, st)]
     return with_blink(curve(keys, t), t, (0.9,))
 
 

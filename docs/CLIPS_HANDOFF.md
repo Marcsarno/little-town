@@ -491,3 +491,7 @@ four screen corners at rest, in the root's frame: (±0.078, 0.078, -0.5198) top,
   Djadju's `sit_floor` (0 to 14 mm, as he sits down), his `seiza` (0 to 5 mm) and the dojo coach's `catch` (5 to 9 mm).
 - **Sitting on the floor**: `sit_floor` uses the new arm anchor `knee` (`clip-pack.ts`): the hand goes where it is off HER knee, off
   each person's own; measured from the hips (scaled) grown-ups' hands hung in the air in front of them.
+- **No more snaps**: the arm guard's last solve could change its mind from one frame to the next. `Guard.calm` (`clip-pack.ts`) now
+  spreads a snap over 0.1 s each side (never across an event; not for the kicks and the walk). Anatomy audit on the compressed
+  models: 52 of 96 clips clean (49 before this round), 32 fewer one-frame jumps. Run `spin.mjs` and `anatomy.mjs` on a build
+  whose models went through `tools/optimize-models.mjs`: a snap can show only there (it did in `wash_hands_done`).

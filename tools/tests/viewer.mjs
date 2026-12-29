@@ -25,6 +25,8 @@ import { ROOT, launch, realErrors, serveDist } from '../lib.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
+/** How many clips the shared pack has (public/models/anim_people.json). */
+const PACK_N = Object.keys(JSON.parse(fs.readFileSync(new URL('../../public/models/anim_people.json', import.meta.url))).clips).length;
 const only = opt('--only', 'a,b,c,d,e,f,g,h,i,l,m,n,j,k,sheets').split(',');
 const dist = opt('--dist', null);
 const shots = opt('--shots', null);
@@ -514,7 +516,7 @@ if (only.includes('g')) {
     const unlabelled = shown.filter((s) => !(s.usage === 'used' && /^used in: \S/.test(s.text)) && !(s.usage === 'unused' && s.text === 'not used in the game')
       && !(id === 'gumdrop' && s.usage === 'unplayed' && s.text === 'not played on Gumdrop in the game'));
     // plain place names only on the row (no function names, no ":" or "(" and no "+N more"); each place once
-    const PLAIN = new Set(['everywhere', 'home', 'dojo', 'school', 'tennis', 'park', 'town', 'squishy shop']);
+    const PLAIN = new Set(['everywhere', 'home', 'dojo', 'school', 'tennis', 'park', 'town', 'squishy shop', 'shoe store', 'quests']);
     const noisy = shown.filter((s) => s.usage === 'used').filter((s) => {
       const places = s.text.replace(/^used in: /, '').split(', ');
       return places.some((p) => !PLAIN.has(p)) || new Set(places).size !== places.length;
@@ -522,7 +524,7 @@ if (only.includes('g')) {
     const unused = shown.filter((s) => s.usage === 'unused').length;
     const codeRows = await page.evaluate(() => ({ play: document.querySelectorAll('#list .row[data-kind="code-play"]').length, list: document.querySelectorAll('#list .row[data-kind="code-list"]').length, head: [...document.querySelectorAll('#list h3')].some((h) => /Made by code/.test(h.textContent)) }));
     table.push({ id, shown: shown.length, unused });
-    check(`g: ${id}: the clips shown (${shown.length}) are the clips the game can play (${want.length}: its model's clips${id === 'baxter' ? '' : ' + the 41 of the shared pack'})`, same, same ? '' : `missing ${want.filter((n) => !names.includes(n))} extra ${names.filter((n) => !want.includes(n))}`);
+    check(`g: ${id}: the clips shown (${shown.length}) are the clips the game can play (${want.length}: its model's clips${id === 'baxter' ? '' : ` + the ${PACK_N} of the shared pack`})`, same, same ? '' : `missing ${want.filter((n) => !names.includes(n))} extra ${names.filter((n) => !want.includes(n))}`);
     check(`g: ${id}: usage lines show plain place names only, each once`, noisy.length === 0, noisy.slice(0, 4).map((s) => `${s.name}: ${s.text}`).join(' | '));
     check(`g: ${id}: every clip has a usage label or the "not used" mark; the code-made section is there`, unlabelled.length === 0 && codeRows.head && codeRows.play === CODE_PLAY.length && codeRows.list >= 8, `${unused} not used; unlabelled: ${unlabelled.map((s) => s.name)}; code rows ${JSON.stringify(codeRows)}`);
   }
@@ -747,7 +749,7 @@ if (only.includes('m')) {
   const want = ['pose_sit', 'pose_hang', 'pose_lie', 'pose_peek', 'pose_handstand', 'pose_wave', 'caught'];
   check('m: gumdrop: the list starts with the clips the game plays on him (the six hiding poses and "caught")', g.played.length === 7 && want.every((n) => g.played.includes(n)) && g.heads[0].startsWith('Played on Gumdrop in the game (7)'), JSON.stringify({ heads: g.heads, played: g.played }));
   check('m: gumdrop: his other own clips come next, then the shared clips in a closed group named "Shared clips (the game does not use these on Gumdrop)"',
-    g.rest.length === 10 && g.shared.length === 41 && g.grpHidden && g.grpExpanded === 'false' && g.heads.some((h) => h.startsWith('Shared clips (the game does not use these on Gumdrop)')), `rest ${g.rest.length}, shared ${g.shared.length}, closed ${g.grpHidden}`);
+    g.rest.length === 10 && g.shared.length === PACK_N && g.grpHidden && g.grpExpanded === 'false' && g.heads.some((h) => h.startsWith('Shared clips (the game does not use these on Gumdrop)')), `rest ${g.rest.length}, shared ${g.shared.length}, closed ${g.grpHidden}`);
   // a real tap on the group's button opens it, another closes it; the racket clip is not the first thing seen
   await tap(page, '#list .grp-head');
   const open1 = await page.evaluate(() => ({ hidden: document.querySelector('.grp-body').hidden, exp: document.querySelector('.grp-head').getAttribute('aria-expanded'), h: document.querySelector('.grp-head').getBoundingClientRect().height }));
@@ -757,7 +759,7 @@ if (only.includes('m')) {
   const st0 = await st(page);
   check('m: gumdrop: what is shown first is his own idle pose, not a racket clip', st0.clip === 'idle' && st0.props.length === 0, `clip ${st0.clip}, props ${st0.props}`);
   const rowsInfo = await page.evaluate(() => __viewer.rows().filter((r) => r.kind === 'clip'));
-  check('m: gumdrop: all 58 clips are still reachable (7 played + 10 other own + 41 shared) and only the 41 shared are left out of Play all', rowsInfo.length === 58 && rowsInfo.filter((r) => r.skipAll).length === 41 && rowsInfo.filter((r) => r.skipAll).every((r) => r.source === 'pack'), `${rowsInfo.length} rows, ${rowsInfo.filter((r) => r.skipAll).length} skipped`);
+  check(`m: gumdrop: all ${17 + PACK_N} clips are still reachable (7 played + 10 other own + ${PACK_N} shared) and only the shared are left out of Play all`, rowsInfo.length === 17 + PACK_N && rowsInfo.filter((r) => r.skipAll).length === PACK_N && rowsInfo.filter((r) => r.skipAll).every((r) => r.source === 'pack'), `${rowsInfo.length} rows, ${rowsInfo.filter((r) => r.skipAll).length} skipped`);
   // a person with no such group has none
   await pick('dad');
   const dad = await page.evaluate(() => ({ grp: document.querySelectorAll('#list .grp').length, first: document.querySelector('#list h3').textContent }));
