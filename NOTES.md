@@ -869,3 +869,5 @@ little ... flipping a pancake". Plan: `docs/PIEROGI.md` (its first section says 
   `quests.mjs --only r --quest photo` plays one quest alone. Look at the dates of old picture folders before judging from them.
   The coach's hang (a one-shot cut short left a person `busy`) was found by the full run and fixed in `Actor.play`: run ALL suites
   after changing a clip's length, not only the clip checks.
+  LIVE (Dec 29): `56ea110` (deployed by hand; all 31 test parts passed on that build with compressed models). Diary artifact
+  updated (entry 93, version `1798509565-930c`).
