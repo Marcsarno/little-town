@@ -302,9 +302,10 @@ export class Actor {
       phase = g[n] + (g[was] !== undefined ? this.footPhase() : SET_OFF);
       fade ??= g[was] !== undefined ? FADE_GAIT : FADE_START;
     } else if (n !== was && g[was] !== undefined && n === this.rest) fade ??= FADE_STOP;
-    // (this takes the place of a one-shot still going: that one is over, or she would count as busy for good)
-    const s = this.oneShot;
-    this.oneShot = null;
+    // (another clip takes the place of a one-shot still going: that one is over, or she would count as busy for good.
+    // The same clip only sets its speed: a swing in time with the ball.)
+    const s = this.oneShot && this.oneShot.name !== n ? this.oneShot : null;
+    if (s) this.oneShot = null;
     this.start(n, fade ?? FADE, clipLoops(n, this.clip(n)), timeScale, phase);
     s?.resolve();
   }
